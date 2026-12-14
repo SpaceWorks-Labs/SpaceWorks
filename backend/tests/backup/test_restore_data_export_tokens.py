@@ -1,10 +1,7 @@
 """Copied export download bearers must not survive any database restore seam."""
 
 import io
-import json
-import uuid
 from copy import deepcopy
-from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -16,14 +13,13 @@ from tests.accounts.account_factories import make_staff
 
 from apps.backup.models import DeploymentRecoveryState, RestoreOperation
 from apps.backup.raw_projection import fixture_payload, raw_records
-from apps.backup.restore_control_records import rehydrate_control_record
 from apps.data_export import services
 from apps.data_export.models import DataExportJob
 from apps.data_export.restore_hooks import (
     invalidate_download_tokens_after_restore,
     strip_download_bearer,
 )
-from tests.backup.test_archive_expiry import _mid_build_archive
+from tests.backup.test_archive_expiry import _mid_build_archive, rehydrate_fixture
 from tests.data_export.test_api import (
     available_job, download_path, space, user,
 )
@@ -75,7 +71,7 @@ def test_classic_restore_rejects_replayed_token_but_allows_new_token(
     backup = DataExportJob.objects.values(*CLEARED_BEARER).get(pk=job.pk)
     assert backup["download_token_digest"]
     assert backup["download_token_consumed_at"] is None
-    assert backup["download_token_expires_at"] > timezone.now() + timedelta(days=1)
+    assert backup["download_token_expires_at"] == job.expires_at
     monkeypatch.setattr(
         "apps.data_export.storage.open_archive", lambda _key: io.BytesIO(b"zip")
     )
@@ -89,16 +85,7 @@ def test_classic_restore_rejects_replayed_token_but_allows_new_token(
     # pg_restore resurrects the captured, unused bearer after its live consumption.
     DataExportJob.objects.filter(pk=job.pk).update(**backup)
     archive = _mid_build_archive()
-    control = tmp_path / "control.json"
-    manifest = tmp_path / "manifest.json"
-    control.write_text(json.dumps({"decision": "proceed"}), encoding="utf-8")
-    manifest.write_text(json.dumps({"archive_id": str(archive.pk)}), encoding="utf-8")
-    rehydrate_control_record(uuid.uuid4(), {
-        "archive_id": str(archive.pk),
-        "kind": kind,
-        "control_record": str(control),
-        "manifest": str(manifest),
-    })
+    rehydrate_fixture(archive, kind, tmp_path)
     state = DeploymentRecoveryState.load()
     state.mode = DeploymentRecoveryState.Mode.NORMAL
     state.save(update_fields=("mode", "updated_at"))

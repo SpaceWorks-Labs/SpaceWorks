@@ -3,8 +3,6 @@
 Monthly counters use the UTC calendar month and count cancelled rows too (churn cannot reset a quota); the
 others count what still exists. Every function reads rows that already exist: no new table.
 """
-from django.db.models import Sum
-
 from .extra_quota_counters import month_start
 
 
@@ -44,10 +42,9 @@ def scheduled_reports(space):
 
 
 def adapter_media_bytes(space):
-    """Bytes of adapter timelapses, previews and bundles still kept (pending uploads included, purged ones not)."""
-    from apps.devices.models import AdapterArtifact
-    rows = AdapterArtifact.objects.filter(makerspace=space).exclude(status="purged")
-    return int(rows.aggregate(total=Sum("size_bytes"))["total"] or 0)
+    """Use the same artifact and recording usage as upload admission."""
+    from apps.devices.services_adapter_recording import adapter_media_bytes as combined_media_bytes
+    return combined_media_bytes(space)
 
 
 def adapter_telemetry_points(space):

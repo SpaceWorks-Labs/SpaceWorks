@@ -15,6 +15,7 @@ SWITCHES = {"machine": "machines.warranty", "asset": "inventory.warranty"}
 
 
 def run_warranty_notices(*, now=None):
+    from apps.inventory.models import InventoryAsset
     from apps.makerspaces.local_time import to_local
     from apps.makerspaces.platform import feature_enabled
     from apps.makerspaces.scheduled_scope import live_space_ids
@@ -37,6 +38,8 @@ def run_warranty_notices(*, now=None):
                 rows = Warranty.objects.filter(
                     makerspace=space, warranty_expires_on__gte=today,
                     warranty_expires_on__lte=today + timedelta(days=WARRANTY_EXPIRY_SOON_DAYS),
+                ).exclude(asset__status__in=(InventoryAsset.Status.RETIRED, InventoryAsset.Status.LOST)).exclude(
+                    machine__is_active=False,
                 ).select_related("machine", "asset", "makerspace")
                 for row in rows:
                     host = "machine" if row.machine_id else "asset"

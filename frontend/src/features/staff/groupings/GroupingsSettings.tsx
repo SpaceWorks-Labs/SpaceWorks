@@ -1,13 +1,63 @@
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useId, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { LogoLoader } from "../../../components/LogoLoader";
 import { ConfirmDialog, EmptyState, ErrorText } from "../../../components/ui";
 import { isSurfaceOff } from "../../../lib/api";
 import { isRetryable } from "../../../lib/api/errors";
+
 import { SmartGroupsPanel } from "./SmartGroupsPanel";
 import { groupingErrorText, groupingKeys, groupingsApi, useGroupingDimensions, type GroupingDimension } from "./groupingsApi";
+
+type ArchivedRow = { id: number; name: string; kind: "dimension" | "value" | "group"; parentArchived?: boolean };
+
+function ArchivedGroupings({ makerspaceId }: { makerspaceId: number }) {
+  const panelId = useId();
+  const [open, setOpen] = useState(false);
+  const client = useQueryClient();
+  const dimensions = useQuery({ queryKey: [...groupingKeys.dimensions(makerspaceId), "archived"],
+    queryFn: () => groupingsApi.dimensions(makerspaceId, true), enabled: open, retry: false });
+  const groups = useQuery({ queryKey: [...groupingKeys.smart(makerspaceId), "archived"],
+    queryFn: () => groupingsApi.smartGroups(makerspaceId, true), enabled: open, retry: false });
+  const archived: ArchivedRow[] = [];
+  for (const dimension of dimensions.data?.dimensions ?? []) {
+    if (dimension.archived) archived.push({ id: dimension.id, name: dimension.name, kind: "dimension" });
+    for (const value of dimension.values.filter(row => row.archived)) {
+      const parentArchived = dimension.archived || dimension.values.some(parent =>
+        parent.id !== value.id && parent.archived && value.path.startsWith(parent.path));
+      archived.push({ id: value.id, name: t`${dimension.name} · ${value.name}`, kind: "value", parentArchived });
+    }
+  }
+  for (const group of groups.data ?? []) {
+    if (group.archived) archived.push({ id: group.id, name: group.name, kind: "group" });
+  }
+  const restore = useMutation({
+    mutationFn: async (row: ArchivedRow) => {
+      if (row.kind === "dimension") await groupingsApi.restoreDimension(makerspaceId, row.id);
+      else if (row.kind === "value") await groupingsApi.restoreValue(makerspaceId, row.id);
+      else await groupingsApi.restoreSmartGroup(makerspaceId, row.id);
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: groupingKeys.all(makerspaceId) }),
+  });
+  const error = restore.error ?? dimensions.error ?? groups.error;
+  return <section className="grid gap-3">
+    <button type="button" className="desk-button justify-self-start" aria-expanded={open} aria-controls={panelId}
+      onClick={() => setOpen(value => !value)}>{t`Archived groupings`}</button>
+    {open ? <div id={panelId} className="grid gap-3">
+      {dimensions.isPending || groups.isPending ? <p role="status">{t`Loading archived groupings…`}</p> : null}
+      {error ? <ErrorText message={groupingErrorText(error)} /> : null}
+      {!archived.length && dimensions.isSuccess && groups.isSuccess ? <p>{t`No archived groupings.`}</p> : null}
+      <ul className="grid gap-2">{archived.map(row => <li key={`${row.kind}:${row.id}`}
+        className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line p-3">
+        <span>{row.name}</span>
+        {row.parentArchived ? <span className="text-sm text-muted">{t`Restore the parent first.`}</span>
+          : <button type="button" className="desk-button" aria-label={t`Restore ${row.name}`}
+            disabled={restore.isPending} onClick={() => restore.mutate(row)}>{t`Restore`}</button>}
+      </li>)}</ul>
+    </div> : null}
+  </section>;
+}
 
 /** One dimension: its values (add / archive) and whether the join form asks it. */
 function DimensionCard({ makerspaceId, dimension, editable }: { makerspaceId: number; dimension: GroupingDimension; editable: boolean }) {
@@ -93,5 +143,6 @@ export function GroupingsSettings({ makerspaceId, canManage }: { makerspaceId: n
       <DimensionCard key={dimension.id} makerspaceId={makerspaceId} dimension={dimension} editable={editable} />)
       : <EmptyState title={t`No dimensions yet`} description={t`Add a dimension such as Region or Skill level, then its values.`} />}
     <SmartGroupsPanel makerspaceId={makerspaceId} dimensions={list.data.dimensions} />
+    {editable ? <ArchivedGroupings makerspaceId={makerspaceId} /> : null}
   </div>;
 }

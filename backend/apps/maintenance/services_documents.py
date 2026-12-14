@@ -5,6 +5,7 @@ from rest_framework.exceptions import ValidationError
 from apps.audit.services import record
 from apps.accounts import rbac
 from apps.machines.models import MachineDocument
+from apps.machines.storage import document_download_name
 from apps.makerspaces import limits
 from apps.maintenance import storage
 from apps.maintenance.models import MaintenanceLog, MaintenanceLogDocument
@@ -12,7 +13,7 @@ from apps.maintenance.services_shared import lock_machine, prepare_machine
 
 
 @transaction.atomic
-def finalize_log_document(log, *, actor, object_key):
+def finalize_log_document(log, *, actor, object_key, original_filename=""):
     machine = lock_machine(log.machine, actor)
     prepare_machine(machine, actor, manage=False)
     log = rbac.scope_by_makerspace(
@@ -37,8 +38,13 @@ def finalize_log_document(log, *, actor, object_key):
             log=log,
             object_key=object_key,
             size_bytes=result.size,
+            content_type=result.content_type,
             uploaded_by=actor,
         )
+        document.original_filename = document_download_name(
+            object_key, original_filename or f"maintenance-log-{log.pk}-doc-{document.pk}",
+        )
+        document.save(update_fields=["original_filename"])
         record(
             actor,
             "maintenance.document_added",

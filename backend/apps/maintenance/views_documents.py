@@ -54,14 +54,15 @@ class MaintenanceLogDocumentPresignView(APIView):
         serializer = MaintenanceDocumentPresignSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        ext = storage.ext_for(data["content_type"], data["filename"])
+        content_type = storage.canonical_mime(data["content_type"], data["filename"])
+        ext = storage.ext_for(content_type, data["filename"])
         object_key = storage.log_document_object_key(
             log.machine.makerspace_id, log.machine_id, ext,
         )
         from apps.makerspaces.limits import check_upload_headroom
         check_upload_headroom(log.machine.makerspace)  # #234: refuse before the upload when storage is full
         try:
-            upload = storage.presigned_upload(object_key, data["content_type"], **({"exact_bytes": serializer.validated_data.get("size")} if serializer.validated_data.get("size") is not None else {}))
+            upload = storage.presigned_upload(object_key, content_type, **({"exact_bytes": serializer.validated_data.get("size")} if serializer.validated_data.get("size") is not None else {}))
         except StorageUnavailable:
             return storage_unavailable_response()
         return Response({"object_key": object_key, "upload": upload})
@@ -84,7 +85,7 @@ class MaintenanceLogDocumentFinalizeView(APIView):
             document = services.finalize_log_document(
                 log,
                 actor=request.user,
-                object_key=serializer.validated_data["object_key"],
+                **serializer.validated_data,
             )
         except StorageUnavailable:
             return storage_unavailable_response()
@@ -99,14 +100,14 @@ class MaintenanceLogDocumentUrlView(APIView):
 
     @extend_schema(
         tags=["Admin maintenance"],
-        summary="Create a private maintenance document URL",
+        summary="Create a signed maintenance document download URL",
         request=None,
         responses={200: MaintenanceDocumentUrlSerializer, **STORED},
     )
     def get(self, request, pk, *args, **kwargs):
         document = resolve_document(request.user, pk, manage=False)
         try:
-            url = storage.presigned_get_url(document.object_key)
+            url = storage.presigned_get_url(document.object_key, filename=document.original_filename or f"maintenance-log-{document.log_id}-doc-{document.pk}")
         except StorageUnavailable:
             return storage_unavailable_response()
         return Response({"url": url})

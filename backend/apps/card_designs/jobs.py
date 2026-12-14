@@ -9,9 +9,11 @@ from django.utils.translation import gettext
 import hashlib
 import json
 from datetime import timedelta
+from uuid import uuid4
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
@@ -45,17 +47,20 @@ def _key(kind, scope, scope_id, targets, params, revision, requester_id=None):
 
 def clean_params(kind, params):
     params = dict(params or {})
+    selection = {"include_revoked": True} if params.get("include_revoked") and kind in (*BULK_KINDS, "email") else {}
     if kind == "bulk_sheet":
         if params.get("paper", "a4") not in ("a4", "letter", "per_card") or params.get("order", "duplex") not in (
                 "duplex", "fronts_then_backs"):
             raise ValidationError({"params": gettext("Choose A4, Letter or one card per page, and duplex or fronts then backs.")})
-        return {"paper": params.get("paper", "a4"), "order": params.get("order", "duplex"),
+        return {**selection, "paper": params.get("paper", "a4"), "order": params.get("order", "duplex"),
                 "crop_marks": bool(params.get("crop_marks", True))}
     if kind == "email":
-        return {"explicit": bool(params.get("explicit", False))}
+        return {**selection, "explicit": bool(params.get("explicit", False))}
+    if kind == CardJob.Kind.PHOTO_CLEANUP:
+        return {"source_key": params["source_key"]} if "source_key" in params else {}
     if kind == CardJob.Kind.PROGRAMME_INVITES:
         return {"import_id": params.get("import_id")}
-    return {}
+    return selection
 
 
 @transaction.atomic
@@ -73,8 +78,22 @@ def enqueue(actor, makerspace, kind, *, scope, scope_id=None, targets, params=No
     params = clean_params(kind, params)
     requester_id = actor.pk if actor else None
     key = _key(kind, scope, scope_id, targets, params, revision, requester_id)
+    event = None
+    if scope == "event" and kind in STAFF_KINDS:
+        from apps.events.id_cards import require_live_output
+        from apps.events.models import Event
+
+        event = Event.objects.select_for_update().filter(pk=scope_id, makerspace=makerspace).first()
+        if event is None:
+            raise NotFound()
+        require_live_output(event)
     own_jobs = CardJob.objects.filter(makerspace=makerspace, kind=kind, requested_by_id=requester_id)
-    existing = own_jobs.filter(idempotency_key=key).first()
+    event_print = event is not None and kind in BULK_KINDS
+    intent_key = key
+    same_intent = Q(idempotency_key=key)
+    if event_print:
+        same_intent |= Q(params__event_print_intent=key)
+    existing = own_jobs.filter(same_intent).order_by("-pk").first()
     if existing is None and requester_id is not None:
         legacy_key = _key(kind, scope, scope_id, targets, params, revision)
         existing = own_jobs.filter(idempotency_key=legacy_key).first()
@@ -83,15 +102,30 @@ def enqueue(actor, makerspace, kind, *, scope, scope_id=None, targets, params=No
         return existing, False
     if existing is not None:
         key = _key(kind, scope, scope_id, targets, params, f"{revision}:{timezone.now().isoformat()}", requester_id)
+    if event_print:
+        from apps.events.badge_prints import check_print_start
+        from apps.makerspaces.models import Makerspace
+
+        event.makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        check_print_start(event, adding=len(targets))
     if kind in BULK_KINDS and CardJob.objects.filter(makerspace=makerspace, kind__in=BULK_KINDS,
                                                      state__in=("queued", "running")).exists():
+        replay = own_jobs.filter(idempotency_key=key).first()
+        if replay is not None:
+            return replay, False
         raise ValidationError({"detail": gettext("Another print job is running for this space. Wait for it or cancel it.")})
+    if event_print:
+        # Jobs that were already queued by older releases accounted for prints at enqueue.
+        params.update(receipts_on_success=True, event_print_intent=intent_key, print_receipt_namespace=uuid4().hex)
     try:
         with transaction.atomic():
             job = CardJob.objects.create(makerspace=makerspace, kind=kind, scope=scope, scope_id=scope_id,
                                          requested_by=actor, params=params, targets=targets, total=len(targets),
                                          idempotency_key=key)
     except IntegrityError:
+        replay = own_jobs.filter(idempotency_key=key).first()
+        if replay is not None:
+            return replay, False
         raise ValidationError({"detail": gettext("Another print job is running for this space.")}) from None
     audit.record(actor, "card_job.queued", makerspace=makerspace, target=job,
                  meta={"job_id": job.pk, "kind": kind, "count": len(targets), "scope": scope})
@@ -190,6 +224,14 @@ def result_link(actor, job):
         raise ValidationError({"detail": gettext("This job has no file to download.")})
     if job.result_expires_at and job.result_expires_at <= timezone.now():
         raise ValidationError({"detail": gettext("This file has expired. Run the job again.")})
+    if job.scope == "event" and job.kind in BULK_KINDS:
+        from apps.events.id_cards import require_live_output
+        from apps.events.models import Event
+
+        event = Event.objects.filter(pk=job.scope_id, makerspace_id=job.makerspace_id).first()
+        if event is None:
+            raise NotFound()
+        require_live_output(event)
     require_pii_access(actor, job.makerspace_id)
     extension = {"application/zip": "zip", "application/pdf": "pdf"}.get(job.result_content_type, "bin")
     url = signed_url(job.result_key, filename=f"cards-{job.pk}.{extension}")

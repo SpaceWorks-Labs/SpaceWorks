@@ -25,6 +25,9 @@ from apps.operations.serializers import (
 )
 
 
+from apps.operations.serializers_stocktake import StocktakeApplySerializer
+
+
 STOCKTAKE_ERROR_RESPONSES = {
     400: OpenApiResponse(GenericObjectSerializer, description="Invalid request."),
     409: OpenApiResponse(ErrorSerializer, description="Invalid stocktake state; code=invalid_transition."),
@@ -138,12 +141,12 @@ class StocktakeApplyAdjustmentsView(APIView):
     permission_classes = [IsActiveStaff]
     serializer_class = EmptySerializer
 
-    @extend_schema(tags=["Stocktake"], summary="Apply stocktake adjustments", request=EmptySerializer, responses={200: StocktakeSerializer, **STOCKTAKE_ERROR_RESPONSES})
+    @extend_schema(tags=["Stocktake"], summary="Apply stocktake adjustments", request=EmptySerializer, responses={200: StocktakeApplySerializer, **STOCKTAKE_ERROR_RESPONSES})
     def post(self, request, pk, *args, **kwargs):
         stocktake = _stocktake_for_action(request.user, pk, rbac.Action.EDIT_INVENTORY)
         if stocktake.approval_required:
             _require_stocktake_approver(request.user, stocktake)
-        return Response(StocktakeSerializer(services.apply_stocktake_adjustments(request.user, stocktake)).data)
+        return Response(StocktakeApplySerializer(services.apply_stocktake_adjustments(request.user, stocktake)).data)
 
 
 def _stocktake_for_action(user, pk, action):
@@ -156,10 +159,4 @@ def _stocktake_for_action(user, pk, action):
 
 
 def _require_stocktake_approver(actor, stocktake):
-    from rest_framework.exceptions import PermissionDenied
-    if stocktake.variance_threshold is None:
-        from apps.accounts.models import User
-        if not (actor.is_superuser or actor.role == User.Role.SUPERADMIN):
-            raise PermissionDenied()
-    else:
-        require_action(actor, rbac.Action.MANAGE_MAKERSPACE, stocktake.makerspace_id)
+    require_action(actor, rbac.Action.MANAGE_MAKERSPACE, stocktake.makerspace_id)

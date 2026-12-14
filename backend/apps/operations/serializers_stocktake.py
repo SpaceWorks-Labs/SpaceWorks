@@ -1,5 +1,6 @@
 from django.utils.translation import gettext
 from rest_framework import serializers
+from apps.inventory.availability_types import MAX_STOCK_QUANTITY
 from apps.operations.models import StocktakeLine, StocktakeSession
 
 
@@ -13,7 +14,7 @@ class StocktakeLineInputSerializer(serializers.Serializer):
     product_id = serializers.IntegerField(required=False, min_value=1, max_value=9223372036854775807)
     asset_id = serializers.IntegerField(required=False, min_value=1, max_value=9223372036854775807)
     container_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
-    counted_quantity = serializers.IntegerField(min_value=0, max_value=2147483647)
+    counted_quantity = serializers.IntegerField(min_value=0, max_value=MAX_STOCK_QUANTITY)
     condition = serializers.ChoiceField(choices=StocktakeLine.Condition.choices, default=StocktakeLine.Condition.AVAILABLE)
     notes = serializers.CharField(required=False, allow_blank=True, max_length=2000)
 
@@ -90,3 +91,14 @@ class StocktakeSerializer(serializers.ModelSerializer):
         ]
 
 
+class StocktakeSkippedLineSerializer(serializers.Serializer):
+    line_id = serializers.IntegerField()
+    code = serializers.CharField()
+    reason = serializers.CharField()
+
+
+class StocktakeApplySerializer(StocktakeSerializer):
+    skipped_lines = StocktakeSkippedLineSerializer(many=True, read_only=True)
+
+    class Meta(StocktakeSerializer.Meta):
+        fields = [*StocktakeSerializer.Meta.fields, "skipped_lines"]

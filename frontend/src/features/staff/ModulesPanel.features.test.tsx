@@ -1,6 +1,6 @@
 // Ported from the former MakerspaceFeatureSettings.test.tsx (HEAD), whose feature switches moved to the
 // Areas & add-ons screen (ModulesPanel / ModuleFeatureRows). Same intent and assertions, adapted:
-//  1. enable a feature while preserving the others and refreshing settings (PATCH the full list);
+//  1. enable a feature while preserving the others and refreshing settings (PATCH a versioned delta);
 //  2. a feature is gated on its parent module (the old disabled checkbox is now a confirm that offers the parent);
 //  3. one plain line explains each switch and raw module keys never show (decision 235).
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -27,7 +27,7 @@ function mount(eventsOn = true) {
     if (init?.method) return {};
     if (path.endsWith("/modules")) return modules(eventsOn);
     if (path.endsWith("/roles")) return [];
-    return { id: 7, enabled_modules: eventsOn ? ["events"] : [], enabled_features: ["events.invites"] };
+    return { id: 7, enabled_modules: eventsOn ? ["events"] : [], enabled_features: ["events.invites"], features_version: "v1" };
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const invalidate = vi.spyOn(client, "invalidateQueries");
@@ -49,7 +49,7 @@ it("lets staff enable organization audiences while preserving other features and
   expect(toggle).not.toBeChecked();
   fireEvent.click(toggle);
   await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/makerspaces/7", {
-    method: "PATCH", body: JSON.stringify({ enabled_features: ["events.invites", feature] }),
+    method: "PATCH", body: JSON.stringify({ expected_features_version: "v1", enabled_features_add: [feature], enabled_features_remove: [] }),
   }));
   await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["makerspace-settings", 7] }));
 });

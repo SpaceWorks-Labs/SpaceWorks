@@ -20,6 +20,7 @@ from apps.admin_api.views_makerspace_images import (
     MakerspaceLogoImageView,
 )
 from apps.audit import services as audit
+from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.capability_audit import record_features_changed
 from apps.makerspaces.domain_audit import record_domain_change
 from apps.makerspaces.models import Makerspace
@@ -154,7 +155,8 @@ class MakerspaceListCreateView(generics.ListCreateAPIView):
         summary="Update a makerspace's settings",
         description=(
             "Needs manage_makerspace. `enabled_modules` is superadmin-owned and edited only "
-            "in /control/ or the module console: a body carrying it is refused with 403."
+            "in /control/ or the module console: a body carrying it is refused with 403. "
+            "Feature deltas require the current features_version and return 409 stale_version on a mismatch."
         ),
         responses={
             200: MakerspaceSerializer,
@@ -162,6 +164,9 @@ class MakerspaceListCreateView(generics.ListCreateAPIView):
             401: OpenApiResponse(description="Authentication required."),
             403: OpenApiResponse(description="The body carries `enabled_modules`."),
             404: _NOT_FOUND,
+            409: OpenApiResponse(ErrorSerializer, description=(
+                "`stale_version`, or switch-off blocked by `machine_sessions_open`, `tagout_open`, or `pauses_active`."
+            )),
         },
     ),
 )
@@ -195,13 +200,21 @@ class MakerspaceDetailView(generics.RetrieveUpdateAPIView):
         self._makerspace_object = super().get_object()
         return self._makerspace_object
 
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        # Validate the feature delta against the same row this request will save.
+        # Other writers and feature-gated services serialize on this row as well.
+        current = self.get_object()
+        locked = Makerspace.objects.select_for_update(no_key=True).get(pk=current.pk)
+        serializer = self.get_serializer(locked, data=request.data, partial=kwargs.get("partial", False))
+        serializer.is_valid(raise_exception=True)
+        self.perform_update(serializer)
+        return Response(serializer.data)
+
     def perform_update(self, serializer):
         # Feature OFF must serialize with services that re-check the same row under
         # lock. Otherwise a station sync can pass its gate while this PATCH commits OFF.
         with transaction.atomic():
-            serializer.instance = Makerspace.objects.select_for_update().get(
-                pk=serializer.instance.pk
-            )
             requested = set(serializer.validated_data)
             before = settings_audit.snapshot(serializer.instance, requested)
             previous_features = list(serializer.instance.enabled_features)

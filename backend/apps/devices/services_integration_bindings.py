@@ -58,11 +58,18 @@ def create_integration(actor, makerspace_id, machine_type, *, kind, enabled, con
                                   code="integration_exists") from exc
 
 
+def _locked_integration(actor, candidate):
+    lock_tenant(candidate.makerspace_id)
+    row = get_object_or_404(MachineTypeIntegration.objects.select_for_update(),
+                            pk=candidate.pk, makerspace_id=candidate.makerspace_id)
+    authorize_type_staff(actor, row.makerspace_id, row.machine_type)
+    return row
+
+
 def update_integration(actor, pk, changes):
-    scoped_integration(actor, pk)
+    candidate = scoped_integration(actor, pk)
     with transaction.atomic():
-        row = get_object_or_404(MachineTypeIntegration.objects.select_for_update(), pk=pk)
-        lock_tenant(row.makerspace_id)
+        row = _locked_integration(actor, candidate)
         for field, value in changes.items():
             setattr(row, field, value)
         row.save(update_fields=[*changes, "updated_at"])
@@ -73,10 +80,9 @@ def update_integration(actor, pk, changes):
 
 
 def delete_integration(actor, pk):
-    scoped_integration(actor, pk)
+    candidate = scoped_integration(actor, pk)
     with transaction.atomic():
-        row = get_object_or_404(MachineTypeIntegration.objects.select_for_update(), pk=pk)
-        lock_tenant(row.makerspace_id)
+        row = _locked_integration(actor, candidate)
         audit.record(actor, "devices.integration_unbound", makerspace=row.makerspace, target=row, meta={
             "machine_type_id": row.machine_type_id, "kind": row.kind, "enabled": row.enabled,
             "config_schema_version": row.config_schema_version})

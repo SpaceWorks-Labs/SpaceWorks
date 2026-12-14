@@ -244,13 +244,13 @@ EXEMPTIONS = {
         '61f8ab60a2803fa36d4ab1ebe2d481dc0b825dea0a1d9d2afa42aca574180acf',
         'helper named for its contract: only called with the envelope fetched select_for_update inside confirm_password_reset'),
     'apps/accounts/services_password_reset_confirmation.py::confirm_password_reset::save#1': (
-        '45b28e8706b3faea60febc9f4512dcae8468a290246f9abd236084427b82f1b1',
+        '9d5e91393a8ccc05f30a39034c4ca1ebc0e4a8687e61940ca16cb0a1f6b1c73d',
         'user locked via lock_recovery_account then PasswordResetEnvelope select_for_update inside recovery_transaction; attempts and terminal state are written from the locked row'),
     'apps/accounts/services_password_reset_confirmation.py::confirm_password_reset::save#2': (
-        '45b28e8706b3faea60febc9f4512dcae8468a290246f9abd236084427b82f1b1',
+        '9d5e91393a8ccc05f30a39034c4ca1ebc0e4a8687e61940ca16cb0a1f6b1c73d',
         'user locked via lock_recovery_account then PasswordResetEnvelope select_for_update inside recovery_transaction; attempts and terminal state are written from the locked row'),
     'apps/accounts/services_password_reset_confirmation.py::confirm_password_reset::save#3': (
-        '45b28e8706b3faea60febc9f4512dcae8468a290246f9abd236084427b82f1b1',
+        '9d5e91393a8ccc05f30a39034c4ca1ebc0e4a8687e61940ca16cb0a1f6b1c73d',
         'user locked via lock_recovery_account then PasswordResetEnvelope select_for_update inside recovery_transaction; attempts and terminal state are written from the locked row'),
     'apps/accounts/services_password_reset_drain.py::_finish_claimed_terminal::update#1': (
         '11148e42cdb7fa3d0ae243ab1e48ae1ebb9146a42fc3d189fce919dfe3abade2',

@@ -85,7 +85,7 @@ class MyProjectDetailView(AccountOwnerView):
 
 
 class ProjectTeammatesView(AccountOwnerView):
-    @extend_schema(tags=[TAG], summary="Add a teammate (owner only): the project lists on their profile at once",
+    @extend_schema(tags=[TAG], summary="Add an adult teammate or invite a minor (project owner only)",
                    request=TeammateAddSerializer, responses={200: ShowcaseProjectSerializer, **PROJECT_ERRORS})
     def post(self, request, pk):
         user = self.actor(request)

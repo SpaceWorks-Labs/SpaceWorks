@@ -92,7 +92,11 @@ describe('closed application action contracts', () => {
       offered()
       fireEvent.click(screen.getByRole('button', { name: label }))
       // Decision 1121: declining gives the place away, so it confirms first.
-      if (decision === 'decline') fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Decline offer' }))
+      if (decision !== 'accept') {
+        expect(admissionFlow.mutate).not.toHaveBeenCalled()
+        const name = decision === 'decline' ? 'Decline offer' : 'Join the waitlist'
+        fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }))
+      }
       expect(admissionFlow.mutate).toHaveBeenCalledWith({ route: 'application_rsvp', body: { expected_version: 7, decision } })
     })
   it('keeps withdrawal on its dedicated command and reason', () => {

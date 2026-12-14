@@ -50,11 +50,11 @@ def locked_device(principal):
     return makerspace, device
 
 
-def owned_command(device, command_id):
+def owned_command(device, command_id, *, staff_review=False):
     command = DeviceCommand.objects.select_for_update().filter(pk=command_id, device=device, makerspace_id=device.makerspace_id).first()
     if command is None:
         raise NotFound()
-    if command.device_key_version != device.key_version:
+    if not staff_review and command.device_key_version != device.key_version:
         raise PermissionDenied(gettext("Command belongs to a previous device key."))
     return command
 
@@ -103,7 +103,7 @@ def live_target(job, device, *, require_running=True):
     return request, machine, binding
 
 
-def owned_job(device, job_id):
+def owned_job(device, job_id, *, staff_review=False):
     require_adapter(device.makerspace_id)
     if device.kind not in JOB_KINDS:
         raise PermissionDenied(gettext("A printer or adapter device is required."))
@@ -111,6 +111,6 @@ def owned_job(device, job_id):
     identity = PrinterJob.objects.filter(pk=job_id, device=device, makerspace_id=device.makerspace_id).values("command_id").first()
     if identity is None:
         raise NotFound()
-    command = owned_command(device, identity["command_id"])
+    command = owned_command(device, identity["command_id"], staff_review=staff_review)
     job = PrinterJob.objects.select_for_update().get(pk=job_id)
     return job, command

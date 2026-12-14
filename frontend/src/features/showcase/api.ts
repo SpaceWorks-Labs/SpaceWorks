@@ -47,7 +47,8 @@ export function useProjectMutation<V>(run: (variables: V) => Promise<unknown>) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: run,
-    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: myProjectsKey }), client.invalidateQueries({ queryKey: ownProfileKey })]),
+    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: myProjectsKey }), client.invalidateQueries({ queryKey: ownProfileKey }),
+      client.invalidateQueries({ queryKey: ["member", "showcase"] })]),
   });
 }
 
@@ -59,6 +60,23 @@ export const addTeammate = ({ id, accountId }: { id: number; accountId: number }
   memberRequest<ShowcaseProject>(`${ROOT}/${id}/teammates`, { method: "POST", body: json({ account_id: accountId }) });
 export const removeTeammate = ({ id, userId }: { id: number; userId: number }) =>
   memberRequest<ShowcaseProject | void>(`${ROOT}/${id}/teammates/${userId}`, { method: "DELETE" });
+
+type PendingInvite = { id: number; account_id: number; display_name: string; created_at: string };
+export function usePendingInvites(projectId: number, selfId: number | null, enabled: boolean) {
+  const client = useQueryClient();
+  const path = `${ROOT}/${projectId}/invitations`;
+  const queryKey = ["member", "project-invitations", selfId, projectId];
+  const invites = useQuery({
+    queryKey, queryFn: () => memberRequest<PendingInvite[]>(path), enabled, retry: false,
+  });
+  const refresh = () => client.invalidateQueries({ queryKey });
+  const cancel = useMutation({
+    mutationFn: (inviteId: number) => memberRequest<void>(`${path}/${inviteId}`, { method: "DELETE" }),
+    onSuccess: refresh,
+  });
+  return { invites, cancel, refresh };
+}
+
 export const removeGalleryImage = ({ id, imageId }: { id: number; imageId: number }) =>
   memberRequest<ShowcaseProject>(`${ROOT}/${id}/gallery/${imageId}`, { method: "DELETE" });
 export const clearBanner = (id: number) => memberRequest<ShowcaseProject>(`${ROOT}/${id}/banner`, { method: "DELETE" });
@@ -118,6 +136,7 @@ export function useProjectGallery(makerspaceId: number, params: GalleryParams) {
   return useQuery({
     queryKey: ["member", "showcase", makerspaceId, "projects", params],
     queryFn: () => memberRequest<Page<ShowcaseProject>>(`/member/makerspaces/${makerspaceId}/projects${qs(params)}`),
+    placeholderData: (previous, query) => query?.queryKey[2] === makerspaceId ? previous : undefined,
     retry: false,
   });
 }
@@ -136,6 +155,14 @@ export function useStaffProjects(makerspaceId: number, q: string, page: number, 
   });
 }
 export type HideTarget = { kind: "skill"; membership_id: number; skill_key: string } | { kind: "project"; project_id: number };
+export function useHideReason(makerspaceId: number, hideId?: number) {
+  return useQuery({
+    queryKey: ["staff", "showcase", makerspaceId, "hide", hideId],
+    queryFn: () => staffRequest<{ reason: string }>(`${adminRoot(makerspaceId)}/hides/${hideId}`),
+    enabled: hideId !== undefined, retry: false,
+  });
+}
+
 export function useHideMutations(makerspaceId: number) {
   const client = useQueryClient();
   const refresh = () => client.invalidateQueries({ queryKey: ["staff", "showcase", makerspaceId] });

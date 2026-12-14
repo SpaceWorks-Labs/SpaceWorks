@@ -5,12 +5,12 @@ from django.utils import timezone
 from apps.events.models import Event, EventSeries
 from apps.events.programme_locks import fences, lock_authority
 from apps.makerspaces.guards import require_module_locked
-from apps.payments.event_payouts.errors import require
+from apps.payments.event_payouts.errors import PayoutError, require
 from apps.tenant_migration.gate_runtime import boundary_tenant_write
 from .definition_models import EventStageForm
 from .response_models import StageFormAssignment, StageFormResponse
 from .upload_models import StageFormAsset
-from .upload_workflow import claim_validation_locked, finish_validation_locked
+from .upload_workflow import claim_validation_locked, expire_locked, finish_validation_locked
 from .upload_commands import editable
 from .file_validation import inspect_file
 
@@ -48,8 +48,7 @@ def locked_asset(seed, *, runtime=True):
             require_active_principal(live, fresh.makerspace)
             require(not MakerspaceMembership.objects.filter(user=live, makerspace=fresh.makerspace)
                 .exclude(status="active").exists(), "account_restricted", status=403)
-            current = get_object_or_404(StageFormAsset, pk=seed.pk, event=fresh, owner_member=live)
-            editable(current.assignment, actor=live)
+            get_object_or_404(StageFormAsset, pk=seed.pk, event=fresh, owner_member=live)
         admit_capabilities(event_seed, "staged_forms.upload_jobs.locked_asset", revalidate=revalidate)
     from .transactions import prepared_keys
     keys = prepared_keys(event_seed.makerspace_id) if runtime else nullcontext()
@@ -86,15 +85,43 @@ def validate_asset(asset_id, *, store=None):
         return _validate_asset(seed, store=store)
 
 
+def validation_editable(asset, *, actor, now):
+    try:
+        editable(asset.assignment, actor=actor, now=now)
+    except PayoutError as exc:
+        if exc.detail.get("code") != "stage_response_closed":
+            raise
+        from .trigger_service import participation_live
+
+        row = asset.assignment
+        # A reschedule may temporarily close a previously open upload window.
+        if (row.state == "scheduled" and row.event.status != "cancelled" and not row.imported_paused
+                and row.next_stage_locked_at is None and row.response.state in ("draft", "submitted")
+                and participation_live(row) and now < row.opens_at
+                and (asset.expires_at is None or now < asset.expires_at)):
+            return False
+        expire_locked(asset, now=now)
+        return False
+    if asset.expires_at and now >= asset.expires_at:
+        expire_locked(asset, now=now)
+        return False
+    return True
+
+
 def _validate_asset(seed, *, store=None):
     from apps.accounts.models import User
     from apps.events.submissions.scanning import scan
     from .storage import storage, ScanReader
     actor = User.objects.get(pk=seed.owner_member_id)
     with locked_asset(seed) as asset:
-        editable(asset.assignment, actor=actor)
-        require(asset.expires_at is None or timezone.now() < asset.expires_at, "stage_file_expired", status=410)
-        token = claim_validation_locked(asset, now=timezone.now())
+        now = timezone.now()
+        if asset.state not in ("uploaded", "validating"):
+            return asset.state
+        if asset.lease_until and asset.lease_until > now:
+            return asset.state
+        if not validation_editable(asset, actor=actor, now=now):
+            return asset.state
+        token = claim_validation_locked(asset, now=now)
     result, error = None, None
     try:
         store = store or storage()
@@ -116,6 +143,6 @@ def _validate_asset(seed, *, store=None):
                          "stage_file_size_mismatch", "stage_file_type_unsupported", "stage_file_invalid", "stage_file_infected", "stage_final_collision"}:
             error = "stage_file_invalid"
     with locked_asset(seed) as current:
-        editable(current.assignment, actor=actor)
-        finish_validation_locked(current, token=token, result=result, error_code=error)
+        if current.lease_token == token and validation_editable(current, actor=actor, now=timezone.now()):
+            finish_validation_locked(current, token=token, result=result, error_code=error)
     return current.state

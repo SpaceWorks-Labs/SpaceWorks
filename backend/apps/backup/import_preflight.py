@@ -72,12 +72,12 @@ def validate_import_preflight(
     continuity_secrets = _read_json_file(
         continuity_secrets_file, "continuity-secret"
     )
+    _validate_continuity_secrets(continuity_secrets)
     from apps.backup.import_preflight_bundle import validate_bundle
 
     validate_bundle(
         Path(bundle), manifest, manifest_file, continuity_secrets_file
     )
-    _validate_continuity_secrets(continuity_secrets)
     _validate_target_compatibility(manifest)
     return ImportPreflightResult(
         manifest=manifest,

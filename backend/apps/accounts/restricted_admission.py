@@ -12,6 +12,7 @@ The exception is deliberately narrow:
   may select on the phone), the signed receipt download, the outstanding-per-currency
   summary (`my-usage`, which answers a restricted account with its payments alone), and
   sign-out;
+* a restricted borrower can also return a held tool, presign its return evidence, and read current loans;
 * only for a person's browser session or a native MEMBER grant -- a staff or event grant of a
   restricted account stays refused, so no staff authority is ever exercised;
 * every admitted view re-checks ownership itself (`member_may_see_own_charges`,
@@ -35,7 +36,7 @@ OUTSTANDING_SUMMARY_ROUTES = frozenset({"member-my-usage"})
 
 
 def restricted_admitted_routes():
-    """Every url name a restricted or suspended session may still reach."""
+    """Routes shared by restricted and suspended sessions."""
     from apps.makerspaces.origin_scope_own_charges import OWN_CHARGE_ROUTES
 
     return OWN_CHARGE_ROUTES | RECEIPT_DOWNLOAD_ROUTES | OUTSTANDING_SUMMARY_ROUTES | SIGN_OUT_ROUTES
@@ -53,8 +54,26 @@ def restricted_route_admitted(user, request):
 
     if not getattr(user, "is_active", False) or not is_person(user):
         return False
-    name = getattr(getattr(request, "resolver_match", None), "url_name", None)
-    return name in restricted_admitted_routes()
+    match = getattr(request, "resolver_match", None)
+    name = getattr(match, "url_name", None)
+    if name in restricted_admitted_routes():
+        return True
+    if user.access_status != "restricted" or getattr(match, "namespace", "") != "hardware_requests":
+        return False
+    if name == "public-tool-return":
+        return request.method == "POST"
+    if name == "member-borrowing-history":
+        return request.method in {"GET", "HEAD"} and request.query_params.get("period") == "current"
+    if name == "public-tool-evidence-url" and request.method == "POST":
+        from collections.abc import Mapping
+        from rest_framework.exceptions import ParseError, UnsupportedMediaType
+
+        try:
+            data = request.data
+        except (ParseError, UnsupportedMediaType):
+            return False
+        return isinstance(data, Mapping) and data.get("evidence_type") == "return"
+    return False
 
 
 def state_may_sign_in(user):

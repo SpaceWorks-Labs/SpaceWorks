@@ -6,8 +6,18 @@ umask 077
 
 ROOT="${SPACEWORKS_UPDATE_INSTALL_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 cd "$ROOT"
+ROOT="$(pwd -L)"
+if (( EUID == 0 )); then
+  helper="$ROOT/scripts/installer/restore-owner.sh"
+  path="$helper"; while :; do
+    [[ ! -L "$path" && "$(stat -c %u -- "$path")" == 0 ]] && (( !(8#$(stat -c %a -- "$path") & 022) )) || exit 64
+    [[ "$path" != / ]] || break; path="$(dirname "$path")"
+  done
+  [[ -f "$helper" && "$(stat -c %h -- "$helper")" == 1 ]] || exit 64
+fi
 source "$ROOT/scripts/installer/restore-owner.sh"
 require_restore_root "$ROOT/scripts/import-backup.sh" "$@"
+require_trusted_restore_helpers "$ROOT/scripts" import-backup.sh installer/import-environment.sh setup-host-orchestration.sh installer/setup-lock.sh
 COMPOSE=("$ROOT/scripts/spaceworks-compose.sh" bundled)
 source "$ROOT/scripts/installer/host-paths.sh"
 resolve_host_paths || exit $?
@@ -74,16 +84,25 @@ import sys
 import tarfile
 
 archive, manifest_output, keys_output = map(pathlib.Path, sys.argv[1:])
-with tarfile.open(archive) as bundle:
-    members = {member.name.lstrip("./"): member for member in bundle.getmembers()}
+with tarfile.open(archive, mode="r:") as bundle:
+    members = {}
+    for member in bundle:
+        name = member.name.removeprefix("./")
+        if name not in {"manifest.json", "keys/env.json"}:
+            continue
+        if name in members:
+            raise SystemExit("The archive repeats a metadata member.")
+        members[name] = member
     for name, output in (("manifest.json", manifest_output), ("keys/env.json", keys_output)):
         member = members.get(name)
-        if member is None or not member.isfile():
+        limit = 64 * 1024 * 1024 if name == "manifest.json" else 1024 * 1024
+        if member is None or not member.isfile() or member.issparse() or not 0 <= member.size <= limit:
             raise SystemExit(f"The archive has no regular {name} member.")
         source = bundle.extractfile(member)
         if source is None:
             raise SystemExit(f"The archive member {name} cannot be read.")
-        output.write_bytes(source.read())
+        with source:
+            output.write_bytes(source.read(limit + 1))
 PY
 
 preflight_args=(

@@ -6,6 +6,7 @@ import { collectPublicPages } from "../../lib/collectPublicPages";
 import type { PaginatedResponse } from "../../types/inventory";
 import type { CustomAnswers, CustomFormSchema } from "../forms/customFormTypes";
 import type { GalleryPhoto } from "../../components/ui/Gallery";
+import { useOperationId } from "../staff/eventProgramme/useOperationId";
 
 export type PublicBookableSpace = {
   public_token: string;
@@ -94,13 +95,15 @@ export function usePublicAvailability(slug: string, token: string, startsAt: str
 
 export function useSubmitPublicBooking(slug: string, token: string) {
   const queryClient = useQueryClient();
+  const operationId = useOperationId();
   return useMutation({
     mutationFn: (payload: PublicBookingInput) => tenantMemberRequest<PublicBookingResult>(
       slug,
       pathFor(BOOK_PATH, slug, token),
-      { method: "POST", body: JSON.stringify(payload) },
+      { method: "POST", headers: { "Idempotency-Key": operationId({ slug, token, payload }) }, body: JSON.stringify(payload) },
     ),
     onSuccess: async (result) => {
+      operationId(null);
       await queryClient.invalidateQueries({ queryKey: ["member", slug] });
       if (result.status === "confirmed") {
         await queryClient.invalidateQueries({ queryKey: publicBookingKeys.availabilityPrefix(slug, token) });

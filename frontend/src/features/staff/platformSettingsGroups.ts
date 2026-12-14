@@ -27,7 +27,7 @@ export const platformSettingsGroups = (): readonly SettingsGroup[] => [
 ];
 
 /** The platform pages the menu links to, with their title and one line of help. */
-export function platformSettingsLinks(): Record<string, { title: string; href: string; help: string }> {
+export function platformSettingsLinks(managedPlans: boolean): Record<string, { title: string; href: string; help: string }> {
   const href = (path: string) => consoleSessionHref(path, "platform");
   return {
     "tab:platform-dashboard": { title: t`Platform dashboard`, href: href("/admin/platform-dashboard"),
@@ -44,10 +44,10 @@ export function platformSettingsLinks(): Record<string, { title: string; href: s
       help: t`Dashboards across every space.` },
     "tab:platform-limits": { title: t`Per-space limits`, href: href("/admin/platform-limits"),
       help: t`Each space's limits (one at a time or in bulk), hosting other makerspaces and request rates.` },
-    "tab:hosting-plans": { title: t`Hosting plans`, href: href("/admin/platform-spaces#plans"),
+    ...(managedPlans ? { "tab:hosting-plans": { title: t`Hosting plans`, href: href("/admin/platform-spaces#plans"),
       help: t`The plans hosted spaces run under, on the Spaces page.` },
     "tab:hosting-invoices": { title: t`Hosting invoices`, href: href("/admin/platform-spaces#billing"),
-      help: t`Invoices for hosted spaces and how they are paid, on the Spaces page.` },
+      help: t`Invoices for hosted spaces and how they are paid, on the Spaces page.` } } : {}),
     "tab:platform-data": { title: t`Data & recovery`, href: href("/admin/platform-data"),
       help: t`Backups, offsite copies, restore drills and moving spaces between servers.` },
     "tab:platform-security": { title: t`Security & audit`, href: href("/admin/platform-security"),

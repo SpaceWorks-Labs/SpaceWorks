@@ -3,6 +3,7 @@
 from django.urls import path
 
 from .views_announcements import (
+    AnnouncementRetryEmailView,
     AnnouncementCancelView, AnnouncementDetailView, AnnouncementListCreateView, PlatformNoticesView,
     PublicAvailabilityView,
 )
@@ -43,6 +44,8 @@ admin_urlpatterns = [
          name="admin-platform-hosting-request-reject"),
     path("platform/announcements", AnnouncementListCreateView.as_view(), name="admin-platform-announcements"),
     path("platform/announcements/<int:pk>", AnnouncementDetailView.as_view(), name="admin-platform-announcement"),
+    path("platform/announcements/<int:pk>/retry-email", AnnouncementRetryEmailView.as_view(),
+         name="admin-platform-announcement-retry-email"),
     path("platform/announcements/<int:pk>/cancel", AnnouncementCancelView.as_view(),
          name="admin-platform-announcement-cancel"),
 ]

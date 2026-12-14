@@ -52,11 +52,13 @@ def existing_row(scope):
 
 def summary(scope, row=None):
     row = row or _row(scope)
+    from .db_sync import failed_views
+
     available, reason = provisioning.availability()
     return {
         "available": available, "reason": reason, "views_version": VIEWS_VERSION, "provider": row.provider,
         "configured": bool(uses_metabase(row.provider) and row.metabase_url and row.embed_secret),
-        "dashboards": list(row.dashboards or []),
+        "dashboards": list(row.dashboards or []), "views_failed": failed_views() if available else [],
     }
 
 

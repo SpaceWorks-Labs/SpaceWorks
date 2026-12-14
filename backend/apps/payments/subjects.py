@@ -4,7 +4,20 @@ Snapshots preserve the title charged at creation even when live event and space 
 edited; the generic subject display is the final fallback after a purge or ownership mismatch.
 """
 
+from django.utils.translation import gettext
+
 from apps.payments.models import Payment
+
+RENEWAL_SNAPSHOT_PREFIX = "Membership renewal: "
+
+
+def render_renewal_snapshot(snapshot):
+    """Translate the system heading while preserving the frozen, space-authored plan name."""
+    if snapshot.startswith(RENEWAL_SNAPSHOT_PREFIX):
+        return gettext("Membership renewal: {plan}").format(plan=snapshot[len(RENEWAL_SNAPSHOT_PREFIX):])
+    if not snapshot or snapshot == "Membership renewal":
+        return gettext("Membership renewal")
+    return snapshot
 
 
 def resolve_subject_labels(payments):
@@ -92,6 +105,8 @@ def resolve_subject_labels(payments):
 
 
 def subject_label(payment, labels):
+    if payment.subject_type == Payment.SubjectType.MEMBERSHIP_TERM:
+        return render_renewal_snapshot(payment.subject_label)
     if payment.subject_label:
         return payment.subject_label
     resolved = labels.get((payment.subject_type, payment.subject_id))

@@ -1,3 +1,4 @@
+from apps.core.ascii_int import ascii_int
 from apps.accounts.staff_identity import person_q
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from django.shortcuts import get_object_or_404
@@ -81,8 +82,8 @@ def _more_roster_filters(queryset, params):
         queryset = queryset.filter(
             Q(user__username__icontains=term) | Q(user__first_name__icontains=term)
             | Q(user__last_name__icontains=term) | Q(user__email__icontains=term))
-    if str(params.get("role", "")).isdigit():
-        queryset = queryset.filter(Q(assigned_role_id=int(params["role"])) | Q(additional_roles__role_id=int(params["role"]))).distinct()
+    if (role_id := ascii_int(params.get("role"))) is not None:
+        queryset = queryset.filter(Q(assigned_role_id=role_id) | Q(additional_roles__role_id=role_id)).distinct()
     if params.get("standing") in ("active", "restricted", "suspended"):
         queryset = queryset.filter(user__access_status=params["standing"])
     for key, lookup in (("joined_after", "created_at__date__gte"), ("joined_before", "created_at__date__lte")):

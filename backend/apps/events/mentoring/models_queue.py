@@ -105,6 +105,10 @@ class EventHelpAction(ScopedPiiModelMixin, AppendOnly, EventBound):
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
     kind = models.CharField(max_length=16)
     note = models.TextField(blank=True)
+    from_assignment = models.ForeignKey("events.EventRoleAssignment", null=True, blank=True,
+                                        on_delete=models.RESTRICT, related_name="+")
+    to_assignment = models.ForeignKey("events.EventRoleAssignment", null=True, blank=True,
+                                      on_delete=models.RESTRICT, related_name="+")
     rating = models.PositiveSmallIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

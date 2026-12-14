@@ -1,5 +1,8 @@
+from hashlib import sha256
+
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
+from django.utils.translation import gettext
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -37,6 +40,8 @@ class MemberLoanRenewView(APIView):
     staff = False
 
     @extend_schema(tags=["Loans"], summary="Extend an issued loan within its policy",
+                   parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER,
+                                                description="Repeat the key to return the result of the same renewal.")],
                    request=EmptyRenewalSerializer, responses={
                        200: LoanRenewalSerializer, 400: ErrorSerializer,
                        401: ErrorSerializer, 403: ErrorSerializer, 404: ErrorSerializer,
@@ -63,7 +68,11 @@ class MemberLoanRenewView(APIView):
             require_self_renewal_allowed(makerspace, MakerspaceLoanPolicy.for_makerspace(makerspace))
         require_feature(makerspace, "loans.renewals")
         EmptyRenewalSerializer(data=request.data).is_valid(raise_exception=True)  # authorize before validate (1169)
-        updated = workflow.renew_loan(request.user, loan, staff=self.staff)
+        key = request.headers.get("Idempotency-Key", "").strip()
+        if len(key) > 64:
+            raise serializers.ValidationError({"detail": gettext("The Idempotency-Key is too long."), "code": "idempotency_key_invalid"})
+        updated = workflow.renew_loan(request.user, loan, staff=self.staff,
+                                      operation=sha256(key.encode()).hexdigest() if key else "")
         return Response(LoanRenewalSerializer(updated).data)
 
 

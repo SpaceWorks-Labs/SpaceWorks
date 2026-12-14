@@ -133,7 +133,8 @@ export function tenantPath(mode: "central" | "single", slug: string, subpath = "
   return cleanSubpath ? `/m/${slug}/${cleanSubpath}` : `/m/${slug}`;
 }
 
-export function useTenantPath(slug: string) {
-  const tenant = useTenant();
-  return (subpath = "") => tenantPath(tenant.mode, slug, subpath);
+export function useTenantPath(slug: string, fallbackMode?: "central" | "single") {
+  const mode = useOptionalTenant()?.mode ?? fallbackMode;
+  if (!mode) throw new Error(MISSING_PROVIDER);
+  return (subpath = "") => tenantPath(mode, slug, subpath);
 }

@@ -101,7 +101,7 @@ def apply_areas(actor, space, answers):
         if not MakerspacePaymentSettings.objects.filter(makerspace=space).exists():
             raise
     payment = MakerspacePaymentSettings.objects.filter(makerspace=space).select_for_update().first()
-    space = Makerspace.objects.select_for_update().get(pk=space.pk)
+    space = Makerspace.objects.select_for_update(no_key=True).get(pk=space.pk)
     if payment is None and MakerspacePaymentSettings.objects.filter(makerspace=space).exists():
         raise SettingsCreatedDuringLock()
     previous_features = set(space.enabled_features)

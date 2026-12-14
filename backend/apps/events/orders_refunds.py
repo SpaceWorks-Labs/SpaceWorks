@@ -95,6 +95,7 @@ def seat_cancelled(registration, *, actor):
 def event_cancelled(event, *, actor):
     from apps.payments.reconciliation import cancel_pending
     from apps.payments.refund_policy import refundable_balance
+    from .orders_codes import release_order_uses
     from .orders_settlement import order_payment, release_hold
     for order in EventOrder.objects.select_for_update().filter(event=event).order_by("pk"):
         if order.status == EventOrder.Status.PENDING:
@@ -102,6 +103,7 @@ def event_cancelled(event, *, actor):
             order.save(update_fields=["status", "closed_at"])
             release_hold(getattr(order, "hold", None), "cancelled")
             cancel_pending(makerspace=order.makerspace, subject_type="event_order", subject_id=order.pk, actor=actor)
+            release_order_uses(order, actor)
             record(actor, "event.order_cancelled", makerspace=order.makerspace, target=order,
                    meta={"order_id": order.pk, "reason": "event_cancelled"})
         elif order.status == EventOrder.Status.PAID:

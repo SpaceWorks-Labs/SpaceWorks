@@ -57,19 +57,27 @@ def update_smart_group(actor, group, changes):
 class SmartGroupInUse(GroupingError):
     status_code = 409
 
-    def __init__(self, plan_ids):
-        super().__init__("smart_group_in_use", gettext(
-            "A membership plan limits renewal to this group; clear it on those plans first."))
+    def __init__(self, plan_ids, *, eligibility, auto_approval):
+        if eligibility or auto_approval:
+            message = gettext("Remove this group from eligibility and auto-approval rules before archiving it.")
+        else:
+            message = gettext("A membership plan limits renewal to this group; clear it on those plans first.")
+        super().__init__("smart_group_in_use", message)
         self.detail = {"code": "smart_group_in_use", "detail": self.detail["detail"], "plan_ids": plan_ids}
 
 
-def _refuse_if_a_plan_renews_by_it(group):
-    """FLOW-MEMBER: an archived group fails closed (nobody renews), so a live plan pointing at it blocks the archive."""
+def _refuse_if_referenced(group):
+    from apps.groupings.models_eligibility import EligibilityPolicy
     from apps.makerspaces.models import MembershipPlan
+    from apps.makerspaces.models_admission import MakerspaceMembershipSettings
     ids = list(MembershipPlan.objects.filter(renewal_smart_group=group, archived_at__isnull=True)
                .order_by("pk").values_list("pk", flat=True)[:50])
-    if ids:
-        raise SmartGroupInUse(ids)
+    eligibility = EligibilityPolicy.objects.filter(makerspace_id=group.makerspace_id,
+        rule__audience="smart_group", rule__smart_group_id=group.pk).exists()
+    auto_approval = MakerspaceMembershipSettings.objects.filter(makerspace_id=group.makerspace_id,
+        auto_approval_conditions__contains=[{"type": "smart_group", "smart_group_id": group.pk}]).exists()
+    if ids or eligibility or auto_approval:
+        raise SmartGroupInUse(ids, eligibility=eligibility, auto_approval=auto_approval)
 
 
 def set_smart_group_archived(actor, group, archived):
@@ -79,7 +87,9 @@ def set_smart_group_archived(actor, group, archived):
         if (group.archived_at is not None) == archived:
             return group
         if archived:
-            _refuse_if_a_plan_renews_by_it(group)
+            _refuse_if_referenced(group)
+        elif SmartGroup.objects.filter(makerspace=space, archived_at__isnull=True).count() >= MAX_SMART_GROUPS:
+            raise GroupingError("smart_group_limit", gettext("This space has too many smart groups."))
         group.archived_at = timezone.now() if archived else None
         try:
             with transaction.atomic():

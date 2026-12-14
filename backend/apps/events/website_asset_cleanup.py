@@ -1,4 +1,4 @@
-"""Event-owned lifecycle cleanup; history pins assets until whole-owner removal."""
+"""Retire unused event assets after pruning superseded website history."""
 
 from datetime import timedelta
 from django.db import transaction
@@ -40,19 +40,23 @@ def collect_unattached(page_id):
     page = EventPage.objects.select_for_update().filter(pk=page_id).first()
     if page is None:
         return 0
-    removed = 0
+    from .website_revisions import draft_asset_ids, prune_history_locked
+
+    prune_history_locked(page)
+    removed = []
     eligible = page.assets.filter(created_at__lte=timezone.now() - timedelta(hours=24),
-                                 eventpagerevisionasset__isnull=True, eventpagesection__isnull=True)
+                                 eventpagerevisionasset__isnull=True, eventpagesection__isnull=True).exclude(
+                                     pk__in=draft_asset_ids(page))
     for asset in eligible.order_by("pk")[:50]:
         if not website_assets.owns(asset.object_key, "events", page.makerspace_id, page.pk, asset=asset):
             continue
         job_id = schedule(asset)
+        removed.append({"asset_id": asset.pk, "size_bytes": asset.size_bytes})
         asset.delete()
         transaction.on_commit(lambda pk=job_id: clean_object(pk), robust=True)
-        removed += 1
     if removed:
         from .services_website import bump
         bump(page)
         record(None, "event.website_unattached_assets_removed", makerspace=page.makerspace,
-               target=page, meta={"count": removed, "revision": page.revision})
-    return removed
+               target=page, meta={"count": len(removed), "assets": removed, "revision": page.revision})
+    return len(removed)

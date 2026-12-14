@@ -39,6 +39,7 @@ class SpaceScheduleStateSerializer(serializers.Serializer):
     note = serializers.CharField(allow_blank=True)
     scheduled_by = serializers.CharField(allow_null=True)
     scheduled_at = serializers.DateTimeField(allow_null=True)
+    last_schedule_error_at = serializers.DateTimeField(allow_null=True)
     reminders_sent = serializers.ListField(child=serializers.CharField())
 
 

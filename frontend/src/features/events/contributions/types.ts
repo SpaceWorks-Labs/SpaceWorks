@@ -14,12 +14,12 @@ export type RoleApplication = Omit<import('../../../generated/api').Role, 'form'
 export type Shift = Omit<import('../../../generated/api').Shift, 'mentor_card' | 'signup'> & {
   mentor_card?: unknown; signup: Signup | null
 }
-export type Signup = import('../../../generated/api').Signup
+export type Signup = import('../../../generated/api').Signup & { shift_task?: string; shift_starts_at?: string; shift_ends_at?: string }
 /** Staff scope only (EV-30): who the volunteer is. `member_name` is absent on servers before 1.0.0. */
 export type AdminSignup = Signup & { member_id: number; assignment_id: number; member_name?: string }
 export type HelpRequest = import('../../../generated/api').Help
 export type HelpComment = import('../../../generated/api').Comment
-export type Booking = import('../../../generated/api').Booking
+export type Booking = import('../../../generated/api').Booking & { slot_task?: string; slot_starts_at?: string; slot_ends_at?: string }
 export interface EventScope { eventId: number; makerspaceId: number; accountId: number }
 export type RoleFormValue = Pick<ProgrammeMemberInput, 'form' | 'answers' | 'derivations' | 'save_choices'
   | 'saved_detail_versions' | 'coc' | 'optional_consents' | 'event_date_revision'> & {

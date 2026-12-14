@@ -30,7 +30,7 @@ ERRORS = {
         (401, "Not authenticated."),
         (403, "Enrollment credentials or proof of possession rejected."),
         (404, "Not found, or the module is turned off."),
-        (409, "The key is already bound to another device, or rotation reused the key."),
+        (409, "Key conflict, or reactivation reached the devices_quota_reached or adapter_bridges_quota_reached limit."),
         (410, "The enrollment was used, revoked or has expired."),
         (423, "Tenant frozen for migration."),
     )

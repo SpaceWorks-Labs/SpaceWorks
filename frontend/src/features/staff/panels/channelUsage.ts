@@ -66,17 +66,27 @@ export function topAreas(rows: readonly ChartRecord[], limit = 5) {
   }));
 }
 
-/** Distinct, new and returning active people per channel (computed on the server; counts only). */
-export function accountTotals(rows: readonly ChartRecord[]) {
-  const by = new Map<string, { active: number; fresh: number; returning: number }>();
+/** Platform rows partition each period's deduplicated counts by space. Recombine only within that period. */
+export function peakAccountCounts(rows: readonly ChartRecord[]) {
+  const by = new Map<string, Map<string, { active: number; fresh: number; returning: number }>>();
   for (const row of rows) {
-    const entry = by.get(String(row.channel)) ?? { active: 0, fresh: 0, returning: 0 };
-    if (row.measure === "active_accounts") entry.active += num(row.value);
-    if (row.measure === "new_accounts") entry.fresh += num(row.value);
-    if (row.measure === "returning_accounts") entry.returning += num(row.value);
-    by.set(String(row.channel), entry);
+    const measure = row.measure === "active_accounts" ? "active" : row.measure === "new_accounts" ? "fresh"
+      : row.measure === "returning_accounts" ? "returning" : null;
+    if (!measure) continue;
+    const channel = String(row.channel);
+    const period = String(row.period);
+    const periods = by.get(channel) ?? new Map();
+    const counts = periods.get(period) ?? { active: 0, fresh: 0, returning: 0 };
+    counts[measure] += num(row.value);
+    periods.set(period, counts);
+    by.set(channel, periods);
   }
-  return [...by].filter(([, v]) => v.active).sort(([a], [b]) => rank(a) - rank(b)).map(([channel, v]) => ({ channel, ...v }));
+  return [...by].sort(([a], [b]) => rank(a) - rank(b)).map(([channel, periods]) => ({
+    channel,
+    active: Math.max(...Array.from(periods.values(), row => row.active)),
+    fresh: Math.max(...Array.from(periods.values(), row => row.fresh)),
+    returning: Math.max(...Array.from(periods.values(), row => row.returning)),
+  })).filter(row => row.active > 0);
 }
 
 /** Each key flow with its completions per channel and every channel's share of that flow. */

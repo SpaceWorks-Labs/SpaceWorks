@@ -40,6 +40,22 @@ describe("TaxSettings", () => {
     expect(screen.queryByRole("button", { name: "Save tax settings" })).not.toBeInTheDocument();
   });
 
+  it("keeps the decimal while typing and saves 12.5 percent as 1250 basis points", async () => {
+    staffRequest.mockImplementation(async (path: string) => path.endsWith("/preview") ? preview : { ...tax, mode: "single" });
+    wrap(<TaxSettings makerspaceId={3} />);
+    const input = await screen.findByLabelText("Rate (%)");
+    for (const value of ["1", "12", "12.", "12.5"]) {
+      fireEvent.change(input, { target: { value } });
+      expect(input).toHaveValue(value);
+    }
+    fireEvent.blur(input);
+    fireEvent.click(screen.getByRole("button", { name: "Save tax settings" }));
+    await waitFor(() => {
+      const save = staffRequest.mock.calls.find(([, init]) => init?.method === "PUT");
+      expect(JSON.parse(save?.[1].body ?? "{}")).toMatchObject({ rate_bps: 1250 });
+    });
+  });
+
   it("shows a live CGST/SGST sample and saves the policy", async () => {
     staffRequest.mockImplementation((path: string, options?: { method?: string }) =>
       Promise.resolve(path.endsWith("/preview") ? preview : options?.method === "PUT" ? tax : tax));

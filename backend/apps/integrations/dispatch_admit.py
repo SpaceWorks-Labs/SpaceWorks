@@ -3,12 +3,43 @@
 `dispatch_outbox` re-exports `admit_held_email`; it imports the reservation helpers back lazily to avoid a cycle.
 """
 from django.db import transaction
+from django.db.models import Q
 
 from apps.integrations.models import EmailLog
+
+MONTHLY_QUOTA_PREFIX = "This space has used the emails this month included in its plan ("
+PLATFORM_QUOTA_PREFIX = "This space has used the emails sent with the platform mail account this month allowed by the platform ("
+
+
+def terminal_quota_refusals():
+    from .dispatch_outbox import DAILY_QUOTA_REASON
+
+    return (
+        Q(source_metadata__has_key="quota_refusal")
+        | (Q(status=EmailLog.Status.FAILED)
+           & (Q(error=DAILY_QUOTA_REASON) | Q(error__startswith=MONTHLY_QUOTA_PREFIX)
+              | Q(error__startswith=PLATFORM_QUOTA_PREFIX))
+           & ~Q(source_kind="events.ticket_claim", source_metadata__contains={"quota_admission": "held"}))
+    )
+
+
+def quota_refusal_is_terminal(log):
+    """Keep both current and legacy cap refusals out of the sending paths."""
+    from .dispatch_outbox import DAILY_QUOTA_REASON
+    if isinstance(log.source_metadata, dict) and log.source_metadata.get("quota_refusal"):
+        return True
+    if log.status != EmailLog.Status.FAILED:
+        return False
+    if (log.source_kind == "events.ticket_claim" and isinstance(log.source_metadata, dict)
+            and log.source_metadata.get("quota_admission") == "held"):
+        return False  # This source reserves quota again before every attempt.
+    return log.error == DAILY_QUOTA_REASON or log.error.startswith((MONTHLY_QUOTA_PREFIX, PLATFORM_QUOTA_PREFIX))
 
 
 def admit_held_email(log, *, manual=False):
     """Every unadmitted recoverable source reserves once before any claim."""
+    if quota_refusal_is_terminal(log):
+        return False
     if log.source_kind != "events.ticket_claim" or not isinstance(log.source_metadata, dict):
         return True
     if log.source_metadata.get("quota_admission") != "held":

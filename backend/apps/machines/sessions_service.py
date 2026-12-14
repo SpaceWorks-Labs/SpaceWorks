@@ -73,9 +73,11 @@ def _start_attempt(machine, member, *, actor, source, digest, now, capacity_lock
             makerspace = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
         machine = Machine.objects.select_for_update(no_key=True, of=("self",)).select_related(
             "makerspace", "machine_type").get(pk=machine.pk)
-        if capacity_lock:
-            machine.makerspace = makerspace
-        elif quota_limit(machine.makerspace, "machine_sessions_monthly") is not None:
+        # A switch-off can win while this start waits for the machine row. The
+        # joined SELECT can retain the earlier feature list, so read it again.
+        machine.makerspace = makerspace if capacity_lock else Makerspace.objects.get(pk=machine.makerspace_id)
+        state.require_sessions(machine.makerspace)
+        if not capacity_lock and quota_limit(machine.makerspace, "machine_sessions_monthly") is not None:
             # Never invert tenant -> machine ordering if a limit appeared mid-attempt.
             raise _SessionCapacityChanged
         require_can_start(machine, member, now=now)
@@ -128,7 +130,8 @@ def stop(session, *, actor, reason, at=None, minutes=None, flag=False):
         if session.ended_at is not None:
             raise SessionRefused("session_closed", gettext("This session has already stopped."))
         end = max(at or timezone.now(), session.started_at)
-        elapsed = round((end - session.started_at).total_seconds() / 60)
+        seconds = (end - session.started_at).total_seconds()
+        elapsed = max(1, round(seconds / 60)) if seconds else 0
         session.ended_at, session.stop_reason, session.stopped_by = end, reason, actor
         session.flagged = flag or reason in Session.AUTO_STOP_REASONS
         session.duration_minutes = max(int(minutes if minutes is not None else elapsed), 0)

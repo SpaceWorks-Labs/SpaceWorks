@@ -1,9 +1,8 @@
 """Nightly one-space archives for every live makerspace (owner decision #111 Q4).
 
 The same "automatic backups" switch that runs the nightly whole-platform backup turns
-these on. Each beat tick builds at most ``SPACES_PER_TICK`` archives, oldest-covered
-space first, so one tick stays bounded on a small server and the free profile; a space
-whose last nightly archive failed is simply due again on the next tick. Archives build
+these on. Each beat tick builds at most ``SPACES_PER_TICK`` archives, oldest attempt
+first. Failed attempts use the same nightly cooldown as successful ones. Archives build
 one at a time under the deployment lease, exactly like a "Back up now".
 """
 
@@ -12,29 +11,31 @@ from datetime import timedelta
 from django.db.models import F, Max, Q
 from django.utils import timezone
 
+from apps.audit import services as audit
 from apps.backup.models import BackupArchive, PlatformBackupSettings
 from apps.makerspaces.servability import servable_queryset
 
 NIGHTLY_INTERVAL = timedelta(hours=20)
 SPACES_PER_TICK = 2
-_LIVE_STATES = (
+_COOLDOWN_STATES = (
     BackupArchive.Status.PENDING, BackupArchive.Status.RUNNING,
-    BackupArchive.Status.PROMOTING, BackupArchive.Status.AVAILABLE,
+    BackupArchive.Status.PROMOTING, BackupArchive.Status.AVAILABLE, BackupArchive.Status.FAILED,
 )
+FAILURE_ALERT_THRESHOLD = 3
 
 
 def due_spaces(now=None, limit=SPACES_PER_TICK):
     now = now or timezone.now()
     recent = BackupArchive.objects.filter(
-        scope=BackupArchive.Scope.MAKERSPACE, trigger=BackupArchive.Trigger.NIGHTLY,
-        created_at__gte=now - NIGHTLY_INTERVAL, status__in=_LIVE_STATES,
+        scope=BackupArchive.Scope.MAKERSPACE, trigger=BackupArchive.Trigger.NIGHTLY, makerspace__isnull=False,
+        created_at__gte=now - NIGHTLY_INTERVAL, status__in=_COOLDOWN_STATES,
     ).values("makerspace_id")
     nightly = Q(backup_archives__trigger=BackupArchive.Trigger.NIGHTLY,
-                backup_archives__status=BackupArchive.Status.AVAILABLE)
+                backup_archives__scope=BackupArchive.Scope.MAKERSPACE)
     return list(
         servable_queryset().exclude(pk__in=recent)
-        .annotate(last_nightly=Max("backup_archives__completed_at", filter=nightly))
-        .order_by(F("last_nightly").asc(nulls_first=True), "pk")[:limit]
+        .annotate(last_attempt=Max("backup_archives__created_at", filter=nightly))
+        .order_by(F("last_attempt").asc(nulls_first=True), "pk")[:limit]
     )
 
 
@@ -52,6 +53,14 @@ def run_due_space_backups(limit=SPACES_PER_TICK):
         )
         result = run_archive(archive.pk)
         completed += bool(result and result.status == BackupArchive.Status.AVAILABLE)
+        if result and result.status == BackupArchive.Status.FAILED:
+            recent_statuses = list(BackupArchive.objects.filter(
+                makerspace=space, scope=BackupArchive.Scope.MAKERSPACE,
+                trigger=BackupArchive.Trigger.NIGHTLY,
+            ).order_by("-created_at", "pk").values_list("status", flat=True)[:FAILURE_ALERT_THRESHOLD])
+            if recent_statuses == [BackupArchive.Status.FAILED] * FAILURE_ALERT_THRESHOLD:
+                audit.record(None, "backup.nightly_repeated_failure", makerspace=space, target=result,
+                             meta={"consecutive_failures_at_least": FAILURE_ALERT_THRESHOLD})
     return completed
 
 

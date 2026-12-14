@@ -95,7 +95,7 @@ def claim_detail(row, *, owner=False, finance=False, detail=True):
         "appeal_due_at": row.appeal_due_at, "appeal_used": row.appeal_used,
         "domain_closed_at": row.domain_closed_at, "allowed_actions": actions, "payout": payout}
     if detail and (owner or finance):
-        value["draft"] = json.loads(row.draft_payload) if owner else None
+        value["draft"] = owner_draft(row) if owner else None
         value["revisions"] = [{"id": revision.pk, "revision": revision.revision, "submitted_at": revision.submitted_at,
             "currency": revision.currency, "total_minor": revision.total_minor,
             "lines": [line_detail(line) for line in revision.lines.order_by("line_uuid")]} for revision in row.revisions.order_by("revision")]
@@ -112,6 +112,22 @@ def claim_detail(row, *, owner=False, finance=False, detail=True):
         from .staff_projection import claim_extras
         value.update(claim_extras(row, finance=finance, detail=detail))
     return value
+
+
+def owner_draft(row):
+    from apps.payments.event_payouts.attachment_models import FinanceAttachment
+    draft = json.loads(row.draft_payload)
+    refs = [line["receipt"] for line in draft.get("lines", []) if line.get("receipt")]
+    if refs:
+        assets = FinanceAttachment.objects.filter(makerspace_id=row.event.makerspace_id, event_id_snapshot=row.event_id,
+            owner_member_id=row.member_id, purpose="reimbursement_receipt", binding_kind="claim", binding_uuid=row.uuid,
+            pk__in=[ref["asset_id"] for ref in refs])
+        names = {(pk, generation, sha): filename for pk, generation, sha, filename
+                 in assets.values_list("pk", "generation", "sha256", "original_filename")}
+        for ref in refs:
+            if filename := names.get((ref["asset_id"], ref["generation"], ref["sha256"])):
+                ref["filename"] = filename
+    return draft
 
 
 def line_detail(line):

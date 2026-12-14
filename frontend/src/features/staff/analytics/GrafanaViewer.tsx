@@ -17,7 +17,7 @@ function PublicDashboard({ scope, dashboard }: { scope: AnalyticsScope; dashboar
   const embed = useGrafanaEmbed(scope, dashboard.uid);
   if (embed.error) {
     return <Callout size="inline" tone="danger" lead={t`This dashboard could not open.`}
-      body={errorText(embed.error, "Check the Grafana connection.")} />;
+      body={errorText(embed.error, t`Check the Grafana connection.`)} />;
   }
   if (!embed.data) return <LogoLoader size={48} className="min-h-96 py-3" />;
   return (
@@ -55,7 +55,7 @@ function RenderedDashboard({ scope, dashboard }: { scope: AnalyticsScope; dashbo
   return (
     <div className="grid gap-2">
       {error ? <Callout size="inline" tone="danger" lead={t`This dashboard could not be drawn.`}
-        body={errorText(error, "Check the Grafana connection and its image renderer.")} />
+        body={errorText(error, t`Check the Grafana connection and its image renderer.`)} />
         : image ? <img className="w-full rounded-xl border border-line bg-bg" src={image} alt={dashboard.title} />
           : <LogoLoader size={48} className="min-h-96 py-3" />}
       <div><button className="desk-button" type="button" onClick={() => setVersion((value) => value + 1)}>{t`Refresh image`}</button></div>
@@ -75,7 +75,7 @@ export function GrafanaViewer({ scope }: { scope: AnalyticsScope }) {
   if (summary.isLoading) return <LogoLoader size={48} className="min-h-40 py-3" />;
   if (summary.error || !summary.data) {
     return <Callout size="inline" tone="danger" lead={t`Grafana dashboards could not load.`}
-      body={errorText(summary.error, "Try again in a moment.")} />;
+      body={errorText(summary.error, t`Try again in a moment.`)} />;
   }
   const current = dashboards.find((entry) => entry.uid === selected);
   return (

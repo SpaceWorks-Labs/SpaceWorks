@@ -1,6 +1,6 @@
 /** Local wire contracts until G regenerates the shared OpenAPI client. */
 export type FinanceScope = { actorId: number; makerspaceId: number };
-export type PayoutAction = "view" | "export" | "record" | "amend" | "cancel" | "hold" | "release_hold"
+export type PayoutAction = "view" | "export" | "record" | "amend" | "cancel" | "close_remainder" | "hold" | "release_hold"
   | "acknowledge_eligibility" | "reveal_payee" | "verify_payee" | "request_payee_correction"
   | "submit_payee" | "delete_payee";
 export type Actionable = { allowed_actions?: readonly PayoutAction[] };

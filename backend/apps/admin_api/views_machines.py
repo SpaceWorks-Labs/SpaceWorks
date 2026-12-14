@@ -1,8 +1,4 @@
-from decimal import Decimal
-
 from django.db import transaction
-from django.db.models import Sum
-from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status
@@ -20,6 +16,7 @@ from apps.audit import services as audit
 from apps.machines import access
 from apps.machines.models import Machine, MachineType
 from apps.machines.serializers import MachineListResponseSerializer, MachineSerializer
+from apps.machines.usage_totals import annotate_machine_usage
 from apps.makerspaces import limits
 from apps.makerspaces.guards import require_module, require_module_locked
 
@@ -96,18 +93,13 @@ class MachineListCreateView(APIView):
             request.user,
             Machine.objects.select_related('makerspace', 'machine_type', 'warranty')
             .filter(makerspace_id=makerspace_id)
-            .annotate(
-                usage_total=Coalesce(
-                    Sum('usage_entries__hours'),
-                    Decimal('0'),
-                )
-            )
             # `Machine` declares no `Meta.ordering`, so this paginated list had no ORDER BY
             # at all: Postgres may return rows in any order per page, which lets a row
             # repeat on one page and vanish from another. `pk` is the tiebreaker -- ordering
             # by name alone is still unstable wherever two machines share one.
             .order_by('machine_type__name', 'name', 'pk'),
         )
+        queryset = annotate_machine_usage(queryset)
         query = request.query_params.get('q', '')
         if query.strip():
             queryset = apply_q(queryset, query)
@@ -217,18 +209,15 @@ class MachineDetailView(APIView):
                 gettext('The machine type cannot be changed after creation.'), code='machine_type_immutable')]})
         serializer = MachineSerializer(machine, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
-        # machine_type is immutable after creation: changing it could move a machine
-        # to a type the actor is not authorized to manage (privilege escalation), so
-        # it is never applied on update.
-        serializer.validated_data.pop('machine_type', None)
-        machine = serializer.save()
-        audit.record(
-            request.user,
-            'machine.updated',
-            makerspace=machine.makerspace,
-            target=machine,
-            target_type='machine',
-        )
+        with transaction.atomic():
+            machine = serializer.save()
+            audit.record(
+                request.user,
+                'machine.updated',
+                makerspace=machine.makerspace,
+                target=machine,
+                target_type='machine',
+            )
         return Response(
             MachineSerializer(machine, context=_context(request, [machine])).data
         )

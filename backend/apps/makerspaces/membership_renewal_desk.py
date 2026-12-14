@@ -15,10 +15,15 @@ from django.utils.translation import gettext
 from datetime import timedelta
 
 from django.db import transaction
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
+from apps.audit.models import AuditLog
+from apps.core.ascii_int import ascii_int
+from apps.hardware_requests.submission_idempotency import IdempotencyKeyReused
 from apps.makerspaces.local_time import local_day_bounds, to_local
 from apps.makerspaces.membership_renewals import grace_end
 from apps.makerspaces.membership_term_history import record, standing
@@ -66,11 +71,10 @@ def _day_bounds(makerspace, now):
 
 
 def reminded_today(makerspace, now):
-    from apps.audit.models import AuditLog
     _, start, end = _day_bounds(makerspace, now)
     ids = AuditLog.objects.filter(makerspace=makerspace, action="membership.renewal_reminder_sent",
                                   created_at__gte=start, created_at__lt=end).values_list("target_id", flat=True)
-    return {int(value) for value in ids if str(value).isdigit()}
+    return {parsed for value in ids if (parsed := ascii_int(value)) is not None}
 
 
 def send_reminders(actor, makerspace, membership_ids, *, now=None):
@@ -95,7 +99,7 @@ def send_reminders(actor, makerspace, membership_ids, *, now=None):
     return {"sent": sent, "skipped": skipped}
 
 
-def extend(actor, membership, *, reason, days=None, until=None):
+def extend(actor, membership, *, reason, days=None, until=None, key=None):
     """Move the current (or latest) term's end; never a lifetime term."""
     reason = (reason or "").strip()
     if not reason:
@@ -110,6 +114,17 @@ def extend(actor, membership, *, reason, days=None, until=None):
         membership = MakerspaceMembership.objects.select_for_update().get(pk=membership.pk)
         if membership.status != "active":
             raise ValidationError({"detail": gettext("Only an active membership can be extended.")})
+        if key is not None:
+            prior = AuditLog.objects.filter(
+                makerspace=makerspace, actor=actor, action="membership.extended",
+                meta__idempotency_key_fingerprint=key.key,
+            ).first()
+            if prior is not None:
+                if prior.meta["idempotency_payload_fingerprint"] != key.payload:
+                    raise IdempotencyKeyReused()
+                original = get_object_or_404(MembershipTerm, pk=prior.target_id, membership=membership)
+                original.ends_at = parse_datetime(prior.meta["to"])
+                return original
         term = (MembershipTerm.objects.select_for_update().filter(membership=membership, status="active")
                 .order_by("-ends_at", "-pk").first())
         if term is None:
@@ -129,7 +144,9 @@ def extend(actor, membership, *, reason, days=None, until=None):
         term.membership = membership
         record(term, TermStanding.EXTENDED, effective_at=timezone.now(), actor=actor, reason=reason,
                ends_at=term.ends_at)
-        audit.record(actor, "membership.extended", makerspace=makerspace, target=term,
-                     meta={"membership_id": membership.pk, "term_id": term.pk,
-                           "from": previous.isoformat(), "to": term.ends_at.isoformat()})
+        meta = {"membership_id": membership.pk, "term_id": term.pk,
+                "from": previous.isoformat(), "to": term.ends_at.isoformat()}
+        if key is not None:
+            meta.update(idempotency_key_fingerprint=key.key, idempotency_payload_fingerprint=key.payload)
+        audit.record(actor, "membership.extended", makerspace=makerspace, target=term, meta=meta)
     return term

@@ -24,6 +24,7 @@ const lost = base + "/lost-found";
 const notices = base + "/space-notices";
 const pauseList = base + "/membership-pauses?page=1";
 const pause = base + "/memberships/12/pause";
+const memberPauseList = base + "/membership-pauses?status=active&membership=12";
 const credits = base + "/volunteer-credits?page=1";
 const hours = base + "/volunteer-hours";
 const page = <T,>(results: T[]) => ({ count: results.length, next: null, previous: null, results });
@@ -118,7 +119,9 @@ it("removes a notice only after confirmation and refreshes the staff pages", asy
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove" }));
   expect(await screen.findByText("Removed")).toBeVisible();
   expect(writes()).toEqual([[notices + "/5", { method: "DELETE", body: undefined }]]);
-  expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ["notices", 3, "staff"] });
+  expect(invalidate.mock.calls).toEqual([
+    [{ queryKey: ["notices", 3, "staff"] }], [{ queryKey: ["member", "notices", 3] }], [{ queryKey: ["public", "notices"] }],
+  ]);
 });
 
 it("confirms notice picture removal and leaves the notice itself in place", async () => {
@@ -162,7 +165,7 @@ it("retries a roster resume without replaying another membership and refreshes t
 it("posts the picked staff pause and refreshes pauses, memberships and payments", async () => {
   let paused = false;
   vi.mocked(staffRequest).mockImplementation(async (path, options) => {
-    if (path === pauseList && !options) return page(paused ? [pauseRow] : []);
+    if (path === memberPauseList && !options) return page(paused ? [pauseRow] : []);
     if (path === pause && options?.method === "POST") { paused = true; return pauseRow; }
     throw new Error("Unexpected request: " + path);
   });
@@ -245,7 +248,9 @@ it("edits a notice once while pending and refreshes the staff pages", async () =
   }) }]]);
   resolve();
   expect(await screen.findByText("Laser ready")).toBeVisible();
-  expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ["notices", 3, "staff"] });
+  expect(invalidate.mock.calls).toEqual([
+    [{ queryKey: ["notices", 3, "staff"] }], [{ queryKey: ["member", "notices", 3] }], [{ queryKey: ["public", "notices"] }],
+  ]);
 });
 
 it("uploads a notice picture once with the exact multipart values and refreshes the parent", async () => {

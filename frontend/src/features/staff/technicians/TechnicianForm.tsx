@@ -9,7 +9,7 @@ import { wireFieldErrors } from "../fieldErrorWiring";
 import { useSubjectOptions } from "../repairs/subjectsApi";
 import {
   CHANNEL_LABELS, useArchiveTechnician, useOptInLink, useSaveTechnician, useWithdrawConsent,
-  type Channel, type CoverageRow, type OptInLink, type Technician,
+  type Channel, type CoverageRow, type OptInLink, type Technician, type TechnicianInput,
 } from "./techniciansApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 
@@ -24,10 +24,17 @@ export function TechnicianForm({ makerspaceId, technician, canSetCoverage, onClo
   const save = useSaveTechnician(makerspaceId);
   const [kind, setKind] = useState<"external" | "in_house">(technician?.kind ?? "external");
   const [person, setPerson] = useState("");
-  const [form, setForm] = useState({ name: technician?.name ?? "", email: technician?.email ?? "", phone: technician?.phone ?? "",
-    telegram_handle: technician?.telegram_handle ?? "", notes: technician?.notes ?? "" });
-  const [channels, setChannels] = useState<Channel[]>(technician?.channels ?? ["email"]);
-  const [coverage, setCoverage] = useState<CoverageRow[]>(technician?.coverage ?? []);
+  const [initial] = useState(() => ({
+    fields: { name: technician?.name ?? "", email: technician?.email ?? "", phone: technician?.phone ?? "",
+      telegram_handle: technician?.telegram_handle ?? "", notes: technician?.notes ?? "" },
+    channels: technician?.channels ?? ["email"] as Channel[],
+    coverage: technician?.coverage ?? [],
+  }));
+  const [form, setForm] = useState(initial.fields);
+  const [channels, setChannels] = useState(initial.channels);
+  const [coverage, setCoverage] = useState(initial.coverage);
+  const isMasked = (name: keyof typeof form) => Boolean(technician?.pii_masked)
+    && (name === "email" || name === "phone" || name === "telegram_handle");
   const candidates = useQuery({ queryKey: ["technicians", makerspaceId, "candidates"], enabled: !technician && kind === "in_house",
     queryFn: () => staffRequest<Candidate[]>(`/admin/makerspaces/${makerspaceId}/technicians/candidates`) });
   const types = useQuery({ queryKey: ["machine-types", makerspaceId, "technicians"],
@@ -41,15 +48,24 @@ export function TechnicianForm({ makerspaceId, technician, canSetCoverage, onClo
   const placed = placeFieldErrors(save.error, ["name", "email", "phone", "telegram_handle", "notes", "person_id"]);
   const wire = wireFieldErrors(placed.on, useId());
   const field = (name: keyof typeof form, label: string, type = "text") => <label className="eyebrow grid gap-1">{label}
-    <input className="desk-input" type={type} value={form[name]} onChange={event => setForm(current => ({ ...current, [name]: event.target.value }))}
+    <input className="desk-input" type={type} disabled={isMasked(name)} value={isMasked(name) ? "" : form[name]} onChange={event => setForm(current => ({ ...current, [name]: event.target.value }))}
       {...wire(name).control} />{wire(name).message}</label>;
-  const ready = kind === "in_house" && !technician ? !!person : !!form.name.trim();
+  const body: TechnicianInput = {};
+  for (const name of Object.keys(form) as (keyof typeof form)[]) {
+    if (!isMasked(name) && (!technician || form[name] !== initial.fields[name])) body[name] = form[name];
+  }
+  if (!technician || channels.length !== initial.channels.length || channels.some(channel => !initial.channels.includes(channel))) {
+    body.channels = channels;
+  }
+  if (coverageEditable && (!technician || coverage.length !== initial.coverage.length || initial.coverage.some(row => !has(row)))) {
+    body.coverage = coverage;
+  }
+  if (!technician && kind === "in_house") body.person_id = Number(person);
+  const ready = (kind === "in_house" && !technician ? !!person : !!form.name.trim()) && Object.keys(body).length > 0;
   return <Modal open title={technician ? technician.name : t`Add technician`} onClose={onClose}>
     <form className="grid gap-3" onSubmit={event => {
       event.preventDefault();
-      if (!ready) return;
-      const body = { ...form, channels, ...(coverageEditable ? { coverage } : {}),
-        ...(!technician && kind === "in_house" ? { person_id: Number(person) } : {}) };
+      if (!ready || save.isPending) return;
       save.mutate({ id: technician?.id, body }, { onSuccess: onClose });
     }}>
       {!technician ? <fieldset className="flex flex-wrap gap-4 text-sm"><legend className="eyebrow mb-1">{t`Who`}</legend>
@@ -63,6 +79,7 @@ export function TechnicianForm({ makerspaceId, technician, canSetCoverage, onClo
       </select>{wire("person_id").message}</label> : field("name", t`Name`)}
       <div className="grid gap-3 sm:grid-cols-2">{field("email", t`Email`, "email")}{field("phone", t`Phone (for WhatsApp or SMS)`, "tel")}</div>
       {field("telegram_handle", t`Telegram handle (optional)`)}
+      {technician?.pii_masked ? <p className="text-sm text-muted">{t`Open a PII access window to edit contact details.`}</p> : null}
       <fieldset className="flex flex-wrap gap-4 text-sm"><legend className="eyebrow mb-1">{t`Send repairs by`}</legend>
         {CHANNELS.map(channel => <label key={channel} className="flex min-h-11 items-center gap-2">
           <input type="checkbox" checked={channel === "email" || channels.includes(channel)} disabled={channel === "email"}
@@ -94,15 +111,21 @@ function TechnicianExtras({ technician, onArchived }: { technician: Technician; 
   const withdraw = useWithdrawConsent();
   const archive = useArchiveTechnician();
   const [sent, setSent] = useState<OptInLink | null>(null);
-  // UX-B: archiving and withdrawing chat consent are confirmed and guarded against a double click.
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [confirmWithdraw, setConfirmWithdraw] = useState<Exclude<Channel, "email"> | null>(null);
   return <div className="grid gap-2 rounded-xl border border-line p-3 text-sm">
     <div className="flex flex-wrap gap-2">
       <button type="button" className="desk-button-ghost" disabled={link.isPending}
         onClick={() => link.mutate(technician.id, { onSuccess: setSent })}>{t`Send chat opt-in link`}</button>
       {(["telegram", "whatsapp", "sms"] as const).filter(channel => technician.consent[channel]).map(channel =>
-        <button key={channel} type="button" className="desk-button-ghost" disabled={withdraw.isPending} onClick={() => withdraw.mutate({ id: technician.id, channel })}>
+        <button key={channel} type="button" className="desk-button-ghost" disabled={withdraw.isPending} onClick={() => { withdraw.reset(); setConfirmWithdraw(channel); }}>
           {t`Stop ${CHANNEL_LABELS()[channel]}`}</button>)}
+      {confirmWithdraw ? <ConfirmDialog open title={t`Stop ${CHANNEL_LABELS()[confirmWithdraw]} notifications?`}
+        message={t`The technician will need to opt in again to receive these notifications.`}
+        confirmLabel={t`Stop notifications`} pending={withdraw.isPending} error={withdraw.error}
+        onCancel={() => setConfirmWithdraw(null)} onConfirm={() => withdraw.mutate(
+          { id: technician.id, channel: confirmWithdraw }, { onSuccess: () => setConfirmWithdraw(null) },
+        )} /> : null}
       {!technician.is_archived ? <button type="button" className="desk-button-danger" disabled={archive.isPending}
         onClick={() => setConfirmArchive(true)}>{t`Archive`}</button> : null}
       <ConfirmDialog open={confirmArchive} tone="danger" title={t`Archive ${technician.name}?`} confirmLabel={t`Archive`} pending={archive.isPending} error={archive.error}

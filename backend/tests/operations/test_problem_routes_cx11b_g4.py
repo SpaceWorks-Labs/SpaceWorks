@@ -40,6 +40,8 @@ def test_problem_route_reads_or_resolves_the_exact_seeded_report(native, name):
                 assert (report.outcome, report.triage_note) == ("no_issue", body["note"])
         assert PublicProblemReport.objects.filter(makerspace=space).count() == 1
     foreign = outsider(native)
-    audit = () if method == "GET" else ("problem_report.triaged",) if name.endswith("triage") else ("public_problem.resolved",)
+    audit = () if method == "GET" else ("problem_report.triaged",)
+    if name.endswith("resolve"):
+        audit += ("public_problem.resolved",)
     cycle(space, "reports", lambda: send(client, method, url, body), check,
-          foreign=lambda: send(foreign, method, url, body), foreign_native=native, audit=audit)
+          foreign=lambda: send(foreign, method, url, body), foreign_native=native, audit=audit, available_off=True)

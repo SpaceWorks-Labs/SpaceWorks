@@ -86,7 +86,10 @@ def test_save_shows_a_notice_and_audits_the_added_dependencies():
     request = RequestFactory().post("/control/")
     request.user = user
     admin = _Admin()
-    admin.save_model(request, space, form, change=True)
+    from apps.tenant_migration.gate_runtime import boundary_tenant_write
+
+    with boundary_tenant_write(space.pk):
+        admin.save_model(request, space, form, change=True)
 
     assert len(admin.notices) == 1 and "Events" in admin.notices[0]
     entry = AuditLog.objects.get(action="makerspace.capabilities_changed", makerspace=space)
@@ -145,7 +148,10 @@ def test_save_notices_and_audits_what_an_untick_turned_off():
     request = RequestFactory().post("/control/")
     request.user = user
     admin = _Admin()
-    admin.save_model(request, space, form, change=True)
+    from apps.tenant_migration.gate_runtime import boundary_tenant_write
+
+    with boundary_tenant_write(space.pk):
+        admin.save_model(request, space, form, change=True)
 
     assert any("turned off" in notice for notice in admin.notices)
     entry = AuditLog.objects.get(action="makerspace.capabilities_changed", makerspace=space)

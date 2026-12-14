@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { machineRefusalText } from "../../machineRefusals";
 import { UsageAttributionFields } from "./UsageAttributionFields";
 import { ListRow, RelativeTime } from "../../../../components/ui";
 import { MachineTabContent } from "./MachineTabContent";
@@ -65,7 +66,7 @@ export function UsageTab({ machineId, makerspaceId, canOperate }: {
           </button>
         </form>
       ) : null}
-      {add.error instanceof Error ? <p className="mt-2 text-sm text-danger">{add.error.message}</p> : null}
+      {add.error instanceof Error ? <p className="mt-2 text-sm text-danger">{machineRefusalText(add.error)}</p> : null}
     </section>
   );
 }

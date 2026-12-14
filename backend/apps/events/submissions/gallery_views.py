@@ -63,10 +63,15 @@ class GalleryCorrectResult(PrivateView):
 
 
 class GalleryConsentDetail(MemberView):
-    @schema(response=GalleryConsentRead)
+    @extend_schema(tags=["Event programme judging"], request=None, responses={200: GalleryConsentRead, **ERRORS},
+                   parameters=[OpenApiParameter("snapshot_id", int, description="List the selectable items for this sealed submission.")])
     def get(self, request, pk, makerspace_id, team_id):
         self.event(request, pk, makerspace_id)
-        return Response(consent.project_owner(pk, team_id, actor=request.user))
+        snapshot_id = request.query_params.get("snapshot_id")
+        if snapshot_id is not None and (not snapshot_id.isascii() or not snapshot_id.isdecimal() or len(snapshot_id) > 18):
+            raise Http404
+        return Response(consent.project_owner(pk, team_id, actor=request.user,
+                        snapshot_id=int(snapshot_id) if snapshot_id is not None else None))
 
 
 class GalleryConsentWithdraw(MemberView):

@@ -15,8 +15,9 @@ from django.utils import timezone
 
 from apps.audit.services import record
 
-from .models import Event, EventCheckoutHold, EventOrder, EventOrderLine, EventOrderSeat, EventPassType
+from .models import Event, EventCheckoutHold, EventCommandReceipt, EventOrder, EventOrderLine, EventOrderSeat, EventPassType
 from .orders_errors import OrderRefused
+from .programme.commands import fingerprint
 from .services_write_boundary import event_write
 
 PASS_FIELDS = ("name", "amount", "capacity", "occurrence_refund_amount", "sales_end_at", "is_active")
@@ -94,16 +95,46 @@ def pass_quote(series, pass_type):
 
 
 @event_write
-def place_pass_order(series, *, member, actor, pass_type_id, digest=None):
+def place_pass_order(series, *, member, actor, pass_type_id, digest=None, operation_id=None):
     from datetime import timedelta
     from apps.makerspaces.platform import feature_enabled
     from apps.payments.pricing import verify_digest
     from .orders_checkout import HOLD_MINUTES, _payment, _schedule_checkout
+    from .orders_settlement import order_payment
     _require_feature(series)
+    orders = EventOrder.objects.filter(makerspace=series.makerspace, series=series, buyer=member, kind=EventOrder.Kind.PASS)
+    request_sha = fingerprint({"command": "place_pass", "series": series.pk, "buyer": member.pk,
+                               "pass_type": pass_type_id, "digest": digest})
+    if operation_id:
+        receipt = EventCommandReceipt.objects.filter(event__series=series, actor=actor,
+            operation_uuid=operation_id).order_by("pk").first()
+        if receipt:
+            if receipt.request_sha256 != request_sha:
+                raise OrderRefused("idempotency_conflict", gettext("This operation ID was already used."))
+            order = orders.get(pk=receipt.response_reference["order_id"])
+            return order, order_payment(order)
+
+    def save_receipt(order, event_id):
+        if operation_id:
+            EventCommandReceipt.objects.create(event_id=event_id, actor=actor, operation_uuid=operation_id,
+                request_sha256=request_sha, response_reference={"order_id": order.pk})
+
+    # Different pass types still cover the same occurrences. Serialize on the series lock.
+    pending = orders.filter(status=EventOrder.Status.PENDING).first()
+    if pending:
+        if (not pending.lines.filter(pass_type_id=pass_type_id).exists()
+                or (digest and digest != pending.digest)):
+            raise OrderRefused("pass_order_pending", gettext("You already have a pass order awaiting payment."))
+        save_receipt(pending, pending.seats.order_by("pk").values_list("event_id", flat=True).first())
+        return pending, order_payment(pending)
     pass_type = EventPassType.objects.filter(pk=pass_type_id, series=series, is_active=True).first()
     if pass_type is None or (pass_type.sales_end_at and pass_type.sales_end_at <= timezone.now()):
         raise OrderRefused("sold_out", gettext("That pass is not on sale."))
     occurrences = covered_occurrences(series)
+    if EventOrderSeat.objects.filter(order__in=orders.filter(status=EventOrder.Status.PAID),
+                                     event_id__in=[event.pk for event in occurrences]).exclude(
+                                         status=EventOrderSeat.Status.VOID).exists():
+        raise OrderRefused("already_registered", gettext("You already have a pass for one of these occurrences."))
     _require_room(pass_type, occurrences, member)
     quote = verify_digest(pass_quote(series, pass_type), digest)
     from apps.managed_hosting.extra_quotas import check_extra_quota  # decision 284: one seat per covered date
@@ -120,6 +151,7 @@ def place_pass_order(series, *, member, actor, pass_type_id, digest=None):
                                       attendee_email=(member.email or "").strip().lower())
     record(actor, "event.pass_order_created", makerspace=series.makerspace, target=order,
            meta={"order_id": order.pk, "series_id": series.pk, "occurrences": len(occurrences)})
+    save_receipt(order, occurrences[0].pk)
     if order.total <= 0:
         from .orders_settlement import settle_locked
         return settle_locked(order, actor=actor), None

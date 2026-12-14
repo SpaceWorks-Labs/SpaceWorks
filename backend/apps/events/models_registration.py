@@ -123,11 +123,13 @@ class EventRegistration(PrivateDocumentMixin, models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["event", "email"],
+                condition=~Q(status="cancelled"),
                 name="uniq_event_registration_email",
             ),
             models.UniqueConstraint(
                 fields=["event", "email_hash_generation", "email_exact_hash"],
-                condition=Q(email_hash_generation__isnull=False, email_exact_hash__isnull=False),
+                condition=Q(email_hash_generation__isnull=False, email_exact_hash__isnull=False)
+                & ~Q(status="cancelled"),
                 name="uniq_event_registration_email_hash",
             ),
             models.UniqueConstraint(

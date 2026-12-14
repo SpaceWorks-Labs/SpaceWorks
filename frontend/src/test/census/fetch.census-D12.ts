@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { vi } from "vitest";
 import { ROOT } from "./source.census-D12";
 import type { RouteCase } from "./source.census-D12";
@@ -8,6 +9,7 @@ import type { ProgrammeContext } from "../../features/events/contracts/types";
 import { admissionResponse, emptyResponse, operationFor } from "./schema.census-D12";
 import { checkActionRequest } from "./actions.census-D12";
 import { requestAttempt } from "./attempts.census-D12";
+import { REGISTRATION_QUOTE } from "./protocols.census-D12";
 
 export type Phase = "loading" | "empty" | "error" | "permission" | "module";
 export const PHASES: Phase[] = ["loading", "empty", "error", "permission", "module"];
@@ -94,6 +96,18 @@ function support(path: string, platform: boolean, row?: RouteCase): unknown | un
   }
   return undefined;
 }
+function registrationQuote() {
+  const { digest, body } = REGISTRATION_QUOTE;
+  const context = programmeFixture.ordinary_context;
+  const ticket = context.admission_requirements.ticket_types.find(item => item.id === body.ticket_type_id)!;
+  const total = ticket.amount;
+  return { digest, quote: { domain: body.domain, currency: context.admission_requirements.currency, mode: "paid",
+    lines: [{ component: "fee", label: ticket.name, subject_type: "event_registration", quantity: "1.0000",
+      unit_amount: total, gross: total, discount: "0.00", net: total, source: "default", cap_applied: false, target: null, detail: {} }],
+    subtotal: total, discount_total: "0.00", total, discount: null, waiver: null, notes: [], digest },
+    tax: { net: total, tax: "0.00", gross: total, inclusive: false, mode: "none" }, members_total: null,
+    member_price_applied: false, deposit: null, policy: null, refund_summary: null };
+}
 function identity(platform: boolean) {
   return platform ? { ...USER, role: "superadmin", is_superuser: true, kind: "platform", is_platform: true } : USER;
 }
@@ -119,6 +133,16 @@ export function installFetch(phase: Phase, platform = false, row?: RouteCase, ta
       const body = { code: "service_unavailable", detail: "Live transport is unavailable." };
       exchanges.push({ path, target, operation, attempt, method, support: true, status: 503, body });
       return json(body, 503);
+    }
+    // Pricing uses POST for a read. Validate the exact ticket quote before it can supply the registration digest.
+    if (row?.screen === "OrdinaryProgrammeRegistration" && method === "POST" && path === REGISTRATION_QUOTE.path) {
+      operationFor(path, method);
+      const body = init?.body ?? (input instanceof Request ? await input.clone().text() : undefined);
+      if (typeof body !== "string" || !isDeepStrictEqual(JSON.parse(body), REGISTRATION_QUOTE.body))
+        throw new Error("D12 registration pricing payload does not match the selected ticket");
+      const quote = registrationQuote();
+      exchanges.push({ path, target, operation, attempt, method, support: true, status: 200, body: quote });
+      return json(quote);
     }
     const fixture = support(path, platform, row);
     const exchange: Exchange = { path, target, operation, attempt, method, support: fixture !== undefined, status: null, body: null };

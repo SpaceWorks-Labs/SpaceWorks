@@ -4,6 +4,7 @@ The console is the one entry point of the SEAMLESS flow (#111): choose a scope -
 whole platform or one space -- see that scope's restore points, back up now, and read the
 one schedule view. A space scope opens that makerspace's Backup and restore page.
 """
+from apps.core.ascii_int import ascii_int
 import json
 
 from django.contrib import admin, messages
@@ -41,8 +42,8 @@ class PlatformBackupSettingsAdmin(ReadOnlyBackupAdmin):
         from .space_backup_schedule import schedule_overview
 
         scope = request.GET.get("scope", "platform")
-        if scope.isdigit():
-            return redirect(reverse("admin:makerspaces_makerspace_backup", args=[int(scope)]))
+        if (space_id := ascii_int(scope)) is not None:
+            return redirect(reverse("admin:makerspaces_makerspace_backup", args=[space_id]))
         if request.method == "POST":
             return self._backup_now(request)
         archives = BackupArchive.objects.filter(scope=BackupArchive.Scope.DEPLOYMENT,

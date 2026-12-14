@@ -162,12 +162,11 @@ def test_registering_twice_is_a_conflict():
     event = make_event(space)
     client = authed(staff)
 
-    assert client.post(register_url(event), {"member_id": attendee.pk}, format="json").status_code == 201
-    # The typed `duplicate_registration` 400 the public path already returns — the same
-    # exception map, because it is the same service.
+    first = client.post(register_url(event), {"member_id": attendee.pk}, format="json")
+    assert (first.status_code, first.data.get("code")) == (201, None), first.data
     repeat = client.post(register_url(event), {"member_id": attendee.pk}, format="json")
-    assert repeat.status_code == 400
-    assert repeat.data.get("code") == "duplicate_registration"
+    assert (repeat.status_code, repeat.data.get("code")) == (409, "duplicate_registration"), repeat.data
+    assert list(event.registrations.values_list("pk", "member_id")) == [(first.data["id"], attendee.pk)]
 
 
 def test_an_account_without_a_number_can_be_registered_with_one_supplied():

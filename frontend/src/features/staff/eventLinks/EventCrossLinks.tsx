@@ -32,9 +32,13 @@ export function EventCrossLinks({ makerspaceId, eventId }: { makerspaceId: numbe
   if (!links.length && !showLoans && !showPasses) return null;
   return <div className="grid min-w-0 gap-6">
     {links.length ? <RelatedLinks links={links} /> : null}
-    {showLoans ? <ReadOnlyList title={t`Equipment on loan for this event`} error={loans.query.error} onRetry={isRetryable(loans.query.error) ? () => { void loans.query.refetch(); } : undefined}
-      empty={t`No equipment is lent for this event.`} count={loans.count}>
-      {loans.rows.map(row => <ListRow key={row.request_id} title={row.items.map(item => `${item.product_name} ×${item.issued || item.requested}`).join(", ") || t`Loan #${row.request_id}`}
+    {showLoans ? <ReadOnlyList title={t`Loans for this event`} error={loans.query.error} onRetry={isRetryable(loans.query.error) ? () => { void loans.query.refetch(); } : undefined}
+      empty={t`No loans are linked to this event.`} count={loans.count}>
+      {loans.rows.map(row => <ListRow key={row.request_id} title={row.items.map(item => {
+        const quantity = row.status === "accepted" ? item.accepted
+          : ["issued", "partially_returned"].includes(row.status) ? item.outstanding : undefined;
+        return quantity === undefined ? item.product_name : t`${item.product_name} ×${quantity}`;
+      }).join(", ") || t`Loan #${row.request_id}`}
         meta={[row.holder, row.due_at ? t`Due ${formatDate(row.due_at)}` : ""].filter(Boolean).join(" · ")}
         right={<StatusPill tone={["issued", "partially_returned"].includes(row.status) ? "accent" : "neutral"} label={opsStatusLabel(row.status)} />} />)}
     </ReadOnlyList> : null}

@@ -5,7 +5,7 @@ import { memberRequest, staffRequest, StructuredApiError } from "../../lib/api";
 export type SessionRate = { unit_amount: string; currency: string; increment: number; minimum: number; discount_name: string };
 export type SessionPayment = { id: number; amount: string; currency: string; status: string };
 export type SessionStatus = "live" | "review" | "closed";
-export type ChargeState = "job" | "none" | "running" | "raised" | "held" | "free";
+export type ChargeState = "job" | "none" | "running" | "raised" | "held" | "failed" | "free";
 export type SessionSource = "member_qr" | "staff" | "device";
 
 export type MemberSession = {

@@ -124,6 +124,10 @@ describe("standalone Fundraising money journeys", () => {
     expect(staffRequest.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
     fireEvent.click(open);
     if (decision === "approve") {
+      expect(screen.getByRole("button", { name: "Save decision" })).toBeDisabled();
+      fireEvent.click(screen.getByRole("radio", { name: "Approve" }));
+      expect(screen.getByRole("button", { name: /Record.*returned/ })).toBeDisabled();
+      fireEvent.change(screen.getByLabelText("Amount to refund"), { target: { value: "25.00" } });
       fireEvent.change(screen.getByLabelText("Refund reference (optional)"), { target: { value: "RETURN-SLIP" } });
       fireEvent.click(screen.getByRole("button", { name: /Record.*25\.00 returned/ }));
       await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspace/2/refund-cases/12/approve",

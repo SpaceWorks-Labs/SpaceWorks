@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AreaAllowances } from "./AreaAllowances";
-import type { AllowanceRow } from "./allowancesApi";
+import { allowancesKey, type AllowanceRow } from "./allowancesApi";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 vi.mock("../../../lib/api", () => ({ staffRequest }));
@@ -29,6 +29,16 @@ describe("remaining allowance per role (#234 addendum 3a)", () => {
     expect(screen.getByText(/Products: 80% used/)).toBeVisible();
     expect(screen.getByText(/Storage: this space has reached its limit of 1 MB/)).toBeVisible();
     expect(screen.queryByText("Machines")).not.toBeInTheDocument();
+  });
+
+  it("refreshes an already cached limit on mount after a slot is freed", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(allowancesKey(7), { makerspace_id: 7, areas: ["inventory"],
+      rows: [row({ used: 10, remaining: 0, percent: 100, level: "limit" })] });
+    staffRequest.mockResolvedValue({ makerspace_id: 7, areas: ["inventory"],
+      rows: [row({ used: 9, remaining: 1, percent: 90, level: "warning" })] });
+    render(<QueryClientProvider client={client}><AreaAllowances makerspaceId={7} tab="inventory" /></QueryClientProvider>);
+    expect(await screen.findByText(/Products: 90% used/)).toBeVisible();
   });
 
   it("lists every managed area on the dashboard", async () => {

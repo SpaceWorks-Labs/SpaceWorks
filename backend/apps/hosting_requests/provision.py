@@ -12,7 +12,7 @@ person means they accept those links signed in to their own account. State trans
 in ``workflow``; this module only creates the space and links it back.
 """
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils.text import slugify
 from rest_framework.exceptions import ValidationError
 from django.utils.translation import gettext
@@ -40,10 +40,20 @@ def _free_slug(row):
 
 
 def _create_space(actor, row):
-    space = Makerspace.objects.create(
-        name=row.space_name, slug=_free_slug(row), location=row.location, kind=row.requested_kind,
-        created_by=actor,
-    )
+    for _ in range(5):
+        slug = _free_slug(row)
+        try:
+            with transaction.atomic():
+                space = Makerspace.objects.create(
+                    name=row.space_name, slug=slug, location=row.location, kind=row.requested_kind, created_by=actor,
+                )
+        except IntegrityError as exc:
+            if getattr(getattr(exc.__cause__, "diag", None), "constraint_name", None) != "makerspaces_makerspace_slug_key":
+                raise
+        else:
+            break
+    else:
+        raise HostingRequestConflict(gettext("That space address is being allocated. Try again."))
     audit.record(actor, "makerspace.created", makerspace=space, target=space,
                  meta={"kind": space.kind, "hosting_request_id": row.pk})
     return apply_kind_defaults(actor, space)

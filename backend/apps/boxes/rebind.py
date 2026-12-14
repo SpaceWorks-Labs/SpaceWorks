@@ -5,21 +5,32 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.audit import services as audit
-from apps.boxes.access import locked_qr_for_action, target_for_rebind
+from apps.boxes.access import locked_qr_for_action, qr_for_action, require_labelable_asset, target_for_rebind
 from apps.boxes.exceptions import Conflict
-from apps.boxes.asset_rebind import move_asset_across_makerspaces
+from apps.boxes.asset_rebind import (
+    asset_has_active_public_loan, asset_has_open_reviewed_request, move_asset_across_makerspaces,
+)
 from apps.boxes.models import QrCode, QrScanEvent
 from apps.boxes.rebind_results import QrRebindResult
 from apps.hardware_requests.self_checkout_workflow import qr_has_active_loan
-from apps.makerspaces.guards import require_module
+from apps.inventory.models import InventoryAsset, InventoryProduct, TrackingMode
+from apps.makerspaces.guards import require_module, require_module_locked
+
+
+BUSY_UNIT_STATUSES = {InventoryAsset.Status.RESERVED, InventoryAsset.Status.ISSUED, InventoryAsset.Status.LOST}
 
 
 def rebind_qr_target(user, qr_id, data):
-    qr = locked_qr_for_action(user, rbac.Action.MANAGE_QR, pk=qr_id)
+    current = qr_for_action(user, rbac.Action.MANAGE_QR, pk=qr_id)
+    asset_move = data.get("destination_makerspace_id") and current.target_type == QrCode.TargetType.ASSET
+    if not asset_move:
+        require_module_locked(current.makerspace_id, "qr_management")
+    qr = locked_qr_for_action(
+        user, rbac.Action.MANAGE_QR, pk=qr_id, makerspace_id=current.makerspace_id, target_type=current.target_type,
+    )
     if qr.status != QrCode.Status.ACTIVE:
         raise ValidationError(gettext("QR code is not active."))
     require_module(qr.makerspace, "qr_management")
-    asset_move = data.get("destination_makerspace_id") and qr.target_type == QrCode.TargetType.ASSET
     if asset_move:
         return move_asset_across_makerspaces(
             user,
@@ -36,6 +47,7 @@ def rebind_qr_target(user, qr_id, data):
     target = _locked_target(user, target_type, data["target_id"])
     cross = target.makerspace_id != qr.makerspace_id
     _require_rebind_permission(user, qr, target, target_type, cross, asset_move=False)
+    _guard_rebind_targets(qr, target, target_type)
     if _target_has_qr(qr, target, target_type):
         raise Conflict(gettext("Target already has an active QR code."))
 
@@ -79,6 +91,37 @@ def rebind_qr_target(user, qr_id, data):
     return QrRebindResult(qr=qr)
 
 
+def _guard_rebind_targets(qr, target, target_type):
+    if qr.target_type == QrCode.TargetType.ASSET:
+        source = InventoryAsset.objects.select_for_update().filter(
+            pk=qr.target_id, makerspace_id=qr.makerspace_id,
+        ).first()
+        if source is not None:
+            _guard_asset_rebindable(source)
+    if target_type == QrCode.TargetType.ASSET:
+        _guard_asset_rebindable(target)
+        product = InventoryProduct.objects.select_for_update().get(pk=target.product_id, makerspace_id=target.makerspace_id)
+    else:
+        product = target
+        if product.tracking_mode == TrackingMode.INDIVIDUAL:
+            raise ValidationError(
+                {"detail": gettext("Individual-tracked inventory requires unit QR codes.")},
+                code="target_product_individual",
+            )
+    if product.is_archived:
+        raise Conflict(gettext("Cannot rebind a QR to archived inventory."), code="target_product_archived")
+
+
+def _guard_asset_rebindable(asset):
+    require_labelable_asset(asset)
+    if asset_has_open_reviewed_request(asset):
+        raise Conflict(gettext("Cannot rebind a unit linked to an open reviewed request."), code="asset_on_reviewed_request")
+    if asset_has_active_public_loan(asset):
+        raise Conflict(gettext("Cannot rebind a unit with an outstanding loan."), code="asset_on_loan")
+    if asset.status in BUSY_UNIT_STATUSES:
+        raise Conflict(gettext("Cannot rebind a reserved, issued or lost unit."), code="asset_unavailable")
+
+
 def _locked_target(user, target_type, target_id):
     return target_for_rebind(user, target_type, target_id)
 
@@ -110,7 +153,7 @@ def _require_rebind_permission(user, qr, target, target_type, cross, asset_move=
 
 def _target_has_qr(qr, target, target_type):
     return (
-        QrCode.objects.select_for_update()
+        QrCode.objects
         .filter(
             makerspace_id=target.makerspace_id,
             target_type=target_type,

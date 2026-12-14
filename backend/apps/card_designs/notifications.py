@@ -5,9 +5,15 @@ check-link token or any sensitive extra; links open authenticated pages.
 """
 from django.utils.translation import gettext
 import logging
+from datetime import timedelta
 
+from django.db import transaction
+from django.utils import timezone
+
+from apps.audit import services as audit
 from apps.integrations.notification_sources import NotificationSource, register_source
 from apps.operations.notifications_p2 import body, fanout, revision, safe_notification, staff_link
+from apps.tenant_migration.gate_runtime import tenant_write
 
 logger = logging.getLogger(__name__)
 CARD_SOURCE, DESIGN_SOURCE, PHOTO_SOURCE, JOB_SOURCE = (
@@ -73,15 +79,28 @@ def design_published(design_id):
     Publishing an event card design issues cards to the event's confirmed registrants (Q-I8).
     """
     from .models import CardDesign
-    design = CardDesign.objects.filter(pk=design_id, domain="event_card", event__isnull=False).first()
-    if design is None:
-        return None
-    try:
-        from apps.events.id_cards import reconcile_event
-        reconcile_event(design.event_id)
-    except Exception:
-        logger.warning("event_card_issue_after_publish_failed", extra={"design_id": design_id})
-    return None
+    now = timezone.now()
+    pending = CardDesign.objects.filter(pk=design_id, domain="event_card", event__isnull=False,
+                                        archived_at__isnull=True, event_reconcile_due_at__lte=now)
+    space_id = pending.values_list("makerspace_id", flat=True).first()
+    if space_id is None:
+        return
+    with tenant_write(space_id):
+        design = pending.select_for_update(skip_locked=True).first()
+        if design is None:
+            return
+        try:
+            with transaction.atomic():
+                from apps.events.id_cards import reconcile_event
+                reconcile_event(design.event_id)
+        except Exception:
+            logger.exception("event_card_issue_after_publish_failed", extra={"design_id": design_id})
+            design.event_reconcile_due_at = now + timedelta(minutes=15)
+            audit.record(None, "card_design.event_reconcile_failed", makerspace=design.makerspace, target=design,
+                         meta={"design_id": design.pk, "event_id": design.event_id})
+        else:
+            design.event_reconcile_due_at = None
+        design.save(update_fields=["event_reconcile_due_at"])
 
 
 @safe_notification
@@ -120,6 +139,10 @@ def job_finished(job_id):
                 "failed": lambda: gettext("Your card job could not finish. Try again or narrow the selection."),
                 "cancelled": lambda: gettext("Your card job was cancelled.")}.get(
             job.state, lambda: gettext("Your card job changed."))()
+        if job.kind == "email" and job.state == "succeeded":
+            text = gettext("Card email job finished. Queued {sent}. Failed {failed}, including {capped} over the limit.").format(
+                sent=job.done, failed=job.failed, capped=job.params.get("capped", 0),
+            )
         return body(gettext("Card job %(state)s") % {"state": job.get_state_display().lower()}, text,
                     staff_link(job.makerspace, "member-cards"))
     return fanout(row=job, space=job.makerspace, feature="members", stream="membership", event="card_job_finished",

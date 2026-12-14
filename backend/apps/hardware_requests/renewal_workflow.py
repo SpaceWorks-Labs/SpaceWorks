@@ -95,11 +95,11 @@ def check_renewal(loan, policy, *, actor=None, staff=False):
         items__product_id__in=[product.pk for product in products],
     ).exclude(requester=borrower)
     from apps.hardware_requests.waitlist import someone_waiting
-    if waiting.exists() or someone_waiting(product.pk for product in products):
+    if waiting.exists() or someone_waiting(loan.makerspace, (product.pk for product in products)):
         _refuse("request_waiting", gettext("Another borrower is waiting for an item in this loan."))
 
 
-def renew_loan(actor, request, *, staff=False):
+def renew_loan(actor, request, *, staff=False, operation=""):
     if not (actor and actor.is_authenticated and actor.is_active
             and actor.access_status == User.AccessStatus.ACTIVE
             and not actor.is_tenant_dump_stub
@@ -123,6 +123,17 @@ def renew_loan(actor, request, *, staff=False):
         if loan is None:
             raise PermissionDenied(gettext("This loan is outside your renewal scope."))
         loan.makerspace = makerspace
+        if operation:
+            from apps.audit.models import AuditLog
+
+            prior = AuditLog.objects.filter(actor=actor, makerspace=makerspace, action="request.renewed",
+                                            target_id=str(loan.pk), meta__renewal_operation=operation).first()
+            if prior is not None:
+                from django.utils.dateparse import parse_datetime
+
+                loan.return_due_at = parse_datetime(prior.meta["return_due_at"])
+                loan.renewal_count = prior.meta["renewal_count"]
+                return loan
         policy = MakerspaceLoanPolicy.for_makerspace(makerspace)
         check_renewal(loan, policy, actor=actor, staff=staff)
         old_due = loan.return_due_at
@@ -146,6 +157,7 @@ def renew_loan(actor, request, *, staff=False):
         audit.record(actor, "request.renewed", makerspace=makerspace, target=loan, meta={
             "old_return_due_at": old_due.isoformat(), "return_due_at": loan.return_due_at.isoformat(),
             "renewal_count": loan.renewal_count, "staff": staff,
+            **({"renewal_operation": operation} if operation else {}),
         })
         from apps.hardware_requests.notifications_loans import notify_renewed  # decision 221(f)
         notify_renewed(loan, by_staff=staff)

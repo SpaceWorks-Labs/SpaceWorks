@@ -2,8 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { staffRequest, staffRequestBlob } = vi.hoisted(() => ({ staffRequest: vi.fn(), staffRequestBlob: vi.fn() }));
-vi.mock("../../lib/api", async (original) => ({ ...await original<object>(), staffRequest, staffRequestBlob }));
+const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
+vi.mock("../../lib/api", async (original) => ({ ...await original<object>(), staffRequest }));
 
 import { SeriesMoneyCard } from "./SeriesMoneyCard";
 import { EventOrdersList } from "./eventTicketing/EventOrdersList";
@@ -13,7 +13,7 @@ const wrap = (ui: import("react").ReactElement) => <QueryClientProvider client={
 const orders = { count: 1, next: null, previous: null, results: [{ id: 5, buyer: 1, buyer_name: "Ravi", total: "20.00", currency: "usd", status: "paid",
   seats: [{ id: 1, status: "claimed", attendee_email: "r@x.org" }], payment_disputed: false }] };
 
-beforeEach(() => { staffRequest.mockReset(); staffRequestBlob.mockReset(); });
+beforeEach(() => { staffRequest.mockReset(); });
 
 describe("event money parity (C20, C24)", () => {
   it("series money card shows each currency and nothing when hidden", () => {
@@ -37,13 +37,17 @@ describe("event money parity (C20, C24)", () => {
   });
 
   it("downloads the orders CSV through the event-orders report", async () => {
-    staffRequest.mockImplementation(async (path: string) => path.includes("payment-settings") ? { test_mode: false } : orders);
-    staffRequestBlob.mockResolvedValue(new Blob(["order_id\n5"], { type: "text/csv" }));
-    Object.assign(URL, { createObjectURL: vi.fn(() => "blob:csv"), revokeObjectURL: vi.fn() });
+    staffRequest.mockImplementation(async (path: string) => {
+      if (path.includes("payment-settings")) return { test_mode: false };
+      if (path.includes("/estimate?")) return { row_count: 1, at_least: false, background_available: true };
+      if (path.includes("/jobs?")) return { results: [] };
+      return orders;
+    });
     render(wrap(<EventOrdersList eventId={9} makerspaceId={4} exportsOn />));
     await screen.findByText(/Ravi/);
     fireEvent.click(screen.getByRole("button", { name: "Download orders CSV" }));
-    await waitFor(() => expect(staffRequestBlob).toHaveBeenCalledWith("/admin/makerspace/4/reports/event-orders/export?subject_kind=event&subject_id=9&format=csv"));
+    expect(await screen.findByText("1 estimated row.")).toBeVisible();
+    expect(staffRequest).toHaveBeenCalledWith("/admin/makerspace/4/reports/event-orders/export/estimate?subject_kind=event&subject_id=9&format=csv");
   });
 
   it("offers no CSV without the exports switch", async () => {

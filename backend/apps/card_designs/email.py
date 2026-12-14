@@ -11,7 +11,10 @@ card was revoked, the holder erased, the address changed or the space unservable
 """
 from datetime import timedelta
 
+from django.db import transaction
 from django.utils import timezone
+
+from apps.makerspaces.models import Makerspace
 
 from apps.integrations.fanout_jobs import deferred_fanout
 from apps.audit import services as audit
@@ -79,19 +82,23 @@ def body_for(kind, card, values):
 
 
 @deferred_fanout()
+@transaction.atomic
 def _queue_card_email(kind, card):
-    """Worker side of send_card_email: render the card email and write its outbox row.
+    """Handle deferred intents written before the capacity claim moved into the outbox transaction."""
+    space = Makerspace.objects.select_for_update(no_key=True).get(pk=card.makerspace_id)
+    if sent_today(space) < daily_cap(space):
+        return _write_card_email(kind, card)
+    return None
 
-    ``card.updated_at`` and the other state columns are the values at the call (see fanout_codec), so the
-    revision recorded here is the one the caller decided on.
-    """
+
+def _write_card_email(kind, card):
     from apps.integrations.dispatch_outbox import dispatch_email
     spec = registered().get(kind)
     if spec is None:
         return
     values = spec.snapshot(card)
     text, html = body_for(kind, card, values)
-    dispatch_email(to_email=spec.email(card), subject=subject_for(kind, values), text_body=text, html_body=html,
+    return dispatch_email(to_email=spec.email(card), subject=subject_for(kind, values), text_body=text, html_body=html,
                    makerspace=card.makerspace, stream=STREAMS[kind], event="card_issued", audience="requester",
                    recipient_id=spec.account_id(card), source_kind=SOURCE_KIND, source_id=card.pk,
                    source_metadata={"holder_kind": kind, "revision": card.updated_at.isoformat(),
@@ -99,19 +106,30 @@ def _queue_card_email(kind, card):
 
 
 def send_card_email(kind, card, *, actor=None, explicit=False):
-    """Queue one card email; -> True when it was queued, False when a limit or rule refused it."""
+    """Whether the card email was accepted into the durable outbox."""
+    return card_email_outcome(kind, card, actor=actor, explicit=explicit) == "queued"
+
+
+@transaction.atomic
+def card_email_outcome(kind, card, *, actor=None, explicit=False):
     spec = registered().get(kind)
-    if spec is None or spec.standing(card) != "valid" or not spec.switched_on(card):
-        return False
-    space = card.makerspace
+    if spec is None:
+        return "refused"
+    space = Makerspace.objects.select_for_update(no_key=True).get(pk=card.makerspace_id)
+    card = type(card).objects.select_for_update().get(pk=card.pk)
+    card.makerspace = space
+    if spec.standing(card) != "valid" or not spec.switched_on(card):
+        return "refused"
     address = spec.email(card)
     now = timezone.now()
     cooldown = EXPLICIT_COOLDOWN if explicit else BULK_COOLDOWN
     if not address or blocked(space) or (card.last_emailed_at and card.last_emailed_at > now - cooldown):
-        return False
+        return "refused"
     if sent_today(space) >= daily_cap(space):
-        return False
-    _queue_card_email(kind, card)  # snapshot, body rendering and the outbox row happen in the worker
+        return "capped"
+    log = _write_card_email(kind, card)
+    if log is None or log.status in ("failed", "skipped"):
+        return "refused"
     type(card).objects.filter(pk=card.pk).update(last_emailed_at=now)
     if kind == "member_card":
         audit.record(actor, "member_card.emailed", makerspace=space, target=card, meta={"card_id": card.pk, "count": 1})
@@ -120,4 +138,4 @@ def send_card_email(kind, card, *, actor=None, explicit=False):
                      meta={"card_id": card.pk, "count": 1})
     else:
         audit.record(actor, "event_card.emailed", makerspace=space, target=card, meta={"card_id": card.pk, "count": 1})
-    return True
+    return "queued"

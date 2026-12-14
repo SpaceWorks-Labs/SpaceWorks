@@ -111,6 +111,7 @@ def _mapping_value(value):
 # Response shapes of the synchronous preview/apply routes (#193 OpenAPI contract).
 class BulkImportRowMessagesSerializer(serializers.Serializer):
     row = serializers.IntegerField()
+    code = serializers.CharField(required=False, help_text="Machine-readable row error, such as invalid_row, invalid_initial_stock or ambiguous_item_name.")
     errors = serializers.DictField(child=serializers.CharField(), required=False, help_text="Field -> message.")
     warnings = serializers.DictField(child=serializers.CharField(), required=False, help_text="Field -> message.")
 
@@ -144,3 +145,8 @@ class BulkImportApplyResultSerializer(BulkImportPreviewResultSerializer):
     partial = serializers.BooleanField(required=False)
     created = serializers.IntegerField(required=False)
     updated = serializers.IntegerField(required=False)
+
+
+class BulkImportApplyRefusalSerializer(BulkImportApplyResultSerializer):
+    code = serializers.CharField()
+    detail = serializers.CharField()

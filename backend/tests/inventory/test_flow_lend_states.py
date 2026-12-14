@@ -99,7 +99,8 @@ def test_a_direct_handout_takes_only_available_stock_of_a_lendable_item(state):
         assert (after["reserved_quantity"], after["damaged_quantity"], after["lost_quantity"], after["needs_fix_quantity"]) == (
             before["reserved_quantity"], before["damaged_quantity"], before["lost_quantity"], before["needs_fix_quantity"])
         return
-    assert (response.status_code, response.json()["code"]) == (400, "validation_error"), response.content
+    code = "tool_unavailable" if state == "all_stock_reserved" else "validation_error"
+    assert (response.status_code, response.json()["code"]) == (400, code), response.content
     assert after == before
 
 

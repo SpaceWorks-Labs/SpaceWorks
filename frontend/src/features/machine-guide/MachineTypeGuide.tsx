@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
 
 import { memberRequest } from "../../lib/api";
+import { loadDocumentInWindow } from "../staff/machineDocumentsApi";
 import { StructuredApiError } from "../../lib/api/errors";
 
 export type TypeGuide = {
@@ -25,15 +26,15 @@ export function MachineTypeGuide({ makerspaceId, typeId, when = "always" }: { ma
   const guide = useQuery({ queryKey: guideKey(makerspaceId ?? 0, typeId ?? 0), enabled, retry: false, staleTime: 60_000, queryFn: () => fetchTypeGuide(makerspaceId!, typeId!) });
   const opening = useRef(false);
   const open = useMutation({
-    mutationFn: fetchGuideDocumentUrl,
-    onSuccess: ({ url }) => { window.open(url, "_blank", "noopener,noreferrer"); },
+    mutationFn: ({ docId, tab }: { docId: number; tab: Window | null }) =>
+      loadDocumentInWindow(tab, () => fetchGuideDocumentUrl(docId)),
     onSettled: () => { opening.current = false; },
   });
   function openDocument(docId: number) {
     // Ignore a second click even before React has rendered the disabled button.
     if (opening.current) return;
     opening.current = true;
-    open.mutate(docId);
+    open.mutate({ docId, tab: window.open("", "_blank") });
   }
   const data = guide.data;
   if (!data || guide.isError) return null;

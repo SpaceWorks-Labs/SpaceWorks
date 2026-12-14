@@ -88,19 +88,23 @@ def settle_locked(order, *, actor):
     if order.kind == EventOrder.Kind.TYPE_CHANGE:
         from .orders_type_change import settle_type_change
         return settle_type_change(order, actor=actor)
-    if not live and order.total > 0 and not _room_for(order):
+    from django.db.models import Count
+    legacy_duplicates = live and order.lines.filter(kind="ticket").values("ticket_type_id").annotate(
+        line_count=Count("pk"),
+    ).filter(line_count__gt=1).exists()
+    if order.total > 0 and (not live or legacy_duplicates) and not _room_for(order):
         return unfulfilled(order, payment, actor=actor)
     order.status, order.paid_at = EventOrder.Status.PAID, timezone.now()
     order.save(update_fields=["status", "paid_at"])
     record(actor, "event.order_paid", makerspace=order.makerspace, target=order,
            meta={"order_id": order.pk, "payment_id": getattr(payment, "pk", None), "total": str(order.total)})
-    seat_people(order, actor=actor)
+    seat_people(order, actor=actor, payment=payment)
     from .notices_r2_l6 import order_notice
     order_notice(order, "order_confirmed")
     return order
 
 
-def seat_people(order, *, actor):
+def seat_people(order, *, actor, payment=None):
     from .orders_attendees import is_buyer_seat, send_invite
     from .orders_claims import fill_seat
     for seat in order.seats.select_related("order__buyer", "line__ticket_type", "event").order_by("pk"):
@@ -111,17 +115,46 @@ def seat_people(order, *, actor):
                 with transaction.atomic():
                     fill_seat(seat, member=order.buyer, actor=actor)
                 continue
-            except Exception as exc:  # a form or waiver the buyer still has to complete
+            except Exception as exc:
+                if isinstance(exc, OrderRefused) and exc.code == "already_registered":
+                    _void_duplicate_seat(seat, actor=actor, payment=payment)
+                    continue
+                # A form or waiver the buyer still has to complete can be handled through the claim.
                 logger.info("event_order_buyer_seat_deferred", extra={"seat_id": seat.pk,
                                                                      "failure_type": type(exc).__name__})
         send_invite(seat, actor=actor)
 
 
+def _void_duplicate_seat(seat, *, actor, payment):
+    from .models import EventOrderDue
+    from .orders_refunds import open_order_due, seat_share
+
+    order = seat.order
+    seat.status, seat.voided_at = EventOrderSeat.Status.VOID, timezone.now()
+    seat.save(update_fields=["status", "voided_at"])
+    amount = seat_share(seat)
+    if order.kind == EventOrder.Kind.PASS:
+        from decimal import ROUND_DOWN
+        from apps.payments.money import quantize_money
+
+        total = payment.amount if payment is not None else order.total
+        count = order.seats.count()
+        amount = quantize_money(total / count, order.currency, ROUND_DOWN)
+        if not order.seats.filter(pk__gt=seat.pk).exists():
+            amount = total - amount * (count - 1)
+    open_order_due(order, amount=amount, kind=EventOrderDue.Kind.UNFULFILLED, actor=actor,
+                   reason_code="order_unfulfilled", seat=seat, event=seat.event)
+    record(actor, "event.order_seat_unfulfilled", makerspace=order.makerspace, target=order,
+           meta={"order_id": order.pk, "seat_id": seat.pk, "reason": "already_registered", "amount": str(amount)})
+
+
 def unfulfilled(order, payment, *, actor):
+    from .orders_codes import release_order_uses
     from .orders_refunds import open_order_due
     from .models import EventOrderDue
     order.status, order.closed_at = EventOrder.Status.UNFULFILLED, timezone.now()
     order.save(update_fields=["status", "closed_at"])
+    release_order_uses(order, actor)
     order.seats.update(status=EventOrderSeat.Status.VOID, voided_at=timezone.now())
     record(actor, "event.order_unfulfilled", makerspace=order.makerspace, target=order,
            meta={"order_id": order.pk, "payment_id": getattr(payment, "pk", None)})

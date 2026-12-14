@@ -47,5 +47,6 @@ export const CHARGE_LABELS = (): Record<ChargeState, { text: string; tone: "neut
   running: { text: t`Running`, tone: "info" },
   raised: { text: t`Charge raised`, tone: "success" },
   held: { text: t`Waiting for staff check`, tone: "warn" },
+  failed: { text: t`Charge could not be recorded`, tone: "warn" },
   free: { text: t`Nothing to pay`, tone: "neutral" },
 });

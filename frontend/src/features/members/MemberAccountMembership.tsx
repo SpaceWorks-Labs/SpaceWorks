@@ -6,15 +6,18 @@ import { accountKey, endMembership, ownMembership } from "./memberAccountApi";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { LogoLoader } from "../../components/LogoLoader";
 import { MemberRenewalPanel } from "./MemberRenewalPanel";
+import { membershipStatusLabel } from "./membershipLabels";
 import { MyGroupings } from "./MyGroupings";
 
 export function MemberAccountMembership({ makerspaceId, onLeft }: { makerspaceId: number; onLeft: () => void }) {
   const [action, setAction] = useState<"cancel" | "leave" | null>(null);
   const [reason, setReason] = useState("");
   const client = useQueryClient();
-  const membership = useQuery({ queryKey: [...accountKey(makerspaceId), "membership"], queryFn: () => ownMembership(makerspaceId), retry: false });
+  const membershipKey = [...accountKey(makerspaceId), "membership"];
+  const membership = useQuery({ queryKey: membershipKey, queryFn: () => ownMembership(makerspaceId), retry: false });
   const submitting = useRef(false);
-  const change = useMutation({ mutationFn: () => endMembership(makerspaceId, action!, reason), onSuccess: () => {
+  const change = useMutation({ mutationFn: () => endMembership(makerspaceId, action!, reason), onSuccess: (result) => {
+    if (action === "cancel") client.setQueryData(membershipKey, result);
     void client.invalidateQueries({ queryKey: ["member"] });
     if (action === "leave") onLeft();
     setAction(null); setReason("");
@@ -25,14 +28,19 @@ export function MemberAccountMembership({ makerspaceId, onLeft }: { makerspaceId
     change.mutate();
   };
   const errors = placeFieldErrors(change.error, ["reason"]);
+  const creditReview = membership.data?.renewal_credit_review_pending;
+  const cancelled = Boolean(membership.data?.renewal_cancelled_at);
+  const cancelDisabledReason = creditReview ? t`Renewal cancellation is under review`
+    : cancelled ? t`Renewal is already cancelled` : change.isPending ? t`Updating membership` : undefined;
   // Rendered inside the account page's Membership settings section, which owns the card and the heading.
   return <div className="grid min-w-0 gap-3">
     {membership.isLoading ? <LogoLoader label={t`Loading membership…`} size={48} className="min-h-16 py-3" /> : null}
-    {membership.data ? <MemberRenewalPanel makerspaceId={makerspaceId} /> : null}
+    {membership.data && !creditReview ? <MemberRenewalPanel makerspaceId={makerspaceId} /> : null}
     {membership.data ? <MyGroupings makerspaceId={makerspaceId} /> : null}
-    {membership.data?.renewal_cancelled_at ? <p role="status" className="text-sm text-ink">{t`Renewal is cancelled. Your current term remains available until it ends.`}</p> : null}
+    {creditReview ? <p role="status" className="text-sm text-ink">{t`Renewal cancellation is pending while staff check which credits were used. You do not need to take any action.`}</p>
+      : cancelled ? <p role="status" className="text-sm text-ink">{t`Renewal is cancelled. Your current term remains available until it ends.`}</p> : null}
     <p className="text-sm text-muted">{t`Cancel renewal to keep your current term. Leaving ends your membership immediately. Existing loans and payment records remain on file.`}</p>
-    {membership.data ? <><div><StatusPill label={membership.data.status || t`Membership`} /></div><DangerZone title={t`Cancel renewal`} consequence={t`Your current term stays available until it ends.`} action={{ label: t`Cancel renewal`, disabled: Boolean(membership.data.renewal_cancelled_at) || change.isPending, disabledReason: membership.data.renewal_cancelled_at ? t`Renewal is already cancelled` : change.isPending ? t`Updating membership` : undefined, onClick: () => { change.reset(); setAction("cancel"); } }} /><DangerZone title={t`Leave makerspace`} consequence={t`Membership ends immediately. Existing loans and payment records remain on file.`} action={{ label: t`Leave makerspace`, disabled: change.isPending, disabledReason: change.isPending ? t`Updating membership` : undefined, onClick: () => { change.reset(); setAction("leave"); } }} /></> : null}
+    {membership.data ? <><div><StatusPill label={membership.data.status ? membershipStatusLabel(membership.data.status) : t`Membership`} /></div><DangerZone title={t`Cancel renewal`} consequence={t`Your current term stays available until it ends.`} action={{ label: t`Cancel renewal`, disabled: Boolean(cancelDisabledReason), disabledReason: cancelDisabledReason, onClick: () => { change.reset(); setAction("cancel"); } }} /><DangerZone title={t`Leave makerspace`} consequence={t`Membership ends immediately. Existing loans and payment records remain on file.`} action={{ label: t`Leave makerspace`, disabled: change.isPending, disabledReason: change.isPending ? t`Updating membership` : undefined, onClick: () => { change.reset(); setAction("leave"); } }} /></> : null}
     {action ? <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); submit(); }}>
       <Field label={t`Reason`} error={errors.on("reason")}><textarea className="desk-input w-full" required maxLength={1000} value={reason}
         disabled={change.isPending} onChange={(event) => { setReason(event.target.value); change.reset(); }} /></Field>

@@ -5,6 +5,10 @@ from apps.evidence.serializers import EvidenceUrlResponseSerializer
 from apps.inventory.kit_serializers import KitCountsField
 
 
+class PublicToolReturnChecklistSerializer(serializers.Serializer):
+    payload = serializers.CharField(max_length=64)
+
+
 class PublicToolScanSerializer(serializers.Serializer):
     kit_checklist = KitCountsField(required=False, default=list)
     payload = serializers.CharField(max_length=64)

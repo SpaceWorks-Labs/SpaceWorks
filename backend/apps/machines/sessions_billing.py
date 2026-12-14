@@ -25,6 +25,8 @@ from apps.audit import services as audit
 logger = logging.getLogger(__name__)
 TIME = "time"
 DOMAIN = "machines"
+CHARGE_FAILED = "machine_session.charge_failed"
+CHARGE_FREE = "machine_session.charge_checked_free"
 
 
 def billing_active(makerspace):
@@ -92,6 +94,12 @@ def payment_for(session):
                                   subject_id=session.pk).first()
 
 
+def charge_audits(*, makerspace_id, session_id):
+    from apps.audit.models import AuditLog
+    return AuditLog.objects.filter(makerspace_id=makerspace_id, target_type="machines.machinesession",
+                                   target_id=session_id, action__in=(CHARGE_FAILED, CHARGE_FREE))
+
+
 def raise_charge(session, *, minutes, member, actor):
     """Raise the session's PENDING charge once; None when nothing is owed. Never raises."""
     from apps.payments.models import Payment
@@ -100,6 +108,8 @@ def raise_charge(session, *, minutes, member, actor):
     from apps.payments.services import create_payment
     if not session.billable or session.service_request_id or member is None:
         return None
+    failure_facts = {"session_id": session.pk, "machine_id": session.machine_id,
+                     "minutes": int(minutes), "start_digest": session.quote_digest}
     try:
         with transaction.atomic():
             if not billing_active(session.makerspace):
@@ -108,6 +118,7 @@ def raise_charge(session, *, minutes, member, actor):
             if existing is not None:
                 return existing
             priced = final_quote(session.quote_snapshot, minutes)
+            failure_facts.update(amount=str(priced.total), currency=priced.currency)
             frozen = FrozenQuote(priced.to_snapshot(session={
                 "session_id": session.pk, "minutes": int(minutes), "start_digest": session.quote_digest}))
             payment = raise_priced(
@@ -119,12 +130,17 @@ def raise_charge(session, *, minutes, member, actor):
                              meta={"session_id": session.pk, "machine_id": session.machine_id, "payment_id": payment.pk,
                                    "amount": str(payment.amount),
                                    "currency": payment.currency, "minutes": int(minutes)})
+            elif charge_audits(makerspace_id=session.makerspace_id, session_id=str(session.pk)).filter(
+                    action=CHARGE_FAILED).exists():
+                audit.record(actor, CHARGE_FREE, makerspace=session.makerspace, target=session, meta=failure_facts)
             return payment
     except IntegrityError:
         # A concurrent stop raised the one charge first (payment_one_per_subject).
-        return payment_for(session)
-    except Exception:
-        # The stop must not fail on a charge error, but a debt that silently vanishes is
-        # lost money: always leave a trace.
+        existing = payment_for(session)
+        if existing is not None:
+            return existing
         logger.exception("machine_session_charge_not_recorded", extra={"session_id": session.pk})
-        return None
+    except Exception:
+        logger.exception("machine_session_charge_not_recorded", extra={"session_id": session.pk})
+    audit.record(actor, CHARGE_FAILED, makerspace=session.makerspace, target=session, meta=failure_facts)
+    return None

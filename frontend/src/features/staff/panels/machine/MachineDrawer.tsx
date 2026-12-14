@@ -24,6 +24,7 @@ import { SessionList } from "./sessions/SessionsScreen";
 import { SessionQrCard } from "./sessions/SessionQrCard";
 import { MachineAccessPanel } from "../../../machine-access/MachineAccessPanel";
 import { OpenToAllToggle } from "../../../machine-access/OpenToAllToggle";
+import { MachineRequiredQuiz } from "../../../machine-access/MachineRequiredQuiz";
 import { SupervisedMachineTab } from "../../../supervised-sessions/SupervisedMachineTab";
 import { TagOutPanel } from "../../../safety/TagOutPanel";
 
@@ -56,6 +57,7 @@ export function MachineDrawer({
     queryFn: () => getMachine(machineId),
   });
   const details = machine.data;
+  const retired = details?.is_active === false;
   const changeStatus = useMachineStatus(machineId, makerspaceId, details?.status === "idle" ? "running" : "idle");
   const maintenanceAllowed = maintenanceEnabled && details?.can_operate === true;
   // A tab tapped at the edge of the phone's scrolling tab row is brought fully into view
@@ -87,7 +89,7 @@ export function MachineDrawer({
     identity={details?.image_url ? { kind: "image", src: details.image_url } : { kind: "icon", icon: "Cog", tone: "accent" }}
     status={details ? <><StatusBadge status={details.status} label={machineStatusLabel(details.status)} />{!details.is_active ? <StatusPill label={t`Retired`} tone="warn" /> : null}{maintenanceAllowed ? <LockoutBadge machineId={machineId} /> : null}</> : undefined}
     // UX-B: the quick toggle is only idle <-> running; a machine in maintenance or offline leaves that state through its own flow.
-    actions={{ primary: details?.can_operate && ["idle", "running"].includes(details.status) ? { label: details.status === "idle" ? t`Mark running` : t`Mark idle`, pending: changeStatus.isPending, onClick: () => changeStatus.mutate() } : undefined }}
+    actions={{ primary: details?.can_operate && !retired && ["idle", "running"].includes(details.status) ? { label: details.status === "idle" ? t`Mark running` : t`Mark idle`, pending: changeStatus.isPending, onClick: () => changeStatus.mutate() } : undefined }}
     meta={details ? [details.machine_type.name, plural(Number(details.usage_hours), { one: "# total hour", other: "# total hours" })] : undefined}
     /* Phones keep the shared tab bar's single scrolling row (eight tabs wrapped into three ragged
        rows there); from `sm` the drawer is wide enough that every tab fits once wrapped, so the
@@ -111,17 +113,21 @@ export function MachineDrawer({
             </div> : null}
             {activeTab === "Access" ? <div className="grid gap-4">
               <OpenToAllToggle machineId={machineId} makerspaceId={makerspaceId} value={details.open_to_all_members === true} canEdit={details.can_manage === true} />
+              {details.can_manage === true && !retired ? <MachineRequiredQuiz key={machineId} machineId={machineId} /> : null}
               <MachineAccessPanel makerspaceId={makerspaceId} machineId={machineId} targets={{ machines: [], types: [] }} />
             </div> : null}
+            {retired && ["Operators", "Consumables", "Usage", "Documents", "Errors"].includes(activeTab) ? (
+              <p className="text-sm text-muted">{t`Unretire this machine to make changes.`}</p>
+            ) : null}
             {activeTab === "Operators" ? (
-              <OperatorsTab machineId={machineId} canDelegate={details.can_delegate} />
+              <OperatorsTab key={String(retired)} machineId={machineId} canDelegate={!retired && details.can_delegate} />
             ) : null}
             {activeTab === "Consumables" ? (
-              <ConsumablesTab machineId={machineId} canEdit={details.can_edit}
-                canOperate={details.can_operate} />
+              <ConsumablesTab key={String(retired)} machineId={machineId} canEdit={!retired && details.can_edit}
+                canOperate={!retired && details.can_operate} />
             ) : null}
             {activeTab === "Usage" ? (
-              <UsageTab machineId={machineId} makerspaceId={makerspaceId} canOperate={details.can_operate} />
+              <UsageTab key={String(retired)} machineId={machineId} makerspaceId={makerspaceId} canOperate={!retired && details.can_operate} />
             ) : null}
             {activeTab === "Maintenance" && maintenanceAllowed ? (
               <MaintenanceTab
@@ -136,10 +142,10 @@ export function MachineDrawer({
               />
             ) : null}
             {activeTab === "Documents" ? (
-              <DocumentsTab machineId={machineId} canEdit={details.can_edit} />
+              <DocumentsTab key={String(retired)} machineId={machineId} canEdit={!retired && details.can_edit} />
             ) : null}
             {activeTab === "Errors" ? (
-              <ErrorsTab machineId={machineId} canOperate={details.can_operate} />
+              <ErrorsTab key={String(retired)} machineId={machineId} canOperate={!retired && details.can_operate} />
             ) : null}
             {activeTab === "Sessions" ? <div className="grid gap-4">
               <SessionQrCard machineId={machineId} machineName={details.name} basePath={publicBase} />

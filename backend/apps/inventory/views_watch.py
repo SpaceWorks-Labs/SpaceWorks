@@ -14,7 +14,7 @@ from apps.makerspaces.guards import require_module_for_servable
 from apps.makerspaces.lookup import get_public_makerspace
 from apps.openapi import PUBLIC_API_AUTH_PARAMETERS
 from .models import InventoryProduct
-from .notify_me import subscribe, unsubscribe
+from .notify_me import subscribe, tenant_watches, unsubscribe
 
 
 class WatchResponseSerializer(serializers.Serializer):
@@ -45,6 +45,24 @@ class PublicInventoryWatchView(APIView):
         return get_object_or_404(rbac.scope_public_catalogue(
             InventoryProduct.objects.all(), space,
         ).filter(is_public=True, is_archived=False), pk=pk)
+
+    @extend_schema(parameters=PUBLIC_API_AUTH_PARAMETERS, description="Read the signed-in member’s own active stock watch.",
+                   responses={200: WatchResponseSerializer, **ERRORS})
+    def get(self, request, makerspace_slug, pk):
+        from apps.makerspaces.guards import require_feature
+        from apps.presence.guard import require_active_member
+        from .notifications_p2 import public_availability
+
+        product = self.product(makerspace_slug, pk)
+        require_active_member(request.user, product.makerspace)
+        require_feature(product.makerspace, "inventory.notify_when_back")
+        if not public_availability(product) or product.available_quantity > 0:
+            raise ValidationError({"detail": gettext("Stock notifications are unavailable for this item."),
+                                   "code": "watch_unavailable"})
+        subscribed = tenant_watches(product.makerspace).filter(
+            user=request.user, product=product, notified_at__isnull=True,
+        ).exists()
+        return Response({"subscribed": subscribed}, headers={"Cache-Control": "private, no-store"})
 
     @extend_schema(request=WatchInputSerializer, parameters=PUBLIC_API_AUTH_PARAMETERS,
                    description="Subscribe once to a public, out-of-stock item with visible availability. Active membership required; no destination fields accepted.",

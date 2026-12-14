@@ -20,6 +20,7 @@ from .views_anthias import (
 )
 from .views_display_admin import DisplayDetailView, DisplayListClaimView, DisplayProvisionView, DisplayRotateLinkView
 from .views_now_config import StaffNowConfigView
+from .views_screen_privacy import StaffScreenPrivacyView
 
 urlpatterns = [
     path("makerspace/<int:makerspace_id>/presence-displays/link", DisplayProvisionView.as_view(), name="admin-presence-display-link"),
@@ -37,6 +38,8 @@ urlpatterns = [
     path("makerspace/<int:makerspace_id>/presence-sessions/check-out", StaffPresenceEndView.as_view(), name="admin-presence-end"),
     path("makerspace/<int:makerspace_id>/presence-sessions/<int:account_id>/related", PresenceRelatedView.as_view(), name="admin-presence-related"),
     path("makerspace/<int:makerspace_id>/presence-sessions/privacy", PresencePrivacyView.as_view(), name="admin-presence-privacy"),
+    path("makerspace/<int:makerspace_id>/presence-sessions/my-screen-privacy", StaffScreenPrivacyView.as_view(),
+         name="admin-presence-my-screen-privacy"),
     path(
         "makerspace/<int:makerspace_id>/presence-sessions/current",
         PresenceRosterView.as_view(),

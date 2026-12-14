@@ -6,8 +6,8 @@ passes through: the HTTP gate middleware and the late DRF guard, every service's
 ``tenant_write``, every Celery task bound to a tenant, every fan-out sweep and email /
 notification delivery. So no view, task or message needs its own patch.
 
-* SUSPENDED refuses every write in every context, except the permits below (money that a
-  payer already sent must still settle; the superadmin's own controls).
+* SUSPENDED refuses writes except the permits below, including settlement, privacy
+  retention and the superadmin's own controls.
 * READ-ONLY refuses only where enforcement is switched on: unsafe HTTP requests (except
   exports and the space controls) and scheduled sweeps that create records. Delivery of
   existing messages, expiry, retention and settlement keep running: they create nothing new.
@@ -43,6 +43,9 @@ one-click-unsubscribe email-bounce-webhook email-provider-webhook telegram-webho
 data-export-list-create data-export-detail data-export-download-url member-subject-export-list
 member-subject-export-detail member-saved-details-export-create admin-makerspace-pii-access
 admin-inventory-export to-buy-export report-export ledger-export finance-event-payout-export
+report-export-job report-export-job-download report-export-job-ticket
+platform-tenant-report-job platform-tenant-report-download platform-tenant-report-ticket
+evidence-retention-preview
 admin-card-design-export admin-card-design-badge-export member-admission-export events-programme-member-role-application-export
 """.split())
 
@@ -50,8 +53,12 @@ SETTLEMENT_OPERATIONS = frozenset({
     "gateway_poll", "membership_admission_settlement", "account_purge", "encryption.key_job",
     "event_order_settlement",
 })
+# Privacy retention that also runs while the tenant is paused (decision 1621).
+PAUSED_RETENTION_OPERATIONS = frozenset({
+    "evidence_object_expiry", "evidence_abandoned_upload_cleanup", "expired_data_export_purge",
+})
 # Sweeps that only deliver, expire, retain or reconcile what already exists.
-READ_ONLY_OPERATIONS = SETTLEMENT_OPERATIONS | frozenset({
+READ_ONLY_OPERATIONS = SETTLEMENT_OPERATIONS | PAUSED_RETENTION_OPERATIONS | frozenset({
     "auto_stop", "canonical_retention", "event_approval_digest", "event_asset_work",
     "event_certificate_resume", "event_judging_notices", "event_submission_integrity",
     "free_channel_drain", "github_contributions_refresh", "inventory_stock_snapshot",
@@ -59,7 +66,8 @@ READ_ONLY_OPERATIONS = SETTLEMENT_OPERATIONS | frozenset({
     "member_push_recovery", "membership_admission_expiry", "messaging_stop_consents",
     "notification_contract_outbox", "notification_escalation", "notification_legacy_inbound",
     "notification_media_cleanup", "notification_retention", "presence_expiry",
-    "public_page_asset_cleanup", "rebuild_refund_cases", "report_rollup", "subject_export_recovery",
+    "public_page_asset_cleanup", "rebuild_refund_cases", "report_delivery_retention", "report_export", "report_rollup",
+    "subject_export_recovery",
     # Device adapters (NCA audit 0.12.0): push delivery and byte/telemetry retention create nothing new, and the
     # safety pass only powers an idle machine off or ends an over-cap session, which protects people (decision 332b).
     "devices.adapter_webhook", "devices.adapter_retention", "devices.adapter_safety",
@@ -99,11 +107,18 @@ def http_context(path, view_name):
 
 def fanout_context(operation):
     """The write context for one tenant of a scheduled sweep."""
-    if operation in SETTLEMENT_OPERATIONS:
+    if operation in SETTLEMENT_OPERATIONS or operation in PAUSED_RETENTION_OPERATIONS:
         return permitted(BOTH)
     if operation in READ_ONLY_OPERATIONS:
         return nullcontext()
     return enforcing_read_only()
+
+
+def retention_makerspaces(queryset):
+    """Select live and paused, non-archived tenants for privacy retention scans."""
+    from apps.makerspaces.servability import public_availability_queryset
+
+    return public_availability_queryset(queryset)
 
 
 def control_context():

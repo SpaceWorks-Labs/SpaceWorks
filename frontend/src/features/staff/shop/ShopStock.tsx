@@ -7,7 +7,7 @@ import { ListRow, StatusPill } from "../../../components/ui";
 import type { ShopAccess } from "./shopAccess";
 import { ShopMovements } from "./ShopMovements";
 import { ShopStockDialog, type StockTarget } from "./ShopStockDialog";
-import { listAllProducts, moveStock, staffShopError, staffShopKeys, type StockMove } from "./staffShopApi";
+import { listAllProducts, moveStock, staffShopError, staffShopKeys } from "./staffShopApi";
 import { isRetryable } from "../../../lib/api/errors";
 
 type Row = StockTarget & { held: number; available: number; reorder: number; sku: string };
@@ -29,7 +29,7 @@ export function ShopStock({ makerspaceId, access }: { makerspaceId: number; acce
   const isLow = (row: Row) => row.available <= 0 || (row.reorder > 0 && row.available <= row.reorder);
   const shown = (term ? rows.filter(row => row.label.toLowerCase().includes(term) || row.sku.toLowerCase().includes(term)) : rows)
     .filter(row => !lowOnly || isLow(row));
-  const move = useMutation({ mutationFn: ({ id, body }: { id: number; body: StockMove }) => moveStock(id, body),
+  const move = useMutation({ mutationFn: (args: Parameters<typeof moveStock>) => moveStock(...args),
     onSuccess: () => { setDialog(null); void client.invalidateQueries({ queryKey: staffShopKeys.all(makerspaceId) }); } });
   return <>
     <ListLayout header={{ eyebrow: t`Shop`, title: t`Stock`, subtitle: t`Held stock is set aside for orders that are not collected yet.` }}
@@ -52,7 +52,7 @@ export function ShopStock({ makerspaceId, access }: { makerspaceId: number; acce
           </span>} />;
       }) }} />
     {dialog ? <ShopStockDialog target={dialog.target} mode={dialog.mode} pending={move.isPending} error={move.error} onClose={() => setDialog(null)}
-      onSubmit={body => move.mutate({ id: dialog.target.variantId, body })} /> : null}
+      onSubmit={(body, key) => move.mutate([dialog.target.variantId, body, key])} /> : null}
     {history ? <ShopMovements makerspaceId={makerspaceId} variantId={history.variantId} label={history.label} onClose={() => setHistory(null)} /> : null}
   </>;
 }

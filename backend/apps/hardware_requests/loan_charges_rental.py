@@ -71,6 +71,8 @@ def raise_rental(request, actor, *, at, now=None):
     if created:
         audit.record(actor, "loan.rental_raised", makerspace=request.makerspace, target=request, meta={
             "request_id": request.pk, "payment_id": payment.pk, "days": days, "timing": at,
+            "amount": str(payment.amount), "currency": payment.currency,
+            "units": [{"component": line.component, "count": line.detail.get("units")} for line in priced.lines],
             "discount_id": (priced.discount or {}).get("id"), "discount_saving": (priced.discount or {}).get("saving"),
         })
         notifications.notify_loan_charge(request, "rental_raised", payment)

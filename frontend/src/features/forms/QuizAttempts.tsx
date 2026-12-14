@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { LogoLoader } from "../../components/LogoLoader";
-import { EmptyState, StatusPill } from "../../components/ui";
+import { EmptyState, ErrorBlock, PagePager, StatusPill } from "../../components/ui";
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { formatDateTime, formatNumber } from "../../lib/format";
 import { guestErrorText } from "../guestPasses/api";
@@ -60,16 +60,30 @@ function AttemptReview({ makerspaceId, attemptId, onDone }: { makerspaceId: numb
 /** Attempts of a test, newest first, filterable to those awaiting staff grading. */
 export function QuizAttempts({ makerspaceId, quizId }: { makerspaceId: number; quizId: number }) {
   const [status, setStatus] = useState("");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [open, setOpen] = useState<number | null>(null);
-  const list = useQuery({ queryKey: quizKeys.attempts(makerspaceId, quizId, status), queryFn: () => quizStaffApi.attempts(makerspaceId, quizId, status) });
+  const filters = { status, search };
+  const list = useQuery({
+    queryKey: quizKeys.attempts(makerspaceId, quizId, filters, page),
+    queryFn: () => quizStaffApi.attempts(makerspaceId, quizId, filters, page),
+  });
+  const exportCsv = useMutation({ mutationFn: () => quizStaffApi.exportAttempts(makerspaceId, quizId, filters) });
   const rows = list.data?.results ?? [];
   return <section aria-label={t`Attempts`} className="grid gap-3">
-    <label className="grid max-w-xs gap-1 text-sm">{t`Show`}<select className="desk-input" value={status} onChange={e => setStatus(e.target.value)}>
-      <option value="">{t`All attempts`}</option><option value="pending_review">{t`Awaiting grading`}</option><option value="passed">{t`Passed`}</option><option value="failed">{t`Failed`}</option></select></label>
+    <div className="flex flex-wrap items-end gap-3">
+      <label className="grid gap-1 text-sm">{t`Show`}<select className="desk-input" value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}>
+        <option value="">{t`All attempts`}</option><option value="pending_review">{t`Awaiting grading`}</option><option value="passed">{t`Passed`}</option><option value="failed">{t`Failed`}</option></select></label>
+      <label className="grid gap-1 text-sm">{t`Search attempts by member name or email`}
+        <input className="desk-input" type="search" maxLength={200} value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} />
+      </label>
+      <button type="button" className="desk-button min-h-11" disabled={exportCsv.isPending || !list.data?.count}
+        onClick={() => exportCsv.mutate()}>{exportCsv.isPending ? t`Preparing CSV…` : t`Download attempts CSV`}</button>
+    </div>
+    <ErrorBlock error={exportCsv.error} onRetry={() => exportCsv.mutate()} />
     {list.isLoading ? <LogoLoader label={t`Loading attempts…`} size={48} className="min-h-16 py-3" /> : null}
     <QueryErrors queries={[list]} />
-    {list.isSuccess && !rows.length ? <EmptyState message={t`No attempts yet.`} /> : null}
-    {list.data?.truncated ? <p className="text-sm text-muted">{t`Showing ${formatNumber(rows.length)} of ${formatNumber(list.data.count)} attempts.`}</p> : null}
+    {list.isSuccess && !rows.length ? <EmptyState message={t`No matching attempts.`} /> : null}
     <ul className="grid gap-2">{rows.map(row => <li key={row.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-panel p-3">
       <div className="min-w-0 flex-1 basis-56"><p className="title-section break-words">{row.member_name}</p>
         <p className="text-sm text-muted">{t`Attempt ${row.number}`} · {t`Revision ${row.quiz_revision}`} · {formatDateTime(row.submitted_at)}</p></div>
@@ -77,6 +91,7 @@ export function QuizAttempts({ makerspaceId, quizId }: { makerspaceId: number; q
       <button type="button" className="desk-button min-h-11" aria-label={t`Review attempt ${row.number} by ${row.member_name}`} onClick={() => setOpen(row.id)}>
         {row.status === "pending_review" ? t`Grade` : t`Review`}</button>
     </li>)}</ul>
+    {list.data ? <PagePager page={page} setPage={setPage} count={list.data.count} next={list.data.next} disabled={list.isFetching} /> : null}
     {open !== null ? <AttemptReview makerspaceId={makerspaceId} attemptId={open} onDone={() => setOpen(null)} /> : null}
   </section>;
 }

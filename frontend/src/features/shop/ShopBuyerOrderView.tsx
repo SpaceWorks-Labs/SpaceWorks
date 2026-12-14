@@ -1,7 +1,7 @@
 import { formatDateTime } from "../../lib/format";
 import { t } from "@lingui/core/macro";
 import { StatusPill } from "../../components/ui";
-import { orderStatus, shopMoney, type ShopBuyerOrder } from "./shopApi";
+import { isUnpaid, orderStatus, shopMoney, type ShopBuyerOrder } from "./shopApi";
 import { ShopOrderHistory } from "./ShopOrderHistory";
 
 const when = (value: string | null) => value ? formatDateTime(value) : "";
@@ -18,6 +18,7 @@ function pickupSentence(order: ShopBuyerOrder) {
 /** `payOnline`: the guest page offers Pay online (DEFECTS-UXA B1), so the balance is not only payable at the desk. */
 export function ShopBuyerOrderView({ order, staff = false, payOnline = false }: { order: ShopBuyerOrder; staff?: boolean; payOnline?: boolean }) {
   const status = orderStatus(order.status);
+  const taxInclusive = order.tax_inclusive ?? Number(order.amount_due) === Number(order.total);
   const money = (value: string) => shopMoney(value, order.currency);
   const live = !["collected", "cancelled", "unfulfilled", "refunded"].includes(order.status);
   const interrupted = live && order.pickup_requires_staff_confirmation;
@@ -47,9 +48,9 @@ export function ShopBuyerOrderView({ order, staff = false, payOnline = false }: 
     </table></div>
     <dl className="grid gap-1 text-sm">
       {Number(order.discount_total) > 0 ? <div className="flex justify-between"><dt className="text-muted">{t`Discount`}</dt><dd className="tabular-nums">−{money(order.discount_total)}</dd></div> : null}
-      {Number(order.tax_total) > 0 ? <div className="flex justify-between"><dt className="text-muted">{t`Tax included`}</dt><dd className="tabular-nums">{money(order.tax_total)}</dd></div> : null}
-      <div className="flex justify-between text-base font-semibold text-ink"><dt>{t`Total`}</dt><dd className="tabular-nums">{money(order.total)}</dd></div>
-      {order.status === "awaiting_payment" && Number(order.amount_due) > 0 ? <div className="flex justify-between font-semibold text-ink"><dt>{interrupted ? t`Amount due` : payOnline ? t`Still to pay` : t`To pay at the desk`}</dt><dd className="tabular-nums">{money(order.amount_due)}</dd></div> : null}
+      {Number(order.tax_total) > 0 ? <div className="flex justify-between"><dt className="text-muted">{taxInclusive ? t`Tax included` : t`Tax`}</dt><dd className="tabular-nums">{money(order.tax_total)}</dd></div> : null}
+      <div className="flex justify-between text-base font-semibold text-ink"><dt>{order.paid_at ? t`Total charged` : t`Order total`}</dt><dd className="tabular-nums">{money(order.amount_due)}</dd></div>
+      {isUnpaid(order.status) && Number(order.amount_due) > 0 ? <div className="flex justify-between font-semibold text-ink"><dt>{interrupted ? t`Amount due` : payOnline ? t`Still to pay` : order.status === "held" ? t`Amount due` : t`To pay at the desk`}</dt><dd className="tabular-nums">{money(order.amount_due)}</dd></div> : null}
     </dl>
     <ShopOrderHistory order={order} />
   </div>;

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 import type { MachineServiceRequest } from "../../../../generated/api";
 import { staffRequest } from "../../../../lib/api";
@@ -19,6 +19,7 @@ export type StaffJob = Omit<MachineServiceRequest, "status"> & {
   pickup_reminders_sent?: number; uncollected_at?: string | null; collected_by_name?: string; reprint_of_id?: number | null;
   /** #142 OQ-6: why the job may miss its needed-by date (a flag only; empty when on track). */
   at_risk_reasons?: string[];
+  accepted_extensions?: string[];
 };
 
 export type BoardLane = { machine_id: number; machine_name: string; status: string; locked_out: boolean; running: StaffJob[]; assigned: StaffJob[] };
@@ -45,16 +46,34 @@ export function errorCode(error: unknown): string | undefined {
   return typeof code === "string" ? code : undefined;
 }
 
-/** Every cache a job transition can change: the board, the list console, pools and machine status. */
+/** Invalidate the shared projections of a job write, including board tabs that are currently hidden. */
+export function invalidateJobViews(client: QueryClient, makerspaceId: number, typeId?: number,
+  jobs: readonly { id: number; machineId?: number | null }[] = [], machineId?: number) {
+  const typeSuffix = typeId === undefined ? [makerspaceId] : [makerspaceId, typeId];
+  const keys = [
+    typeId === undefined ? ["machine-job-board", makerspaceId] : jobBoardKey(makerspaceId, typeId),
+    ["machine-service-requests", makerspaceId], ["machine-service-handover", makerspaceId],
+    ["machine-service-manual", ...typeSuffix], ["printer-service-report", ...typeSuffix],
+    ["machine-related-jobs", makerspaceId], ["dashboard-print-queue", makerspaceId], ["dashboard", makerspaceId],
+    ["operations-report"], poolQueryKey(makerspaceId), machineKeys.list(makerspaceId),
+    ...jobs.map(job => ["machine-service-job", job.id]),
+  ];
+  const machines = new Set([machineId, ...jobs.map(job => job.machineId)].filter(id => id != null));
+  return Promise.all([
+    ...keys.map(queryKey => client.invalidateQueries({ queryKey })),
+    ...Array.from(machines).flatMap(id => [
+      client.invalidateQueries({ queryKey: machineKeys.detail(id) }),
+      client.invalidateQueries({ queryKey: machineKeys.usage(id) }),
+      client.invalidateQueries({ queryKey: machineKeys.consumables(id) }),
+    ]),
+  ]);
+}
+
 export function useJobInvalidation(makerspaceId: number, typeId: number) {
   const client = useQueryClient();
-  return () => Promise.all([
-    client.invalidateQueries({ queryKey: jobBoardKey(makerspaceId, typeId) }),
-    client.invalidateQueries({ queryKey: ["machine-service-requests", makerspaceId, typeId] }),
-    client.invalidateQueries({ queryKey: ["operations-report"] }),
-    client.invalidateQueries({ queryKey: poolQueryKey(makerspaceId) }),
-    client.invalidateQueries({ queryKey: machineKeys.list(makerspaceId) }),
-  ]);
+  return (jobs: readonly Pick<StaffJob, "id" | "assigned_machine">[] = [], machineId?: number) =>
+    invalidateJobViews(client, makerspaceId, typeId,
+      jobs.map(job => ({ id: job.id, machineId: job.assigned_machine?.id })), machineId);
 }
 
 export function useJobBoard(makerspaceId: number, typeId: number, enabled: boolean) {
@@ -67,9 +86,9 @@ export function useJobBoard(makerspaceId: number, typeId: number, enabled: boole
 export function useJobAction(makerspaceId: number, typeId: number) {
   const invalidate = useJobInvalidation(makerspaceId, typeId);
   return useMutation({
-    mutationFn: ({ id, action, body = {} }: { id: number; action: BoardAction; body?: object }) =>
+    mutationFn: ({ id, action, body = {} }: { id: number; action: BoardAction; body?: object; machineId?: number }) =>
       staffRequest<StaffJob>(`/admin/machine-service/requests/${id}/${action}`, { method: "POST", body: JSON.stringify(body) }),
-    onSuccess: () => { void invalidate(); },
+    onSuccess: (job, { id, machineId }) => { void invalidate([{ id, assigned_machine: job.assigned_machine }], machineId); },
   });
 }
 
@@ -81,7 +100,7 @@ export function useBatchStart(makerspaceId: number, typeId: number) {
   return useMutation({
     mutationFn: (body: BatchStartBody) => staffRequest<{ batch_id: number; jobs: StaffJob[] }>(
       `/admin/makerspaces/${makerspaceId}/machine-service/batches`, { method: "POST", body: JSON.stringify(body) }),
-    onSuccess: () => { void invalidate(); },
+    onSuccess: ({ jobs }, body) => { void invalidate(jobs, body.machine_id); },
   });
 }
 
@@ -90,7 +109,7 @@ export function useBatchComplete(makerspaceId: number, typeId: number) {
   return useMutation({
     mutationFn: ({ batchId, body }: { batchId: number; body: BatchCompleteBody }) => staffRequest<{ batch_id: number; jobs: StaffJob[] }>(
       `/admin/machine-service/batches/${batchId}/complete`, { method: "POST", body: JSON.stringify(body) }),
-    onSuccess: () => { void invalidate(); },
+    onSuccess: ({ jobs }) => { void invalidate(jobs); },
   });
 }
 

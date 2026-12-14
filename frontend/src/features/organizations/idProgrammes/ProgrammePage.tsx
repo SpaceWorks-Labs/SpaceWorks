@@ -41,7 +41,7 @@ export function ProgrammePage({ programmeId, onBack, sheetImport = false }: {
         <code className="break-all text-xs text-muted">{window.location.origin}{joinPath}</code>
         <button type="button" className="desk-button-ghost min-h-11 w-fit"
           onClick={() => void navigator.clipboard?.writeText(`${window.location.origin}${joinPath}`)}>{t`Copy link`}</button>
-      </div> : <p className="text-sm text-muted">{t`Joining is closed. Open it in Settings.`}</p>}
+      </div> : <p className="text-sm text-muted">{row.can_manage ? t`Joining is closed. Open it in Settings.` : t`Joining is closed.`}</p>}
     </div>
     <ProgrammeArchivedBanner programme={row} />
     <Tabs tabs={tabs} activeKey={tab} label={t`Programme`} onChange={(key) => setTab(key as TabKey)} />
@@ -67,7 +67,7 @@ function ProgrammeApproval({ programmeId }: { programmeId: number }) {
   if (!query.data) return query.error ? <ErrorBlock error={query.error} resource={t`approval setting`} onRetry={() => { void query.refetch(); }} /> : null;
   return <div className="grid max-w-md gap-1">
     <ApprovalLevelSelect label={t`Design changes for this programme`} value={query.data.required} inherited={query.data.inherited}
-      inheritLabel="Follow the organisation and space" disabled={save.isPending} onChange={(value) => save.mutate(value)} />
+      inheritLabel={t`Follow the organisation and space`} disabled={save.isPending} onChange={(value) => save.mutate(value)} />
     {save.error ? <ErrorBlock error={save.error} /> : null}
   </div>;
 }

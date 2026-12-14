@@ -7,14 +7,20 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import gate_local_action
+from apps.audit.models import AuditLog
+from apps.makerspaces.member_unit_scope import allowed_user_ids
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.platform import feature_enabled
 from apps.notifications.access import personal_space
-from apps.notifications.broadcasts import send_broadcast
+from apps.notifications.broadcasts import BROADCAST_LIMIT, segment_members, send_broadcast
+from apps.notifications.models_broadcasts import MemberBroadcast
 from apps.notifications.models_inbox import NotificationInboxRow
 from apps.notifications.serializers_inbox import InboxSerializer, InboxPageSerializer
-from apps.notifications.serializers_broadcasts import BroadcastInputSerializer, BroadcastResultSerializer, BroadcastOptionsSerializer
+from apps.notifications.serializers_broadcasts import (
+    BroadcastHistoryPageSerializer, BroadcastHistoryRowSerializer, BroadcastInputSerializer, BroadcastOptionsSerializer,
+    BroadcastRecipientPreviewSerializer, BroadcastResultSerializer, BroadcastSegmentSerializer,
+)
 from apps.openapi_errors import errors
 from apps.tenant_migration.gate_runtime import tenant_write
 
@@ -27,6 +33,14 @@ def require_broadcasts(space):
         raise feature_off('membership.broadcasts', gettext('Member broadcasts are turned off.'))
 
 
+def _broadcast_space(request, makerspace_id):
+    space = gate_local_action(request.user, rbac.Action.MANAGE_MEMBERS, Makerspace.objects.all(), field='pk',
+                              before=lambda sid: require_broadcasts(Makerspace.objects.get(pk=sid)),
+                              pk=makerspace_id)  # 593: 403 after the module and feature gates
+    require_broadcasts(space)
+    return space
+
+
 class BroadcastCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -34,10 +48,7 @@ class BroadcastCreateView(APIView):
     def get(self, request, makerspace_id):
         from apps.makerspaces.models import MembershipPlan
         from apps.makerspaces.platform import module_enabled
-        space = gate_local_action(request.user, rbac.Action.MANAGE_MEMBERS, Makerspace.objects.all(), field='pk',
-                                  before=lambda sid: require_broadcasts(Makerspace.objects.get(pk=sid)),
-                                  pk=makerspace_id)  # 593: 403 after the module and feature gates
-        require_broadcasts(space)
+        space = _broadcast_space(request, makerspace_id)
         plans = rbac.scope_notification_policy(MembershipPlan.objects.all(), makerspace_id=space.pk).order_by('name', 'pk').values('id', 'name')
         machine_types = []
         if module_enabled(space, 'machines'):
@@ -51,10 +62,7 @@ class BroadcastCreateView(APIView):
                                'within 10 minutes return the existing broadcast and original recipient count.',
                    responses={201: BroadcastResultSerializer, **errors(400, 401, 403, 404, 423, 503)})
     def post(self, request, makerspace_id):
-        space = gate_local_action(request.user, rbac.Action.MANAGE_MEMBERS, Makerspace.objects.all(), field='pk',
-                                  before=lambda sid: require_broadcasts(Makerspace.objects.get(pk=sid)),
-                                  pk=makerspace_id)  # 593: 403 after the module and feature gates
-        require_broadcasts(space)
+        space = _broadcast_space(request, makerspace_id)
         serializer = BroadcastInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         with tenant_write(space.pk):
@@ -63,6 +71,50 @@ class BroadcastCreateView(APIView):
             )
         result = BroadcastResultSerializer({'broadcast': broadcast, 'recipients': count, 'replayed': replayed})
         return Response(result.data, status=201)
+
+
+class BroadcastRecipientPreviewView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=['Member communication'], parameters=[BroadcastSegmentSerializer],
+                   summary='Count eligible members for an announcement',
+                   description='Counts the current segment before channel preferences and delivery checks.',
+                   responses={200: BroadcastRecipientPreviewSerializer, **errors(400, 401, 403, 404, 429, 503)})
+    def get(self, request, makerspace_id):
+        space = _broadcast_space(request, makerspace_id)
+        serializer = BroadcastSegmentSerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        count = segment_members(space, serializer.validated_data, actor=request.user).count()
+        return Response({'recipients': count, 'limit': BROADCAST_LIMIT}, headers={'Cache-Control': 'private, no-store'})
+
+
+class BroadcastHistoryView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=['Member communication'], parameters=[OpenApiParameter('page', int)],
+                   summary='List announcements previously queued by staff in this space',
+                   description='Recipient counts, when available, are from the original send. '
+                               'Staff scoped to member units see only their own announcements.',
+                   responses={200: BroadcastHistoryPageSerializer, **errors(400, 401, 403, 404, 429, 503)})
+    def get(self, request, makerspace_id):
+        space = _broadcast_space(request, makerspace_id)
+        action = rbac.Action.MANAGE_MEMBERS
+        rows = rbac.scope_by_action(request.user, action, MemberBroadcast.objects.filter(makerspace=space))
+        if allowed_user_ids(request.user, space.pk, action) is not None:
+            rows = rows.filter(created_by=request.user)
+        paginator = PageNumberPagination()
+        paginator.page_size = 24
+        page = paginator.paginate_queryset(rows, request, view=self)
+        audits = AuditLog.objects.filter(
+            makerspace=space, action='notification.broadcast_created', target_type=MemberBroadcast._meta.label_lower,
+            target_id__in=[str(row.pk) for row in page],
+        ).values_list('target_id', 'meta')
+        counts = {target_id: meta.get('recipient_count') for target_id, meta in audits}
+        for row in page:
+            row.recipients = counts.get(str(row.pk))
+        response = paginator.get_paginated_response(BroadcastHistoryRowSerializer(page, many=True).data)
+        response['Cache-Control'] = 'private, no-store'
+        return response
 
 
 class AnnouncementFeedView(APIView):

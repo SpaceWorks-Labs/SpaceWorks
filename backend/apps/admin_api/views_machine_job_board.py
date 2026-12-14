@@ -11,6 +11,7 @@ from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.ascii_int import ascii_int
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_machine_service import MachineServiceRequestSerializer
@@ -75,8 +76,8 @@ class JobBoardView(APIView):
     def get(self, request, makerspace_id):
         from apps.machines.service_queue_eta import queue_snapshot_for
         space = _visible_makerspace(request.user, makerspace_id)
-        type_id = request.query_params.get("machine_type_id")
-        machine_type = _machine_type(space, int(type_id) if str(type_id).isdigit() else 0)
+        type_id = ascii_int(request.query_params.get("machine_type_id"))
+        machine_type = _machine_type(space, type_id or 0)
         typed = Q(queue__machine_type=machine_type) | Q(bucket__machine__machine_type=machine_type)
         jobs = _manage_queryset(request.user, space.pk).filter(typed)
         live = list(jobs.filter(status__in=(Status.PENDING, Status.ACCEPTED, Status.IN_PROGRESS,

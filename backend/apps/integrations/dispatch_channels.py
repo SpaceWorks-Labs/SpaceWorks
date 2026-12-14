@@ -141,7 +141,7 @@ def dispatch_channel(
     if scope is not None and hasattr(scope, "as_dict"):
         stored_payload["scope"] = scope.as_dict()
 
-    def record(status, error="", destination=None):
+    def record(status, error="", destination=None, *, quota_reserved_at=None):
         return NotificationDeliveryLog.objects.create(
             makerspace=makerspace,
             channel=channel,
@@ -153,6 +153,7 @@ def dispatch_channel(
             payload=stored_payload,
             status=status,
             error=error,
+            quota_reserved_at=quota_reserved_at,
         )
 
     if channel_module_blocks(makerspace, channel):
@@ -204,17 +205,12 @@ def dispatch_channel(
             )
             continue
 
-        if not limits.reserve_notification_quota(makerspace, channel):
-            logs.append(
-                record(
-                    NotificationDeliveryStatus.FAILED,
-                    f"Daily {channel} notification limit reached for this space.",
-                    destination=destination,
-                )
-            )
-            continue
-
-        log = record(NotificationDeliveryStatus.PENDING, destination=destination)
+        with transaction.atomic():
+            if not limits.reserve_notification_quota(makerspace, channel):
+                logs.append(record(NotificationDeliveryStatus.FAILED, "notification_quota_exceeded",
+                                   destination=destination))
+                continue
+            log = record(NotificationDeliveryStatus.PENDING, destination=destination, quota_reserved_at=timezone.now())
         from apps.integrations.timing_dispatch import defer_log
         if defer_log(log, kind='channel'):
             logs.append(log)
@@ -243,7 +239,7 @@ def _enqueue_notification(log_id):
     except Exception as exc:
         NotificationDeliveryLog.objects.filter(pk=log_id).update(
             status=NotificationDeliveryStatus.FAILED,
-            error=sanitize_notification_error(exc),
+            error="notification_enqueue_failed",
         )
         _redact_exception_for_logging(exc)
         logger.exception(

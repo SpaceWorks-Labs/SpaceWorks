@@ -14,6 +14,8 @@ from apps.devices.adapter_access import (ARTIFACTS_SWITCH, AUDIO_RECORDING_SWITC
 from apps.devices.adapters.caps.artifact_upload import KINDS, LIMITS, REQUEST
 from apps.devices.models import AdapterArtifact, AdapterCommand, AdapterWatch
 from apps.devices.services_adapter_core import AdapterError, audit_adapter, check
+from apps.devices.services_adapter_cleanup import eligible_retries, record_delete_failure
+from apps.devices.services_adapter_recording import check_media_quota
 from apps.devices.services_locks import lock_tenant
 from apps.managed_hosting.extra_quotas import check_extra_quota
 from apps.makerspaces import limits, storage_reservations as reservations
@@ -113,7 +115,7 @@ def _new_upload(device, binding, body, now):
     _validate_links(device, binding, body)
     makerspace = lock_tenant(device.makerspace_id)
     check_extra_quota(makerspace, "adapter_artifacts")
-    check_extra_quota(makerspace, "adapter_media_bytes", adding=int(body["size_bytes"]))  # decision 328a
+    check_media_quota(makerspace, int(body["size_bytes"]))
     row = AdapterArtifact.objects.create(
         makerspace=makerspace, binding=binding, operation_id=body["operation_id"], kind=kind,
         content_type=body["content_type"], size_bytes=body["size_bytes"],
@@ -216,9 +218,10 @@ def staff_list(actor, binding, params):
 def _signed(row):
     from apps.evidence.storage import StorageUnavailable
     from apps.machines.service_storage import presigned_download_url
+    from apps.devices.services_adapter_cleanup import artifact_filename
     try:
-        return {"url": presigned_download_url(row.object_key, row.content_type), "content_type": row.content_type,
-                "kind": row.kind}
+        url = presigned_download_url(row.object_key, row.content_type, filename=artifact_filename(row))
+        return {"url": url, "content_type": row.content_type, "kind": row.kind}
     except StorageUnavailable as exc:
         raise AdapterError("storage_unavailable", "Storage is unavailable; retry.", status_code=503) from exc
 
@@ -273,17 +276,20 @@ def due_artifacts(now):
                                    created_at__lte=now - timedelta(hours=PENDING_HOURS)))
 
 def purge_expired(now=None, space_id=None):
-    """Delete bytes past retention and abandoned uploads (idempotent). The row stays as a purged marker."""
+    """Delete expired bytes and abandoned uploads, retaining the purged rows."""
     now = now or timezone.now()
-    stale = now - timedelta(hours=PENDING_HOURS)
-    scope = AdapterArtifact.objects.filter(makerspace_id=space_id) if space_id else AdapterArtifact.objects
-    rows = scope.exclude(status=AdapterArtifact.Status.PURGED).filter(expires_at__lte=now)[:200]
-    pending = scope.filter(status=AdapterArtifact.Status.PENDING, created_at__lte=stale)[:200]
+    rows = due_artifacts(now)
+    if space_id is not None:
+        rows = rows.filter(makerspace_id=space_id)
+    ready = eligible_retries(rows, "purge_attempted_at", now).order_by("expires_at", "pk")
     done = 0
-    due = {row.pk: row for row in [*rows, *pending]}
-    for row in due.values():
+    for row in ready.iterator(chunk_size=200):
         try:
             done += _purge_one(row, now)
-        except Exception:  # noqa: BLE001 - logged and left due: the next sweep retries
+        except Exception:
             logger.warning("adapter_artifact_purge_failed", extra={"artifact_id": str(row.pk)}, exc_info=True)
+            record_delete_failure(rows, row, field="purge_attempted_at",
+                                  action="devices.adapter_artifact_purge_failed", id_field="artifact_id", now=now)
+        if done >= 200:
+            break
     return done

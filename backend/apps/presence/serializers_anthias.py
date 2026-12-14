@@ -17,6 +17,8 @@ class AnthiasPlayerSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=["never", "ok", "error"])
     last_error = serializers.CharField(allow_blank=True, help_text="A short reason code, e.g. auth_failed or timeout.")
     last_synced_at = serializers.DateTimeField(allow_null=True)
+    skipped_display_ids = serializers.ListField(child=serializers.IntegerField(), required=False,
+                                               help_text="Assigned screens skipped during this sync because they have no link.")
 
 
 class AnthiasPlayerListSerializer(serializers.Serializer):

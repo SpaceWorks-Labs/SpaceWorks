@@ -14,7 +14,7 @@ import { ServiceEtaLine } from "./ServiceEtaLine";
 import { useStaffChargesOn } from "../../useStaffChargesOn";
 import { ChargeSettle } from "../../areaPayments/ChargeSettle";
 import { EventLinkToggle } from "../../../machine-event-use/EventLinkToggle";
-import { readStoredMakerspace } from "../../staffTabs";
+import { JobSubmissionDetails } from "./JobSubmissionDetails";
 
 export type CardHandlers = {
   onDialog: (job: StaffJob, action: DialogAction) => void;
@@ -25,7 +25,7 @@ export type CardHandlers = {
   onConsumables?: (job: StaffJob) => void;
 };
 type Props = CardHandlers & {
-  job: StaffJob; overdue?: boolean; noShow?: boolean; pending?: boolean;
+  job: StaffJob; makerspaceId: number; overdue?: boolean; noShow?: boolean; pending?: boolean;
   move?: { up: number | null; down: number | null };
   select?: { checked: boolean; onChange: (checked: boolean) => void };
   drag?: CardDrag;
@@ -37,7 +37,7 @@ const JOB_PAYMENT_KEYS = [["machine-job-board"], ["machine-service-requests"], [
 const changeLabel = (code?: string) => changeCodes().find(([value]) => value === code)?.[1];
 
 /** One job on the queue board: what it is, why it needs attention, and the next step as the primary button. */
-export function JobBoardCard({ job, overdue, noShow, pending, move, select, drag, onDialog, onDirect, onUncollected, onFiles, onConsumables }: Props) {
+export function JobBoardCard({ job, makerspaceId, overdue, noShow, pending, move, select, drag, onDialog, onDirect, onUncollected, onFiles, onConsumables }: Props) {
   const quoteTotal = job.quote_snapshot?.total ? formatMoney(job.quote_snapshot.total, job.quote_snapshot.currency ?? "") : "";
   const paid = PAID.has(job.payment?.status ?? "");
   const neededBy = job.needed_by ? formatCalendarDate(job.needed_by) : "";
@@ -77,8 +77,9 @@ export function JobBoardCard({ job, overdue, noShow, pending, move, select, drag
       {job.batch_id ? <StatusPill tone="neutral" label={t`Batch ${job.batch_id}`} /> : null}
       {job.pickup_location && job.status === "completed" ? <StatusPill tone="neutral" label={t`At ${job.pickup_location}`} /> : null}
     </div>
+    <JobSubmissionDetails payload={job.capability_payload} />
     <ServiceEtaLine request={job as unknown as MachineServiceRequest} />
-    <EventLinkToggle makerspaceId={readStoredMakerspace()} kind="request" id={job.id} eventTitle={job.event?.title} />
+    <EventLinkToggle makerspaceId={makerspaceId} kind="request" id={job.id} eventTitle={job.event?.title} />
     {/* Decision 242(a): record the cash or waive the job charge right here (M3). */}
     <ChargeSettle charge={job.payment} invalidateKeys={JOB_PAYMENT_KEYS} />
     <div className="flex flex-wrap items-center gap-2">

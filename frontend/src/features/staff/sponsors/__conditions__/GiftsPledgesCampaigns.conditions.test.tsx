@@ -38,13 +38,17 @@ describe("one gift's actions (GiftActions)", () => {
     expect(JSON.parse(String(writes()[0][1].body))).toMatchObject({ settlement: { method: "cash" } });
   });
   it("a paid gift can be returned only with a reason, and says where the refund case is decided", async () => {
-    wrap(<GiftActions makerspaceId={1} gift={gift({ status: "paid" })} canRecord taxOn={false} />);
+    const client = new QueryClient();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    render(<QueryClientProvider client={client}><GiftActions makerspaceId={1} gift={gift({ status: "paid" })} canRecord taxOn={false} /></QueryClientProvider>);
     fireEvent.click(screen.getByRole("button", { name: "Return…" }));
     const form = screen.getByRole("form", { name: "Return this gift" });
     expect(within(form).getByLabelText("Why return it?")).toBeRequired();
     fireEvent.change(within(form).getByLabelText("Why return it?"), { target: { value: "Wrong donor" } });
     fireEvent.click(within(form).getByRole("button", { name: "Open refund case" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Refund case opened. Decide it under Refunds.");
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["refund-cases", 1] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["staff-donation-campaigns", 1] });
   });
   it("a refused action shows the plain sentence in an alert", async () => {
     staffRequest.mockImplementation(async () => { throw apiError(409, { code: "charges_off" }); });

@@ -1,9 +1,10 @@
 """Procurement cohorts, spend by kind/item, and receipt lead-time histogram."""
 
-from decimal import Decimal
+from django.utils.translation import gettext
 
 from apps.operations.reports_ab_common import dated, histogram, hours, result, spaces
 from apps.procurement.models import ToBuyItem
+from apps.procurement.reports import with_purchase_totals
 
 
 FIELDS = ("period", "kind", "status", "item_id", "item_name", "lead_time_bucket", "currency", "items", "units",
@@ -19,7 +20,6 @@ def build_procurement_performance(makerspace_id, *, limit=None, date_range=None,
     records = []
     from apps.makerspaces.platform import feature_enabled
     for space in spaces(makerspace_id, "inventory.tobuy|machines.tobuy"):
-        groups = {}
         # Each stream follows its own parent's To-Buy switch (#97, C-9).
         allowed = Q(kind="hardware") if feature_enabled(space, "inventory.tobuy") else Q(pk__in=[])
         if (actor is not None and feature_enabled(space, "machines.tobuy") and module_enabled(space, "machine_service")
@@ -27,38 +27,34 @@ def build_procurement_performance(makerspace_id, *, limit=None, date_range=None,
             scope = role_scope.manage_scope_for(actor, space.pk)
             allowed |= Q(kind="printing") & role_scope.scope_q_for(scope, type_id_paths=("machine_type_id",))
         qs = dated(ToBuyItem.objects.filter(allowed, makerspace=space), "created_at", space, date_range, grain)
-        for item in qs.iterator():
+        for item in with_purchase_totals(qs).iterator():
+            order = hours(item.created_at, item.ordered_at) if item.ordered_at else None
             lead = hours(item.ordered_at, item.received_at) if item.ordered_at and item.received_at else None
-            key = (item.report_period.date(), item.kind, item.status, item.name,
-                   histogram(lead) if lead is not None else "unknown")
-            # No recorded currency exists, so even matching item labels cannot justify
-            # combining monetary values. Keep each purchase's unknown-currency amount separate.
-            key = (*key, item.pk)
-            row = groups.setdefault(key, dict(makerspace_id=space.pk, period=key[0], kind=key[1], status=key[2],
-                item_id=item.pk, item_name=key[3], lead_time_bucket=key[4], currency="unknown", items=0, units=0,
-                estimated_total=None, actual_total=None, received_items=0, inventoried_items=0,
-                order_hours=0, order_samples=0, receive_hours=0, receive_samples=0, last_activity_at=item.updated_at))
-            row["items"] += 1
-            row["units"] += item.quantity
-            # ToBuyItem records no currency. Preserve that uncertainty instead of guessing
-            # from a current gateway or membership plan (neither is the transaction's basis).
-            for source, target in (("estimated_unit_cost", "estimated_total"), ("actual_unit_cost", "actual_total")):
-                value = getattr(item, source)
-                if value is not None:
-                    row[target] = (row[target] or Decimal(0)) + value * item.quantity
-            row["received_items"] += int(item.received_at is not None)
-            row["inventoried_items"] += int(item.moved_to_inventory_at is not None)
-            if item.ordered_at:
-                row["order_hours"] += hours(item.created_at, item.ordered_at)
-                row["order_samples"] += 1
-            if lead is not None:
-                row["receive_hours"] += lead
-                row["receive_samples"] += 1
-        for row in groups.values():
-            for kind in ("order", "receive"):
-                row[f"average_{kind}_hours"] = (round(row[f"{kind}_hours"] / row[f"{kind}_samples"], 2)
-                                                 if row[f"{kind}_samples"] else None)
-            records.append(row)
+            dimensions = dict(makerspace_id=space.pk, period=item.report_period.date(), kind=item.kind,
+                              status=item.status, item_id=item.pk, item_name=item.name,
+                              lead_time_bucket=histogram(lead) if lead is not None else "unknown",
+                              last_activity_at=item.updated_at)
+            currency = item.actual_line_currency if item.actual_line is not None else item.estimated_currency
+            split_estimate = item.estimated_line is not None and item.estimated_currency != currency
+            records.append(dict(
+                **dimensions, currency=currency or "unknown", items=1, units=item.quantity,
+                estimated_total=None if split_estimate else item.estimated_line, actual_total=item.actual_line,
+                received_items=int(item.received_at is not None),
+                inventoried_items=int(item.moved_to_inventory_at is not None),
+                order_hours=order or 0, order_samples=int(order is not None),
+                receive_hours=lead or 0, receive_samples=int(lead is not None),
+                average_order_hours=round(order, 2) if order is not None else None,
+                average_receive_hours=round(lead, 2) if lead is not None else None,
+            ))
+            if split_estimate:
+                # The estimate has its own currency. Count the item and its lead times once.
+                records.append(dict(
+                    **dimensions, currency=item.estimated_currency or "unknown", items=0, units=0,
+                    estimated_total=item.estimated_line, received_items=0, inventoried_items=0,
+                    order_hours=0, order_samples=0, receive_hours=0, receive_samples=0,
+                ))
     records.sort(key=lambda row: (row["period"], -row["units"], row["item_name"]))
-    return result(FIELDS, records, makerspace_id, limit,
-        meta={"limitations": "Procurement prices have no recorded currency. Unknown-currency amounts stay per purchase and cannot form spend totals. Printing rows require machine authority."})
+    return result(FIELDS, records, makerspace_id, limit, meta={"limitations": gettext(
+        "Estimates in a different currency have a separate row. Amounts with unknown currency stay per purchase. "
+        "Printing rows require machine authority."
+    )})

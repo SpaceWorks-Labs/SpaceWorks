@@ -1,5 +1,5 @@
 import { printNodes, type PrintResult } from "../../../components/card-print";
-import { staffRequestBlob } from "../../../lib/api";
+import { staffRequest, staffRequestBlob } from "../../../lib/api";
 import type { QueuedPrint } from "./useDeskPrintQueue";
 
 /** Fetches the front (and back) PNG at the chosen stock; the server centres the card on the stock page. */
@@ -15,6 +15,13 @@ export async function fetchFaces(facePath: string, stockKey: string, sides: ("fr
     throw error;
   }
   return urls;
+}
+
+export function recordDeskPrint(facePaths: string[], operationId: string) {
+  const cardIds = facePaths.map(path => Number(path.match(/\/(\d+)\/print-face$/)?.[1]));
+  return staffRequest<void>(facePaths[0], {
+    method: "POST", body: JSON.stringify({ operation_id: operationId, card_ids: cardIds }),
+  });
 }
 
 /** Each face becomes one stock-sized page in the shared print window. Works from memory, so it works offline. */

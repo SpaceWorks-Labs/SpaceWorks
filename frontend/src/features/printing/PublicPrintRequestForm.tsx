@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { screenshotExtensions, screenshotFormatError } from "../machine-jobs/JobFilesStep";
 import type { Dispatch, FormEvent, SetStateAction } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 
@@ -207,7 +208,8 @@ export function PrintDetailsForm({
               setFiles={setModelFiles}
             />
             <FilePicker
-              accept="image/*,application/pdf"
+              accept={screenshotExtensions.join(",")}
+              validate={screenshotFormatError}
               files={screenshotFiles}
               label={t`Estimated print-time screenshots (Bambu Lab)`}
               setFiles={setScreenshotFiles}

@@ -228,7 +228,7 @@ def can(actor, action, makerspace_id=None):
 
     Superadmin: everything. Everyone else: authority is per-makerspace, so a
     makerspace_id is required and the membership role decides the allowed actions."""
-    if _actor_refused(actor):
+    if _actor_refused(actor) or not actor.is_active or actor.access_status == User.AccessStatus.SUSPENDED:
         return False
     if makerspace_id is not None and _id_in(makerspace_id, archived_makerspace_ids()):
         return False

@@ -1,4 +1,4 @@
-"""Admin slot consumption includes restoration and tenant moves, with roles intact."""
+"""Admin quota checks on restoration and tenant immutability for existing rows."""
 from copy import copy
 
 import pytest
@@ -14,7 +14,7 @@ pytestmark = pytest.mark.django_db
 
 @pytest.mark.parametrize("key", ["products", "boxes"])
 @pytest.mark.parametrize("operation", ["restore", "move"])
-def test_control_restore_and_move_consume_a_destination_slot(key, operation):
+def test_control_restore_checks_capacity_and_existing_rows_cannot_move_tenants(key, operation):
     space = make_space("cx7-target-slots")
     other = make_space("cx7-source-slots")
     actor = superadmin("cx7-slot-root")
@@ -30,9 +30,18 @@ def test_control_restore_and_move_consume_a_destination_slot(key, operation):
     changed = copy(row)
     changed.makerspace = space
     setattr(changed, inactive_field, active_value)
-    form, _, _, _ = bound_form(changed, actor, instance=row)
-    assert form.is_valid() is False
-    assert [code for code, _ in form_errors(form)] == ["limit_reached" if key == "products" else "boxes_quota_reached"]
+    form, model_admin, request, data = bound_form(changed, actor, instance=row)
+    if operation == "restore":
+        assert form.is_valid() is False
+        assert [code for code, _ in form_errors(form)] == ["limit_reached" if key == "products" else "boxes_quota_reached"]
+    else:
+        assert "makerspace" in model_admin.get_readonly_fields(request, row)
+        assert "makerspace" not in form.fields
+        forged = type(form)(data={**data, "makerspace": space.pk}, instance=row)
+        assert forged.is_valid(), forged.errors
+        assert forged.save(commit=False).makerspace_id == other.pk
+        model_admin.save_model(request, forged.instance, forged, True)
+        assert model.objects.filter(makerspace=space).count() == 1
     row.refresh_from_db()
     assert row.makerspace_id == (space.pk if operation == "restore" else other.pk)
     assert getattr(row, inactive_field) is (not active_value if operation == "restore" else active_value)

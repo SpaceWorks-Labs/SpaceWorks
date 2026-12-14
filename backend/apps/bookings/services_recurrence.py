@@ -6,16 +6,18 @@ from zoneinfo import ZoneInfo
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from rest_framework.exceptions import ValidationError
 
 from apps.bookings.exceptions import BookingConflict, BookingInvalidTransition
 from apps.bookings.services_bookings import create_booking, _locked_space
+from apps.bookings.submission_replay import recorded_result, save_result
 from apps.makerspaces.local_time import _wall_bound, to_local
 from apps.makerspaces.platform import feature_enabled
 
 
 @transaction.atomic
-def create_recurring_bookings(space, *, actor, starts_at, ends_at, count, interval_weeks=1, **values):
+def create_recurring_bookings(space, *, actor, starts_at, ends_at, count, interval_weeks=1, submission=None, **values):
     from apps.makerspaces.guards import require_module_locked
     locked = _locked_space(space.pk)
     locked.makerspace = require_module_locked(locked.makerspace, 'bookings')
@@ -25,6 +27,10 @@ def create_recurring_bookings(space, *, actor, starts_at, ends_at, count, interv
         # #183B: the route exists only for this switch, so off leaves no surface (404).
         from apps.makerspaces.guards import feature_off
         raise feature_off('bookings.recurring', gettext('Recurring bookings are disabled.'))
+    replay = recorded_result(locked, submission)
+    if replay is not None:
+        return [{**row, "starts_at": parse_datetime(row["starts_at"]), "ends_at": parse_datetime(row["ends_at"])}
+                for row in replay]
     if not locked.is_active:  # 1190(4): refuse up front rather than 200 with every occurrence a conflict
         raise BookingInvalidTransition(gettext('Inactive spaces cannot accept bookings.'), code='space_inactive')
     if type(count) is not int or not 2 <= count <= 52 or type(interval_weeks) is not int or not 1 <= interval_weeks <= 12:
@@ -63,4 +69,8 @@ def create_recurring_bookings(space, *, actor, starts_at, ends_at, count, interv
     from apps.audit import services as audit
     audit.record(actor, 'booking.recurrence_created', makerspace=locked.makerspace, target=locked,
                  meta={'requested_count': count, 'created_count': sum(row['booking_id'] is not None for row in result)})
+    if submission is not None:
+        save_result(locked, submission, [
+            {**row, "starts_at": row["starts_at"].isoformat(), "ends_at": row["ends_at"].isoformat()} for row in result
+        ])
     return result

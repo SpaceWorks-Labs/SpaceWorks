@@ -43,6 +43,7 @@ ERRORS = {
     401: OpenApiResponse(ErrorSerializer, description="Operator is not signed in."),
     403: OpenApiResponse(ErrorSerializer, description="Invalid Station session, lease or authority."),
     404: OpenApiResponse(ErrorSerializer, description="Target not found in this makerspace, or the capability is turned off."),
+    409: OpenApiResponse(ErrorSerializer, description="lease_expired: the verified operator lease has expired."),
     429: OpenApiResponse(ErrorSerializer, description="Request rate limit exceeded."),
 }
 TAGS = ["Kiosk stations"]
@@ -97,7 +98,7 @@ class KioskWorkPackageView(_KioskView):
 
 UPLOAD_ERRORS = {
     400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
-    409: OpenApiResponse(ErrorSerializer, description="storage_evidence_bytes_quota_reached."),
+    409: OpenApiResponse(ErrorSerializer, description="lease_expired or storage_evidence_bytes_quota_reached."),
     503: OpenApiResponse(ErrorSerializer, description="Storage unavailable."),
 }
 
@@ -128,6 +129,7 @@ class KioskOnlineCommandView(_KioskView):
     @extend_schema(tags=TAGS, summary="Run one online kiosk command through the workflow",
                    request=KioskOnlineCommandSerializer, parameters=[LEASE_HEADER_PARAM],
                    responses={200: KioskOnlineCommandResultSerializer, **ERRORS,
+                              409: OpenApiResponse(ErrorSerializer, description="lease_expired or a workflow state conflict."),
                               503: OpenApiResponse(ErrorSerializer, description="Storage unavailable.")})
     def post(self, request, public_token, *args, **kwargs):
         serializer = KioskOnlineCommandSerializer(data=request.data)

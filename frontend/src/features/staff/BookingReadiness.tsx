@@ -28,6 +28,7 @@ function label(row: ReadinessCheck) {
       return row.state === "warning" ? t`Overdue safety maintenance locks the machine: it cannot be started until done.`
         : t`No maintenance lockout.`;
     case "machine_access":
+      if (row.reason === "machine_quiz_required") return t`The member must pass the required test before using this machine.`;
       return row.state === "blocked" ? (row.reason === "machine_access_expired" ? t`The member's machine access has ended.` : t`The member has not been given access to this machine.`)
         : t`The member has access to this machine.`;
     default:

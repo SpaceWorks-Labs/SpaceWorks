@@ -24,12 +24,18 @@ export async function uploadJobFile(requestId: number, file: File) {
   }
 }
 
-export function JobFileUpload({ requestId, onUploaded }: { requestId: number; onUploaded: () => void }) {
+export function JobFileUpload({ requestId, onUploaded, extensions }: { requestId: number; onUploaded: () => void; extensions?: readonly string[] }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
+  const accepted = (extensions ?? []).map(ext => ext.startsWith(".") ? ext.toLowerCase() : `.${ext.toLowerCase()}`);
   const upload = async (file: File | undefined) => {
-    if (!file) return;
+    if (!file || busy) return;
+    if (accepted.length && !accepted.some(ext => file.name.toLowerCase().endsWith(ext))) {
+      setDone("");
+      setError(t`Choose a file in one of these formats: ${accepted.join(", ")}.`);
+      return;
+    }
     setBusy(true); setError(""); setDone("");
     try {
       await uploadJobFile(requestId, file);
@@ -41,7 +47,7 @@ export function JobFileUpload({ requestId, onUploaded }: { requestId: number; on
   };
   return <div className="grid gap-2 rounded-xl border border-dashed border-line p-3">
     <label className="grid gap-1 text-sm font-semibold text-ink">{t`Add a file`}
-      <input type="file" className="desk-input min-h-11" disabled={busy}
+      <input type="file" className="desk-input min-h-11" accept={accepted.join(",") || undefined} disabled={busy}
         onChange={event => { void upload(event.target.files?.[0]); event.target.value = ""; }} /></label>
     <p className="text-sm text-muted">{busy ? t`Uploading…` : t`Accepted formats and size follow this machine's file settings.`}</p>
     {done ? <p role="status" className="text-sm text-success-ink">{done}</p> : null}

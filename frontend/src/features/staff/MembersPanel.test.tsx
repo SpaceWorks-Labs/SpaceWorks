@@ -85,11 +85,11 @@ const pendingRequests = {
 
 function renderWith(membershipEnabled: boolean) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  return { client, ...render(
     <MemoryRouter><QueryClientProvider client={client}>
       <MembersPanel makerspaceId={3} membershipEnabled={membershipEnabled} actorActions={["manage_makerspace"]} isSuperadmin onAuthRefresh={() => {}} />
     </QueryClientProvider></MemoryRouter>,
-  );
+  ) };
 }
 
 describe("MembersPanel request queue", () => {
@@ -105,7 +105,11 @@ describe("MembersPanel request queue", () => {
     });
   });
 
-  it("approves with the role the dropdown shows, without the dropdown being touched", async () => {
+  it("approves as Member even when staff roles are listed first", async () => {
+    const fallback = staffRequest.getMockImplementation()!;
+    staffRequest.mockImplementation((url: string, init?: RequestInit) => url.endsWith("/roles")
+      ? Promise.resolve([{ id: 2, name: "Inventory Manager", slug: "inventory_manager", granted_actions: ["view_inventory"] },
+        { id: 1, name: "Member", slug: "member", granted_actions: [] }]) : fallback(url, init));
     renderWith(true);
     fireEvent.click(await screen.findByRole("tab", { name: /^Requests/ }));
 
@@ -168,8 +172,9 @@ describe("MembersPanel request queue", () => {
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/membership-requests/41/approve", { method: "POST", body: JSON.stringify({ role_id: 1, plan_id: 8 }) }));
   });
 
-  it("posts decline and revoke reasons only after confirmation", async () => {
-    renderWith(true);
+  it("posts decline and revoke reasons only after confirmation and refreshes affected views", async () => {
+    const { client } = renderWith(true);
+    const invalidate = vi.spyOn(client, "invalidateQueries");
     fireEvent.click(await screen.findByRole("tab", { name: /^Requests/ }));
     fireEvent.click(await screen.findByText("Decline"));
     expect(staffRequest).not.toHaveBeenCalledWith("/admin/membership-requests/41/revoke", expect.anything());
@@ -179,10 +184,14 @@ describe("MembersPanel request queue", () => {
     await waitFor(() => expect(screen.queryByLabelText("Decision reason")).toBeNull());
     fireEvent.click(screen.getByRole("tab", { name: /^Members/ }));
     fireEvent.click(screen.getByRole("button", { name: "Actions for Walk In" }));
+    invalidate.mockClear();
     fireEvent.click(screen.getByRole("menuitem", { name: "Revoke" }));
     fireEvent.change(screen.getByLabelText("Decision reason"), { target: { value: "Moved away" } });
     fireEvent.click(screen.getByText("Confirm decision"));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/memberships/7/revoke", { method: "POST", body: JSON.stringify({ reason: "Moved away" }) }));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["presence", "staff", 3, "roster"] }));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["payments", 3] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["member-cards", 3] });
   });
 
   it("fetches both second pages without reusing page-one rows", async () => {

@@ -89,7 +89,7 @@ export function StaffTabContent({
   // A platform superadmin has no membership row; inside a chosen space they hold every action (#115).
   const actorActions = isSuperadmin ? currentUser.superadmin_actions ?? []
     : currentUser.makerspaces.find((space) => space.id === makerspaceKey)?.actions ?? [];
-  const allowedTabs = filterTabsByEnabledModules(getStaffAccess(actorActions, isSuperadmin, singleTenantLocked, isMachineOnly, false, false, currentUser.has_organizations !== false).allowedTabs, activeMakerspace, isSuperadmin ? undefined : actorActions);
+  const allowedTabs = filterTabsByEnabledModules(getStaffAccess(actorActions, isSuperadmin, singleTenantLocked, isMachineOnly, false, false, currentUser.has_organizations !== false).allowedTabs, activeMakerspace, isSuperadmin ? undefined : actorActions, isSuperadmin);
   const has = (action: string) => isSuperadmin || actorActions.includes(action);
   return (
     <StaffPanelErrorBoundary resetKey={`${makerspaceKey}:${activeTab}`}>
@@ -143,6 +143,7 @@ export function StaffTabContent({
           canConfigureMachineTypes={canConfigureMachineTypes}
           maintenanceEnabled={capabilityOn(activeMakerspace, "machines.maintenance")}
           machineServiceEnabled={activeMakerspace.enabled_modules?.includes("machine_service") ?? false}
+          machineBookingsEnabled={capabilityOn(activeMakerspace, "machines.time_booking") && Boolean(activeMakerspace.enabled_modules?.includes("bookings"))}
           printingEnabled={activeMakerspace.enabled_modules?.includes("machine_service") ?? false}
           reportsEnabled={activeMakerspace.enabled_modules?.includes("reports") ?? false}
           guestOnly={guestOnly}
@@ -249,7 +250,7 @@ export function StaffTabContent({
           canViewFinance={has("view_finance")}
         />
       ) : null}
-      {activeTab === "direct" && canIssueDirectLoan ? <DirectLoans key={makerspaceKey} makerspace={activeMakerspace} /> : null}
+      {activeTab === "direct" && (canIssueDirectLoan || has("return_request")) ? <DirectLoans key={makerspaceKey} makerspace={activeMakerspace} canIssueDirectLoan={canIssueDirectLoan} /> : null}
       {activeTab === "handover" && canCollectServiceRequests ? (
         <HandoverConsole key={makerspaceKey} makerspaceId={makerspaceKey} enabled />
       ) : null}

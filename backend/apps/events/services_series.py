@@ -5,7 +5,7 @@ from .services_series_templates import (
     _validate, _event_values, _project_authority, _materialize_locked, _apply_template,
     create_series, extend_series, timezone,
 )
-from .services_series_update import update_series
+from .services_series_update import preview_series, update_series
 
 
 from apps.events.services_series_lifecycle import (  # noqa: E402

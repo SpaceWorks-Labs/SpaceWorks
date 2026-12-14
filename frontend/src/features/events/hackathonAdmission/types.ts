@@ -4,6 +4,7 @@ export type { ProgrammeContext, AdmissionSelection }
 export interface Page<T> { count: number; next: string | null; previous: string | null; results: T[] }
 export type Application = Omit<import('../../../generated/api').Application, 'form'> & {
   form: ProgrammeContext['application_form']
+  cohort_size?: number
 }
 export type AdmissionRequirements = Omit<import('../../../generated/api').AdmissionRequirements, 'host_waiver'> & {
   host_waiver: (NonNullable<import('../../../generated/api').AdmissionRequirements['host_waiver']> & { acceptance_required?: boolean }) | null

@@ -1,10 +1,10 @@
 import { formatDateTime } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import { SeriesGuestList } from "./eventProgramme/SeriesGuestList";
 import { SeriesInvitesPanel } from "./eventProgramme/SeriesInvitesPanel";
 import { useEffect, useState, type FormEvent } from "react";
 
-import { ConfirmDialog, EmptyState, ErrorText, ListRow, Pagination, StatusBadge } from "../../components/ui";
+import { ConfirmDialog, EmptyState, ErrorText, ListRow, Modal, Pagination, StatusBadge } from "../../components/ui";
 import { DetailLayout } from "../../components/layouts";
 import { opsQueryState, useOpsTabs, opsStatusLabel } from "./opsPresentation";
 import { EventSeriesCollaborators } from "./EventSeriesCollaborators";
@@ -21,7 +21,10 @@ import {
   useEventSeries,
   useEventSeriesAction,
   useEventSeriesOccurrences,
+  usePreviewEventSeries,
   useUpdateEventSeries,
+  type EventSeriesPayload,
+  type EventSeriesPreview,
 } from "./eventSeriesApi";
 import { eventErrorText } from "./eventUi";
 import { pageStickyActions } from "./stickyActions";
@@ -29,6 +32,9 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
 
 type Action = "publish" | "cancel" | "complete" | "extend";
+const recurrenceFields = [
+  "recurrence_rule", "recurrence_timezone", "dtstart_local_date", "dtstart_local_time", "duration_minutes",
+] as const;
 
 function confirmCopy(action: Action | null) {
   if (action === "publish") return { title: t`Publish recurring series`, message: t`This will publish the series and its applicable occurrences.` };
@@ -49,6 +55,9 @@ export function EventSeriesDrawer({ seriesId, makerspaceId, onClose, onSelectOcc
   const occurrences = useEventSeriesOccurrences(seriesId, occurrencePage);
   useEffect(() => { setOccurrencePage(1); }, [seriesId]);
   const update = useUpdateEventSeries(makerspaceId, seriesId);
+  const preview = usePreviewEventSeries(seriesId);
+  const [schedule, setSchedule] = useState<{ payload: Partial<EventSeriesPayload>; plan: EventSeriesPreview } | null>(null);
+  const saving = preview.isPending || update.isPending;
   const [values, setValues] = useState(emptySeriesForm);
   const [confirm, setConfirm] = useState<Action | null>(null);
   const publish = useEventSeriesAction(makerspaceId, seriesId, "publish");
@@ -61,11 +70,22 @@ export function EventSeriesDrawer({ seriesId, makerspaceId, onClose, onSelectOcc
   const terminal = query.data?.status === "cancelled" || query.data?.status === "completed";
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (!query.data || saving || schedule) return;
     const payload = seriesPayload(values);
-    if (!query.data) return;
     const original = seriesPayload(valuesForSeries(query.data));
     const changed = Object.fromEntries(Object.entries(payload).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(original[key as keyof typeof original])));
-    update.mutate({ ...changed, ...(query.data.status === "published" ? { effective_from: new Date().toISOString() } : {}) });
+    if (Object.keys(changed).length === 0) return;
+    preview.reset();
+    if (!recurrenceFields.some(field => field in changed)) {
+      update.mutate(changed);
+      return;
+    }
+    const patch = { ...changed, effective_from: new Date().toISOString() };
+    update.reset();
+    preview.mutate(patch, { onSuccess: plan => {
+      if (plan.cancelled_dates.length) setSchedule({ payload: patch, plan });
+      else update.mutate(patch);
+    } });
   };
   // Tabs and lifecycle actions follow the series staff grant the API enforces (eventStaffPermissions).
   const showWebsite = Boolean(query.data?.website_enabled) && (access.edit || access.publish);
@@ -100,11 +120,11 @@ export function EventSeriesDrawer({ seriesId, makerspaceId, onClose, onSelectOcc
         {tabs.active === "occurrences" ? <EventOrganizationAudience event={query.data} pending={update.isPending} onReconfigure={access.edit ? () => update.mutate({ registration_audience: "participating_organizations" }) : undefined} /> : null}
         {showSettings && tabs.active === "settings" ? <div className="grid gap-5">
         {access.edit ? <EventCoverUploader endpoint={`/admin/event-series/${seriesId}/image`} currentUrl={query.data.image_url} label={t`Series photo (inherited by occurrences)`} disabled={terminal} onChanged={() => { void query.refetch(); }} /> : null}
-        <form onSubmit={submit}><h3 className="title-section mb-3">{t`Edit future occurrences`}</h3><EventSeriesFields organizationAudienceEnabled={query.data.organization_audience_enabled} values={values} setValues={setValues} disabled={terminal} canEditDetails={access.edit} canEditSchedule={access.publish} canEditPrice={access.manager} />{!terminal ? <div className={pageStickyActions}><button className="desk-button" type="button" disabled={update.isPending} onClick={() => setValues(valuesForSeries(query.data!))}>{t`Discard`}</button><button className="desk-button-primary" type="submit" disabled={update.isPending}>{t`Save future occurrences`}</button></div> : null}</form>
+        <form onSubmit={submit}><h3 className="title-section mb-3">{t`Edit future occurrences`}</h3><EventSeriesFields organizationAudienceEnabled={query.data.organization_audience_enabled} values={values} setValues={setValues} disabled={terminal || saving} canEditDetails={access.edit} canEditSchedule={access.publish} canEditPrice={access.manager} />{!terminal ? <div className={pageStickyActions}><button className="desk-button" type="button" disabled={saving} onClick={() => setValues(valuesForSeries(query.data!))}>{t`Discard`}</button><button className="desk-button-primary" type="submit" disabled={saving}>{t`Save future occurrences`}</button></div> : null}</form>
         {query.data.status === "published" && access.publish ? <button className="desk-button justify-self-start" type="button" onClick={() => setConfirm("complete")}>{t`Complete series`}</button> : null}
         </div> : null}
         {showWebsite && tabs.active === "website" ? <EventWebsiteEditor key={`series:${seriesId}`} target={{ kind: "event-series", id: seriesId, makerspaceId }} canEdit={access.edit} canPublish={access.publish} status={query.data.status} inheritedImage={{ url: query.data.image_url ?? null, alt: query.data.title }} /> : null}
-        {update.error || action.error ? <p className="text-sm text-danger" role="alert">{eventErrorText(update.error || action.error)}</p> : null}
+        {preview.error || (!schedule && update.error) || action.error ? <p className="text-sm text-danger" role="alert">{eventErrorText(preview.error || update.error || action.error)}</p> : null}
         {tabs.active === "occurrences" ? <section><h2 className="title-panel">{t`Occurrences`}</h2><p className="mt-1 text-sm text-muted">{t`Choose a date to edit or cancel only that occurrence.`}</p>
           {occurrences.isLoading ? <LogoLoader size={48} className="min-h-24 py-3" /> : null}
           {occurrences.error ? <ErrorText resource={t`occurrences`} onRetry={isRetryable(occurrences.error) ? () => { void occurrences.refetch(); } : undefined} /> : null}
@@ -118,5 +138,20 @@ export function EventSeriesDrawer({ seriesId, makerspaceId, onClose, onSelectOcc
         </> : null}
       </div> : null} /></div>
     <ConfirmDialog open={confirm !== null} title={confirmCopy(confirm).title} message={confirmCopy(confirm).message} confirmLabel={t`Confirm`} tone={confirm === "cancel" ? "danger" : "default"} pending={action.isPending} onCancel={() => setConfirm(null)} onConfirm={() => action.mutate(undefined, { onSettled: () => setConfirm(null) })} />
+    {schedule ? <Modal open title={t`Confirm schedule change`} busy={update.isPending} onClose={() => setSchedule(null)}
+      footer={<div className="desk-actions">
+        <button className="desk-button" type="button" disabled={update.isPending} onClick={() => setSchedule(null)}>{t`Keep current schedule`}</button>
+        <button className="desk-button-danger" type="button" disabled={update.isPending}
+          onClick={() => update.mutate(schedule.payload, { onSuccess: () => setSchedule(null) })}>{t`Save schedule change`}</button>
+      </div>}>
+      <p>{plural(schedule.plan.cancelled_dates.length, { one: "# occurrence will be cancelled.", other: "# occurrences will be cancelled." })}
+        {" "}{plural(schedule.plan.live_registration_count, { one: "# active registration is affected.", other: "# active registrations are affected." })}</p>
+      <ul className="mt-2 list-disc pl-5">
+        {schedule.plan.cancelled_dates.map((date, index) => <li key={`${date}:${index}`}>{formatDateTime(date, {
+          dateStyle: "medium", timeStyle: "short", timeZone: query.data?.recurrence_timezone,
+        })}</li>)}
+      </ul>
+      {update.error ? <ErrorText message={eventErrorText(update.error)} /> : null}
+    </Modal> : null}
   </>;
 }

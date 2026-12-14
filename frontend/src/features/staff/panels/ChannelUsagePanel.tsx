@@ -8,7 +8,7 @@ import type { ChartRecord } from "./charts/chartSpec";
 import { DataState } from "./OperationsReportState";
 import { reportFieldLabel } from "./reportFieldLabels";
 import {
-  CHANNEL_ORDER, SESSION_DAYS, TREND_SPEC, accountTotals, appVersions, channelCsv, channelTotals, flowShares, perSpace,
+  CHANNEL_ORDER, SESSION_DAYS, TREND_SPEC, peakAccountCounts, appVersions, channelCsv, channelTotals, flowShares, perSpace,
   topAreas, trendRows, type SpaceChannelRow,
 } from "./channelUsage";
 import { AccountsSection, FlowsSection, VersionsSection } from "./ChannelUsageSections";
@@ -20,21 +20,26 @@ const count = (value: number) => value.toLocaleString(formatLocale());
  * and which areas (features) each channel uses. Counts only. The same panel serves the superadmin platform
  * view and a space's reports, fed by the same report rows.
  */
-export function ChannelUsagePanel({ rows, meta, loading = false, error, onRetry, spaceName }: {
+export function ChannelUsagePanel({ rows, meta, loading = false, error, onRetry, spaceName, scope = "platform", period }: {
   rows: readonly ChartRecord[]; meta?: { definition?: string; limitations?: string };
   loading?: boolean; error?: unknown; onRetry?: () => void; spaceName?: (id: number | null) => string;
+  scope?: string; period?: { start: string; end: string; grain: string };
 }) {
   const totals = useMemo(() => channelTotals(rows, SESSION_DAYS), [rows]);
   const trend = useMemo(() => trendRows(rows), [rows]);
   const areas = useMemo(() => topAreas(rows), [rows]);
-  const accounts = useMemo(() => accountTotals(rows), [rows]);
+  const accounts = useMemo(() => peakAccountCounts(rows), [rows]);
   const flows = useMemo(() => flowShares(rows), [rows]);
   const versions = useMemo(() => appVersions(rows), [rows]);
   const download = () => {
     const url = URL.createObjectURL(new Blob([channelCsv(rows)], { type: "text/csv" }));
-    const link = Object.assign(document.createElement("a"), { href: url, download: "web-and-app-use.csv" });
+    const segments = [scope, period?.start, period?.end, period?.grain].filter(Boolean);
+    const name = segments.join("-").replace(/[^a-z0-9_-]/gi, "-");
+    const link = Object.assign(document.createElement("a"), { href: url, download: `web-and-app-use-${name}.csv` });
+    document.body.appendChild(link);
     link.click();
-    URL.revokeObjectURL(url);
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
   };
   const spaces = useMemo(() => spaceName ? perSpace(rows, spaceName) : [], [rows, spaceName]);
   const spaceColumns: DataTableColumn<SpaceChannelRow>[] = [
@@ -57,7 +62,7 @@ export function ChannelUsagePanel({ rows, meta, loading = false, error, onRetry,
           <p className="text-xs text-muted">{t`${count(item.total)} active session-days`}</p>
         </li>)}</ul> : <p className="text-sm text-muted">{t`No sessions recorded in this period.`}</p>}
       </section>
-      <AccountsSection items={accounts} />
+      <AccountsSection items={accounts} grain={period?.grain} />
       <section aria-label={t`Active sessions over time`}>
         <h4 className="title-section mb-2">{t`Active sessions over time`}</h4>
         <CatalogChartPanel title={t`Active sessions by channel`} spec={TREND_SPEC} hint="multi_line" rows={trend} />

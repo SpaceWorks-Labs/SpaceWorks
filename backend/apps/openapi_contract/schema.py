@@ -67,6 +67,14 @@ class SpaceWorksAutoSchema(AutoSchema):
                 "type": "object", "additionalProperties": True, "description": payload,
             }}}}
         operation.update(marks)
+        from apps.hardware_requests.exceptions import ErrorSerializer
+        from apps.tenant_migration.http_tenant_schema import gate_errors
+
+        for code, description in gate_errors(path, method).items():
+            if code not in operation["responses"]:
+                operation["responses"][code] = self._get_response_for_code(
+                    OpenApiResponse(ErrorSerializer, description=description), code, direction="response",
+                )
         if getattr(self.view.dispatch, "_events_dispatch_entry", False):
             # Installed events fences apply even when a route declares other errors.
             operation["responses"]["500"] = {

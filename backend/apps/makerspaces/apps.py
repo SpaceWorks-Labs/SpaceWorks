@@ -1,5 +1,5 @@
 from django.apps import AppConfig
-from django.db.models.signals import post_delete, post_save
+from django.db.models.signals import post_delete, post_save, pre_migrate
 
 
 class MakerspacesConfig(AppConfig):
@@ -12,8 +12,10 @@ class MakerspacesConfig(AppConfig):
         from apps.makerspaces import checks_station  # noqa: F401
         from apps.makerspaces.cors import register_signal
         from apps.makerspaces.hosting import invalidate
+        from apps.makerspaces.migration_support.early_release import repair_before_migrate
         from apps.makerspaces.models import Makerspace
 
+        pre_migrate.connect(repair_before_migrate, sender=self, dispatch_uid="spaceworks-early-release-repair")
         register_signal()
         self._register_separability()
         from .security_lock_guard import register as register_security_guard

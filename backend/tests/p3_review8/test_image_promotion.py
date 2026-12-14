@@ -62,8 +62,8 @@ def signed_image_store(image_store, settings):
 @pytest.mark.django_db
 def test_presign_is_bound_to_staging_mime_and_post_size(storage, signed_image_store, presign_mode, settings, world):
     key = f"event/{world.space.pk}/a.png"
-    staged = storage.staging_key(key)
-    bucket = settings.PUBLIC_IMAGE_BUCKET
+    staged = f"staging/public-images/{key}"
+    bucket = settings.AWS_STORAGE_BUCKET_NAME
     # Decisions 540 and 1260: legacy POST reserves the ceiling, while PUT signs a declared length.
     if presign_mode == "post":
         maximum = settings.PUBLIC_IMAGE_MAX_BYTES
@@ -83,7 +83,9 @@ def test_presign_is_bound_to_staging_mime_and_post_size(storage, signed_image_st
         assert upload["method"] == "PUT"
         assert upload["headers"] == {"Content-Type": "image/png", "Content-Length": str(maximum)}
     reservation = StorageQuotaReservation.objects.get(makerspace=world.space, object_key=key)
-    assert (reservation.bucket, reservation.final_bucket, reservation.staging_key) == (bucket, bucket, staged)
+    assert (reservation.bucket, reservation.final_bucket, reservation.staging_key) == (
+        bucket, settings.PUBLIC_IMAGE_BUCKET, staged,
+    )
     assert (reservation.kind, reservation.size_bytes, reservation.converted) == ("public_image", maximum, False)
 
 

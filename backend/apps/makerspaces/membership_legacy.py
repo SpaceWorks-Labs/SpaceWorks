@@ -33,7 +33,7 @@ from apps.makerspaces.models import (
 
 from apps.makerspaces.membership_helpers import (
     MembershipOutcome, normalized_email, _eligible_user, _approvable_user,
-    _is_community_invitation, _member_role, _outcome,
+    _is_community_invitation, _member_role, _outcome, staff_revoked,
 )
 
 def legacy_request_membership(user, makerspace):
@@ -44,7 +44,8 @@ def legacy_request_membership(user, makerspace):
         makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
         if makerspace.membership_policy == Makerspace.MembershipPolicy.INVITE_ONLY:
             raise ValidationError({"detail": gettext("This makerspace is invite-only.")})
-        if makerspace.membership_policy == Makerspace.MembershipPolicy.OPEN:
+        rejoin_after_revocation = staff_revoked(makerspace, user.pk)
+        if makerspace.membership_policy == Makerspace.MembershipPolicy.OPEN and not rejoin_after_revocation:
             membership = _activate_membership(
                 user, makerspace, user, _member_role(makerspace), source="open"
             )
@@ -61,7 +62,8 @@ def legacy_request_membership(user, makerspace):
             )
         except IntegrityError as exc:
             raise ValidationError({"detail": gettext("An open membership request already exists.")}, code="conflict") from exc
-        audit.record(user, "membership.requested", makerspace=makerspace, target=request)
+        audit.record(user, "membership.requested", makerspace=makerspace, target=request,
+                     meta={"rejoin_after_revocation": True} if rejoin_after_revocation else None)
         from apps.makerspaces.membership_notifications import notify_membership_request_pending
         notify_membership_request_pending(request)
         return _outcome(outcome="requested", request=request)
@@ -196,6 +198,10 @@ def _approve_request(actor, request, assigned_role):
             raise ValidationError({"detail": gettext("This membership request is no longer open.")})
         if not _approvable_user(request.user):
             raise ValidationError({"detail": gettext("The invited member needs an active account.")})
+        if request.state == MembershipRequest.State.INVITED and request.user.email_verified_at:
+            from apps.makerspaces.membership_admission_settings import AdmissionError
+
+            raise AdmissionError("invitation_not_accepted", gettext("The invitee must accept the invitation first."))
         if assigned_role.makerspace_id != makerspace.pk:
             raise ValidationError({"role_id": gettext("Role must belong to this makerspace.")})
         existing = MakerspaceMembership.objects.select_for_update().filter(

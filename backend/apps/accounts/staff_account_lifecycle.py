@@ -8,17 +8,20 @@ authority: the person's member features keep working, and their staff device gra
 that space are revoked (``services_staff_grants``).
 """
 
+from contextlib import contextmanager
+
 from django.utils.translation import gettext
 from django.db import transaction
 from django.utils import timezone
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.accounts.models import User
 from apps.accounts.staff_account_policy import (
     check_staff_quota, protect_last_manager, require_authority, scoped_space, staff_write, target_row,
 )
 from apps.audit.services import record
-from apps.makerspaces.models import MakerspaceMembership
+from apps.makerspaces import limits
+from apps.makerspaces.models import Makerspace, MakerspaceMembership
 
 
 def _reason(reason, default):
@@ -62,8 +65,8 @@ def restore(actor, space_id, membership_id):
         require_authority(actor, space, target=row.user)
         if row.status == "active":
             raise ValidationError({"detail": gettext("This staff row is already active.")})
-        user = row.user
-        if not user.is_active or user.access_status != User.AccessStatus.ACTIVE:
+        user = User.objects.select_for_update().get(pk=row.user_id)
+        if not user.is_active or user.access_status != User.AccessStatus.ACTIVE or user.deletion_requested_at:
             raise ValidationError({"detail": gettext("This account is disabled or restricted.")})
         check_staff_quota(space, adding=0)  # 527: a retained staff row already owns its slot
         row.status, row.revoked_at, row.revoked_by, row.revocation_reason = "active", None, None, ""
@@ -125,17 +128,61 @@ def disable_account(actor, user_id, *, reason=""):
     return target
 
 
-def enable_account(actor, user_id):
-    """Superadmin only: undo ``disable_account``. Staff rows stay revoked (restore them
-    per space); the person signs in again with their own credentials."""
+@contextmanager
+def lock_standing(user_id):
+    """Lock affected spaces before the person, as membership writers do."""
     from apps.accounts.credential_locks import lock_credentials
 
-    target = User.objects.get(pk=user_id)
-    _require_superadmin(actor, target)
-    with transaction.atomic():
-        target = lock_credentials(target)
+    community = MakerspaceMembership.objects.filter(user_id=user_id, status="active")
+    staff = MakerspaceMembership.staff_tracks.filter(user_id=user_id)
+
+    def space_ids(rows):
+        return set(rows.values_list("makerspace_id", flat=True))
+
+    while True:
+        ids = space_ids(community) | space_ids(staff)
+        with transaction.atomic():
+            spaces = {space.pk: space for space in Makerspace.objects.select_for_update(no_key=True)
+                      .filter(pk__in=ids).order_by("pk")}
+            try:
+                user = lock_credentials(user_id)
+            except User.DoesNotExist as exc:
+                raise NotFound() from exc
+            community_ids, staff_ids = space_ids(community), space_ids(staff)
+            if not (community_ids | staff_ids) <= spaces.keys():
+                continue
+            yield user, [spaces[pk] for pk in sorted(community_ids)], [spaces[pk] for pk in sorted(staff_ids)]
+            return
+
+
+def restore_standing(actor, user, community_spaces, staff_spaces):
+    from apps.accounts.principal_guards import refuse_anonymous_requester_access_mutation
+
+    refuse_anonymous_requester_access_mutation(user)
+    if user.is_active and user.access_status != User.AccessStatus.ACTIVE:
+        for space in staff_spaces:
+            limits.check_quota(space, "staff", adding=0)
+        for space in community_spaces:
+            limits.check_quota(space, "members", adding=1)
+    previous = {"from": user.access_status, "previous_reason": user.restriction_reason}
+    user.access_status, user.restriction_reason = User.AccessStatus.ACTIVE, ""
+    user.save(update_fields=["access_status", "restriction_reason"])
+    record(actor, "user.access_restored", target=user, meta={**previous, "to": user.access_status})
+
+
+def enable_account(actor, user_id):
+    """Undo disabling an account. Staff roles still need their individual restore."""
+    from apps.accounts.account_obligations import AccountDeletionPending
+
+    with lock_standing(user_id) as (target, community_spaces, _staff_spaces):
+        _require_superadmin(actor, target)
+        if target.deletion_requested_at or target.deletion_purge_after or target.purge_started_at or target.account_purged_at:
+            raise AccountDeletionPending()
         if target.is_active:
             raise ValidationError({"detail": gettext("This account is already enabled.")})
+        if target.access_status == User.AccessStatus.ACTIVE:
+            for space in community_spaces:
+                limits.check_quota(space, "members", adding=1)
         target.is_active = True
         target.save(update_fields=["is_active"])
         record(actor, "account.enabled", target=target)

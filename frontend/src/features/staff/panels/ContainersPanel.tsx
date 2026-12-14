@@ -11,7 +11,7 @@ import { inventoryQueryState } from "./inventoryPresentation";
 import { type Makerspace, useStaffGet } from "./shared";
 import { useContainerById } from "./SearchPickers";
 import { useDebouncedValue } from "../../../lib/useDebouncedValue";
-export type Container = { id: number; code?: string; label: string; location?: string; is_active?: boolean; kit_components?: KitComponent[] };
+export type Container = { id: number; code?: string; label: string; location?: string; is_active?: boolean; kit_components?: KitComponent[]; updated_at?: string };
 const PAGE_SIZE = 24;
 export function ContainersPanel({ makerspace, canEditInventory }: { makerspace: Makerspace; canEditInventory: boolean }) {
  const [params, setParams] = useSearchParams();

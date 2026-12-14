@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useId, useState } from "react";
 
 import { CameraCapture, StatusPill } from "../../../components/ui";
+import { GALLERY_ACCEPT, imageUploadMime } from "../../../components/ui/galleryUpload";
 import { staffRequest } from "../../../lib/api";
 
 export type UploadResponse = {
@@ -52,7 +53,7 @@ export function EvidenceUpload({
     setFileName(file.name);
     onUploaded(null); // invalidate any prior upload until this one completes
     try {
-      const body = { evidence_type: evidenceType, content_type: file.type, size: file.size, size_bytes: file.size };
+      const body = { evidence_type: evidenceType, content_type: imageUploadMime(file), size: file.size, size_bytes: file.size };
       const presigned = presign
         ? await presign(body)
         : await staffRequest<UploadResponse>(
@@ -99,7 +100,7 @@ export function EvidenceUpload({
           id={inputId}
           aria-label={label ? undefined : photoLabel}
           type="file"
-          accept="image/jpeg,image/png,image/webp"
+          accept={GALLERY_ACCEPT}
           disabled={disabled || status === "uploading"}
           onChange={(event) => {
             const file = event.target.files?.[0];

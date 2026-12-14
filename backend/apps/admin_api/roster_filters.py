@@ -4,6 +4,7 @@ Each is a plain SQL predicate over the already-scoped roster queryset (never a p
 stays honest. A value other than the documented ones is ignored, like the roster's other optional filters.
 """
 
+from apps.core.ascii_int import ascii_int
 from django.db.models import Exists, OuterRef, Q
 
 TRUE, FALSE = "true", "false"
@@ -22,9 +23,9 @@ def apply_roster_filters(queryset, params, makerspace):
     from apps.makerspaces.models import MakerspaceMembership, MembershipTerm, MinorProfile, VolunteerHourEntry
     from apps.makerspaces.waiver_state import active_waiver_for
 
-    if str(params.get("plan", "")).isdigit():
+    if (plan_id := ascii_int(params.get("plan"))) is not None:
         queryset = queryset.filter(Exists(MembershipTerm.objects.filter(
-            membership=OuterRef("pk"), plan_id=int(params["plan"]), status="active")))
+            membership=OuterRef("pk"), plan_id=plan_id, status="active")))
     if wanted := _flag(params, "staff"):
         staff = Exists(MakerspaceMembership.staff_tracks.filter(
             makerspace=makerspace, user=OuterRef("user"), status="active"))

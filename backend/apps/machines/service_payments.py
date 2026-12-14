@@ -16,6 +16,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.db import IntegrityError, transaction
 
+from apps.audit.services import record
 from apps.payments.availability import charge_tracking_enabled, online_payments_enabled
 from apps.payments.models import Payment
 from apps.payments.services import create_checkout, create_payment
@@ -50,9 +51,31 @@ def create_for_failed_request(service_request, actor, *, failure_charge=None):
     return _raise(service_request, actor, outcome="failed", failure_charge=failure_charge)
 
 
+def record_charge_failure(job, actor, stage, *, quote=None, failure_charge=None):
+    amount = str(quote.total) if quote is not None else None
+    currency = quote.currency if quote is not None else None
+    logger.exception("machine_service_charge_not_recorded", extra={
+        "service_request_id": job.pk, "stage": stage, "amount": amount, "currency": currency,
+    })
+    try:
+        with transaction.atomic():
+            record(actor, "machine_service_request.charge_failed", makerspace=job.makerspace,
+                   target=job, meta={
+                       "stage": stage, "amount": amount, "currency": currency,
+                       "quote_digest": quote.digest if quote is not None else None,
+                       "actual_minutes": job.actual_minutes,
+                       "actual_quantity": str(job.actual_consumed_quantity) if job.actual_consumed_quantity is not None else None,
+                       "actual_grams": str(job.actual_consumed_grams),
+                       "metering_unit": job.metering_unit, "failure_charge": failure_charge,
+                   })
+    except Exception:
+        logger.exception("machine_service_charge_failure_audit_not_recorded", extra={"service_request_id": job.pk})
+
+
 def _raise(service_request, actor, *, outcome, failure_charge=None):
     from apps.payments.pricing.charging import raise_priced
 
+    priced = None
     try:
         with transaction.atomic():
             if service_request.assigned_machine_id is None:
@@ -87,13 +110,11 @@ def _raise(service_request, actor, *, outcome, failure_charge=None):
             makerspace=service_request.makerspace, subject_type=Payment.SubjectType.MACHINE_SERVICE_REQUEST,
             subject_id=service_request.pk).first()
         if payment is None:
-            logger.exception("machine_service_charge_not_recorded", extra={"service_request_id": service_request.pk})
+            record_charge_failure(service_request, actor, outcome, quote=priced, failure_charge=failure_charge)
     except Exception:
         # Fulfilment must not fail on a charge error, but a debt that silently vanishes
         # is lost money: always leave a trace.
-        logger.exception(
-            "machine_service_charge_not_recorded", extra={"service_request_id": service_request.pk}
-        )
+        record_charge_failure(service_request, actor, outcome, quote=priced, failure_charge=failure_charge)
         return None
     offer_checkout(payment, service_request.pk)
     return payment

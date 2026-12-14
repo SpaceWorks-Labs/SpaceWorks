@@ -29,7 +29,7 @@ function SpaceCard({ item, design, values, busy, onUse, onDuplicate, onDelete, o
 }) {
   const detail = useTemplateDocument(item.id, true);
   const document = detail.data?.document;
-  useCardFonts(design.id, useMemo(() => (document ? [document] : []), [document]));
+  useCardFonts(design.id, useMemo(() => (document ? [document] : []), [document]), values);
   const name = templateName(item);
   return <li className="grid gap-3 rounded-card border border-line bg-surface p-3">
     <div className="flex min-h-24 flex-wrap items-start justify-center gap-2">
@@ -79,7 +79,7 @@ export function StudioTemplates({ design, makerspaceId, values, flush, revision,
   const duplicate = useDuplicateTemplate(makerspaceId ?? 0);
   const remove = useDeleteTemplate(makerspaceId ?? 0);
   const shown = useMemo(() => (builtins.data ?? []).filter((item) => item.theme === theme), [builtins.data, theme]);
-  useCardFonts(design.id, useMemo(() => shown.map((item) => item.document), [shown]));
+  useCardFonts(design.id, useMemo(() => shown.map((item) => item.document), [shown]), values);
   const run = async (action: () => Promise<unknown>) => {
     if (running.current) return;
     running.current = true;

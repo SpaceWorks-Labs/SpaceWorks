@@ -195,7 +195,7 @@ admin-donation-campaign admin-donation-pledges admin-donation-pledge admin-donat
 admin-donation-tax-receipt admin-sponsors admin-sponsor-tiers admin-sponsor-tier admin-sponsor-perks
 admin-sponsor-perk-fulfil admin-sponsor-charge-return admin-sponsor-event-link admin-sponsor admin-sponsor-archive
 admin-sponsor-restore admin-sponsor-logo admin-sponsor-charges admin-sponsor-event-links
-admin-sponsor-event-sponsors""".split())
+admin-sponsor-event-sponsors admin-sponsor-charge-event-options""".split())
 # Decision 242(m): the Donations area -- same authority (manage_donations or view_finance; writes add
 # manage_donations or record_payment), never delegated to an event or resource grant.
 MEMBERSHIP_ROUTES |= frozenset("""admin-donation-donors admin-donation-export admin-donation-receipt-reissue

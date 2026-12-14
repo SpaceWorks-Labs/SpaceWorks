@@ -15,7 +15,8 @@ export type HealthCard = {
   suspended: { at: string; reason: string; by: string | null } | null;
   read_only: { at: string; reason: string; source: "manual" | "trial_expired" | "payment_overdue"; by: string | null } | null;
   schedule: { archive_on: string | null; purge_due_at: string | null; purge_grace_days: number; note: string;
-    scheduled_by: string | null; scheduled_at: string | null; reminders_sent: string[] } | null;
+    scheduled_by: string | null; scheduled_at: string | null; reminders_sent: string[];
+    last_schedule_error_at?: string | null } | null;
   usage: { managed: boolean; resources: UsageResource[] };
   usage_peak_percent: number | null;
   last_activity_at: string | null;
@@ -70,6 +71,9 @@ export function useSpaceAction<T = HealthCard>(id: number, action: SpaceAction, 
     mutationFn: (body: unknown) => runSpaceAction<T>(id, action, body),
     onSuccess: (result) => {
       void client.invalidateQueries({ queryKey: healthKey });
+      void client.invalidateQueries({ queryKey: ["staff", "makerspaces"] });
+      void client.invalidateQueries({ queryKey: ["makerspaces"] });
+      void client.invalidateQueries({ queryKey: ["makerspace-settings", id] });
       onDone?.(result);
     },
   });

@@ -4,7 +4,8 @@ import { CredentialLostCardActions } from "./eventCredentials/CredentialLostCard
 import { opsStatusLabel } from "./opsPresentation";
 import { useState } from "react";
 
-import { DataTable, EmptyState, StatusBadge } from "../../components/ui";
+import { useQueryClient } from "@tanstack/react-query";
+import { ConfirmDialog, DataTable, EmptyState, StatusBadge } from "../../components/ui";
 import { EventRegistrationAnswers } from "./EventRegistrationAnswers";
 import { ParticipationChips, ReacceptButton } from "./eventParticipation/RosterParticipation";
 import { offerCancellationUndo, useRestoreRegistration } from "./eventToolsApi";
@@ -31,7 +32,7 @@ import { EventEquipmentPlanner } from "./eventEquipment/EventEquipmentPlanner";
 import { useStaffIntakeOwners } from "./useStaffIntakeOwners";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import type { EventRegistration } from "./eventsApiTypes";
-import type { RegistrationFilters } from "./eventsRegistrationApi";
+import { invalidateRegistrationViews, type RegistrationFilters } from "./eventsRegistrationApi";
 import { RegistrationFiltersBar, TicketedFiltersBar } from "./eventRoster/RegistrationFilters";
 import { PayByNotice } from "../events/PayByNotice";
 import { GuestCsvButton } from "./eventRoster/GuestCsvButton";
@@ -45,6 +46,8 @@ export function EventRegistrationRoster({ visible = true, event, makerspaceId, o
   offlineCheckInEnabled: boolean;
   showCheckIn?: boolean;
 }) {
+  const client = useQueryClient();
+  const [rejecting, setRejecting] = useState<EventRegistration | null>(null);
   const [page, setPage] = useState(1);
   const [adding, setAdding] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -90,12 +93,12 @@ export function EventRegistrationRoster({ visible = true, event, makerspaceId, o
     <GuestCsvButton eventId={event.id} status={filters.status} q={q} />
     {access.registrations ? <BulkDecisionBar title={t`Decide several registrations`} decisions={[{ key: "approve", label: t`Approve` }, { key: "reject", label: t`Reject`, danger: true }]}
       rows={(rows.data?.results ?? []).filter(row => row.status === "pending_approval").map(row => ({ id: row.id, label: `${row.name} · ${row.email}` }))}
-      path={decision => `/admin/bulk/event-registrations/${decision}`} onDone={() => { void rows.refetch(); }} /> : null}
+      path={decision => `/admin/bulk/event-registrations/${decision}`} onDone={() => { void invalidateRegistrationViews(client, makerspaceId, event.id); }} /> : null}
     {rows.data && !rows.data.results.length ? <EmptyState message={filtered ? t`No registrations match these filters.` : t`No registrations yet. Add your first guest.`} /> : null}
     {event.status === "published" && event.registration_open ? <button className="desk-button mb-4" type="button" aria-expanded={adding} onClick={() => setAdding(value => !value)}>{adding ? t`Close registration form` : t`Add registration`}</button> : null}
     <EventRegisterMember visible={adding} makerspaceId={makerspaceId} eventId={event.id} customForm={event.custom_form} audience={event.registration_audience} ticketsEnabled={event.ticketing_features?.includes("events.ticket_types")} promosEnabled={event.ticketing_features?.includes("events.promo_codes")} disabled={event.status !== "published" || !event.registration_open} />
     {checkable && showCheckIn && access.checkIn ? <EventCheckInOperator makerspaceId={makerspaceId} eventId={event.id} offlineEnabled={offlineCheckInEnabled} canManageStation={access.manager} /> : null}
-    {(access.edit || access.checkIn) && rows.data?.results.length ? <DeskBadgeSwitch key={`desk-${event.id}`} eventId={event.id} registrationIds={selectedIds} canEdit={access.edit} canPrint={access.checkIn} /> : null}
+    {(access.edit || access.checkIn) && rows.data?.results.length ? <DeskBadgeSwitch key={`desk-${event.id}`} eventId={event.id} registrationIds={selectedIds} canEdit={access.edit} canPrint={access.checkIn && checkable} /> : null}
     {(access.edit || access.checkIn) && rows.data?.results.length ? <EventDisclosure title={t`Badges`}><EventBadgeActions event={event} makerspaceId={makerspaceId} selectedIds={selectedIds} includeAttended={includeAttended} onIncludeAttended={(value) => { setIncludeAttended(value); if (!value) setSelectedIds([]); }} canEdit={access.edit} canPrint={access.checkIn} /></EventDisclosure> : null}
     {access.registrations && rows.data?.results.length ? <div className="mb-4 empty:hidden"><EventEquipmentPlanner makerspaceId={makerspaceId} eventId={event.id}
       participants={rows.data.results} canEditWindow={access.edit && !["cancelled", "completed"].includes(event.status)} /></div> : null}
@@ -113,8 +116,8 @@ export function EventRegistrationRoster({ visible = true, event, makerspaceId, o
         const hasAction = cancellable || row.status === "attended" || (access.registrations && row.status === "rejected");
         return <><div className="flex flex-wrap gap-2">
             {cancellable ? <button className="desk-button-danger" type="button" disabled={pending} onClick={() => cancel.mutate(row.id, { onSuccess: (cancelled) => offerCancellationUndo(cancelled, restore.mutateAsync) })}>{t`Cancel registration`}</button> : null}
-            {row.status === "pending_approval" ? <><button className="desk-button-success" type="button" disabled={pending} onClick={() => approve.mutate(row.id)}>{t`Approve`}</button><button className="desk-button-danger" type="button" disabled={pending} onClick={() => reject.mutate(row.id)}>{t`Reject`}</button></> : null}
-            {row.status === "waitlisted" && event.registration_requires_approval ? <><button className="desk-button-success" type="button" disabled={pending} onClick={() => promote.mutate(row.id)}>{t`Promote`}</button><button className="desk-button-danger" type="button" disabled={pending} onClick={() => reject.mutate(row.id)}>{t`Reject`}</button></> : null}
+            {row.status === "pending_approval" ? <><button className="desk-button-success" type="button" disabled={pending} onClick={() => approve.mutate(row.id)}>{t`Approve`}</button><button className="desk-button-danger" type="button" disabled={pending} onClick={() => { reject.reset(); setRejecting(row); }}>{t`Reject`}</button></> : null}
+            {row.status === "waitlisted" && event.registration_requires_approval ? <><button className="desk-button-success" type="button" disabled={pending} onClick={() => promote.mutate(row.id)}>{t`Promote`}</button><button className="desk-button-danger" type="button" disabled={pending} onClick={() => { reject.reset(); setRejecting(row); }}>{t`Reject`}</button></> : null}
             {access.checkIn && row.status === "registered" && checkable ? <button className="desk-button-success" type="button" disabled={pending} onClick={() => attended.mutate(row.id)}>{t`Mark attended`}</button> : null}
             {access.checkIn && row.status === "attended" ? <button className="desk-button-danger" type="button" disabled={pending} onClick={() => correct.mutate(row.id)}>{t`Correct attendance`}</button> : null}
             {access.registrations ? <ReacceptButton eventId={event.id} row={row} onDone={() => void rows.refetch()} /> : null}
@@ -127,6 +130,11 @@ export function EventRegistrationRoster({ visible = true, event, makerspaceId, o
             ? <EventDisclosure title={t`Collect payment`}><DeskCollectPanel registrationId={row.id} onCollected={() => void rows.refetch()} /></EventDisclosure> : null}{rowError ? <p className="mt-1 text-xs text-danger" role="alert">{eventErrorText(rowError)}</p> : null}</>;
       } },
     ]} /> : null}
+    <ConfirmDialog open={rejecting !== null} tone="danger" title={t`Turn down registration`}
+      message={rejecting ? t`${rejecting.name || t`This person`} will be told their registration for ${event.title} was not approved.` : ""}
+      confirmLabel={t`Turn down`} pending={reject.isPending} error={reject.error}
+      onCancel={() => { setRejecting(null); reject.reset(); }}
+      onConfirm={() => { if (rejecting) reject.mutate(rejecting.id, { onSuccess: () => setRejecting(null) }); }} />
     <div className="mt-3"><EventPanelPager page={page} setPage={setPage} count={rows.data?.count} next={rows.data?.next} /></div>
   </section>;
 }

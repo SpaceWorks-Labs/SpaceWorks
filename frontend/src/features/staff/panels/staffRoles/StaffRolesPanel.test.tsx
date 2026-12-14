@@ -90,9 +90,11 @@ it("invites by email and reports delivery without any link", async () => {
   fireEvent.click(dialog.getByRole("radio", { name: "Invite by email" }));
   fireEvent.change(dialog.getByLabelText("Email"), { target: { value: "new@example.test" } });
   fireEvent.click(dialog.getByRole("checkbox", { name: "Handover" }));
-  fireEvent.click(dialog.getByRole("button", { name: "Send invitation" }));
+  const form = dialog.getByRole("button", { name: "Send invitation" }).closest("form")!;
+  act(() => { fireEvent.submit(form); fireEvent.submit(form); });
   await screen.findByText("Invitation email sent.");
   expect(calls).toContainEqual({ path: "/admin/makerspaces/7/staff-roles/", method: "POST", body: { email: "new@example.test", roles: ["handover"], machine_type_ids: [], machine_ids: [] } });
+  expect(calls.filter(call => call.method === "POST")).toHaveLength(1);
   expect(screen.queryByLabelText(/link/i)).not.toBeInTheDocument();
 });
 

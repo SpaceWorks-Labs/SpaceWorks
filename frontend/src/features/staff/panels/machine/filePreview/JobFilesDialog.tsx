@@ -22,7 +22,7 @@ const size = (bytes: number) => bytes >= 1024 ** 2 ? `${(bytes / 1024 ** 2).toFi
 
 /** A job's files for staff review: download each, preview the safe formats, and (with `upload`) add one. */
 export function JobFilesDialog({ title, files, onClose, upload }: { title: string; files: ServiceFile[]; onClose: () => void;
-  upload?: { requestId: number; onUploaded: () => void } }) {
+  upload?: { requestId: number; onUploaded: () => void; extensions?: readonly string[] } }) {
   const [error, setError] = useState("");
   const download = async (fileId: number) => {
     setError("");
@@ -33,19 +33,22 @@ export function JobFilesDialog({ title, files, onClose, upload }: { title: strin
     } catch { setError(t`Couldn't get the file. Try again.`); }
   };
   return <Modal open size="xl" title={t`Files: ${title}`} onClose={onClose}>
-    {upload ? <div className="mb-4"><JobFileUpload requestId={upload.requestId} onUploaded={upload.onUploaded} /></div> : null}
+    {upload ? <div className="mb-4"><JobFileUpload requestId={upload.requestId} onUploaded={upload.onUploaded} extensions={upload.extensions} /></div> : null}
     {!files.length ? <p className="text-sm text-muted">{t`No files on this job yet.`}</p> : null}
     <ul className="grid gap-4" aria-label={t`Job files`}>
-      {files.map(file => <li key={file.id} className="grid gap-3 rounded-xl border border-line bg-surface p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="min-w-0 [overflow-wrap:anywhere]"><span className="font-semibold text-ink">{file.original_filename}</span>
-            <span className="text-sm text-muted"> · {file.kind === "screenshot" ? t`Screenshot` : t`Design file`} · {size(file.size_bytes)}</span></span>
-          <button type="button" className="desk-button min-h-11 gap-2" onClick={() => { void download(file.id); }}>
-            <Download aria-hidden="true" size={18} />{t`Download`}</button>
-        </div>
-        <JobFilePreview fileId={file.id} filename={file.original_filename} bytes={file.size_bytes}
-          load={signal => loadJobFile(file.id, signal)} />
-      </li>)}
+      {files.map(file => {
+        const filename = file.original_filename.trim() ? file.original_filename : t`Attachment #${file.id}`;
+        return <li key={file.id} className="grid gap-3 rounded-xl border border-line bg-surface p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="min-w-0 [overflow-wrap:anywhere]"><span className="font-semibold text-ink">{filename}</span>
+              <span className="text-sm text-muted"> · {file.kind === "screenshot" ? t`Screenshot` : t`Design file`} · {size(file.size_bytes)}</span></span>
+            <button type="button" className="desk-button min-h-11 gap-2" aria-label={t`Download ${filename}`} onClick={() => { void download(file.id); }}>
+              <Download aria-hidden="true" size={18} />{t`Download`}</button>
+          </div>
+          <JobFilePreview fileId={file.id} filename={file.original_filename} bytes={file.size_bytes}
+            load={signal => loadJobFile(file.id, signal)} />
+        </li>;
+      })}
     </ul>
     {error ? <ErrorText message={error} /> : null}
   </Modal>;

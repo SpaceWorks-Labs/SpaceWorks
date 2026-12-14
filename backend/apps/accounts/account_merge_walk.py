@@ -87,6 +87,8 @@ def conflicts(model, column, row, survivor_id):
 
 def plan(source_id, survivor_id):
     """Counts per reference: ``{(label, column): {"disposition", "rows", "move", "keep"}}``."""
+    from apps.makerspaces.models import MakerspaceMembership
+
     result = {}
     for model, column, disposition in references():
         found = rows(model, column, source_id)
@@ -100,13 +102,53 @@ def plan(source_id, survivor_id):
             entry["keep"] = count
         else:
             for row in found.iterator():
-                entry["keep" if conflicts(model, column, row, survivor_id) else "move"] += 1
+                duplicate = conflicts(model, column, row, survivor_id)
+                entry["keep" if duplicate else "move"] += 1
+                if duplicate and model is MakerspaceMembership and column == "user_id":
+                    entry.setdefault("pending_charge_cancellations", []).extend(_pending_membership_charges(row))
         result[(model._meta.label, column)] = entry
     return result
 
 
-def revoke_loser(model, row, now=None):
+def _pending_membership_charges(row):
+    from django.db.models import Q
+    from apps.makerspaces.models import MakerspaceMembership, MembershipRequest
+    from apps.payments.models import Payment
+
+    if row.track != MakerspaceMembership.Track.COMMUNITY or row.status == "revoked":
+        return []
+    subjects = Payment.SubjectType
+    terms = row.terms.filter(status="active").values("pk")
+    requests = MembershipRequest.objects.filter(
+        makerspace_id=row.makerspace_id, user_id=row.user_id, admission_payment__isnull=False,
+    ).filter(Q(state="active", admission_managed=True) | Q(state__in=[
+        "requested", "invited", "awaiting_vouches", "awaiting_payment", "changes_requested",
+        "accepted_awaiting_form", "held",
+    ])).values("pk")
+    charges = Payment.objects.filter(makerspace_id=row.makerspace_id, status=Payment.Status.PENDING).filter(
+        Q(subject_type=subjects.MAKERSPACE_MEMBERSHIP, subject_id=row.pk)
+        | Q(subject_type__in=[subjects.MEMBERSHIP_TERM, subjects.MEMBERSHIP_TERM_START], subject_id__in=terms)
+        | Q(subject_type=subjects.MEMBERSHIP_REQUEST, subject_id__in=requests),
+    )
+    return [{"id": str(pk), "amount": str(amount), "currency": currency}
+            for pk, amount, currency in charges.order_by("pk").values_list("pk", "amount", "currency")]
+
+
+def revoke_loser(model, row, now=None, *, actor=None):
     """Mark a UNIQUE_RESOLVE loser revoked when the model can say so; else leave it inert."""
+    from apps.makerspaces.models import MakerspaceMembership
+
+    if model is MakerspaceMembership:
+        row = MakerspaceMembership._base_manager.select_for_update().get(pk=row.pk)
+        if row.status == "revoked":
+            return False
+        if row.track == MakerspaceMembership.Track.STAFF:
+            from apps.accounts.staff_account_lifecycle import _revoke_row
+            _revoke_row(actor, row.makerspace, row, "Account merge")
+        else:
+            from apps.makerspaces.membership_revocation import _revoke_locked
+            _revoke_locked(actor, row, row.makerspace, "Account merge", flag_revocation_vouchers=False)
+        return True
     now = now or timezone.now()
     names = {field.name: field for field in model._meta.concrete_fields}
     changes = {}

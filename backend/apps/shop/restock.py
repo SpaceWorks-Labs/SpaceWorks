@@ -16,15 +16,21 @@ def restock_from_to_buy(actor, item):
     from apps.inventory.availability import restock_shop
     from apps.procurement.models import ToBuyItem
 
-    from .models import ShopVariant
+    from .models import ShopProduct, ShopVariant
 
     locked = ToBuyItem.objects.select_for_update().get(pk=item.pk)
     if locked.moved_to_inventory_at is not None:
         raise ValidationError({"detail": gettext("This item has already been put on the shelf.")})
-    variant = ShopVariant.objects.filter(pk=locked.source_shop_variant_id,
-                                         makerspace_id=locked.makerspace_id).first()
-    if variant is None or variant.linked_product_id:
-        raise ValidationError({"detail": gettext("The shop item this was raised for can no longer be restocked.")})
+    variants = ShopVariant.objects.filter(pk=locked.source_shop_variant_id, makerspace_id=locked.makerspace_id)
+    product = ShopProduct.objects.select_for_update().filter(
+        makerspace_id=locked.makerspace_id, pk__in=variants.values("product_id"),
+    ).first()
+    variant = variants.select_for_update().first() if product is not None else None
+    if (variant is None or variant.linked_product_id or variant.archived_at or not variant.is_active
+            or product.archived_at or not product.is_active):
+        audit.record(actor, "procurement.restock_skipped", makerspace=locked.makerspace, target=locked,
+                     meta={"reason": "shop_origin_unavailable", "quantity": locked.quantity})
+        return None
     row = restock_shop(variant, int(locked.quantity), actor=actor, reason=f"To-Buy #{locked.pk} bought")
     locked.moved_to_inventory_at = timezone.now()
     locked.save(update_fields=["moved_to_inventory_at", "updated_at"])

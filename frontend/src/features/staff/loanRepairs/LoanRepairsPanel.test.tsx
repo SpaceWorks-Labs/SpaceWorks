@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { LoanRepairsPanel } from "./LoanRepairsPanel";
+import { StructuredApiError } from "../../../lib/api/errors";
 import type { LoanRepairLine, LoanRepairs } from "./loanRepairsApi";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
@@ -27,6 +28,7 @@ describe("LoanRepairsPanel", () => {
       return Promise.resolve(data);
     });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const invalidate = vi.spyOn(client, "invalidateQueries");
     render(<QueryClientProvider client={client}><LoanRepairsPanel loan={{ id: 9, status: "closed_with_issue", makerspace_id: 7 }} /></QueryClientProvider>);
     fireEvent.click(await screen.findByRole("button", { name: "Send Soldering iron · 1 damaged to repairs" }));
     await waitFor(() => expect(screen.getByText(/Work order #3/)).toBeInTheDocument());
@@ -36,6 +38,17 @@ describe("LoanRepairsPanel", () => {
     expect(screen.getByText("Needs 2 x Heating element")).toBeInTheDocument();
     expect(screen.getByText(/To buy: 2 x Heating element/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /to repairs/ })).not.toBeInTheDocument();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["repairs"] });
+  });
+
+  it("shows the detail of a 409 handoff refusal", async () => {
+    staffRequest.mockImplementation((_path: string, init?: RequestInit) => init?.method === "POST"
+      ? Promise.reject(new StructuredApiError(409, { code: "return_line_no_item", detail: "This return line names no item to repair." }))
+      : Promise.resolve({ request_id: 9, lines: [line] }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    render(<QueryClientProvider client={client}><LoanRepairsPanel loan={{ id: 9, status: "closed_with_issue", makerspace_id: 7 }} /></QueryClientProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Send Soldering iron · 1 damaged to repairs" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This return line names no item to repair.");
   });
 
   it("sends an optional note with the handoff", async () => {

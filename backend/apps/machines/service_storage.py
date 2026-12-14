@@ -2,10 +2,12 @@
 from django.utils.translation import gettext
 from dataclasses import dataclass
 import logging
+import re
 import uuid
 
 from botocore.exceptions import BotoCoreError, ClientError
 from django.conf import settings
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
@@ -18,8 +20,8 @@ from apps.maker_file_formats import (
     sniff_pdf_or_image,
 )
 from apps.machines import storage as machine_storage
-from apps.machines.models import Machine, ServiceRequestFile
-from apps.machines.service_file_policies import get_policy, policy_for_machine, policy_for_queue
+from apps.machines.models import ServiceRequestFile
+from apps.machines.service_file_policies import get_policy, policy_for_queue, policy_for_request
 from apps.makerspaces import limits  # noqa: F401  (patched here by tests; used by the attach module)
 from apps.object_storage import delete_all_versions
 
@@ -60,13 +62,14 @@ def policy_for_file(file):
 
 
 def create_staged_file(service_request, *, actor, filename, content_type, size=None):
+    policy = policy_for_request(service_request)
     if service_request.queue_id:
         queue = service_request.queue
-        machine, policy, context_id = None, policy_for_queue(queue), f"queue-{queue.pk}"
+        machine, context_id = None, f"queue-{queue.pk}"
         makerspace = queue.makerspace
     else:
-        machine = Machine.objects.get(pk=service_request.bucket.machine_id)
-        queue, policy, context_id, makerspace = None, policy_for_machine(machine), machine.pk, machine.makerspace
+        machine = service_request.bucket.machine
+        queue, context_id, makerspace = None, machine.pk, machine.makerspace
     validate_upload_declaration(policy, filename, content_type)
     limits.check_upload_headroom(makerspace)  # #234: storage full refuses before the upload
     upload = ServiceRequestFile.objects.create(
@@ -118,7 +121,6 @@ def create_staged_queue_file(queue, *, actor, filename, content_type, kind=Servi
         target=upload, meta={"queue_id": queue.pk, "file_id": upload.pk},
     )
     return upload, presigned
-
 
 from apps.makerspaces.storage_reservations import reserved_presign
 
@@ -250,24 +252,44 @@ def validate_service_object(file, policy):
     return ServiceObjectValidationResult(size=size, content_type=content_type)
 
 
-def presigned_get_url(object_key):
+def presigned_get_url(object_key, filename):
     try:
         return _public_client().generate_presigned_url(
-            "get_object", Params={"Bucket": settings.AWS_STORAGE_BUCKET_NAME, "Key": object_key},
+            "get_object", Params={
+                "Bucket": settings.AWS_STORAGE_BUCKET_NAME, "Key": object_key,
+                "ResponseContentDisposition": f'attachment; filename="{filename}"',
+                "ResponseContentType": "application/octet-stream",
+            },
             ExpiresIn=settings.EVIDENCE_URL_TTL_SECONDS,
         )
     except (BotoCoreError, ClientError) as exc:
         raise StorageUnavailable from exc
 
 
-def presigned_download_url(object_key, content_type):
+def presigned_job_file_url(file):
+    """Sign the unchanged object under a safe name using its upload policy's extension."""
+    from apps.maker_formats.errors import FormatError
+    from apps.maker_formats.registry import extension_from_name as maker_extension
+    try:
+        extension = (maker_extension(file.original_filename) if file.file_policy_name == "maker_formats"
+                     else extension_from_name(file.original_filename))
+        allowed = policy_for_file(file).allowed_extensions
+    except (FormatError, DjangoValidationError):
+        extension, allowed = "", ()
+    if extension not in allowed or not re.fullmatch(r"[a-z0-9]+(?:\.[a-z0-9]+)*", extension):
+        extension = "bin"
+    filename = f"job-{file.service_request_id}-file-{file.pk}.{extension}"
+    return presigned_get_url(file.object_key, filename)
+
+
+def presigned_download_url(object_key, content_type, *, filename):
     """A signed GET that always downloads with a fixed, server-chosen type: stored bytes never render as a page on
     the storage origin, whatever was uploaded. ``<img>``/``<video>`` tags still display it."""
     try:
         return _public_client().generate_presigned_url(
             "get_object", Params={
                 "Bucket": settings.AWS_STORAGE_BUCKET_NAME, "Key": object_key,
-                "ResponseContentDisposition": "attachment", "ResponseContentType": content_type,
+                "ResponseContentDisposition": f'attachment; filename="{filename}"', "ResponseContentType": content_type,
             }, ExpiresIn=settings.EVIDENCE_URL_TTL_SECONDS,
         )
     except (BotoCoreError, ClientError) as exc:

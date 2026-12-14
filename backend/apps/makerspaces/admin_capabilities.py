@@ -2,6 +2,7 @@
 
 from django import forms
 from django.contrib import messages
+from django.db import transaction
 from django.utils.translation import gettext
 
 from apps.audit import services as audit
@@ -112,6 +113,21 @@ class MakerspaceAdminForm(ImageMakerspaceAdminForm):
         # `anyone -> members` change from an `accounts -> members` one.
         self.request_access_before = effective_policy(self.instance)
 
+    def clean_frontend_domain(self):
+        from apps.admin_api.serializers_makerspace_domain import _HOSTNAME_RE
+        from apps.makerspaces.models import normalize_frontend_domain
+
+        raw = self.cleaned_data.get("frontend_domain")
+        try:
+            domain = normalize_frontend_domain(raw)
+        except ValueError:
+            domain = None
+        if (not domain and (raw or "").strip()) or (domain and not _HOSTNAME_RE.fullmatch(domain)):
+            raise forms.ValidationError(gettext("Enter a valid domain, e.g. alphamakerspace.com."), code="invalid")
+        if domain and self._meta.model.objects.filter(frontend_domain__iexact=domain).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError(gettext("A makerspace with this frontend domain already exists."), code="unique")
+        return domain
+
     def clean_capabilities(self):
         values = self.cleaned_data["capabilities"]
         modules = canonical_module_keys(
@@ -146,7 +162,34 @@ class MakerspaceAdminForm(ImageMakerspaceAdminForm):
 
 
 class MakerspaceCapabilityAdminMixin(MakerspaceCapabilityPurgeAdminMixin, MakerspaceSecurityAdminMixin):
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        from django.contrib.admin.utils import unquote
+        from apps.space_controls.superadmin_bypass import confirm
+        from apps.tenant_migration.gate_runtime import boundary_tenant_write
+
+        if request.method == "POST" and object_id is not None:
+            obj = self.get_object(request, unquote(object_id))
+            if obj is not None and self.has_change_permission(request, obj):
+                confirm(request.user)
+                with boundary_tenant_write(obj.pk), transaction.atomic():
+                    type(obj).objects.select_for_update(no_key=True).get(pk=obj.pk)
+                    return super().changeform_view(request, object_id, form_url, extra_context)
+        return super().changeform_view(request, object_id, form_url, extra_context)
+
+    def require_capability_boundary(self, obj, form, change):
+        before = getattr(form, "capability_before", None)
+        before_access = getattr(form, "request_access_before", None)
+        if change and before is not None and (
+            before["modules"] != sorted(set(canonical_module_keys(obj.enabled_modules)))
+            or before["features"] != sorted(set(obj.enabled_features or []))
+            or before_access is not None and before_access != effective_policy(obj)
+        ):
+            from apps.tenant_migration.gate_runtime import require_held_tenant_boundary
+
+            require_held_tenant_boundary(obj.pk)
+
     def save_model(self, request, obj, form, change):
+        self.require_capability_boundary(obj, form, change)
         super().save_model(request, obj, form, change)
         before = getattr(form, "capability_before", {"modules": [], "features": []})
         after = {

@@ -14,6 +14,7 @@ import boto3
 from botocore.client import Config
 from botocore.exceptions import BotoCoreError, ClientError
 from django.conf import settings
+from django.utils.http import content_disposition_header
 from rest_framework.exceptions import ValidationError
 
 from apps.evidence.storage import StorageUnavailable
@@ -25,6 +26,7 @@ from apps.maker_file_formats import (
     has_required_signature,
     sniff_pdf_or_image,
 )
+from apps.maker_formats import normalise_declared_mime
 from apps.object_storage import delete_all_versions
 
 logger = logging.getLogger(__name__)
@@ -75,7 +77,12 @@ def assert_machine_object_key_for_makerspace(object_key, makerspace_id):
         )
 
 
+def canonical_mime(content_type, filename):
+    return normalise_declared_mime(content_type, extension_from_name(filename)) or "application/octet-stream"
+
+
 def ext_for(content_type, filename):
+    content_type = canonical_mime(content_type, filename)
     ext = extension_from_name(filename)
     if not allowed_pair(
         ext,
@@ -171,11 +178,39 @@ def finalize_upload(object_key, max_bytes):
     return final_size
 
 
-def presigned_get_url(object_key):
+def document_download_name(object_key, filename):
+    basename = filename.replace("\\", "/").rsplit("/", 1)[-1]
+    basename = "".join(char for char in basename if char.isprintable()).strip(" .")
+    stored_extension = extension_from_name(object_key)
+    extension = stored_extension if stored_extension.isascii() and stored_extension.isalnum() else "bin"
+    named_extension = extension_from_name(basename)
+    if named_extension != extension:
+        stem = basename.rsplit(".", 1)[0] if named_extension else basename
+        basename = f"{stem or 'document'}.{extension}"
+    stem = basename.rsplit(".", 1)[0]
+    return f"{stem[:254 - len(extension)]}.{extension}"
+
+
+def document_attachment_disposition(object_key, filename):
+    return content_disposition_header(True, document_download_name(object_key, filename))
+
+
+def document_download_mime(object_key):
+    extension = extension_from_name(object_key)
+    if extension in {"jfif", "jpe"}:
+        extension = "jpg"
+    return STRICT_MIME_BY_EXTENSION.get(extension, "application/octet-stream")
+
+
+def presigned_get_url(object_key, *, filename=None):
+    params = {"Bucket": settings.AWS_STORAGE_BUCKET_NAME, "Key": object_key}
+    if filename is not None:
+        params["ResponseContentDisposition"] = document_attachment_disposition(object_key, filename)
+        params["ResponseContentType"] = document_download_mime(object_key)
     try:
         return _public_client().generate_presigned_url(
             "get_object",
-            Params={"Bucket": settings.AWS_STORAGE_BUCKET_NAME, "Key": object_key},
+            Params=params,
             ExpiresIn=settings.EVIDENCE_URL_TTL_SECONDS,
         )
     except (BotoCoreError, ClientError) as exc:
@@ -202,6 +237,8 @@ def validate_machine_object(object_key):
         raise StorageUnavailable from exc
 
     ext = extension_from_name(object_key)
+    if stored_content_type:
+        stored_content_type = normalise_declared_mime(stored_content_type, ext)
     if not allowed_pair(
         ext,
         stored_content_type,
@@ -223,7 +260,18 @@ def validate_machine_object(object_key):
             )
         content_type = sniffed
     else:
-        if not has_required_signature(ext, data):
+        if ext == "amf":
+            from apps.maker_formats.errors import FormatError
+            from apps.maker_formats.range_reader import BytesReader
+            from apps.maker_formats.upload_policy import validate_upload
+
+            try:
+                validate_upload(BytesReader(data), extension="amf", group="fab-3dprint", subtype="auto",
+                                effective_cap=settings.MACHINE_DOC_MAX_BYTES)
+            except FormatError as exc:
+                raise ValidationError({"object_key": gettext("Machine document signature is invalid.")},
+                                      code="invalid_document") from exc
+        elif not has_required_signature(ext, data):
             raise ValidationError(
                 {"object_key": gettext("Machine document signature is invalid.")},
                 code="invalid_document",

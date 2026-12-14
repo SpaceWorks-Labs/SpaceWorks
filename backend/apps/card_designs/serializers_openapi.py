@@ -37,6 +37,20 @@ class FontPrepareResultSerializer(serializers.Serializer):
     state = serializers.CharField()
 
 
+class FontCoverageSerializer(serializers.Serializer):
+    ranges = serializers.ListField(child=serializers.ListField(child=serializers.IntegerField(), min_length=2, max_length=2),
+                                   help_text="Inclusive Unicode code point ranges.")
+
+
+class FontSubsetSerializer(FontCoverageSerializer):
+    id = serializers.CharField()
+
+
+class FontSubsetManifestSerializer(serializers.Serializer):
+    regular = FontSubsetSerializer(many=True)
+    bold = FontSubsetSerializer(many=True)
+
+
 class PhotoSetSerializer(serializers.Serializer):
     photo_set = serializers.BooleanField()
 

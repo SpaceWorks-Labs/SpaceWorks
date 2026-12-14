@@ -126,6 +126,9 @@ class ShiftSerializer(AggregateSerializer):
 class SignupSerializer(AggregateSerializer):
     state = serializers.ChoiceField(choices=["applied", "waitlisted", "approved", "withdrawn", "declined"])
     shift_id = serializers.IntegerField()
+    shift_task = serializers.CharField()
+    shift_starts_at = serializers.DateTimeField()
+    shift_ends_at = serializers.DateTimeField()
     attendance = serializers.CharField(allow_null=True)
     verified_minutes = serializers.IntegerField(allow_null=True)
     member_id = serializers.IntegerField(required=False)

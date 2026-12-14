@@ -67,9 +67,30 @@ def _rows():
     return rbac.scope_for_scheduled_work(rows).order_by("pk")[:LIMIT]
 
 
+def _failed_charges(now):
+    from django.db.models import CharField, Exists, OuterRef
+    from django.db.models.functions import Cast
+    from apps.machines.models import MachineSession
+    from apps.machines.sessions_billing import CHARGE_FAILED, CHARGE_FREE, charge_audits
+    from apps.machines.sessions_state import FEATURE
+    from apps.makerspaces.scheduled_scope import live_space_ids
+    from apps.payments.models import Payment
+
+    logs = charge_audits(makerspace_id=OuterRef("makerspace_id"), session_id=Cast(OuterRef("pk"), CharField()))
+    failures = logs.filter(action=CHARGE_FAILED)
+    recent = failures.filter(created_at__gt=now - timedelta(minutes=15))
+    payments = Payment.objects.filter(makerspace_id=OuterRef("makerspace_id"),
+                                      subject_type=Payment.SubjectType.MACHINE_SESSION, subject_id=OuterRef("pk"))
+    rows = MachineSession.objects.filter(
+        makerspace_id__in=live_space_ids((FEATURE, "charges.enabled", "charges.machines")),
+        ended_at__isnull=False, billable=True, service_request__isnull=True,
+    ).filter(Exists(failures), ~Exists(recent), ~Exists(logs.filter(action=CHARGE_FREE)), ~Exists(payments))
+    return rbac.scope_for_scheduled_work(rows).select_related("makerspace", "machine", "member").order_by("pk")[:LIMIT]
+
+
 def run_session_sweep(*, now=None):
+    from apps.machines import sessions_billing, sessions_state
     from apps.machines.sessions_service import stop
-    from apps.machines.sessions_state import sessions_on
     from apps.operations.cloud_jobs import bounded
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
     now = now or timezone.now()
@@ -78,7 +99,7 @@ def run_session_sweep(*, now=None):
         with fanout_tenant_write(row.makerspace_id, operation="auto_stop", counts=counts) as go:
             if not go:
                 continue
-            if not sessions_on(row.makerspace):
+            if not sessions_state.sessions_on(row.makerspace):
                 continue
             try:
                 due = due_stop(row, now)
@@ -88,6 +109,11 @@ def run_session_sweep(*, now=None):
             except Exception:
                 counts["skipped"] += 1
                 logger.exception("machine_session_sweep_failed", extra={"session_id": row.pk})
+    for row in bounded.page(_failed_charges(now), "machine-session-charges"):
+        with fanout_tenant_write(row.makerspace_id, operation="machine_session_charge_recovery", counts=counts) as go:
+            if go and sessions_state.sessions_on(row.makerspace) and not sessions_state.needs_review(row):
+                sessions_billing.raise_charge(row, minutes=sessions_state.effective_minutes(row),
+                                              member=sessions_state.effective_member(row), actor=None)
     try:  # decision 319: tell members their machine access is about to end (once per grant)
         from apps.machines.notifications_machine_access import notify_expiring
         counts["access_expiring_notices"] = notify_expiring(now)

@@ -29,6 +29,7 @@ export function EraserProviderCard({ scope }: { scope: ProviderScope }) {
     mutationFn: (input: ProviderInput) => providerApi.save(scope, input),
     onSuccess: (data) => {
       client.setQueryData(key, data);
+      test.reset();
       setRemoving(false);
       setEditing(false);
       setForm({ url: "", secret: "" });
@@ -61,9 +62,9 @@ export function EraserProviderCard({ scope }: { scope: ProviderScope }) {
       {data.last_test_at ? <p role="status" className={data.last_test_ok ? "text-sm text-success-ink" : "text-sm text-danger"}>
         {data.last_test_ok ? t`Last test passed on ${formatDate(data.last_test_at)}.` : t`Last test failed on ${formatDate(data.last_test_at)}: ${eraserErrorText(data.last_test_error)}`}</p> : null}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="desk-button min-h-11" aria-expanded={editing} onClick={() => { save.reset(); setEditing(!editing); }}>
+        <button type="button" className="desk-button min-h-11" aria-expanded={editing} disabled={save.isPending || test.isPending} onClick={() => { save.reset(); test.reset(); setEditing(!editing); }}>
           {data.configured ? t`Replace service` : t`Add service`}</button>
-        {data.configured ? <button type="button" className="desk-button min-h-11" disabled={test.isPending} onClick={() => test.mutate()}>
+        {data.configured ? <button type="button" className="desk-button min-h-11" disabled={test.isPending || editing || save.isPending} onClick={() => test.mutate()}>
           {test.isPending ? <><BoxArt size={16} mono />{t`Testing…`}</> : t`Test connection`}</button> : null}
         {data.configured ? <button type="button" className="desk-button-ghost min-h-11" disabled={save.isPending}
           onClick={() => { save.reset(); setRemoving(true); }}>{t`Remove`}</button> : null}

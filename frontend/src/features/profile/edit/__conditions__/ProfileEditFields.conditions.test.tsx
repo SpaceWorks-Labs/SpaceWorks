@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import type { memberRequest } from "../../../../lib/api";
@@ -7,6 +7,8 @@ import { apiError } from "../../../../lib/api/errors";
 import type { AccountProfile } from "../../accountProfileTypes";
 import { AchievementsEditor } from "../AchievementsEditor";
 import { TimelineEntryForm } from "../TimelineEntryForm";
+import { GlobalProfileEditor } from "../GlobalProfileEditor";
+import { MemoryRouter } from "react-router-dom";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn<typeof memberRequest>() }));
 vi.mock("../../../../lib/api", async original => ({ ...await original<object>(), memberRequest: request }));
@@ -19,6 +21,27 @@ const profile: AccountProfile = {
   status: null, bio: "", timeline: [], education: [], skills: [], domains: [], links: [], interests: [], languages: [], projects: [],
   achievements: { verified: [], self_reported: [] }, events_attended: null, certifications: [], spaces: [], organizations: [],
 };
+
+it("P4-20 invalidates the member directory list and detail after removing the avatar", async () => {
+  const avatar = "https://images.example.test/avatar.webp";
+  request.mockImplementation(async (path, init) => {
+    if (path === "/member/profile") return { ...profile, avatar_url: avatar };
+    if (path === "/member/profile/image" && init?.method === "DELETE") return undefined;
+    return [];
+  });
+  const cache = client();
+  const directory = ["member", "directory", 7];
+  const detail = [...directory, 4];
+  cache.setQueryData(directory, { members: [{ membership_id: 4, avatar_url: avatar }], hidden_count: 0 });
+  cache.setQueryData(detail, { membership_id: 4, avatar_url: avatar });
+  render(<MemoryRouter><QueryClientProvider client={cache}><GlobalProfileEditor /></QueryClientProvider></MemoryRouter>);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+
+  await waitFor(() => expect(cache.getQueryState(directory)?.isInvalidated).toBe(true));
+  expect(cache.getQueryState(detail)?.isInvalidated).toBe(true);
+  expect(request).toHaveBeenCalledWith("/member/profile/image", { method: "DELETE" });
+});
 
 it("places an achievement validation response on Date and retains the draft", async () => {
   request.mockImplementation(async (path, init) => {

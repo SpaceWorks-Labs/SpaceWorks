@@ -62,15 +62,15 @@ class OidcProvider(models.Model):
 
     slug = models.SlugField(max_length=40, unique=True)
     display_name = models.CharField(max_length=80)
-    kind = models.CharField(max_length=16, choices=OidcProviderKind.choices, default=OidcProviderKind.OIDC)
+    kind = models.CharField(max_length=16, choices=OidcProviderKind.choices, default=OidcProviderKind.OIDC, db_default="oidc")
     # Hosted kinds only, all PUBLIC identifiers (never secrets): the Supabase project URL (or its
     # custom auth domain), or the Firebase project ID. Issuer, JWKS URL and audience derive from it.
-    hosted_project = models.CharField(max_length=255, blank=True, default="")
+    hosted_project = models.CharField(max_length=255, blank=True, default="", db_default="")
     # Firebase only: the browser SDK's public web API key and auth domain.
-    firebase_api_key = models.CharField(max_length=128, blank=True, default="")
-    firebase_auth_domain = models.CharField(max_length=255, blank=True, default="")
+    firebase_api_key = models.CharField(max_length=128, blank=True, default="", db_default="")
+    firebase_auth_domain = models.CharField(max_length=255, blank=True, default="", db_default="")
     # The upstream sign-in choices the hosted service offers (`google`, `github`, ...).
-    upstream_providers = models.JSONField(default=list, blank=True)
+    upstream_providers = models.JSONField(default=list, db_default=[], blank=True)
     # Exact `iss` claim. Compared verbatim, never normalized -- a provider that issues a
     # trailing slash and a config that omits it are different issuers, and quietly
     # accepting both is how an issuer check stops being a check.
@@ -79,7 +79,7 @@ class OidcProvider(models.Model):
     # The `aud` claim to require: this deployment's client id at the provider.
     client_id = models.CharField(max_length=255)
     # Clerk only: the OAuth application's client secret, Fernet-encrypted, write-only everywhere.
-    client_secret = models.TextField(blank=True, default="")
+    client_secret = models.TextField(blank=True, default="", db_default="")
     is_enabled = models.BooleanField(default=True)
     # Auto-linking still additionally requires the provider to assert `email_verified`
     # AND the local account's email to be verified -- this only allows it to be

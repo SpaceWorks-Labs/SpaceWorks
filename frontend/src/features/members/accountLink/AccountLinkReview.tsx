@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import type { ReactNode } from "react";
 import { Callout } from "../../../components/ui";
+import { formatNumber } from "../../../lib/format";
 import { roleLabel, type MergePreview, type MergeResult, type RoleGrant } from "./accountLinkApi";
 
 const GRACE_COPY = "You'll get staff roles without two-step sign-in. You have 3 days to set it up before staff screens are blocked; member features keep working.";
@@ -27,6 +28,7 @@ export const GraceCallout = () => <Callout size="panel" tone="warn" lead={t`Two-
 /** What the link would do, exactly as the server computed it; the confirm sends this preview's hash back. */
 export function ReviewStep({ preview }: { preview: MergePreview }) {
   const { source, privilege_diff: diff, moves, conflicts } = preview;
+  const charges = preview.pending_charge_cancellations ?? [];
   return <div className="grid gap-6">
     <p className="text-sm text-muted">{t`Linking `}<strong className="text-ink">{source.display_name || source.username}</strong>
       {source.display_name && source.username ? <> (@{source.username})</> : null} {t` into this account. Nothing has changed yet.`}</p>
@@ -39,6 +41,11 @@ export function ReviewStep({ preview }: { preview: MergePreview }) {
       <Counts rows={[["Moved to this account", moves.repoint.rows], ["Stay with the old account", moves.keep_on_shell.rows],
         ["One-per-person records checked", moves.unique_resolve.rows], ["Of those, kept on the old account", moves.unique_resolve.kept_on_shell]]} />
     </Section>
+    {charges.length ? <Section title={t`Pending charges this link will cancel`}>
+      <ul className="grid gap-2 text-sm">{charges.map(charge => <li key={charge.id}>
+        {formatNumber(Number(charge.amount), { style: "currency", currency: charge.currency.toUpperCase() })}
+      </li>)}</ul>
+    </Section> : null}
     <Section title={t`Conflicts`}>
       {conflicts.length ? <ul className="grid gap-2 text-sm">{conflicts.map(conflict => <li key={`${conflict.model}.${conflict.field}`}
         className="break-words rounded-control border border-line p-3"><span className="font-semibold text-ink">{conflict.model}</span> · {conflict.field}

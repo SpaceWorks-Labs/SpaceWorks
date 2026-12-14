@@ -114,6 +114,8 @@ IMPLIED_ACTIONS[Action.MANAGE_MAKERSPACE] = IMPLIED_ACTIONS[Action.MANAGE_MAKERS
 # products) checks VIEW_INVENTORY, so a custom role granted only EDIT_INVENTORY used to see write tabs whose lists
 # 403. Same shape as the other edit/view pairs above (manage_id_programmes -> view, manage_member_units -> view).
 IMPLIED_ACTIONS[Action.EDIT_INVENTORY] = {Action.VIEW_INVENTORY}
+IMPLIED_ACTIONS[Action.MANAGE_QR] = {Action.VIEW_INVENTORY}
+IMPLIED_ACTIONS[Action.ISSUE_DIRECT_LOAN] = {Action.VIEW_INVENTORY}
 
 
 def expand_implied_actions(actions) -> set:

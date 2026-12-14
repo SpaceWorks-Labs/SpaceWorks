@@ -1,9 +1,14 @@
 import { t } from "@lingui/core/macro";
 /** How a maintenance cost was paid: the finance ledger's own methods (#102: costs go to the ledger). */
 export const COST_METHODS = [
-  { value: "", label: t`Not recorded` }, { value: "cash", label: t`Cash` }, { value: "upi", label: "UPI" }, { value: "bank_transfer", label: t`Bank transfer` },
-  { value: "card", label: t`Card` }, { value: "cheque", label: t`Cheque` }, { value: "online", label: t`Online` },
-  { value: "other", label: t`Other` },
+    { value: "", get label() { return t`Not recorded`; } },
+  { value: "cash", get label() { return t`Cash`; } },
+  { value: "upi", get label() { return t`UPI`; } },
+  { value: "bank_transfer", get label() { return t`Bank transfer`; } },
+  { value: "card", get label() { return t`Card`; } },
+  { value: "cheque", get label() { return t`Cheque`; } },
+  { value: "online", get label() { return t`Online`; } },
+  { value: "other", get label() { return t`Other`; } },
 ];
 
 export type CostValue = { cost: string; method: string };

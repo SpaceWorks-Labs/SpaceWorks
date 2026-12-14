@@ -35,7 +35,7 @@ export const confirmRenewal = (id: number, body: RenewalConfirm) =>
 /** Put the renewal photo in the bucket's staging area; the key then travels with `confirmRenewal`. */
 export async function uploadRenewalPhoto(id: number, file: File): Promise<RenewalPhoto> {
   const presigned = await memberRequest<PhotoPresign>(`${base(id)}/photo`, {
-    method: "POST", body: JSON.stringify({ content_type: file.type || "image/jpeg", size: file.size }),
+    method: "POST", body: JSON.stringify({ content_type: file.type, size: file.size }),
   });
   const response = presigned.method === "PUT"
     ? await fetch(presigned.url, { method: "PUT", body: file, headers: presigned.headers })

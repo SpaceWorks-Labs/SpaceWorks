@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cacheTenantPublishableKey, clearAccessToken, getAccessToken, setAccessToken } from "./client";
 import { publicV1Request } from "./requests";
 import { NetworkError } from "./errors";
-import { bootstrapTenant, tenantPublicRequest, tenantPublicRequestBlob } from "./tenant";
+import { bootstrapTenant, tenantPublicRequest, tenantPublicRequestBlob, tenantPublicRequestBlobWithHeaders } from "./tenant";
 
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 beforeEach(() => {
@@ -84,6 +84,21 @@ it("public blobs remain readable when optional authentication is refused", async
   vi.stubGlobal("fetch", fetcher);
   expect(await (await tenantPublicRequestBlob("optional-space", "/public/optional-space/website/image")).text())
     .toBe("anonymous image bytes");
+  expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+it("returns the actual public download headers after an optional session is refused", async () => {
+  const disposition = "attachment; filename*=UTF-8''chassis%20v2.stl";
+  const fetcher = vi.fn(async (_url: string, options?: RequestInit) => {
+    const headers = new Headers(options?.headers);
+    expect(headers.get("X-Publishable-Key")).toBe("explicit-space-key");
+    return headers.get("Authorization") ? response({ code: "not_authorized" }, 403)
+      : new Response("project bytes", { headers: { "Content-Disposition": disposition } });
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const { blob, headers } = await tenantPublicRequestBlobWithHeaders("optional-space", "/public/event-programmes/tok/gallery/assets/id/");
+  expect(headers.get("Content-Disposition")).toBe(disposition);
+  expect(await blob.text()).toBe("project bytes");
   expect(fetcher).toHaveBeenCalledTimes(2);
 });
 

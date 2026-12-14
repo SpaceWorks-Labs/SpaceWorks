@@ -58,10 +58,11 @@ class BookingStaffGrantInviteSerializer(serializers.ModelSerializer):
 
 
 class BookingStaffGrantInviteCreatedSerializer(BookingStaffGrantInviteSerializer):
+    email_sent = serializers.BooleanField(required=False, help_text="Whether requested email delivery was accepted.")
     token = serializers.CharField(read_only=True)
 
     class Meta(BookingStaffGrantInviteSerializer.Meta):
-        fields = (*BookingStaffGrantInviteSerializer.Meta.fields, "token")
+        fields = (*BookingStaffGrantInviteSerializer.Meta.fields, "token", "email_sent")
 
 
 class BookingStaffGrantRedeemSerializer(serializers.Serializer):

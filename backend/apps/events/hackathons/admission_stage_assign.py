@@ -21,7 +21,7 @@ from apps.events.judging.assignment_planner import plan_assignments
 from .admission_errors import fail
 from .admission_models import HackathonApplication
 from .admission_stage_models import AdmissionStage, AdmissionStageAssignment, AdmissionStageReviewer
-from .admission_stages import current_stage, materialize_entry_locked, require_feature
+from .admission_stages import current_stage, has_reviewer_standing, materialize_entry_locked, require_feature
 from .admission_transactions import command
 
 OPEN_STATES = ("submitted", "waitlisted")
@@ -57,11 +57,14 @@ def random_plan(application_ids, reviewer_ids, *, target, blocked, existing, see
 def plan(stage, *, seed, strategy):
     from .review_workflow import conflicted
     applications = candidates(stage)
-    reviewer_ids = sorted(AdmissionStageReviewer.objects.filter(stage=stage, removed_at__isnull=True)
-                          .values_list("reviewer_id", flat=True))
-    existing = frozenset(AdmissionStageAssignment.objects.filter(stage=stage).exclude(
-        state=AdmissionStageAssignment.State.RECUSED).values_list("application_id", "reviewer_id"))
-    blocked = frozenset((app.pk, reviewer) for app in applications for reviewer in reviewer_ids
+    panel = AdmissionStageReviewer.objects.filter(stage=stage, removed_at__isnull=True).select_related("reviewer")
+    reviewer_ids = sorted(link.reviewer_id for link in panel if has_reviewer_standing(link.reviewer, stage.event))
+    rows = AdmissionStageAssignment.objects.filter(stage=stage)
+    recused = frozenset(rows.filter(state=AdmissionStageAssignment.State.RECUSED)
+                        .values_list("application_id", "reviewer_id"))
+    existing = frozenset(rows.exclude(state=AdmissionStageAssignment.State.RECUSED)
+                         .values_list("application_id", "reviewer_id"))
+    blocked = recused | frozenset((app.pk, reviewer) for app in applications for reviewer in reviewer_ids
                         if conflicted(stage.event_id, reviewer, app))
     ids = [app.pk for app in applications]
     existing = frozenset(pair for pair in existing if pair[0] in ids and pair[1] in reviewer_ids)

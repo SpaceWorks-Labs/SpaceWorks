@@ -75,6 +75,7 @@ def image_store(monkeypatch, settings):
         monkeypatch.setattr(storage, "_public_client", lambda: store)
         monkeypatch.setattr(storage, "delete_object", delete)
         monkeypatch.setattr(storage, "object_size", lambda key: len(store.objects[key][0]) if key in store.objects else None)
+    monkeypatch.setattr("apps.object_storage.delete_all_versions", lambda _client, *, bucket, key: delete(key))
     monkeypatch.setattr("apps.inventory.public_image_sniff._client", lambda: store)
     monkeypatch.setattr(limits, "is_self_host", lambda: False)
     return store

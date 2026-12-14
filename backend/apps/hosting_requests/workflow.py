@@ -1,17 +1,4 @@
-"""The hosting-request state machine. The ONLY module that writes ``HostingRequest.status``.
-
-    public:  create -> pending_verification -verify-> submitted -accept-> accepted
-    invited: create -> invited -answer-> pending_verification -verify-> submitted
-             invited | pending_verification(invited) -inviter cancels-> withdrawn
-             pending_verification(invited) -answer again-> pending_verification
-    submitted | accepted (no makerspace linked) -reject(reason)-> rejected
-    submitted -request changes(note)-> changes_requested -applicant resubmits-> submitted
-    changes_requested -reject(reason)-> rejected
-
-Unverified public submissions are not audited (anonymous input must not grow the
-append-only log); every later transition is. Lock order: makerspace -> organization ->
-organization membership -> hosting row.
-"""
+"""Hosting-request transitions. Lock order: space, organization, membership, request."""
 
 from django.utils.translation import gettext
 from datetime import timedelta
@@ -28,9 +15,10 @@ from apps.hosting_requests.applicant import (
 )
 from apps.hosting_requests.exceptions import HostingRequestConflict
 from apps.hosting_requests.models import HostingRequest
+from apps.hosting_requests.open_cap import find_open_invitation, lock_invitation_scope
+from apps.hosting_requests.verification import rotate_access_token
 
 S = HostingRequest.Status
-VERIFICATION_TTL = timedelta(hours=48)
 INVITE_TTL = timedelta(days=14)
 ALLOWED = frozenset({
     (S.INVITED, S.PENDING_VERIFICATION),
@@ -47,12 +35,8 @@ ALLOWED = frozenset({
 })
 RESUBMIT_FIELDS = ("space_name", "location", "space_website_url", "description", "proposed_slug",
                    "new_organization_name")
-
-
 from apps.hosting_requests.open_cap import (  # noqa: E402,F401 -- re-exported: the cap lives in open_cap.py
     MAX_OPEN_PER_PERSON, OPEN_STATUSES, cap_key, create_public_capped, under_open_cap)
-
-
 def _transition(row, to):
     if (row.status, to) not in ALLOWED:
         raise HostingRequestConflict()
@@ -66,18 +50,12 @@ def _locked(**lookup):
     return row
 
 
-def _rotate_access_token(row, now):
-    raw, row.access_token_digest = tokens.mint()
-    row.verification_expires_at = now + VERIFICATION_TTL
-    return raw
-
-
 @transaction.atomic
 def create_public(data):
     now = timezone.now()
     row = HostingRequest(status=S.PENDING_VERIFICATION, source=HostingRequest.Source.PUBLIC)
     apply_applicant_fields(row, data)
-    raw = _rotate_access_token(row, now)
+    raw = rotate_access_token(row, now)
     row.save()
     notifications.schedule_verify(row, raw)
     return row, raw
@@ -88,6 +66,7 @@ def create_invitation(actor, *, makerspace_id=None, organization_id=None, invite
     if (makerspace_id is None) == (organization_id is None):
         raise ValidationError({"detail": gettext("Name exactly one inviting makerspace or organization.")})
     with transaction.atomic():
+        lock_invitation_scope(actor, makerspace_id, organization_id)
         if makerspace_id is not None:
             makerspace = authority.resolve_makerspace_inviter(actor, makerspace_id)
             organization = authority.offerable_owner_organization(actor, makerspace)
@@ -96,6 +75,9 @@ def create_invitation(actor, *, makerspace_id=None, organization_id=None, invite
             makerspace = None
             organization = authority.resolve_organization_inviter(actor, organization_id)
             kind, inviter_name = HostingRequest.InviterKind.ORGANIZATION, organization.name
+        previous = find_open_invitation(actor, kind, makerspace_id, organization_id, invitee_email)
+        if previous is not None:
+            return previous, "", "already_created"
         raw, digest = tokens.mint()
         row = invitation_row(
             kind=kind, makerspace=makerspace, organization=organization, actor=actor,
@@ -157,7 +139,6 @@ def _live_invitation(raw_invite_token, *, lock):
 def resolve_invitation(raw_invite_token):
     return _live_invitation(raw_invite_token, lock=False)
 
-
 def join_available(row):
     organization = row.inviter_organization
     return bool(organization is not None and organization.is_active)
@@ -174,7 +155,7 @@ def submit_invited(raw_invite_token, data):
     if choice == HostingRequest.OrganizationChoice.JOIN:
         row.new_organization_name = ""
     _transition(row, S.PENDING_VERIFICATION)
-    raw = _rotate_access_token(row, timezone.now())
+    raw = rotate_access_token(row, timezone.now())
     row.save()
     audit.record(
         None, "hosting_request.invitation_answered",
@@ -248,7 +229,6 @@ def link_created_makerspace(actor, request_id, makerspace):
         actor, "hosting_request.makerspace_linked", target=row,
         meta={"makerspace_id": makerspace.pk},
     )
-    # Decision 236: a space made from a host-your-makerspace request is a HOSTED space.
     from apps.managed_hosting.hosting_type import HOSTED, set_type
     set_type(actor, makerspace, HOSTED, reason="hosting_request")
     return row
@@ -264,12 +244,26 @@ def request_changes(actor, row_id, note):
     _transition(row, S.CHANGES_REQUESTED)
     now = timezone.now()
     row.changes_note, row.changes_requested_at = note, now
-    raw = _rotate_access_token(row, now)
+    raw = rotate_access_token(row, now)
     row.save(update_fields=["status", "changes_note", "changes_requested_at", "access_token_digest",
                             "verification_expires_at", "updated_at"])
     HostingRequestRevision.objects.create(request=row, kind="changes_requested", note=note, actor=actor)
     audit.record(actor, "hosting_request.changes_requested", target=row, meta={})
     notifications.schedule_changes_requested(row, raw)
+    return row
+
+
+@transaction.atomic
+def resend_link(actor, row_id):
+    require_superadmin(actor)
+    row = _locked(pk=row_id)
+    if row.redacted_at or row.status not in (S.PENDING_VERIFICATION, S.CHANGES_REQUESTED):
+        raise HostingRequestConflict(gettext("This request has no applicant link to resend."))
+    raw = rotate_access_token(row, timezone.now())
+    row.save(update_fields=["access_token_digest", "verification_expires_at", "updated_at"])
+    audit.record(actor, "hosting_request.link_resent", target=row, meta={"status": row.status})
+    schedule = notifications.schedule_verify if row.status == S.PENDING_VERIFICATION else notifications.schedule_changes_requested
+    schedule(row, raw)
     return row
 
 

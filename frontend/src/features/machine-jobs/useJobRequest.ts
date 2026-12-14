@@ -9,6 +9,7 @@ import { fetchJobTypes, jobKeys, submitJob } from "./api";
 import { emptyDraft, submitBody, type JobDraft } from "./jobDraft";
 import { fileKey, JobUploadError, uploadJobFiles, type FileErrors, type JobFile } from "./jobUploads";
 import { preselectType } from "./JobTypeStep";
+import { useJobSubmissionKey } from "./useJobSubmissionKey";
 
 export const JOB_STEPS = ["type", "files", "details", "confirm"] as const;
 export type JobStep = typeof JOB_STEPS[number];
@@ -27,6 +28,7 @@ export function useJobRequest(slug: string, features: string[], search: URLSearc
   const [progress, setProgress] = useState("");
   // Files already staged for this type: a retry after a refusal (say, "check in first") re-uses them.
   const staged = useRef(new Map<string, number>());
+  const submission = useJobSubmissionKey();
 
   useEffect(() => {
     if (!types.data || queueId !== null) return;
@@ -56,9 +58,11 @@ export function useJobRequest(slug: string, features: string[], search: URLSearc
       pending.forEach((item, index) => staged.current.set(fileKey(item.file), ids[index]));
       const fileIds = all.map(item => staged.current.get(fileKey(item.file))!);
       if (!allowed()) throw new Error(t`Online machine requests aren't available here. Ask space staff for help.`);
-      return submitJob(slug, submitBody(type, draft, fileIds, intake.data, active.current.printingAvailable ? pools.data : undefined));
+      const body = submitBody(type, draft, fileIds, intake.data, active.current.printingAvailable ? pools.data : undefined);
+      return submitJob(slug, body, submission.keyFor(slug, body));
     },
     onSuccess: job => {
+      submission.reset();
       void queryClient.invalidateQueries({ queryKey: jobKeys.all });
       void queryClient.invalidateQueries({ queryKey: ["public-printer-consumable-pools", slug] });
       onSubmitted(job.id);

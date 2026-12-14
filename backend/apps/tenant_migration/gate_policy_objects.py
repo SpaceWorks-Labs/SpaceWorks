@@ -19,8 +19,10 @@ OBJECT_MUTATION_PARTICIPANTS = {
     "apps.data_export.subject_services.run_subject_export": (
         "The subject task or recovery sweep holds subject_boundary through archive upload and finalization."
     ),
-    "apps.data_export.services._fail_job": "Called within the tenant export or scoped personal-export lifecycle boundary.",
-    "apps.data_export.services._finalize_job": "Called within the tenant export or scoped personal-export lifecycle boundary.",
+    "apps.data_export.services._fail_job": (
+        "Tenant and personal export workers and recovery sweeps hold the source boundary. "
+        "Failed-upload cleanup also takes the per-object lock."
+    ),
     "apps.data_export.services.run_export_job": (
         "The export task resolves and holds the tenant gate for this lifecycle."
     ),

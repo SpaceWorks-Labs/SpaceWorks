@@ -79,6 +79,18 @@ describe("HealthSection", () => {
     expect(lastCall().context).toBe("platform");
   });
 
+  it("shows a failed archive attempt and explains how archiving now affects the schedule", async () => {
+    setup(healthCard({ state: "scheduled", schedule: {
+      archive_on: "2027-01-01T00:00:00Z", purge_due_at: null, purge_grace_days: 90, note: "",
+      scheduled_by: "root", scheduled_at: null, reminders_sent: [], last_schedule_error_at: "2026-12-01T00:00:00Z",
+    } }));
+    expect(await screen.findByText(/The last scheduled archive or purge attempt failed/)).toBeVisible();
+    const dialog = await openAction(/^Archive now/);
+    expect(within(dialog).getByText("North Lab goes offline now and the scheduled archive date is cleared. The purge waiting period starts today.")).toBeVisible();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Archive now" }));
+    await waitFor(() => expect(lastCall().path).toBe("/admin/platform/spaces/7/archive"));
+  });
+
   it.each([
     [{ suspended: { at: "2026-11-01T00:00:00Z", reason: "x", by: "root" }, lifecycle_state: "suspended" as const, state: "suspended" as const }, /^Unblock/, "unsuspend"],
     [{ read_only: { at: "2026-11-01T00:00:00Z", reason: "x", source: "manual" as const, by: null }, state: "read_only" as const }, /^Lift read-only/, "read-only/lift"],

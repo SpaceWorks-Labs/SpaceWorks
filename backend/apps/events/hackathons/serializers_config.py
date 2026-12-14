@@ -22,7 +22,7 @@ class ConfigInput(CommandInput):
     review_rubric = serializers.DictField(required=False, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)])
     review_round_closed = LiteralBoolean(required=False)
     rsvp_days = serializers.IntegerField(min_value=1, max_value=30, required=False)
-    offer_capacity = serializers.IntegerField(min_value=0, allow_null=True, required=False)
+    offer_capacity = serializers.IntegerField(min_value=0, max_value=2**31 - 1, allow_null=True, required=False)
     submission_opens_at = serializers.DateTimeField(allow_null=True, required=False)
     submission_deadline = serializers.DateTimeField(allow_null=True, required=False)
     submission_grace_minutes = serializers.IntegerField(min_value=0, max_value=1440, required=False)
@@ -30,7 +30,7 @@ class ConfigInput(CommandInput):
     attendance_required = LiteralBoolean(required=False)
     upload_policy = serializers.CharField(max_length=64, required=False)
     upload_policy_version = serializers.IntegerField(min_value=1, required=False)
-    storage_budget_bytes = serializers.IntegerField(min_value=1, allow_null=True, required=False)
+    storage_budget_bytes = serializers.IntegerField(min_value=1, max_value=2**63 - 1, allow_null=True, required=False)
     coc_body = serializers.CharField(max_length=50000, required=False)
     optional_mlh_schema = serializers.DictField(required=False, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)])
 

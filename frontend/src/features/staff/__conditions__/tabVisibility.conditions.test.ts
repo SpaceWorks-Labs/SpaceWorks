@@ -127,9 +127,10 @@ describe("module off, per role: the tab, its sidebar entry and the landing page 
     expect(off).not.toContain(tab);
   });
 
-  it.each(roles.filter(role => access(role).allowedTabs.includes("requests")))("%s: lending off (loans.enabled) removes every loan tab", role => {
+  it.each(roles.filter(role => access(role).allowedTabs.includes("requests")))("%s: lending off (loans.enabled) keeps only the direct return destination among loan tabs", role => {
     const off = tabsFor(role, space(ALL_MODULES, ALL_FEATURES.filter(key => key !== "loans.enabled")));
-    for (const tab of ["requests", "inventory", "ledger", "direct", "needsfix", "qr", "scanner", "stocktake"]) expect(off).not.toContain(tab);
+    for (const tab of ["requests", "inventory", "ledger", "needsfix", "qr", "scanner", "stocktake"]) expect(off).not.toContain(tab);
+    expect(off).toContain("direct");
   });
 
   it.each(roles)("%s: every module-filtered tab has a sidebar entry (nothing reachable only by URL)", role => {

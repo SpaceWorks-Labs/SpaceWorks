@@ -284,8 +284,8 @@ eager, broker-less local flow) makes the endpoint answer 503 and the console kee
 presigned upload to object storage. `./scripts/dev.sh up --build`, then `./scripts/dev.sh e2e`
 is the local recipe before pushing. Install host frontend dependencies with `cd frontend && npm ci`
 and Chromium with `npx playwright install --with-deps chromium` first. The script polls the running
-Django :8000 health endpoint and Vite :5000 for up to 60 seconds, runs `seed_e2e --write-json` in
-backend, copies the seed JSON to `frontend/e2e/.seed.json`, and passes its native host path to
+Django :8000 health endpoint and Vite :5000 for up to 60 seconds, runs `seed_e2e --overlap --write-json`
+in backend, copies the seed JSON to `frontend/e2e/.seed.json`, and passes its native host path to
 Playwright. The dev-only login throttle defaults to 200/min because the suite signs in repeatedly
 from one IP. Seeding refuses unless `DEBUG` or `E2E_SEED_ALLOWED=1`.
 
@@ -294,6 +294,15 @@ those tenants accumulate in the persistent dev database, isolated from other dat
 wipes that database when wanted. Seed identifiers are loaded by
 `frontend/e2e/helpers.ts` from the output of
 `backend/apps/operations/management/commands/seed_e2e.py`.
+
+Run the overlap sweep with `./scripts/dev.sh e2e ui-overlap`. The mail flows use Django's console email
+backend. `frontend/e2e/consoleMail.ts` reads backend and worker logs, matches newly emitted messages by
+recipient and subject, and extracts the codes and links used by the browser. Keep the console backend
+active for that dev run. The seed captures a signed unsubscribe message for the HTTP-only dev setup.
+
+Start the dev stack with `MANAGED_PLANS_ENABLED=True` and `PUBLIC_SPACE_REQUESTS_ENABLED=True` for the
+managed hosting cases. Run `E2E_OVERLAP_MANAGED=1 ./scripts/dev.sh e2e ui-overlap` to enable Playwright's
+`managed-overlap` project and include those cases.
 
 Unit-level accessibility checks use `frontend/src/test/axe.ts` (jsdom cannot compute
 colour contrast; `e2e/a11y.spec.ts` covers that in Chromium).

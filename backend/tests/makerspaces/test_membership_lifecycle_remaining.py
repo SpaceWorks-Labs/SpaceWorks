@@ -95,8 +95,11 @@ def test_reactivation_keeps_historical_verification_but_resets_delegations():
     membership_services.verify_member(boss, row)
     row.refresh_from_db(); verified_at = row.verified_at
     membership_services.revoke_membership(boss, row, "Away")
-    membership_services.request_membership(person, makerspace)
+    rejoin = membership_services.request_membership(person, makerspace)
+    request = MembershipRequest.objects.get(pk=rejoin["request_id"], state="requested")
+    membership_services.approve_request(boss, request, member_role(makerspace))
     row.refresh_from_db()
+    assert row.status == "active"
     assert row.verified_at == verified_at and row.verified_by == boss
     assert not row.can_verify and not row.can_refer
 

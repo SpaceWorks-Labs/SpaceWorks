@@ -8,6 +8,7 @@ import type {
 import { judgingKey } from './api';
 import { postCommand } from './l21bApi';
 import type { Scope } from './types';
+import { localDateIn } from "../../../lib/format";
 import { moneyToMilli, percentOfMoney } from '../../../lib/money';
 
 /** Hack-money (#180, #181) staff hooks. Nothing here moves money: every write records what staff did. */
@@ -71,20 +72,28 @@ export function usePrizePool(scope: Scope, enabled: boolean) {
 /** G10: preview and approve the one deposit settlement batch (expected_version = programme options version). */
 export function useDeposits(scope: Scope, enabled: boolean) {
   const client = useQueryClient(); const key = [...judgingKey(scope), 'deposits'];
-  const summary = useQuery({ queryKey: key, enabled, retry: false, queryFn: () => staffRequest<DepositSettlementRead>(path(scope, 'deposits/')) });
+  type Settlement = DepositSettlementRead & { retry_count?: number };
+  const summary = useQuery({ queryKey: key, enabled, retry: false, queryFn: () => staffRequest<Settlement>(path(scope, 'deposits/')) });
   const settle = useMutation({ retry: false,
-    onSuccess: data => { client.setQueryData(key, data); void client.invalidateQueries({ queryKey: [...judgingKey(scope), 'programme-options'] }); },
-    mutationFn: (optionsVersion: number) => postCommand<DepositSettlementRead>(scope, 'deposits/settle/', optionsVersion) });
+    onSuccess: data => {
+      client.setQueryData(key, data);
+      void client.invalidateQueries({ queryKey: key });
+      void client.invalidateQueries({ queryKey: [...judgingKey(scope), 'programme-options'] });
+    },
+    mutationFn: (optionsVersion: number) => postCommand<Settlement>(scope, 'deposits/settle/', optionsVersion) });
   return { summary, settle };
 }
 
 /** G15: confirmed teams whose team charge was never raised, and an idempotent retry. */
 export function useMissingTeamCharges(scope: Scope, enabled: boolean) {
   const client = useQueryClient(); const key = [...judgingKey(scope), 'team-charges-missing'];
-  const list = useQuery({ queryKey: key, enabled, retry: false, queryFn: () => staffRequest<Page<MissingTeamChargeRead>>(path(scope, 'team-charges/missing/')) });
+  type ChargeWork = MissingTeamChargeRead & { required_action?: "raise" | "close" };
+  const list = useQuery({ queryKey: key, enabled, retry: false, queryFn: () => staffRequest<Page<ChargeWork>>(path(scope, 'team-charges/missing/')) });
   const raise = useMutation({ retry: false, onSuccess: () => client.invalidateQueries({ queryKey: key }),
     mutationFn: (teamId: number) => postCommand<TeamChargeRead>(scope, `team-charges/${teamId}/raise/`, 0) });
-  return { list, raise };
+  const close = useMutation({ retry: false, onSuccess: () => client.invalidateQueries({ queryKey: key }),
+    mutationFn: (teamId: number) => postCommand<TeamChargeRead>(scope, `team-charges/${teamId}/raise/`, 0, { action: "close" }) });
+  return { list, raise, close };
 }
 
 /** The TDS the space's setting proposes for a gross amount (record only, #181); '' when none. */
@@ -97,4 +106,4 @@ export function proposedTds(amount: string, proposal: TaxProposal | undefined, c
   return percentOfMoney(amount, proposal.rate, currency) ?? '';
 }
 
-export const today = () => new Date().toISOString().slice(0, 10);
+export const today = () => localDateIn();

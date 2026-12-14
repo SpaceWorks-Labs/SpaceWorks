@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
-import { itemTotal, labelStatus, ProcurementRow, type ToBuyItem } from "./ProcurementPanelRows";
+import { costSummary, labelStatus, ProcurementRow, type ToBuyItem } from "./ProcurementPanelRows";
 
 vi.mock("./ProcurementReceipts", () => ({ ProcurementReceipts: ({ itemId, receipts, onChanged }: { itemId: number; receipts: unknown[]; onChanged: () => void }) =>
   <button type="button" onClick={onChanged}>receipts for {itemId}: {receipts.length}</button> }));
@@ -22,7 +22,7 @@ describe("row summary", () => {
     show(item());
     expect(screen.getByText("Soldering iron ×2")).toBeInTheDocument();
     expect(screen.getByText(/No vendor yet/)).toBeInTheDocument();
-    expect(screen.getByText(/Est\. 50 each/)).toBeInTheDocument();
+    expect(screen.getByText(/Est\. 50 \(currency unavailable\) each/)).toBeInTheDocument();
     expect(screen.getByText(/Unassigned purchaser/)).toBeInTheDocument();
     expect(screen.getByText(/0 receipts/)).toBeInTheDocument();
     expect(screen.getByText("Requested")).toBeInTheDocument();
@@ -41,10 +41,10 @@ describe("row summary", () => {
 });
 
 describe("the next-step button", () => {
-  it("requested approves and approved marks ordered, saving the full draft with the new status", () => {
+  it("approves by sending only the status change", () => {
     const first = show(item({ vendor_name: "V", actual_unit_cost: "9" }));
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
-    expect(first.onSave).toHaveBeenCalledWith({ status: "approved", vendor_name: "V", actual_unit_cost: "9" });
+    expect(first.onSave).toHaveBeenCalledWith({ status: "approved" });
   });
   it("approved marks ordered", () => {
     const handlers = show(item({ status: "approved" }));
@@ -72,6 +72,10 @@ describe("the next-step button", () => {
   it("a received row that came from a consumable says Refill consumable", () => {
     show(item({ status: "received", source_consumable: 7 }));
     expect(screen.getByRole("button", { name: "Refill consumable" })).toBeInTheDocument();
+  });
+  it("does not offer an inventory move for a shop restock request", () => {
+    show(item({ status: "received", source_shop_variant: 12 }));
+    expect(screen.queryByRole("button", { name: "Move to inventory" })).toBeNull();
   });
   it("a received row already moved offers neither", () => {
     show(item({ status: "received", moved_to_inventory_at: "2026-11-01T00:00:00Z", resulting_product: 5 }));
@@ -104,7 +108,7 @@ describe("row menu", () => {
     expect(within(dialog).getByText("Cancel Soldering iron?")).toBeInTheDocument();
     expect(handlers.onSave).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel request" }));
-    expect(handlers.onSave).toHaveBeenCalledWith({ status: "cancelled", vendor_name: "V", actual_unit_cost: "" });
+    expect(handlers.onSave).toHaveBeenCalledWith({ status: "cancelled" });
   });
   it("Delete confirms before calling onDelete", () => {
     const handlers = show(item());
@@ -138,6 +142,17 @@ describe("drawer", () => {
     fireEvent.click(screen.getByText(`${row.name} ×${row.quantity}`));
     return handlers;
   };
+  it("saves vendor edits without resubmitting the purchase status or recorded cost", () => {
+    const handlers = open(item({ status: "received", actual_unit_cost: "9.00" }));
+    fireEvent.change(screen.getByLabelText("Vendor for Soldering iron"), { target: { value: "New supplier" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(handlers.onSave).toHaveBeenCalledWith({ vendor_name: "New supplier" });
+  });
+  it("does not label an unknown actual cost with the estimate's currency", () => {
+    open(item({ estimated_currency: "usd", actual_unit_cost: "400" }));
+    expect(screen.getByLabelText("Actual unit cost for Soldering iron")).not.toHaveAccessibleDescription("USD");
+    expect(screen.getByText(/400 \(currency unavailable\)/)).toBeInTheDocument();
+  });
   it("shows a safe supplier link, and edits vendor, cost and status; save is only offered once changed", () => {
     const handlers = open(item());
     expect(screen.getByRole("link", { name: "Open supplier link ↗" })).toHaveAttribute("href", "https://shop.test/iron");
@@ -199,18 +214,28 @@ describe("helpers", () => {
     expect(labelStatus("requested")).toBe("Requested");
     expect(labelStatus("cancelled")).toBe("Cancelled");
   });
-  it("itemTotal multiplies the estimate by quantity, preferring the actual cost in actual mode", () => {
-    expect(itemTotal(item({ quantity: 3, estimated_unit_cost: "10" }), "estimated")).toBe(30);
-    expect(itemTotal(item({ quantity: 3, estimated_unit_cost: "10", actual_unit_cost: "12" }), "actual")).toBe(36);
-    expect(itemTotal(item({ quantity: 3, estimated_unit_cost: "10", actual_unit_cost: null }), "actual")).toBe(30);
-    expect(itemTotal(item({ estimated_unit_cost: null }), "estimated")).toBe(0);
-    expect(itemTotal(item({ estimated_unit_cost: "abc" }), "estimated")).toBe(0);
+  it("keeps unlabelled actual costs and estimates out of actual spending totals", () => {
+    const estimate = item({ quantity: 3, estimated_currency: "usd", estimated_unit_cost: "10" });
+    const unknown = item({ actual_unit_cost: "900" });
+    expect(costSummary([estimate], "actual")).toBe("—");
+    expect(costSummary([estimate], "estimated")).toContain("30.00 USD");
+    expect(costSummary([unknown], "actual")).toBe("Some costs have no currency");
   });
 });
 
 // UI-EDIT-A (decision 1121): a purchase moved to inventory is settled history. The server still accepts a status edit
 // or a delete there (reported as a backend gap); the UI never offers either.
 describe("edit by purchase state", () => {
+  it("protects a recorded purchase even if its stock has not been moved", () => {
+    show(item({ status: "ordered", purchase_recorded: true, actual_unit_cost: "9.00" }));
+    expect(screen.queryByRole("button", { name: "Mark received" })).toBeNull();
+    menu();
+    expect(screen.getByRole("menuitem", { name: /^Delete/ })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("menuitem", { name: "Cancel request" })).toBeNull();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+    expect(screen.getByLabelText("Status for Soldering iron")).toBeDisabled();
+    expect(screen.getByLabelText("Actual unit cost for Soldering iron")).toBeDisabled();
+  });
   it("keeps the status editable before the stock is moved to inventory", () => {
     show(item({ status: "received", received_at: "2026-11-01T10:00:00Z" }));
     fireEvent.click(screen.getByText("Soldering iron ×2"));

@@ -4,7 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { memberRequest } from "../../../lib/api";
 import { isRetryable } from "../../../lib/api/errors";
 import { useParams } from "react-router-dom";
-import { Card, ErrorText, StatusBadge } from "../../../components/ui";
+import { ActionControl, Card, ErrorText, StatusBadge } from "../../../components/ui";
+import { CustomAnswersView } from "../../forms/CustomAnswersView";
+import type { CustomAnswerSnapshotV2 } from "../../forms/customFormTypes";
 import { PageHelp } from "../../help/PageHelp";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { commandErrorText } from "../programmeCommandErrors";
@@ -12,7 +14,7 @@ import { commandErrorText } from "../programmeCommandErrors";
 type Criterion = { key: string; label: string; guidance?: string };
 type ReviewStage = { id: number; event_id: number; event_title?: string; name: string; position: number; blind: boolean;
   criteria: Criterion[]; guidance: string; assigned?: number; submitted?: number };
-type Answer = { id: string; label: string; value: unknown };
+type Answer = CustomAnswerSnapshotV2["answers"][number];
 type Assignment = { id: number; state: string; application: { id: number; alias: string; answers: Answer[] };
   scores: Record<string, number> | null; allowed_actions: string[] };
 
@@ -56,7 +58,8 @@ function StageWorkspace({ stage, onBack }: { stage: ReviewStage; onBack: () => v
   const [scores, setScores] = useState<Record<number, Record<string, number>>>({}), [notes, setNotes] = useState<Record<number, string>>({});
   const submit = useMutation({ mutationFn: ({ id, body }: { id: number; body: Record<string, unknown> }) =>
     memberRequest<Assignment>(`${base}${id}/`, { method: "POST", body: JSON.stringify(body) }),
-  onSuccess: () => client.invalidateQueries({ queryKey: key }) });
+  onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: key }),
+    client.invalidateQueries({ queryKey: ["my-review-stages"] })]) });
   const set = (id: number, criterion: string, value: number) => setScores({ ...scores, [id]: { ...scores[id], [criterion]: value } });
   return <div className="grid gap-3">
     <button type="button" className="desk-button justify-self-start" onClick={onBack}>{t`All my stages`}</button>
@@ -67,9 +70,7 @@ function StageWorkspace({ stage, onBack }: { stage: ReviewStage; onBack: () => v
     {work.data?.assignments.map(row => <Card key={row.id}><div className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold text-ink">{row.application.alias}</p>
         <StatusBadge status={row.state} label={stateLabel(row.state)} /></div>
-      <dl className="grid gap-2">{row.application.answers.map(answer => <div key={answer.id}>
-        <dt className="text-sm font-semibold text-ink">{answer.label}</dt>
-        <dd className="text-sm text-ink">{typeof answer.value === "string" ? answer.value : JSON.stringify(answer.value)}</dd></div>)}</dl>
+      <CustomAnswersView snapshot={{ version: 2, form_id: "", form_revision: 0, answers: row.application.answers }} viewer="reviewer" />
       {row.allowed_actions.includes("submit") ? <form className="grid gap-2" onSubmit={event => { event.preventDefault();
         submit.mutate({ id: row.id, body: { scores: scores[row.id] ?? {}, notes: notes[row.id] ?? "" } }); }}>
         {stage.criteria.map(criterion => <fieldset key={criterion.key} className="flex flex-wrap items-center gap-2">
@@ -83,8 +84,10 @@ function StageWorkspace({ stage, onBack }: { stage: ReviewStage; onBack: () => v
         <div className="flex flex-wrap gap-2">
           <button type="submit" className="desk-button" disabled={submit.isPending
             || Object.keys(scores[row.id] ?? {}).length !== stage.criteria.length}>{t`Submit review`}</button>
-          <button type="button" className="desk-button" disabled={submit.isPending}
-            onClick={() => submit.mutate({ id: row.id, body: { recusal_code: "declared" } })}>{t`I have a conflict`}</button>
+          <ActionControl action={{ label: t`I have a conflict`, disabled: submit.isPending,
+            confirm: { title: t`Recuse yourself from this review?`, message: t`You will give up this assignment. This action cannot be undone.`,
+              confirmLabel: t`Recuse myself` },
+            onClick: () => submit.mutate({ id: row.id, body: { recusal_code: "declared" } }) }} />
         </div>
       </form> : null}
     </div></Card>)}

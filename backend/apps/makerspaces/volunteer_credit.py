@@ -113,7 +113,7 @@ def _split(credit, left_value, daily):
         split_from=credit, created_by=credit.created_by)
 
 
-def stamp_applied(actor, makerspace, used, payment):
+def stamp_applied(actor, makerspace, used, payment, *, renewal=None, currency=""):
     """Record on each used credit the charge it reduced, and audit it. `used` comes from `reduce_charge`.
 
     Only an ``available`` credit can be applied: a used or void one is history, so stamping it again would
@@ -121,7 +121,7 @@ def stamp_applied(actor, makerspace, used, payment):
     refusal (typed 409 ``invalid_transition``) leaves the whole batch untouched.
     """
     ids = [credit_id for credit_id, _amount in used]
-    locked = {row.pk: row for row in VolunteerCredit.objects.select_for_update().filter(pk__in=ids)}
+    locked = {row.pk: row for row in VolunteerCredit.objects.select_for_update().filter(makerspace=makerspace, pk__in=ids)}
     if any(credit_id not in locked or locked[credit_id].status != VolunteerCredit.Status.AVAILABLE
            for credit_id in ids):
         raise InvalidTransition(gettext("Only an available volunteer credit can be applied to a charge."))
@@ -130,9 +130,46 @@ def stamp_applied(actor, makerspace, used, payment):
         credit = locked[credit_id]
         credit.status, credit.applied_payment, credit.applied_amount, credit.applied_at = (
             VolunteerCredit.Status.USED, payment, amount, now)
-        credit.save(update_fields=["status", "applied_payment", "applied_amount", "applied_at"])
+        credit.applied_renewal_term = renewal
+        credit.applied_renewal_currency = currency if renewal is not None else ""
+        credit.save(update_fields=["status", "applied_payment", "applied_amount", "applied_at",
+                                   "applied_renewal_term", "applied_renewal_currency"])
         audit.record(actor, "membership.volunteer_credit_applied", makerspace=makerspace, target=credit,
-                     meta={"payment_id": getattr(payment, "pk", None), "applied_amount": str(amount)})
+                     meta={"payment_id": getattr(payment, "pk", None), "applied_amount": str(amount),
+                           "renewal_term_id": getattr(renewal, "pk", None), "currency": currency or getattr(payment, "currency", "")})
+
+
+def restore_applied(makerspace, *, actor, payment):
+    """Restore the credits attached to a cancelled payment while their rows are locked."""
+    credits = list(VolunteerCredit.objects.select_for_update().filter(
+        makerspace=makerspace, status=VolunteerCredit.Status.USED, applied_payment=payment,
+    ).order_by("pk"))
+    restore_credit_rows(makerspace, ((credit, payment.currency) for credit in credits), actor=actor, payment=payment)
+    return bool(credits)
+
+
+def restore_credit_rows(makerspace, credits, *, actor, payment=None, renewal=None):
+    """Append replacements for locked credit rows using the currency of their application."""
+    restored = 0
+    for credit, currency in credits:
+        using = credit._state.db
+        History = credit._meta.apps.get_model("audit", "AuditLog")
+        if History.objects.using(using).filter(
+            makerspace=makerspace, target_type="makerspaces.volunteercredit", target_id=str(credit.pk),
+            action="membership.volunteer_credit_restored",
+        ).exists():
+            continue
+        replacement = type(credit).objects.using(using).create(
+            makerspace=makerspace, member_id=credit.member_id, minutes_converted=0, kind="discount",
+            amount=credit.applied_amount, days=0, currency=currency,
+            split_from=credit, created_by_id=getattr(actor, "pk", None),
+        )
+        audit.record(actor, "membership.volunteer_credit_restored", makerspace=makerspace, target=credit,
+                     meta={"replacement_id": replacement.pk, "amount": str(replacement.amount),
+                           "currency": replacement.currency, "payment_id": getattr(payment, "pk", None),
+                           "renewal_term_id": getattr(renewal, "pk", None)}, using=using)
+        restored += 1
+    return restored
 
 
 def void_credit(actor, credit, reason):

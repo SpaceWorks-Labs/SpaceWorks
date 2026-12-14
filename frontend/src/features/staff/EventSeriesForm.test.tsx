@@ -56,4 +56,14 @@ describe("EventSeriesFields", () => {
     expect(payload.title).toBe("Weekly class");
     expect(payload.location).toBe("Studio");
   });
+
+  it.each([
+    "COUNT=6",
+    "UNTIL=20271231T235959Z",
+  ])("keeps the existing %s and other recurrence parts after an interval edit", (limit) => {
+    const payload = seriesPayload({
+      ...emptySeriesForm, interval: 2, recurrence_rule: `FREQ=WEEKLY;WKST=SU;${limit}`,
+    });
+    expect(payload.recurrence_rule).toBe(`FREQ=WEEKLY;WKST=SU;${limit};INTERVAL=2`);
+  });
 });

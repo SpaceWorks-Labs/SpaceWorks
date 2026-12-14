@@ -58,7 +58,7 @@ def test_parser_mode_status_and_stock_bucket_cases_cannot_drift():
     assert set(BulkImportJob.Mode.values) == {"apply", "preview"}
     assert set(BulkImportJob.Status.values) == {"pending", "running", "completed", "failed"}
     assert QUANTITY_BUCKET_FIELDS == {"total_quantity", "available_quantity", "reserved_quantity",
-                                     "issued_quantity", "damaged_quantity", "lost_quantity"}
+                                     "issued_quantity", "damaged_quantity", "lost_quantity", "needs_fix_quantity"}
 
 
 @pytest.mark.parametrize("native", [False, True])

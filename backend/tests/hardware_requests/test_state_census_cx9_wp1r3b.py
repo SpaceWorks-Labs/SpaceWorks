@@ -7,13 +7,15 @@ import inspect
 from datetime import timedelta
 
 import pytest
+from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.audit.models import AuditLog
 from apps.hardware_requests import workflow
 from apps.hardware_requests.exceptions import workflow_exception_handler
-from apps.hardware_requests.models import HardwareRequest
+from apps.hardware_requests.models import HardwareRequest, PublicProblemReport, PublicToolLoan
+from apps.hardware_requests.workflow_utils import locked_request
 from apps.makerspaces.models_loan_policy import MakerspaceLoanPolicy
 from tests.hardware_requests.handout_support_cx11b_g4 import handout_world
 from tests.modules.switch_matrix_object_helpers import response_pair
@@ -31,6 +33,7 @@ RULES = {
                      ["request.returned", "evidence.attached", "box.scanned"]),
     "set_return_due": ({"accepted", "issued", "partially_returned"}, None, ["request.return_due_updated"]),
     "cancel_request": ({"pending_approval", "accepted"}, "cancelled", ["request.cancelled"]),
+    "close_returned_with_issue": ({"returned"}, "closed_with_issue", ["request.closed_with_issue"]),
     "expire_request": ({"accepted"}, "expired", ["request.expired"]),
     "renew_loan": ({"issued", "partially_returned"}, None, ["request.renewed"]),
 }
@@ -85,6 +88,12 @@ def invoke(name, actor, row, issue, returned, now):
         return function(actor, row, by_owner=False, reason="Cancelled — أدوات 🔧")
     if name == "expire_request":
         return function(row, now=now)
+    if name == "close_returned_with_issue":
+        report = PublicProblemReport.objects.get(request=row)
+        with transaction.atomic():
+            locked = locked_request(row)
+            function(locked, actor, problem_report_id=report.pk)
+            return locked
     assert name == "renew_loan"
     return function(actor, row, staff=True)
 
@@ -94,6 +103,14 @@ def invoke(name, actor, row, issue, returned, now):
 def test_every_row_command_enforces_state_and_exact_stock_evidence_audit(name, state, monkeypatch):
     _, actor, product, row, issue, returned, now = prepare(False, state, monkeypatch)
     allowed, destination, actions = RULES[name]
+    if name == "close_returned_with_issue":
+        loan = PublicToolLoan.objects.create(
+            makerspace=row.makerspace, requester=row.requester, request=row,
+            target_type="direct", target_id=row.pk, status="returned",
+        )
+        report = PublicProblemReport.objects.create(
+            makerspace=row.makerspace, requester=row.requester, request=row, loan=loan,
+        )
     before, audits = snapshot(), AuditLog.objects.count()
     if state not in allowed:
         if name == "expire_request":
@@ -114,7 +131,7 @@ def test_every_row_command_enforces_state_and_exact_stock_evidence_audit(name, s
     assert row.status == (destination or state)
     assert [a for a in list(AuditLog.objects.order_by("pk").values_list("action", flat=True)[audits:]) if a != "notification.intent_created"] == actions
     expected = ((8, 2, 0) if name == "accept_request" else (8, 0, 2) if name == "issue_request"
-                else (10, 0, 0) if name in {"return_items", "cancel_request", "expire_request", "reject_request"}
+                else (10, 0, 0) if name in {"return_items", "cancel_request", "expire_request", "reject_request", "close_returned_with_issue"}
                 else (8, 2, 0) if state == "accepted"
                 else (9, 0, 1) if state == "partially_returned" else (8, 0, 2))
     assert (product.available_quantity, product.reserved_quantity, product.issued_quantity) == expected
@@ -122,6 +139,14 @@ def test_every_row_command_enforces_state_and_exact_stock_evidence_audit(name, s
         photo = issue if name == "issue_request" else returned
         photo.refresh_from_db()
         assert photo.consumption_state == "consumed"
+    if name == "close_returned_with_issue":
+        assert (row.closed_by_id, row.closed_at is not None) == (actor.pk, True)
+        assert AuditLog.objects.get(action="request.closed_with_issue", target_id=str(row.pk)).meta == {
+            "problem_report_id": report.pk,
+        }
+        issue.refresh_from_db()
+        returned.refresh_from_db()
+        assert (issue.consumption_state, returned.consumption_state) == ("legacy_unknown", "legacy_unknown")
     if name == "renew_loan":
         assert (row.renewal_count, row.return_due_at) == (1, now + timedelta(days=4))
     elif name == "set_return_due":

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StructuredApiError } from "../../../../lib/api/errors";
@@ -41,7 +41,31 @@ describe("DeviceIdentitySection states", () => {
     expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
     fireEvent.change(screen.getByDisplayValue("Bench printer"), { target: { value: "Bench printer 2" } });
     fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
-    expect(await screen.findByText("Device change failed. Please retry.")).toBeVisible();
+    expect(await screen.findByRole("alert")).toHaveTextContent("boom");
+    expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
+  });
+
+  it("shows the permission reason without retrying a 403 refusal", async () => {
+    const refusal = new StructuredApiError(403, { code: "permission_denied", detail: "This account cannot manage the device." });
+    expect(refusal).toMatchObject({ status: 403, code: "permission_denied" });
+    serve({ "PATCH /admin/devices/d1": refusal });
+    wrap(<DeviceIdentitySection device={device("active")} onGrant={vi.fn()} />);
+    fireEvent.change(screen.getByDisplayValue("Bench printer"), { target: { value: "Bench printer 2" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This account cannot manage the device.");
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  });
+
+  it("explains the quota refusal without opening an enrollment dialog", async () => {
+    const failure = new StructuredApiError(409, { code: "devices_quota_reached", detail: "Limit reached." });
+    serve({ "POST /admin/devices/d1/enrollments": failure });
+    const onGrant = vi.fn();
+    wrap(<DeviceIdentitySection device={device("revoked")} onGrant={onGrant} />);
+    fireEvent.click(screen.getByRole("button", { name: "Reactivate device" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This space has reached its device limit.");
+    expect(failure).toMatchObject({ status: 409, code: "devices_quota_reached" });
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(onGrant).not.toHaveBeenCalled();
   });
 
   it("hands the one-time enrollment to the caller without keeping it in the form", async () => {
@@ -76,12 +100,20 @@ describe("MaintenanceFeedControl states", () => {
   beforeEach(() => { staffRequest.mockReset(); });
 
   it("shows the private URL after creating or rotating, and clears it when the link is revoked", async () => {
-    serve({ "POST /admin/makerspaces/1/maintenance/feed": { feed_url: "https://x.example/feed/abc" }, "DELETE /admin/makerspaces/1/maintenance/feed": undefined });
+    let enabled = false;
+    staffRequest.mockImplementation(async (_path, init) => {
+      if (init?.method === "POST") { enabled = true; return { feed_url: "https://x.example/feed/abc" }; }
+      if (init?.method === "DELETE") { enabled = false; return undefined; }
+      return { enabled };
+    });
     wrap(<MaintenanceFeedControl makerspaceId={1} />);
     expect(screen.queryByLabelText("Private maintenance calendar URL")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Create or rotate calendar link" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Create calendar link" }));
     expect(await screen.findByLabelText("Private maintenance calendar URL")).toHaveValue("https://x.example/feed/abc");
-    fireEvent.click(screen.getByRole("button", { name: "Revoke calendar link" }));
+    const revoke = await screen.findByRole("button", { name: "Revoke calendar link" });
+    await waitFor(() => expect(revoke).toBeEnabled());
+    fireEvent.click(revoke);
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Revoke calendar link?" })).getByRole("button", { name: "Revoke link" }));
     await waitFor(() => expect(screen.queryByLabelText("Private maintenance calendar URL")).toBeNull());
     expect(sent("DELETE", "/admin/makerspaces/1/maintenance/feed")).toHaveLength(1);
   });
@@ -89,7 +121,7 @@ describe("MaintenanceFeedControl states", () => {
   it("shows a refused request as a message and never reveals a URL", async () => {
     serve({ "POST /admin/makerspaces/1/maintenance/feed": new StructuredApiError(403, { detail: "Feeds are switched off." }) });
     wrap(<MaintenanceFeedControl makerspaceId={1} />);
-    fireEvent.click(screen.getByRole("button", { name: "Create or rotate calendar link" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Create calendar link" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Feeds are switched off.");
     expect(screen.queryByLabelText("Private maintenance calendar URL")).toBeNull();
   });

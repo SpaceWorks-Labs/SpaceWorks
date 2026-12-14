@@ -147,6 +147,7 @@ def card(space, *, detail=False, viewer=None):
                 "archive_on": control.archive_on, "purge_due_at": control.purge_due_at,
                 "purge_grace_days": control.purge_grace_days, "note": control.schedule_note,
                 "scheduled_by": _who(control.scheduled_by), "scheduled_at": control.scheduled_at,
+                "last_schedule_error_at": control.last_schedule_error_at,
                 "reminders_sent": [key for key in control.reminders_sent if key != "blocked"],
             }
     from .plan_hook import plan_summary

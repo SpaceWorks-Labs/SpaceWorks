@@ -160,6 +160,11 @@ BODYLESS_POSTS = {
     "apps.operations.views_problem_reports": ("ProblemReportResolveView",),
     "apps.operations.views_qr_batches": ("AssetQrView",),
     "apps.operations.views_report_schedules": ("ReportScheduleRunNowView",),
+    "apps.operations.views_report_export_jobs": (
+        "ReportExportJobCreateView", "AggregateReportExportJobCreateView",
+        "ReportExportJobTicketView", "AggregateReportExportJobTicketView",
+    ),
+    "apps.operations.views_platform_tenant_reports": ("PlatformTenantReportJobView", "PlatformTenantReportTicketView"),
     "apps.operations.views_stocktake": (
         "StocktakeApplyAdjustmentsView", "StocktakeApproveView", "StocktakeCompleteView",
     ),

@@ -1,9 +1,10 @@
 from django.db import IntegrityError, transaction
+from django.utils.translation import gettext
 from django.utils.text import slugify
 
 from apps.admin_api import bulk_import_qr
 from apps.admin_api.bulk_import_preview import preview_import
-from apps.admin_api.bulk_import_rows import QUANTITY_BUCKET_FIELDS
+from apps.admin_api.bulk_import_rows import QUANTITY_BUCKET_FIELDS, initial_stock_problem
 from apps.audit import services as audit
 from apps.boxes.external_qr import assign_external_qr
 from apps.boxes.models import Box, QrCode
@@ -14,10 +15,17 @@ from apps.makerspaces.models import Makerspace
 from apps.operations.cloud_jobs import bounded
 
 
-def apply_import(actor, makerspace, rows, mapping, progress_callback=None, allow_partial=False):
-    preview = preview_import(makerspace, rows, mapping, progress_callback, actor=actor)
+class ImportRowRefused(Exception):
+    def __init__(self, code, errors):
+        self.code = code
+        self.errors = errors
+
+
+def apply_import(actor, makerspace, rows, mapping, progress_callback=None, allow_partial=False, *, name_counts=None):
+    preview = preview_import(makerspace, rows, mapping, progress_callback, actor=actor, name_counts=name_counts)
     # QR conflicts are never skipped: a label must not be half-imported or guessed.
-    if (not preview["valid"] and not allow_partial) or bulk_import_qr.has_blocking_errors(preview):
+    blocking = any(entry.get("code") != "ambiguous_item_name" for entry in preview["errors"])
+    if (blocking and not allow_partial) or bulk_import_qr.has_blocking_errors(preview):
         return {**preview, "applied": False}
     created = 0
     updated = 0
@@ -27,7 +35,7 @@ def apply_import(actor, makerspace, rows, mapping, progress_callback=None, allow
     mode_mapped = "tracking_mode" in mapped
     with transaction.atomic():
         # Serialize imports even when the space has no product limit.
-        Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
+        makerspace = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
         import_names = {
             item["data"]["name"]
             for item in preview["rows"]
@@ -51,6 +59,11 @@ def apply_import(actor, makerspace, rows, mapping, progress_callback=None, allow
             try:
                 with transaction.atomic():
                     was_created = _apply_import_row(actor, makerspace, item, mode_mapped, mapped)
+            except ImportRowRefused as exc:
+                item["action"] = "error"
+                preview["errors"].append({"row": item["row"], "code": exc.code, "errors": exc.errors})
+                preview["valid"] = False
+                continue
             except IntegrityError as exc:
                 _record_row_integrity_error(preview, item, exc)
                 continue
@@ -102,17 +115,19 @@ def _apply_import_row(actor, makerspace, item, mode_mapped=False, mapped=None):
                 target=category,
                 meta={"source": "bulk_import"},
             )
-    create_defaults = {**data, "box": box}
-    product, was_created = InventoryProduct.objects.get_or_create(
-        makerspace=makerspace, name=name, defaults=create_defaults
-    )
-    if was_created:
+    products = InventoryProduct.objects.select_for_update().filter(makerspace=makerspace, name=name)
+    try:
+        product = products.get()
+    except InventoryProduct.MultipleObjectsReturned as exc:
+        raise ImportRowRefused("ambiguous_item_name", {
+            "name": gettext("Multiple items have this name. Rename one before importing this row."),
+        }) from exc
+    except InventoryProduct.DoesNotExist:
+        code, errors = initial_stock_problem(makerspace, data)
+        if errors:
+            raise ImportRowRefused(code, errors)
+        product = InventoryProduct.objects.create(makerspace=makerspace, name=name, box=box, **data)
         if product.tracking_mode == TrackingMode.INDIVIDUAL:
-            # Decision 1091: an individual item's stock is its units; never a bare bucket count.
-            if product.available_quantity != product.total_quantity or any(
-                    getattr(product, field) for field in QUANTITY_BUCKET_FIELDS
-                    if field not in {"total_quantity", "available_quantity"}):
-                raise IntegrityError("Individual-tracked items import with all stock available; other buckets must be 0.")
             add_units(product, product.total_quantity)
         _link_qr(actor, makerspace, product, qr_code)
         return True

@@ -65,8 +65,8 @@ export function PublicItemPage() {
           ...(product.borrowing_terms ? [{ id: "borrowing", label: t`Borrowing terms`, content: <Card>{product.borrowing_terms}</Card> }] : [])] : []}
         actionCard={{ title: t`Borrow this item`, state: "open", summary: product ? <><AvailabilityBadge availability={product.availability} eventsOn={eventsOn} /><ExpectedBack product={product} className="mt-2" /></> : null,
           form: product?.event_only ? <p className="text-sm text-muted">{eventsOn ? t`This item is lent only at events. Register for an event that offers it, and the organizers can request it for you.` : t`Not available to borrow right now`}</p>
-            : product ? <>{bootstrap?.features.includes("inventory.notify_when_back") ? <NotifyWhenBack slug={spaceSlug} productId={product.id} /> : null}
-            <WaitlistJoin makerspaceId={bootstrap?.makerspace.id} product={product} features={bootstrap?.features} />
+            : product ? <>{bootstrap?.features.includes("inventory.notify_when_back") ? <NotifyWhenBack slug={spaceSlug} productId={product.id} availability={product.availability} /> : null}
+            <WaitlistJoin makerspaceSlug={spaceSlug} makerspaceId={bootstrap?.makerspace.id} product={product} features={bootstrap?.features} />
             {requestEnabled && bootstrap ? <ItemRequestForm key={product.id} product={product} bootstrap={bootstrap} state={requestDraft} /> : null}</> : null,
           mobileBar: { initiallyOpen: requestEnabled && requestDraft.returning, summary: product?.name ?? t`Item details`, label: requestEnabled ? t`Request` : t`Item details` } }} />
     </PublicLayout>

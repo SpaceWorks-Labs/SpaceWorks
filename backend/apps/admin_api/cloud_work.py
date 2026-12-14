@@ -11,6 +11,8 @@ from apps.operations.cloud_jobs import bounded
 from apps.operations.cloud_jobs.contracts import ChunkResult, GuardLost
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
 from . import bulk_import
+from .bulk_import_preview import import_name_counts
+from .bulk_import_rows import _default_mapping
 from .models import BulkImportJob
 from .tasks import _job_rows
 
@@ -56,10 +58,12 @@ def chunk(context):
                         raise GuardLost("bulk_import_source_changed")
                     start = job.processed_rows
                     page = rows[start:start + min(context.limit, 25)]
+                    mapping = job.mapping or _default_mapping(rows)
+                    name_counts = import_name_counts(rows, mapping)
                     context.check()
-                    result = (bulk_import.apply_import(job.actor, maker, page, job.mapping,
-                                                      allow_partial=True)
-                              if job.mode == "apply" else bulk_import.preview_import(maker, page, job.mapping))
+                    result = (bulk_import.apply_import(job.actor, maker, page, mapping,
+                                                      allow_partial=True, name_counts=name_counts)
+                              if job.mode == "apply" else bulk_import.preview_import(maker, page, mapping, name_counts=name_counts))
                     context.check()
                     for key in ("rows", "errors", "warnings"):
                         for item in result.get(key, []):

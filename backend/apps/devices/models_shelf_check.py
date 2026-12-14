@@ -18,6 +18,7 @@ class ShelfCheck(models.Model):
                                    related_name="+")
     scope_label = models.CharField(max_length=80, blank=True)
     entries = models.JSONField(default=list)
+    submission_key = models.CharField(max_length=64, blank=True, default="", db_index=True)
     ok_count = models.PositiveIntegerField(default=0)
     attention_count = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(default=timezone.now)

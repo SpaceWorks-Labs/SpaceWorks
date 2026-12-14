@@ -21,7 +21,8 @@ export type DirectLoanMember = ClaimableMember;
 export type DirectLoanMemberResponse = DirectLoanMember[] | { count?: number; results: DirectLoanMember[] };
 export type LineDraft = { key: number; productId: string; quantity: string };
 export type ScannedPayload = { payload: string; label: string };
-export type ReturnLoanPayload = { loanId: number; evidenceId: number; notes: string; qrPayload: string; resolutions: DirectLoanResolution[]; kitChecklist?: KitCount[] };
+export type ReturnLoanPayload = { loanId: number; evidenceId: number; notes: string; qrPayload: string; captureSource: "manual" | "camera";
+  allowPartial: boolean; resolutions: DirectLoanResolution[]; kitChecklist?: KitCount[] };
 export type QrResolveResponse = {
   target:
     | { type: "product"; id: number; name: string }

@@ -96,6 +96,9 @@ def set_dimension_archived(actor, dimension, archived):
         if (dimension.archived_at is not None) == archived:
             return dimension
         if not archived:
+            if GroupingDimension.objects.filter(makerspace=space, archived_at__isnull=True).count() >= MAX_DIMENSIONS:
+                raise GroupingError("grouping_dimension_limit", gettext("A space can have at most %(n)d dimensions.")
+                                    % {"n": MAX_DIMENSIONS})
             _require_free_dimension_name(dimension, dimension.name)  # a live twin took the name while it was archived
         dimension.archived_at = timezone.now() if archived else None
         dimension.save(update_fields=["archived_at", "updated_at"])

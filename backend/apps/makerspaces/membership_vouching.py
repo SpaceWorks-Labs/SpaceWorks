@@ -12,6 +12,7 @@ from apps.makerspaces.guards import require_module_locked
 from apps.makerspaces.platform import feature_enabled
 from apps.makerspaces.membership_admission import OPEN_STATES, advance, transition
 from apps.makerspaces.membership_admission_settings import AdmissionError, ensure_join_allowed, vouching_on
+from apps.makerspaces.membership_helpers import staff_revoked
 from apps.makerspaces.models import MakerspaceMembership, MembershipRequest, MembershipVouch
 
 
@@ -80,7 +81,7 @@ def vouch_for_request(actor, row):
                 advance(actor, row, policy)
                 return row
             transition(actor, row, "requested", event="membership.vouches_satisfied")
-            if policy.vouch_replaces_approval and not row.approved_at:
+            if policy.vouch_replaces_approval and not row.approved_at and not staff_revoked(makerspace, row.user_id):
                 row.approved_at = now
                 # This is the approving person, not the applicant or a device.
                 row.approved_by = actor

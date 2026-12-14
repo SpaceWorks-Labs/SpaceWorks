@@ -27,7 +27,7 @@ from apps.accounts.serializers_mfa import MFAChallengeResponseSerializer
 from apps.accounts.serializers_payload import user_payload
 from apps.accounts.serializers_social import SocialLoginResponseSerializer
 from apps.accounts.services_phone_device import NATIVE_PLATFORM
-from apps.accounts.services_social_identity import SocialResolutionError, resolve_social_identity
+from apps.accounts.services_social_identity import SocialResolutionError, resolve_social_identity, social_login_transaction
 from apps.accounts.services_social_login import (
     SocialDeviceGrantRetryRequired, issue_social_session, social_audit_meta, staff_challenge,
 )
@@ -121,18 +121,19 @@ class GithubNativeLoginView(APIView):
                 verified = verify_nonce_attestation(nonce_row, attestation_challenge, data["challenge"],
                                                     data["attestation"])
             claims = github_claims(row, attempt, data["code"])
-            user, outcome = resolve_social_identity(provider=PROVIDER, claims=claims, surface="member",
-                                                    allow_user_creation=self_registration_enabled())
-            if nonce_row.device_grant_id is not None and nonce_row.device_grant.user_id != user.pk:
-                raise SocialResolutionError("access_denied", 403)
-            adopt_pending_memberships_for_user(user)
-            challenge = staff_challenge(request, user, delivery="device", nonce_row=nonce_row,
-                                        verified_attestation=verified)
-            if challenge is not None:
-                return _challenged(PROVIDER, user, outcome, claims, {"delivery": "device"}, challenge)
-            tokens = issue_social_session(user, surface="member", delivery="device", nonce_row=nonce_row,
-                                          verified_attestation=verified)
-            request.device_grant = tokens["device_grant"]
+            with social_login_transaction(PROVIDER, claims) as spaces:
+                user, outcome = resolve_social_identity(provider=PROVIDER, claims=claims, surface="member",
+                                                        allow_user_creation=self_registration_enabled())
+                if nonce_row.device_grant_id is not None and nonce_row.device_grant.user_id != user.pk:
+                    raise SocialResolutionError("access_denied", 403)
+                adopt_pending_memberships_for_user(user, locked_space_ids=spaces)
+                challenge = staff_challenge(request, user, delivery="device", nonce_row=nonce_row,
+                                            verified_attestation=verified)
+                if challenge is not None:
+                    return _challenged(PROVIDER, user, outcome, claims, {"delivery": "device"}, challenge)
+                tokens = issue_social_session(user, surface="member", delivery="device", nonce_row=nonce_row,
+                                              verified_attestation=verified)
+                request.device_grant = tokens["device_grant"]
         except SocialDeviceRestartRequired:
             _audit_failure(PROVIDER, "device_restart_required", request)
             return _error("social_device_restart_required", 409)

@@ -169,7 +169,7 @@ class EmailLog(ScopedPiiModelMixin, models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     sent_at = models.DateTimeField(null=True, blank=True)
     # Rotated by every claim/takeover; worker writes are conditional on it (delivery_lease.py).
-    lease_token = models.CharField(max_length=32, blank=True, default="")
+    lease_token = models.CharField(max_length=32, blank=True, default="", db_default="")
 
     class Meta:
         constraints = [models.UniqueConstraint(models.F("source_metadata__delivery_id"),

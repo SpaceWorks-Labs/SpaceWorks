@@ -1,6 +1,6 @@
 """Daily retention for hosting requests.
 
-1. Public submissions nobody confirmed within 48 hours are deleted outright.
+1. Unconfirmed public submissions are deleted after the confirmation and recovery windows close.
 2. Dead requests keep their decision record but lose the applicant's personal details
    90 days after they died: rejected (from ``decided_at``), withdrawn (from
    ``withdrawn_at``), invitations never completed (from ``invite_expires_at``) and
@@ -25,6 +25,7 @@ from django.utils import timezone
 
 from apps.hosting_requests.models import HostingRequest
 from apps.hosting_requests.notifications import SOURCE_KIND
+from apps.hosting_requests.verification import RECOVERY_WINDOW, VERIFICATION_TTL
 from apps.integrations.models import EmailLog
 
 logger = logging.getLogger(__name__)
@@ -43,7 +44,10 @@ REDACTED_VALUES = {
 def _expired_unverified(now):
     return HostingRequest.objects.filter(
         source=HostingRequest.Source.PUBLIC, status=S.PENDING_VERIFICATION,
-        verification_expires_at__lt=now,
+        verification_expires_at__lte=now,
+    ).filter(
+        Q(verification_expires_at__lte=now - RECOVERY_WINDOW)
+        | Q(created_at__lte=now - VERIFICATION_TTL - RECOVERY_WINDOW),
     )
 
 

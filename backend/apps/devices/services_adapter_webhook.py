@@ -213,6 +213,8 @@ def _claim(delivery_id, now):
             row.status, row.last_error = AdapterWebhookDelivery.Status.DEAD, "endpoint_disabled"
             row.save(update_fields=["status", "last_error"])
             return "dead"
+        if hook.device.status != "active":
+            return "skipped"
         if not adapters_enabled(row.makerspace_id):
             return "skipped"  # switched off for this space: nothing is sent, the row waits (module audit 0.12.0)
         try:
@@ -255,18 +257,32 @@ def sweep(now=None):
     pending = AdapterWebhookDelivery.objects.filter(status=AdapterWebhookDelivery.Status.PENDING, next_attempt_at__lte=now)
     old = AdapterWebhookDelivery.objects.filter(status__in=("delivered", "dead"),
                                                 created_at__lt=now - timedelta(days=RETENTION_DAYS))
+    stale_pending = AdapterWebhookDelivery.objects.filter(status="pending",
+                                                           created_at__lt=now - timedelta(days=RETENTION_DAYS))
     spaces = sorted(set(pending.values_list("makerspace_id", flat=True).distinct().order_by())
-                    | set(old.values_list("makerspace_id", flat=True).distinct().order_by()))
+                    | set(old.values_list("makerspace_id", flat=True).distinct().order_by())
+                    | set(stale_pending.values_list("makerspace_id", flat=True).distinct().order_by()))
     counts, results, pruned, budget = {"skipped": 0}, [], 0, SWEEP_BATCH
     for space_id in spaces:
         with fanout_tenant_write(space_id, operation="devices.adapter_webhook", counts=counts) as should_process:
             if not should_process:
                 continue
             pruned += old.filter(makerspace_id=space_id).delete()[0]
-            # A space with the adapters switched off sends nothing; its rows wait and never use the batch budget.
-            if budget <= 0 or not adapters_enabled(space_id):
+            enabled = adapters_enabled(space_id)
+            expired = stale_pending.filter(makerspace_id=space_id)
+            if enabled:
+                expired = expired.filter(device__status="revoked")
+            removed = expired.delete()[0]
+            if removed:
+                from apps.audit import services as audit
+                from apps.makerspaces.models import Makerspace
+                audit.record(None, "devices.adapter_webhook_expired", makerspace=Makerspace.objects.get(pk=space_id),
+                             meta={"count": removed})
+            pruned += removed
+            if budget <= 0 or not enabled:
                 continue
-            due = list(pending.filter(makerspace_id=space_id).values_list("pk", flat=True)[:budget])
+            due = list(pending.filter(makerspace_id=space_id, device__status="active")
+                       .order_by("next_attempt_at", "pk").values_list("pk", flat=True)[:budget])
             budget -= len(due)
             results += [deliver(pk, now=now) for pk in due]
     return {"attempted": len(results), "delivered": results.count("delivered"), "pruned": pruned,

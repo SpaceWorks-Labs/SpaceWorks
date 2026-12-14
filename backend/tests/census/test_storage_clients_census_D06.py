@@ -51,10 +51,10 @@ def _arguments(site, tmp_path):
         return ("staging/" + key, "private", key)
     if owner in {"digest_object", "object_exists"} and "/tenant_migration/" in site.path:
         return ("private", key)
-    if owner in {"upload_archive", "upload_staged"}:
+    if owner in {"upload_archive", "upload_staged", "_upload_archive_bytes"}:
         path = tmp_path / "census.zip"
         path.write_bytes(b"archive")
-        return (key, path)
+        return (key, path, "application/zip") if owner == "_upload_archive_bytes" else (key, path)
     if owner in {"put_bytes", "put"}:
         return (key, b"test", "application/pdf")
     if owner == "read":

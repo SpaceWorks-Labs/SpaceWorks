@@ -20,6 +20,7 @@ import { MemberTermsDialog } from "./MemberTermsDialog";
 import { useUrlListState } from "../../lib/useUrlListState";
 import { ListViewControls } from "./ListViewControls";
 import { Panel } from "./panels/shared";
+import { invalidateRefundViews } from "./refunds/refundsApi";
 import { MembershipReasonDialog } from "./MembershipReasonDialog";
 import { MembershipPagination } from "./MembershipPagination";
 import { MembershipPlanPicker } from "./MembershipPlanPicker";
@@ -94,6 +95,7 @@ export function MembersPanel({ makerspaceId, membershipEnabled, presenceEnabled 
   const plans = useQuery({ queryKey: membershipPlanKeys.plans(makerspaceId), queryFn: () => listPlans(makerspaceId), enabled: membershipEnabled && canManageMakerspace });
   const roles = useQuery({ queryKey: [...key, "roles"], queryFn: () => staffRequest<StaffRole[]>(`/admin/makerspaces/${makerspaceId}/roles`) });
   const grantableRoles = assignableRoles(roles.data ?? [], actorActions, isSuperadmin);
+  const memberRole = grantableRoles.find(role => role.slug === "member");
   const [roleId, setRoleId] = useState<number | null>(null);
   // What the dropdown SHOWS: the first role until staff pick another. Approve and Invite
   // must post this, not `roleId` -- that stays null until a change event, so with one role
@@ -102,10 +104,18 @@ export function MembersPanel({ makerspaceId, membershipEnabled, presenceEnabled 
   const [inviteEmail, setInviteEmail] = useState("");
   const [termsMember, setTermsMember] = useState<AdminMembership | null>(null);
   const refresh = () => client.invalidateQueries({ queryKey: key });
-  const decisionSaved = () => { setDecision(null); void refresh(); };
+  const refreshDecision = () => {
+    invalidateRefundViews(client, makerspaceId);
+    for (const queryKey of [["presence", "staff", makerspaceId, "roster"], ["member-cards", makerspaceId],
+      ["membership-terms"], ["member-activity", makerspaceId], ["included-hours", makerspaceId]]) {
+      void client.invalidateQueries({ queryKey });
+    }
+    return refresh();
+  };
+  const decisionSaved = () => { setDecision(null); void refreshDecision(); };
   const revoke = useMutation({ mutationFn: ({ id, reason }: { id: number; reason: string }) => staffRequest(`/admin/memberships/${id}/revoke`, { method: "POST", body: JSON.stringify({ reason }) }), onSuccess: decisionSaved });
   const revokeRequest = useMutation({ mutationFn: ({ id, reason }: { id: number; reason: string }) => staffRequest(`/admin/membership-requests/${id}/revoke`, { method: "POST", body: JSON.stringify({ reason }) }), onSuccess: decisionSaved });
-  const approve = useMutation({ mutationFn: (id: number) => staffRequest(`/admin/membership-requests/${id}/approve`, { method: "POST", body: JSON.stringify({ role_id: selectedRole, ...(membershipEnabled && planId ? { plan_id: planId } : {}) }) }), onSuccess: refresh });
+  const approve = useMutation({ mutationFn: (id: number) => staffRequest(`/admin/membership-requests/${id}/approve`, { method: "POST", body: JSON.stringify({ role_id: memberRole?.id, ...(membershipEnabled && planId ? { plan_id: planId } : {}) }) }), onSuccess: refreshDecision });
   const capabilities = useMutation({
     mutationFn: ({ id, next }: { id: number; next: PatchedMembershipCapabilities }) =>
       staffRequest<AdminMembership>(`/admin/memberships/${id}/capabilities`, {
@@ -185,14 +195,14 @@ export function MembersPanel({ makerspaceId, membershipEnabled, presenceEnabled 
         {list.values.requestId ? <p className="flex flex-wrap items-center gap-2 text-sm text-muted" role="status">{t`Showing one application.`}
           <button type="button" className="desk-button" onClick={() => list.update({ requestId: "" }, false)}>{t`Show the whole queue`}</button></p> : null}
       </div>
-      <Field label={t`Approve as`}><select className="desk-input max-w-full" value={selectedRole ?? ""} onChange={event => setRoleId(Number(event.target.value))}>{grantableRoles.map(role => <option key={role.id} value={role.id}>{role.name}</option>)}</select></Field>
+      {memberRole ? <p className="text-sm text-muted">{t`Approve as ${memberRole.name}`}</p> : null}
       {roles.isError ? <p role="alert" className="text-sm text-danger">{membershipErrorText(roles.error)}</p> : null}
       {membershipEnabled ? <MembershipPlanPicker makerspaceId={makerspaceId} value={planId} onChange={setPlanId} /> : null}
       {membershipEnabled && enabledFeatures.includes("membership.admission_tools") ? <BulkDecideBar makerspaceId={makerspaceId} rows={requestRows} onDone={refresh} /> : null}
       {requestRows.map((row) => <MembershipAdmissionReview key={row.id} row={row} makerspaceId={makerspaceId}
         manageable={canManageMakerspace || !row.assigned_role || Boolean(roles.data?.some((role) => role.id === row.assigned_role?.id))}
         canViewFinance={canViewFinance} canRecordPayment={canRecordPayment || canManageMakerspace} canWaive={canManageMakerspace}
-        approvePending={approve.isPending} declinePending={revokeRequest.isPending} selectedRole={selectedRole}
+        approvePending={approve.isPending} declinePending={revokeRequest.isPending} selectedRole={memberRole?.id ?? null}
         askChanges={membershipEnabled && enabledFeatures.includes("membership.ask_changes")} onChanged={refresh}
         holdRequests={membershipEnabled && enabledFeatures.includes("membership.hold_requests")}
         onApprove={() => approve.mutate(row.id)} onDecline={() => { revokeRequest.reset(); setDecision({ id: row.id, kind: "request", title: row.state === "invited" ? t`Cancel invitation` : t`Decline membership request` }); }} />)}

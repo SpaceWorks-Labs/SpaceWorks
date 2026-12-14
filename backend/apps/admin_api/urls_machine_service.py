@@ -24,6 +24,7 @@ from apps.admin_api.views_machine_service_printer import (
     MachineServicePrinterPoolListCreateView,
     MachineServiceTypedManualUsageView,
 )
+from apps.admin_api.views_machine_public_queue import PublicPrinterQueueView
 from apps.admin_api.views_payments import PaymentMarkOfflineView, PaymentWaiveView
 from apps.machines.service_reports_views import (
     MakerspaceMachineServiceReportView,
@@ -35,6 +36,10 @@ from apps.admin_api import views_machine_jobs as jobs, views_machine_job_board a
 
 
 urlpatterns = [
+    path(
+        "makerspaces/<int:makerspace_id>/machine-service/public-printer-queue",
+        PublicPrinterQueueView.as_view(), name="admin-machine-service-public-printer-queue",
+    ),
     path("makerspace/<int:makerspace_id>/machine-service-report", MakerspaceMachineServiceReportView.as_view(), name="admin-makerspace-machine-service-report"),
     path("machine-service-report", SuperadminMachineServiceReportView.as_view(), name="admin-machine-service-report"),
     path(

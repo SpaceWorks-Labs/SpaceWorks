@@ -55,7 +55,7 @@ export function getStaffAccess(
   const hasGrants = hasEventGrants || hasBookingGrants;
   const has = (action: string) => actions.includes(action);
   const canEditInventory = has("edit_inventory");
-  const canViewInventory = has("view_inventory");
+  const canViewInventory = has("view_inventory") || canEditInventory || has("manage_qr") || has("issue_direct_loan");
   const canSeePrinting = has("manage_printing") || has("manage_machines");
   const canManageMachines = has("manage_machines");
   const canManageEvents = has("manage_events");
@@ -86,7 +86,7 @@ export function getStaffAccess(
   const canSeeHardware = ["accept_request", "reject_request", "assign_box", "issue_request", "issue_direct_loan", "return_request"].some((action) => actions.includes(action));
   const canUseToBuy = has("edit_inventory") || has("manage_printing") || has("manage_machines") || has("manage_makerspace");
   const canChooseToBuyKind = has("manage_makerspace");
-  const canSeeDashboard = has("view_inventory") || has("manage_printing") || has("manage_machines")
+  const canSeeDashboard = canViewInventory || has("manage_printing") || has("manage_machines")
     || has("manage_makerspace") || has("manage_events") || has("manage_bookings")
     || has("manage_members") || canViewFinance
     // Decision 242(i): the server now serves the Shop Manager and the Technician their area's tiles.
@@ -135,7 +135,7 @@ export function getStaffAccess(
     if (tabName === "categories") return canEditInventory;
     if (tabName === "bulk") return canEditInventory;
     if (tabName === "stocktake") return canEditInventory;
-    if (tabName === "direct") return canIssueDirectLoan;
+    if (tabName === "direct") return canIssueDirectLoan || has("return_request");
     if (tabName === "handover") return canCollectServiceRequests;
     if (tabName === "inventory") return canViewInventory;
     if (tabName === "ledger") return canViewInventory;
@@ -154,7 +154,7 @@ export function getStaffAccess(
     // Decision 217: every action some report definition requires (`required_action` or
     // `alternate_actions`); the server still filters the catalogue per definition.
     if (tabName === "reports") return canViewFinance || canViewAudit || canSeePrinting || canManageMachines || canManageEvents || canManageBookings
-      || REPORT_ACTIONS.some(has);
+      || canViewInventory || REPORT_ACTIONS.some(has);
     if (tabName === "warranty") return canEditInventory || canSeePrinting;
     if (tabName === "users") return canManageMakerspace;
     if (tabName === "settings") return canManageMakerspace;

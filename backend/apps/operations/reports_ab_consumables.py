@@ -34,9 +34,7 @@ def pool_scope(queryset, scope, prefix=""):
 def request_scope(queryset, scope):
     if scope is None:
         return queryset
-    return queryset.filter(role_scope.scope_q_for(scope,
-        machine_id_paths=role_scope.SERVICE_REQUEST_MACHINE_PATHS,
-        type_id_paths=role_scope.SERVICE_REQUEST_TYPE_PATHS))
+    return queryset.filter(role_scope.service_request_scope_q(scope))
 
 
 def build_consumable_pools(makerspace_id, *, limit=None, date_range=None, actor=None):

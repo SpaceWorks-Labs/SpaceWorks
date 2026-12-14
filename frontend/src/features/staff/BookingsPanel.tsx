@@ -53,8 +53,8 @@ export function BookingsPanel({ makerspaceId, recurringEnabled = false, publicSi
   const create = useCreateBookableSpace(makerspaceId);
   const apiError = spaces.error instanceof StructuredApiError ? spaces.error : null;
 
-  const unavailable = apiError?.status === 403 ? "Booking management requires the Booking Manager role or a resource permission."
-    : isSurfaceOff(apiError) ? "The Bookings module is not enabled for this makerspace." : undefined;
+  const unavailable = apiError?.status === 403 ? t`Booking management requires the Booking Manager role or a resource permission.`
+    : isSurfaceOff(apiError) ? t`The Bookings module is not enabled for this makerspace.` : undefined;
   if (!unavailable && selectedId !== null) return <BookingDrawer recurringEnabled={recurringEnabled} key={selectedId}
     makerspaceId={makerspaceId} spaceId={selectedId} onClose={closeSelection} initialCreateOpen={bookingSpaceId === selectedId} />;
   if (!unavailable && createOpen) return <BookableSpaceForm mode="create" makerspaceId={makerspaceId}
@@ -88,7 +88,7 @@ export function BookingsPanel({ makerspaceId, recurringEnabled = false, publicSi
     state={unavailable || queueBody ? { status: "ready" } : opsQueryState(spaces, "bookable spaces")}
     stats={[{ label: t`Spaces`, value: spaces.data?.count ?? 0 }]}
     filters={unavailable || queueBody ? undefined : { toolbar: <ListViewControls state={list} makerspaceId={makerspaceId} entity="bookings" searchLabel={t`Search spaces`}
-      sorts={[["name", "Name"], ["-name", "Name descending"], ["kind", "Type"]]} /> }}
+      sorts={[["name", t`Name`], ["-name", t`Name descending`], ["kind", t`Type`]]} /> }}
     filtered={!queueBody && Boolean(list.values.q)} isEmpty={Boolean(unavailable) || (!queueBody && spaces.data?.results.length === 0)}
     empty={{ message: unavailable ?? t`No bookable spaces yet. Create one to start taking bookings.`,
       action: unavailable ? undefined : { label: t`New space`, onClick: () => setCreateOpen(true) } }}
@@ -107,7 +107,7 @@ export function BookingsPanel({ makerspaceId, recurringEnabled = false, publicSi
       <div className="grid gap-3">
         <p className="text-sm text-muted">{t`Choose the space to book.`}{spaces.data?.next ? t` Search the list to find a space on another page.` : ""}</p>
         {activeSpaces.length ? activeSpaces.map(space => <ListRow key={space.id} title={space.name} identity={{ kind: "icon", icon: "Calendar", tone: "info" }}
-          meta={space.location || "No location label"} onClick={() => chooseSpace(space.id)}
+          meta={space.location || t`No location label`} onClick={() => chooseSpace(space.id)}
           right={<button className="desk-button" type="button" onClick={() => chooseSpace(space.id)}>{t`Book this space`}</button>} />)
           : <EmptyState message={t`No active spaces on this page. Create a space before taking bookings.`} />}
       </div>

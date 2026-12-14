@@ -42,8 +42,12 @@ export function CustomAnswersView({ snapshot, viewer, renderFiles }: {
   );
 }
 
-function displayV2(answer: { type: string; value?: unknown }) {
+function displayV2(answer: { type: string; value?: unknown; display_labels?: string[] }) {
   const value = answer.value;
+  if (["single_choice", "multi_choice", "dropdown", "grid_single", "grid_multi"].includes(answer.type)) {
+    return answer.display_labels?.length ? answer.display_labels.join(answer.type.startsWith("grid_") ? "\n" : ", ")
+      : value == null ? t`Not answered` : t`Answer unavailable`;
+  }
   if (answer.type === "age_at_event" && value === undefined) return t`See the authorized age projection for the event date.`;
   if (answer.type === "asset_reference") return value ? t`File attached` : t`No file`;
   if (answer.type === "file") return Array.isArray(value) ? plural(value.length, { one: "# file attached", other: "# files attached" }) : t`No files`;
@@ -52,9 +56,7 @@ function displayV2(answer: { type: string; value?: unknown }) {
     if (answer.type === "money") return Number.isSafeInteger(object.amount_minor) && typeof object.currency === "string" ? formatMinorMoney(object.amount_minor as number, object.currency) : t`Answer unavailable`;
     if (answer.type === "itinerary") return [object.mode, object.origin, object.destination, object.depart_at, object.arrive_at].filter(item => typeof item === "string").join(" · ");
     if (answer.type === "emergency_contact") return [object.name, object.relationship, object.phone].filter(item => typeof item === "string").join(" · ");
-    if (object.option_id) return [object.option_id, object.text].filter(Boolean).join(": ");
-    if (Array.isArray(object.option_ids)) return [...object.option_ids, object.other_text].filter(item => typeof item === "string").join(", ");
-    return "Answer unavailable";
+    return t`Answer unavailable`;
   }
-  return value === undefined || value === null ? "Not answered" : displayValue(value as CustomAnswerValue);
+  return value === undefined || value === null ? t`Not answered` : displayValue(value as CustomAnswerValue);
 }

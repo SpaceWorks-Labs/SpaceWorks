@@ -1,6 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../lib/api";
+import { invalidateRefundViews } from "./refunds/refundsApi";
 import { organizedEventKeys } from "./organizedEventsApi";
 import {
   ELIGIBLE_MEMBERS_PATH,
@@ -32,6 +33,16 @@ export function useEventRegistrations(eventId: number, page = 1, filters: Regist
   });
 }
 
+export const registrationQueueKey = (makerspaceId: number) => ["event-registration-queue", makerspaceId] as const;
+
+export function invalidateRegistrationViews(client: QueryClient, makerspaceId: number, eventId: number) {
+  invalidateRefundViews(client, makerspaceId);
+  return Promise.all([
+    eventKeys.registrations(eventId), eligibleMemberKey(eventId), eventKeys.detail(eventId),
+    eventKeys.list(makerspaceId), organizedEventKeys.all, ["events", "accessible"], registrationQueueKey(makerspaceId),
+  ].map(queryKey => client.invalidateQueries({ queryKey })));
+}
+
 function useRegistrationAction(
   makerspaceId: number,
   eventId: number,
@@ -43,17 +54,7 @@ function useRegistrationAction(
       staffPath(path, { id: registrationId }),
       { method: "POST", body: JSON.stringify({}) },
     ),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: eventKeys.registrations(eventId) }),
-        queryClient.invalidateQueries({ queryKey: eligibleMemberKey(eventId) }),
-        queryClient.invalidateQueries({ queryKey: ["payments", makerspaceId] }),
-        queryClient.invalidateQueries({ queryKey: eventKeys.detail(eventId) }),
-        queryClient.invalidateQueries({ queryKey: eventKeys.list(makerspaceId) }),
-        queryClient.invalidateQueries({ queryKey: organizedEventKeys.all }),
-        queryClient.invalidateQueries({ queryKey: ["events", "accessible"] }),
-      ]);
-    },
+    onSuccess: () => invalidateRegistrationViews(queryClient, makerspaceId, eventId),
   });
 }
 
@@ -122,14 +123,6 @@ export function useRegisterMemberForEvent(makerspaceId: number, eventId: number)
       staffPath(EVENT_REGISTRATIONS_PATH, { id: eventId }),
       { method: "POST", body: JSON.stringify(payload) },
     ),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: eventKeys.registrations(eventId) }),
-        queryClient.invalidateQueries({ queryKey: eligibleMemberKey(eventId) }),
-        queryClient.invalidateQueries({ queryKey: eventKeys.detail(eventId) }),
-        queryClient.invalidateQueries({ queryKey: eventKeys.list(makerspaceId) }),
-        queryClient.invalidateQueries({ queryKey: organizedEventKeys.all }),
-      ]);
-    },
+    onSuccess: () => invalidateRegistrationViews(queryClient, makerspaceId, eventId),
   });
 }

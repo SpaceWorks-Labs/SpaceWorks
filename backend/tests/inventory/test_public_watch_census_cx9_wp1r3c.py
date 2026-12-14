@@ -27,14 +27,14 @@ def setup(native):
     make_membership(owner, space)
     product.available_quantity, product.issued_quantity = 0, product.total_quantity
     product.save(update_fields=["available_quantity", "issued_quantity"])
-    url = reverse("v1:public-inventory-watch", args=[space.slug, product.pk])
+    url = reverse("v1:public-inventory-watch", kwargs={"makerspace_slug": space.slug, "pk": product.pk})
     watch = InventoryWatch.objects.create(makerspace=space, product=product, user=owner)
     return space, owner, client, product, url, watch
 
 
 def test_each_public_operation_and_watch_method_has_a_census_case():
     assert set(operations("public")) == PUBLIC_CASES
-    assert {method for _, method in WATCH_OPS} == {"POST", "DELETE"}
+    assert {method for _, method in WATCH_OPS} == {"GET", "POST", "DELETE"}
 
 
 @pytest.mark.parametrize("native", [False, True])
@@ -50,6 +50,15 @@ def test_watch_authority_comes_from_membership_for_every_builtin_role_and_is_own
         if operation[1] == "DELETE":
             InventoryWatch.objects.create(makerspace=space, product=product, user=actor)
         cursor = audit_cursor()
+        if operation[1] == "GET":
+            before = snapshot()
+            with no_domain_writes():
+                response = send(client, "GET", url)
+            assert response_pair(response) == (200, None)
+            assert response.data == {"subscribed": False}
+            assert response.headers["Cache-Control"] == "private, no-store"
+            assert snapshot() == before
+            continue
         for attempt in range(2):
             response = send(client, operation[1], url)
             assert response_pair(response) == (200 if operation[1] == "POST" else 204, None)
@@ -132,5 +141,7 @@ def test_watch_independence_of_member_account_and_event_modules_does_not_grant_m
                 switch(space, key, original=original)
             with rolled_back():
                 response = send(client, operation[1], url)
-                assert response_pair(response) == (200 if operation[1] == "POST" else 204, None)
+                assert response_pair(response) == (204 if operation[1] == "DELETE" else 200, None)
+                if operation[1] != "DELETE":
+                    assert response.data == {"subscribed": True}
             assert snapshot() == before

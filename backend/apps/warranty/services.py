@@ -34,7 +34,11 @@ def _locked_host(actor, kind, host):
             actor, makerspace_id,
             lambda: rbac.can(actor, rbac.Action.EDIT_INVENTORY, makerspace_id),
         )
-        locked = InventoryAsset.objects.select_for_update(no_key=True).get(pk=host.pk)
+        locked = InventoryAsset.objects.select_for_update(no_key=True).filter(
+            pk=host.pk, makerspace_id=makerspace_id,
+        ).first()
+        if locked is None:
+            raise NotFound()
         require_module(makerspace_id, "staff_admin")
         require_capability(makerspace_id, INVENTORY_WARRANTY)
         return locked
@@ -63,6 +67,18 @@ def _locked_warranty(actor, warranty_pk):
     )
 
 
+def _audit_warranty_values(warranty):
+    return {
+        "purchased_on": warranty.purchased_on.isoformat() if warranty.purchased_on else None,
+        "warranty_expires_on": warranty.warranty_expires_on.isoformat() if warranty.warranty_expires_on else None,
+        "vendor_id": warranty.vendor_id,
+    }
+
+
+def _document_audit_meta(document):
+    return {"document_id": document.pk, "size_bytes": document.size_bytes, "content_type": document.content_type}
+
+
 def _vendor(makerspace_id, vendor_id):
     """The saved supplier link (L12): a live vendor of this space, behind `inventory.vendors`."""
     if vendor_id is None:
@@ -87,6 +103,7 @@ def upsert_warranty(actor, *, data, asset=None, machine=None):
     warranty, created = Warranty.objects.get_or_create(
         **{kind: host}, defaults={"makerspace_id": host.makerspace_id},
     )
+    before = _audit_warranty_values(warranty)
     warranty.makerspace_id = host.makerspace_id
     for field in ("purchased_on", "warranty_expires_on", "vendor_name", "vendor_contact"):
         if field in data:
@@ -101,6 +118,8 @@ def upsert_warranty(actor, *, data, asset=None, machine=None):
     audit.record(
         actor, "warranty.created" if created else "warranty.updated",
         makerspace=host.makerspace, target=warranty,
+        meta={"changed": {field: [before[field], value]
+                          for field, value in _audit_warranty_values(warranty).items() if before[field] != value}},
     )
     return warranty, created
 
@@ -109,9 +128,10 @@ def upsert_warranty(actor, *, data, asset=None, machine=None):
 def presign_document(actor, warranty, data):
     """Issue a staging upload URL only while the actor still manages the warranty."""
     locked = _locked_warranty(actor, warranty.pk)
-    ext = storage.ext_for(data["content_type"], data["filename"])
+    content_type = storage.canonical_mime(data["content_type"], data["filename"])
+    ext = storage.ext_for(content_type, data["filename"])
     object_key = storage.warranty_object_key(locked.makerspace_id, ext)
-    upload = storage.presigned_upload(object_key, data["content_type"], **({"exact_bytes": data.get("size")} if data.get("size") is not None else {}))
+    upload = storage.presigned_upload(object_key, content_type, **({"exact_bytes": data.get("size")} if data.get("size") is not None else {}))
     return {"object_key": object_key, "upload": upload}
 
 
@@ -134,7 +154,8 @@ def finalize_document(actor, warranty, data):
         size_bytes=result.size,
         uploaded_by=actor,
     )
-    audit.record(actor, "warranty.document_added", makerspace=locked.makerspace, target=document)
+    audit.record(actor, "warranty.document_added", makerspace=locked.makerspace, target=document,
+                 meta=_document_audit_meta(document))
     return document
 
 
@@ -148,7 +169,7 @@ def delete_document(actor, document):
         raise NotFound()
     audit.record(
         actor, "warranty.document_removed",
-        makerspace=locked_warranty.makerspace, target=locked,
+        makerspace=locked_warranty.makerspace, target=locked, meta=_document_audit_meta(locked),
     )
     # The post_delete signal removes the stored object after commit (covers every delete
     # path, including host/warranty CASCADE), so it is not deleted explicitly here.

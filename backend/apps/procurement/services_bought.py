@@ -28,6 +28,29 @@ OPEN = (ToBuyItem.Status.REQUESTED, ToBuyItem.Status.APPROVED, ToBuyItem.Status.
 SOURCE_KIND = "procurement.to_buy"
 
 
+def purchase_entries():
+    from apps.payments.models_ledger_entries import LedgerEntry
+
+    return LedgerEntry.objects.filter(kind=LedgerEntry.Kind.EXPENSE, source_kind=SOURCE_KIND, voided_at__isnull=True)
+
+
+def purchase_recorded(item, *, lock=False):
+    rows = purchase_entries().filter(makerspace_id=item.makerspace_id, source_id=str(item.pk))
+    return rows.select_for_update().exists() if lock else rows.exists()
+
+
+def cost_currencies(item, values):
+    from apps.payments.models import MakerspacePaymentSettings
+
+    changed = {}
+    for cost, currency in (("estimated_unit_cost", "estimated_currency"), ("actual_unit_cost", "actual_currency")):
+        if cost in values:
+            changed[currency] = ((getattr(item, currency, "") or
+                                  MakerspacePaymentSettings.for_makerspace(item.makerspace).default_currency)
+                                 if values[cost] is not None else "")
+    return changed
+
+
 def ledger_scope(item):
     """(domain, machine_type_id) the purchase is recorded under (#100 visibility)."""
     if item.kind == ToBuyItem.Kind.PRINTING:
@@ -47,7 +70,21 @@ def _vendor(item, vendor_id):
 def _restock(actor, item, refill_amount):
     """Credit the origin, if any. Returns (kind, id) of what was credited."""
     if item.source_product_id:
+        from apps.inventory.models import InventoryProduct
+        from apps.inventory.tracking_conversion import MAX_CONVERSION_UNITS
         from apps.procurement.services import MoveMode, move_to_inventory
+
+        origin = InventoryProduct.objects.select_for_update().filter(
+            pk=item.source_product_id, makerspace_id=item.makerspace_id,
+        ).first()
+        if origin is None or origin.is_archived:
+            audit.record(actor, "procurement.restock_skipped", makerspace=item.makerspace, target=item,
+                         meta={"reason": "product_unavailable", "quantity": item.quantity})
+            return None, None
+        if origin.tracking_mode == "individual" and item.quantity > MAX_CONVERSION_UNITS:
+            audit.record(actor, "procurement.restock_skipped", makerspace=item.makerspace, target=item,
+                         meta={"reason": "conversion_unit_limit", "quantity": item.quantity})
+            return None, None
         product = move_to_inventory(
             actor, item, mode=MoveMode.TOPUP, quantity=item.quantity, is_public=False,
             public_availability_mode="status_only", show_public_count=False,
@@ -57,7 +94,7 @@ def _restock(actor, item, refill_amount):
         # Release 2 L22: a shop restock goes back on the shop shelf, exactly once.
         from apps.shop.restock import restock_from_to_buy
         variant = restock_from_to_buy(actor, item)
-        return "shop_variant", variant.pk
+        return ("shop_variant", variant.pk) if variant is not None else (None, None)
     if item.source_consumable_id:
         if refill_amount is None:
             raise ValidationError({"refill_amount": gettext("Say how much material arrived for this machine consumable.")})
@@ -72,6 +109,8 @@ def mark_bought(actor, item, *, amount, currency, method, reference="", receipt_
                 vendor_name="", refill_amount=None, entry_date=None):
     from apps.payments import ledger_api
     from apps.payments.finance_scope import finance_view
+    from apps.machines.service_errors import MachineRetired
+
 
     locked = ToBuyItem.objects.select_for_update().select_related("makerspace").get(pk=item.pk)
     if locked.status not in OPEN:
@@ -90,17 +129,26 @@ def mark_bought(actor, item, *, amount, currency, method, reference="", receipt_
         locked.makerspace, domain, machine_type_id, amount, currency, method, reference, receipt_id,
         SOURCE_KIND, locked.pk, actor, category="to_buy", description=f"To-Buy: {locked.name}"[:300],
         entry_date=entry_date, counterparty=supplier[:150])
+    previous_status = locked.status
     now = timezone.now()
     locked.status, locked.received_at, locked.purchaser = ToBuyItem.Status.RECEIVED, now, actor
     locked.ordered_at = locked.ordered_at or now
     locked.vendor, locked.vendor_name = vendor, supplier
-    locked.actual_unit_cost = quantize_money(amount / max(locked.quantity, 1), currency)
+    locked.actual_unit_cost = quantize_money(entry.amount / max(locked.quantity, 1), entry.currency)
+    locked.actual_currency = entry.currency
     locked.save(update_fields=["status", "received_at", "ordered_at", "purchaser", "vendor", "vendor_name",
-                               "actual_unit_cost", "updated_at"])
-    credited, credited_id = _restock(actor, locked, refill_amount)
+                               "actual_unit_cost", "actual_currency", "updated_at"])
+    try:
+        credited, credited_id = _restock(actor, locked, refill_amount)
+    except MachineRetired:
+        audit.record(actor, "procurement.restock_skipped", makerspace=locked.makerspace, target=locked,
+                     meta={"reason": "machine_retired", "quantity": locked.quantity})
+        credited, credited_id = None, None
     audit.record(actor, "procurement.bought", makerspace=locked.makerspace, target=locked, meta={
         "item_id": locked.pk, "ledger_entry_id": entry.pk, "vendor_id": getattr(vendor, "pk", None),
-        "domain": domain, "machine_type_id": machine_type_id,
+        "domain": domain, "machine_type_id": machine_type_id, "quantity": locked.quantity,
+        "amount": str(entry.amount), "currency": entry.currency, "previous_status": previous_status,
+        "status": locked.status, "actual_unit_cost": str(locked.actual_unit_cost),
         "credited_product_id": credited_id if credited == "product" else None,
         "credited_consumable_id": credited_id if credited == "consumable" else None,
         "credited_shop_variant_id": credited_id if credited == "shop_variant" else None,

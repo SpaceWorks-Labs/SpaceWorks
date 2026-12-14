@@ -20,8 +20,13 @@ Staff chrome stays Gilroy ExtraBold/Outfit/Unbounded; these families exist only 
 import json
 import re
 from functools import lru_cache
+from itertools import groupby
 from pathlib import Path
 
+from apps.operations.printable_fonts import BUNDLED_FONT_ROOT
+
+# The backend source is bind-mounted over /app in development.
+CANVAS_FONT_ROOT = BUNDLED_FONT_ROOT.parent / "canvas-fonts"
 BRAND_DIR = Path(__file__).resolve().parent.parent / "events" / "certificates" / "fonts"
 # Card Studio (decision 314): vendored open faces live beside the card engine, with their licences.
 STUDIO_DIR = Path(__file__).resolve().parent / "fonts"
@@ -57,6 +62,20 @@ def canonical(family):
 
 def slug(family):
     return re.sub(r"[^a-z0-9]+", "-", family.lower()).strip("-")
+
+
+def family_from_slug(value):
+    return canonical(next((name for name in (*BRAND, *OUTLINE, *LEGACY_FAMILIES, *catalogue(), *bundled_noto())
+                           if slug(name) == value), None))
+
+
+def code_ranges(codes):
+    """Sorted inclusive ranges of real glyph coverage, including any holes in the cmap."""
+    result = []
+    for _, group in groupby(enumerate(sorted(codes)), lambda item: item[1] - item[0]):
+        first, *rest = (code for _, code in group)
+        result.append([first, rest[-1] if rest else first])
+    return result
 
 
 @lru_cache(maxsize=1)

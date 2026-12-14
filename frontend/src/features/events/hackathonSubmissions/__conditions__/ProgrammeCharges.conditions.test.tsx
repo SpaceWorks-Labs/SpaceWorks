@@ -7,9 +7,14 @@ import { StructuredApiError } from "../../../../lib/api/errors";
 import { ProgrammeCharges } from "../ProgrammeCharges";
 
 // UIEB-EP: the project's entry fee and the team charge (leader pays; others read). Mocked at `memberRequest`.
-const mocks = vi.hoisted(() => ({ member: vi.fn(), charges: vi.fn() }));
+const mocks = vi.hoisted(() => ({ member: vi.fn(), charges: vi.fn(), online: true }));
 vi.mock("../../../../lib/api", async () => ({ ...await vi.importActual<typeof import("../../../../lib/api")>("../../../../lib/api"), memberRequest: mocks.member }));
+vi.mock("../../../../lib/tenant", () => ({ useTenant: () => ({ mode: "central", slug: "lab" }),
+  useTenantPath: (slug: string) => (part: string) => `/m/${slug}/${part}` }));
 vi.mock("../../../../lib/charges", () => ({ useChargesOn: () => mocks.charges() }));
+vi.mock("../../../inventory/usePublicInventory", () => ({
+  useTenantBootstrap: () => ({ data: { modules: mocks.online ? ["payments"] : [] } }),
+}));
 
 const scope = { makerspaceId: 7, eventId: 5, teamId: 9, accountId: 3 };
 const off = { required: false, amount: null, payment_id: null, status: "not_raised", currency: "inr" };
@@ -22,12 +27,12 @@ function show(data: object, isLeader = true) {
   render(<QueryClientProvider client={client}><MemoryRouter><ProgrammeCharges scope={scope} isLeader={isLeader} /></MemoryRouter></QueryClientProvider>);
   return invalidate;
 }
-beforeEach(() => { mocks.member.mockReset(); mocks.charges.mockReset(); mocks.charges.mockReturnValue(true); });
+beforeEach(() => { mocks.member.mockReset(); mocks.charges.mockReset(); mocks.charges.mockReturnValue(true); mocks.online = true; });
 
 describe("programme fees by charge state and role", () => {
   it("not raised: the leader can request the entry fee", async () => {
     show({ entry_fee: fee({}), team_charge: off });
-    expect(await screen.findByText("Entry fee: 200.00 INR")).toBeVisible();
+    expect(await screen.findByText("Entry fee: ₹200.00")).toBeVisible();
     expect(screen.getByText("Not charged yet.")).toBeVisible();
     expect(screen.getByRole("button", { name: "Request the entry fee" })).toBeVisible();
   });
@@ -40,6 +45,18 @@ describe("programme fees by charge state and role", () => {
     show({ entry_fee: fee({ status: "pending", payment_id: 11 }), team_charge: off });
     expect(await screen.findByText("Waiting for payment.")).toBeVisible();
     expect(screen.getByRole("button", { name: "Pay entry fee online" })).toBeVisible();
+  });
+  it("offers the desk path when the rail is off", async () => {
+    mocks.online = false;
+    show({ entry_fee: fee({ status: "pending", payment_id: 11 }), team_charge: off });
+    expect(await screen.findByRole("link", { name: "Payments" })).toHaveAttribute("href", "/m/lab/member/payments");
+    expect(screen.queryByRole("button", { name: "Pay entry fee online" })).toBeNull();
+  });
+  it("offers the desk path if checkout returns an empty link", async () => {
+    show({ entry_fee: fee({ status: "pending", payment_id: 11 }), team_charge: off });
+    fireEvent.click(await screen.findByRole("button", { name: "Pay entry fee online" }));
+    expect(await screen.findByRole("link", { name: "Payments" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Pay entry fee online" })).toBeNull();
   });
   it("settled (paid online, offline or waived): no action is offered", async () => {
     show({ entry_fee: fee({ status: "waived", payment_id: 11 }), team_charge: off });

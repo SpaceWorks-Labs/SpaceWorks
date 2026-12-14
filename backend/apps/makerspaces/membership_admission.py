@@ -21,7 +21,7 @@ from apps.makerspaces.membership_admission_settings import (
     AdmissionError, application_schema_for, ensure_join_allowed, settings_for, vouching_on,
 )
 from apps.makerspaces.membership_gating import is_staff_invitation, require_module_for_request
-from apps.makerspaces.membership_helpers import _eligible_user, _member_role, _outcome, normalized_email
+from apps.makerspaces.membership_helpers import _eligible_user, _member_role, _outcome, normalized_email, staff_revoked
 from apps.makerspaces.models import Makerspace, MakerspaceMembership, MembershipRequest
 
 OPEN_STATES = ("requested", "invited", "awaiting_vouches", "awaiting_payment", "changes_requested",
@@ -100,12 +100,14 @@ def request_membership(user, makerspace, application_answers=None, *, plan_id=No
         record_request_unit(row, unit)
         from apps.groupings.assign import record_request_values
         record_request_values(row, chosen_groupings)  # decision 960
-        audit.record(user, "membership.requested", makerspace=makerspace, target=row)
+        rejoin_after_revocation = staff_revoked(makerspace, user.pk)
+        audit.record(user, "membership.requested", makerspace=makerspace, target=row,
+                     meta={"rejoin_after_revocation": True} if rejoin_after_revocation else None)
         from apps.makerspaces.membership_notifications import notify_membership_request_pending
         notify_membership_request_pending(row)
         if vouching_on(makerspace, policy):
             transition(user, row, "awaiting_vouches")
-        else:
+        elif not rejoin_after_revocation:
             handled, result = join_order.after_submit(row, policy, order)  # decision 975: order + auto-approval
             if handled:
                 if isinstance(result, MakerspaceMembership):
@@ -164,6 +166,8 @@ def claim_invitation(user, request_id, application_answers=None):
             transition(user, row, "awaiting_vouches")
         else:
             transition(user, row, "requested")
+            if staff_revoked(makerspace, user.pk):
+                return row
             handled, result = join_order.after_submit(row, policy, order)  # decision 975
             if handled:
                 row.refresh_from_db()

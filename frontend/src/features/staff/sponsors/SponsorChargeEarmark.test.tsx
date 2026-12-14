@@ -11,7 +11,8 @@ const charge = { id: 5, sponsor: 3, amount: "50000.00", currency: "inr", descrip
   payment_status: "pending", created_at: "2026-11-05T00:00:00Z", event: 41, earmark: "prize_pool" };
 
 beforeEach(() => { staffRequest.mockReset(); staffRequest.mockImplementation((path: string, init?: RequestInit) =>
-  Promise.resolve(path.includes("/events") ? { count: 1, next: null, previous: null, results: [{ id: 41, title: "HackDay" }] }
+  Promise.resolve(path === "/admin/makerspace/2/sponsors/3/charges/event-options?page=1"
+    ? { count: 1, next: null, previous: null, results: [{ id: 41, title: "HackDay", starts_at: "2026-11-05T00:00:00Z" }] }
     : init?.method === "POST" ? charge : [charge])); });
 
 describe("sponsorship earmark (G8)", () => {

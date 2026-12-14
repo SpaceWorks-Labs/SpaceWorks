@@ -11,6 +11,7 @@ from apps.accounts import rbac
 from apps.audit.services import record
 from apps.makerspaces.local_time import local_day_bounds, to_local
 from apps.makerspaces.platform import feature_enabled
+from .models_reminders import ReminderSchedule
 from .models_stocktake_discipline import StocktakePolicy, StocktakeSchedule
 from .reminder_types import ReminderMessage, ReminderSource, ReminderSubject
 
@@ -41,8 +42,34 @@ def schedules(space):
 
 
 def discover(space, now, limit, local_tz):
-    for row in schedules(space).filter(next_due__lte=to_local(space, now).date()).order_by("next_due", "pk")[:limit]:
-        yield ReminderSubject(f"{row.pk}:{row.next_due}", "count", local_day_bounds(space, row.next_due)[0])
+    rows = list(schedules(space).filter(next_due__lte=to_local(space, now).date()).order_by("next_due", "pk")[:limit])
+    subjects = {f"{row.pk}:{row.next_due}": row for row in rows}
+    failed = set(ReminderSchedule.objects.filter(
+        makerspace=space, source=SOURCE.key, subject__in=subjects, state=ReminderSchedule.State.FAILED,
+    ).values_list("subject", flat=True))
+    for subject, row in subjects.items():
+        if subject in failed:
+            _advance_failed_schedule(space, row.pk, row.next_due, now)
+            continue
+        yield ReminderSubject(subject, "count", local_day_bounds(space, row.next_due)[0])
+
+
+def _advance_schedule(row, now):
+    due = row.next_due
+    today = to_local(row.makerspace, now).date()
+    elapsed = max(0, (today - due).days)
+    row.next_due += timedelta(days=(elapsed // row.interval_days + 1) * row.interval_days)
+    row.save(update_fields=["next_due"])
+    return due
+
+
+@transaction.atomic
+def _advance_failed_schedule(space, pk, due, now):
+    row = schedules(space).select_for_update().filter(pk=pk, next_due=due).first()
+    if row is not None:
+        _advance_schedule(row, now)
+        record(None, "stocktake.schedule_skipped", makerspace=space, target=row,
+               meta={"reason": "prior_dispatch_failed", "due": due.isoformat(), "next_due": row.next_due.isoformat()})
 
 
 def current(space, reminder, *, lock=False):
@@ -61,19 +88,23 @@ def dispatch(space, reminder, message, now, local_tz):
     from .models import StocktakeSession
     from apps.notifications.emit import emit_notification
     from apps.makerspaces.models import Makerspace
-    from apps.managed_hosting.extra_quotas import check_extra_quota
+    from apps.integrations.notify import NotificationResult
+    from apps.managed_hosting.extra_quotas import ExtraQuotaReached, check_extra_quota
     space = Makerspace.objects.select_for_update(no_key=True).get(pk=space.pk)
     row = current(space, reminder, lock=True)
     if row is None:
         return None
-    check_extra_quota(space, "stocktake_sessions_monthly")
+    # Calendar anchored, skipping missed intervals rather than opening many sessions.
+    occurrence = _advance_schedule(row, now)
+    try:
+        check_extra_quota(space, "stocktake_sessions_monthly")
+    except ExtraQuotaReached as exc:
+        record(None, "stocktake.schedule_skipped", makerspace=space, target=row,
+               meta={"reason": exc.code, "due": occurrence.isoformat(), "next_due": row.next_due.isoformat()})
+        return NotificationResult(scheduled=False)
     values = session_policy(space, {"blind": row.blind})
     session = StocktakeSession.objects.create(makerspace=space, container=row.container,
                                               notes=row.name, **values)
-    # Calendar anchored, skipping missed intervals rather than opening many sessions.
-    today = to_local(space, now).date()
-    row.next_due += timedelta(days=(max(0, (today-row.next_due).days)//row.interval_days+1)*row.interval_days)
-    row.save(update_fields=["next_due"])
     record(None, "stocktake.scheduled", makerspace=space, target=session)
     from .notifications_p2_alerts import notify_stocktake, stocktake_intent
     notify_stocktake(session, "scheduled")

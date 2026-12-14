@@ -187,8 +187,9 @@ describe("MaterialCataloguePanel states", () => {
   });
 
   it("refuses invalid intake JSON before sending, and offers the schema only for a custom type with intake on", async () => {
-    respond();
+    respond({ "GET /admin/makerspaces/1/machine-types/3/intake": { intake_schema: {} } });
     const { unmount } = panel();
+    await waitFor(() => expect(screen.getByLabelText("Intake schema")).toBeEnabled());
     fireEvent.change(screen.getByLabelText("Intake schema"), { target: { value: "{nope" } });
     fireEvent.click(screen.getByRole("button", { name: "Save intake schema" }));
     expect(await screen.findByText("Enter valid JSON.")).toBeVisible();

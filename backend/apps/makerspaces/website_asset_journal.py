@@ -96,7 +96,8 @@ def pending_bytes(makerspace_id):
 
 def pending_count(page, *, exclude_ids=()):
     return Cleanup.objects.filter(owner_kind="event", owner_id=page.makerspace_id, page_id=page.pk,
-        completed_at__isnull=True).exclude(object_key__startswith=f"event/{page.makerspace_id}/").exclude(
+        completed_at__isnull=True, storage_accounted=False, attempts=0, due_at__gt=timezone.now()
+        ).exclude(object_key__startswith=f"event/{page.makerspace_id}/").exclude(
             pk__in=exclude_ids).exclude(
             object_key__in=page.assets.values("object_key")).count()
 

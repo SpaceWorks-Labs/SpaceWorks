@@ -27,12 +27,24 @@ class DisableAccountForm(forms.Form):
 
 class StaffLifecycleAdminMixin:
     def get_readonly_fields(self, request, obj=None):
-        fields = tuple(super().get_readonly_fields(request, obj)) + ("account_kind", "staff_makerspace")
+        fields = tuple(super().get_readonly_fields(request, obj)) + (
+            "account_kind", "staff_makerspace", "access_status", "restriction_reason",
+        )
         if obj is not None:
             fields += ("is_active",)
         if obj is not None and not is_person(obj):
-            fields += ("is_staff", "is_superuser", "role", "access_status", "restriction_reason")
+            fields += ("is_staff", "is_superuser", "role")
         return fields
+
+    @transaction.atomic
+    def save_model(self, request, obj, form, change):
+        if change:
+            locked = type(obj)._base_manager.select_for_update().get(pk=obj.pk)
+            preserved = {"password", *self.get_readonly_fields(request, locked)}
+            for field in obj._meta.concrete_fields:
+                if field.name in preserved:
+                    setattr(obj, field.attname, getattr(locked, field.attname))
+        return super().save_model(request, obj, form, change)
 
     def has_delete_permission(self, request, obj=None):
         return bool((obj is None or is_person(obj)) and super().has_delete_permission(request, obj))

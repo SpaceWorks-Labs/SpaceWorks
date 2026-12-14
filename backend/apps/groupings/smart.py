@@ -13,6 +13,7 @@ Public API (also published for FEAT-RENEWAL eligibility and FEAT-MESSAGING remin
 Both paths go through the same leaf matchers (`smart_facts`), and the test suite checks they agree on every field.
 """
 from datetime import timezone as dt_timezone
+import logging
 
 from django.db.models import Exists, OuterRef, Q, Subquery
 from django.utils import timezone
@@ -26,9 +27,15 @@ from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.models_member_units import MemberUnit, MembershipUnit
 from apps.makerspaces.models_membership_terms import MembershipTerm
 
+logger = logging.getLogger(__name__)
+
 
 def _definition(smart_group, space):
-    return validate(smart_group.definition, space)
+    try:
+        return validate(smart_group.definition, space)
+    except SmartGroupError:
+        logger.warning("smart_group_dependency_unavailable", extra={"smart_group_id": smart_group.pk})
+        return None
 
 
 # -- evaluation of one member ----------------------------------------------------------------------------------------
@@ -91,7 +98,8 @@ def evaluate(smart_group, membership, now=None):
         return False
     now = now or timezone.now()
     space = membership.makerspace
-    return _match(_definition(smart_group, space), facts_for(membership, now), space, now)
+    definition = _definition(smart_group, space)
+    return definition is not None and _match(definition, facts_for(membership, now), space, now)
 
 
 # -- compilation to a queryset ----------------------------------------------------------------------------------------
@@ -196,7 +204,8 @@ def smart_group_queryset(smart_group, makerspace, *, actor=None, action="manage_
         "-ends_at", "-pk")
     queryset = queryset.alias(_sg_plan=Subquery(latest.values("plan_id")[:1]),
                               _sg_ends=Subquery(latest.values("ends_at")[:1]))
-    return queryset.filter(_compile(_definition(smart_group, makerspace), makerspace, queryset, now, {}))
+    definition = _definition(smart_group, makerspace)
+    return queryset.none() if definition is None else queryset.filter(_compile(definition, makerspace, queryset, now, {}))
 
 
 def matches_ids(smart_group, makerspace, **kwargs):

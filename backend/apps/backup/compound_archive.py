@@ -69,6 +69,8 @@ class CompoundCapture:
     def capture_from_snapshot(self, *, object_plan):
         if self.expected_main_ledger is None:
             raise BackupBuildError("Compound capture was not prepared in the snapshot.")
+        if self.object_plan is not None:
+            raise BackupBuildError("The frozen object plan cannot be replaced.")
         object_plan.assert_complete()
         self.object_plan = object_plan
 
@@ -81,6 +83,8 @@ class CompoundCapture:
     def project_readable_main(self, manifest):
         if self.expected_main_ledger is None:
             raise BackupBuildError("Readable-main verification ledger is missing.")
+        if not self.source_dump_sha256 or sha256_file(self.root / "database.dump") != self.source_dump_sha256:
+            raise BackupBuildError("The frozen source dump changed before projection.")
         build_root = self.root / ".main-build"
         source_dump = build_root / "source.dump"
         build_root.mkdir()
@@ -92,6 +96,8 @@ class CompoundCapture:
                 (),
                 self.expected_main_ledger,
             )
+            if sha256_file(source_dump) != self.source_dump_sha256:
+                raise BackupBuildError("The frozen source dump changed during projection.")
             if self.object_plan is None:
                 raise BackupBuildError("Compound object ownership proof is missing.")
             self.object_plan.verify_component(

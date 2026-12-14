@@ -143,6 +143,10 @@ def test_every_serialized_asset_status_pair_uses_availability_buckets(transfer_w
             body["lines"] = [{"asset_id": asset.pk, "quantity": 1, "from_status": old, "to_status": new}]
             before = snapshot()
             response = client.post(reverse("stock-transfers", args=[space.pk]), body, format="json")
+            if old in {"issued", "reserved"}:
+                assert response_pair(response) == (400, "asset_on_loan")
+                assert snapshot() == before
+                continue
             if old != new and "retired" in {old, new}:
                 # availability_assets.move_asset_status has no retired quantity bucket.
                 assert response_pair(response) == (400, None)
@@ -154,6 +158,10 @@ def test_every_serialized_asset_status_pair_uses_availability_buckets(transfer_w
                 # FLOW-LEND: leaving or entering a loan-owned status is the loan workflow's job (evidence, scans, request
                 # state); a transfer line refuses it with a typed 409 and changes nothing.
                 assert response_pair(response) == (409, "asset_status_owned_by_loans"), (old, new, response.data)
+                assert snapshot() == before
+                continue
+            if old != new and new == "lost":
+                assert response_pair(response) == (400, "invalid_transfer_status")
                 assert snapshot() == before
                 continue
             assert response_pair(response) == (201, None), (old, new, response.data)

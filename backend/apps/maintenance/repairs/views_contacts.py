@@ -1,5 +1,7 @@
 """The technician directory, opt-in links and per-area defaults (#98, C-4)."""
 
+from collections.abc import Mapping
+
 from django.db.models import Prefetch
 from django.http import Http404
 from django.shortcuts import get_object_or_404
@@ -10,6 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.accounts.pii_presentation import MASK, pii_visible
 from apps.admin_api.permissions import IsActiveStaff, deny_local
 
 from . import areas, optin, services_contacts as svc
@@ -82,7 +85,14 @@ class TechnicianDetailView(APIView):
                    request=TechnicianContactWriteSerializer, responses={200: TechnicianContactSerializer, **ERRORS})
     def patch(self, request, pk):
         row = _contact(request.user, pk)
-        body = TechnicianContactWriteSerializer(data=request.data, partial=True)
+        data = request.data
+        if isinstance(data, Mapping):
+            data = data.copy()
+            for field in ("email", "phone", "telegram_handle"):
+                value = data.get(field)
+                if isinstance(value, str) and value.strip() == MASK:
+                    data.pop(field)
+        body = TechnicianContactWriteSerializer(data=data, partial=True)
         body.is_valid(raise_exception=True)
         values = dict(body.validated_data)
         values.pop("person_id", None)  # who an in-house entry names never changes
@@ -174,7 +184,6 @@ class TechnicianCandidatesView(APIView):
         taken = TechnicianContact.objects.filter(makerspace=space, person__isnull=False).values("person_id")
         rows = (MakerspaceMembership.staff_tracks.filter(makerspace=space, status="active").exclude(user_id__in=taken)
                 .select_related("user").order_by("user__username")[:500])
-        from apps.accounts.pii_presentation import MASK, pii_visible
         visible = pii_visible(request.user, space.pk)
         return Response([{"person_id": row.user_id, "name": (row.user.display_name or row.user.username) if visible else MASK,
                           "is_technician": rbac.can(row.user, rbac.Action.WORK_REPAIRS, space.pk)} for row in rows])

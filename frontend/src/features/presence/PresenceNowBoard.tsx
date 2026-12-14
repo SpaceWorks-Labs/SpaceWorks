@@ -5,7 +5,7 @@ import { KioskLayout } from "../../components/layouts";
 import { Card } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api";
 import { presenceApi, presenceKeys, type PresenceTVRow } from "./api";
-import { clockTime, STATUS_LABELS } from "./presenceCopy";
+import { clockTime, presenceStatusLabels } from "./presenceCopy";
 import { isRetryable } from "../../lib/api/errors";
 
 /** The server caches the projection for at most 30 s, so polling faster buys nothing. */
@@ -51,7 +51,7 @@ export function PresenceNowBoard({ slug, spaceName, enabled }: PresenceNowBoardP
         <p className="font-accent text-heading text-brand-ink tabular-nums" aria-live="polite">{rows.length}</p>
         <ul className="grid gap-1 text-base">{(["working", "attending_event", "visiting", "guest"] as const).map((status) => {
           const count = rows.filter((row) => row.status === status).length;
-          return count ? <li key={status} className="flex justify-between gap-3"><span>{STATUS_LABELS[status]}</span><span className="tabular-nums">{count}</span></li> : null;
+          return count ? <li key={status} className="flex justify-between gap-3"><span>{presenceStatusLabels()[status]}</span><span className="tabular-nums">{count}</span></li> : null;
         })}</ul>
       </Card> }} />;
 }
@@ -60,7 +60,7 @@ function PresenceTVItem({ row }: { row: PresenceTVRow }) {
   const detail = row.status === "working" ? row.project_title : row.status === "attending_event" ? row.event_title : undefined;
   return <li className="grid min-w-0 gap-1 rounded-xl border border-line bg-panel p-5">
     <p className="break-words text-2xl font-semibold text-ink">{row.display_name}</p>
-    <p className="break-words text-lg text-muted">{STATUS_LABELS[row.status] ?? row.status}{detail ? <> · <span className="text-ink">{detail}</span></> : null}</p>
+    <p className="break-words text-lg text-muted">{presenceStatusLabels()[row.status] ?? t`Status unavailable`}{detail ? <> · <span className="text-ink">{detail}</span></> : null}</p>
     <p className="text-base text-muted">{t`Here since `}<time className="tabular-nums" dateTime={row.since}>{clockTime(row.since)}</time></p>
   </li>;
 }

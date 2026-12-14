@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -65,13 +65,14 @@ it("keeps a booking invite after an outage and withholds Retry when acceptance i
 
 it("cancels a broadcast before writing and offers Retry only for the outage", async () => {
   const errors = [outage, permission];
-  request.mockImplementation(async (_path, init) => {
+  request.mockImplementation(async (path, init) => {
     if (init?.method === "POST") throw errors.shift();
+    if (String(path).includes("recipient-preview")) return { recipients: 3, limit: 2000 };
     return { plans: [], machine_types: [] };
   });
   const { cache, invalidate } = mount(<BroadcastComposer makerspaceId={7} />);
   await screen.findByRole("option", { name: "All plans" });
-  await waitFor(() => expect(screen.getByLabelText("Title")).toBeEnabled());
+  await screen.findByText("Estimated recipients: 3 eligible members.");
   change("Title", "Room change");
   change("Message", "Meet in the annex");
   const confirm = () => {
@@ -79,7 +80,7 @@ it("cancels a broadcast before writing and offers Retry only for the outage", as
     return screen.getByRole("dialog", { name: "Send this announcement?" });
   };
   let dialog = confirm();
-  expect(dialog).toHaveAccessibleDescription("This will go to all eligible members in this space.");
+  expect(dialog).toHaveAccessibleDescription("This will go to all eligible members in this space. Estimated recipients: 3 eligible members.");
   fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
   expect(writes()).toEqual([]);
   dialog = confirm();
@@ -123,12 +124,13 @@ it("keeps the setup wizard on the name step through field validation, outage and
 
 it("returns a rejected announcement title to the title field", async () => {
   const detail = "Ensure this field has no more than 200 characters.";
-  request.mockImplementation(async (_path, init) => {
+  request.mockImplementation(async (path, init) => {
     if (init?.method) throw new StructuredApiError(400, { title: [detail] });
+    if (String(path).includes("recipient-preview")) return { recipients: 3, limit: 2000 };
     return { plans: [], machine_types: [] };
   });
   const { cache } = mount(<BroadcastComposer makerspaceId={7} />);
-  await waitFor(() => expect(screen.getByLabelText("Title")).toBeEnabled());
+  await screen.findByText("Estimated recipients: 3 eligible members.");
   change("Title", "Room change");
   change("Message", "Meet in the annex");
   fireEvent.click(button("Send announcement"));

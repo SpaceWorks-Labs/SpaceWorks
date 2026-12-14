@@ -23,9 +23,10 @@ from apps.hardware_requests.serializers import IssueRejectSerializer, ReturnItem
 from apps.inventory.kit_serializers import KitPreviewSerializer
 from apps.makerspaces.guards import require_feature, require_module
 from apps.makerspaces.models import Makerspace
+from apps.hardware_requests.serializers_handover import IssueQuantitiesField
 from apps.hardware_requests.kit_contact_preview import ContactKitPreviewInputSerializer, contact_kit_rows
 from apps.hardware_requests.self_checkout_contact import contact_mode
-from apps.hardware_requests.self_checkout_views import _public_tool_makerspace
+from apps.hardware_requests.self_checkout_views import _public_tool_makerspace, _require_return_access
 from apps.hardware_requests.throttles import AnonymousRequestIpBurstThrottle, AnonymousRequestIpHourThrottle
 from apps.presence.guest_guard import require_member_or_guest
 from apps.apiclients.throttling import MemberPrincipalRateThrottle
@@ -43,6 +44,7 @@ class KitPreviewInputSerializer(serializers.Serializer):
     qr_payloads = serializers.ListField(child=serializers.CharField(max_length=64), max_length=50, required=False)
     items = DirectLoanItemSerializer(many=True, required=False, max_length=20)
     rejects = IssueRejectSerializer(many=True, required=False, max_length=20)
+    issue_quantities = IssueQuantitiesField(required=False)
     resolutions = ReturnItemResolutionSerializer(many=True, required=False, max_length=70)
 
     def validate(self, attrs):
@@ -53,7 +55,7 @@ class KitPreviewInputSerializer(serializers.Serializer):
         if attrs["phase"] == "return" and not (attrs.get("request_id") or attrs.get("loan_id")):
             raise serializers.ValidationError(gettext("A return preview requires a request or loan reference."))
         for field in ("rejects", "resolutions"):
-            ids = [row["item_id"] for row in attrs.get(field, [])]
+            ids = [row["item_id"] for row in attrs.get(field, []) if not row.get("asset_qr_payload")]
             if len(ids) != len(set(ids)):
                 raise serializers.ValidationError({field: gettext("Item references must be unique.")})
         return attrs
@@ -81,15 +83,21 @@ class StaffKitPreviewView(APIView):
             request.user, action, Makerspace.objects.all(), field="id",
             before=lambda space_id: require_module(Makerspace.objects.get(pk=space_id), "request_workflow"),
             pk=makerspace_id)
-        require_module(space, "request_workflow")
-        if data.get("loan_id") or not data.get("request_id"):
-            require_feature(space, "inventory.self_checkout")
+        if not (data["phase"] == "return" and data.get("loan_id")):
+            require_module(space, "request_workflow")
+            if data.get("loan_id") or not data.get("request_id"):
+                require_feature(space, "inventory.self_checkout")
         if data.get("container_id"):
             require_module(space, "containers")
         if data.get("loan_id"):
             loan = get_object_or_404(rbac.scope_by_action(request.user, action, PublicToolLoan.objects.all()),
                                    pk=data["loan_id"], makerspace=space, source=PublicToolLoan.Source.ADMIN_DIRECT)
-            rows = return_expectations(loan.request, _full_resolutions(loan.request))
+            if data["phase"] == "return" and loan.status != PublicToolLoan.Status.CHECKED_OUT:
+                require_module(space, "request_workflow")
+                require_feature(space, "inventory.self_checkout")
+            resolutions = (build_resolutions(loan.request, data["resolutions"])
+                           if data.get("resolutions") else _full_resolutions(loan.request))
+            rows = return_expectations(loan.request, resolutions)
         elif data.get("request_id"):
             hardware = get_object_or_404(rbac.scope_by_action(request.user, action, HardwareRequest.objects.all()),
                                        pk=data["request_id"], makerspace=space)
@@ -101,11 +109,20 @@ class StaffKitPreviewView(APIView):
                 if data.get("box_code"):
                     box = get_object_or_404(rbac.scope_by_action(request.user, action, Box.objects.all()),
                                            code=data["box_code"], makerspace=space, is_active=True)
-                rows = issue_expectations(hardware, box, data.get("rejects"))
+                rows = issue_expectations(hardware, box, data.get("rejects"), issue_quantities=data.get("issue_quantities"))
         else:
             rows = preview_targets(request.user, space, items=data.get("items", []),
                 qr_payloads=data.get("qr_payloads", []), container_id=data.get("container_id"))
         return Response(KitPreviewSerializer({"components": rows}).data)
+
+
+def member_return_kit_rows(space, user, payload):
+    qr = scanned_or_404(rbac.scope_by_makerspace(user, inventory_qr_codes(
+        QrCode.objects.filter(makerspace=space, status=QrCode.Status.ACTIVE))), payload)
+    loan = get_object_or_404(rbac.scope_by_makerspace(user, PublicToolLoan.objects.all()),
+                             qr_code=qr, makerspace=space, requester=user,
+                             source=PublicToolLoan.Source.PUBLIC_SELF_CHECKOUT, status=PublicToolLoan.Status.CHECKED_OUT)
+    return return_expectations(loan.request, _full_resolutions(loan.request))
 
 
 class MemberKitPreviewInputSerializer(serializers.Serializer):
@@ -127,9 +144,13 @@ class MemberKitPreviewView(APIView):
                    responses={200: KitPreviewSerializer, **ERRORS})
     def post(self, request, makerspace_slug):
         space = _public_tool_makerspace(makerspace_slug)
-        require_feature(space, "inventory.self_checkout")
         data = request.data
-        taking = isinstance(data, Mapping) and str(data.get("phase", "")) == "issue"
+        phase = data.get("phase") if isinstance(data, Mapping) else None
+        taking = phase == "issue"
+        if phase != "return":
+            require_feature(space, "inventory.self_checkout")
+        if phase == "return":
+            _require_return_access(request, space)
         if contact_mode(request, space, taking=taking):
             serializer = ContactKitPreviewInputSerializer(data=request.data)
             serializer.is_valid(raise_exception=True)
@@ -142,10 +163,5 @@ class MemberKitPreviewView(APIView):
         if data["phase"] == "issue":
             rows = preview_targets(request.user, space, qr_payloads=[data["payload"]], public=True)
         else:
-            qr = scanned_or_404(rbac.scope_by_makerspace(request.user, inventory_qr_codes(
-                QrCode.objects.filter(makerspace=space, status=QrCode.Status.ACTIVE))), data["payload"])
-            loan = get_object_or_404(rbac.scope_by_makerspace(request.user, PublicToolLoan.objects.all()),
-                                     qr_code=qr, makerspace=space, requester=request.user,
-                                     source=PublicToolLoan.Source.PUBLIC_SELF_CHECKOUT, status=PublicToolLoan.Status.CHECKED_OUT)
-            rows = return_expectations(loan.request, _full_resolutions(loan.request))
+            rows = member_return_kit_rows(space, request.user, data["payload"])
         return Response(KitPreviewSerializer({"components": rows}).data)

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { invalidateRefundViews } from "../refunds/refundsApi";
 import { staffRequest } from "../../../lib/api";
 import type { Paginated } from "../eventsApiTypes";
 import type { RefundPolicySummary, TicketOrder } from "../../events/ticketing/ticketingApi";
@@ -16,7 +17,8 @@ export type RefundPolicyInput = { enabled: boolean; full_before_minutes: number;
   partial_percent: number; cancellation_fee: string; policy_text: string };
 export type VenueFee = { id: number; payer: number; payer_name: string; organization: number | null; room: number | null;
   mode: "inherit" | "free" | "custom"; basis: "flat" | "per_hour"; amount: string | null;
-  status: "configured" | "charged" | "free"; charged_at: string | null; quote_total: string; payment_id: number | null };
+  status: "configured" | "charged" | "free"; charged_at: string | null; quote_total: string; payment_id: number | null;
+  charge_attempts?: number; last_charge_error?: string; charge_retry_blocked?: boolean };
 export type VenueFeeInput = { payer_id: number; organization_id?: number | null; room_id?: number | null;
   mode: VenueFee["mode"]; basis: VenueFee["basis"]; amount?: string | null };
 export type StaffOrder = TicketOrder & { buyer: number; buyer_name: string };
@@ -67,14 +69,18 @@ export function useRefundPolicy(eventId: number) {
   return { policy, save };
 }
 
-export function useVenueFee(eventId: number) {
+export function useVenueFee(eventId: number, makerspaceId = 0) {
+  const client = useQueryClient();
   const key = ["event", eventId, "venue-fee"];
   const refresh = useRefresh([key]);
   const fee = useQuery({ queryKey: key, retry: false,
     queryFn: () => staffRequest<VenueFee>(eventPath(eventId, "venue-fee")) });
   const save = useMutation({ onSuccess: refresh, mutationFn: (body: VenueFeeInput) =>
     staffRequest<VenueFee>(eventPath(eventId, "venue-fee"), send("PUT", body)) });
-  const charge = useMutation({ onSuccess: refresh, mutationFn: () =>
+  const charge = useMutation({ onSuccess: () => {
+    if (makerspaceId) invalidateRefundViews(client, makerspaceId);
+    return refresh();
+  }, mutationFn: () =>
     staffRequest<VenueFee>(`/admin/events/${eventId}/venue-fee/charge/`, send("POST")) });
   return { fee, save, charge };
 }

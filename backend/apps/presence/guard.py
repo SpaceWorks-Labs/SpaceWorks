@@ -51,7 +51,7 @@ def require_active_account(user, makerspace):
     return ActiveMemberPresence(None, None, None)
 
 
-def require_active_member(user, makerspace):
+def require_active_member(user, makerspace, *, return_only=False):
     """Identity, membership and waiver -- the half that is not about being here.
 
     Split out of `require_active_member_presence` for the flows where physical presence
@@ -68,7 +68,7 @@ def require_active_member(user, makerspace):
     Keeping it as the single implementation of the membership and waiver rules is the
     point: two copies would drift, and the copy that drifted would be an auth rule.
     """
-    _require_active_identity(user, makerspace)
+    _require_active_identity(user, makerspace, return_only=return_only)
     membership = MakerspaceMembership.objects.filter(
         user=user, makerspace=makerspace, status="active"
     ).select_related("accepted_waiver").first()
@@ -96,14 +96,15 @@ def require_active_principal(user, makerspace):
     return ActiveMemberPresence(None, None, None)
 
 
-def _require_active_identity(user, makerspace, *, any_kind=False):
+def _require_active_identity(user, makerspace, *, any_kind=False, return_only=False):
     if not is_servable(makerspace) or not (
         user
         and user.is_authenticated
         and user.pk
         and (any_kind or is_person(user))
         and user.is_active
-        and user.access_status == User.AccessStatus.ACTIVE
+        and (user.access_status == User.AccessStatus.ACTIVE
+             or (return_only and user.access_status == User.AccessStatus.RESTRICTED))
         and not user.is_tenant_dump_stub
         and not user.retired_at
         and not user.deletion_requested_at
@@ -112,7 +113,7 @@ def _require_active_identity(user, makerspace, *, any_kind=False):
         raise MemberPresenceRequired()
 
 
-def require_active_member_presence(user, makerspace):
+def require_active_member_presence(user, makerspace, *, return_only=False):
     """Membership, then waiver, then an open check-in session.
 
     **The session requirement is skipped when `apps.presence` is tombstoned, and only
@@ -141,7 +142,8 @@ def require_active_member_presence(user, makerspace):
     "is this member here right now" is the whole question; registering for a future event
     is not.
     """
-    active = require_active_member(user, makerspace)
+    active = (require_active_member(user, makerspace, return_only=True) if return_only
+              else require_active_member(user, makerspace))
     from apps.makerspaces.platform import module_enabled
     if not runtime_active("presence") or not module_enabled(makerspace, "presence"):
         return active

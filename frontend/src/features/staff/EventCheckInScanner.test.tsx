@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { StructuredApiError } from "../../lib/api";
 import EventCheckInScanner from "./EventCheckInScanner";
 
 const mocks = vi.hoisted(() => ({ resolve: vi.fn(), attend: vi.fn(), correct: vi.fn() }));
@@ -40,6 +41,17 @@ describe("event ScanWorkbench", () => {
     expect(await findGuest()).toBeDisabled();
     expect(screen.getByText(/Waitlisted registrations cannot be checked in/, { selector: "p" })).toBeVisible();
     expect(mocks.attend).not.toHaveBeenCalled();
+  });
+  it.each([
+    ["stage_incomplete", "Complete the required stage forms before continuing."],
+    ["stage_policy_invalid", "A required stage form could not be opened. Ask the event organisers to review its schedule."],
+  ])("shows check-in refusal 409 %s instead of a registration change", async (code, message) => {
+    mocks.attend.mockRejectedValue(new StructuredApiError(409, { code, detail: "Readiness refused." }));
+    show();
+    fireEvent.click(await findGuest());
+    expect(await screen.findByText(message)).toBeVisible();
+    expect(screen.queryByText(/the registration changed/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Correct attendance" })).toBeNull();
   });
   it("shows resolution failures without offering an attendance mutation", async () => {
     mocks.resolve.mockRejectedValue(new Error("That is not a check-in code for this event."));

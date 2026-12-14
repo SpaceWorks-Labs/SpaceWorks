@@ -139,10 +139,4 @@ class StripeConnectOnboardingView(APIView):
                 {"detail": gettext("Stripe Connect is unavailable.")},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
-        audit.record(
-            request.user,
-            "payments.connect_onboarding_started",
-            makerspace=makerspace,
-            target=makerspace,
-        )
         return Response({"authorize_url": authorize_url})

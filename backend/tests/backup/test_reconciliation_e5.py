@@ -46,7 +46,7 @@ def test_reconciliation_resumes_every_remote_byte_boundary(
     )
     monkeypatch.setattr(
         reconciliation.storage, "create_final_from_staging",
-        lambda staging, final: copies.append((staging, final)),
+        lambda staging, final, **expected: copies.append((staging, final)),
     )
     monkeypatch.setattr(reconciliation.storage, "delete_archive", lambda _key: True)
     monkeypatch.setattr(
@@ -62,7 +62,8 @@ def test_reconciliation_resumes_every_remote_byte_boundary(
     assert bool(copies) is (not final_exists)
 
 
-def test_pending_without_remote_bytes_is_failed_and_tombstoned(monkeypatch, tmp_path):
+def test_pending_without_remote_bytes_is_failed_and_tombstoned(monkeypatch, tmp_path, settings):
+    settings.BACKUP_OPS_DIR = tmp_path / "ops" / "work"
     _space, _recipient, archive, ledger, _size, _digest = _prepared(tmp_path)
     monkeypatch.setattr(reconciliation.storage, "object_exists", lambda _key: False)
     monkeypatch.setattr(reconciliation.storage, "delete_archive", lambda _key: True)
@@ -78,7 +79,8 @@ def test_pending_without_remote_bytes_is_failed_and_tombstoned(monkeypatch, tmp_
     assert archive.status == BackupArchive.Status.FAILED
 
 
-def test_available_artifact_only_retries_staging_cleanup(monkeypatch, tmp_path):
+def test_available_artifact_only_retries_staging_cleanup(monkeypatch, tmp_path, settings):
+    settings.BACKUP_OPS_DIR = tmp_path / "ops" / "work"
     _space, _recipient, _archive, ledger, size, digest = _prepared(tmp_path)
     artifact_ledger.mark_final_verified(ledger.pk, size, digest)
     BackupArtifactLedger.objects.filter(pk=ledger.pk).update(
@@ -123,7 +125,7 @@ def test_final_readback_precedes_any_promotion_lock(monkeypatch):
     monkeypatch.setattr(artifact_protocol.storage, "stream_verify", verify)
     monkeypatch.setattr(
         artifact_protocol.storage, "create_final_from_staging",
-        lambda *_args: events.append("create-final"),
+        lambda *_args, **_expected: events.append("create-final"),
     )
     monkeypatch.setattr(artifact_protocol.storage, "delete_archive", lambda _key: True)
     monkeypatch.setattr(

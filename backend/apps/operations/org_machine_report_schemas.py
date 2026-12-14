@@ -19,7 +19,7 @@ MACHINE_ORG_FIELDS = {
 MACHINE_ORG_GROUPS = {
     "machine-usage": USAGE_GROUPS,
     "machine-downtime": ("period", "machine_id", "status"),
-    "maintenance-activity": ("period", "machine_id"),
+    "maintenance-activity": ("period", "machine_id", "currency"),
     "machine-service": SERVICE_GROUPS,
     "printer-jobs": ("period", "machine_id", "state", "outcome"),
     "machine-errors": ("period", "machine_id", "severity"),

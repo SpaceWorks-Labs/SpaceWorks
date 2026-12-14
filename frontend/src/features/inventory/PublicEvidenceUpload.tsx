@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Camera, CircleCheck, ImageUp } from "lucide-react";
 
 import { CameraCapture } from "../../components/ui";
+import { GALLERY_ACCEPT, imageUploadMime } from "../../components/ui/galleryUpload";
 import {
   requestPublicEvidenceUpload,
   uploadPublicEvidenceFile,
@@ -53,7 +54,7 @@ export function PublicEvidenceUpload({
     try {
       const presigned = await requestPublicEvidenceUpload(slug, {
         evidence_type: evidenceType,
-        content_type: file.type,
+        content_type: imageUploadMime(file),
         size: file.size, size_bytes: file.size,
         ...(contactEmail !== undefined ? { contact_email: contactEmail } : {}),
       });
@@ -86,7 +87,7 @@ export function PublicEvidenceUpload({
         <input
           aria-label={label}
           type="file"
-          accept="image/jpeg,image/png,image/webp"
+          accept={GALLERY_ACCEPT}
           disabled={busy}
           onChange={(event) => {
             const file = event.target.files?.[0];

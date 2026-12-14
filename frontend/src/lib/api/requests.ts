@@ -76,11 +76,50 @@ export async function staffRequestBlob(
   path: string,
   options: RequestInit = {},
 ): Promise<Blob> {
+  return (await staffRequestBlobWithHeaders(path, options)).blob;
+}
+
+export async function staffRequestBlobWithHeaders(path: string, options: RequestInit = {}) {
   const response = await staffFetch(path, options);
   if (!response.ok) {
     throw apiError(response.status, await response.json().catch(() => ({})), response.headers);
   }
-  return await response.blob();
+  return { blob: await response.blob(), headers: response.headers };
+}
+
+const EXTENSIONS: Record<string, string> = {
+  "application/pdf": ".pdf",
+  "application/zip": ".zip",
+  "image/heic": ".heic",
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+  "video/mp4": ".mp4",
+  "video/webm": ".webm",
+};
+
+function staffDownloadName(disposition: string, mime: string, fallback: string) {
+  const encoded = /(?:^|;)\s*filename\*=UTF-8'[^']*'([^;]+)/i.exec(disposition);
+  let name: string | undefined;
+  if (encoded) {
+    try { name = decodeURIComponent(encoded[1].trim()); } catch { /* Fall back to filename. */ }
+  }
+  const plain = /(?:^|;)\s*filename=(?:"([^"]+)"|([^;]+))/i.exec(disposition);
+  const basename = (name ?? plain?.[1] ?? plain?.[2] ?? "").split(/[/\\]/).pop()
+    ?.replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  const filename = basename && ![".", "..", "stage-file"].includes(basename) ? basename : fallback;
+  return /\.[^.]+$/.test(filename) ? filename : filename + (EXTENSIONS[mime.split(";")[0]] ?? "");
+}
+
+export async function saveStaffDownload(path: string, fallback: string, options: RequestInit = {}) {
+  const { blob, headers } = await staffRequestBlobWithHeaders(path, options);
+  if (options.signal?.aborted) return;
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = staffDownloadName(headers.get("Content-Disposition") ?? "", blob.type, fallback);
+  anchor.click();
+  window.setTimeout(URL.revokeObjectURL.bind(URL, url), 1000);
 }
 
 type StaffWriteGuard = (path: string, method: string) => boolean;
@@ -125,16 +164,18 @@ export async function memberRequest<T>(
   return (await response.json()) as T;
 }
 
-export async function memberRequestBlob(path: string): Promise<Blob> {
-  const response = await staffFetch(path, {}, true, "person");
+export async function memberRequestBlob(path: string, options: RequestInit = {}): Promise<Blob> {
+  return (await memberRequestBlobWithHeaders(path, options)).blob;
+}
+
+export async function memberRequestBlobWithHeaders(path: string, options: RequestInit = {}) {
+  const response = await staffFetch(path, options, true, "person");
   if (!response.ok) throw apiError(response.status, await response.json().catch(() => ({})), response.headers);
-  return response.blob();
+  return { blob: await response.blob(), headers: response.headers };
 }
 
 export async function downloadStaffFile(path: string, filename: string) {
-  const response = await fetch(`${API_V1_URL}${path}`, {
-    headers: authHeaders(),
-  });
+  const response = await staffFetch(path);
   if (!response.ok) {
     throw new Error(t`Download failed (${response.status})`);
   }

@@ -10,6 +10,7 @@ import { expectNoA11yViolations } from "../../test/axe";
 const { request, state } = vi.hoisted(() => ({ request: vi.fn(), state: { timeZone: "" } }));
 vi.mock("../../lib/api", async () => ({ ...await vi.importActual<typeof import("../../lib/api")>("../../lib/api"), tenantPublicRequest: request }));
 vi.mock("../inventory/usePublicInventory", () => ({ useTenantBootstrap: () => ({ data: state.timeZone ? { makerspace: { timezone: state.timeZone }, branding: {}, theme: {}, modules: [] } : undefined }) }));
+vi.mock("../shop/useShopSpace", () => ({ useMemberSession: () => ["authenticated", vi.fn()] }));
 vi.mock("../bookings/PublicBookingForm", () => ({ PublicBookingForm: () => <h3>Booking form</h3> }));
 vi.mock("../../components/layouts/useLayoutMedia", () => ({ useLayoutMedia: () => true }));
 

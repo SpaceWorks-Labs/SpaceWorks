@@ -66,7 +66,7 @@ class EventPayoutObligationRevision(RequiredPii, Immutable):
             models.UniqueConstraint(fields=("obligation", "sequence"), name="payout_revision_sequence_unique"),
             models.UniqueConstraint(fields=("decision_uuid", "decision_revision"), condition=models.Q(kind="decision"), name="payout_decision_origin_unique"),
             models.CheckConstraint(condition=(models.Q(kind="decision", decision_uuid__isnull=False,
-                decision_revision__isnull=False) | models.Q(kind="cancellation", approved_minor=0,
+                decision_revision__isnull=False) | models.Q(kind="cancellation",
                 decision_uuid__isnull=True, decision_revision__isnull=True)), name="payout_revision_kind_shape"),
             models.CheckConstraint(condition=(models.Q(sequence=1, previous_revision__isnull=True)
                 | models.Q(sequence__gt=1, previous_revision__isnull=False)), name="payout_revision_chain_shape"),

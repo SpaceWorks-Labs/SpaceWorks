@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { BulkImport } from "./BulkImport";
+import { StructuredApiError } from "../../../lib/api/errors";
 import type { Makerspace } from "./shared";
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../../lib/api", () => ({ staffRequest: request }));
@@ -48,10 +49,20 @@ it("reads an .xlsx on the server and moves to column matching with its headers",
 });
 
 it("shows the server's reason when an .xlsx cannot be read", async () => {
- request.mockRejectedValueOnce(new Error("XLSX file could not be read."));
+ request.mockRejectedValueOnce(new StructuredApiError(400, { file: ["XLSX file could not be read."] }));
  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><BulkImport makerspace={{ id: 7, slug: "forge" } as Makerspace} /></QueryClientProvider>);
  fireEvent.change(screen.getByLabelText("Upload CSV or XLSX"), { target: { files: [new File(["x"], "bad.xlsx")] } });
  expect(await screen.findByText(/XLSX file could not be read/)).toBeInTheDocument();
+});
+
+it("maps a file preview's typed encoding error to a row-free message", async () => {
+ request.mockRejectedValueOnce(new StructuredApiError(400, { code: "invalid_file_encoding", detail: "Private row data" }));
+ render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><BulkImport makerspace={{ id: 7, slug: "forge" } as Makerspace} /></QueryClientProvider>);
+ const file = new File(["name\nCordless drill"], "parts.csv");
+ fireEvent.change(screen.getByLabelText("Upload CSV or XLSX"), { target: { files: [file] } });
+ fireEvent.click(await screen.findByRole("button", { name: "Preview" }));
+ expect(await screen.findByText("Save the file as CSV UTF-8 and try again.")).toBeVisible();
+ expect(screen.queryByText("Private row data")).toBeNull();
 });
 
 it("blocks import until QR code conflicts in the file are fixed", async () => {
@@ -79,5 +90,6 @@ it("refreshes the inventory list and categories after an applied import (UX-B 1.
  const keys = spy.mock.calls.map(([filters]) => JSON.stringify(filters?.queryKey));
  expect(keys).toContain(JSON.stringify(["inventory", 7]));
  expect(keys).toContain(JSON.stringify(["categories", 7]));
+ expect(keys).toContain(JSON.stringify(["staff-allowances", 7]));
  spy.mockRestore();
 });

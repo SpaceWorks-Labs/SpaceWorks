@@ -8,7 +8,8 @@ import { SegmentedControl } from "../../../components/ui";
 import { DetailLayout } from "../../../components/layouts";
 import { OperationsReportNavigation, OperationsReportPicker } from "./OperationsReportNavigation";
 import { ReportSchedules } from "./ReportSchedules";
-import { reportFormats } from "./operationsReportsConfig";
+import { exportFormats } from "./operationsReportsConfig";
+import type { ReportExportFormat } from "./ReportExportDialog";
 import { type Makerspace, useStaffGet } from "./shared";
 import { type ReportCatalog, type ReportKey } from "./operationsReportsConfig";
 import { ServerReportViews } from "./ServerReportViews";
@@ -98,8 +99,8 @@ export function OperationsReports({
 
   const exportReport = useOperationsReportExport({ reports: availableExports, grain: effectiveGrain,
     filters: { months, status: paymentStatus, subject_type: paymentSubject }, reportsBase, dateSuffix, aggregate });
-  const formats = selected ? reportFormats(selected) : [];
-  const exportSelected = (format: "csv" | "xlsx") => exportReport.mutate({ report: selectedReport, format });
+  const formats = selected ? exportFormats(selected) : [];
+  const exportSelected = (format: ReportExportFormat) => exportReport.mutate({ report: selectedReport, format });
   const canExport = formats.length > 0 && availableExports.some(report => report.key === selectedReport);
   const setPreset = (value: string) => {
     setRangePreset(value);
@@ -187,6 +188,7 @@ export function OperationsReports({
         filters={{ ...(selectedReport === "member-retention" && months ? { months } : {}),
           ...(selectedReport === "payment-reconciliation" ? { status: paymentStatus, subject_type: paymentSubject } : {}) }} /> : null}
       {exportReport.error ? <p role="alert" className="text-sm text-danger">{t`Couldn't export this report: ${exportReport.error.message}`}</p> : null}
+    {exportReport.dialog}
     {availableExports.length ? <DetailLayout presentation="drawer" open={exportsOpen} onClose={() => setExportsOpen(false)}
       title={t`Export reports`} state={{ status: "ready" }} main={<OperationsReportExports reports={availableExports} selectedReport={selectedReport}
         onSelect={selectReport} reportsBase={reportsBase} dateSuffix={dateSuffix} grain={effectiveGrain} aggregate={aggregate}

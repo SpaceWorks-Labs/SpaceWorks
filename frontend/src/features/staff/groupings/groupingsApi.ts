@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
-import { plural, t } from "@lingui/core/macro";
+import { plural } from "@lingui/core/macro";
 
 import { memberRequest, staffRequest, StructuredApiError } from "../../../lib/api";
 
@@ -44,7 +44,7 @@ export const groupingsApi = {
   setStaffScope: (id: number, membershipId: number, valueIds: number[]) =>
     staffRequest<{ membership_id: number; value_ids: number[] }>(`${space(id)}/staff/${membershipId}/grouping-scope`, json("PUT", { value_ids: valueIds })),
   myGroupings: (id: number) => memberRequest<MyGrouping[]>(`/member/makerspaces/${id}/my-groupings`),
-  dimensions: (id: number) => staffRequest<GroupingDimensionList>(`${space(id)}/grouping-dimensions`),
+  dimensions: (id: number, archived = false) => staffRequest<GroupingDimensionList>(`${space(id)}/grouping-dimensions${archived ? "?archived=1" : ""}`),
   createDimension: (id: number, input: { name: string; kind: "list" | "tree"; ask_on_join: boolean; required_on_join: boolean }) =>
     staffRequest<GroupingDimension>(`${space(id)}/grouping-dimensions`, json("POST", input)),
   updateDimension: (id: number, dimensionId: number, input: Partial<Pick<GroupingDimension, "name" | "ask_on_join" | "required_on_join">>) =>
@@ -55,7 +55,13 @@ export const groupingsApi = {
     staffRequest<GroupingValue>(`${space(id)}/grouping-dimensions/${dimensionId}/values`, json("POST", input)),
   archiveValue: (id: number, valueId: number) =>
     staffRequest<GroupingValue>(`${space(id)}/grouping-values/${valueId}/archive`, { method: "POST" }),
-  smartGroups: (id: number) => staffRequest<SmartGroup[]>(`${space(id)}/smart-groups`),
+  restoreDimension: (id: number, dimensionId: number) =>
+    staffRequest<GroupingDimension>(`${space(id)}/grouping-dimensions/${dimensionId}/restore`, { method: "POST" }),
+  restoreValue: (id: number, valueId: number) =>
+    staffRequest<GroupingValue>(`${space(id)}/grouping-values/${valueId}/restore`, { method: "POST" }),
+  restoreSmartGroup: (id: number, groupId: number) =>
+    staffRequest<SmartGroup>(`${space(id)}/smart-groups/${groupId}/restore`, { method: "POST" }),
+  smartGroups: (id: number, archived = false) => staffRequest<SmartGroup[]>(`${space(id)}/smart-groups${archived ? "?archived=1" : ""}`),
   createSmartGroup: (id: number, input: { name: string; description?: string; definition: SmartCondition }) =>
     staffRequest<SmartGroup>(`${space(id)}/smart-groups`, json("POST", input)),
   archiveSmartGroup: (id: number, groupId: number) =>
@@ -68,7 +74,7 @@ export const groupingsApi = {
     staffRequest<{ membership_id: number; values: Record<string, GroupingValue> }>(`${space(id)}/memberships/${membershipId}/groupings`, json("PUT", { values })),
   activity: (id: number, page: number, filters: ActivityFilters) => {
     const query = new URLSearchParams({ page: String(page) });
-    for (const [key, value] of Object.entries(filters)) if (value) query.set(key, key === "start" || key === "end" ? new Date(value).toISOString() : value);
+    for (const [key, value] of Object.entries(filters)) if (value) query.set(key, key === "start" || key === "end" ? new Date(`${value}T00:00:00`).toISOString() : value);
     return staffRequest<ActivityPage>(`/admin/makerspace/${id}/activity?${query}`);
   },
 };
@@ -93,8 +99,7 @@ export function groupingErrorText(error: unknown): string {
   if (error instanceof StructuredApiError && error.status === 409 && error.code === "smart_group_in_use") {
     const ids = error.body.plan_ids;
     const count = Array.isArray(ids) ? ids.length : 0;
-    return count > 0 ? plural(count, { one: "# membership plan renews by this group, and an archived group would stop its renewals. Clear the group on that plan under Membership plans, then archive it.", other: "# membership plans renew by this group, and an archived group would stop every one of those renewals. Clear the group on those plans under Membership plans, then archive it." })
-      : t`A membership plan renews by this group, and an archived group would stop its renewals. Clear the group on that plan, then archive it.`;
+    if (count > 0) return plural(count, { one: "# membership plan renews by this group, and an archived group would stop its renewals. Clear the group on that plan under Membership plans, then archive it.", other: "# membership plans renew by this group, and an archived group would stop every one of those renewals. Clear the group on those plans under Membership plans, then archive it." });
   }
   return error instanceof Error ? error.message : "";
 }

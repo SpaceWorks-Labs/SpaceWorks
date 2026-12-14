@@ -12,16 +12,67 @@ from apps.apiclients.person_auth import (
     PersonalAccessTokenAuthentication,
     admit_person,
 )
+from apps.makerspaces.models import MakerspaceMembership
 
 
 PERSON_AUTHENTICATORS = (PersonalAccessTokenAuthentication, OAuthPersonAuthentication)
 
 
+def has_tenant_wide_authority(actor, targets):
+    """Read the existing role grants for a notice, even when RBAC hides a paused space."""
+    from apps.accounts import rbac
+    from apps.admin_api.permissions import active_user
+    from apps.accounts.platform_authority import is_platform_superadmin
+    from apps.accounts.rbac_memberships import _membership_for
+    from apps.accounts.staff_identity import is_person
+
+    if is_platform_superadmin(actor):
+        return True
+    if not is_person(actor) or not active_user(actor) or actor.is_tenant_dump_stub:
+        return False
+    return all(
+        rbac.Action.MANAGE_MAKERSPACE in rbac.actions_for_membership(_membership_for(actor, target))
+        for target in targets
+    )
+
+
+def has_row_standing(actor, makerspace_id):
+    """Member, staff, organization member or grant holder of this space, whatever its lock state (rows, not rbac's action set)."""
+    if getattr(actor, "is_superuser", False) or getattr(actor, "account_kind", None) == "platform":
+        return True
+    if MakerspaceMembership._base_manager.filter(makerspace_id=makerspace_id, user_id=actor.pk, status="active").exists():  # both tracks
+        return True
+    from apps.organizations.models import OrganizationMembership
+    if OrganizationMembership.objects.filter(user_id=actor.pk, status="active",
+                                             organization__makerspace_links__makerspace_id=makerspace_id).exists():
+        return True
+    from apps.makerspaces.resource_grant_sources import has_authority
+    return has_authority(actor, makerspace_ids=[makerspace_id])
+
+
+def check_native_notice_scope(request, actor, targets):
+    grant = getattr(request, "validated_native_grant", None)
+    if grant is None:
+        return
+    selected = getattr(request, "selected_makerspace_id", None)
+    if selected is not None and set(targets) != {selected}:
+        raise NotFound()
+    if staff_grant_matches_targets(grant, targets):
+        return
+    if grant.authority == "member" and all(
+        MakerspaceMembership.track_manager(MakerspaceMembership.Track.COMMUNITY).filter(
+            user=actor, makerspace_id=target, status="active").exists()
+        for target in targets
+    ):
+        return
+    raise NotFound()
+
+
 @contextmanager
 def _discard_admission_writes():
-    # Staff admission can lazily create an MFA grace row and its audit entry.
-    # A discarded probe must never start the person's grace period.
-    with transaction.atomic():
+    from apps.accounts.mfa_grace import read_only_grace
+
+    with read_only_grace(), transaction.atomic():
         try:
             yield
         finally:
@@ -55,10 +106,6 @@ class PersonCredentialProbe:
     def authenticate_header(self, request):
         return self.authenticator.authenticate_header(request)
 
-    def record_activity(self, request):
-        if isinstance(self.authenticator, PersonalAccessTokenAuthentication):
-            self.authenticator._record_activity(request.auth)
-
 
 class LockedJWTAuthentication(SpaceWorksJWTAuthentication):
     def __init__(self, paused_targets):
@@ -68,20 +115,6 @@ class LockedJWTAuthentication(SpaceWorksJWTAuthentication):
     def authenticate(self, request):
         with _discard_admission_writes():
             return self.validate(request)
-
-    def record_activity(self, request):
-        if getattr(request, "claim_session", None) is not None:
-            return
-        if getattr(request, "device_grant", None) is not None:
-            from apps.accounts.authentication_device import record_native_request
-            from apps.accounts.restricted_admission import restricted_route_admitted
-
-            record_native_request(request, request.user, request.auth,
-                                  restricted_ok=restricted_route_admitted(request.user, request))
-        else:
-            from apps.accounts.channel_activity import note_web_request
-
-            note_web_request(request, request.user, request.auth)
 
     def _enforce_surface(self, user, token, request, *, grant, restricted_ok):
         try:

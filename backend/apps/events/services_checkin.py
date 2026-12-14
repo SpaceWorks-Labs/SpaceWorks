@@ -229,11 +229,15 @@ def collect_at_desk(registration, *, actor, method="", reference="", received_at
             logger.exception("event_desk_checkout_failed", extra={"payment_id": payment.pk})
             raise OrderRefused("payments_unavailable", gettext("Payments are temporarily unavailable."))
         record(actor, "event.payment_collected_at_desk", makerspace=event.makerspace, target=registration,
-               meta={"registration_id": registration.pk, "payment_id": payment.pk, "terminal": True, "method": ""})
+               meta={"registration_id": registration.pk, "payment_id": payment.pk, "terminal": True, "method": "",
+                     "amount": str(payment.amount), "currency": payment.currency, "proposed": False,
+                     "payment_status": payment.status})
         return {"payment": payment, "checkout_url": url}
     settlement = {"method": method, "reference": reference or "", "received_at": received_at or timezone.now()}
     result = reconcile_payments(actor=actor, makerspace_id=event.makerspace_id, payment_ids=[payment.pk],
                                 target_status=Payment.Status.PAID_OFFLINE, settlement=settlement)[0]
     record(actor, "event.payment_collected_at_desk", makerspace=event.makerspace, target=registration,
-           meta={"registration_id": registration.pk, "payment_id": payment.pk, "terminal": False, "method": method})
+           meta={"registration_id": registration.pk, "payment_id": payment.pk, "terminal": False, "method": method,
+                 "amount": str(result.amount), "currency": result.currency, "proposed": result.status == Payment.Status.PENDING,
+                 "payment_status": result.status})
     return {"payment": result, "checkout_url": ""}

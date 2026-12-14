@@ -49,4 +49,11 @@ describe("participant stage view", () => {
     render(<StageChecklist stage={stage({ content_mode: "presentation" })} project={project} />);
     expect(screen.getByText(/Nothing to upload/)).toBeTruthy();
   });
+
+  it("shows labels for accepted file families and video hosts", () => {
+    render(<StageChecklist stage={stage({ min_files: 1, accepted_families: ["fab-3dprint"], video_hosts: ["youtube"] })} project={project} />);
+    expect(screen.getByText(/3D printing file/)).toBeVisible();
+    expect(screen.getByText(/YouTube/)).toBeVisible();
+    expect(screen.queryByText(/fab-3dprint/)).toBeNull();
+  });
 });

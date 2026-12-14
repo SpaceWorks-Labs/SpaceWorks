@@ -10,7 +10,10 @@ export function OpenToAllToggle({ machineId, makerspaceId, value, canEdit }: { m
   const client = useQueryClient();
   const [current, setCurrent] = useState(value);
   const save = useMutation({ mutationFn: (next: boolean) => setOpenToAll(machineId, next),
-    onSuccess: async (result) => { setCurrent(result.open_to_all_members); await client.invalidateQueries({ queryKey: machineKeys.list(makerspaceId) }); } });
+    onSuccess: async (result) => { setCurrent(result.open_to_all_members); await Promise.all([
+      client.invalidateQueries({ queryKey: machineKeys.list(makerspaceId) }),
+      client.invalidateQueries({ queryKey: machineKeys.detail(machineId) }),
+    ]); } });
   return <div className="grid gap-1">
     <label className="flex min-h-11 items-center gap-2 text-sm">
       <input type="checkbox" checked={current} disabled={!canEdit || save.isPending} onChange={event => save.mutate(event.target.checked)} />

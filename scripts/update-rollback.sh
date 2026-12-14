@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 # Failed image deployment leaves forward migrations in place; never restore data here.
-# This is only the in-flight rollback of a FAILED update to the images that were running when it
-# started. It is not a downgrade path: upgrades are forward-only (decision 219g), the updater
-# refuses an older target, and a deliberate return to an older version means restoring the
-# pre-upgrade backup (docs/install-and-update.md#rolling-back).
+# This is the in-flight fallback of a failed update. The explicit --rollback path
+# restores the database and matching host configuration before starting old images.
 rollback_application_images() {
   UPDATE_ROLLBACK_PROVEN=0
   [[ "$previous_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-main\.[0-9]+\.[0-9a-f]{12}$ ]] || return 0
@@ -27,7 +25,7 @@ rollback_application_images() {
   else
     "${COMPOSE[@]}" stop "$APP_SERVICE" "${WORKER_SERVICES[@]}" || true
     say "ERROR: automatic rollback to $previous_version failed."
-    say "Restore backups/$backup_name and the previous image tag manually."
+    say 'Run scripts/update.sh --rollback to restore the verified pre-update backup.'
     return 1
   fi
 }

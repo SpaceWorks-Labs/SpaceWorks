@@ -3,7 +3,7 @@ import { isRetryable, placeFieldErrors, StructuredApiError } from "../../lib/api
 import { eligibilityMessage } from "../../lib/eligibilityCopy";
 import { formatLocale } from "../../lib/format";
 import { t } from "@lingui/core/macro";
-import { ErrorText, Field, ListRow, Modal } from "../../components/ui";
+import { ErrorText, Field, ListRow, Modal, StatusBadge } from "../../components/ui";
 import { useEffect, useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -16,6 +16,7 @@ import { customAnswerErrors } from "../forms/customFormTypes";
 import { CustomFormFields } from "../forms/CustomFormFields";
 import type { CustomAnswers, CustomFormSchema } from "../forms/customFormTypes";
 import { staffRequest } from "../../lib/api";
+import { registrationStatusLabel } from "./registrationLabels";
 
 const EVENT_TONES = ["border-accent", "border-brand", "border-success", "border-warn"] as const;
 type CollaborativeEventWithPolicy = CollaborativeEvent & {
@@ -25,6 +26,7 @@ type CollaborativeEventWithPolicy = CollaborativeEvent & {
   registration_requires_approval: boolean;
   effective_registration_cutoff_at: string | null;
   registration_open: boolean;
+  my_registration_status?: string | null;
   series: { public_token: string; title: string } | null;
 };
 
@@ -92,6 +94,7 @@ export function PartnerEvents({
       // has to be refetched or the member sees no code for the event they just joined.
       queryClient.invalidateQueries({ queryKey: ["member", slug, "activity"] }),
       queryClient.invalidateQueries({ queryKey: ["member", slug, "partner-events"] }),
+      queryClient.invalidateQueries({ queryKey: ["member", slug, "payments"] }),
     ]); setOpenId(null); setAnswers({}); setAcceptedWaiver(null); },
     onError: (error, variables) => {
       if (error instanceof StructuredApiError) {
@@ -152,7 +155,8 @@ export function PartnerEvents({
           // again would be a second, meaningless agreement.
           const waiver = event.host_slug === slug ? null : event.host_waiver;
           const consentKey = `${event.id}:${event.host_waiver?.id}:${event.host_waiver?.version}`;
-          const open = openId === event.id;
+          const registrationStatus = event.my_registration_status === "cancelled" ? null : event.my_registration_status;
+          const open = !registrationStatus && openId === event.id;
           const tickets = event.ticket_types ?? [];
           const mustExpand = needsAnswers || Boolean(waiver) || Boolean(event.ticket_selection_required) || tickets.length > 0 || event.registration_audience === "invite" || Boolean(event.promo_codes_enabled);
           const blocked = Boolean(waiver) && !(
@@ -193,7 +197,8 @@ export function PartnerEvents({
           );
           return (
             <li key={event.id} className={`border-l-2 ${EVENT_TONES[event.id % EVENT_TONES.length]} py-2 pl-3`}>
-              <ListRow title={event.title} identity={{ kind: "date", date: event.starts_at }} meta={`Hosted by ${event.host_name}`} right={open ? undefined : registrationButton} />
+              <ListRow title={event.title} identity={{ kind: "date", date: event.starts_at }} meta={`Hosted by ${event.host_name}`}
+                right={registrationStatus ? <StatusBadge status={registrationStatus} label={registrationStatusLabel(registrationStatus)} /> : open ? undefined : registrationButton} />
               {open ? <Modal open title={t`Register for ${event.title}`} onClose={() => { setOpenId(null); setAcceptedWaiver(null); }} footer={registrationButton}>
               <EventPrice amount={event.payment_amount ?? "0"} currency={event.currency ?? ""} tickets={tickets} ticketRequired={event.ticket_selection_required} />
               {open ? <div className="mt-3 grid gap-2">
@@ -258,7 +263,7 @@ export function PartnerEvents({
         })}</ul></section>)}
       </div>
       {register.error && openId === null ? <ErrorText message={registrationFields.general}
-        onRetry={retryRegistration && rows.some(event => event.id === register.variables?.eventId && event.registration_open
+        onRetry={retryRegistration && rows.some(event => event.id === register.variables?.eventId && event.registration_open && !event.my_registration_status
           && !event.host_waiver) ? () => { if (register.variables) register.mutate(register.variables); } : undefined} /> : null}
     </section>
   );

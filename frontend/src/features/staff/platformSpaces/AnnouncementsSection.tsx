@@ -1,11 +1,12 @@
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { CollapsibleSection, EmptyState, ErrorText, ListRow, Pagination, RelativeTime, StatusPill, type Tone } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
-import { ActionDialog } from "./ActionDialog";
+import { ActionDialog, actionErrorText } from "./ActionDialog";
 import { AnnouncementForm } from "./AnnouncementForm";
-import { severityLabels, useAnnouncements, useCancelAnnouncement, type Announcement } from "./announcementsApi";
+import { severityLabels, useAnnouncements, useCancelAnnouncement, useRetryAnnouncementEmail, type Announcement } from "./announcementsApi";
+import { formatNumber } from "../../../lib/format";
 import { PAGE_SIZE } from "./spacesApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
@@ -28,9 +29,26 @@ function audience(row: Announcement) {
 
 /** The optional email and member-visibility notes, each after a separator. */
 function extras(row: Announcement) {
-  const notes = [row.email_sent_at ? t`emailed to ${row.email_recipient_count}` : row.send_email ? t`email pending` : "",
+  const failed = row.email_failed_count ?? 0;
+  const notes = [
+    row.email_skipped_at ? t`email skipped` : row.email_sent_at || failed > 0
+      ? t`emailed to ${formatNumber(row.email_recipient_count)}` : row.send_email ? t`email pending` : "",
+    failed > 0 && !row.email_skipped_at ? plural(failed, {
+      one: "email failed for # recipient",
+      other: "email failed for # recipients",
+    }) : "",
     row.show_to_members ? t`members see it` : ""];
   return notes.filter(Boolean).map(note => ` · ${note}`).join("");
+}
+
+function RetryEmail({ row }: { row: Announcement }) {
+  const retry = useRetryAnnouncementEmail();
+  return <div className="grid gap-2">
+    <button type="button" className="desk-button" disabled={retry.isPending} aria-label={t`Retry failed email for ${row.title}`}
+      onClick={() => retry.mutate(row.id)}>{t`Retry failed email`}</button>
+    {retry.isSuccess ? <p role="status" className="text-sm text-muted">{t`Email retry requested.`}</p> : null}
+    {retry.isError ? <ErrorText message={actionErrorText(retry.error)} /> : null}
+  </div>;
 }
 
 /** Platform announcements: compose one, see what is live or scheduled, cancel one. */
@@ -51,6 +69,7 @@ export function AnnouncementsSection() {
           {extras(row)}</>}
         right={<div className="flex flex-wrap items-center gap-2">
           <StatusPill label={STATUS()[row.status][0]} tone={STATUS()[row.status][1]} />
+          {row.status === "live" && !row.email_skipped_at && (row.email_failed_count ?? 0) > 0 ? <RetryEmail row={row} /> : null}
           {row.status === "live" || row.status === "scheduled" ? <button type="button" className="desk-button-danger-outline"
             aria-label={t`Cancel ${row.title}`} onClick={() => setCancelling(row)}>{t`Cancel…`}</button> : null}
         </div>} />)}</div>}

@@ -18,6 +18,7 @@ from apps.operations.models_rollups import (  # noqa: F401,E402
 )
 from apps.operations.models_report_schedules import (  # noqa: F401,E402
     ReportDelivery,
+    ReportFileCleanup,
     ReportSchedule,
 )
 
@@ -37,8 +38,17 @@ class StockTransfer(models.Model):
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.APPLIED)
     created_at = models.DateTimeField(auto_now_add=True)
     applied_at = models.DateTimeField(null=True, blank=True)
+    idempotency_key_hash = models.CharField(max_length=64, blank=True, default="", editable=False)
+    request_fingerprint = models.CharField(max_length=64, blank=True, default="", editable=False)
 
     class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["makerspace", "idempotency_key_hash"],
+                condition=~models.Q(idempotency_key_hash=""),
+                name="uniq_stock_transfer_idempotency_key",
+            ),
+        ]
         indexes = [
             models.Index(
                 fields=["makerspace", "-created_at"],
@@ -217,7 +227,21 @@ class QrPrintBatchItem(models.Model):
             models.UniqueConstraint(fields=["batch", "qr_code"], name="uniq_qr_print_batch_item_qr"),
         ]
 
+
+class AssetGenerationReceipt(models.Model):
+    makerspace = models.ForeignKey(Makerspace, on_delete=models.CASCADE, related_name="+")
+    key_fingerprint = models.CharField(max_length=64)
+    request_fingerprint = models.CharField(max_length=64)
+    result = models.JSONField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["makerspace", "key_fingerprint"], name="uniq_asset_generation_key"),
+        ]
+
+
 from .models_cloud_jobs import CloudTaskState, CloudTickRun, CloudTickRateWindow  # noqa: F401,E402
+from .models_report_exports import ReportExportJob  # noqa: F401,E402
 from .models_cloud_email import CloudEmailBudgetAccount, CloudEmailReservation  # noqa: F401,E402
 from .models_storage_capabilities import StorageCapabilityState  # noqa: F401,E402
 from .models_cloud_usage import (CloudUsageSample, CloudObjectUsageReceipt,

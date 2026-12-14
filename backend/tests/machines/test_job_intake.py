@@ -97,16 +97,17 @@ def test_submission_rechecks_module_switch_at_makerspace_lock(storage, monkeypat
     staged = upload(client, w)
     assert staged.status_code == 201, staged.content
     from apps.machines import job_intake
-    original = job_intake._payload
+    original = job_intake.submission_key
 
-    def disable_presence(queue, data):
+    # A module writer can commit before submit_job locks the space row.
+    def disable_presence(request, data, *, surface):
         from apps.makerspaces.models import Makerspace
         space = Makerspace.objects.get(pk=w.space.pk)
         space.enabled_modules = [key for key in space.enabled_modules if key != "presence"]
         space.save(update_fields=["enabled_modules"])
-        return original(queue, data)
+        return original(request, data, surface=surface)
 
-    monkeypatch.setattr(job_intake, "_payload", disable_presence)
+    monkeypatch.setattr(job_intake, "submission_key", disable_presence)
     denied = submit(client, w, [staged.json()["file_id"]])
     assert denied.status_code == 404 and denied.json()["code"] == "machine_intake_unavailable"
     assert not MachineServiceRequest.objects.filter(makerspace=w.space).exists()

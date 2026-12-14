@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
+import { activatePseudoLocale, pseudo } from "../../../test/pseudoLocale";
 import { EmailTemplateEditor } from "./EmailTemplateEditor";
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../../lib/api", () => ({ staffRequest: request }));
@@ -20,6 +21,16 @@ function open() {
     </MemoryRouter>
   </QueryClientProvider>);
 }
+it("translates the editor tabs and template categories", async () => {
+  const restore = activatePseudoLocale(["Edit", "Preview", "Hardware", "Members"]);
+  try {
+    open();
+    expect(await screen.findByText(pseudo("Edit"))).toBeVisible();
+    expect(screen.getAllByText(pseudo("Preview")).length).toBeGreaterThan(0);
+    expect(screen.getByText(content => content.includes(pseudo("Hardware")) && content.includes(pseudo("Members")))).toBeVisible();
+  } finally { restore(); }
+});
+
 it("inserts merge fields in the focused body and discards without saving", async () => {
   open();
   const body = await screen.findByRole("textbox", { name: "Plain text body" });

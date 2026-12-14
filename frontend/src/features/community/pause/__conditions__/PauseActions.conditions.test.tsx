@@ -74,14 +74,15 @@ it("refreshes an early self-service resume with an exact empty DELETE body", asy
   expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: pauseKeys.mine(3) });
 });
 
+const memberList = "/admin/makerspaces/3/membership-pauses?status=active&membership=12";
 const panels = [
-  { name: "the pause desk", node: () => <PauseDesk makerspaceId={3} /> },
-  { name: "the member terms", node: () => <StaffMemberPause makerspaceId={3} membershipId={12} features={["membership.freeze"]} /> },
+  { name: "the pause desk", path: list, node: () => <PauseDesk makerspaceId={3} /> },
+  { name: "the member terms", path: memberList, node: () => <StaffMemberPause makerspaceId={3} membershipId={12} features={["membership.freeze"]} /> },
 ];
-it.each(panels)("conceals an ended pause on $name without offering Retry", async ({ name, node }) => {
+it.each(panels)("conceals an ended pause on $name without offering Retry", async ({ name, node, path: listPath }) => {
   const error = new StructuredApiError(404, { code: "not_found", detail: "Not found." });
   vi.mocked(staffRequest).mockImplementation(async (path, options) => {
-    if (path === list && !options) return { count: 1, results: [active] };
+    if (path === listPath && !options) return { count: 1, results: [active] };
     if (path === staff && options?.method === "DELETE") throw error;
     throw new Error("Unexpected request: " + path);
   });
@@ -94,21 +95,21 @@ it.each(panels)("conceals an ended pause on $name without offering Retry", async
   expect(invalidate).not.toHaveBeenCalled();
 });
 
-it.each(panels)("shows a disabled pause feature at $name without mutation controls", async ({ node }) => {
+it.each(panels)("shows a disabled pause feature at $name without mutation controls", async ({ node, path }) => {
   const detail = "membership.freeze is turned off for this makerspace.";
   const error = new StructuredApiError(404, { code: "feature_disabled", detail });
   vi.mocked(staffRequest).mockRejectedValue(error);
   mount(node());
   expect(await screen.findByText(detail)).toBeVisible();
   expect(error).toMatchObject({ status: 404, code: "feature_disabled" });
-  expect(staffRequest).toHaveBeenCalledExactlyOnceWith(list);
+  expect(staffRequest).toHaveBeenCalledExactlyOnceWith(path);
   expect(screen.queryByRole("button", { name: /Pause membership|Resume|Retry/ })).not.toBeInTheDocument();
 });
 
 it("retries an outage on the staff pause form using the originally submitted values", async () => {
   let attempts = 0;
   vi.mocked(staffRequest).mockImplementation(async (path, options) => {
-    if (path === list && !options) return { count: attempts === 2 ? 1 : 0, results: attempts === 2 ? [active] : [] };
+    if (path === memberList && !options) return { count: attempts === 2 ? 1 : 0, results: attempts === 2 ? [active] : [] };
     if (path === staff && options?.method === "POST") {
       if (++attempts === 1) throw new StructuredApiError(503, { code: "service_unavailable", detail: "Service unavailable." });
       return active;

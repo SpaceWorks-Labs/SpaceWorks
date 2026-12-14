@@ -10,12 +10,16 @@ from django.utils.translation import gettext
 from decimal import Decimal
 
 from django.db import transaction
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
 from apps.machines.consumable_scope import pool_serves_machine
 from apps.machines.metering import MeteringUnit, metering_unit_for_pool
 from apps.machines.models import Machine, MachineConsumableAdjustment, MachineServiceRequest, MachineUsageEntry
+from apps.machines.service_errors import ConsumablePoolRetired
+from apps.machines.services import _retired
+from apps.payments.money import trim_money
 
 
 def _locked_link(service_request, machine):
@@ -40,13 +44,39 @@ def _locked_link(service_request, machine):
     return request, locked
 
 
+def _usage_price(machine, member, price, *, pool, minutes, quantity, unit):
+    if price is None and pool is None:
+        from apps.payments.availability import charge_tracking_enabled
+        from apps.payments.pricing import quote
+
+        if charge_tracking_enabled(machine.makerspace, "machines"):
+            priced = quote(machine.makerspace, "machines", member=member, params={
+                "machine": machine, "minutes": minutes,
+                "quantity": 0 if unit == MeteringUnit.MINUTES else quantity,
+            })
+            if priced.lines:
+                price = priced.total
+    if price is None:
+        return None
+    try:
+        field = MachineUsageEntry._meta.get_field("price")
+        parsed = field.to_python(price)
+        field.run_validators(parsed)
+    except DjangoValidationError as exc:
+        raise ValidationError({"price": exc.messages}) from exc
+    return trim_money(parsed)
+
+
 @transaction.atomic
-def log_typed_manual_usage(machine, actor, *, duration_minutes, outcome, percent_complete, reason="", grams=0, quantity=None, metering_unit=None, pool=None, service_request=None, note="", member=None, started_at=None):
+def log_typed_manual_usage(machine, actor, *, duration_minutes, outcome, percent_complete, reason="",
+                           grams=0, quantity=None, metering_unit=None, pool=None, service_request=None,
+                           note="", member=None, started_at=None, price=None):
     from apps.machines.service_consumable_pools import _apply, _grams, _locked_pool, _validate_pool
     if service_request is not None:
         service_request, machine = _locked_link(service_request, machine)
     else:
         machine = Machine.objects.select_for_update(no_key=True, of=("self",)).select_related("makerspace").get(pk=machine.pk)
+    _retired(machine)
     if outcome not in {"success", "failed"}:
         raise ValidationError({"outcome": gettext("Outcome must be success or failed.")})
     if not isinstance(duration_minutes, int) or duration_minutes < 0:
@@ -61,29 +91,33 @@ def log_typed_manual_usage(machine, actor, *, duration_minutes, outcome, percent
         pool = _locked_pool(pool)
         if not pool_serves_machine(pool, machine):
             raise ValidationError({"consumable_pool": gettext("Consumable pool is incompatible with this machine.")})
+        if not pool.is_active:
+            raise ConsumablePoolRetired()
         _validate_pool(machine, pool)
-    usage_unit = metering_unit or (metering_unit_for_pool(pool.unit) if pool else None) or MeteringUnit.WEIGHT
+    configured_unit = (machine.machine_type.capability_config or {}).get("metering_unit")
+    usage_unit = metering_unit or (metering_unit_for_pool(pool.unit) if pool else configured_unit) or MeteringUnit.WEIGHT
     if usage_unit not in MeteringUnit.values:
         raise ValidationError({"metering_unit": gettext("Unsupported metering unit.")})
     if pool is not None and metering_unit_for_pool(pool.unit) != usage_unit:
         raise ValidationError({"metering_unit": gettext("Consumable pool unit is incompatible with this metering unit.")})
     from apps.machines.usage_attribution import validate_attribution
     member = validate_attribution(machine, member, started_at)
+    minutes = Decimal(duration_minutes) * percent_complete / 100
+    price = _usage_price(machine, member, price, pool=pool, minutes=minutes, quantity=quantity, unit=usage_unit)
     entry = MachineUsageEntry.objects.create(
         member=member, started_at=started_at,
-        machine=machine, hours=(Decimal(duration_minutes) * Decimal(percent_complete) / Decimal("6000")).quantize(Decimal("0.01")),
+        machine=machine, hours=(minutes / 60).quantize(Decimal("0.01")),
         source=MachineUsageEntry.Source.TYPED_MANUAL, service_request=service_request, consumable_pool=pool,
         duration_minutes=duration_minutes, outcome=outcome, percent_complete=percent_complete,
         reason=str(reason).strip(), consumed_grams=grams, note=str(note).strip(), logged_by=actor,
-        metering_unit=usage_unit, consumed_quantity=quantity,
+        metering_unit=usage_unit, consumed_quantity=quantity, price=price,
     )
-    if quantity:
-        if pool is None:
-            raise ValidationError({"consumable_pool": gettext("A consumable pool is required when quantity is recorded.")})
+    if pool is not None and quantity:
         _apply(pool, actor, kind=MachineConsumableAdjustment.Kind.MANUAL, delta=-quantity, usage_entry=entry, service_request=service_request, reason=reason, metering_unit=usage_unit)
     audit.record(
         actor, "machine.typed_usage_logged", makerspace=machine.makerspace, target=entry,
         meta={"machine_id": machine.pk, "usage_entry_id": entry.pk, "duration_minutes": duration_minutes,
-              "outcome": outcome, "grams": str(grams), "quantity": str(quantity), "metering_unit": usage_unit},
+              "outcome": outcome, "grams": str(grams), "quantity": str(quantity), "metering_unit": usage_unit,
+              "price": str(price) if price is not None else None},
     )
     return entry

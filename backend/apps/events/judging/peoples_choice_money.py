@@ -32,10 +32,13 @@ def is_space_cash(prize):
 
 def unpaid_winners(event):
     """Winning standings of a published cash prize the space pays, with no standing payout."""
+    from .provider_values import snapshot_is_eligible
+
     result, prize = published_prize(event)
     if not is_space_cash(prize):
         return []
-    return [row for row in result.standings.filter(winner=True).order_by("pk") if not standing_paid(row)]
+    return [row for row in result.standings.filter(winner=True).order_by("pk")
+            if snapshot_is_eligible(event.pk, row.submission_snapshot_id) and not standing_paid(row)]
 
 
 def owed(event):

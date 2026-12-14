@@ -64,14 +64,6 @@ def _session_types(session_ids):
     return dict(MachineSession.objects.filter(pk__in=session_ids).values_list("pk", "machine_type_id"))
 
 
-def _event_ids(registration_ids):
-    if not registration_ids:
-        return {}
-    from apps.events.models import EventRegistration
-
-    return dict(EventRegistration.objects.filter(pk__in=registration_ids).values_list("pk", "event_id"))
-
-
 def _account(method):
     return "cash" if method == "cash" else "bank"
 
@@ -89,13 +81,20 @@ def money_rows(space, date_range=None):
     subjects = {row["payment_id"]: row for row in collected + refunded}
     from apps.payments.models import Payment
 
-    payments = {pk: (subject_type, subject_id) for pk, subject_type, subject_id in Payment.objects.filter(
-        pk__in=subjects).values_list("pk", "subject_type", "subject_id")}
+    payment_rows = Payment.objects.filter(makerspace=space, pk__in=subjects).values_list(
+        "pk", "subject_type", "subject_id", "event_id_snapshot",
+    )
+    payments = {}
+    snapshots = {}
+    for pk, kind, subject_id, snapshot in payment_rows:
+        payments[pk] = kind, subject_id
+        snapshots[pk] = snapshot
     machine = _machine_types([sid for kind, sid in payments.values() if kind == "machine_service_request"])
     sessions = _session_types([sid for kind, sid in payments.values() if kind == "machine_session"])
-    events = _event_ids([sid for kind, sid in payments.values() if kind == "event_registration"])
-    from apps.events.orders_finance import subject_event_ids  # lane L6: orders and venue fees
-    event_money = subject_event_ids(payments.values())
+    from apps.events.orders_finance import subject_event_ids
+    event_money = subject_event_ids(
+        (subject for pk, subject in payments.items() if snapshots[pk] is None), makerspace_id=space.pk,
+    )
     for row, column, amount_key in [*((r, "income", "collected_amount") for r in collected),
                                     *((r, "refunds", "refunded_amount") for r in refunded)]:
         subject_type, subject_id = payments.get(row["payment_id"], (row["subject_type"], None))
@@ -105,8 +104,7 @@ def money_rows(space, date_range=None):
             currency=row["currency"], amount=Decimal(row[amount_key]),
             machine_type_id=(machine.get(subject_id) if subject_type == "machine_service_request"
                              else sessions.get(subject_id) if subject_type == "machine_session" else None),
-            event_id=(events.get(subject_id) if subject_type == "event_registration"
-                      else event_money.get((subject_type, subject_id))),
+            event_id=snapshots.get(row["payment_id"]) or event_money.get((subject_type, subject_id)),
             category=subject_type, account=_account(method),
             provider=method if row["row_kind"] in ("online_settlement", "refund") and method in ONLINE else "",
             method=method, subject_type=subject_type, row_id=f"{row['row_kind']}:{row['row_id']}",
@@ -136,7 +134,7 @@ def _ledger_rows(space, date_range):
             continue
         yield MoneyRow(at=at, column="other_income" if entry.kind == "receipt" else "expenses",
                        domain=entry.domain, currency=entry.currency, amount=entry.amount,
-                       machine_type_id=entry.machine_type_id, event_id=entry.event_id, category=entry.category,
+                       machine_type_id=entry.machine_type_id, event_id=entry.event_id or entry.event_id_snapshot, category=entry.category,
                        account=entry.account, method=entry.method, row_id=f"ledger:{entry.pk}")
 
 
@@ -156,5 +154,5 @@ def _payout_rows(space, date_range):
             continue
         amount = Decimal(entry.amount_minor).scaleb(-minor_unit_exponent(entry.currency))
         yield MoneyRow(at=entry.paid_at, column="payouts", domain="events", currency=entry.currency.lower(),
-                       amount=amount, event_id=entry.obligation.event_id, category="reimbursement",
+                       amount=amount, event_id=entry.obligation.event_id or entry.obligation.event_id_snapshot, category="reimbursement",
                        account=_account(entry.method), method=entry.method, row_id=f"payout:{entry.pk}")

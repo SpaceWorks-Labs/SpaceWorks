@@ -20,7 +20,7 @@ _FIELDS = {
     "makerspaces.VolunteerHourEntry": ("id makerspace member minutes worked_on description source source_ref status "
                                        "submitted_by reviewed_by reviewed_at review_note created_at"),
     "makerspaces.VolunteerCredit": ("id makerspace member minutes_converted kind amount days currency status "
-                                    "applied_payment applied_amount applied_at split_from void_reason created_by "
+                                    "applied_payment applied_amount applied_at applied_renewal_term applied_renewal_currency split_from void_reason created_by "
                                     "created_at"),
 }
 PROJECTED_LABELS = frozenset(_FIELDS)
@@ -40,7 +40,7 @@ _PRESERVED = {
                                     "operation_id"),
     "makerspaces.VolunteerHourEntry": ("minutes worked_on description source source_ref status reviewed_at "
                                        "review_note created_at"),
-    "makerspaces.VolunteerCredit": ("minutes_converted kind amount days currency status applied_amount applied_at "
+    "makerspaces.VolunteerCredit": ("minutes_converted kind amount days currency status applied_amount applied_at applied_renewal_term applied_renewal_currency "
                                     "void_reason created_at"),
 }
 

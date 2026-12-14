@@ -1,4 +1,6 @@
 from django.http import Http404
+from django.utils.translation import gettext
+from rest_framework.exceptions import ValidationError
 from apps.accounts.bare_lookup import get_object_or_404, get_or_bare_404
 
 from apps.accounts import rbac
@@ -90,3 +92,8 @@ def target_for_rebind(user, target_type, target_id):
     else:
         queryset = rbac.scope_by_action(user, action, InventoryAsset.objects.select_for_update())
     return get_object_or_404(queryset, pk=target_id)
+
+
+def require_labelable_asset(asset):
+    if asset.status == InventoryAsset.Status.RETIRED:
+        raise ValidationError({"detail": gettext("Retired units cannot be labelled.")}, code="asset_retired")

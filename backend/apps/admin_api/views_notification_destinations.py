@@ -21,6 +21,7 @@ from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.admin_api.serializers_notification_destinations import (
     NotificationDestinationSerializer,
+    NotificationDestinationUpdateSerializer,
     NotificationDestinationWriteSerializer,
     save_destination,
 )
@@ -113,7 +114,7 @@ class NotificationDestinationListView(APIView):
             if channel_key:
                 require_module(makerspace, channel_key)
             payload.validate_unique_label(makerspace, data)
-            if data["channel"] == ChatNotificationChannel.WEBHOOK:
+            if data["channel"] == ChatNotificationChannel.WEBHOOK and data.get("is_active", True):
                 # LM-3 (decision 284): the NUMBER of outbound webhook endpoints is a limit key; serialise
                 # concurrent creators on the makerspace row, then refuse with the typed 409.
                 from apps.managed_hosting.extra_quotas import check_extra_quota
@@ -124,7 +125,7 @@ class NotificationDestinationListView(APIView):
                 label=data["label"],
                 telegram_chat_id=(data.get("telegram_chat_id") or "").strip(),
                 is_active=data.get("is_active", True),
-                payload_version=data["payload_version"],
+                payload_version=data.get("payload_version", 1),
             )
             raw = (data.get("webhook_url") or "").strip()
             if raw:
@@ -162,15 +163,16 @@ class NotificationDestinationDetailView(APIView):
         return makerspace, get_object_or_404(_queryset(makerspace), pk=destination_id)
 
     @extend_schema(
-        request=NotificationDestinationWriteSerializer,
+        request=NotificationDestinationUpdateSerializer,
         responses={
             200: NotificationDestinationSerializer,
             400: OpenApiResponse(description="Invalid destination."),
+            **errors(401, 403, 404, 409),
         },
     )
     def put(self, request, makerspace_id, destination_id, *args, **kwargs):
         makerspace, destination = self._destination(request, makerspace_id, destination_id)
-        payload = NotificationDestinationWriteSerializer(
+        payload = NotificationDestinationUpdateSerializer(
             data=request.data, context={"instance": destination}
         )
         payload.is_valid(raise_exception=True)
@@ -179,10 +181,16 @@ class NotificationDestinationDetailView(APIView):
         with _destination_write(makerspace, data.get("scope")) as makerspace:
             destination = get_object_or_404(_queryset(makerspace).select_for_update(), pk=destination_id)
             payload.validate_unique_label(makerspace, data)
+            was_active = destination.is_active
+            is_active = data.get("is_active", was_active)
+            if destination.channel == ChatNotificationChannel.WEBHOOK and is_active and not was_active:
+                from apps.managed_hosting.extra_quotas import check_extra_quota
+                check_extra_quota(makerspace, "webhook_endpoints")
             destination.label = data["label"]
-            destination.telegram_chat_id = (data.get("telegram_chat_id") or "").strip()
-            destination.is_active = data.get("is_active", True)
-            destination.payload_version = data["payload_version"]
+            if "telegram_chat_id" in data:
+                destination.telegram_chat_id = data["telegram_chat_id"].strip()
+            destination.is_active = is_active
+            destination.payload_version = data.get("payload_version", destination.payload_version)
             raw = (data.get("webhook_url") or "").strip()
             if raw:
                 # Blank means "keep the stored credential": the caller cannot read it back,
@@ -203,6 +211,8 @@ class NotificationDestinationDetailView(APIView):
                     "destination_id": destination.pk,
                     "channel": destination.channel,
                     "credential_changed": bool(raw),
+                    "is_active_before": was_active,
+                    "is_active_after": is_active,
                 },
             )
         destination = _queryset(makerspace).get(pk=destination.pk)

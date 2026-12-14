@@ -65,6 +65,8 @@ DONATION_PATTERNS = [
          name="admin-sponsor-restore"),
     path(f"{SPACE}/sponsors/<int:pk>/logo", logo.SponsorLogoView.as_view(), name="admin-sponsor-logo"),
     path(f"{SPACE}/sponsors/<int:pk>/charges", sponsors.ChargeListView.as_view(), name="admin-sponsor-charges"),
+    path(f"{SPACE}/sponsors/<int:pk>/charges/event-options", sponsors.ChargeEventOptionsView.as_view(),
+         name="admin-sponsor-charge-event-options"),
     path(f"{SPACE}/sponsors/<int:pk>/event-links", sponsors.EventLinkListView.as_view(),
          name="admin-sponsor-event-links"),
 ]

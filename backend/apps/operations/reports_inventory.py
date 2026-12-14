@@ -242,9 +242,7 @@ def _products(makerspace_id):
 
 
 def _assets(makerspace_id):
-    # Exclude assets of archived products so the summary's asset total stays
-    # consistent with the archived-excluded product/quantity figures.
-    qs = InventoryAsset.objects.exclude(product__is_archived=True)
+    qs = InventoryAsset.objects.filter(product__is_archived=False).exclude(status=InventoryAsset.Status.RETIRED)
     if makerspace_id is None:
         ids = eligible_makerspace_ids("asset_units") if module_available("asset_units") else []
         return qs.filter(makerspace_id__in=ids)

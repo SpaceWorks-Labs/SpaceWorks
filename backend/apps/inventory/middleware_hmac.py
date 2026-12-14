@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.http import JsonResponse
-from django.utils import timezone
+from django.utils import timezone, translation
 from rest_framework.exceptions import NotFound
 from apps.apiclients import telemetry
 from apps.apiclients.read_prefixes import requires_signed_read
@@ -57,10 +57,7 @@ class FrontendHMACMiddleware(PublishableKeyMixin, ClientScopeMixin):
                 log_would_reject(request)
         if self._should_reject_invalid(request) and not is_valid:
             if getattr(request, "_api_client_signed_target_hidden", False):
-                response = JsonResponse({"detail": str(NotFound().detail), "code": "not_found"}, status=404)
-                response["Cache-Control"] = "private, no-store"
-                response["Referrer-Policy"] = "no-referrer"
-                return response
+                return self._hidden_target_response()
             if failure_reason(request) == NONCE_STORE_UNAVAILABLE:
                 # The signature was good; the replay guard could not be consulted. Retryable,
                 # and never accepted unproven (decision 339).
@@ -69,7 +66,37 @@ class FrontendHMACMiddleware(PublishableKeyMixin, ClientScopeMixin):
                 response["Retry-After"] = "5"
                 return response
             return JsonResponse({"detail": gettext("Invalid client signature.")}, status=401)
-        return self.get_response(request)
+        hidden = self._concealed_write_response(request) if is_valid else None
+        if hidden is not None:
+            hidden["Content-Language"] = translation.get_language() or settings.LANGUAGE_CODE
+        response = self.get_response(request)
+        if hidden is not None and getattr(request, "_source_gate_concealed", False):
+            return hidden
+        return response
+
+    @staticmethod
+    def _hidden_target_response():
+        response = JsonResponse({"detail": str(NotFound().detail), "code": "not_found"}, status=404)
+        response["Cache-Control"] = "private, no-store"
+        response["Referrer-Policy"] = "no-referrer"
+        return response
+
+    def _concealed_write_response(self, request):
+        from apps.apiclients import scope_registry
+        from apps.tenant_migration.http_tenant_registry import SAFE_METHODS
+
+        refusal = getattr(request, "source_gate_refusal", None)
+        if not refusal or not refusal[0] or request.method in SAFE_METHODS or not self._should_reject_invalid(request):
+            return None
+        entry = scope_registry.lookup(scope_registry.resolve_view_name(request), request.method)
+        if entry is None or entry.target_mode == scope_registry.TARGET_GLOBAL:
+            return None
+        # Select the response a correctly presented credential would receive at
+        # this layer if its tenant target were absent. Validation above still
+        # checks the signature, replay protection, scope and tenant binding.
+        if getattr(request, "api_client_signature_verified", False):
+            return self._hidden_target_response()
+        return JsonResponse({"detail": gettext("Invalid client signature.")}, status=401)
 
     def _should_reject_invalid(self, request):
         if request.method == "OPTIONS" or not self._is_protected_path(request):

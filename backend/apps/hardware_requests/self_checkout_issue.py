@@ -7,9 +7,10 @@ from apps.makerspaces.local_time import add_local_days
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.audit import services as audit
-from apps.accounts.account_obligations import lock_obligation_owner
+from apps.hardware_requests.workflow_utils import lock_active_borrower
 from apps.inventory import availability
 from apps.boxes.models import QrScanEvent
 from apps.evidence.finalization import charge_storage_once
@@ -19,7 +20,7 @@ from apps.hardware_requests import guest_lending
 from apps.hardware_requests.direct_loan_returns import validate_evidence_upload
 from apps.hardware_requests.due_policy import effective_due
 from apps.hardware_requests.models import PublicToolLoan
-from apps.hardware_requests.self_checkout_evidence import _lock_unused_evidence, _public_evidence
+from apps.hardware_requests.self_checkout_evidence import _lock_unused_evidence, _public_evidence, replayed_handover
 from apps.hardware_requests.self_checkout_helpers import _checkout_target, _issued_request, _locked_qr
 from apps.hardware_requests.workflow_errors import InvalidTransition, RequestValidationError
 from apps.makerspaces.guards import require_feature, require_feature_locked
@@ -30,7 +31,7 @@ from apps.hardware_requests import kit_checklists as kits
 from apps.hardware_requests.loan_eligibility import require_loan_eligible
 
 
-def checkout_tool(makerspace, requester, payload, *, evidence_id, remark="", kit_checklist=None, contact=None):
+def checkout_tool(makerspace, requester, payload, *, evidence_id, remark="", kit_checklist=None, contact=None, fingerprint=""):
     """Issue a QR tool to ``requester``; ``contact`` is an account-less borrower (#91).
 
     With ``contact``, ``requester`` is the space's inert principal and the confirmed
@@ -48,7 +49,7 @@ def checkout_tool(makerspace, requester, payload, *, evidence_id, remark="", kit
     require_member_account(requester)
     current = require_feature(makerspace.pk, "inventory.self_checkout")
     if not is_servable(current):
-        raise RequestValidationError("Makerspace is not available.")
+        raise RequestValidationError(gettext("Makerspace is not available."))
     evidence = _public_evidence(
         makerspace, requester, evidence_id, EvidencePhoto.EvidenceType.ISSUE
     )
@@ -58,9 +59,13 @@ def checkout_tool(makerspace, requester, payload, *, evidence_id, remark="", kit
         assert_write_allowed(makerspace.pk)
         makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
         makerspace = require_feature_locked(makerspace, "inventory.self_checkout")
-        requester = lock_obligation_owner(requester)
+        requester = lock_active_borrower(makerspace, requester)
         if not is_servable(makerspace):
-            raise RequestValidationError("Makerspace is not available.")
+            raise RequestValidationError(gettext("Makerspace is not available."))
+        prior = replayed_handover(makerspace, requester.pk, evidence_id, fingerprint, returning=False)
+        if prior is not None:
+            prior._handover_replayed = True
+            return prior
         _lock_unused_evidence(evidence, issue=True)
         charge_storage_once(evidence, finalized.size)
         mark_consumed(evidence)
@@ -121,7 +126,8 @@ def checkout_tool(makerspace, requester, payload, *, evidence_id, remark="", kit
             "public_tool.checked_out",
             makerspace=makerspace,
             target=hardware_request,
-            meta={"qr_id": qr.id, "target": target_label},
+            meta={"qr_id": qr.id, "target": target_label,
+                  **({"handover_fingerprint": fingerprint} if fingerprint else {})},
         )
         # Lane L15 (A10): self-checkout loans are charged like reviewed loans. An
         # account-less borrower (#91) has no account to owe it; the raise is skipped.

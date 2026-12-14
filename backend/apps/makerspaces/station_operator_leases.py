@@ -16,7 +16,7 @@ from django.conf import settings
 from django.core import signing
 from django.db import transaction
 from django.utils import timezone
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import APIException, PermissionDenied
 
 from apps.accounts import rbac
 from apps.accounts.models import User
@@ -27,6 +27,12 @@ from apps.makerspaces.models_station_leases import StationOperatorLease
 LEASE_SALT = "spaceworks.kiosk.operator-lease.v1"
 LEASE_HEADER = "X-Kiosk-Operator-Lease"
 LEASE_REFUSAL = gettext_lazy("Invalid operator lease.")
+
+
+class LeaseExpired(APIException):
+    status_code = 409
+    default_code = "lease_expired"
+    default_detail = gettext_lazy("The operator lease has expired.")
 
 
 def _lease_meta(lease, **extra):
@@ -98,18 +104,16 @@ def issue_lease(*, station, credential, session_id, session_expires_at, user):
 
 
 def resolve_lease(token, *, station, credential, session_id, user):
-    """Return the live lease for this exact request, or refuse uniformly."""
+    """Disclose expiry only after verifying all of the lease bindings."""
     try:
         payload = signing.loads(token or "", salt=LEASE_SALT)
         lease_id = UUID(payload["lease_id"])
     except Exception:
         raise PermissionDenied(LEASE_REFUSAL) from None
     lease = StationOperatorLease.objects.filter(pk=lease_id).first()
-    now = timezone.now()
     valid = (
         lease is not None
         and lease.revoked_at is None
-        and lease.expires_at > now
         and payload.get("station_id") == station.pk == lease.station_id
         and lease.makerspace_id == station.makerspace_id
         and payload.get("session_id") == str(session_id) == str(lease.station_session_id)
@@ -119,6 +123,8 @@ def resolve_lease(token, *, station, credential, session_id, user):
     )
     if not valid:
         raise PermissionDenied(LEASE_REFUSAL)
+    if lease.expires_at <= timezone.now():
+        raise LeaseExpired()
     return lease
 
 

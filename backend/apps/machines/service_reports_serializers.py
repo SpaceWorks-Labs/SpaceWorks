@@ -59,6 +59,11 @@ class MachineServiceReportSerializer(serializers.Serializer):
     consumption = MachineServiceConsumptionSerializer(many=True)
     failure_summary = MachineServiceFailureSerializer(many=True)
 
+class PrinterPaymentTotalsSerializer(serializers.Serializer):
+    due = MoneyField(max_digits=13, decimal_places=3)
+    paid = MoneyField(max_digits=13, decimal_places=3)
+
+
 class PrinterServiceReportRowSerializer(_ScopedSerializer):
     machine_id = serializers.IntegerField()
     machine_name = serializers.CharField()
@@ -67,8 +72,10 @@ class PrinterServiceReportRowSerializer(_ScopedSerializer):
     failed_partial_hours = serializers.FloatField()
     manual_hours = serializers.FloatField()
     consumed_grams = serializers.DecimalField(max_digits=12, decimal_places=2)
-    payment_due = MoneyField(max_digits=13, decimal_places=3)
-    payment_paid = MoneyField(max_digits=13, decimal_places=3)
+    payment_due = MoneyField(max_digits=13, decimal_places=3, allow_null=True)
+    payment_paid = MoneyField(max_digits=13, decimal_places=3, allow_null=True)
+    payment_currency = serializers.CharField(allow_null=True)
+    payments_by_currency = serializers.DictField(child=PrinterPaymentTotalsSerializer())
 
 
 class PrinterServiceReportSerializer(serializers.Serializer):

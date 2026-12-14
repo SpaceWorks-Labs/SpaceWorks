@@ -20,6 +20,8 @@ function show(allowed: string[], completionReady = false) {
   return { invalidate, onSaved };
 }
 const confirm = (title: string, button: string) => fireEvent.click(within(screen.getByRole("dialog", { name: title })).getByRole("button", { name: button }));
+const chooseReason = () => fireEvent.change(within(screen.getByRole("dialog")).getByLabelText("Reason"),
+  { target: { value: "plans_changed" } });
 beforeEach(() => { api.request.mockReset(); });
 
 describe("owner actions on my role", () => {
@@ -32,12 +34,14 @@ describe("owner actions on my role", () => {
     const { invalidate, onSaved } = show(["withdraw"]);
     fireEvent.click(screen.getByRole("button", { name: "Withdraw my application" }));
     expect(api.request).not.toHaveBeenCalled();
+    expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Withdraw my application" })).toBeDisabled();
+    chooseReason();
     confirm("Withdraw this application?", "Withdraw my application");
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(81));
     const [path, init] = api.request.mock.calls[0];
     expect(path).toBe("/member/makerspaces/9/events/42/role-applications/81/withdraw/");
     expect(init.headers["Idempotency-Key"]).toBeTruthy();
-    expect(JSON.parse(init.body)).toMatchObject({ expected_version: 4, reason_code: "availability_changed" });
+    expect(JSON.parse(init.body)).toMatchObject({ expected_version: 4, reason_code: "plans_changed" });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["event", 42] });
   });
   it("decline is offered only once completion is ready", () => {
@@ -48,6 +52,7 @@ describe("owner actions on my role", () => {
     api.request.mockRejectedValue(new StructuredApiError(409, { detail: "raw", code: "stale_version" }));
     const { invalidate, onSaved } = show(["withdraw"]);
     fireEvent.click(screen.getByRole("button", { name: "Withdraw my application" }));
+    chooseReason();
     confirm("Withdraw this application?", "Withdraw my application");
     expect(await screen.findByRole("alert")).toHaveTextContent("This changed in another session. Refresh, review the current state, and try again.");
     expect(onSaved).not.toHaveBeenCalled();
@@ -58,6 +63,7 @@ describe("owner actions on my role", () => {
     api.request.mockReturnValue(new Promise(resolve => { finish = resolve; }));
     show(["withdraw"]);
     fireEvent.click(screen.getByRole("button", { name: "Withdraw my application" }));
+    chooseReason();
     confirm("Withdraw this application?", "Withdraw my application");
     await waitFor(() => expect(api.request).toHaveBeenCalledTimes(1));
     expect(api.request).toHaveBeenCalledTimes(1);

@@ -150,14 +150,14 @@ def test_deployment_snapshot_manifest_is_v3_with_integer_coverage(
     assert "spaceworks-phase5a-v3" in SUPPORTED_ARCHIVE_FORMATS
 
 
-def test_v3_preflight_refuses_missing_content_ledger(tmp_path):
+def test_v3_preflight_refuses_missing_signed_declarations(tmp_path):
     restore = _restore()
     manifest_path = tmp_path / "manifest.json"
     manifest_path.write_text(
         json.dumps(_manifest(restore, "spaceworks-phase5a-v3")), encoding="utf-8"
     )
 
-    with pytest.raises(CommandError, match="ledger is required"):
+    with pytest.raises(CommandError, match=r"\[format_version\]"):
         call_command(
             "backup_control", "preflight", str(restore.pk),
             "--manifest", str(manifest_path), "--bundle", str(tmp_path),
@@ -184,9 +184,7 @@ def test_preflight_refuses_a_partial_archive(tmp_path):
 @pytest.mark.parametrize(
     "format_name", ("spaceworks-phase5a-v2", "spaceworks-phase5a-v3")
 )
-def test_v2_and_v3_preflight_accept_valid_content_ledgers(
-    monkeypatch, settings, tmp_path, format_name
-):
+def test_preflight_refuses_an_unsigned_manifest_even_with_a_valid_content_ledger(tmp_path, format_name):
     restore = _restore()
     payload = tmp_path / "database.dump"
     payload.write_bytes(b"database")
@@ -199,12 +197,12 @@ def test_v2_and_v3_preflight_accept_valid_content_ledgers(
     manifest_path.write_text(
         json.dumps(_manifest(restore, format_name, contents)), encoding="utf-8"
     )
-    _permit_remaining_preflight(monkeypatch, settings, tmp_path)
-
-    call_command(
-        "backup_control", "preflight", str(restore.pk),
-        "--manifest", str(manifest_path), "--bundle", str(tmp_path),
-    )
+    reason = "format_unsupported" if format_name.endswith("v2") else "format_version"
+    with pytest.raises(CommandError, match=rf"\[{reason}\]"):
+        call_command(
+            "backup_control", "preflight", str(restore.pk),
+            "--manifest", str(manifest_path), "--bundle", str(tmp_path),
+        )
 
     restore.refresh_from_db()
-    assert restore.stage == RestoreOperation.Stage.PREFLIGHT
+    assert restore.stage == RestoreOperation.Stage.CLAIMED

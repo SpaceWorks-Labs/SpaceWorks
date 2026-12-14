@@ -40,8 +40,8 @@ def canonical_png(content):
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             with Image.open(BytesIO(content)) as image:
-                if (image.format not in ("PNG", "JPEG", "WEBP") or image.width * image.height > MAX_PIXELS
-                        or getattr(image, "n_frames", 1) != 1):
+                if (image.format not in ("PNG", "JPEG", "MPO", "WEBP") or image.width * image.height > MAX_PIXELS
+                        or (image.format != "MPO" and getattr(image, "n_frames", 1) != 1)):
                     raise PhotoUnavailable()
                 image.load()
                 image.thumbnail((1200, 1200))

@@ -131,6 +131,9 @@ class Machine(models.Model):
     is_active = models.BooleanField(default=True)
     # Decision 319: when on, every active member may use this machine with no grant.
     open_to_all_members = models.BooleanField(default=False)
+    required_quiz = models.ForeignKey(
+        "forms_quiz.Quiz", null=True, blank=True, editable=False, on_delete=models.RESTRICT, related_name="+",
+    )
     service_file_policy = models.JSONField(
         default=default_service_file_policy,
         validators=[validate_service_file_policy],
@@ -164,6 +167,8 @@ class Machine(models.Model):
     def clean(self):
         super().clean()
         validate_machine_payload(self.machine_type, self.type_payload)
+        if self.required_quiz_id and self.required_quiz.makerspace_id != self.makerspace_id:
+            raise ValidationError({"required_quiz": gettext("Choose a test from this makerspace.")})
 
 
 class MachineOperator(models.Model):

@@ -10,6 +10,7 @@ from django.utils.translation import gettext
 from django.db import transaction
 from django.db.models import Q
 from django.http import Http404
+from apps.core.ascii_int import ascii_int
 from apps.accounts.bare_lookup import get_object_or_404, get_or_bare_404
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -20,7 +21,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.accounts.models import User
 from apps.admin_api.machine_access import refuse_if_retired, resolve_machine
 from apps.admin_api.permissions import IsActiveStaff
 from apps.audit import services as audit
@@ -90,9 +90,15 @@ class MachineAccessCreateSerializer(serializers.Serializer):
         return attrs
 
 
+class MachineAccessGrantFailureSerializer(serializers.Serializer):
+    member_id = serializers.IntegerField()
+    membership_id = serializers.IntegerField(required=False, help_text="Present only for an admitted member.")
+    detail = serializers.CharField()
+
+
 class MachineAccessCreateResultSerializer(serializers.Serializer):
     granted = MachineAccessGrantSerializer(many=True)
-    failed = serializers.ListField(child=serializers.DictField())
+    failed = MachineAccessGrantFailureSerializer(many=True)
 
 
 class OpenAccessSerializer(serializers.Serializer):
@@ -131,11 +137,12 @@ class MachineAccessView(APIView):
         rows = MachineAccessGrant.objects.filter(makerspace=space).select_related(
             "member", "machine", "machine_type", "granted_by", "makerspace")
         for key in ("machine_id", "machine_type_id", "member_id"):
-            value = request.query_params.get(key)
-            if value:
-                if not value.isdigit():
+            raw = request.query_params.get(key)
+            if raw:
+                value = ascii_int(raw)
+                if value is None:
                     raise serializers.ValidationError({key: gettext("Must be a number.")})
-                rows = rows.filter(**{key: int(value)})
+                rows = rows.filter(**{key: value})
         source = request.query_params.get("source")
         if source:
             # `source=migration` is the "review converted grants" list (decision 335(a)).
@@ -174,13 +181,16 @@ class MachineAccessView(APIView):
         # and an id that exists nowhere get the same answer, so the route is no global user-id oracle.
         # Decision 963: a unit/grouping-limited machine manager reaches only members inside their scope; an
         # out-of-scope id gets the same "not a member" answer as an id that exists nowhere.
-        members = list(User.objects.filter(is_active=True, pk__in=narrow_memberships(MakerspaceMembership.objects.filter(
-            makerspace=space, status="active", user_id__in=wanted), request.user, space.pk,
-            "manage_machines").values("user_id")))
-        found = {m.pk for m in members}
+        memberships = narrow_memberships(MakerspaceMembership.objects.filter(
+            makerspace=space, status="active", user__is_active=True, user_id__in=wanted,
+        ), request.user, space.pk, "manage_machines").select_related("user")
+        admitted = {membership.user_id: membership for membership in memberships}
+        members = [membership.user for membership in admitted.values()]
         done, failed = bulk_grant(request.user, space, members, machine=machine, machine_type=machine_type,
                                   expires_at=v.get("expires_at"), note=v.get("note", ""))
-        failed += [{"member_id": pk, "detail": gettext(NOT_A_MEMBER)} for pk in sorted(wanted) if pk not in found]
+        for failure in failed:
+            failure["membership_id"] = admitted[failure["member_id"]].pk
+        failed += [{"member_id": pk, "detail": gettext(NOT_A_MEMBER)} for pk in sorted(wanted - admitted.keys())]
         return Response({"granted": MachineAccessGrantSerializer(done, many=True).data, "failed": failed}, status=201)
 
 

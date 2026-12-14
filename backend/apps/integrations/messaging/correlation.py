@@ -75,10 +75,25 @@ def claim_canonical_probe(delivery):
     if row.state in {"blocked", "confirmed"}:
         return row.state
     if row.probe_started_at and row.probe_started_at <= now - timedelta(hours=72):
-        return "expired"
+        if row.probe_notification_delivery_id == delivery.pk:
+            return "ambiguous"
+        row.probe_delivery_id = None
+        row.probe_notification_delivery = delivery
+        row.probe_started_at = now
+        row.save(update_fields=["probe_delivery", "probe_notification_delivery", "probe_started_at"])
+        record(None, "messaging.probe_expired", makerspace=delivery.makerspace, target=row)
+        return "probe"
     if row.probe_notification_delivery_id != delivery.pk:
         return "wait"
     return "probe" if created else "ambiguous"
+
+
+def reset_correlation(sender_key, phone_hash, observed_at):
+    from django.db.models import Q
+
+    return bool(MessagingRecipientCorrelation.objects.filter(
+        channel="whatsapp", sender_key=sender_key, phone_hash=phone_hash,
+    ).filter(Q(state="blocked") | Q(state="probing", probe_started_at__lte=observed_at)).delete()[0])
 
 
 def release_canonical_probe(delivery):

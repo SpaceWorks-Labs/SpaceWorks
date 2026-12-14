@@ -4,6 +4,7 @@ import { staffRequest } from "../../lib/api";
 import { StructuredApiError } from "../../lib/api/errors";
 import type { CustomAnswers } from "../forms/customFormTypes";
 import { useSpaceInvalidation, type BookableSpace, type Booking } from "./bookingsApi";
+import { useOperationId } from "./eventProgramme/useOperationId";
 
 const DETAILS: ApiPath = "/api/v1/admin/bookings/{id}/details/";
 const TIME: ApiPath = "/api/v1/admin/bookings/{id}/time/";
@@ -27,9 +28,14 @@ export function useEditBooking(makerspaceId: number, spaceId: number, bookingId:
 
 export function useCloneBookingSpace(makerspaceId: number, spaceId: number) {
   const invalidate = useSpaceInvalidation(makerspaceId, spaceId);
+  const operationId = useOperationId();
   return useMutation({
     mutationFn: (copyRules: boolean) => staffRequest<BookableSpace>(pathFor(CLONE, spaceId), {
-      method: "POST", body: JSON.stringify({ copy_booking_rules: copyRules }),
-    }), onSuccess: invalidate,
+      method: "POST", headers: { "Idempotency-Key": operationId({ makerspaceId, spaceId, copyRules }) },
+      body: JSON.stringify({ copy_booking_rules: copyRules }),
+    }), onSuccess: () => {
+      operationId(null);
+      return invalidate();
+    },
   });
 }

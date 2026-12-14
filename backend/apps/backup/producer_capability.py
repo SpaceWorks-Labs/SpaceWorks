@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import hashlib
 import hmac
 import json
+import os
 from pathlib import Path
 import re
 import stat
@@ -119,19 +120,69 @@ def _sha256_installed_file(path):
 
 
 def installed_migration_version(migrations_root):
-    root = Path(migrations_root)
-    files = sorted(
-        path for path in root.glob("*/migrations/[0-9][0-9][0-9][0-9]_*.py")
-    )
-    if not files:
-        raise OSError("no installed migration files were found")
+    root = Path(os.path.abspath(migrations_root))
+    _verify_migration_directories(root)
+    files = []
+    numbered = False
+    for app in root.iterdir():
+        package = app / "migrations"
+        try:
+            package.lstat()
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        _verify_migration_directories(package)
+        for path in _migration_files(package):
+            numbered |= path.parent == package and path.match("[0-9][0-9][0-9][0-9]_*.py")
+            files.append(path)
+    if not numbered:
+        raise OSError("no installed numbered migration files were found")
     digest = hashlib.sha256(b"spaceworks-django-migrations-v1\0")
-    for path in files:
+    for path in sorted(files, key=lambda path: path.relative_to(root).as_posix()):
         relative = path.relative_to(root).as_posix().encode("utf-8")
-        content = path.read_bytes()
         digest.update(len(relative).to_bytes(8, "big") + relative)
-        digest.update(len(content).to_bytes(8, "big") + content)
+        _hash_migration_file(digest, path)
     return f"django-migrations-v1:{digest.hexdigest()}"
+
+
+def _verify_migration_directories(path):
+    for parent in (path, *path.parents):
+        if not stat.S_ISDIR(parent.lstat().st_mode):
+            raise OSError(f"migration ancestry is not a regular directory: {parent}")
+
+
+def _migration_files(package):
+    for path in package.iterdir():
+        mode = path.lstat().st_mode
+        if stat.S_ISDIR(mode):
+            if path.name != "__pycache__":
+                yield from _migration_files(path)
+        elif stat.S_ISREG(mode):
+            if path.suffix not in {".pyc", ".pyo"}:
+                yield path
+        else:
+            raise OSError(f"migration input is not a regular file: {path}")
+
+
+def _file_identity(info):
+    return (info.st_mode, info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def _hash_migration_file(digest, path):
+    _verify_migration_directories(path.parent)
+    expected = path.lstat()
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as handle:
+        identity = _file_identity(expected)
+        if not stat.S_ISREG(expected.st_mode) or _file_identity(os.fstat(fd)) != identity:
+            raise OSError(f"migration input changed before open: {path}")
+        digest.update(expected.st_size.to_bytes(8, "big"))
+        size = 0
+        while chunk := handle.read(1024 * 1024):
+            digest.update(chunk)
+            size += len(chunk)
+        _verify_migration_directories(path.parent)
+        if size != expected.st_size or _file_identity(os.fstat(fd)) != identity or _file_identity(path.lstat()) != identity:
+            raise OSError(f"migration input changed while fingerprinting: {path}")
 
 
 def capability_marker_payload(

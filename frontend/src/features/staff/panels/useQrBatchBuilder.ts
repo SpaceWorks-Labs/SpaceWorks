@@ -27,6 +27,7 @@ export function useQrBatchBuilder({ makerspace }: { makerspace: Makerspace }) {
   const [assetId, setAssetId] = useState("");
   const [assetCount, setAssetCount] = useState("50");
   const [assetPrefix, setAssetPrefix] = useState("");
+  const generationAttempt = useRef<{ url: string; body: string; key: string } | null>(null);
   const [batchModalOpen, setBatchModalOpen] = useState(false);
   const batches = useStaffGet<ListResponse<Batch>>(["qr-batches", makerspace.id], `/admin/makerspace/${makerspace.id}/qr-print-batches`);
   const products = useStaffGet<ListResponse<Product>>(["inventory", makerspace.id], `/admin/makerspace/${makerspace.id}/inventory?page_size=1000`);
@@ -112,16 +113,26 @@ export function useQrBatchBuilder({ makerspace }: { makerspace: Makerspace }) {
   const generateAssets = useMutation({
     mutationFn: () => {
       if (!selectedProduct) return Promise.reject(new Error(t`Choose an inventory item.`));
-      return staffRequest(`/admin/products/${selectedProduct.id}/assets/generate`, {
+      const url = `/admin/products/${selectedProduct.id}/assets/generate`;
+      const body = JSON.stringify({
+        count: Number(assetCount),
+        name_prefix: assetPrefix.trim() || selectedProduct.name,
+        print_batch_id: activeBatchId,
+        ...(labelMode === "add-units" ? { add_units: true } : {}),
+      });
+      let attempt = generationAttempt.current;
+      if (attempt?.url !== url || attempt.body !== body) {
+        attempt = { url, body, key: crypto.randomUUID() };
+        generationAttempt.current = attempt;
+      }
+      return staffRequest(url, {
         method: "POST",
-        body: JSON.stringify({
-          count: Number(assetCount),
-          name_prefix: assetPrefix.trim() || selectedProduct.name,
-          print_batch_id: activeBatchId,
-        }),
+        body,
+        headers: { "Idempotency-Key": attempt.key },
       });
     },
     onSuccess: () => {
+      generationAttempt.current = null;
       invalidateInventoryViews(queryClient, makerspace.id);
       invalidateQrViews(queryClient, makerspace.id);
       queryClient.invalidateQueries({ queryKey: ["inventory-assets", selectedProductId] });
@@ -138,7 +149,7 @@ export function useQrBatchBuilder({ makerspace }: { makerspace: Makerspace }) {
   const hasBatch = Boolean(activeBatchId);
   const batchItems = batch.data?.items ?? [];
   const count = Number(assetCount);
-  const assetOptions = assets.data?.results ?? [];
+  const assetOptions = assets.data?.results?.filter((asset) => asset.status !== "retired") ?? [];
   const canGenerateAssets = hasBatch && Boolean(selectedProduct) && selectedIsIndividual && Number.isInteger(count) && count > 0 && count <= 200;
   const canReprintAsset = hasBatch && selectedIsIndividual && Boolean(assetId);
   const canAddItemQr = hasBatch && Boolean(selectedProduct) && !selectedIsIndividual;

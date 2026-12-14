@@ -2,37 +2,62 @@ import { t } from "@lingui/core/macro";
 import { RequestFlowDialog } from "./RequestFlowDialog";
 import { useEffect, useState } from "react";
 
-import { ErrorText } from "../../../components/ui";
+import { ErrorText, Field } from "../../../components/ui";
 import QrScanner from "../../../components/ui/QrScanner";
 import { staffRequest } from "../../../lib/api";
 import { EvidenceUpload } from "./EvidenceUpload";
 import { QuantityStepper } from "../QuantityStepper";
 import { BoxCodeField, ShelfLine, submitForm } from "./QueuesModalShared";
-import type { AssignIssueValues, FormModalProps } from "./QueuesModalTypes";
+import type { AssignIssueValues, FormModalProps, IssueReject } from "./QueuesModalTypes";
 import { ShowOnShelf } from "../shelf/ShowOnShelf";
 import { KitChecklistCapture, useKitChecklist } from "../../inventory/KitChecklist";
 
-type ScannedAsset = { payload: string; label: string };
+type UnitDisposition = "needs_fix" | "damaged";
+type ScannedAsset = { payload: string; label: string; itemId: number; disposition?: UnitDisposition };
+type CountedRejects = Record<number, { broken: number; disposition: "needs_fix" | "remove" }>;
 
 export function AssignIssueModal({ row, open, pending, error, onClose, onSubmit, makerspaceId, kitEnabled = false }: FormModalProps<AssignIssueValues> & { makerspaceId: number; kitEnabled?: boolean }) {
   const [boxCode, setBoxCode] = useState(row?.assigned_box?.code ?? "");
   const [evidenceId, setEvidenceId] = useState<number | null>(null);
-  const [remark, setRemark] = useState("Issued from staff app.");
-  const [rejects, setRejects] = useState<Record<number, { broken: number; disposition: "needs_fix" | "remove" }>>({});
+  const [remark, setRemark] = useState(t`Issued from staff app.`);
+  const [rejects, setRejects] = useState<CountedRejects>({});
+  const [quantities, setQuantities] = useState<Record<number, number>>({});
+  const [shortReason, setShortReason] = useState("");
   const [scanned, setScanned] = useState<ScannedAsset[]>([]);
   const [showScanner, setShowScanner] = useState(false);
   const [validationError, setValidationError] = useState("");
-  const rejectList = Object.entries(rejects).filter(([, value]) => value.broken > 0).map(([itemId, value]) => ({ item_id: Number(itemId), ...value }));
+  const items = row?.items ?? [];
+  const assetRejects = scanned.filter((asset) => asset.disposition !== undefined);
+  const issueScans = scanned.filter((asset) => asset.disposition === undefined);
+  const rejectList: IssueReject[] = [
+    ...Object.entries(rejects).filter(([, value]) => value.broken > 0).map(([itemId, value]) => ({ item_id: Number(itemId), ...value })),
+    ...assetRejects.map((asset) => ({
+      item_id: asset.itemId, asset_qr_payload: asset.payload, disposition: asset.disposition ?? "needs_fix",
+    })),
+  ];
+  const issueLines = items.map((item) => {
+    const rejected = item.requires_asset_qr
+      ? assetRejects.filter((asset) => asset.itemId === item.id).length
+      : rejects[item.id]?.broken ?? 0;
+    const sound = item.accepted_quantity - rejected;
+    return { item, sound, issued: Math.min(sound, quantities[item.id] ?? sound) };
+  });
+  const short = issueLines.some(({ sound, issued }) => issued < sound);
+  const issueQuantities = Object.fromEntries(issueLines
+    .filter(({ sound, issued }) => issued < sound)
+    .map(({ item, issued }) => [item.id, issued]));
+  const requiredScans = issueLines.reduce((sum, { item, issued }) => sum + (item.requires_asset_qr ? issued : 0), 0);
   const kits = useKitChecklist(`/admin/makerspace/${makerspaceId}/kit-checklist-preview`,
-    { request_id: row?.id, phase: "issue", box_code: boxCode.trim(), rejects: rejectList }, open && Boolean(row) && kitEnabled && Boolean(boxCode.trim()));
-
-  const requiredScans = (row?.items ?? []).filter((item) => item.requires_asset_qr).reduce((sum, item) => sum + item.accepted_quantity, 0);
+    { request_id: row?.id, phase: "issue", box_code: boxCode.trim(), rejects: rejectList, issue_quantities: issueQuantities },
+    open && Boolean(row) && kitEnabled && Boolean(boxCode.trim()));
 
   useEffect(() => {
     if (open) {
       setBoxCode(row?.assigned_box?.code ?? "");
       setEvidenceId(null);
-      setRemark("Issued from staff app.");
+      setRemark(t`Issued from staff app.`);
+      setQuantities({});
+      setShortReason("");
       setRejects({});
       setScanned([]);
       setShowScanner(false);
@@ -43,17 +68,27 @@ export function AssignIssueModal({ row, open, pending, error, onClose, onSubmit,
   const handleScan = async (payload: string) => {
     const clean = payload.trim();
     if (!clean || scanned.some((item) => item.payload === clean)) return;
-    let label = t`Scanned QR`;
     try {
-      const result = await staffRequest<{ target: { type: string; product?: string; asset_tag?: string } }>("/admin/qr/resolve", {
+      const { target } = await staffRequest<{ target: { type: string; product_id?: number; asset_tag?: string } }>("/admin/qr/resolve", {
         method: "POST",
         body: JSON.stringify({ payload: clean }),
       });
-      label = result.target.product || result.target.asset_tag || "Scanned QR";
+      const item = items.find((line) => line.requires_asset_qr && line.accepted_quantity > 0 && line.product_id === target.product_id);
+      if (target.type !== "asset" || !item) {
+        setValidationError(t`Scan a unit QR for an accepted item on this request.`);
+        return;
+      }
+      setValidationError("");
+      setScanned((assets) => assets.some((asset) => asset.payload === clean)
+        ? assets : [...assets, { payload: clean, label: target.asset_tag ?? clean, itemId: item.id }]);
+      setShowScanner(false);
     } catch {
-      label = "Unrecognized QR";
+      setValidationError(t`Could not resolve the scanned unit QR.`);
     }
-    setScanned((items) => (items.some((item) => item.payload === clean) ? items : [...items, { payload: clean, label }]));
+  };
+
+  const setUnitDisposition = (payload: string, disposition?: UnitDisposition) => {
+    setScanned((assets) => assets.map((asset) => asset.payload === payload ? { ...asset, disposition } : asset));
   };
 
   const setBroken = (itemId: number, broken: number) => setRejects((current) => ({
@@ -78,8 +113,18 @@ export function AssignIssueModal({ row, open, pending, error, onClose, onSubmit,
           <span className="font-medium text-ink">{t`Remark`}</span>
           <textarea className="desk-input min-h-20 w-full resize-y" value={remark} disabled={pending} onChange={(event) => setRemark(event.target.value)} />
         </label>
-        {requiredScans > 0 ? <AssetScanList scanned={scanned} requiredScans={requiredScans} pending={pending} onScan={() => setShowScanner(true)} onRemove={(payload) => setScanned((items) => items.filter((item) => item.payload !== payload))} /> : null}
-        <IssueItems makerspaceId={makerspaceId} row={row} pending={pending} rejects={rejects} setBroken={setBroken} setDisposition={setDisposition} />
+        {items.some((item) => item.requires_asset_qr && item.accepted_quantity > 0) ? (
+          <AssetScanList scanned={scanned} issuedScans={issueScans.length} requiredScans={requiredScans} pending={pending}
+            onScan={() => setShowScanner(true)} onDisposition={setUnitDisposition}
+            onRemove={(payload) => setScanned((assets) => assets.filter((asset) => asset.payload !== payload))} />
+        ) : null}
+        <IssueItems makerspaceId={makerspaceId} lines={issueLines} pending={pending} rejects={rejects}
+          setBroken={setBroken} setDisposition={setDisposition}
+          setQuantity={(id, issued) => setQuantities((current) => ({ ...current, [id]: issued }))} />
+        {short ? <Field label={t`Reason for issuing fewer units`}>
+          <textarea className="desk-input min-h-20 w-full resize-y" value={shortReason} maxLength={500}
+            disabled={pending} onChange={(event) => setShortReason(event.target.value)} />
+        </Field> : null}
         {showScanner ? <QrScanner onScan={handleScan} onClose={() => setShowScanner(false)} /> : null}
         <ErrorText message={validationError || error} />
         <KitChecklistCapture checklist={kits} />
@@ -90,38 +135,85 @@ export function AssignIssueModal({ row, open, pending, error, onClose, onSubmit,
   function submitAssign() {
     if (!boxCode.trim()) return setValidationError(t`Box QR code is required.`);
     if (evidenceId === null) return setValidationError(t`Upload an issue photo before issuing.`);
+    if (issueLines.some(({ sound, issued }) => sound < 0 || !Number.isInteger(issued) || issued < 0)) {
+      return setValidationError(t`Enter a whole-number issue quantity within the accepted sound units on each line.`);
+    }
+    if (!issueLines.some(({ issued }) => issued > 0)) {
+      return setValidationError(t`Issue at least one unit or cancel the request instead.`);
+    }
+    if (short && !shortReason.trim()) return setValidationError(t`Enter a reason for issuing fewer units.`);
+    if (issueLines.some(({ item, issued }) => item.requires_asset_qr
+      && issueScans.filter((asset) => asset.itemId === item.id).length !== issued)) {
+      return setValidationError(t`Scan exactly the units being issued for each individually tracked item.`);
+    }
     if (!kits.ready) return setValidationError(t`Complete the kit checklist before issuing.`);
-    const overflow = (row?.items ?? []).find((item) => (rejects[item.id]?.broken ?? 0) > item.accepted_quantity);
-    if (overflow) return setValidationError(t`Can't reject more than ${overflow.accepted_quantity} of ${overflow.product_name}.`);
-    if (scanned.length !== requiredScans) return setValidationError(t`Scan exactly ${requiredScans} asset QR code(s) for the individually-tracked items (scanned ${scanned.length}).`);
-    onSubmit({ boxCode: boxCode.trim(), evidenceId, remark, rejects: rejectList, assetQrPayloads: scanned.map((item) => item.payload), kitChecklist: kits.counts });
+    onSubmit({
+      boxCode: boxCode.trim(), evidenceId, remark, rejects: rejectList,
+      assetQrPayloads: issueScans.map((asset) => asset.payload), kitChecklist: kits.counts,
+      issueQuantities, shortReason: short ? shortReason.trim() : "",
+    });
   }
 }
 
-function AssetScanList({ scanned, requiredScans, pending, onScan, onRemove }: { scanned: ScannedAsset[]; requiredScans: number; pending: boolean; onScan: () => void; onRemove: (payload: string) => void }) {
+function AssetScanList({ scanned, issuedScans, requiredScans, pending, onScan, onRemove, onDisposition }: {
+  scanned: ScannedAsset[]; issuedScans: number; requiredScans: number; pending: boolean;
+  onScan: () => void; onRemove: (payload: string) => void; onDisposition: (payload: string, value?: UnitDisposition) => void;
+}) {
   return (
     <div className="grid gap-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm font-medium text-ink">{t`Scan asset QR codes (${scanned.length}/${requiredScans})`}</p>
+        <p className="text-sm font-medium text-ink">{t`Scanned for issue (${issuedScans}/${requiredScans})`}</p>
         <button className="desk-button-ghost" type="button" disabled={pending} onClick={onScan}>{t`Scan asset QR`}</button>
       </div>
-      {scanned.length ? <div className="flex flex-wrap gap-2">{scanned.map((item) => <span key={item.payload} className="inline-flex max-w-full min-w-0 items-center gap-2 rounded-md [overflow-wrap:anywhere] border border-line bg-surface px-3 py-1 text-sm text-ink">{item.label}<button className="desk-button-danger" type="button" disabled={pending} onClick={() => onRemove(item.payload)}>{t`Remove`}</button></span>)}</div> : null}
+      {scanned.map((asset) => (
+        <div key={asset.payload} className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-surface px-3 py-1">
+          <span className="text-sm text-ink">{asset.label}</span>
+          <select className="desk-input" aria-label={t`Outcome for ${asset.label}`} value={asset.disposition ?? ""} disabled={pending}
+            onChange={(event) => onDisposition(asset.payload, event.target.value as UnitDisposition || undefined)}>
+            <option value="">{t`Issue`}</option>
+            <option value="needs_fix">{t`Reject to repair shelf`}</option>
+            <option value="damaged">{t`Reject as damaged`}</option>
+          </select>
+          <button className="desk-button-danger" type="button" disabled={pending} onClick={() => onRemove(asset.payload)}>{t`Remove scan`}</button>
+        </div>
+      ))}
     </div>
   );
 }
 
-function IssueItems({ makerspaceId, row, pending, rejects, setBroken, setDisposition }: { makerspaceId: number; row: FormModalProps<AssignIssueValues>["row"]; pending: boolean; rejects: Record<number, { broken: number; disposition: "needs_fix" | "remove" }>; setBroken: (itemId: number, broken: number) => void; setDisposition: (itemId: number, disposition: "needs_fix" | "remove") => void }) {
+type IssueLine = { item: NonNullable<FormModalProps<AssignIssueValues>["row"]>["items"][number]; sound: number; issued: number };
+
+function IssueItems({ makerspaceId, lines, pending, rejects, setBroken, setDisposition, setQuantity }: {
+  makerspaceId: number; lines: IssueLine[]; pending: boolean; rejects: CountedRejects;
+  setBroken: (itemId: number, broken: number) => void;
+  setDisposition: (itemId: number, disposition: "needs_fix" | "remove") => void;
+  setQuantity: (itemId: number, issued: number) => void;
+}) {
   return (
     <div className="@container grid gap-2">
-      <p className="text-sm font-medium text-ink">{t`Items - reject any broken units`}</p>
-      {row?.items.map((item) => item.requires_asset_qr ? <div key={item.id} className="rounded-md border border-line p-2"><p className="text-sm font-medium text-ink">{item.product_name} <span className="text-muted">x{item.accepted_quantity}</span></p><ShelfLine location={item.storage_location} /><ShowOnShelf makerspaceId={makerspaceId} targetType="item" targetId={item.product_id} /><p className="mt-1 text-xs text-muted">{t`Individually tracked - issued by asset QR scan above.`}</p></div> : (
+      {lines.filter(({ item }) => item.accepted_quantity > 0).map(({ item, sound, issued }) => (
         <div key={item.id} className="rounded-md border border-line p-2">
           <p className="text-sm font-medium text-ink">{item.product_name} <span className="text-muted">x{item.accepted_quantity}</span></p>
           <ShelfLine location={item.storage_location} />
           <ShowOnShelf makerspaceId={makerspaceId} targetType="item" targetId={item.product_id} />
-          <div className="mt-2 grid gap-2 @md:grid-cols-[auto_minmax(0,1fr)] @md:items-end">
-            <label className="eyebrow grid min-w-0 gap-1"><span>{t`Reject as broken`}</span><QuantityStepper label="broken" max={item.accepted_quantity} value={rejects[item.id]?.broken ?? 0} disabled={pending} onValueChange={(value) => setBroken(item.id, Number(value))} /></label>
-            {(rejects[item.id]?.broken ?? 0) > 0 ? <label className="eyebrow grid gap-1"><span>{t`Send broken units to`}</span><select className="desk-input" value={rejects[item.id]?.disposition ?? "needs_fix"} disabled={pending} onChange={(event) => setDisposition(item.id, event.target.value as "needs_fix" | "remove")}><option value="needs_fix">{t`Repair shelf`}</option><option value="remove">{t`Remove from inventory`}</option></select></label> : null}
+          <div className="mt-2 flex flex-wrap items-end gap-2">
+            <Field label={t`Issue quantity for ${item.product_name}`}>
+              <QuantityStepper max={Math.max(0, sound)} value={Math.max(0, issued)} disabled={pending}
+                onValueChange={(value) => setQuantity(item.id, Number(value))} />
+            </Field>
+            {!item.requires_asset_qr ? <>
+              <Field label={t`Reject as broken`}>
+                <QuantityStepper max={item.accepted_quantity} value={rejects[item.id]?.broken ?? 0} disabled={pending}
+                  onValueChange={(value) => setBroken(item.id, Number(value))} />
+              </Field>
+              {(rejects[item.id]?.broken ?? 0) > 0 ? <Field label={t`Send broken units to`}>
+                <select className="desk-input" value={rejects[item.id]?.disposition ?? "needs_fix"} disabled={pending}
+                  onChange={(event) => setDisposition(item.id, event.target.value as "needs_fix" | "remove")}>
+                  <option value="needs_fix">{t`Repair shelf`}</option>
+                  <option value="remove">{t`Remove from inventory`}</option>
+                </select>
+              </Field> : null}
+            </> : null}
           </div>
         </div>
       ))}

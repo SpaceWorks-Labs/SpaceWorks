@@ -47,8 +47,8 @@ type Action = "publish" | "cancel" | "complete";
 
 function confirmCopy(action: Action | null) {
   if (action === "publish") return { title: t`Publish event`, message: t`Are you sure you want to publish this event?`, label: t`Publish` };
-  if (action === "complete") return { title: t`Complete event`, message: t`Are you sure you want to complete this event?`, label: t`Complete` };
-  if (action === "cancel") return { title: t`Cancel event`, message: t`Are you sure you want to cancel this event?`, label: t`Cancel event` };
+  if (action === "complete") return { title: t`Complete event`, message: t`Completing closes the event. The event cannot be edited afterwards.`, label: t`Complete` };
+  if (action === "cancel") return { title: t`Cancel event`, message: t`Cancelling closes registration, notifies registrants, cancels admissions, revokes QR passes and certificates, closes the feedback survey, voids pending charges, and opens refund cases for paid tickets. This cannot be undone.`, label: t`Cancel event` };
   return { title: t`Change event`, message: t`Are you sure you want to change this event?`, label: t`Confirm` };
 }
 

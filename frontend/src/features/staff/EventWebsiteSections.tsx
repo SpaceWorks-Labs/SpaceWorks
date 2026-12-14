@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
 import type { EventWebsite, WebsiteSection, WebsiteTarget } from "../events/websiteTypes";
-import { sponsorTierLabel, sponsorTiers } from "../events/websiteTypes";
+import { sectionKindLabel, sponsorTierLabel, sponsorTiers } from "../events/websiteTypes";
 import { websiteCard, websiteInput, websiteLabel, websiteLegend } from "./eventWebsiteFormStyles";
 
 const kinds: WebsiteSection["kind"][] = ["intro", "logo", "highlight", "speaker", "track", "room", "sponsor", "faq", "resource", "prizes", "judges", "mentors", "project_gallery", "results"];
@@ -23,14 +23,14 @@ export function EventWebsiteSections({ page, target, onChange, disabled }: {
     {page.sections.map((row, index) => <fieldset key={index} disabled={disabled} className={`${websiteCard} ${row.visibility === "draft" ? "border-dashed" : ""}`}>
       <legend className={websiteLegend}>{t`Section ${index + 1}`}</legend>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className={websiteLabel}>{t`Type`}<select className={websiteInput} value={row.kind} onChange={(e) => update(index, { kind: e.target.value as WebsiteSection["kind"], options: {} })}>{kinds.map((kind) => <option key={kind}>{kind}</option>)}</select></label>
+        <label className={websiteLabel}>{t`Type`}<select className={websiteInput} value={row.kind} onChange={(e) => update(index, { kind: e.target.value as WebsiteSection["kind"], options: {} })}>{kinds.map((kind) => <option key={kind} value={kind}>{sectionKindLabel(kind)}</option>)}</select></label>
         <label className={websiteLabel}>{t`Slug`}<input className={`${websiteInput} code-text`} required pattern="[a-zA-Z0-9_-]+" maxLength={80} value={row.slug} onChange={(e) => update(index, { slug: e.target.value })} /></label>
         <label className={websiteLabel}>{t`Title`}<input className={websiteInput} required maxLength={200} value={row.title} onChange={(e) => update(index, { title: e.target.value })} /></label>
         <label className={`${websiteLabel} sm:col-span-2`}>{t`Text`}<textarea className={websiteInput} maxLength={10000} rows={4} value={row.body} onChange={(e) => update(index, { body: e.target.value })} /></label>
         <label className={`${websiteLabel} sm:col-span-2`}>{t`Link`}<input className={websiteInput} type="url" pattern="[Hh][Tt][Tt][Pp][Ss]?://.*" maxLength={500} value={row.url} onChange={(e) => update(index, { url: e.target.value })} /></label>
         {row.kind === "speaker" ? <>
-          {([['headline', 'Headline'], ['organization', 'Organization']] as const).map(([key, label]) => <label key={key} className={websiteLabel}>{label}<input className={websiteInput} maxLength={200} value={row[key] ?? ""} onChange={(e) => update(index, { [key]: e.target.value })} /></label>)}
-          {([['website_url', 'Website'], ['linkedin_url', 'LinkedIn'], ['x_url', 'X profile']] as const).map(([key, label]) => <label key={key} className={websiteLabel}>{label}<input className={websiteInput} type="url" pattern="[Hh][Tt][Tt][Pp][Ss]?://.*" maxLength={500} value={row[key] ?? ""} onChange={(e) => update(index, { [key]: e.target.value })} /></label>)}
+          {([['headline', t`Headline`], ['organization', t`Organization`]] as const).map(([key, label]) => <label key={key} className={websiteLabel}>{label}<input className={websiteInput} maxLength={200} value={row[key] ?? ""} onChange={(e) => update(index, { [key]: e.target.value })} /></label>)}
+          {([['website_url', t`Website`], ['linkedin_url', t`LinkedIn`], ['x_url', t`X profile`]] as const).map(([key, label]) => <label key={key} className={websiteLabel}>{label}<input className={websiteInput} type="url" pattern="[Hh][Tt][Tt][Pp][Ss]?://.*" maxLength={500} value={row[key] ?? ""} onChange={(e) => update(index, { [key]: e.target.value })} /></label>)}
         </> : null}
         {row.kind === "sponsor" ? <label className={websiteLabel}>{t`Sponsor tier`}<select className={websiteInput} value={row.sponsor_tier ?? "community_partner"} onChange={(e) => update(index, { sponsor_tier: e.target.value as WebsiteSection["sponsor_tier"] })}>{sponsorTiers.map((tier) => <option key={tier} value={tier}>{sponsorTierLabel(tier)}</option>)}</select></label> : null}
         {row.kind === "highlight" ? <label className={websiteLabel}>{t`Icon (text or emoji)`}<input className={websiteInput} maxLength={40} value={row.icon ?? ""} onChange={(e) => update(index, { icon: e.target.value })} /></label> : null}

@@ -18,6 +18,7 @@ from apps.accounts.pii_presentation import mask_data, pii_visible
 from apps.admin_api.permissions import IsActiveStaff
 from apps.events.views_admin_event_detail import _manageable_event
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.inventory.availability_projections import item_outstanding
 from apps.makerspaces.platform import feature_enabled, module_enabled
 
 ERRORS = {code: OpenApiResponse(ErrorSerializer) for code in (401, 403, 404)}
@@ -35,8 +36,10 @@ def _shown(request, space, rows):
 class EventLoanItemSerializer(serializers.Serializer):
     product_name = serializers.CharField()
     requested = serializers.IntegerField()
+    accepted = serializers.IntegerField()
     issued = serializers.IntegerField()
     returned = serializers.IntegerField()
+    outstanding = serializers.IntegerField()
 
 
 class EventLoanSerializer(serializers.Serializer):
@@ -88,7 +91,8 @@ class EventLoansView(APIView):
             "request_id": row.pk, "status": row.status, "holder": requester_name_label(row, fallback=member),
             "issued_at": row.issued_at, "due_at": row.return_due_at,
             "items": [{"product_name": item.product.name, "requested": item.requested_quantity,
-                       "issued": item.issued_quantity, "returned": item.returned_quantity}
+                       "accepted": item.accepted_quantity, "issued": item.issued_quantity,
+                       "returned": item.returned_quantity, "outstanding": item_outstanding(item)}
                       for item in row.items.all()],
         } for row in rows])})
 

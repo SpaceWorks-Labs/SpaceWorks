@@ -84,9 +84,14 @@ def apply(*, actor, event_id, shift_id, payload):
         if shift.state != "open" or timezone.now() >= shift.signup_deadline:
             raise ProgrammeError("shift_closed", gettext("This shift is closed."))
         _requirements(assignment, shift)
-        if EventShiftSignup.objects.filter(shift=shift, member=actor).exists():
+        signup = EventShiftSignup.objects.select_for_update().filter(shift=shift, member=actor).first()
+        if signup is not None and signup.state != "withdrawn":
             raise ProgrammeError("signup_exists", gettext("You already have a signup for this shift."))
-        signup = commands.new_row(EventShiftSignup, event, shift=shift, assignment=assignment, member=actor)
+        if signup is None:
+            signup = commands.new_row(EventShiftSignup, event, shift=shift, assignment=assignment, member=actor)
+        else:
+            commands.changed(signup, state="applied", assignment=assignment, queue_at=timezone.now(),
+                             approved_at=None, approved_by=None)
         if not shift.approval_required and assignment.state == "approved":
             _approve_locked(signup, shift, assignment, actor, locks, automated=True)
         return signup

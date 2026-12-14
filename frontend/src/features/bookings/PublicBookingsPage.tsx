@@ -17,6 +17,9 @@ import { useTenantBootstrap } from "../inventory/usePublicInventory";
 import { RouteLink } from "../../components/ui/RouteLink";
 import { publicErrorState } from "../inventory/publicErrorState";
 import { BookingConfirmation } from "./BookingConfirmation";
+import { LogoLoader } from "../../components/LogoLoader";
+import { MemberAuthPanel } from "../members/MemberAuthPanel";
+import { useMemberSession } from "../shop/useShopSpace";
 import { PublicBookingForm } from "./PublicBookingForm";
 import { usePublicSpaces, type PublicBookableSpace } from "./publicBookingsApi";
 
@@ -39,6 +42,12 @@ export function PublicBookingsPage() {
   const bootstrap = tenant.mode === "single" ? tenant.bootstrap : bootstrapQuery.data;
   const brandStyle = useTenantBranding(bootstrap);
   const spaces = usePublicSpaces(makerspaceSlug);
+  const [session, setSession] = useMemberSession();
+  const bookingForm = (space: PublicBookableSpace, showCalendar: boolean) => session === "restoring"
+    ? <LogoLoader label={t`Restoring your session…`} size={48} />
+    : session === "anonymous" ? <MemberAuthPanel embedded context={<p className="text-sm text-muted">{t`Sign in to submit a booking.`}</p>}
+      makerspaceSlug={makerspaceSlug} onAuthenticated={() => setSession("authenticated")} />
+    : <PublicBookingForm key={space.public_token} makerspaceSlug={makerspaceSlug} space={space} showCalendar={showCalendar} timeZone={bootstrap?.makerspace.timezone} />;
   const discovery = useDiscoveryState(bootstrap?.makerspace.timezone);
   const visibleSpaces = (spaces.error ? [] : spaces.data ?? []).filter((space) =>
     `${space.name} ${space.description} ${space.location}`.toLowerCase().includes(discovery.query.trim().toLowerCase())
@@ -58,7 +67,7 @@ export function PublicBookingsPage() {
       facts={selectedSpace.location ? [{ identity: { kind: "icon", icon: "Info", tone: "neutral" }, primary: selectedSpace.location, secondary: selectedSpace.capacity ? t`Capacity ${selectedSpace.capacity}` : t`Capacity not specified` }] : []}
       sections={[...photosSection(selectedSpace), { id: "about", label: t`About this space`, content: <p className="whitespace-pre-wrap leading-7">{selectedSpace.description}</p> },
         { id: "availability", label: t`Availability`, content: <AvailabilityCalendar makerspaceSlug={makerspaceSlug} publicToken={selectedSpace.public_token} /> }]}
-      actionCard={{ title: t`Choose a time`, state: "open", form: <PublicBookingForm key={selectedSpace.public_token} makerspaceSlug={makerspaceSlug} space={selectedSpace} showCalendar={false} timeZone={bootstrap?.makerspace.timezone} />,
+      actionCard={{ title: t`Choose a time`, state: "open", form: bookingForm(selectedSpace, false),
         note: selectedSpace.approval_mode === "approve" ? t`Your request stays pending until makerspace staff review it.` : t`A non-overlapping slot is confirmed immediately.`,
         secondary: [{ label: t`Close booking form`, onClick: () => setActiveToken(null) }], mobileBar: { summary: selectedSpace.name, label: t`Choose a time` } }} />
   </PublicLayout></div>;
@@ -80,7 +89,7 @@ export function PublicBookingsPage() {
               <div className="flex flex-wrap justify-end gap-2"><RouteLink className="desk-button-ghost" href={tenantPath(`bookings/${space.public_token}`)}>{t`Resource details`}</RouteLink>
               <button className="desk-button" type="button" aria-expanded={open} onClick={() => setActiveToken(open ? null : space.public_token)}>{open ? t`Close booking form` : t`Choose a time`}</button></div></div>} />
           {discovery.view === "calendar" && discovery.month ? <SpaceDiscoveryCalendar slug={makerspaceSlug} space={space} month={discovery.month} timeZone={discovery.timeZone} /> : null}
-          {open ? <div className="mt-4"><PublicBookingForm key={space.public_token} makerspaceSlug={makerspaceSlug} space={space} timeZone={bootstrap?.makerspace.timezone} /></div> : null}
+          {open ? <div className="mt-4">{bookingForm(space, true)}</div> : null}
         </article>;
       })}</div>
     </PublicLayout>

@@ -137,20 +137,55 @@ class UncollectedView(APIView):
         return _response(mark_uncollected(_readable_or_collectable_request(request.user, pk), request.user))
 
 
+class _BatchFields(serializers.Serializer):
+    def to_internal_value(self, data):
+        values = super().to_internal_value(data)
+        unknown = set(data) - self.fields.keys()
+        if unknown:
+            raise serializers.ValidationError({field: gettext("Unexpected field.") for field in sorted(unknown)},
+                                              code="invalid")
+        return values
+
+
+class _JobIdMap(serializers.DictField):
+    def to_internal_value(self, data):
+        values = super().to_internal_value(data)
+        if any(not key.isascii() or not key.isdecimal() or len(key) > 19 or key.startswith("0")
+               or int(key) > 2**63 - 1 for key in values):
+            raise serializers.ValidationError(gettext("Use positive job IDs as keys."), code="invalid")
+        return {int(key): value for key, value in values.items()}
+
+
+class BatchPlanSerializer(_BatchFields):
+    estimated_minutes = serializers.IntegerField(min_value=0, max_value=2147483647, required=False)
+    consumable_pool_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
+    planned_grams = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.01"), required=False)
+    planned_quantity = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.01"), required=False)
+
+
+class BatchSplitsSerializer(_BatchFields):
+    minutes = _JobIdMap(child=serializers.IntegerField(min_value=0, max_value=2147483647), required=False,
+                        validators=[MaxItemsValidator(50)])
+    quantity = _JobIdMap(child=serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0")),
+                         required=False, validators=[MaxItemsValidator(50)])
+
+
 class BatchStartSerializer(serializers.Serializer):
-    job_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), min_length=2, max_length=50)
-    machine_id = serializers.IntegerField(min_value=1)
-    plans = serializers.DictField(child=bounded_json_dict(20), required=False, default=dict,
+    job_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=2**63 - 1),
+                                    min_length=2, max_length=50)
+    machine_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
+    plans = _JobIdMap(child=BatchPlanSerializer(), required=False, default=dict,
                                   help_text="Per job id: estimated_minutes, consumable_pool_id, planned_grams or "
-                                            "planned_quantity -- each job's share, adjustable by staff.", validators=[MaxItemsValidator(100)])
+                                            "planned_quantity -- each job's share, adjustable by staff.", validators=[MaxItemsValidator(50)])
     note = serializers.CharField(required=False, allow_blank=True, max_length=200, default="")
 
 
 class BatchCompleteSerializer(serializers.Serializer):
-    actual_minutes = serializers.IntegerField(min_value=0)
+    actual_minutes = serializers.IntegerField(min_value=0, max_value=2147483647,
+                                               help_text="Whole run minutes. If there are enough minutes, each job gets at least one. Automatic short-run splits give one minute each in estimate order, highest first, then job ID.")
     actual_quantity = serializers.DecimalField(required=False, allow_null=True, max_digits=12, decimal_places=2,
                                                min_value=Decimal("0"))
-    splits = serializers.DictField(required=False, default=dict, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(100)])
+    splits = BatchSplitsSerializer(required=False, default=dict)
     pickup_location = serializers.CharField(required=False, allow_blank=True, max_length=120, default="")
 
 
@@ -172,8 +207,7 @@ class BatchStartView(APIView):
         jobs = list(_manage_queryset(request.user, space.pk).filter(pk__in=data["job_ids"]))
         if len(jobs) != len(set(data["job_ids"])):
             raise serializers.ValidationError({"job_ids": gettext("Every job must be one you manage in this makerspace.")})
-        plans = {int(key): value for key, value in data["plans"].items()}
-        batch, started = start_batch(jobs, request.user, machine_id=data["machine_id"], plans=plans,
+        batch, started = start_batch(jobs, request.user, machine_id=data["machine_id"], plans=data["plans"],
                                      note=data["note"])
         return Response({"batch_id": batch.pk, "jobs": [_response(row).data for row in started]})
 
@@ -197,9 +231,7 @@ class BatchCompleteView(APIView):
         payload = BatchCompleteSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
-        splits = {field: {int(key): value for key, value in values.items()}
-                  for field, values in data["splits"].items()}
         done = complete_batch(batch, request.user, actual_minutes=data["actual_minutes"],
-                              actual_quantity=data.get("actual_quantity"), splits=splits,
+                              actual_quantity=data.get("actual_quantity"), splits=data["splits"],
                               pickup_location=data["pickup_location"])
         return Response({"batch_id": batch.pk, "jobs": [_response(row).data for row in done]})

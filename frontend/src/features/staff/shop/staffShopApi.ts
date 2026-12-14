@@ -64,8 +64,8 @@ export const archiveVariant = (id: number) => staffRequest<void>(`/admin/shop/va
 export const productImageEndpoint = (id: number) => `/admin/shop/products/${id}/image/`;
 
 export type StockMove = { kind: ShopStockMoveKindEnum; quantity: number; reason: string };
-export const moveStock = (variantId: number, move: StockMove) =>
-  staffRequest<ShopStaffVariant>(`/admin/shop/variants/${variantId}/stock/`, json("POST", move));
+export const moveStock = (variantId: number, move: StockMove, key: string) =>
+  staffRequest<ShopStaffVariant>(`/admin/shop/variants/${variantId}/stock/`, { ...json("POST", move), headers: { "Idempotency-Key": key } });
 export function listMovements(ms: number, variantId: number | null) {
   const query = variantId ? `?variant_id=${variantId}` : "";
   return staffRequest<Paged<ShopMovement>>(`${space(ms)}/movements/${query}`);

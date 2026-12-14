@@ -25,6 +25,7 @@ def _seconds(value, *, positive=False):
 class Schedule:
     opens_at: datetime
     due_at: datetime
+    adjusted_for_late_trigger: bool = False
 
 
 def resolve(*, triggered_at, event_start, event_end, opening_mode, due_mode,

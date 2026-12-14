@@ -6,6 +6,8 @@ import { useContext, useState } from "react";
 import { StatusPill } from "../../../components/ui";
 import { capabilityOn } from "../../../lib/features";
 import { StaffListContext } from "../StaffListContext";
+import { lendingRefusalText } from "../lendingRefusals";
+import { repairKeys } from "../repairs/repairsApi";
 import { opsStatusLabel } from "../opsPresentation";
 import { formatMoney } from "../paymentsApi";
 import {
@@ -62,7 +64,10 @@ function LoanRepairsSection({ makerspaceId, requestId, showEmpty }: { makerspace
   const [notes, setNotes] = useState<Record<number, string>>({});
   const send = useMutation({
     mutationFn: (accountabilityId: number) => handOffToRepairs(makerspaceId, requestId, accountabilityId, notes[accountabilityId] ?? ""),
-    onSuccess: (_result, accountabilityId) => setNotes(current => { const next = { ...current }; delete next[accountabilityId]; return next; }),
+    onSuccess: (_result, accountabilityId) => {
+      setNotes(current => { const next = { ...current }; delete next[accountabilityId]; return next; });
+      return queryClient.invalidateQueries({ queryKey: repairKeys.all });
+    },
     onSettled: () => queryClient.invalidateQueries({ queryKey: loanRepairsKey(makerspaceId, requestId) }),
   });
   if (query.isLoading) return showEmpty ? <LogoLoader label={t`Loading repairs…`} size={48} className="min-h-16 py-3" /> : null;
@@ -84,6 +89,6 @@ function LoanRepairsSection({ makerspaceId, requestId, showEmpty }: { makerspace
           onChange={event => setNotes(current => ({ ...current, [line.accountability_id]: event.target.value }))} /></label> : null}
       {line.issue ? <RepairDetail issue={line.issue} /> : null}
     </li>)}</ul>
-    {send.error ? <p className="text-sm text-danger" role="alert">{t`That did not work. Try again.`}</p> : null}
+    {send.error ? <p className="text-sm text-danger" role="alert">{lendingRefusalText(send.error)}</p> : null}
   </section>;
 }

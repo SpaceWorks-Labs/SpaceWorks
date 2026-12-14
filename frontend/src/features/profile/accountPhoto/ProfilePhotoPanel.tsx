@@ -1,6 +1,6 @@
 import { formatLocale } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { BoxArt } from "../../../components/BoxSpinner";
 import { PhotoPicker } from "../../../components/photo-crop/PhotoPicker";
@@ -22,6 +22,7 @@ export function ProfilePhotoPanel() {
   const consentId = useId();
   const [consent, setConsent] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const uploading = useRef(false);
   const has = Boolean(photo.data?.has_photo);
   const failure = upload.error ?? (confirmRemove ? null : remove.error);
   return <SettingsSection title={t`Profile photo`}>
@@ -40,8 +41,13 @@ export function ProfilePhotoPanel() {
       </label>
       <PhotoPicker aspect={PROFILE_PHOTO_ASPECT} disabled={!consent || remove.isPending} busy={upload.isPending}
         chooseLabel={has ? t`Replace photo` : t`Choose a photo`}
-        onPhoto={(blob, box) => upload.mutate({ file: new File([blob], "profile-photo.jpg", { type: blob.type || "image/jpeg" }), box })} />
-      {has ? <div><button type="button" className="desk-button-ghost min-h-11 text-danger" disabled={remove.isPending || upload.isPending} onClick={() => { remove.reset(); setConfirmRemove(true); }}>
+        onPhoto={(blob, box) => {
+          if (!consent || remove.isPending || uploading.current) return;
+          uploading.current = true;
+          upload.mutate({ file: new File([blob], "profile-photo.jpg", { type: blob.type || "image/jpeg" }), box },
+            { onSettled: () => { uploading.current = false; } });
+        }} />
+      {has ? <div><button type="button" className="desk-button-danger-outline min-h-11" disabled={remove.isPending || upload.isPending} onClick={() => { remove.reset(); setConfirmRemove(true); }}>
         {remove.isPending ? <><BoxArt size={16} mono />{t`Removing…`}</> : t`Remove photo`}</button></div> : null}
       <p role="status" aria-live="polite" className="text-xs text-muted">{upload.isSuccess && !upload.isPending ? t`Photo saved.` : ""}</p>
       {photo.error ? <ErrorText message={photo.error.message} onRetry={isRetryable(photo.error) ? () => { void photo.refetch(); } : undefined} /> : null}

@@ -10,6 +10,7 @@ import { QueryClientContext } from "@tanstack/react-query";
 import type { CheckInList } from "./eventParticipation/api";
 import { ScanWorkbench } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api";
+import { stageReadinessErrorText } from "../events/programmeCommandErrors";
 import { EventAttendanceTools } from "./EventAttendanceTools";
 import { CardMatchList, cardMatchSummary, scanEventCard, type CardMatch, type CardScanRow } from "./eventCardScan";
 import { eventKeys } from "./eventsApiTypes";
@@ -119,6 +120,12 @@ export default function EventCheckInScanner({
       setQuickPrint({ id: resolved.registration_id, name: resolved.name });
       setResolved(null);
     } catch (cause) {
+      const readiness = stageReadinessErrorText(cause);
+      if (readiness) {
+        setResolved(null);
+        setError(readiness);
+        return;
+      }
       if (cause instanceof StructuredApiError && cause.status === 409) {
         // A conflict is NOT proof of a duplicate check-in. `mark_attended` returns 409 for
         // every non-registered status, so between resolving and confirming another staffer
@@ -155,7 +162,7 @@ export default function EventCheckInScanner({
       setCardMatch(null);
     } catch (cause) {
       setCardMatch(null);
-      setError(cause instanceof Error ? cause.message : t`Could not confirm attendance.`);
+      setError(stageReadinessErrorText(cause) ?? (cause instanceof Error ? cause.message : t`Could not confirm attendance.`));
     }
   };
   const cardSummary = cardMatch ? cardMatchSummary(cardMatch) : null;

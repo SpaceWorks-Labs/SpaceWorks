@@ -59,4 +59,4 @@ def test_direct_handout_method_proves_the_borrower_stock_and_evidence(native, ke
     cycle(space, key, lambda: send(client, method, url, body), check,
           on=(201 if name == "hardware_requests:direct-loans" and method == "POST" else 200, None),
           off=(404, "feature_disabled"), refusal_key="inventory.self_checkout", audit=audit,
-          foreign=lambda: send(foreign, method, url, body), foreign_native=native)
+          foreign=lambda: send(foreign, method, url, body), foreign_native=native, available_off=loan is not None)

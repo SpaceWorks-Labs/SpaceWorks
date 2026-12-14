@@ -44,7 +44,7 @@ describe("event ID cards", () => {
   function cards(rows: object[], write: (path: string) => Promise<unknown> = () => Promise.resolve({ issued: 2, revoked: 1 })) {
     api.staffRequest.mockImplementation((path: string, init?: RequestInit) => init?.method && init.method !== "GET" ? write(path)
       : path.endsWith("/card-designs") ? Promise.resolve({ event_card: { id: 1, can_edit: true } }) : Promise.resolve(rows));
-    return wrap(<EventCardsPanel eventId={5} features={["events.id_cards"]} />);
+    return wrap(<EventCardsPanel eventId={5} eventStatus="published" features={["events.id_cards"]} />);
   }
   it("an active card offers role change and actions; a revoked card is read-only", async () => {
     cards([card(), card({ id: 4, printed_name: "Bo", status: "revoked" })]);
@@ -94,7 +94,7 @@ describe("event ID cards", () => {
   });
   it("role: the cards view is only offered with the id-cards feature and a card design", async () => {
     api.staffRequest.mockResolvedValue({});
-    const view = render(<QueryClientProvider client={client()}><EventCardsPanel eventId={5} features={[]} /></QueryClientProvider>);
+    const view = render(<QueryClientProvider client={client()}><EventCardsPanel eventId={5} eventStatus="published" features={[]} /></QueryClientProvider>);
     await waitFor(() => expect(api.staffRequest).toHaveBeenCalled());
     expect(view.container.querySelector("section")).toBeNull();
   });
@@ -289,6 +289,9 @@ describe("programme teams and projects", () => {
     fireEvent.change(screen.getByLabelText("Eligibility"), { target: { value: "ineligible" } });
     fireEvent.change(reason, { target: { value: "Missed the deadline" } });
     fireEvent.click(screen.getByRole("button", { name: "Save project review" }));
+    const confirmation = await screen.findByRole("dialog");
+    expect(writes()).toHaveLength(0);
+    fireEvent.click(within(confirmation).getByRole("button", { name: "Disqualify project" }));
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0][0]).toBe("/admin/events/5/submissions/6/triage/");
     expect(JSON.parse(writes()[0][1].body)).toMatchObject({ expected_version: 3, triage: "ineligible", reason: "Missed the deadline" });

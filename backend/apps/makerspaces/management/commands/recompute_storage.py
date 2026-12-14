@@ -1,7 +1,9 @@
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
-from django.db.models import Q
+from django.db import DatabaseError, transaction
+from django.db.models import Exists, Q
 
+from apps.audit import services as audit
+from apps.backup.models import DeploymentRecoveryState, RestoreRollbackObject
 from apps.bookings.models import BookableSpace, BookingResourcePageAsset
 from apps.data_export import storage as export_storage
 from apps.data_export.models import DataExportJob
@@ -22,11 +24,16 @@ from apps.procurement import storage as procurement_storage
 from apps.procurement.models import ToBuyReceipt
 from apps.warranty import storage as warranty_storage
 from apps.warranty.models import WarrantyDocument
-from apps.backup.models import RestoreRollbackObject
 from apps.accounts.models_account_purge import AccountPurgeObject
+from apps.tenant_migration.gate_errors import SourceMigrationGateError
+from apps.tenant_migration.gate_runtime import assert_write_allowed
 
 
 class StorageReadError(Exception):
+    pass
+
+
+class StorageRecomputeRefused(Exception):
     pass
 
 
@@ -35,9 +42,11 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("makerspace", nargs="?", help="Optional makerspace slug or numeric ID.")
+        parser.add_argument("--actor", help="Username of the platform superadmin performing reconciliation.")
 
     def handle(self, *args, **options):
         selector = options["makerspace"]
+        actor = self._operator(options["actor"])
         makerspaces = servable_queryset()
         if selector:
             lookup = Q(slug=selector)
@@ -46,14 +55,38 @@ class Command(BaseCommand):
             makerspaces = makerspaces.filter(lookup)
             if not makerspaces.exists():
                 raise CommandError(f"Makerspace {selector!r} was not found.")
-        if sum(not self._recompute(makerspace) for makerspace in makerspaces.order_by("pk")):
+        if sum(not self._recompute(makerspace, actor=actor) for makerspace in makerspaces.order_by("pk")):
             raise CommandError("Storage recompute incomplete: one or more makerspaces were skipped.")
 
+    @staticmethod
+    def _operator(username):
+        if username is None:
+            return None
+        from apps.accounts.models import User
+        from apps.accounts.platform_authority import is_platform_superadmin
+
+        actor = User.objects.filter(username=username).first()
+        if not is_platform_superadmin(actor):
+            raise CommandError("The reconciliation actor must be an active platform superadmin.")
+        return actor
+
+    def _recompute(self, makerspace, *, actor=None):
+        try:
+            return self._recompute_locked(makerspace, actor=actor)
+        except (SourceMigrationGateError, StorageRecomputeRefused) as exc:
+            self.stdout.write(self.style.WARNING(f"{makerspace.slug}: reconciliation refused ({exc})."))
+            return False
+        except DatabaseError as exc:
+            raise CommandError("Storage reconciliation outcome uncertain; fresh rescan required.") from exc
+
     @transaction.atomic
-    def _recompute(self, makerspace):
-        # Purge scrub and quota release also take Makerspace first. Hold it
-        # across the journal snapshot and total write to avoid a raced release.
-        makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+    def _recompute_locked(self, makerspace, *, actor):
+        assert_write_allowed(makerspace.pk)
+        eligible = servable_queryset().filter(pk=makerspace.pk)
+        recovery_ready = DeploymentRecoveryState.objects.filter(pk=1, mode=DeploymentRecoveryState.Mode.NORMAL)
+        makerspace = eligible.select_for_update().first()
+        if makerspace is None or not recovery_ready.exists():
+            raise StorageRecomputeRefused("tenant or recovery state changed")
         if EvidenceObjectRetentionState.objects.filter(
             evidence__makerspace=makerspace,
             status=EvidenceObjectRetentionState.Status.CLEANING,
@@ -153,8 +186,13 @@ class Command(BaseCommand):
         from apps.makerspaces.module_purge_collectors_devices import reconcile_artifact_charges
         values["adapter_artifacts"] = reconcile_artifact_charges(makerspace)
         total = sum(values.values())
-        Makerspace.objects.filter(pk=makerspace.pk).update(storage_bytes_used=total)
-        self.stdout.write(self.style.SUCCESS(f"{makerspace.slug}: total={total} bytes"))
+        assert_write_allowed(makerspace.pk)
+        if eligible.filter(Exists(recovery_ready)).update(storage_bytes_used=total) != 1:
+            raise StorageRecomputeRefused("tenant or recovery state changed during the scan")
+        audit.record(actor, "makerspace.storage_recomputed", makerspace=makerspace, target=makerspace,
+                     meta={"before": {"storage_bytes_used": makerspace.storage_bytes_used},
+                           "after": {"storage_bytes_used": total}, "breakdown": values})
+        transaction.on_commit(lambda: self.stdout.write(self.style.SUCCESS(f"{makerspace.slug}: total={total} bytes")))
         return True
 
     @staticmethod

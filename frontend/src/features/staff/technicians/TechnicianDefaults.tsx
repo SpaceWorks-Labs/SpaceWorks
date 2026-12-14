@@ -10,7 +10,7 @@ import { LogoLoader } from "../../../components/LogoLoader";
 export type Area = "machines" | "inventory" | "rooms";
 export type TechnicianDefault = { id: number; area: Area; machine_type_id: number | null; room_id: number | null; contact_id: number };
 
-const AREA_LABELS: Record<Area, string> = { machines: t`Machines`, inventory: t`Inventory`, rooms: t`Rooms` };
+const areaLabels = (): Record<Area, string> => ({ machines: t`Machines`, inventory: t`Inventory`, rooms: t`Rooms` });
 const path = (id: number) => `/admin/makerspaces/${id}/technician-defaults`;
 
 /**
@@ -51,7 +51,7 @@ export function TechnicianDefaults({ makerspaceId, areas }: { makerspaceId: numb
     {defaults.data && !defaults.data.length ? <p className="text-sm text-muted">{t`No defaults yet.`}</p> : null}
     <ul className="grid gap-2">
       {(defaults.data ?? []).map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-panel p-2">
-        <span className="text-sm">{name(row.contact_id)} · {AREA_LABELS[row.area]} · {label(row)}</span>
+        <span className="text-sm">{name(row.contact_id)} · {areaLabels()[row.area]} · {label(row)}</span>
         {areas.includes(row.area) ? <button type="button" className="desk-button-ghost" disabled={change.isPending}
           onClick={() => change.mutate({ remove: true, row: { area: row.area, contact_id: row.contact_id, machine_type_id: row.machine_type_id, room_id: row.room_id } })}>
           {t`Remove`}</button> : null}
@@ -59,7 +59,7 @@ export function TechnicianDefaults({ makerspaceId, areas }: { makerspaceId: numb
     </ul>
     {areas.length ? <form className="grid gap-3 sm:grid-cols-[repeat(3,minmax(0,1fr))_auto] sm:items-end" onSubmit={event => { event.preventDefault(); if (form.contact) submit(); }}>
       <Field label={t`Area`}><select className="desk-input" value={form.area} onChange={event => setForm({ area: event.target.value as Area, contact: form.contact, narrow: "" })}>
-        {areas.map(area => <option key={area} value={area}>{AREA_LABELS[area]}</option>)}</select></Field>
+        {areas.map(area => <option key={area} value={area}>{areaLabels()[area]}</option>)}</select></Field>
       <Field label={t`Technician`}><select className="desk-input" value={form.contact} onChange={event => setForm({ ...form, contact: event.target.value, narrow: "" })}>
         <option value="">{t`Choose a technician`}</option>
         {people.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></Field>

@@ -26,7 +26,7 @@ export function CertificationsPanel({ makerspaceId, machineTypeId , visible = tr
     {types.isLoading ? <LogoLoader label={t`Loading certifications…`} size={48} className="min-h-16 py-3" /> : null}
     {types.isSuccess && !rows.length ? <EmptyState message={t`No certifications defined for this machine type.`} /> : null}
     {rows.map((row) => <article key={row.id} className="grid gap-2 rounded-lg border border-line p-3">
-      <h4 className="title-section">{row.name}{!row.is_active ? " (inactive)" : ""}</h4><p className="text-sm text-muted">{row.validity_days ? t`Valid for ${row.validity_days} days` : t`No expiry`}{row.is_required_for_service ? t` · Service required` : ""}{row.is_required_for_booking ? t` · Booking required` : ""}</p>
+      <h4 className="title-section">{row.name}{!row.is_active ? t` (inactive)` : ""}</h4><p className="text-sm text-muted">{row.validity_days ? t`Valid for ${row.validity_days} days` : t`No expiry`}{row.is_required_for_service ? t` · Service required` : ""}{row.is_required_for_booking ? t` · Booking required` : ""}</p>
       <div className="flex flex-wrap gap-2"><button className="desk-button-ghost" onClick={() => setSelected(selected === row.id ? null : row.id)}>{selected === row.id ? t`Hide grants` : t`View grants`}</button>{row.is_active ? <><button className="desk-button-ghost" onClick={() => setEditing(row)}>{t`Edit type`}</button><button className="desk-button-danger" onClick={() => setDeactivate(row.id)}>{t`Deactivate`}</button></> : null}</div>
       {selected === row.id ? <CertificationGrants key={row.id} typeId={row.id} active={row.is_active} /> : null}
     </article>)}

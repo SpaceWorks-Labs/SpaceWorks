@@ -9,6 +9,11 @@ import { invalidatePaymentViews, type RefundReceipt } from "../paymentsApi";
 
 export type { RefundCase, RefundPolicy };
 
+export function refundCaseCurrency(row: RefundCase) {
+  const snapshot = row.policy_snapshot as { capture_currency?: unknown } | null;
+  return typeof snapshot?.capture_currency === "string" ? snapshot.capture_currency : row.payment.currency;
+}
+
 // A case records what a member MAY be owed. Money only moves on approve; the queue is
 // therefore a decision list, newest first, with the open ones as the default view.
 export const CASE_STATUS_TABS: ReadonlyArray<readonly [RefundCaseStatusEnum | "", string]> = [
@@ -21,7 +26,7 @@ export const CASE_STATUS_LABELS: Record<RefundCaseStatusEnum, string> = {
   declined: t`Declined`, withdrawn: t`Withdrawn`, void: t`Closed`,
 };
 
-export const REASON_LABELS: Record<RefundCase["reason_code"] | "capture_flagged", string> = {
+export const REASON_LABELS: Record<RefundCase["reason_code"] | "capture_flagged" | "loan_not_collected", string> = {
   event_cancelled: t`Event cancelled by the space`, registration_cancelled: t`Registration cancelled`,
   booking_cancelled: t`Booking cancelled`, staff_cancelled: t`Cancelled by staff`,
   membership_cancelled: t`Membership term cancelled`,
@@ -44,6 +49,7 @@ export const REASON_LABELS: Record<RefundCase["reason_code"] | "capture_flagged"
   submission_withdrawn: t`Project withdrawn`,
   not_shortlisted: t`Team not shortlisted`,
   deposit_returned: t`Deposit returned after the event`,
+  loan_not_collected: t`Loan closed before pickup`,
 };
 
 export function caseTone(status: RefundCaseStatusEnum): "success" | "warn" | "danger" | "neutral" {
@@ -57,10 +63,12 @@ export function refundCaseKey(makerspaceId: number, status: string, page: number
   return ["refund-cases", makerspaceId, status, page] as const;
 }
 
+type StaffRefundCaseList = RefundCaseListResponse & { bulk_keep_membership?: boolean };
+
 export function listRefundCases(makerspaceId: number, status: string, page: number) {
   const query = new URLSearchParams({ page: String(page) });
   if (status) query.set("status", status);
-  return staffRequest<RefundCaseListResponse>(`/admin/makerspace/${makerspaceId}/refund-cases?${query}`);
+  return staffRequest<StaffRefundCaseList>(`/admin/makerspace/${makerspaceId}/refund-cases?${query}`);
 }
 
 /**

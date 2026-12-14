@@ -118,6 +118,8 @@ def test_inventory_image_rejects_cross_makerspace_object_key(monkeypatch):
 def test_inventory_image_post_supports_put_presign_mode(monkeypatch, settings):
     settings.STORAGE_PRESIGN_METHOD = "put"
     settings.PUBLIC_IMAGE_BUCKET = "catalog-public"
+    settings.AWS_STORAGE_BUCKET_NAME = "catalog-private"
+    settings.STORAGE_CAPABILITIES_FILE = ""
     settings.PUBLIC_IMAGE_URL_TTL_SECONDS = 99
     makerspace = make_space("public-image-put-mode")
     user = make_member("public-image-put-mode-user", makerspace)
@@ -128,8 +130,8 @@ def test_inventory_image_post_supports_put_presign_mode(monkeypatch, settings):
         meta = SimpleNamespace(endpoint_url="http://minio")
         def generate_presigned_url(self, operation, Params, ExpiresIn):
             assert operation == "put_object"
-            assert Params["Bucket"] == "catalog-public"
-            assert Params["Key"].startswith(f"staging/items/{makerspace.id}/")
+            assert Params["Bucket"] == "catalog-private"
+            assert Params["Key"].startswith(f"staging/public-images/items/{makerspace.id}/")
             assert Params["ContentType"] == "image/jpeg"
             assert Params["ContentLength"] == 5
             assert ExpiresIn == 99

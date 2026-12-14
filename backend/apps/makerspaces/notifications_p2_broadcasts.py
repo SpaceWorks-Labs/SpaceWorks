@@ -66,7 +66,7 @@ def eligible(envelope):
             and feature_enabled(space, "membership.broadcasts") and module_enabled(space, "membership")
             and module_enabled(space, "notifications") and row.created_by
             and rbac.can(row.created_by, rbac.Action.MANAGE_MEMBERS, space.pk)
-            and segment_members(space, segment).filter(user_id=envelope.recipient_id).exists())
+            and segment_members(space, segment, actor=row.created_by).filter(user_id=envelope.recipient_id).exists())
     except ValidationError:
         # Removed segments or disabled machines terminate through the delivery skip,
         # rather than leaving an unprocessed envelope to crash on every sweep.

@@ -1,13 +1,20 @@
+from datetime import timedelta
+
 from django.utils.translation import gettext
 from apps.operations.cloud_jobs import bounded
 from django.db import transaction
+from django.db.models import F, Q
 from django.utils import timezone
 
 from apps.accounts import rbac
+from apps.audit import services as audit
 from apps.hardware_requests import notifications
 from apps.hardware_requests.models import HardwareRequest
 from apps.notifications.emit import emit_notification
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
+
+
+RETRY_DELAY = timedelta(hours=24)
 
 
 def run_return_reminders(*, now=None, limit=200) -> dict:
@@ -27,7 +34,9 @@ def _run_legacy_return_reminders(*, now=None, limit=200) -> dict:
     now = now or timezone.now()
     limit = max(int(limit), 1)
     # Keep frozen/not-restored tenants in the RBAC scan so the gate counts skips.
-    queryset = _legacy_rows(now).select_related("makerspace", "requester").order_by("return_due_at", "id")[:limit]
+    queryset = _legacy_rows(now).select_related("makerspace", "requester").order_by(
+        F("return_reminder_retry_at").asc(nulls_first=True), "return_due_at", "id",
+    )[:limit]
     counts = {"sent": 0, "skipped": 0}
     for hardware_request in bounded.page(queryset, "return-reminders"):
         with fanout_tenant_write(
@@ -48,17 +57,26 @@ def _run_legacy_return_reminders(*, now=None, limit=200) -> dict:
             # Claim and durable notification intent share a transaction. Broker
             # failures are recovered by the outbox, never by re-sending a new intent.
             with transaction.atomic():
-                claimed = _legacy_rows(now).filter(pk=hardware_request.pk).update(
-                    return_reminder_sent_at=now,
+                claimed = _legacy_rows(now).filter(
+                    pk=hardware_request.pk, return_due_at=hardware_request.return_due_at,
+                ).update(
+                    return_reminder_sent_at=now, return_reminder_retry_at=None,
                 )
                 if not claimed:
                     continue
                 sent = notifications.notify_return_due(hardware_request)
-                if not sent:
+                retry_at = None if sent else now + RETRY_DELAY
+                if retry_at:
                     rbac.scope_for_scheduled_work(HardwareRequest.objects.all(),
                         makerspace_id=hardware_request.makerspace_id).filter(pk=hardware_request.pk).update(
-                        return_reminder_sent_at=None,
+                        return_reminder_sent_at=None, return_reminder_retry_at=retry_at,
                     )
+                audit.record(
+                    None, "request.return_reminder_attempted",
+                    makerspace=hardware_request.makerspace, target=hardware_request,
+                    meta={"queued": bool(sent), "return_due_at": hardware_request.return_due_at.isoformat(),
+                          "retry_at": retry_at.isoformat() if retry_at else None},
+                )
             if sent:
                 counts["sent"] += 1
                 emit_notification(
@@ -82,4 +100,4 @@ def _legacy_rows(now):
         makerspace_id__in=live_space_ids(("request_workflow", "loans.enabled")),
         status__in=[HardwareRequest.Status.ISSUED, HardwareRequest.Status.PARTIALLY_RETURNED],
         return_due_at__lte=now, return_reminder_sent_at__isnull=True,
-    )
+    ).filter(Q(return_reminder_retry_at__isnull=True) | Q(return_reminder_retry_at__lte=now))

@@ -7,6 +7,7 @@ import { tenantPublicRequest } from "../../lib/api";
 import { eligibilityMessage } from "../../lib/eligibilityCopy";
 import { PricePreview } from "../payments/PricePreview";
 import { LogoLoader } from "../../components/LogoLoader";
+import { useJobSubmissionKey } from "../machine-jobs/useJobSubmissionKey";
 
 type IntakeField = { key: string; label: string; type: "text" | "number" | "integer" | "choice" | "boolean"; required?: boolean; choices?: string[]; min?: number; max?: number };
 export type TypeIntake = { materials: { id: number | null; name: string; colours: string[] }[]; intake_schema: { version?: number; fields?: IntakeField[] } };
@@ -48,13 +49,21 @@ export function MachineIntakeForm({ slug, machineId, typeId, dialog = false, tra
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [values, setValues] = useState<IntakeValues>({});
+  const submission = useJobSubmissionKey();
   const current = useRef({ available, slug }); current.current = { available, slug };
   const schema = useQuery({ queryKey: ["machine-intake", slug, typeId],
     enabled: available, queryFn: () => tenantPublicRequest<TypeIntake>(slug, `/public/${encodeURIComponent(slug)}/machine-types/${typeId}/intake`) });
-  const submit = useMutation({ mutationFn: () => { if (!current.current.available || current.current.slug !== slug) throw new Error(t`Machine requests are not open right now. Check back later or contact the space.`); return tenantPublicRequest<{ status: string; public_token: string }>(slug,
-    `/public/${encodeURIComponent(slug)}/machine-service-requests`, { method: "POST", body: JSON.stringify({
-      machine_id: machineId, title, capability_payload: intakePayload(schema.data, values) ?? {},
-    }) }); } });
+  const submit = useMutation({
+    mutationFn: () => {
+      if (!current.current.available || current.current.slug !== slug) throw new Error(t`Machine requests are not open right now. Check back later or contact the space.`);
+      const body = { machine_id: machineId, title, capability_payload: intakePayload(schema.data, values) ?? {} };
+      return tenantPublicRequest<{ status: string; public_token: string }>(slug,
+        `/public/${encodeURIComponent(slug)}/machine-service-requests`, {
+          method: "POST", body: JSON.stringify(body), headers: { "Idempotency-Key": submission.keyFor(slug, body) },
+        });
+    },
+    onSuccess: submission.reset,
+  });
   if (!available) return <p role="status">{t`Online machine requests aren't available here. Ask space staff for help.`}</p>;
   if (schema.data && !schema.data.intake_schema.version) return null;
   const form = <form className="mt-3 grid gap-2" onSubmit={event => { event.preventDefault(); submit.mutate(); }}>

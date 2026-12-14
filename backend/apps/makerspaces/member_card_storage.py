@@ -27,6 +27,8 @@ def _final_key(makerspace_id):
 
 
 def presign_photo(card, content_type, size=None):
+    from apps.maker_formats import normalise_declared_mime
+    content_type = normalise_declared_mime(content_type)
     if content_type not in settings.EVIDENCE_ALLOWED_MIME:
         raise ValidationError({"content_type": gettext("Unsupported image type.")})
     check_upload_headroom(card.makerspace)

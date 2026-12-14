@@ -5,33 +5,22 @@ event id, like a ledger receipt that names none.
 """
 
 
-def subject_event_ids(subjects):
-    """`{(subject_type, subject_id): event_id}` for `event_order` and `event_venue_fee` subjects."""
-    from .models import EventOrder, EventVenueFee
+def subject_event_ids(subjects, *, makerspace_id=None):
+    """Map one tenant's charge subjects to their own events."""
+    from .models import EventOrder, EventRegistration, EventVenueFee, HackathonSubmission, HackathonTeam
 
-    wanted = {"event_order": set(), "event_venue_fee": set(), "submission_fee": set(), "team_registration": set(),
-              "event_deposit": set()}
+    models = {"event_order": EventOrder, "event_venue_fee": EventVenueFee, "submission_fee": HackathonSubmission,
+              "team_registration": HackathonTeam, "event_deposit": EventRegistration,
+              "event_registration": EventRegistration}
+    wanted = {subject: set() for subject in models}
     for subject_type, subject_id in subjects:
         if subject_type in wanted:
             wanted[subject_type].add(subject_id)
     found = {}
-    if wanted["event_order"]:
-        for pk, event_id in EventOrder.objects.filter(pk__in=wanted["event_order"]).values_list("pk", "event_id"):
-            found[("event_order", pk)] = event_id
-    if wanted["event_venue_fee"]:
-        for pk, event_id in EventVenueFee.objects.filter(pk__in=wanted["event_venue_fee"]).values_list(
-                "pk", "event_id"):
-            found[("event_venue_fee", pk)] = event_id
-    # Lane L21b: entry fees and team charges name their event through the project or team.
-    from .models import HackathonSubmission, HackathonTeam
-    for subject_type, model in (("submission_fee", HackathonSubmission), ("team_registration", HackathonTeam)):
-        if wanted[subject_type]:
-            for pk, event_id in model.objects.filter(pk__in=wanted[subject_type]).values_list("pk", "event_id"):
-                found[(subject_type, pk)] = event_id
-    # Hack-money G10: a deposit names its event through the registration.
-    if wanted["event_deposit"]:
-        from .models import EventRegistration
-        for pk, event_id in EventRegistration.objects.filter(pk__in=wanted["event_deposit"]).values_list(
-                "pk", "event_id"):
-            found[("event_deposit", pk)] = event_id
+    for subject, model in models.items():
+        if wanted[subject]:
+            rows = model.objects.filter(pk__in=wanted[subject])
+            if makerspace_id is not None:
+                rows = rows.filter(event__makerspace_id=makerspace_id)
+            found.update({(subject, pk): event_id for pk, event_id in rows.values_list("pk", "event_id")})
     return found

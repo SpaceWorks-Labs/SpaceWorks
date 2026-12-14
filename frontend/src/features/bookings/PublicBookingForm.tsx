@@ -11,6 +11,7 @@ import {
   validateCustomAnswers,
   type CustomAnswers,
 } from "../forms/customFormTypes";
+import { bookingRefusalText } from "./bookingRefusals";
 import { BookingConfirmation } from "./BookingConfirmation";
 import { AvailabilityCalendar } from "./AvailabilityCalendar";
 import { useSubmitPublicBooking, type PublicBookableSpace } from "./publicBookingsApi";
@@ -32,7 +33,9 @@ function apiFieldError(error: StructuredApiError | null, field: keyof StandardEr
 
 function failureMessage(error: StructuredApiError | null) {
   if (!error) return t`The booking could not be submitted. Please try again.`;
-  if (error.status === 409) return t`That time now overlaps a confirmed booking. Choose another slot and try again.`;
+  const refusal = bookingRefusalText(error);
+  if (refusal) return refusal;
+  if (error.status === 409 && error.code === "booking_conflict") return t`That time now overlaps a confirmed booking. Choose another slot and try again.`;
   if (error.status === 429) return t`Too many booking attempts were made. Please wait before trying again.`;
   if (error.status === 401) return t`Sign in to submit a booking.`;
   const eligibility = eligibilityMessage(error);

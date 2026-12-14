@@ -58,7 +58,7 @@ it.each([
 it.each([
   [400, "consent_not_accepted", "Accept the terms and type your full name to sign.", "Accept the terms and type your full name to sign."],
   [409, "guardian_terms_missing", "The space hasn't published its guardian consent text yet. A Space Manager must publish it first.", "Raw detail"],
-  [409, "operation_id_reused", "That operation id belongs to a different record.", "That operation id belongs to a different record."],
+  [409, "operation_id_reused", "This signature belongs to a different consent record. Review the consent before trying again.", "That operation id belongs to a different record."],
   [404, "not_found", "This item doesn't exist or you can't access it.", "Not found."],
   [404, "feature_disabled", "membership.minors is turned off for this makerspace.", "membership.minors is turned off for this makerspace."],
 ] as const)("keeps input and explains the %s %s signature refusal without Retry", async (status, code, copy, detail) => {
@@ -72,6 +72,7 @@ it.each([
   const name = await openSign();
   fireEvent.click(screen.getByRole("button", { name: "Sign consent" }));
   expect(await screen.findByText(copy)).toBeVisible();
+  if (detail !== copy) expect(screen.queryByText(detail)).not.toBeInTheDocument();
   expect(error).toMatchObject({ status, code });
   expect(name).toHaveValue(" Pat Young ");
   expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();

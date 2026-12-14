@@ -1,18 +1,19 @@
 import { t } from "@lingui/core/macro";
 import { formatLocale } from "../../../lib/format";
 import { reportFieldLabel } from "./reportFieldLabels";
-import type { accountTotals, appVersions, flowShares } from "./channelUsage";
+import type { peakAccountCounts, appVersions, flowShares } from "./channelUsage";
 
 const count = (value: number) => value.toLocaleString(formatLocale());
 const Empty = ({ children }: { children: string }) => <p className="text-sm text-muted">{children}</p>;
 
-export function AccountsSection({ items }: { items: ReturnType<typeof accountTotals> }) {
-  return <section aria-label={t`Active accounts by channel`}>
-    <h4 className="title-section mb-2">{t`Active accounts`}</h4>
+export function AccountsSection({ items, grain }: { items: ReturnType<typeof peakAccountCounts>; grain?: string }) {
+  return <section aria-label={t`Peak active accounts by channel`}>
+    <h4 className="title-section mb-2">{grain === "month" ? t`Peak active accounts per month` : grain === "week" ? t`Peak active accounts per week`
+      : grain === "day" ? t`Peak active accounts per day` : t`Peak active accounts per period`}</h4>
     {items.length ? <ul className="grid gap-3 sm:grid-cols-3">{items.map(item => <li key={item.channel} className="rounded-lg border border-line p-3">
       <p className="text-sm text-muted">{reportFieldLabel(item.channel)}</p>
       <p className="text-2xl font-semibold">{count(item.active)}</p>
-      <p className="text-xs text-muted">{t`${count(item.fresh)} new · ${count(item.returning)} returning`}</p>
+      <p className="text-xs text-muted">{t`Peak new accounts ${count(item.fresh)} · Peak returning accounts ${count(item.returning)}`}</p>
     </li>)}</ul> : <Empty>{t`No active accounts recorded in this period.`}</Empty>}
   </section>;
 }

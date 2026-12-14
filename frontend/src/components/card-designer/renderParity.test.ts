@@ -11,6 +11,7 @@ import { CanvasLayerItem } from "./CanvasLayerItem";
 import { WatermarkView } from "./WatermarkView";
 import { SAFE_AREA_MM, STOCKS, PT_TO_MM, qrMinimum } from "./cardGeometry";
 import type { CardDocument, GradientSpec, Layer, Side, Watermark } from "./cardTypes";
+import { neededSubsets } from "./fontLoader";
 import { SIGNATURE_FRACTIONS, SEAL_GEOMETRY } from "./layerViewsCertificate";
 import { preflight } from "./preflight";
 import { gradientCss, radialCircle } from "./studioMath";
@@ -22,6 +23,8 @@ vi.mock("./textFit", async (importOriginal) => ({
 }));
 
 type Pair = [number, number];
+type WatermarkCase = { stock: string; input: Watermark; size_mm: number; baseline_below_center_mm: number;
+  pdf_rotation: number; opacity: number };
 type TextCase = {
   id: string; text: string; box_pt: Pair;
   style: Pick<Layer, "valign"> & { font_family: string; font_weight: number; font_size_pt: number;
@@ -38,7 +41,10 @@ const fixture = JSON.parse(readFileSync(resolve(__dirname, "../../../../backend/
   qr_preview: { box: Pair; grid: number; quiet: number; rows: string[] };
   signature: typeof SIGNATURE_FRACTIONS;
   seal: typeof SEAL_GEOMETRY;
-  watermark: { stock: string; input: Watermark; size_mm: number; pdf_rotation: number; opacity: number };
+  watermark: WatermarkCase;
+  watermark_cjk: WatermarkCase;
+  font_fallback: { manifest: Record<"regular" | "bold", { id: string; ranges: Pair[] }[]>;
+    cases: { id: string; text: string; primary: Pair[]; weight: number; expected: string[] }[] };
 };
 
 const layer = (extra: Partial<Layer> = {}): Layer => ({ id: "parity", kind: "text", name: "", x_mm: 4, y_mm: 10, w_mm: 20, h_mm: 10,
@@ -162,13 +168,24 @@ describe("physical render parity", () => {
     expect(SEAL_GEOMETRY).toEqual(fixture.seal);
   });
 
-  it("uses the printed watermark size, rotation, and opacity", () => {
-    const item = fixture.watermark, px = 5;
+  it.each(fixture.font_fallback.cases)("loads only missing glyph subsets for $id", ({ text, primary, weight, expected }) => {
+    const subsets = fixture.font_fallback.manifest[weight >= 600 ? "bold" : "regular"];
+    expect(neededSubsets(text, primary, subsets).map(({ id }) => id)).toEqual(expected);
+  });
+
+  it.each([fixture.watermark, fixture.watermark_cjk])("uses the printed watermark baseline for $stock", (item) => {
+    const px = 5;
     const [widthMm, heightMm] = fixture.stocks[item.stock].size_mm;
     const { getByText } = render(createElement(WatermarkView, { watermark: item.input, widthMm, heightMm, px, mono: false, designId: 0 }));
-    const style = getByText(item.input.text).style;
-    expect(parseFloat(style.fontSize) / px).toBeCloseTo(item.size_mm, 7);
-    expect(style.transform).toBe(`rotate(${-item.pdf_rotation}deg)`);
-    expect(Number(style.opacity)).toBe(item.opacity);
+    const text = getByText(item.input.text);
+    expect(text.tagName).toBe("text");
+    expect(text.closest("svg")?.getAttribute("width")).toBe(String(widthMm * px));
+    expect(text.getAttribute("x")).toBe("0");
+    expect(text.getAttribute("text-anchor")).toBe("middle");
+    expect(Number(text.getAttribute("font-size"))).toBeCloseTo(item.size_mm, 7);
+    expect(Number(text.getAttribute("y"))).toBeCloseTo(item.baseline_below_center_mm, 7);
+    expect(text.parentElement?.getAttribute("transform")).toBe(`translate(${widthMm / 2} ${heightMm / 2}) rotate(${-item.pdf_rotation})`);
+    expect(Number(text.getAttribute("opacity"))).toBe(item.opacity);
+    expect(text.getAttribute("font-family")).toContain("SW Card CJK bold");
   });
 });

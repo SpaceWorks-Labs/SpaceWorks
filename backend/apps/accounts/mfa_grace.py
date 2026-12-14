@@ -19,6 +19,8 @@ using staff screens).
 """
 
 import logging
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import timedelta
 
 from django.db import IntegrityError, transaction
@@ -29,6 +31,7 @@ from apps.accounts.login_security_contract import (
 )
 
 logger = logging.getLogger(__name__)
+_read_only = ContextVar("staff_mfa_grace_read_only", default=False)
 
 # #135 Q-A3: staff routes the grace never opens. Route names, matched in surface_policy.
 STRICT_ROUTES = frozenset({
@@ -103,10 +106,25 @@ def close_grace(user, *, now=None, after_reset=False):
         row.save(update_fields=["ends_at"])
 
 
+@contextmanager
+def read_only_grace():
+    """Response-only admission may inspect a grace period without creating one."""
+    token = _read_only.set(True)
+    try:
+        yield
+    finally:
+        _read_only.reset(token)
+
+
 def grace_ends_at(user, *, open_if_due=True):
     """When an unenrolled elevated person's grace ends (past or future), else None."""
     if getattr(user, "pk", None) is None or not _due(user):
         return None
+    if open_if_due and _read_only.get():
+        row = _row(user)
+        # Apply the admission a first ordinary request would get. Only that
+        # ordinary request starts the clock and records its audit entry.
+        return row.ends_at if row is not None else timezone.now() + STAFF_MFA_GRACE
     row = open_grace(user, GRACE_UPGRADE) if open_if_due else _row(user)
     return row.ends_at if row is not None else None
 

@@ -16,7 +16,7 @@ export function BookingStaffAccess({ target }: { target: StaffGrantTarget }) {
   const [permissions, setPermissions] = useState<BookingPermission[]>([]);
   const [grantPage, setGrantPage] = useState(1);
   const [invitePage, setInvitePage] = useState(1);
-  const [link, setLink] = useState("");
+  const [invitation, setInvitation] = useState<{ link: string; emailFailed: boolean } | null>(null);
   const [editing, setEditing] = useState<BookingStaffGrant | null>(null);
   // UX-PRO K6: revoking an account or an invitation asks first.
   const [revoking, setRevoking] = useState<{ kind: "grant" | "invite"; id: number; name: string } | null>(null);
@@ -28,9 +28,13 @@ export function BookingStaffAccess({ target }: { target: StaffGrantTarget }) {
 
   return <SettingsSection title={t`Staff access`} description={t`Delegate selected operations for this resource. Invitations expire after seven days. Recipients need a matching verified email.`}>
     <form className="grid gap-4 py-5" aria-label={t`Invite resource staff`} onSubmit={(event) => {
-      event.preventDefault(); setLink("");
+      event.preventDefault();
+      if (pending || !permissions.length) return;
       invite.mutate({ email, send_email: sendEmail, permissions }, { onSuccess: (row) => {
-        setLink(`${window.location.origin}/staff/booking-invite#token=${encodeURIComponent(row.token)}`);
+        setInvitation({
+          link: `${window.location.origin}/staff/booking-invite#token=${encodeURIComponent(row.token)}`,
+          emailFailed: sendEmail && row.email_sent === false,
+        });
         // The raw token stays in this component's state, never in a query cache.
         invite.reset(); setEmail(""); setPermissions([]);
       } });
@@ -40,9 +44,10 @@ export function BookingStaffAccess({ target }: { target: StaffGrantTarget }) {
       <label className="flex min-h-11 items-center gap-2 text-sm text-ink"><input type="checkbox" checked={sendEmail} disabled={pending} onChange={(event) => setSendEmail(event.target.checked)} />{t`Email the invitation link`}</label>
       <button className="desk-button-primary justify-self-start" type="submit" disabled={pending || !permissions.length}>{invite.isPending ? <><BoxArt size={16} mono />{t`Creating invitation...`}</> : t`Invite staff`}</button>
     </form>
-    {link ? <div className="grid gap-3 py-5" role="status">
-      <Field label={t`Invitation link (shown once)`}><input className="desk-input code-text w-full min-w-0 text-xs" readOnly value={link} onFocus={(event) => event.target.select()} /></Field>
-      <button className="desk-button justify-self-start" type="button" onClick={() => setLink("")}>{t`Dismiss link`}</button>
+    {invitation ? <div className="grid gap-3 py-5">
+      {invitation.emailFailed ? <ErrorText message={t`The invitation was created, but its email could not be sent. Copy the link below and share it with the recipient.`} /> : null}
+      <Field label={t`Invitation link (shown once)`}><input className="desk-input code-text w-full min-w-0 text-xs" readOnly value={invitation.link} onFocus={(event) => event.target.select()} /></Field>
+      <button className="desk-button justify-self-start" type="button" onClick={() => setInvitation(null)}>{t`Dismiss link`}</button>
     </div> : null}
     {grants.isLoading || invites.isLoading ? <div className="py-5"><LogoLoader size={48} className="min-h-24 py-3" /></div> : null}
     {error ? <div className="py-5"><ErrorText message={eventErrorText(error)} /></div> : null}

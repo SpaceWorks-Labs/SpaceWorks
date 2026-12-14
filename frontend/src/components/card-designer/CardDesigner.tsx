@@ -87,7 +87,7 @@ function DesignerBody({ design, canEdit, title, makerspaceId, initialPerson }: {
   const proof = useCallback(() => exactPreview(design.id, document, view.side, { format: "png", longNames: false, dpi: 150 }),
     [design.id, document, view.side]);
   const issues = useMemo(() => preflight(document, design.domain, assetColours), [document, design.domain, assetColours]);
-  useCardFonts(design.id, useMemo(() => [document], [document]));
+  useCardFonts(design.id, useMemo(() => [document], [document]), values);
   const editing = useDesignerEditing({ update, sideName: view.side, side, stock: document.stock, selection, setSelection, canEdit,
     safeMm: document.guides?.safe_mm });
   const toggleSide = document.back_enabled && document.kind !== "certificate"

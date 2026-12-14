@@ -12,7 +12,7 @@ docs/analytics-views.md documents every view and column of the current version.
 
 from importlib import import_module
 
-VIEWS_VERSION = 3
+VIEWS_VERSION = 4
 
 DOMAIN_MODULES = (
     "inventory",

@@ -10,20 +10,20 @@ import { BoxArt } from "../../../components/BoxSpinner";
 import { isStaleLendingConflict, lendingRefusalText } from "../lendingRefusals";
 
 export function ProblemReportCard({ row, makerspace, onTriaged }: { row: ProblemReport; makerspace: Makerspace; onTriaged: () => void }) {
-  const [outcome, setOutcome] = useState<TriageOutcome>("no_issue");
+  const [outcome, setOutcome] = useState<TriageOutcome | null>(null);
   const [quantities, setQuantities] = useState<Record<number, string>>({});
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [note, setNote] = useState("");
-  const actionable = outcome !== "no_issue";
+  const actionable = outcome !== null && outcome !== "no_issue";
   const resolutions = actionable
     ? row.items
         .map((item) => ({ item_id: item.id, quantity: Number(quantities[item.id] || 0) }))
         .filter((resolution) => resolution.quantity > 0)
     : [];
   const triage = useMutation({
-    mutationFn: () => staffRequest(`/admin/makerspace/${makerspace.id}/problem-reports/${row.id}/triage`, {
+    mutationFn: (chosen: TriageOutcome) => staffRequest(`/admin/makerspace/${makerspace.id}/problem-reports/${row.id}/triage`, {
       method: "POST",
-      body: JSON.stringify({ outcome, resolutions, note }),
+      body: JSON.stringify({ outcome: chosen, resolutions, note }),
     }),
     onSuccess: onTriaged,
     // UI-EDIT-A: triaged at another desk (409 invalid_transition): refresh the queue so the report leaves it.
@@ -66,7 +66,8 @@ export function ProblemReportCard({ row, makerspace, onTriaged }: { row: Problem
       {actionable && resolutions.length === 0 ? <p className="text-sm text-muted">{t`Choose at least one item quantity to save this outcome.`}</p> : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         {triage.error ? <p role="alert" className="text-sm text-danger">{lendingRefusalText(triage.error)}</p> : <span />}
-        <button className="desk-button-primary" type="button" disabled={triage.isPending || (actionable && resolutions.length === 0)} onClick={() => triage.mutate()}>
+        <button className="desk-button-primary" type="button" disabled={outcome === null || triage.isPending || (actionable && resolutions.length === 0)}
+          onClick={() => { if (outcome !== null) triage.mutate(outcome); }}>
           {triage.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save triage`}
         </button>
       </div>

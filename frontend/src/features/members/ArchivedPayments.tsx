@@ -1,12 +1,13 @@
 import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PublicLayout, CenteredCardLayout } from "../../components/layouts";
-import { EmptyState, ErrorBlock, ErrorText, StatusPill } from "../../components/ui";
+import { EmptyState, ErrorBlock, ErrorText, PagePager, StatusPill } from "../../components/ui";
 
 import type { ArchivedPaymentSummary } from "../../generated/api";
 import { StructuredApiError, staffRequest } from "../../lib/api";
 import { MemberAuthPanel } from "./MemberAuthPanel";
-import { MemberPaymentRows, type MemberPayment } from "./MemberPayments";
+import { MemberPaymentRows } from "./MemberPayments";
+import { usePaymentHistory } from "./usePaymentHistory";
 import { MemberCheckoutReturn } from "./MemberCheckoutReturn";
 import { memberPaymentErrorText } from "./memberPaymentErrors";
 import { LogoLoader } from "../../components/LogoLoader";
@@ -20,13 +21,7 @@ function errorMessage(error: unknown) {
 
 function ArchivedMakerspacePayments({ summary }: { summary: ArchivedPaymentSummary }) {
   const queryClient = useQueryClient();
-  const payments = useQuery({
-    queryKey: ["member", "archived-payments", summary.makerspace.id, "payments"],
-    queryFn: () => staffRequest<MemberPayment[]>(
-      `/member/makerspaces/${summary.makerspace.id}/payments`,
-    ),
-    retry: false,
-  });
+  const payments = usePaymentHistory(summary.makerspace.id, ["member", "archived-payments", summary.makerspace.id, "payments"], true, staffRequest);
   const checkout = useMutation({
     mutationFn: (paymentId: number) => staffRequest<{ checkout_url: string }>(
       `/member/makerspaces/${summary.makerspace.id}/payments/${paymentId}/checkout`,
@@ -60,14 +55,15 @@ function ArchivedMakerspacePayments({ summary }: { summary: ArchivedPaymentSumma
         <LogoLoader label={t`Loading payment history…`} size={48} className="min-h-16 py-3" />
       ) : null}
       <ErrorBlock className="mt-4" error={payments.error} onRetry={() => void payments.refetch()} />
-      {!payments.error && payments.data ? (
+      {!payments.error && payments.data ? (<>
         <MemberPaymentRows
           makerspaceId={summary.makerspace.id}
-          payments={payments.data}
+          payments={payments.data.results}
           offlineClaims
           checkoutPaymentId={checkout.isPending ? checkout.variables : undefined}
           onCheckout={(paymentId) => checkout.mutate(paymentId)}
-        />
+        /><PagePager {...payments.pager} />
+      </>
       ) : null}
       {checkout.isError ? (
         <ErrorText message={isSurfaceOff(checkout.error) || (checkout.error instanceof StructuredApiError && checkout.error.status === 404 && (checkout.error.code === "not_found" || !checkout.error.code)) ? checkout.error.message : memberPaymentErrorText(checkout.error)}

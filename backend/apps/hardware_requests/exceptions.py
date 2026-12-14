@@ -27,7 +27,6 @@ from apps.hardware_requests.workflow import (
     DepositRequired,
     EvidenceNotUploaded,
     InvalidTransition,
-    KitCountError,
     RequesterBlocked,
     RequestValidationError,
     ReturnValidationError,
@@ -259,7 +258,7 @@ def workflow_exception_handler(exc, context):
             detail = str(exc) or default_detail
             if isinstance(exc, BookingInvalidTransition):
                 code = exc.code
-            if isinstance(exc, KitCountError):
+            if isinstance(exc, (RequestValidationError, ReturnValidationError)):
                 code = exc.code
             return outsider_refusal(Response(
                 {"detail": detail, "code": code},

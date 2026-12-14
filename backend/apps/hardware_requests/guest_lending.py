@@ -37,7 +37,10 @@ def admit_self_checkout(makerspace, user, *, taking):
 
     Returning a tool needs a live pass too but is never gated by the borrowing mode.
     """
-    active = require_member_or_guest(user, makerspace, borrow=taking)
+    if not taking and getattr(user, "access_status", None) == "restricted":
+        active = require_member_or_guest(user, makerspace, return_only=True)
+    else:
+        active = require_member_or_guest(user, makerspace, borrow=taking)
     if active.guest_pass is None:
         if taking:
             require_current_term(makerspace, active.membership)
@@ -115,7 +118,7 @@ def require_guest_deposit(request, actor, guest_pass):
     if request.status != HardwareRequest.Status.ACCEPTED:
         return None
     payment = _deposit(request, actor, _deposit_priced(request))
-    if payment.status == Payment.Status.PENDING:
+    if payment is not None and payment.status == Payment.Status.PENDING:
         raise DepositRequired(payment)
     return payment
 

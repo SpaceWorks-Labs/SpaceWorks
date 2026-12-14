@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Bind an update's database and host snapshots to the releases and target identity."""
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import sys
+from datetime import datetime, timezone
+from tempfile import NamedTemporaryFile
+
+spec = importlib.util.spec_from_file_location("retention_receipts", Path(__file__).with_name("retention-receipts.py"))
+receipts = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(receipts)
+
+RELEASE = re.compile(r"\d+\.\d+\.\d+-main\.\d+\.[0-9a-f]{12}", re.ASCII)
+IDENTITY = re.compile(r"[A-Za-z_][A-Za-z0-9_$]{0,62}\|[1-9][0-9]*(?:\|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})?")
+BACKUP = re.compile(r"(?:pre-update-\d{8}T\d{6}Z-\d+\.(?:sql\.gz|dump)|pre-h1-\d{8}T\d{6}Z-\d+\.dump)")
+HOST = re.compile(r"host-config-\d{8}T\d{6}Z-\d+")
+
+
+def fingerprints(root, backup, host, prior):
+    if not BACKUP.fullmatch(backup) or not HOST.fullmatch(host):
+        raise ValueError("Unknown pre-update backup paths")
+    owner = root.stat().st_uid
+    directory = root / "backups"
+    receipts.check_private(directory, owner)
+    dump, snapshot = directory / backup, directory / host
+    if (not receipts.check_private(dump, owner).st_size or not dump.is_file() or not snapshot.is_dir()):
+        raise ValueError("Missing backup or host snapshot")
+    result = [receipts.fingerprint(path, owner) for path in (dump, snapshot)]
+    if (not all((snapshot / name).is_file() for name in (".env", "VERSION", "docker-compose.prod.yml", "files"))
+            or (snapshot / "VERSION").read_text(encoding="utf-8").strip() != prior.partition("-main.")[0]):
+        raise ValueError("Host snapshot does not match the previous release")
+    return result
+
+
+def validate(record, repository):
+    prior, target, identity, backup = (record[key] for key in ("prior", "target", "identity", "backup"))
+    if (record["schema"] != 1 or record["repository"] != repository
+            or record["phase"] not in {"prepared", "restoring", "restored", "complete"}
+            or not RELEASE.fullmatch(prior) or not RELEASE.fullmatch(target) or prior == target
+            or not IDENTITY.fullmatch(identity) or ((identity.count("|") == 1) != backup.startswith("pre-h1-"))):
+        raise ValueError("Invalid rollback record")
+
+
+def log(root, record, phase):
+    path = root / "deployment.log"
+    descriptor = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(descriptor, "a", encoding="utf-8") as handle:
+        receipts.check_private(path, root.stat().st_uid)
+        handle.write(f"{datetime.now(timezone.utc).isoformat()} rollback_{phase} "
+                     f"{record['target']} -> {record['prior']} backups/{record['backup']}\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+
+
+def write_record(journal, record):
+    with NamedTemporaryFile(mode="w", dir=journal.parent, prefix=".rollback-", delete=False, encoding="utf-8") as handle:
+        temporary = Path(handle.name)
+        try:
+            json.dump(record, handle, sort_keys=True)
+            handle.flush()
+            os.fsync(handle.fileno())
+            os.replace(temporary, journal)
+            receipts.sync_directory(journal.parent)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def main(action, root, repository, *args):
+    root = Path(root)
+    journal = root / ".spaceworks-rollback.json"
+    if action == "prepare":
+        prior, target, identity, backup, host = args
+        record = dict(schema=1, repository=repository, phase="prepared", prior=prior, target=target,
+                      identity=identity, backup=backup, host=host)
+        validate(record, repository)
+        record["fingerprints"] = fingerprints(root, backup, host, prior)
+        write_record(journal, record)
+        return
+    receipts.check_private(journal, root.stat().st_uid)
+    record = json.loads(journal.read_text(encoding="utf-8"))
+    validate(record, repository)
+    if action == "verify":
+        marker = root / ".spaceworks-version"
+        receipts.check_private(marker, root.stat().st_uid, private=False)
+        version = marker.read_text(encoding="utf-8").strip()
+        if record["phase"] == "complete" or version not in (record["target"], record["prior"]):
+            raise ValueError("Rollback does not apply to the installed release")
+        if record["fingerprints"] != fingerprints(root, record["backup"], record["host"], record["prior"]):
+            raise ValueError("Backup or host configuration changed")
+        print(*(record[key] for key in ("prior", "target", "identity", "backup", "host", "phase")))
+    elif action in {"restoring", "restored", "complete"}:
+        previous = {"restoring": "prepared", "restored": "restoring", "complete": "restored"}
+        if record["phase"] != previous[action]:
+            raise ValueError("Invalid rollback phase transition")
+        log(root, record, action)
+        record["phase"] = action
+        write_record(journal, record)
+    else:
+        raise ValueError("Invalid rollback action")
+
+
+if __name__ == "__main__":
+    try:
+        main(*sys.argv[1:])
+    except (OSError, ValueError, KeyError, TypeError):
+        sys.exit("rollback_backup_unverified: No verified pre-update backup for this deployment, or its rollback record could not be saved.")

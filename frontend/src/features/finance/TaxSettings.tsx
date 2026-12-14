@@ -27,15 +27,20 @@ export function TaxSettings({ makerspaceId }: { makerspaceId: number }) {
   const path = `/admin/makerspace/${makerspaceId}/billing/tax`;
   const policy = useQuery({ queryKey: ["billing-tax", makerspaceId], queryFn: () => staffRequest<Tax>(path) });
   const [draft, setDraft] = useState<Editable | null>(null);
+  const [rate, setRate] = useState("");
+  const [rateTouched, setRateTouched] = useState(false);
   const [month, setMonth] = useState(() => localDateIn().slice(0, 7));
-  useEffect(() => { if (policy.data) { const { enabled: _enabled, ...rest } = policy.data; setDraft(rest); } }, [policy.data]);
+  useEffect(() => { if (policy.data) { const { enabled: _enabled, ...rest } = policy.data; setDraft(rest); setRate(String(rest.rate_bps / 100)); setRateTouched(false); } }, [policy.data]);
+  const validRate = /^\d{1,3}(?:[.,]\d{1,2})?$/.test(rate.trim()) && Number(rate.trim().replace(",", ".")) <= 100;
+  const settings = draft?.mode === "none" ? draft
+    : draft && validRate ? { ...draft, rate_bps: Math.round(Number(rate.trim().replace(",", ".")) * 100) } : null;
   const preview = useQuery({
-    queryKey: ["billing-tax-preview", makerspaceId, JSON.stringify(draft)], enabled: Boolean(draft && policy.data?.enabled),
-    queryFn: () => staffRequest<Preview>(`${path}/preview`, { method: "POST", body: JSON.stringify({ amount: "1000", settings: draft }) }),
+    queryKey: ["billing-tax-preview", makerspaceId, JSON.stringify(settings)], enabled: Boolean(settings && policy.data?.enabled),
+    queryFn: () => staffRequest<Preview>(`${path}/preview`, { method: "POST", body: JSON.stringify({ amount: "1000", settings }) }),
     retry: false,
   });
   const save = useMutation({
-    mutationFn: () => staffRequest<Tax>(path, { method: "PUT", body: JSON.stringify(draft) }),
+    mutationFn: () => staffRequest<Tax>(path, { method: "PUT", body: JSON.stringify(settings) }),
     onSuccess: data => client.setQueryData(["billing-tax", makerspaceId], data),
   });
   if (policy.error) return <ErrorBlock error={policy.error} onRetry={() => { void policy.refetch(); }} />;
@@ -46,15 +51,16 @@ export function TaxSettings({ makerspaceId }: { makerspaceId: number }) {
   const set = (patch: Partial<Editable>) => setDraft({ ...draft, ...patch });
   const gst = draft.mode === "gst_india";
   return <SettingsRow label={t`Tax`} helper={t`Applies to charges raised from now on. Existing charges and issued documents never change.`}>
-    <form className="grid min-w-0 gap-3" onSubmit={event => { event.preventDefault(); save.mutate(); }}>
+    <form className="grid min-w-0 gap-3" onSubmit={event => { event.preventDefault(); setRateTouched(true); if (settings) save.mutate(); }}>
       <fieldset className="grid gap-2"><legend className="text-sm font-semibold">{t`How you charge tax`}</legend>
         {modes().map(([value, label]) => <label key={value} className="flex min-h-11 items-center gap-2">
           <input type="radio" name="tax-mode" checked={draft.mode === value} onChange={() => set({ mode: value })} />{label}</label>)}
       </fieldset>
       {draft.mode !== "none" ? <div className="grid gap-3 sm:grid-cols-2">
         {draft.mode === "single" ? <Field label={t`Tax name`}><input className="desk-input" maxLength={32} value={draft.tax_name} onChange={event => set({ tax_name: event.target.value })} /></Field> : null}
-        <Field label={t`Rate (%)`}><input className="desk-input" inputMode="decimal" value={draft.rate_bps / 100}
-          onChange={event => set({ rate_bps: Math.round(Number(event.target.value || 0) * 100) })} /></Field>
+        <Field label={t`Rate (%)`} error={rateTouched && !validRate ? t`Enter a rate from 0 to 100 with up to two decimal places.` : undefined}>
+          <input className="desk-input" inputMode="decimal" value={rate} onBlur={() => setRateTouched(true)}
+            onChange={event => setRate(event.target.value)} /></Field>
         <label className="flex min-h-11 items-center gap-2 sm:col-span-2"><input type="checkbox" checked={draft.prices_include_tax}
           onChange={event => set({ prices_include_tax: event.target.checked })} />{t`Prices already include tax`}</label>
       </div> : null}

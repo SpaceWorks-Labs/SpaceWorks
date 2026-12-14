@@ -17,6 +17,7 @@ export function OrganizationMemberships({ organization }: { organization: Organi
   const update = useUpdateOrganizationMember(organization.id);
   const [page, setPage] = useState(1);
   const enabled = organization.governance_actions.includes("manage_organization_members");
+  const canGrant = organization.is_active && organization.review_status === "approved";
   const memberships = useOrganizationMemberships(organization.id, page, enabled);
   if (!enabled) return null;
 
@@ -25,9 +26,10 @@ export function OrganizationMemberships({ organization }: { organization: Organi
       <h3 className="title-section" id="organization-members-heading">{t`Memberships`}</h3>
       {memberships.isLoading ? <LogoLoader size={48} className="min-h-28 py-3" /> : null}
       {update.error ? <ErrorBlock className="mt-3" error={update.error} /> : null}
-      <p className="mt-2 text-sm text-muted">{t`Invite another governor before removing the last governor. Changing authority requires recent identity verification.`}</p>
+      <p className="mt-2 text-sm text-muted">{canGrant ? t`Invite another governor before removing the last governor. Changing authority requires recent identity verification.`
+        : t`Only active, approved organizations can grant actions or reactivate members.`}</p>
       {memberships.error ? <ErrorText resource={t`organization members`} onRetry={isRetryable(memberships.error) ? () => { void memberships.refetch(); } : undefined} /> : null}
-      {memberships.data && !memberships.data.results.length ? <EmptyState message={t`It's just you so far. Create an invitation to bring in your team.`} /> : null}
+      {memberships.data && !memberships.data.results.length ? <EmptyState message={canGrant ? t`It's just you so far. Create an invitation to bring in your team.` : t`No organization members to show.`} /> : null}
       {memberships.data?.results.length ? (
         <div className="mt-3 grid gap-3">{memberships.data.results.map(member => <ListRow key={member.id}
           title={member.display_name || member.username}
@@ -35,12 +37,12 @@ export function OrganizationMemberships({ organization }: { organization: Organi
           meta={<><span className="[overflow-wrap:anywhere]">{member.email}</span> {t` · Joined `}<RelativeTime date={member.created_at} /><br />{t`Governance: ${actionList(member.governance_actions)}`}
             <br />{t`Makerspace actions: ${actionList(member.granted_actions)}`}</>}
           right={<div className="flex flex-wrap items-center gap-2"><StatusPill label={member.status === "active" ? t`Active` : member.status === "suspended" ? t`Suspended` : member.status} tone={member.status === "active" ? "success" : "warn"} />
-            <OverflowMenu label={t`Manage ${member.display_name || member.username}`} actions={[
-              { label: member.status === "active" ? t`Suspend` : t`Reactivate`, tone: member.status === "active" ? "danger" : "default", pending: update.isPending,
+            {canGrant || member.status === "active" || member.governance_actions.length || member.granted_actions.length ? <OverflowMenu label={t`Manage ${member.display_name || member.username}`} actions={[
+              ...(member.status === "active" || canGrant ? [{ label: member.status === "active" ? t`Suspend` : t`Reactivate`, tone: member.status === "active" ? "danger" as const : "default" as const, pending: update.isPending,
                 onClick: () => update.mutate({ memberId: member.id, status: member.status === "active" ? "suspended" : "active" }),
-                ...(member.status === "active" ? { confirm: { title: t`Suspend this member?`, message: t`They lose this organization's authority until reactivated.`, confirmLabel: t`Suspend` } } : {}) },
+                ...(member.status === "active" ? { confirm: { title: t`Suspend this member?`, message: t`They lose this organization's authority until reactivated.`, confirmLabel: t`Suspend` } } : {}) }] : []),
               ...(["governance_actions", "granted_actions"] as const).flatMap(field =>
-                [...new Set([...member[field], ...organization[field]])].map(action => ({
+                [...new Set([...member[field], ...(canGrant ? organization[field] : [])])].map(action => ({
                   label: member[field].includes(action) ? t`Revoke ${actionLabel(action)}` : t`Grant ${actionLabel(action)}`,
                   pending: update.isPending,
                   // Existing target actions stay revocable even when the actor
@@ -48,7 +50,7 @@ export function OrganizationMemberships({ organization }: { organization: Organi
                   onClick: () => update.mutate({ memberId: member.id, [field]: member[field].includes(action)
                     ? member[field].filter(value => value !== action) : [...member[field], action] }),
                 }))),
-            ]} /></div>} />)}</div>
+            ]} /> : null}</div>} />)}</div>
       ) : null}
       {memberships.data ? (
         <div className="mt-3 grid gap-2">

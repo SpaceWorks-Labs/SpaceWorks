@@ -20,7 +20,8 @@ it("books once for a member and refreshes bookings, availability and reports", a
   request.mockResolvedValue({ id: 1 });
   const { result } = renderHook(() => useStaffCreateBooking(3, 9), { wrapper });
   await act(() => result.current.mutateAsync(payload));
-  expect(request).toHaveBeenCalledWith("/admin/spaces/9/bookings/", { method: "POST", body: JSON.stringify(payload) });
+  expect(request).toHaveBeenCalledWith("/admin/spaces/9/bookings/", { method: "POST", body: JSON.stringify(payload),
+    headers: { "Idempotency-Key": expect.stringMatching(/^[0-9a-f-]{36}$/) } });
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["public-space-availability"] });
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["operations-report"] });
 });

@@ -76,7 +76,7 @@ describe("reimbursement compound fields", () => {
     await waitFor(() => expect(change).toHaveBeenCalledWith([reference]));
     expect(upload).toHaveBeenCalledWith(file, [selected]);
     view.rerender(<FileInput question={file} value={[reference]} onChange={change} upload={upload} />);
-    fireEvent.click(screen.getByRole("button", { name: "Remove file 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove File 1" }));
     expect(change).toHaveBeenLastCalledWith([]);
   });
 

@@ -1,4 +1,4 @@
-"""Every census-discovered manual/scheduled/control pair at the last monthly slot."""
+"""Manual and scheduled stocktakes share the last slot, and control add is refused."""
 from itertools import combinations_with_replacement
 from threading import Barrier
 
@@ -13,7 +13,6 @@ from apps.audit.models import AuditLog
 from apps.managed_hosting.extra_quotas import ExtraQuotaReached
 from apps.operations.models import StocktakeSchedule, StocktakeSession
 from tests.accounts.reauth_helpers import force_recent_control_login
-from tests.limits_0120.admin_capacity_helpers_cx7 import bound_form
 from tests.modules.switch_matrix_object_helpers import object_world
 from tests.operations.test_scheduled_stocktake_quota_cx7 import dispatch
 from tests.operations.test_stocktake_quota_cx9_wp1r3a import creators
@@ -42,8 +41,6 @@ def test_every_real_creator_pair_admits_one_and_preserves_the_losing_schedule(ki
                  interval_days=30, next_due=timezone.localdate()) for index in range(2)]
     root = superadmin("r3a-stocktake-pair-root")
     force_recent_control_login(client, root)
-    forms = [bound_form(StocktakeSession(makerspace=space, started_by=root, notes="Control " + str(index)), root)[3]
-             for index in range(2)]
     before_audits = set(AuditLog.objects.values_list("pk", flat=True))
     barrier = Barrier(2)
 
@@ -74,12 +71,8 @@ def test_every_real_creator_pair_admits_one_and_preserves_the_losing_schedule(ki
                 response = caller.post(reverse("stocktakes", args=[space.pk]), {"notes": "Manual " + str(index)}, format="json")
                 return response.status_code, str(response.data["code"]) if "code" in response.data else None
             response = caller.post(reverse("admin:operations_stocktakesession_add"), {
-                **forms[index], "_save": "Save", "lines-TOTAL_FORMS": "0", "lines-INITIAL_FORMS": "0",
-                "lines-MIN_NUM_FORMS": "0", "lines-MAX_NUM_FORMS": "1000"})
-            if response.status_code == 200:
-                errors = response.context["adminform"].form.non_field_errors().as_data()
-                assert len(errors) == 1
-                return response.status_code, errors[0].code
+                "makerspace": space.pk, "notes": "Control " + str(index), "_save": "Save",
+            })
             return response.status_code, None
         finally:
             connections.close_all()
@@ -87,15 +80,19 @@ def test_every_real_creator_pair_admits_one_and_preserves_the_losing_schedule(ki
     with ThreadPoolExecutor(max_workers=2) as pool:
         futures = [pool.submit(create, index) for index in range(2)]
         results = [future.result(timeout=30) for future in futures]
-    winners = [index for index, result in enumerate(results) if result == (302 if kinds[index] == "control" else 201, None)]
-    assert len(winners) == 1, (kinds, results)
-    loser = 1 - winners[0]
-    assert results[loser] == (200 if kinds[loser] == "control" else 409, "stocktake_sessions_monthly_quota_reached")
-    assert StocktakeSession.objects.filter(makerspace=space, started_at__gte=month_start()).count() == 1
+    for index, kind in enumerate(kinds):
+        if kind == "control":
+            assert results[index] == (403, None)
+    winners = [index for index, result in enumerate(results) if result == (201, None)]
+    assert len(winners) == int(any(kind != "control" for kind in kinds)), (kinds, results)
+    for index, kind in enumerate(kinds):
+        if kind != "control" and index not in winners:
+            assert results[index] == (409, "stocktake_sessions_monthly_quota_reached")
+    assert StocktakeSession.objects.filter(makerspace=space, started_at__gte=month_start()).count() == len(winners)
     for index, schedule in enumerate(schedules):
         schedule.refresh_from_db()
-        assert (schedule.next_due > timezone.localdate()) is (index == winners[0] and kinds[index] == "scheduled")
+        assert (schedule.next_due > timezone.localdate()) is (index in winners and kinds[index] == "scheduled")
     intended = list(AuditLog.objects.exclude(pk__in=before_audits).filter(
         action__in=["stocktake.created", "stocktake.scheduled"]).values_list("action", flat=True))
-    assert intended == ([] if kinds[winners[0]] == "control" else [
+    assert intended == ([] if not winners else [
         "stocktake.created" if kinds[winners[0]] == "manual" else "stocktake.scheduled"])

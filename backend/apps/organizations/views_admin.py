@@ -200,7 +200,8 @@ class OrganizationInvitationListCreateView(APIView):
         tags=["Admin organizations"],
         summary="Create a single-use organization invitation",
         request=OrganizationInvitationCreateSerializer,
-        responses={201: OrganizationInvitationCreatedSerializer, **WRITE_ERRORS},
+        parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER)],
+        responses={200: OrganizationInvitationSerializer, 201: OrganizationInvitationCreatedSerializer, **WRITE_ERRORS},
     )
     def post(self, request, pk):
         from apps.accounts.reauthentication import require_recent_reauth
@@ -211,16 +212,19 @@ class OrganizationInvitationListCreateView(APIView):
         serializer = OrganizationInvitationCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         invitation, token = services_invitations.create_invitation(
-            organization, actor=request.user, **serializer.validated_data
+            organization, actor=request.user, operation_key=request.headers.get("Idempotency-Key", "").strip(),
+            **serializer.validated_data,
         )
         payload = OrganizationInvitationSerializer(invitation).data
+        if not token:
+            return Response(payload, headers={"Cache-Control": "no-store"})
         payload.update(
             {
                 "token": token,
                 "redeem_path": "/api/v1/auth/organization-invitations/redeem/",
             }
         )
-        return Response(payload, status=status.HTTP_201_CREATED)
+        return Response(payload, status=status.HTTP_201_CREATED, headers={"Cache-Control": "no-store"})
 
 
 class OrganizationInvitationRevokeView(APIView):

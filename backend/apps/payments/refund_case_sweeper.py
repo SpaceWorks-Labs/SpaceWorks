@@ -1,25 +1,22 @@
-"""Rebuild refund cases a cancellation hook failed to open (R6). Idempotent, bounded.
+"""Recover missed charge releases and refund cases under tenant and payment locks.
 
-The events path deliberately swallows payment errors so a provider or database hiccup
-never undoes a cancellation -- which means a paid registration can be cancelled with
-no case recording what the member is owed. This sweep finds those, through one defined
-selector, and hands each to `open_due_case`, which dedupes under the Payment lock, so a
-case is never opened twice however often the sweep runs.
-
-Membership term cancellation also swallows payment errors (decision 68), so cancelled
-terms are swept too, timed by their `membership.term_cancelled` audit entry. Bookings
-need no sweep: their case commits in the cancellation's own transaction (BK-0). A
-tombstoned events app has no registrations to read, so only that half is skipped.
+Pending registration and booking charges can be released regardless of age. The
+existing refund-case watermark still governs new assessments of settled charges.
+Booking refund cases for settled charges commit with the cancellation (BK-0).
 """
 
 import logging
 from datetime import timedelta
 
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.accounts import rbac
 from apps.makerspaces.models import Makerspace
+from apps.payments.checkout_subject import cancelled_bookings, cancelled_registrations
 from apps.payments.models import Payment, RefundCase
+from apps.payments.reconciliation import cancel_pending
+from apps.payments.refund_cancellation import record_pending_release_failure
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
 logger = logging.getLogger(__name__)
@@ -89,7 +86,6 @@ def missed_membership_cases(space, *, since, limit):
         subjects.setdefault(term_id, cancelled[term_id])
         if renewed_from:
             subjects.setdefault(renewed_from, cancelled[term_id])
-    from django.db.models import Q
     started = [term_id for term_id in subjects if term_id in cancelled]  # #184: a staff-opened term's own charge
     payments = (Payment.objects.filter(
         Q(subject_type=Payment.SubjectType.MEMBERSHIP_TERM, subject_id__in=list(subjects))
@@ -99,15 +95,56 @@ def missed_membership_cases(space, *, since, limit):
     return [(payment, RefundCase.ReasonCode.MEMBERSHIP_CANCELLED, subjects[payment.subject_id]) for payment in payments]
 
 
+def missed_admission_cases(space, *, since, limit):
+    from apps.makerspaces.membership_admission_payments import CLOSED_UNFULFILLED
+    from apps.makerspaces.models import MembershipRequest
+
+    admissions = MembershipRequest.objects.filter(
+        makerspace=space, admission_managed=True, state__in=CLOSED_UNFULFILLED,
+    )
+    return Payment.objects.filter(
+        Q(updated_at__gte=since) | Q(pk__in=admissions.filter(updated_at__gte=since).values("admission_payment_id")),
+        makerspace=space, pk__in=admissions.values("admission_payment_id"),
+        subject_type=Payment.SubjectType.MEMBERSHIP_REQUEST, status__in=PAID,
+    ).exclude(refund_cases__policy_snapshot__shares__contains=[
+        {"reason_code": "membership_cancelled", "unfulfilled_admission": True},
+    ]).order_by("pk")[:limit]
+
+
+def _release_cancelled_charges(space, *, limit, counts, events_live, bookings_live):
+    subjects = Q(pk__in=[])
+    if events_live:
+        subjects |= Q(subject_type=Payment.SubjectType.EVENT_REGISTRATION,
+                      subject_id__in=cancelled_registrations(space.pk).values("pk"))
+    if bookings_live:
+        subjects |= Q(subject_type=Payment.SubjectType.BOOKING,
+                      subject_id__in=cancelled_bookings(space.pk).values("pk"))
+    pending = list(Payment.objects.filter(subjects, makerspace=space, status=Payment.Status.PENDING)
+                   .order_by("pk").values_list("subject_type", "subject_id")[:limit])
+    for subject_type, subject_id in pending:
+        params = dict(makerspace=space, subject_type=subject_type, subject_id=subject_id, actor=None)
+        try:
+            payment = cancel_pending(**params, pending_only=True)
+            if payment is not None:
+                counts["released" if payment.status == Payment.Status.CANCELED else "failed"] += 1
+        except Exception:
+            counts["failed"] += 1
+            record_pending_release_failure(**params)
+            logger.exception("payment_release_retry_failed", extra={
+                "subject_type": subject_type, "subject_id": subject_id, "makerspace_id": space.pk,
+            })
+
+
 def rebuild_missed_refund_cases(*, makerspace_id=None, limit=200, now=None):
     from apps.separability.tombstones import app_is_tombstoned
     from apps.payments.services_refund_cases import open_due_case
 
-    counts = {"opened": 0, "skipped": 0, "failed": 0}
+    counts = {"opened": 0, "skipped": 0, "failed": 0, "released": 0}
+    from apps.hardware_requests.tasks_loans import sweep_missing_loan_charges
+    sweep_missing_loan_charges(now=now, limit=limit, makerspace_id=makerspace_id)
     events_live = not app_is_tombstoned("events")
+    bookings_live = not app_is_tombstoned("bookings")
     since = sweep_since(now or timezone.now())
-    if since is None:
-        return counts
     spaces = rbac.scope_for_scheduled_work(Makerspace.objects.all(), field="pk").order_by("pk")
     if makerspace_id is not None:
         spaces = spaces.filter(pk=makerspace_id)
@@ -116,6 +153,29 @@ def rebuild_missed_refund_cases(*, makerspace_id=None, limit=200, now=None):
             with fanout_tenant_write(space.pk, operation="rebuild_refund_cases", counts=counts) as allowed:
                 if not allowed:
                     continue
+                _release_cancelled_charges(
+                    space, limit=limit, counts=counts, events_live=events_live, bookings_live=bookings_live,
+                )
+                from apps.payments.refund_membership_term import retry_term_ends
+                retry_term_ends(space, limit=limit)
+                from apps.payments.donations.tasks import sweep_paid_donations
+                sweep_paid_donations(space, limit=limit)
+                if not app_is_tombstoned("procurement"):
+                    from apps.procurement.auto_drafts import sweep_auto_drafts
+                    with fanout_tenant_write(space.pk, operation="procurement_auto_drafts", counts={}) as purchasing:
+                        if purchasing:
+                            sweep_auto_drafts(space, limit=limit)
+                if since is None:
+                    continue
+                from apps.makerspaces.membership_admission_payments import open_admission_refund
+
+                for payment in missed_admission_cases(space, since=since, limit=limit):
+                    try:
+                        case = open_admission_refund(payment)
+                        counts["opened" if case else "skipped"] += 1
+                    except Exception:
+                        counts["failed"] += 1
+                        logger.exception("membership_admission_refund_rebuild_failed", extra={"payment_id": payment.pk})
                 found = missed_registration_cases(space, since=since, limit=limit) if events_live else []
                 for payment, reason, cancelled_at in [*found, *missed_membership_cases(space, since=since, limit=limit)]:
                     try:

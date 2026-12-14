@@ -225,8 +225,8 @@ def test_late_multipart_refusal_renders_the_same_wire_response_as_missing(settin
 
 
 @pytest.mark.parametrize("native", [False, True], ids=["web", "native"])
-@pytest.mark.parametrize("state,code", LOCKS)
-def test_valid_sessions_get_the_exact_lock_notice(native, state, code):
+@pytest.mark.parametrize("state", [state for state, _ in LOCKS])
+def test_valid_member_sessions_receive_the_exact_missing_response(native, state):
     space = world("locked-valid-session", {"membership"}, {"membership.volunteer_credit"})
     actor = make_user("locked-valid-session-actor")
     make_membership(actor, space)
@@ -234,9 +234,9 @@ def test_valid_sessions_get_the_exact_lock_notice(native, state, code):
     _lock(space, state)
 
     response = _member_post(client, space.pk)
-    expected = READ_ONLY if code == "space_read_only" else FROZEN
-    _assert_post_response(response, 423, expected, allow="GET, POST, HEAD, OPTIONS")
-    assert response.content == json.dumps(expected, separators=(",", ":")).encode()
+    _assert_same_refusal(response, _member_post(client, MISSING), 404, "not_found")
+    _assert_post_response(response, 404, NOT_FOUND, allow="GET, POST, HEAD, OPTIONS")
+    assert response.content == json.dumps(NOT_FOUND, separators=(",", ":")).encode()
     assert not VolunteerHourEntry.objects.filter(makerspace=space, member=actor).exists()
 
 
@@ -523,9 +523,11 @@ def test_pledge_fallback_uses_route_missing_space_lookup():
     member = make_user("locked-pledge-member")
     make_membership(member, space)
     member_client = bearer_client(member)
-    no_pledge = member_client.post(reverse("member-pledge", args=[space.pk, MISSING]),
-                                   {"action": "pause"}, format="json")
-    _assert_post_response(no_pledge, 404, {"detail": "Pledge not found.", "code": "not_found"})
+    def pause_missing_pledge(target):
+        return member_client.post(reverse("member-pledge", args=[target, MISSING]),
+                                  {"action": "pause"}, format="json")
+
+    _assert_same_refusal(pause_missing_pledge(space.pk), pause_missing_pledge(MISSING), 404, "not_found")
 
 
 def test_inventory_watch_with_fields_validates_before_a_missing_space_lookup():
@@ -577,7 +579,7 @@ def test_suspension_notice_requires_valid_local_native_authority(also_frozen):
     inventory = staff.post(reverse("admin-inventory", args=[space.pk]), {"name": "Paused item"}, format="json")
     allow = "GET, POST, HEAD, OPTIONS"
     _assert_post_response(inventory, 423, PAUSED, allow=allow)
-    _assert_post_response(_member_post(native_member, space.pk), 423, PAUSED, allow=allow)
+    _assert_same_refusal(_member_post(native_member, space.pk), _member_post(native_member, MISSING), 404, "not_found")
     _assert_post_response(_member_post(native_outsider, space.pk), 404, NOT_FOUND, allow=allow)
     for client in delegated:
         _assert_post_response(_member_post(client, space.pk), 404, NOT_FOUND, allow=allow)

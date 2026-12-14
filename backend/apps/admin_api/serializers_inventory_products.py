@@ -6,8 +6,10 @@ from rest_framework import serializers
 from apps.accounts import rbac
 
 from apps.inventory import public_image_storage
+from apps.inventory.availability_types import MAX_STOCK_QUANTITY
 from apps.inventory.models import (
     Category,
+    InventoryAsset,
     InventoryProduct,
     PublicAvailabilityMode,
     TrackingMode,
@@ -15,7 +17,7 @@ from apps.inventory.models import (
 from apps.makerspaces import limits
 from apps.makerspaces.models import Makerspace
 from apps.inventory.kit_serializers import KitDefinitionField
-from apps.makerspaces.guards import require_feature, require_module_locked
+from apps.makerspaces.guards import SurfaceOff, require_feature, require_module_locked
 
 QUANTITY_BUCKET_FIELDS = (
     "total_quantity",
@@ -127,6 +129,9 @@ class InventoryProductAdminSerializer(serializers.ModelSerializer):
 
 
 class InventoryProductAdminCreateSerializer(InventoryProductAdminSerializer):
+    total_quantity = serializers.IntegerField(required=False, min_value=0, max_value=MAX_STOCK_QUANTITY)
+    available_quantity = serializers.IntegerField(required=False, min_value=0, max_value=MAX_STOCK_QUANTITY)
+
     class Meta(InventoryProductAdminSerializer.Meta):
         read_only_fields = [
             *InventoryProductAdminSerializer.Meta.read_only_fields,
@@ -135,23 +140,39 @@ class InventoryProductAdminCreateSerializer(InventoryProductAdminSerializer):
 
     def validate(self, attrs):
         rejected = {
-            field: "Use the quantity adjustment workflow after creation."
+            field: gettext("Use the quantity adjustment workflow after creation.")
             for field in CREATE_PROTECTED_BUCKET_FIELDS
             if field in self.initial_data
         }
+        if any(self.initial_data[field] not in (0, "0") for field in rejected):
+            raise serializers.ValidationError({
+                "detail": gettext("New items cannot start with stock in workflow-owned buckets."),
+                "code": "invalid_initial_stock",
+                **rejected,
+            })
         if rejected:
             raise serializers.ValidationError(rejected)
         self.validate_price(attrs)
-        total = attrs.get("total_quantity", 0)
-        available = attrs.get("available_quantity", 0)
-        if attrs.get("tracking_mode") == TrackingMode.INDIVIDUAL and available != total:
-            raise serializers.ValidationError(
-                {"available_quantity": gettext("Individual-tracked items start with all stock available.")}
-            )
-        if available > total:
-            raise serializers.ValidationError(
-                {"available_quantity": gettext("Available quantity cannot exceed total quantity.")}
-            )
+        total = attrs.get("total_quantity", attrs.get("available_quantity", 0))
+        available = attrs.get("available_quantity", total)
+        if available != total:
+            raise serializers.ValidationError({
+                "detail": gettext("New items must start with all stock available."),
+                "code": "invalid_initial_stock",
+            })
+        if "needs_fix_quantity" in self.initial_data:
+            try:
+                shelf_count = serializers.IntegerField(min_value=0, max_value=MAX_STOCK_QUANTITY).run_validation(
+                    self.initial_data["needs_fix_quantity"]
+                )
+            except serializers.ValidationError as exc:
+                raise serializers.ValidationError({"needs_fix_quantity": exc.detail}) from exc
+            if shelf_count:
+                raise serializers.ValidationError({
+                    "detail": gettext("New items cannot start with stock on the fix shelf."),
+                    "code": "invalid_initial_stock",
+                })
+        attrs.update(total_quantity=total, available_quantity=available)
         return attrs
 
     def create(self, validated_data):
@@ -163,6 +184,15 @@ class InventoryProductAdminCreateSerializer(InventoryProductAdminSerializer):
             makerspace = Makerspace.objects.get(pk=validated_data["makerspace_id"])
         with transaction.atomic():
             makerspace = require_module_locked(makerspace, "staff_admin")
+            if validated_data.get("tracking_mode") == TrackingMode.INDIVIDUAL:
+                try:
+                    require_module_locked(makerspace, "asset_units")
+                except SurfaceOff as exc:
+                    raise serializers.ValidationError({
+                        "detail": gettext("Enable asset units before creating an individually tracked item."),
+                        "code": "module_disabled",
+                        "module": "asset_units",
+                    }) from exc
             if validated_data.get("kit_components"):
                 require_feature(makerspace, "loans.kit_checklist")
             if validated_data.get("is_consumable"):
@@ -177,7 +207,12 @@ class InventoryProductAdminCreateSerializer(InventoryProductAdminSerializer):
 
 
 class InventoryProductAdminUpdateSerializer(InventoryProductAdminSerializer):
+    expected_updated_at = serializers.DateTimeField(
+        required=False, write_only=True, help_text="The updated_at value from when the edit form opened.",
+    )
+
     class Meta(InventoryProductAdminSerializer.Meta):
+        fields = [*InventoryProductAdminSerializer.Meta.fields, "expected_updated_at"]
         read_only_fields = [
             *InventoryProductAdminSerializer.Meta.read_only_fields,
             *QUANTITY_BUCKET_FIELDS,
@@ -201,9 +236,16 @@ class InventoryProductAdminUpdateSerializer(InventoryProductAdminSerializer):
         return attrs
 
     def update(self, instance, validated_data):
+        expected_updated_at = validated_data.pop("expected_updated_at", None)
         with transaction.atomic():
             space = require_module_locked(instance.makerspace_id, "staff_admin")
-            instance = InventoryProduct.objects.select_for_update().get(pk=instance.pk)
+            instance = InventoryProduct.objects.select_for_update().get(pk=instance.pk, makerspace=space)
+            if expected_updated_at is not None and instance.updated_at != expected_updated_at:
+                from apps.inventory.tracking_conversion_blockers import TrackingConversionRefused
+                raise TrackingConversionRefused(
+                    "stale_inventory_version",
+                    gettext("This inventory item changed while you were editing it. Reload it before saving again."),
+                )
             if "kit_components" in validated_data:
                 require_feature(space, "loans.kit_checklist")
             if "is_consumable" in validated_data and validated_data["is_consumable"] != instance.is_consumable:
@@ -231,7 +273,7 @@ class InventoryProductAdminUpdateSerializer(InventoryProductAdminSerializer):
                 limits.check_quota(space, "products", adding=1)
                 # Restoring a product also restores its assets to the counter.
                 # The same tenant lock covers both checks and the update.
-                assets = instance.assets.filter(makerspace=space).count()
+                assets = instance.assets.filter(makerspace=space).exclude(status=InventoryAsset.Status.RETIRED).count()
                 if assets:
                     limits.check_quota(space, "assets", adding=assets)
             return super().update(instance, validated_data)

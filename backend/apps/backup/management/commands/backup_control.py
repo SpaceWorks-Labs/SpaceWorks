@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import re
 import time
+from contextlib import closing
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
@@ -20,6 +21,8 @@ from apps.backup.management.commands.backup_preflight import (
 )
 from apps.backup.recovery import enter_quarantine
 from apps.backup.object_restore import (
+    audit_object_attempt,
+    authenticated_restore_objects,
     cleanup_rollback_objects,
     reconcile_rollback_journal,
     restore_objects,
@@ -34,6 +37,7 @@ from apps.backup.restore_control_records import (
 from apps.backup.restore_services import (
     claim_restore,
     enter_quiescence,
+    expire_restore_decision,
     prepare_restore_resume,
     set_stage,
 )
@@ -45,14 +49,14 @@ class Command(BaseCommand):
     _check_setting_policies = staticmethod(check_setting_policies)
     def add_arguments(self, parser):
         actions = parser.add_subparsers(dest="action", required=True)
-        for name in ("claim", "preflight", "quiesce", "decision", "complete", "fail", "quarantine", "validate", "pause", "rotate-context-generations"):
+        for name in ("claim", "preflight", "quiesce", "decision", "complete", "fail", "quarantine", "validate", "pause", "rotate-context-generations", "purge-broker"):
             command = actions.add_parser(name)
             command.add_argument("restore_id")
         actions.choices["fail"].add_argument("--message", required=True)
         actions.choices["pause"].add_argument("--message", required=True)
         actions.choices["quarantine"].add_argument("--reason", required=True)
         actions.choices["preflight"].add_argument("--current-oci-digest", default="")
-        actions.choices["preflight"].add_argument("--manifest", required=True)
+        actions.choices["preflight"].add_argument("--manifest")
         actions.choices["preflight"].add_argument("--bundle")
         actions.choices["preflight"].add_argument("--encrypted-file")
         actions.choices["preflight"].add_argument("--decrypted-bundle")
@@ -119,6 +123,17 @@ class Command(BaseCommand):
         elif action == "decision":
             restore = RestoreOperation.objects.get(pk=restore_id)
             self.stdout.write(restore.decision)
+        elif action == "purge-broker":
+            from apps.backup.quiescence import QuiescenceError, purge_restore_broker
+            if not DeploymentRecoveryState.objects.filter(
+                pk=1, mode=DeploymentRecoveryState.Mode.QUIESCED, active_restore_id=restore_id,
+            ).exists():
+                raise CommandError("Broker purge requires this restore to hold quiescence.")
+            try:
+                purge_restore_broker()
+            except QuiescenceError as exc:
+                raise CommandError(str(exc)) from exc
+            self.stdout.write("broker-purged")
         elif action == "complete":
             set_stage(restore_id, RestoreOperation.Stage.COMPLETED)
             self.stdout.write("complete")
@@ -165,12 +180,15 @@ class Command(BaseCommand):
             self.stdout.write(str(path))
         elif action == "restore-objects":
             restore = RestoreOperation.objects.get(pk=restore_id)
-            manifest = json.loads(Path(options["manifest"]).read_text(encoding="utf-8"))
-            set_stage(restore_id, RestoreOperation.Stage.OBJECTS_RESTORING)
-            restore_objects(restore, options["bundle_root"], manifest, options["journal"])
+            with audit_object_attempt(restore):
+                manifest = authenticated_restore_objects(restore, options["bundle_root"], options["manifest"])
+                set_stage(restore_id, RestoreOperation.Stage.OBJECTS_RESTORING)
+                restore_objects(restore, options["bundle_root"], manifest, options["journal"])
             self.stdout.write("objects-restored")
         elif action == "rollback-objects":
-            rollback_objects(RestoreOperation.objects.get(pk=restore_id))
+            restore = RestoreOperation.objects.get(pk=restore_id)
+            with audit_object_attempt(restore, rollback=True):
+                rollback_objects(restore)
             self.stdout.write("objects-rolled-back")
         elif action == "cleanup-rollback":
             cleanup_rollback_objects(RestoreOperation.objects.get(pk=restore_id))
@@ -203,18 +221,20 @@ class Command(BaseCommand):
 
     def _export_archive(self, restore_id, output):
         restore = RestoreOperation.objects.select_related("archive").get(pk=restore_id)
+        expected = restore.archive.archive_sha256
+        if not re.fullmatch(r"[0-9a-f]{64}", expected):
+            raise CommandError("The stored archive SHA-256 is missing or invalid.")
         path = Path(output)
         path.parent.mkdir(parents=True, exist_ok=True)
-        body = storage.open_archive(restore.archive.object_key)
         digest = hashlib.sha256()
-        with path.open("wb") as handle:
-            while chunk := body.read(1024 * 1024):
-                handle.write(chunk)
-                digest.update(chunk)
-        expected = restore.archive.archive_sha256
-        if expected and not hmac.compare_digest(digest.hexdigest(), expected):
-            path.unlink(missing_ok=True)
-            raise CommandError("The exported archive sha256 does not match the stored digest.")
+        with closing(storage.open_archive(restore.archive.object_key)) as body:
+            with path.open("wb") as handle:
+                while chunk := body.read(1024 * 1024):
+                    handle.write(chunk)
+                    digest.update(chunk)
+            if not hmac.compare_digest(digest.hexdigest(), expected):
+                path.unlink(missing_ok=True)
+                raise CommandError("The exported archive sha256 does not match the stored digest.")
         self.stdout.write(str(path))
 
     def _diff_wait(self, restore_id, archive_database_name):
@@ -228,9 +248,13 @@ class Command(BaseCommand):
             deadline = timezone.now() + timedelta(seconds=settings.BACKUP_DECISION_SECONDS)
             with connections["restore_control"].cursor() as cursor:
                 cursor.execute(
-                    "UPDATE backup_restoreoperation SET restore_diff=%s, decision_deadline_at=%s, updated_at=%s WHERE id=%s",
-                    [json.dumps(report), deadline, timezone.now(), restore_id],
+                    "UPDATE backup_restoreoperation SET restore_diff=%s, decision_deadline_at=%s, updated_at=%s WHERE id=%s AND decision=%s",
+                    [json.dumps(report), deadline, timezone.now(), restore_id, RestoreOperation.Decision.PENDING],
                 )
+                if cursor.rowcount == 0:
+                    cursor.execute("SELECT decision FROM backup_restoreoperation WHERE id=%s", [restore_id])
+                    self.stdout.write(cursor.fetchone()[0])
+                    return
             while timezone.now() < deadline:
                 with connections["restore_control"].cursor() as cursor:
                     cursor.execute("SELECT decision FROM backup_restoreoperation WHERE id=%s", [restore_id])
@@ -239,23 +263,9 @@ class Command(BaseCommand):
                     self.stdout.write(decision)
                     return
                 time.sleep(1)
-            with connections["restore_control"].cursor() as cursor:
-                # Conditional on the decision still being pending: a proceed/reset/abort that
-                # committed after the last poll above must win over the window expiring, and the
-                # recovery state is only returned to normal when this call is the one that aborts.
-                cursor.execute(
-                    "UPDATE backup_restoreoperation SET decision=%s, stage=%s, error_detail=%s, completed_at=%s, updated_at=%s WHERE id=%s AND decision=%s",
-                    [RestoreOperation.Decision.ABORT, RestoreOperation.Stage.ABORTED, "The bounded decision window expired.", timezone.now(), timezone.now(), restore_id, RestoreOperation.Decision.PENDING],
-                )
-                if cursor.rowcount == 0:
-                    cursor.execute("SELECT decision FROM backup_restoreoperation WHERE id=%s", [restore_id])
-                    self.stdout.write(cursor.fetchone()[0])
-                    return
-                cursor.execute(
-                    "UPDATE backup_deploymentrecoverystate SET mode=%s, active_restore_id=NULL, updated_at=%s WHERE id=1",
-                    [DeploymentRecoveryState.Mode.NORMAL, timezone.now()],
-                )
-            self.stdout.write("abort")
+            # The expiry and the operator use the same row-lock order and transaction.
+            using = connections["restore_control"].alias
+            self.stdout.write(expire_restore_decision(restore_id, using=using))
 
         compute_restore_diff(
             archive_using="archive_restore",

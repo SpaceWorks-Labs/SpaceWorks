@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { publicV1Request, staffRequest } from "../../../lib/api";
 import { EventCoverUploader } from "./EventCoverUploader";
+import { coverFileProblem } from "./coverImage";
 
 vi.mock("../../../lib/api", () => ({ publicV1Request: vi.fn(), staffRequest: vi.fn() }));
 const file = new File(["prepared-cover"], "event-cover.webp", { type: "image/webp" });
@@ -12,6 +13,12 @@ vi.mock("./CoverPhotoEditor", () => ({
 
 beforeEach(() => { vi.clearAllMocks(); });
 afterEach(() => { vi.restoreAllMocks(); });
+
+it.each([
+  ["cover.jfif", ""], ["cover.jpe", "image/jpg"], ["cover.jpg", "image/pjpeg"],
+])("allows %s into the cover editor", (name, type) => {
+  expect(coverFileProblem(new File(["x"], name, { type }))).toBeNull();
+});
 
 it.each([
   ["/admin/events/12/image", "PUT"], ["/admin/event-series/12/image", "PUT"],

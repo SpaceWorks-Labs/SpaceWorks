@@ -97,9 +97,10 @@ def reserved_presign(maximum, *, public=False):
             bucket = settings.PUBLIC_IMAGE_BUCKET if public else settings.AWS_STORAGE_BUCKET_NAME
             final_bucket = bucket
             staged = "staging/" + key
-            if public and getattr(settings, "STORAGE_CAPABILITIES_FILE", ""):
-                bucket = settings.AWS_STORAGE_BUCKET_NAME
-                staged = "staging/public-images/" + key
+            if public:
+                from apps.storage_capabilities.presigning import public_image_staging
+                locator = public_image_staging(key, private_bucket=settings.AWS_STORAGE_BUCKET_NAME)
+                bucket, staged = locator.bucket, locator.key
             ttl = settings.PUBLIC_IMAGE_URL_TTL_SECONDS if public else settings.EVIDENCE_URL_TTL_SECONDS
             with transaction.atomic():
                 presign_reservation(key, maximum_bytes, bucket=bucket, staged=staged,

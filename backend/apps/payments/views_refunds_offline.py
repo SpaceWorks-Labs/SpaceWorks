@@ -1,7 +1,7 @@
 """Core-ledger staff endpoint: works without the online payments rail."""
 
 from django.utils.translation import gettext
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -15,6 +15,10 @@ from apps.payments.serializers_refunds_offline import PaymentOfflineRefundSerial
 from apps.payments.services_refunds_offline import offline_refund_queryset, record_offline_refund, amend_offline_refund
 from apps.payments.subjects import resolve_subject_labels
 from apps.payments.schemas_billing import MANUAL_REFUND_ERROR
+
+
+IDEMPOTENCY_KEY = OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=False,
+                                   description="Reuse the same key for a retry of the same receipt.")
 
 
 def _refuse_without_money_out_action(user, makerspace_id):
@@ -42,8 +46,9 @@ class PaymentOfflineRefundView(APIView):
             "append-only and audited; all pending/succeeded refunds share one balance. "
             "No provider call or payments module is required. The Payment remains unchanged."
         ),
-        request=PaymentOfflineRefundSerializer,
+        parameters=[IDEMPOTENCY_KEY], request=PaymentOfflineRefundSerializer,
         responses={
+            409: OpenApiResponse(ErrorSerializer, description="idempotency_key_reused for a different refund."),
             200: PaymentReconciliationSerializer,
             400: OpenApiResponse(MANUAL_REFUND_ERROR, description="Invalid receipt, status or refund balance."),
             401: OpenApiResponse(ErrorSerializer, description="Authentication required."),
@@ -64,7 +69,8 @@ class PaymentOfflineRefundView(APIView):
         from apps.shop.refunds import refuse_direct_refund as refuse_shop_refund  # lane L22: shop sales only via a case
         refuse_shop_refund(payment)
         refuse_direct_refund(payment)
-        record_offline_refund(payment, actor=request.user, release_deposit=self.release_deposit, **payload.validated_data)
+        record_offline_refund(payment, actor=request.user, release_deposit=self.release_deposit,
+                              idempotency_key=request.headers.get("Idempotency-Key", ""), **payload.validated_data)
         payment = with_refunds(allowed).get(pk=payment.pk)
         return Response(PaymentReconciliationSerializer(payment, context={
             "payment_subject_labels": resolve_subject_labels([payment]),
@@ -76,11 +82,12 @@ class PaymentDepositReleaseView(PaymentOfflineRefundView):
 
     @extend_schema(
         tags=["Payments"], summary="Record a deposit returned after a loan closes",
-        description="Requires record_payment. Only a paid_offline loan deposit on a returned or closed_with_issue loan is eligible. Records actual money returned; never offsets fees or calls the rail.",
-        request=PaymentOfflineRefundSerializer,
+        description="Requires record_payment or subject cash authority. Accepts paid_offline loan deposits after return, closure with issue, cancellation, or pickup expiry. Records money returned in person.",
+        parameters=[IDEMPOTENCY_KEY], request=PaymentOfflineRefundSerializer,
         responses={200: PaymentReconciliationSerializer, **{
-            code: OpenApiResponse(ErrorSerializer) for code in (400, 401, 403, 404)
-        }, 400: OpenApiResponse(MANUAL_REFUND_ERROR)},
+            code: OpenApiResponse(ErrorSerializer) for code in (401, 403, 404)
+        }, 400: OpenApiResponse(MANUAL_REFUND_ERROR),
+                   409: OpenApiResponse(ErrorSerializer, description="idempotency_key_reused for a different refund.")},
     )
     def post(self, request, makerspace_id, payment_id):
         return super().post(request, makerspace_id, payment_id)

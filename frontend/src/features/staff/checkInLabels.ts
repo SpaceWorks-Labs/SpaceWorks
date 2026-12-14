@@ -22,6 +22,7 @@ export function offlineSyncOutcomeLabel(outcome: string): string {
     case "outside_window": return t`Outside the check-in window`;
     case "registration_changed": return t`Registration changed since the roster was downloaded`;
     case "stage_incomplete": return t`A required stage form is not complete`;
+    case "stage_policy_invalid": return t`The event organisers need to review a required stage form's schedule`;
     // EV-27: the minor-clearance re-check at check-in.
     case "guardian_consent_required": return t`A guardian's consent is needed first`;
     case "guardian_consent_expired": return t`The guardian's consent has expired`;

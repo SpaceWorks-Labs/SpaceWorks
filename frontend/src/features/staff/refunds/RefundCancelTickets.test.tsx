@@ -22,6 +22,10 @@ function mount(refundCase: RefundCase, cancelTicketsAvailable: boolean) {
     <RefundDecisionDialog makerspaceId={7} refundCase={refundCase} onClose={vi.fn()} cancelTicketsAvailable={cancelTicketsAvailable} />
   </QueryClientProvider>);
 }
+function chooseApproval() {
+  fireEvent.click(screen.getByRole("radio", { name: "Approve" }));
+  fireEvent.change(screen.getByLabelText("Amount to refund"), { target: { value: "30.00" } });
+}
 const approveBody = () => JSON.parse(staffRequest.mock.calls.find(([path]) => String(path).endsWith("/approve"))![1].body);
 
 beforeEach(() => { staffRequest.mockReset(); staffRequest.mockResolvedValue({ ...ticketCase, status: "approved" }); });
@@ -29,6 +33,7 @@ beforeEach(() => { staffRequest.mockReset(); staffRequest.mockResolvedValue({ ..
 describe("refund approval can cancel the tickets (parity C18)", () => {
   it("sends cancel_tickets only when ticked on an event ticket charge", async () => {
     mount(ticketCase, true);
+    chooseApproval();
     const tick = screen.getByRole("checkbox", { name: "Also cancel the tickets this payment bought" });
     expect(tick).not.toBeChecked();
     fireEvent.click(tick);
@@ -39,15 +44,18 @@ describe("refund approval can cancel the tickets (parity C18)", () => {
 
   it("leaves the field out when the tick stays clear", async () => {
     mount(ticketCase, true);
+    chooseApproval();
     fireEvent.click(screen.getByRole("button", { name: /Refund \$30\.00/ }));
     await waitFor(() => expect(approveBody()).not.toHaveProperty("cancel_tickets"));
   });
 
   it("hides the tick when the switch is off or the charge is not an event ticket", () => {
     const { unmount } = mount(ticketCase, false);
+    chooseApproval();
     expect(screen.queryByRole("checkbox", { name: /cancel the tickets/ })).toBeNull();
     unmount();
     mount({ ...ticketCase, area: "bookings", payment: { ...ticketCase.payment, subject_type: "booking" } }, true);
+    chooseApproval();
     expect(screen.queryByRole("checkbox", { name: /cancel the tickets/ })).toBeNull();
   });
 

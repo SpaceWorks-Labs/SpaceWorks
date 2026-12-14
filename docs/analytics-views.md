@@ -1,6 +1,6 @@
 # Analytics views
 
-**Catalogue version 3.** These are the curated, read-only views a space's analytics database login
+**Catalogue version 4.** These are the curated, read-only views a space's analytics database login
 (and the platform-wide Metabase login) can read. They are generated from `backend/apps/analytics/catalogue/`;
 the module and its switches are described under [analytics](MODULES.md#analytics), the rules under
 [Analytics](INVARIANTS.md#per-space-analytics-release-2-lane-l25-163b) in the invariants.
@@ -658,6 +658,7 @@ Refund cases (staff-approved; nothing is refunded automatically).
 | `status` | Case state. |
 | `due_amount` | Amount the policy says is due. |
 | `approved_amount` | Amount staff approved. |
+| `currency` | Currency of the case amounts. |
 | `created_at` | Opened. |
 | `decided_at` | Decided. |
 
@@ -677,7 +678,9 @@ To-Buy entries from request to stock, with costs.
 | `quantity` | Quantity. |
 | `status` | Entry state. |
 | `estimated_unit_cost` | Estimated unit cost. |
+| `estimated_currency` | Estimated cost currency. |
 | `actual_unit_cost` | Paid unit cost. |
+| `actual_currency` | Actual cost currency. |
 | `vendor_name` | Vendor (a business, not a person). |
 | `created_at` | Added. |
 | `ordered_at` | Ordered. |

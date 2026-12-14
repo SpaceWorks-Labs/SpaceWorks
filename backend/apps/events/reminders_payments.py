@@ -45,14 +45,17 @@ def _expire_locked(order_id, actor):
     order = EventOrder.objects.select_for_update().get(pk=order_id)
     if order.status != EventOrder.Status.PENDING:
         return order
-    payment = order_payment(order)
+    payment = order_payment(order, locked=True)
+    if payment is not None and payment.status not in SETTLED:
+        payment = cancel_pending(makerspace=order.makerspace, subject_type="event_order",
+                                 subject_id=order.pk, actor=actor)
     if payment is not None and payment.status in SETTLED:
         return settle_locked(order, actor=actor)
     release_hold(getattr(order, "hold", None), EventCheckoutHold.Reason.EXPIRED)
     order.status, order.closed_at = EventOrder.Status.EXPIRED, timezone.now()
     order.save(update_fields=["status", "closed_at"])
-    if payment is not None:
-        cancel_pending(makerspace=order.makerspace, subject_type="event_order", subject_id=order.pk, actor=actor)
+    from .orders_codes import release_order_uses
+    release_order_uses(order, actor)
     record(actor, "event.order_expired", makerspace=order.makerspace, target=order, meta={"order_id": order.pk})
     order_notice(order, "order_abandoned")
     return order

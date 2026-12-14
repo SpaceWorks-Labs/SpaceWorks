@@ -11,12 +11,12 @@ import { BoxArt } from "../../components/BoxSpinner";
 
 const REASON_MAX_LENGTH = 2000;
 
-const ERROR_MESSAGES: Record<string, string> = {
+const errorMessages = (): Record<string, string> => ({
   pending_archive_request_exists: t`An archive request is already pending for this makerspace.`,
   archive_request_cooldown: t`Please wait one hour after the last archive request before filing another.`,
   makerspace_already_archived: t`This makerspace has already been archived.`,
   archive_request_not_pending: t`This archive request is no longer pending and cannot be withdrawn.`,
-};
+});
 
 type Props = {
   makerspaceId: number;
@@ -165,14 +165,15 @@ function AuthorizedArchiveRequestPanel({ makerspaceId }: { makerspaceId: number 
 }
 
 function HistoryRow({ request }: { request: MakerspaceArchiveRequest }) {
-  const label = request.status[0].toUpperCase() + request.status.slice(1);
+  const labels: Record<string, string> = { approved: t`Approved`, declined: t`Declined`, withdrawn: t`Withdrawn` };
+  const label = labels[request.status] ?? t`Pending`;
   const tone = request.status === "approved" ? "success" : request.status === "declined" ? "danger" : "neutral";
   return (
     <li className="rounded-md border border-line bg-surface p-3">
       <div className="flex flex-wrap items-center gap-2">
         <Badge label="" tone={tone}>{label}</Badge>
         <span className="text-xs text-muted">
-          {t`Requested by `}{request.requested_by_username ?? t`a staff member`} on {formatDateTime(request.requested_at)}
+          {t`Requested by ${request.requested_by_username ?? t`a staff member`} on ${formatDateTime(request.requested_at)}`}
         </span>
       </div>
       <p className="mt-2 whitespace-pre-wrap text-sm text-ink">{request.reason}</p>
@@ -181,7 +182,7 @@ function HistoryRow({ request }: { request: MakerspaceArchiveRequest }) {
       ) : null}
       {request.resolved_at ? (
         <p className="mt-2 text-xs text-muted">
-          {t`Resolved by `}{request.resolved_by_username ?? t`a superadmin`} on {formatDateTime(request.resolved_at)}
+          {t`Resolved by ${request.resolved_by_username ?? t`a superadmin`} on ${formatDateTime(request.resolved_at)}`}
         </p>
       ) : null}
     </li>
@@ -190,7 +191,8 @@ function HistoryRow({ request }: { request: MakerspaceArchiveRequest }) {
 
 function errorMessage(error: unknown) {
   if (error instanceof StructuredApiError) {
-    if (error.code && ERROR_MESSAGES[error.code]) return ERROR_MESSAGES[error.code];
+    const message = error.code ? errorMessages()[error.code] : undefined;
+    if (message) return message;
     return error.detail ?? error.message;
   }
   return error instanceof Error ? error.message : t`Unable to update archive requests.`;

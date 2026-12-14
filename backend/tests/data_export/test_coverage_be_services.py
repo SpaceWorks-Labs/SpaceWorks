@@ -95,12 +95,12 @@ def test_claim_job_sets_running_and_deadline_and_clears_failure(world, settings)
     assert claimed.deadline_at - claimed.started_at == timedelta(seconds=settings.DATA_EXPORT_DEADLINE_SECONDS)
 
 
-def test_finalize_refuses_a_job_that_left_running_and_deletes_the_object(world):
+def test_finalize_refuses_a_job_that_left_running_without_deleting_the_object(world):
     space, owner, deleted = world
     job = services.create_export_job(owner, space)  # still pending, not running
     with pytest.raises(ExportIntegrityError, match="changed state before finalize"):
         services._finalize_job(job.pk, {"snapshot_at": timezone.now(), "row_counts": {}, "total_rows": 0}, 5)
-    assert deleted == [job.object_key]
+    assert deleted == []
     job.refresh_from_db()
     assert job.status == "pending" and job.accounted_size_bytes == 0
 

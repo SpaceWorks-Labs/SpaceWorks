@@ -159,11 +159,30 @@ def test_tobuy_space_manager_groups_by_area_type_machine_and_category(w):
     assert _keys(body) == ["area:inventory", "area:machines"]
     inventory = _area(body, "inventory")
     assert [child["key"] for child in inventory["children"]] == [f"category:{tools.pk}"]
-    assert inventory["money"] == [{"currency": "", "amount": "6.00"}]
+    assert inventory["money"] == []
+    assert _child(inventory, f"category:{tools.pk}")["items"][0]["amount"] == "6.00"
     laser = _child(_area(body, "machines"), f"machine_type:{w.kind.pk}")
     assert _child(laser, f"machine:{w.machine.pk}")["items"][0]["label"] == "Laser lens"
     assert body["totals"]["count"] == 3  # the received row is not "to buy" by default
     assert _get(w.manager, w.space, "tobuy", status="all").json()["totals"]["count"] == 4
+
+
+def test_tobuy_sums_known_purchases_in_the_same_currency(w):
+    tools = _shopping(w)
+    product = ToBuyItem.objects.get(makerspace=w.space, name="More bits").source_product
+    ToBuyItem.objects.create(makerspace=w.space, kind="hardware", name="Driver bits", quantity=2,
+                             estimated_unit_cost=D("2.50"), estimated_currency="inr", source_product=product)
+    ToBuyItem.objects.create(makerspace=w.space, kind="hardware", name="Hex bits", quantity=3,
+                             estimated_unit_cost=D("4.00"), estimated_currency="inr", source_product=product)
+
+    response = _get(w.manager, w.space, "tobuy")
+    body = response.json()
+    assert (response.status_code, body.get("code")) == (200, None), body
+    inventory = _area(body, "inventory")
+    category = _child(inventory, f"category:{tools.pk}")
+    money = [{"currency": "inr", "amount": "17.00"}]
+    assert category["count"] == 3
+    assert category["money"] == inventory["money"] == body["totals"]["money"] == money
 
 
 def test_tobuy_area_managers_get_their_own_stream_and_types(w):

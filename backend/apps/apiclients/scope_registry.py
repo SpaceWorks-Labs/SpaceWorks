@@ -177,27 +177,37 @@ def _concrete_methods(callback):
     view_class = getattr(callback, "cls", None) or getattr(callback, "view_class", None)
     if view_class is None:
         return set()
+    actions = getattr(callback, "actions", None) or {}
+    allowed = getattr(view_class, "http_method_names", ())
     methods = {
         method.upper()
         for method in ("get", "post", "put", "patch", "delete")
-        if callable(getattr(view_class, method, None))
+        if method in allowed
+        and callable(getattr(view_class, actions.get(method, method), None))
     }
-    if "GET" in methods:
+    if "head" in allowed and (
+        "GET" in methods or callable(getattr(view_class, actions.get("head", "head"), None))
+    ):
         methods.add("HEAD")
     return methods
 
 
-def _urlconf_routes(patterns, route="", namespaces=()):
+def _urlconf_patterns(patterns, route="", namespaces=()):
     for pattern in patterns:
         full_route = route + str(pattern.pattern)
         if isinstance(pattern, URLResolver):
             child_namespaces = namespaces + ((pattern.namespace,) if pattern.namespace else ())
-            yield from _urlconf_routes(pattern.url_patterns, full_route, child_namespaces)
+            yield from _urlconf_patterns(pattern.url_patterns, full_route, child_namespaces)
             continue
         if not isinstance(pattern, URLPattern):
             continue
         view_name = ":".join((*namespaces, pattern.name)) if pattern.name else None
-        yield full_route, view_name, _concrete_methods(pattern.callback)
+        yield full_route, view_name, pattern.callback
+
+
+def _urlconf_routes(patterns, route="", namespaces=()):
+    for full_route, view_name, callback in _urlconf_patterns(patterns, route, namespaces):
+        yield full_route, view_name, _concrete_methods(callback)
 
 
 def _protected_prefixes():

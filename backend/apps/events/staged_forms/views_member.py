@@ -67,7 +67,8 @@ class StageFormContextView(PrivateView):
             subject = replace(subject, creation_operation_id=child_form_operation_id(outer,
                 event_id=event.pk, owner_id=request.user.pk, slot=f"stage:{definition.pk}"))
         require(applicable(definition, subject) is not None, "stage_not_applicable", status=404)
-        return Response({"stage_form_id": definition.pk, "schema": definition.current_revision.schema,
+        return Response({"stage_form_id": definition.pk, "stage_form_version": definition.version,
+                         "schema": definition.current_revision.schema,
                          "event_date_revision": event.event_date_revision, "response_id": None})
 
 

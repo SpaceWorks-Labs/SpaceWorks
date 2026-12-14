@@ -1,5 +1,6 @@
 """The holder's "My cards" (SPEC §8): list, download, email me, check-link and extras opt-ins."""
 from django.utils.translation import gettext
+from django.db import transaction
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -189,9 +190,10 @@ class MyCardSettingsView(APIView):
                    description="Blood group and emergency contact are opt-in, encrypted, printed only where the "
                                "design places them, and never shown to staff, on the check page or in a wallet pass.",
                    request=CardSettingsSerializer, responses={200: CardSettingsSerializer, **errors(400, 401, 404)})
+    @transaction.atomic
     def patch(self, request, kind, card_id):
         from django.utils import timezone
-        _spec, card = own_card(request.user, kind, card_id)
+        _spec, card = own_card(request.user, kind, card_id, write=True)
         data = CardSettingsSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         values = data.validated_data
@@ -218,8 +220,9 @@ class MyCardRotateLinkView(APIView):
 
     @extend_schema(tags=TAGS, summary="Rotate my check link (the old printed QR stops working)", request=None,
                    responses={200: CheckLinkSerializer, **errors(400, 401, 404)})
+    @transaction.atomic
     def post(self, request, kind, card_id):
-        _spec, card = own_card(request.user, kind, card_id, staff_ok=True)
+        _spec, card = own_card(request.user, kind, card_id, staff_ok=True, write=True)
         if not public_verify_on(kind, card):
             raise ValidationError({"detail": gettext("The public check page is off for this card.")})
         token = tokens.rotate(kind, card)

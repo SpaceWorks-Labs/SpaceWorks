@@ -17,7 +17,9 @@ provider settings belong to the separable RAIL, ``payments_rail``, not to the co
 from apps.separability.tombstones import SEPARABLE_APPS
 from config.control_catalog import SECTIONS
 
-MANAGED_ONLY = frozenset({"hosting_requests.hostingrequest", "payments.platformstripeconnectsettings"})
+MANAGED_ONLY = frozenset({
+    "hosting_requests.hostingrequest", "payments.platformstripeconnectsettings", "makerspaces.subdomainrequest",
+})
 PLANS_ONLY = frozenset({"managed_hosting.hostingplan", "managed_hosting.spaceplanassignment",
                         "managed_hosting.hostinginvoice"})
 SEPARABLE_OWNER = {"payments": "payments_rail"}

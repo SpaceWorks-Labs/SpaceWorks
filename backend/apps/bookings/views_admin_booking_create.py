@@ -22,6 +22,7 @@ from apps.bookings.serializers_staff_booking import (
 from apps.bookings.views_admin_spaces import manageable_space
 from apps.hardware_requests.view_helpers import ERROR_401, ERROR_403, ERROR_404
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER, SubmissionKey
 from apps.makerspaces.member_unit_scope import narrow_memberships
 from apps.makerspaces.models import MakerspaceMembership
 from apps.payments.models import Payment
@@ -52,6 +53,7 @@ class StaffBookingCreateMixin:
     @extend_schema(
         tags=['Admin bookings'], summary='Book a space on behalf of an active member',
         request=StaffSingleBookingInputSerializer,
+        parameters=[IDEMPOTENCY_HEADER],
         responses={201: BookingAdminSerializer, **ERRORS,
                    409: OpenApiResponse(ErrorSerializer, description='Conflict, or `price_changed`: the '
                                         'confirmed staff price moved; nothing was created.'),
@@ -63,26 +65,31 @@ class StaffBookingCreateMixin:
         serializer = StaffSingleBookingInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         values = dict(serializer.validated_data)
+        submission = SubmissionKey.parse(request.headers.get("Idempotency-Key"), actor=request.user,
+                                         operation="booking.staff", payload=values)
         event_id = values.pop('event_id', None)
         with transaction.atomic():
-            booking = self._create(request, space, values, event_id)
+            booking = self._create(request, space, values, event_id, submission)
         context = scoped_payment_context(
             request.user, rbac.Action.MANAGE_BOOKINGS, Payment.SubjectType.BOOKING, [booking.pk],
         )
         return Response(BookingAdminSerializer(booking, context=context).data, status=201)
 
-    def _create(self, request, space, values, event_id):
+    def _create(self, request, space, values, event_id, submission=None):
+        values.update(submission=submission, event_id=event_id)
         if values.pop('house', False):
             values.pop('certification_override_reason', None)  # no member, so no certification to override
             values.pop('price_confirmation', None)  # a house booking is never priced
             booking = services.create_booking(space, actor=request.user, house=True, **values)
-            event_use.staff_attach(request.user, booking, event_id, house=True)
+            if not getattr(booking, "_submission_replayed", False):
+                event_use.staff_attach(request.user, booking, event_id, house=True)
         else:
             membership = get_object_or_404(_members(request.user, space), user_id=values.pop('member_id'))
             # Booking ahead is allowed; membership, active standing and current waiver remain mandatory.
             require_active_member(membership.user, space.makerspace)
             booking = services.create_booking(space, member=membership.user, actor=request.user, **values)
-            event_use.staff_attach(request.user, booking, event_id)
+            if not getattr(booking, "_submission_replayed", False):
+                event_use.staff_attach(request.user, booking, event_id)
         return booking
 
 

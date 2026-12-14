@@ -141,6 +141,7 @@ class MakerspaceAdmin(
         return "; ".join(f"{channel}: {source}" for channel, source in data["effective_source"].items())
 
     def save_model(self, request, obj, form, change):
+        self.require_capability_boundary(obj, form, change)
         previous_domain = None
         domain_changed = False
         if change and "frontend_domain" in form.changed_data:

@@ -33,7 +33,7 @@ class GuestMachineRefused(APIException):
 
 def require_guest_machine(guest_pass, user, makerspace, *, machine=None, machine_type=None, surface="session", at=None):
     """Raise unless `guest_pass` allows `user` this machine use. `surface` is `session` or `job`."""
-    from apps.machines.access_grants import can_use, can_use_type
+    from apps.machines.access_grants import QUIZ_REQUIRED, REASON_TEXT, can_use, can_use_type
     from apps.machines.supervised import may_use_supervised
 
     mode = pass_entitlements(guest_pass).machines
@@ -49,9 +49,11 @@ def require_guest_machine(guest_pass, user, makerspace, *, machine=None, machine
             gettext("A guest may use machines only in an instructor's supervised session."))
     if mode == "after_induction_cert":
         if machine is not None:
-            allowed, _reason = can_use(user, machine, now=moment, include_open=False)
+            allowed, reason = can_use(user, machine, now=moment, include_open=False)
         else:
-            allowed, _reason = can_use_type(user, makerspace, machine_type, now=moment, include_open=False)
+            allowed, reason = can_use_type(user, makerspace, machine_type, now=moment, include_open=False)
+        if reason == QUIZ_REQUIRED:
+            raise GuestMachineRefused(reason, gettext(REASON_TEXT[reason]))
         if not allowed:
             raise GuestMachineRefused(
                 "guest_pass_machine_access_required",

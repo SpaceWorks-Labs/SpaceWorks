@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from apps.member_answers import completeness
 from apps.member_answers.models import MemberDetailsReminder
+from apps.operations.cloud_jobs.contracts import BudgetExpired, GuardLost
 
 logger = logging.getLogger(__name__)
 FEATURE = "membership.member_answers"
@@ -26,16 +27,28 @@ def _first_round(space, membership, now):
 
 
 def claim_round(space, membership, now):
-    """The reminder row for a round that is due now (its count already advanced), or None when none is due."""
+    """Commit the claimed round only when its notification is queued."""
+    from apps.member_answers.notifications import notify_needed
+    from apps.makerspaces.models import MakerspaceMembership
+
     with transaction.atomic():
+        if not MakerspaceMembership.objects.select_for_update(no_key=True).filter(
+            pk=membership.pk, makerspace=space, status="active",
+        ).exists():
+            return None
         reminder = MemberDetailsReminder.objects.select_for_update().filter(membership=membership).first()
         if reminder is None:
-            return _first_round(space, membership, now)
-        if reminder.sent_count >= MAX_ROUNDS or (reminder.last_sent_at and now - reminder.last_sent_at < SPACING):
+            reminder = _first_round(space, membership, now)
+        elif reminder.sent_count >= MAX_ROUNDS or (reminder.last_sent_at and now - reminder.last_sent_at < SPACING):
             return None
-        reminder.sent_count += 1
-        reminder.last_sent_at = now
-        reminder.save(update_fields=["sent_count", "last_sent_at"])
+        else:
+            reminder.sent_count += 1
+            reminder.last_sent_at = now
+            reminder.save(update_fields=["sent_count", "last_sent_at"])
+        result = notify_needed(reminder)
+        if result is None or not result.scheduled:
+            transaction.set_rollback(True)
+            return None
         return reminder
 
 
@@ -50,7 +63,6 @@ def _recipients(space):
 
 def remind_space(space, now):
     """Send the due reminders of one space; returns how many members were reminded."""
-    from apps.member_answers.notifications import notify_needed
     sent, incomplete = 0, set()
     ids = list(_recipients(space).values_list("pk", flat=True))
     for start in range(0, len(ids), CHUNK):
@@ -59,8 +71,16 @@ def remind_space(space, now):
         incomplete |= bad
         for membership in rows:
             if membership.pk in bad:
-                reminder = claim_round(space, membership, now)
-                if reminder is not None and notify_needed(reminder) is not None:
+                try:
+                    reminder = claim_round(space, membership, now)
+                except (BudgetExpired, GuardLost):
+                    raise
+                except Exception as exc:
+                    logger.warning("member_details_reminder_failed", extra={
+                        "membership_id": membership.pk, "error_class": type(exc).__name__,
+                    })
+                    continue
+                if reminder is not None:
                     sent += 1
     # Complete (or no longer reminded) members start from nothing next time a question is added.
     MemberDetailsReminder.objects.filter(makerspace=space).exclude(membership_id__in=incomplete).delete()

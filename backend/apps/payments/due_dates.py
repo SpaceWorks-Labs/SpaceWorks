@@ -36,6 +36,10 @@ def due_state(payment, *, now=None):
 def filter_due(queryset, makerspace, state, *, now=None):
     if not state:
         return queryset
+    return queryset.filter(due_condition(makerspace, state, now=now), status="pending")
+
+
+def due_condition(makerspace, state, *, now=None):
     today = to_local(makerspace, now or timezone.now()).date()
     start, end = local_day_bounds(makerspace, today)
     conditions = {
@@ -43,7 +47,7 @@ def filter_due(queryset, makerspace, state, *, now=None):
         "due_today": Q(due_at__gte=start, due_at__lt=end),
         "upcoming": Q(due_at__gte=end),
     }
-    return queryset.filter(conditions[state], status="pending")
+    return conditions[state]
 
 
 def order_by_due(queryset):

@@ -23,6 +23,7 @@ import { StaffMemberPause } from "../community/pause/StaffMemberPause";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
+import { RenewalCreditReviewForm } from "./RenewalCreditReview";
 
 /** Mount with `key={membershipId}`; the plan choice is per dialog, not per panel. */
 const termStatusLabel = (status: string) => ({ active: t`Active`, expired: t`Expired`, cancelled: t`Cancelled` } as Record<string, string>)[status] ?? status;
@@ -50,7 +51,7 @@ export function MemberTermsDialog({
   const chargesOn = useStaffChargesOn("membership", makerspaceId); // #184: no prices while membership is free
   const activePlans = plans.data?.filter((plan) => plan.is_active) ?? [];
   const [planId, setPlanId] = useState<number | null>(null);
-  const selectedPlan = planId ?? activePlans[0]?.id ?? null;
+  const selectedPlan = activePlans.find(plan => plan.id === planId)?.id ?? null;
   const refresh = () => {
     client.invalidateQueries({ queryKey: membershipPlanKeys.terms(membershipId) });
     // Starting a term raises the plan's charge, so the roster's payment summary changes too.
@@ -87,7 +88,7 @@ export function MemberTermsDialog({
             disabled={!activePlans.length}
             onChange={(event) => setPlanId(Number(event.target.value))}
           >
-            {!activePlans.length ? <option value="">{plans.isLoading ? t`Loading plans…` : t`No active plans`}</option> : null}
+            <option value="">{plans.isLoading ? t`Loading plans…` : activePlans.length ? t`Choose a plan` : t`No active plans`}</option>
             {activePlans.map((plan) => (
               <option key={plan.id} value={plan.id}>
                 {plan.name} · {planIntervalLabel(plan)}{chargesOn ? ` · ${formatMoney(plan.amount, plan.currency)}` : ""}
@@ -120,6 +121,8 @@ export function MemberTermsDialog({
                     onClick: () => cancel.mutate(term.id) }} />
                 ) : null}
               </div>
+              {term.renewal_credit_review ? <RenewalCreditReviewForm termId={term.id}
+                review={term.renewal_credit_review} onResolved={refresh} /> : null}
             </li>
           ))}
         </ul>

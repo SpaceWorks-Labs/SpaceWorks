@@ -33,6 +33,8 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 
 from rest_framework.exceptions import APIException
 
+from apps.core.ascii_int import ascii_int
+
 logger = logging.getLogger(__name__)
 
 SOURCE_FILE, SOURCE_SHEET = "file", "google_sheet"
@@ -139,8 +141,9 @@ class SheetFetch:
 
 
 def _read(response, max_bytes, started):
-    declared = response.headers.get("content-length", "")
-    if declared.isdigit() and int(declared) > max_bytes:
+    declared = response.headers.get("content-length", "").strip().lstrip("0")
+    length = ascii_int(declared)
+    if (length is not None and length > max_bytes) or (length is None and re.fullmatch(r"[0-9]+", declared)):
         raise _fail("sheet_too_large", "declared_length")
     chunks, size = [], 0
     for chunk in response.iter_bytes():

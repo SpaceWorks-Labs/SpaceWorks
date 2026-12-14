@@ -134,12 +134,13 @@ class InvoiceListCreateView(RecentReauthenticationMixin, GenericAPIView):
         return self.get_paginated_response(s.HostingInvoiceSerializer(page, many=True).data)
 
     @extend_schema(tags=TAGS, summary="Record a hosting invoice for a space", request=s.HostingInvoiceCreateSerializer,
-                   responses={201: s.HostingInvoiceSerializer, **errors(400, 401, 403, 404)})
+                   parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER)],
+                   responses={201: s.HostingInvoiceSerializer, **errors(400, 401, 403, 404, 409)})
     def post(self, request):
         body = s.HostingInvoiceCreateSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        get_object_or_404(Makerspace, pk=body.validated_data["makerspace_id"])
-        row = billing.create_invoice(request.user, body.validated_data)
+        row = billing.create_invoice(request.user, body.validated_data,
+                                     operation_key=request.headers.get("Idempotency-Key", "").strip())
         return Response(s.HostingInvoiceSerializer(row).data, status=status.HTTP_201_CREATED)
 
 
@@ -175,6 +176,7 @@ class BillingSettingsView(_Platform):
     def patch(self, request):
         with transaction.atomic():
             row = PlatformHostingBillingSettings.objects.select_for_update().get(pk=PlatformHostingBillingSettings.load().pk)
+            before = {"grace_days": row.grace_days, "auto_enforce_enabled": row.auto_enforce_enabled}
             body = s.HostingBillingSettingsSerializer(row, data=request.data, partial=True)
             body.is_valid(raise_exception=True)
             data = dict(body.validated_data)
@@ -185,8 +187,12 @@ class BillingSettingsView(_Platform):
                 setattr(row, name, value)
             row.updated_by = request.user
             row.save()
+            after = {"grace_days": row.grace_days, "auto_enforce_enabled": row.auto_enforce_enabled}
             audit.record(request.user, "managed_hosting.billing_settings_updated", makerspace=None, target=row,
-                         meta={"fields": sorted(set(request.data) & set(s.HostingBillingSettingsSerializer.Meta.fields))})
+                         meta={"fields": sorted(set(request.data) & set(s.HostingBillingSettingsSerializer.Meta.fields)),
+                               "before": before, "after": after})
+            if before != after:
+                transaction.on_commit(billing.enforce_overdue, robust=True)
         return Response(s.HostingBillingSettingsSerializer(row).data)
 
 

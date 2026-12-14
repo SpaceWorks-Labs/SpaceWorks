@@ -15,6 +15,16 @@ const tenant = (over: Partial<TenantDeploymentSummary> = {}): TenantDeploymentSu
   deployment_warning: false, ...over });
 
 describe("deployment scope", () => {
+  it("distinguishes an idle live worker from a missing or overdue heartbeat", () => {
+    const { rerender } = render(<DeploymentPanel data={host({ worker_heartbeat: { state: "never", last_seen_at: null } })} />);
+    expect(screen.getByText("No worker heartbeat recorded")).toBeVisible();
+    const last_seen_at = "2026-11-01T10:00:00Z";
+    rerender(<DeploymentPanel data={host({ worker_heartbeat: { state: "live", last_seen_at } })} />);
+    expect(screen.getByText("Worker recently seen")).toBeVisible();
+    expect(screen.getByText(/^Last seen /)).toBeVisible();
+    rerender(<DeploymentPanel data={host({ worker_heartbeat: { state: "stale", last_seen_at } })} />);
+    expect(screen.getByText("Worker heartbeat is overdue")).toBeVisible();
+  });
   it("shows launch mode, topology, database, storage guarantees, scanner and the last work times", () => {
     render(<DeploymentPanel data={host()} />);
     expect(screen.getByRole("heading", { name: "Deployment" })).toBeInTheDocument();

@@ -55,7 +55,7 @@ class MachineDocumentPresignView(APIView):
         responses={
             403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."),
             201: OpenApiResponse(DocumentUploadResponseSerializer, description='Machine document upload details.'),
-            400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
+            400: OpenApiResponse(ErrorSerializer, description="Invalid upload; invalid_choice for a doc_type other than manual or sop, upload_size_required (PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
             409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached, or machine_retired (the machine is retired)."),
             503: OpenApiResponse(
                 ErrorSerializer, description='storage_unavailable: Machine document storage is unavailable.'
@@ -70,12 +70,13 @@ class MachineDocumentPresignView(APIView):
         serializer = DocumentPresignSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        ext = storage.ext_for(data['content_type'], data['filename'])
+        content_type = storage.canonical_mime(data['content_type'], data['filename'])
+        ext = storage.ext_for(content_type, data['filename'])
         object_key = storage.machine_object_key(machine.makerspace_id, ext)
         from apps.makerspaces.limits import check_upload_headroom
         check_upload_headroom(machine.makerspace)  # #234: refuse before the upload when storage is full
         try:
-            upload = storage.presigned_upload(object_key, data['content_type'], **({"exact_bytes": serializer.validated_data.get("size")} if serializer.validated_data.get("size") is not None else {}))
+            upload = storage.presigned_upload(object_key, content_type, **({"exact_bytes": serializer.validated_data.get("size")} if serializer.validated_data.get("size") is not None else {}))
         except StorageUnavailable:
             return storage_unavailable_response()
         return Response(
@@ -108,7 +109,7 @@ class MachineDocumentsView(APIView):
         responses={
             403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."),
             201: MachineDocumentSerializer,
-            400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
+            400: OpenApiResponse(ErrorSerializer, description="Invalid upload; invalid_choice for a doc_type other than manual or sop, upload_size_required (PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
             409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached, or machine_retired (the machine is retired; 1234)."),
             503: OpenApiResponse(
                 ErrorSerializer, description='storage_unavailable: Machine document storage is unavailable.'
@@ -144,11 +145,11 @@ class MachineDocumentUrlView(APIView):
 
     @extend_schema(
         tags=['Admin machines'],
-        summary='Create a signed machine document view URL',
+        summary='Create a signed machine document download URL',
         request=None,
         responses={
             403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."),
-            200: OpenApiResponse(SignedUrlSerializer, description='Signed machine document URL.'),
+            200: OpenApiResponse(SignedUrlSerializer, description='Signed attachment URL with the document filename.'),
             503: OpenApiResponse(
                 ErrorSerializer, description='storage_unavailable: Machine document storage is unavailable.'
             ),
@@ -159,7 +160,7 @@ class MachineDocumentUrlView(APIView):
         if not access.can_manage_machine(request.user, document.machine):
             raise PermissionDenied()
         try:
-            url = storage.presigned_get_url(document.object_key)
+            url = storage.presigned_get_url(document.object_key, filename=document.original_filename or f"machine-document-{document.pk}")
         except StorageUnavailable:
             return storage_unavailable_response()
         return Response({'url': url})

@@ -82,10 +82,11 @@ def borrower_allowance(makerspace, borrower):
             "items_out": {"used": _outstanding_items(makerspace, borrower, active), "limit": max_items or None}}
 
 
-def enforce_request_borrow_limits(request, rejects_by_item=None):
+def enforce_request_borrow_limits(request, rejects_by_item=None, *, lines=None):
     rejects_by_item = rejects_by_item or {}
-    quantity = sum(item.accepted_quantity - rejects_by_item.get(item.pk, (0,))[0]
-                   for item in request.items.all())
+    quantity = (sum(line["issued"] for line in lines) if lines is not None else
+                sum(item.accepted_quantity - rejects_by_item.get(item.pk, (0,))[0]
+                    for item in request.items.all()))
     enforce_borrow_limits(request.makerspace, request.requester, quantity,
                           contact_key=request.anonymous_payload_fingerprint)
 

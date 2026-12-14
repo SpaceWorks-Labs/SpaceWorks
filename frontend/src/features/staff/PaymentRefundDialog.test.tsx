@@ -79,12 +79,25 @@ describe("PaymentRefundDialog", () => {
 
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith(
       "/admin/makerspace/7/payments/41/refund",
-      { method: "POST", body: JSON.stringify({ amount: "25.50", reason: "Damaged on arrival" }) },
+      { method: "POST", headers: { "Idempotency-Key": expect.any(String) }, body: JSON.stringify({ amount: "25.50", reason: "Damaged on arrival" }) },
     ));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["payments", 7] });
 
     await expectNoA11yViolations(container);
+  });
+
+  it("sends the same idempotency key on retry and refreshes the balance after an ambiguous failure", async () => {
+    staffRequest.mockRejectedValueOnce(new StructuredApiError(503, { code: "service_unavailable", detail: "Try again." }));
+    const { invalidate } = renderDialog();
+    fireEvent.click(screen.getByRole("button", { name: /^Refund / }));
+    await screen.findByRole("alert");
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["payments", 7] });
+    fireEvent.click(screen.getByRole("button", { name: /^Refund / }));
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledTimes(2));
+    const [first, second] = staffRequest.mock.calls.map(([, init]) => init.headers["Idempotency-Key"]);
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    expect(second).toBe(first);
   });
 
   it("refuses an over-balance amount locally without calling the API", () => {

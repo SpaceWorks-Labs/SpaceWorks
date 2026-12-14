@@ -129,16 +129,23 @@ def draw_watermark(canvas, document, side, context):
         draw_image(canvas, context.assets.get(mark["asset_id"]), width * 0.15, height * 0.15, width * 0.7,
                    height * 0.7, alpha=alpha, grey=document.get("mono", False))
         return
-    from .rendering_text import nearest_face
+    from .rendering_text import draw_runs, nearest_face, runs, string_width, visual
     found = nearest_face("Outfit", 700)
     canvas.saveState()
     canvas.translate(width / 2, height / 2)
     canvas.rotate(-mark["angle_deg"])
     canvas.setFillColor(HexColor(colour_for(document, mark["colour"])))
     canvas.setFillAlpha(alpha)
-    size = min(width / max(4, len(mark["text"])) * 1.6, height * 0.4)
-    canvas.setFont(found[0] if found else "Helvetica-Bold", size)
-    canvas.drawCentredString(0, -size / 3, mark["text"])
+    text = mark["text"]
+    size = min(width / max(4, len(text)) * 1.6, height * 0.4)
+    baseline = -size / 3
+    if text.isascii() or (found and all(ord(char) in found[1] for char in text)):
+        canvas.setFont(found[0] if found else "Helvetica-Bold", size)
+        canvas.drawCentredString(0, baseline, text)
+    else:
+        items = runs(visual(text), "Outfit", 700)
+        advance = sum(string_width(part, font, size) for font, part in items)
+        draw_runs(canvas, items, -advance / 2, baseline, size)
     canvas.restoreState()
 
 

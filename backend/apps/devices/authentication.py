@@ -53,6 +53,8 @@ class DeviceAuthentication(BaseAuthentication):
             method=request.method, raw_target=raw_request_target(request._request),
             timestamp=timestamp, nonce=nonce, body=request._request.body,
         )
+        if getattr(request, "_source_gate_missing_target", False):
+            raise AuthenticationFailed(gettext("Device authorization is not active."))
         device = servable_queryset(
             Device.objects.filter(pk=device_id), relation="makerspace"
         ).only("id", "makerspace_id").first()

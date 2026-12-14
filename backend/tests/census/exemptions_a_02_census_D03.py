@@ -67,7 +67,7 @@ EXEMPTIONS = {
         '028a803a1192e4f7afe79057d0b2d3e2a8d0185a5876f7cf504bb29892d386b0',
         'row is an ImportedMember built and first saved inside this transaction.atomic (bulk_import_members_apply.py:75-82) so no other writer can see it before commit; the tenant is locked by require_membership_feature_locked at line 58; the quoted lock at line 90 belongs to the update branch only'),
     'apps/admin_api/cloud_work.py::chunk::update#1': (
-        '6b5ce2534feaecb32b5f946d7fcc4b3247fdafc5626dcd25270333865bbc341e',
+        '279b45090d87c8c7037fb9d0f0b014fb63041eee1bb7934f21ef5b08779784d9',
         'single conditional UPDATE ... WHERE pk=job.pk AND status=job.status (cloud_work.py:31) is a database-side compare-and-set that matches nothing if another worker already moved the job, and it writes only constants; the quoted lock at line 52 is on a later path'),
     'apps/admin_api/services_staff.py::attach_staff_membership::get_or_create#1': (
         '8bee119e7fb9470a05bdd0cd8e0fe07abbc9f2789db7291fddbf22b49d314955',
@@ -166,7 +166,7 @@ EXEMPTIONS = {
         '1e186f5861dd7790da86aa8f8d18285839911646a5ae9ec3b3646f0fc81884da',
         'Makerspace row select_for_update inside transaction.atomic; the active-run check and the new AuditVerificationRun insert happen under that lock'),
     'apps/backup/artifact_ledger.py::mark_managed_bytes_deleted::update#1': (
-        'f72abe2a5b68e02a74b7a505ae3931802c45b4247bc2c82052718ac450db800d',
+        '92da6ba21e0ee7e2d4c1285be648ce10df1c0ff4edade58d5b7071a18236de42',
         'the function takes select_for_update (row = BackupArtifactLedger.objects.select_for_update().get(pk=artifact_id)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/backup/offsite_push.py::_claim::update#1': (
         'edab4aed1d138399f6acc4817135fc40e88afec5cab28839a67411cdb2456b0e',
@@ -221,25 +221,25 @@ EXEMPTIONS = {
         '@transaction.atomic with require_module_locked (makerspace row lock); the box label is guarded by uniq_box_label_per_makerspace and the QrCode row is created for the box created in this request'),
     # 1290 sweep: re-pin QR creation; reviewed guard still holds at apps/boxes/models.py:170 (partial unique constraint for the active target)
     'apps/boxes/api_views_qr.py::CreateToolQrView.post::get_or_create#1': (
-        '3f15a857f73bd7c62c9afb35410e2d2601930924eeee0ffcae0d1885091042c5',
+        '98c4aba4b6b7d9fec88c2d7299cedb2d8cb85a63c341e5be83a8f8d8210c9b51',
         'The atomic view locks the makerspace and the selected asset or product at apps/boxes/api_views_qr.py:110, apps/boxes/api_views_qr.py:113 and apps/boxes/api_views_qr.py:118. The active-only get_or_create is backed by uniq_active_qr_per_target (apps/boxes/models.py:170)'),
     'apps/boxes/asset_rebind.py::_resolve_destination_product::create#1': (
         '95af922af6de6dd424f2214a4862b57a2d67b0b3814217570a45ad98acecaeed',
         'only called from move_asset_across_makerspaces, which holds require_module_locked on the destination makerspace (row lock) and select_for_update on the candidate products, so the find-or-create of the destination product is serialised per destination'),
     'apps/boxes/asset_rebind.py::move_asset_across_makerspaces::create#1': (
-        '6f269e10c21a108afe4ad859897f3a4a007c89216b59106486254f21aeedbe8a',
+        '27d4b04c633c5ead31a1e8a1740a587757ec958c8f4b33717ae509a7d3030c0c',
         'asset and candidate products fetched select_for_update and the destination makerspace is row-locked through require_module_locked; the unique asset_tag per makerspace turns a late duplicate into IntegrityError'),
     'apps/boxes/asset_rebind.py::move_asset_across_makerspaces::save#1': (
-        '6f269e10c21a108afe4ad859897f3a4a007c89216b59106486254f21aeedbe8a',
+        '27d4b04c633c5ead31a1e8a1740a587757ec958c8f4b33717ae509a7d3030c0c',
         'asset and candidate products fetched select_for_update and the destination makerspace is row-locked through require_module_locked; the unique asset_tag per makerspace turns a late duplicate into IntegrityError'),
     'apps/boxes/external_qr.py::assign_external_qr::create#1': (
         'e39805f35e2032281779d67f392f9fb5969acb026e34c946458237e1d39f0939',
         'QrCode insert runs in a savepoint backed by uniq_external_qr_value_per_makerspace and uniq_active_qr_per_target; IntegrityError is mapped to a conflict after re-reading the holder'),
     'apps/boxes/rebind.py::rebind_qr_target::create#1': (
-        '6370f4c846a00ec75a3e6fa0d6e4c8b87bc38670d4480af439c174a5449f77fe',
+        '36fd74fc2b82a0c885ed576c8d772149ec0ba9794be0f6d5ac10ad4c468b3115',
         'QR fetched via locked_qr_for_action (select_for_update) and target via _locked_target; the save runs in a savepoint with uniq_active_qr_per_target mapped from IntegrityError to a conflict'),
     'apps/boxes/rebind.py::rebind_qr_target::save#1': (
-        '6370f4c846a00ec75a3e6fa0d6e4c8b87bc38670d4480af439c174a5449f77fe',
+        '36fd74fc2b82a0c885ed576c8d772149ec0ba9794be0f6d5ac10ad4c468b3115',
         'QR fetched via locked_qr_for_action (select_for_update) and target via _locked_target; the save runs in a savepoint with uniq_active_qr_per_target mapped from IntegrityError to a conflict'),
     'apps/boxes/serializers.py::CreateBoxQrSerializer.create::create#1': (
         'c989488888ee2f1f149611d107b6a4841041f0c40caec67b8b734de42920cbc0',

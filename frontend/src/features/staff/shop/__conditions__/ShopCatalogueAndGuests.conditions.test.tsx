@@ -14,13 +14,22 @@ vi.mock("../../../../lib/api", async importOriginal => ({ ...(await importOrigin
 
 const wrap = (node: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{node}</QueryClientProvider>);
 const manage = shopAccess([], true, {});
-const product = (id: number, name: string) => ({ id, name, kind: "other", is_public: true, is_active: true, variants: [{ price: "5", available: 3 }] });
+const product = (id: number, name: string) => ({ id, name, kind: "other", is_public: true, is_active: true, variants: [{ price: "5", available: 3, is_active: true, archived_at: "" }] });
 const deletes = () => staffRequest.mock.calls.filter(([, init]) => init?.method === "DELETE");
 
 beforeEach(() => { staffRequest.mockReset(); tenantPublicRequest.mockReset(); });
 
 describe("shop catalogue (ShopCatalogue)", () => {
   const serve = (rows = [product(1, "Filament")]) => staffRequest.mockImplementation(async (_p: string, init?: RequestInit) => init?.method ? undefined : { count: rows.length, next: null, results: rows });
+  it("counts available units only on active, unarchived variants", async () => {
+    serve([{ ...product(1, "Filament"), variants: [
+      { price: "5", available: 2, is_active: true, archived_at: "" },
+      { price: "5", available: 5, is_active: true, archived_at: "2026-11-01" },
+      { price: "5", available: 3, is_active: false, archived_at: "" },
+    ] }]);
+    wrap(<ShopCatalogue makerspaceId={1} access={manage} />);
+    expect(await screen.findByText(/2 available/)).toBeVisible();
+  });
   it("archiving asks first, says history is kept, and sends nothing until confirmed", async () => {
     serve();
     wrap(<ShopCatalogue makerspaceId={1} access={manage} />);

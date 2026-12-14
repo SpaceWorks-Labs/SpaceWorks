@@ -38,7 +38,7 @@ function setup(enabled = modules, hasMembership = true, features: string[] = [],
     if (path.endsWith("/current")) return { active: false };
     if (path.endsWith("/activity")) return activity;
     if (path === "/member/archived-payments") return [];
-    if (path.endsWith("/payments")) return [{ id: 5, amount: "10.00", currency: "usd", status: "pending", subject_label: "Loan deposit", online_payment_available: false }];
+    if (path.endsWith("/payments?page=1")) return [{ id: 5, amount: "10.00", currency: "usd", status: "pending", subject_label: "Loan deposit", online_payment_available: false }];
     if (path === "/auth/me") return { email_verified: true };
     return {};
   });
@@ -51,18 +51,23 @@ function show(tab: string, base = "/m/lab/member") {
 }
 beforeEach(() => { vi.clearAllMocks(); });
 
-it.each(["account_restricted", "account_suspended"])("shows only own payments for %s even from Home", async code => {
+it.each(["account_restricted", "account_suspended"])("opens the limited account screen for %s even from Home", async code => {
   setup([], false);
   const { StructuredApiError } = await import("../../lib/api");
   const previous = vi.mocked(memberRequest).getMockImplementation()!;
   vi.mocked(memberRequest).mockImplementation((path, options) => path === "/memberships/me"
     ? Promise.reject(new StructuredApiError(401, { detail: "Limited account", code })) : previous(path, options));
   const view = show("overview");
-  expect(await screen.findByText("Your account is restricted. You can still view and pay your own charges. Contact the space for help with your access.")).toBeVisible();
+  expect(await screen.findByText(code === "account_restricted"
+    ? "Your account is restricted at this space. You can pay outstanding charges or contact the front desk for help."
+    : "Your account is suspended at this space. Contact the front desk for help restoring access.")).toBeVisible();
   expect(await screen.findByText("Loan deposit")).toBeVisible();
   expect(screen.getByRole("button", { name: "Sign out" })).toBeVisible();
   expect(screen.queryByRole("button", { name: "Sign in to your account" })).toBeNull();
   expect(screen.queryByRole("navigation", { name: "Member portal" })).toBeNull();
+  const loans = screen.queryByRole("link", { name: "View current loans" });
+  if (code === "account_restricted") expect(loans).toHaveAttribute("href", "/m/lab/member/loans/history");
+  else expect(loans).toBeNull();
   expect(screen.queryByText("Profile controls")).toBeNull();
   await expectNoA11yViolations(view.container);
 });
@@ -102,7 +107,7 @@ it("offers sign-in from an account-only Payments deep link", async () => {
   vi.mocked(memberRequest).mockImplementation((path, options) => path === "/memberships/me" ? Promise.reject(new StructuredApiError(401, { detail: "Sign in" })) : previous(path, options));
   show("payments");
   expect(await screen.findByRole("button", { name: "Sign in to your account" })).toBeVisible();
-  await waitFor(() => expect(memberRequest).toHaveBeenCalledWith("/member/makerspaces/7/payments"));
+  await waitFor(() => expect(memberRequest).toHaveBeenCalledWith("/member/makerspaces/7/payments?page=1", expect.objectContaining({ signal: expect.anything() })));
 });
 
 it("hides cached member notices immediately when the membership module is turned off", async () => {

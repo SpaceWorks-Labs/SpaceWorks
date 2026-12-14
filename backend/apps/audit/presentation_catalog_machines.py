@@ -18,7 +18,10 @@ ENTRIES = (
     P("machine_access.granted", gettext_noop("Machine access granted")),  # metadata is denied: the emitter builds meta at runtime
     P("machine_access.renewed", gettext_noop("Machine access renewed")),  # metadata is denied: the emitter builds meta at runtime
     P("machine_access.revoked", gettext_noop("Machine access revoked"), ("member_id",)),
+    P("machine_access.early_release_conversion_repaired", gettext_noop("Certification conversion repaired"),
+      ("grants_created", "grant_expiries_corrected")),
     P("machine.open_access_changed", gettext_noop("Machine open to all members changed")),  # metadata is denied: the emitter builds meta at runtime
+    P("machine.required_quiz_changed", gettext_noop("Machine test requirement changed"), ("from_quiz_id", "to_quiz_id")),
     P("machine_consumable_pool.reconcile_clamped", gettext_noop("Consumable pool reconcile clamped")),  # metadata is denied: the namespace is a reviewed wrapper prefix
     P("machine.created", gettext_noop("Machine created")),
     P("machine.publicity_changed", gettext_noop("Machine publicity changed")),
@@ -29,6 +32,10 @@ ENTRIES = (
     P("machine_service.file_attached", gettext_noop("Machine service file attached")),
     P("machine_service.file_deleted", gettext_noop("Machine service file deleted")),
     P("machine_service.file_staged", gettext_noop("Machine service file staged")),
+    P("machine_service_queue.public_queue_changed", gettext_noop("Public printer queue changed"),
+      ("created", "is_active")),
+    P("machine_service_request.charge_failed", gettext_noop("Machine job charge could not be recorded"),
+      ("stage", "amount", "currency", "actual_minutes", "actual_quantity", "actual_grams", "metering_unit", "failure_charge")),
     P("machine_type.created", gettext_noop("Machine type created")),
     P("machine_type.updated", gettext_noop("Machine type updated")),
     P("machine_type_pricing.set", gettext_noop("Machine type pricing set")),

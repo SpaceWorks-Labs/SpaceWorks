@@ -13,6 +13,7 @@ export type ConfirmDialogProps = {
   onConfirm: () => void;
   onCancel: () => void;
   pending?: boolean;
+  confirmDisabled?: boolean;
   safePrimary?: boolean;
   /** A failed confirm shows its refusal inside the dialog, not behind the modal (UX-B 1.0.0). */
   error?: unknown;
@@ -28,6 +29,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   pending = false,
+  confirmDisabled = false,
   safePrimary = false,
   error,
 }: ConfirmDialogProps) {
@@ -49,7 +51,7 @@ export function ConfirmDialog({
           <button
             className={`${safePrimary ? "desk-button-danger-outline" : tone === "danger" ? "desk-button-danger" : "desk-button-primary"} w-full sm:w-auto`}
             type="button"
-            disabled={pending}
+            disabled={pending || confirmDisabled}
             onClick={onConfirm}
           >
             {confirmLabel}

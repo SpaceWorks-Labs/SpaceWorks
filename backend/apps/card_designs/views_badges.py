@@ -4,6 +4,7 @@ Authority is the design's own (`authority.require_edit`: the event's edit permis
 every route 404s while `events.badge_designer` (role variants: `events.role_badges`) is off for the space.
 """
 from django.utils.translation import gettext
+from django.db import transaction
 from drf_spectacular.utils import extend_schema
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import IsAuthenticated
@@ -107,6 +108,7 @@ class EventBadgeDesignRoleView(APIView):
                                "its own label. `restart` replaces the draft with a fresh badge design.",
                    request=BadgeRoleStartSerializer,
                    responses={200: BadgeDesignResultSerializer, **errors(400, 401, 403, 404, 409)})
+    @transaction.atomic
     def post(self, request, pk, role):
         event = _event(request.user, pk)
         if role != ATTENDEE and (role not in resolution_roles.ROLES or not role_badges_on(event.makerspace)):
@@ -132,6 +134,9 @@ class EventBadgeDesignRoleView(APIView):
             # `unlock`: replacing a structured badge with a studio design is the explicit act this request is.
             row = designs.save(request.user, row, make(fresh, event.makerspace_id), expected_revision=row.revision,
                                unlock=studio)
+            if data.validated_data["restart"]:
+                audit.record(request.user, "card_design.badge_restarted", makerspace=event.makerspace, target=row,
+                             meta={"event_id": event.pk, "design_id": row.pk, "role": role, "revision": row.revision})
         row.refresh_from_db()
         return Response({"design": CardDesignSerializer(row, context={"request": request}).data, "created": created})
 

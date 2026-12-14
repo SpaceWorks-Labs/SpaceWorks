@@ -8,6 +8,7 @@ from django.db import transaction
 from django.utils.translation import gettext
 
 from apps.audit import services as audit
+from apps.core.ascii_int import ascii_int
 from apps.groupings import eligibility_schema as schema
 from apps.groupings.models_eligibility import EligibilityPolicy
 
@@ -53,9 +54,10 @@ def _item_key(area, item_key):
         return ""
     prefix = schema.ITEM_PREFIX.get(area)
     head, _, tail = item_key.partition(":")
-    if prefix is None or head != prefix or not tail.isdigit() or len(item_key) > 64:
+    pk = ascii_int(tail) if len(item_key) <= 64 else None
+    if prefix is None or head != prefix or pk is None or tail != tail.strip():
         raise schema.EligibilityError(gettext("This area has no such item."), "item_key")
-    return f"{prefix}:{int(tail)}"
+    return f"{prefix}:{pk}"
 
 
 @transaction.atomic

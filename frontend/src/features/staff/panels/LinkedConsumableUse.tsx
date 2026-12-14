@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { PendingIntake } from "../../inventory/contextualIntake";
-import { consumableKeys } from "./consumablesApi";
+import { invalidateInventoryViews } from "../queryInvalidation";
 import { submitLinkedUse, fetchLinkedUseSources, type LinkedUseBody, type UseSource } from "./linkedConsumableApi";
 import { PagePager } from "../../../components/ui";
 import { LogoLoader } from "../../../components/LogoLoader";
@@ -32,8 +32,7 @@ export function LinkedConsumableUse({ tenant, product, scope, owner, admitted, a
     try {
       await submitLinkedUse(tenant, product, body);
       if (owner.complete(scope, body)) { onLockChange(false); wasUncertain.current = false; setUncertain(false); setSelection(null); setNote(""); setMessage(t`Use recorded.`); }
-      void client.invalidateQueries({ queryKey: consumableKeys.all(tenant) });
-      void client.invalidateQueries({ queryKey: ["inventory", tenant] });
+      void invalidateInventoryViews(client, tenant);
       void client.invalidateQueries({ queryKey: ["linked-consumable-sources", scope, product] });
     } catch (error) {
       const status = (error as { status?: number })?.status;

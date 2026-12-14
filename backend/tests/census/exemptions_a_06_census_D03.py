@@ -22,10 +22,10 @@ EXEMPTIONS = {
         'a672005589a8bc60e727ccdf182834655f0de367b3d88ed38574c66f5c55ed54',
         'the function takes select_for_update (locked_space = Makerspace.objects.select_for_update().get(pk=makerspace.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/services_series_update.py::update_series::save#1': (
-        '500f27ae286d89dd48f7169ad7531b153ab640dba96686167aaa362acc01445c',
+        'dbdae4d939cff7649523afc8ef5b2a7e4535619ae43cf50daf4d17e8295b0586',
         'the function takes select_for_update (locked = EventSeries.objects.select_for_update().get(pk=series.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/services_series_update.py::update_series::save#2': (
-        '500f27ae286d89dd48f7169ad7531b153ab640dba96686167aaa362acc01445c',
+        'dbdae4d939cff7649523afc8ef5b2a7e4535619ae43cf50daf4d17e8295b0586',
         'the function takes select_for_update (locked = EventSeries.objects.select_for_update().get(pk=series.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/services_staff_grants.py::_clear_manual_permissions::save#1': (
         '490802cdc9c41a6adf7453e5dd903f530837b8251efa120b660b3ee897b74e04',
@@ -253,7 +253,7 @@ EXEMPTIONS = {
         '39dfc78a1529a74656104662d943f1e7e93e2359dd13664bfb74ed642a2fb9f3',
         'Makerspace and EvidenceRetentionPolicy rows taken select_for_update inside transaction.atomic; the new policy is derived from the locked snapshot'),
     'apps/evidence/services_retention.py::_claim::get_or_create#1': (
-        '25d78aa7a540c829fd0f13df1d1757297790272cc838160ee0fdc6a6c926577d',
+        '70b994f643283c288765766e8d9b1ec118037ace8538e7320232c72b10eee4f1',
         'EvidencePhoto, finalization and retention state rows taken select_for_update inside transaction.atomic; live claims are never stolen'),
     'apps/evidence/services_upload.py::issue_upload::create#1': (
         'b11529e87a77e0058a637edcb8abd1262a33f36c5f7d67d4551f146e382b7c79',
@@ -261,10 +261,7 @@ EXEMPTIONS = {
     'apps/hardware_requests/contextual_equipment_execution.py::_create_pending::create#1': (
         'b8509e1e97d4e5db900c687f6ca39986ce7a8af5e4ea552cbc76954bd1f2883b',
         'the function takes select_for_update (maker = Makerspace.objects.select_for_update(nowait=True, no_key=True, of=("self",)).filte) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/hardware_requests/direct_loan_returns.py::_flip_direct_loan_assets::save#2': (
-        'd457aa22ce38d5e64daf82278f11e8a87a90691ae9b6677603286372c30c6cb5',
-        'the function takes select_for_update (InventoryAsset.objects.select_for_update()) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/hardware_requests/direct_loan_returns.py::return_direct_loan::create#1': (
-        '2b9dc78f2b13a3698d8d6eb4e8573af750b4aba618333a3805cfb81c2e1203f3',
-        'the function takes select_for_update (Makerspace.objects.select_for_update().get(pk=loan.makerspace_id)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
+    'apps/hardware_requests/direct_loan_returns.py::return_direct_loan::create#1': ('3bf1e63e68cf5ded162bba259847585170b67dfab5c0f6edf8741911ad8a362d', 'The makerspace and loan locks cover evidence attachment, exact resolution and the append-only scan with capture provenance.'),
+    'apps/hardware_requests/direct_loan_return_details.py::apply_asset_outcomes::save#2': ('57267ddb1b9f002999b8562f53c86acc201d6073c29c62f3d085a9a9fdfcf49d', 'Asset rows are locked and restricted to issued units of this loan, tenant and item before returning the validated quantity.'),
+    'apps/hardware_requests/direct_loan_return_details.py::release_resolved_holds::save#1': ('9bf9fba444ca98b2cc7a74861a3f820186bab4c4720e3e840359581916be7a44', 'The direct return owns the locked loan and request and removes QR holds for units or product lines resolved in the same transaction.'),
 }

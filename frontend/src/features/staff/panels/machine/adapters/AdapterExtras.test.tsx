@@ -109,7 +109,8 @@ describe("device adapters, second round", () => {
     expect(staffRequest).not.toHaveBeenCalledWith("/admin/adapter-bindings/b3/commands", expect.anything());
     fireEvent.click(within(dialog).getByRole("button", { name: "Unlock door" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/adapter-bindings/b3/commands",
-      { method: "POST", body: JSON.stringify({ capability: "door.access", command: "unlock", params: { seconds: 30 } }) }));
+      { method: "POST", body: JSON.stringify({ capability: "door.access", command: "unlock", params: { seconds: 30 } }),
+        headers: { "Idempotency-Key": expect.stringMatching(/^[0-9a-f-]{36}$/) } }));
   });
 
   it("shows which safety values follow the type and which are overridden, and saves only the overrides", async () => {

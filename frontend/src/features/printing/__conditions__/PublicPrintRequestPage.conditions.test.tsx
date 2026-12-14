@@ -56,7 +56,7 @@ it("submits one job for two form events, refreshes pools and tracks the new toke
   fireEvent.change(title, { target: { value: "  Bracket  " } });
   act(() => { fireEvent.submit(title.closest("form")!); fireEvent.submit(title.closest("form")!); });
   expect(await screen.findByRole("button", { name: "Sending…" })).toBeDisabled();
-  expect(submissions()).toEqual([["lab", `${base}/requests`, { method: "POST", body: JSON.stringify(payload) }]]);
+  expect(submissions()).toEqual([["lab", `${base}/requests`, { method: "POST", headers: { "Idempotency-Key": expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) }, body: JSON.stringify(payload) }]]);
   finish({ public_token: "new-token", status: "submitted" });
   expect(await screen.findByText("Request sent.")).toBeVisible();
   expect(screen.getByText("Tracking new-token")).toBeVisible();
@@ -91,6 +91,36 @@ it.each([
   expect(submissions()).toHaveLength(1);
 });
 
+it("reuses the Idempotency-Key when a public print submission loses its response", async () => {
+  let calls = 0;
+  request.mockImplementation(async (_slug, path) => {
+    if (path.endsWith("/queues")) return [{ id: 7 }];
+    if (path === `${base}/requests`) {
+      if (++calls === 1) throw new Error("Connection lost");
+      return { public_token: "new-token", status: "pending" };
+    }
+    return [];
+  });
+  show();
+  fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), { target: { value: "Bracket" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send print request" }));
+  expect(await screen.findByText("Connection lost")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Send print request" }));
+  expect(await screen.findByText("Request sent.")).toBeVisible();
+  expect(submissions()).toHaveLength(2);
+  expect(submissions()[0][2]?.headers).toEqual({ "Idempotency-Key": expect.stringMatching(/^[\da-f-]{36}$/i) });
+  expect(submissions()[1]).toEqual(submissions()[0]);
+});
+
+it("keeps HEIC screenshots out of the public print upload queue", async () => {
+  show();
+  const input = await screen.findByLabelText("Estimated print-time screenshots (Bambu Lab)");
+  expect(input).toHaveAttribute("accept", ".png,.jpg,.jpeg,.webp,.pdf");
+  fireEvent.change(input, { target: { files: [new File(["heic"], "photo.heic", { type: "image/heic" })] } });
+  expect(screen.getByRole("alert")).toHaveTextContent("Choose a PNG, JPEG, WebP or PDF screenshot.");
+  expect(request.mock.calls.some(([, path]) => path.endsWith("/uploads"))).toBe(false);
+});
+
 it("resends the staged upload after a 503 and attaches only the successful file", async () => {
   const file = new File(["model"], "bracket.stl", { type: "model/stl" });
   const uploadUrl = "https://signed.test/staging/bracket";
@@ -121,7 +151,7 @@ it("resends the staged upload after a 503 and attaches only the successful file"
     body: JSON.stringify({ kind: "stl", filename: "bracket.stl", size: file.size, content_type: "model/stl" }) }];
   expect(request.mock.calls.filter(([, path]) => path.endsWith("/uploads"))).toEqual([presignRequest, presignRequest]);
   expect(fetchUpload).toHaveBeenCalledExactlyOnceWith(uploadUrl, { method: "PUT", body: file, headers: uploadHeaders });
-  expect(submissions()).toEqual([["lab", `${base}/requests`, { method: "POST", body: JSON.stringify({ ...payload, file_ids: [13] }) }]]);
+  expect(submissions()).toEqual([["lab", `${base}/requests`, { method: "POST", headers: { "Idempotency-Key": expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) }, body: JSON.stringify({ ...payload, file_ids: [13] }) }]]);
 });
 
 it("shows the closed intake state when there is no printer queue", async () => {

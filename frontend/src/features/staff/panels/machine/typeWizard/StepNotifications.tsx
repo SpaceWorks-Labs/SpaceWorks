@@ -17,7 +17,7 @@ const ready = (draft: Draft) => draft.kind === "role" ? draft.role_id !== null :
 
 function EventRow({ item, data, typeId, suggested, save, pending }: {
   item: typeof MACHINE_EVENTS[number]; data: RecipientRulesResponse; typeId: number; suggested: boolean;
-  save: (body: ReturnType<typeof bodyWithout>) => void; pending: boolean;
+  save: (body: ReturnType<typeof bodyWithout>, onSuccess?: () => void) => void; pending: boolean;
 }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const mine = eventRules(data, item.feature, item.event).filter(rule => forType(rule, typeId));
@@ -32,7 +32,7 @@ function EventRow({ item, data, typeId, suggested, save, pending }: {
     {draft ? <div className="grid gap-2 rounded-md border border-line bg-bg p-3">
       <RecipientTarget data={data} index={0} rule={draft} rules={[draft]} update={next => setDraft(next[0] ?? blank())} />
       <div className="flex flex-wrap gap-2"><button type="button" className="desk-button-primary min-h-11" disabled={!ready(draft) || pending}
-        onClick={() => save(bodyWithAdded(data, item.feature, item.event, typeId, { kind: draft.kind, role_id: draft.role_id, user_id: draft.user_id }))}>{t`Add for this type`}</button>
+        onClick={() => save(bodyWithAdded(data, item.feature, item.event, typeId, { kind: draft.kind, role_id: draft.role_id, user_id: draft.user_id }), () => setDraft(null))}>{t`Add for this type`}</button>
         <button type="button" className="desk-button-ghost min-h-11" onClick={() => setDraft(null)}>{t`Cancel`}</button></div></div>
       : <div><button type="button" className="desk-button min-h-11" onClick={() => setDraft(blank())}>{t`Add a recipient`}</button></div>}
   </li>;
@@ -53,7 +53,7 @@ export function StepNotifications({ ctx }: StepProps) {
   return <div className="grid gap-3">
     <p className="text-sm text-muted">{t`Choose who is told about machine events for this type. A rule added here is narrowed to this machine type; events with no rule keep their space-wide recipients.`}</p>
     {events.length ? <ul className="grid gap-2">{events.map(item => <EventRow key={`${item.feature}.${item.event}`} item={item} data={data.data} typeId={typeId}
-      suggested={Boolean(item.suggestedBy && flags?.[item.suggestedBy])} save={body => save.mutate(body)} pending={save.isPending} />)}</ul>
+      suggested={Boolean(item.suggestedBy && flags?.[item.suggestedBy])} save={(body, onSuccess) => save.mutate(body, { onSuccess })} pending={save.isPending} />)}</ul>
       : <p className="text-sm text-muted">{t`None of the machine events can be routed here. The modules they belong to may be off.`}</p>}
     {save.error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}
   </div>;

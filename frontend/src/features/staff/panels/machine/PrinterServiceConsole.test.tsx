@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PrinterServiceConsole } from "./PrinterServiceConsole";
@@ -32,6 +32,33 @@ beforeEach(() => {
 });
 
 describe("PrinterServiceConsole", () => {
+  it("lets printer type managers enable the public queue and reflects the saved state", async () => {
+    const path = "/admin/makerspaces/1/machine-service/public-printer-queue";
+    let enabled = false;
+    staffRequest.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url !== path) return [];
+      if (init?.method === "POST") enabled = JSON.parse(String(init.body)).enabled;
+      return { id: enabled ? 4 : null, enabled };
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const printer = { id: 1, slug: "3d_printer", name: "3D Printer", icon: "", is_builtin: true,
+      managing_action: "manage_printing", makerspace: null, can_create_machine: true };
+    const consoleFor = (canCreate: boolean) => <QueryClientProvider client={client}>
+      <PrinterServiceConsole makerspaceId={1} canManage printingEnabled reportsEnabled={false}
+        machineType={{ ...printer, can_create_machine: canCreate }} machines={[]} pools={[]}
+        draft={blankServiceDraft()} setDraft={vi.fn()} />
+    </QueryClientProvider>;
+    const { rerender } = render(consoleFor(false));
+    expect(screen.queryByRole("switch", { name: "Accept public print requests" })).not.toBeInTheDocument();
+    expect(staffRequest).not.toHaveBeenCalledWith(path);
+    rerender(consoleFor(true));
+    const toggle = await screen.findByRole("switch", { name: "Accept public print requests" });
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle).toBeChecked());
+    expect(staffRequest).toHaveBeenCalledWith(path, { method: "POST", body: JSON.stringify({ enabled: true }) });
+  });
+
   it("renders the printer-specific report response without crashing the staff console", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const machineType = { id: 1, slug: "3d_printer", name: "3D Printer", icon: "", is_builtin: true, managing_action: "", makerspace: null, capability_config: { metering_unit: "weight" as const, requires_booking: false } };

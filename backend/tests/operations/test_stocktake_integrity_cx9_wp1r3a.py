@@ -42,7 +42,7 @@ def test_every_count_target_identifier_rejects_foreign_substitution_before_write
 
 
 @pytest.mark.parametrize("native", [False, True], ids=["web", "native"])
-def test_every_product_bucket_rejects_stale_apply_and_rolls_back_all_preceding_lines(native):
+def test_every_stale_product_bucket_is_skipped_and_audited_while_fresh_lines_apply(native):
     from apps.accounts.models import User
     from apps.operations.models import StocktakeLedgerEntry
     space, client, objects = object_world(native)
@@ -58,18 +58,23 @@ def test_every_product_bucket_rejects_stale_apply_and_rolls_back_all_preceding_l
             StocktakeSession.objects.filter(pk=session.pk).update(status="approved", approval_required=False)
             StocktakeLine.objects.create(stocktake=session, product=first,
                 expected_quantity=10, counted_quantity=9, variance_quantity=-1)
-            StocktakeLine.objects.create(stocktake=session, product=target, condition=bucket,
+            stale = StocktakeLine.objects.create(stocktake=session, product=target, condition=bucket,
                 expected_quantity=3, counted_quantity=2, variance_quantity=-1)
             # A real availability writer changes this bucket after counting.
             target.refresh_from_db()
             deltas = {"delta_available": 0, "delta_damaged": 0, "delta_lost": 0, "delta_" + bucket: -1}
             availability.adjust_quantities(target, **deltas, reason="Intervening movement", actor=actor)
-            before = snapshot()
             response = send(client, "POST", reverse("stocktake-apply-adjustments", args=[session.pk]))
-            assert response.status_code == 400
-            assert response.data == ["Stocktake line is stale; recount before applying."]
-            assert snapshot() == before
-            assert StocktakeSession.objects.get(pk=session.pk).status == "approved"
+            assert response_pair(response) == (200, None)
+            skips = [{"line_id": stale.pk, "code": "stale_count", "reason": "Stocktake line is stale; recount before applying."}]
+            assert response.data["skipped_lines"] == skips
+            assert response.data["status"] == "applied"
+            assert AuditLog.objects.get(action="stocktake.adjustments_applied", target_id=str(session.pk)).meta["skipped_lines"] == skips
+            assert list(StocktakeLedgerEntry.objects.filter(stocktake=session).values_list("product_id", "delta")) == [(first.pk, -1)]
+            first.refresh_from_db()
+            target.refresh_from_db()
+            assert first.available_quantity == 9
+            assert getattr(target, bucket + "_quantity") == 2
 
 
 @pytest.mark.parametrize("native", [False, True], ids=["web", "native"])
@@ -83,18 +88,19 @@ def test_every_post_count_asset_status_is_rechecked_before_apply(native):
             continue  # unchanged status is the successful application census in the state suite
         with rolled_back():
             StocktakeSession.objects.filter(pk=session.pk).update(status="approved", approval_required=False)
-            StocktakeLine.objects.create(stocktake=session, asset=asset,
+            stale = StocktakeLine.objects.create(stocktake=session, asset=asset,
                 expected_quantity=1, counted_quantity=0, variance_quantity=-1)
             InventoryAsset.objects.filter(pk=asset.pk).update(status=status)
             product.refresh_from_db()
             availability.reconcile_individual_product_from_assets(product)
-            before = snapshot()
-            with no_domain_writes():
-                response = send(client, "POST", reverse("stocktake-apply-adjustments", args=[session.pk]))
-            assert response.status_code == 400
-            assert response.data == (["Stocktake line is stale; recount before applying."] if status in {"damaged", "lost"} else
-                {"asset_id": "Only available, damaged, or lost assets can be stocktaken."})
-            assert snapshot() == before
+            response = send(client, "POST", reverse("stocktake-apply-adjustments", args=[session.pk]))
+            assert response_pair(response) == (200, None)
+            code = "stale_count" if status in {"damaged", "lost"} else "asset_not_stocktakeable"
+            assert [(entry["line_id"], entry["code"]) for entry in response.data["skipped_lines"]] == [(stale.pk, code)]
+            assert response.data["status"] == "applied"
+            asset.refresh_from_db()
+            assert asset.status == status
+            assert not stale.ledger_entries.exists()
 
 
 @pytest.mark.parametrize("native", [False, True], ids=["web", "native"])

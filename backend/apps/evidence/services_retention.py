@@ -5,7 +5,7 @@ Object expiry never deletes a row and never claims a row abandoned-upload cleanu
 """
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 import logging
 import uuid
 
@@ -21,9 +21,10 @@ from apps.evidence.models import (
     EvidencePhoto,
     EvidenceUploadFinalization,
 )
-from apps.evidence.retention_policy import object_candidates, preview_object_expiry
+from apps.evidence.retention_policy import lock_eligible_object, object_candidates, preview_object_expiry
 from apps.makerspaces import limits
-from apps.makerspaces.servability import servable_queryset
+from apps.makerspaces.models import Makerspace
+from apps.space_controls.write_policy import retention_makerspaces
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
 from apps.storage_capabilities.chunks import FreeSweep
 from apps.storage_capabilities.budget import checkpoint, error_text, log_traceback, raise_if_fenced
@@ -39,6 +40,8 @@ class ExpiryClaim:
     object_key: str
     token: uuid.UUID
     recorded_size: int
+    policy_days: int
+    cutoff: datetime
 
 
 def sweep_evidence_retention(*, dry_run=False, now=None, batch_size=None, cursor=None):
@@ -58,7 +61,7 @@ def sweep_evidence_retention(*, dry_run=False, now=None, batch_size=None, cursor
     if not DeploymentRecoveryState.objects.filter(
         pk=1, mode=DeploymentRecoveryState.Mode.NORMAL
     ).exists():
-        summary["makerspaces_skipped"] = servable_queryset().count()
+        summary["makerspaces_skipped"] = retention_makerspaces(Makerspace.objects.all()).count()
         return _logged_summary(summary, dry_run=dry_run, recovery_blocked=True)
 
     run_id = uuid.uuid4()
@@ -69,7 +72,7 @@ def sweep_evidence_retention(*, dry_run=False, now=None, batch_size=None, cursor
     window = FreeSweep(summary, cursor)
     batch_size = window.batch_size(batch_size)
     gate_counts = {"skipped": 0}
-    for makerspace in window.makerspaces(servable_queryset().order_by("pk")):
+    for makerspace in window.makerspaces(retention_makerspaces(Makerspace.objects.all()).order_by("pk")):
         summary["makerspaces_scanned"] += 1
         if dry_run:
             preview = preview_object_expiry(makerspace, limit=batch_size, as_of=now)
@@ -95,9 +98,7 @@ def sweep_evidence_retention(*, dry_run=False, now=None, batch_size=None, cursor
                 window=window,
             )
     summary["makerspaces_skipped"] += gate_counts["skipped"]
-    return _logged_summary(
-        summary, dry_run=dry_run, batch_size=batch_size,
-    )
+    return _logged_summary(summary, dry_run=dry_run, batch_size=batch_size)
 
 
 def _logged_summary(summary, *, dry_run, **context):
@@ -109,7 +110,7 @@ def _logged_summary(summary, *, dry_run, **context):
 
 
 def _sweep_makerspace(makerspace, *, now, run_id, batch_size, summary, window):
-    queryset, policy_days, cutoff = object_candidates(makerspace, as_of=now)
+    queryset, _, _ = object_candidates(makerspace, as_of=now, pk_cursor=window.enabled)
     queryset = window.candidates(queryset, makerspace.pk)
     candidate_ids = list(queryset.values_list("pk", flat=True)[: batch_size + 1])
     summary["photos_eligible"] += min(len(candidate_ids), batch_size)
@@ -137,8 +138,6 @@ def _sweep_makerspace(makerspace, *, now, run_id, batch_size, summary, window):
             removed = _complete(
                 claim,
                 size=size,
-                policy_days=policy_days,
-                cutoff=cutoff,
                 outcomes=outcomes,
                 run_id=run_id,
             )
@@ -176,10 +175,19 @@ def _claim(evidence_id, *, now):
         seconds=max(settings.EVIDENCE_URL_TTL_SECONDS, 60)
     )
     with transaction.atomic():
-        photo = EvidencePhoto.objects.select_for_update().get(pk=evidence_id)
+        eligible = lock_eligible_object(evidence_id, now=now)
+        if eligible is None:
+            return None
+        photo, policy_days, cutoff = eligible
         finalization = EvidenceUploadFinalization.objects.select_for_update().filter(
             evidence_id=evidence_id
         ).first()
+        if (
+            finalization is not None
+            and finalization.status == EvidenceUploadFinalization.Status.PROMOTING
+            and finalization.updated_at > stale_before
+        ):
+            return None
         state, _ = EvidenceObjectRetentionState.objects.select_for_update().get_or_create(
             evidence_id=evidence_id
         )
@@ -190,12 +198,6 @@ def _claim(evidence_id, *, now):
         ):
             return None
         if state.claim_token and state.claimed_at and state.claimed_at > stale_before:
-            return None
-        if (
-            finalization is not None
-            and finalization.status == EvidenceUploadFinalization.Status.PROMOTING
-            and finalization.updated_at > stale_before
-        ):
             return None
         token = uuid.uuid4()
         state.status = EvidenceObjectRetentionState.Status.EXPIRING
@@ -211,7 +213,8 @@ def _claim(evidence_id, *, now):
             getattr(finalization, "size_bytes", None) or photo.size_bytes or 0
         )
         return ExpiryClaim(
-            photo.pk, photo.makerspace_id, photo.object_key, token, recorded_size
+            photo.pk, photo.makerspace_id, photo.object_key, token, recorded_size,
+            policy_days, cutoff,
         )
 
 
@@ -221,7 +224,7 @@ def _accounting_receipt(evidence_id, part):
     return {"operation_key": f"evidence-expiry:{evidence_id}:{part}"}
 
 
-def _complete(claim, *, size, policy_days, cutoff, outcomes, run_id):
+def _complete(claim, *, size, outcomes, run_id):
     with transaction.atomic():
         photo = EvidencePhoto.objects.select_for_update().get(pk=claim.evidence_id)
         finalization = EvidenceUploadFinalization.objects.select_for_update().filter(
@@ -263,8 +266,8 @@ def _complete(claim, *, size, policy_days, cutoff, outcomes, run_id):
             makerspace=photo.makerspace,
             target=photo,
             meta={
-                "policy_days": policy_days,
-                "cutoff": cutoff.isoformat(),
+                "policy_days": claim.policy_days,
+                "cutoff": claim.cutoff.isoformat(),
                 "final_outcome": outcomes["final"],
                 "staging_outcome": outcomes["staging"],
                 "expired_size_bytes": size,

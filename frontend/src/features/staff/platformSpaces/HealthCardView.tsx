@@ -53,6 +53,9 @@ export function HealthCardView({ card, managedPlans, onOpen, onDetails }: {
       {card.schedule.archive_on ? <><Trans>Archives <RelativeTime date={card.schedule.archive_on} exact />.</Trans>{" "}</> : null}
       {card.schedule.purge_due_at ? <Trans>Purge due <RelativeTime date={card.schedule.purge_due_at} exact />.</Trans> : null}
     </p> : null}
+    {card.schedule?.last_schedule_error_at ? <p className="text-sm text-danger">
+      <Trans>The last scheduled archive or purge attempt failed <RelativeTime date={card.schedule.last_schedule_error_at} exact />.</Trans>
+    </p> : null}
     {own ? <p className="text-sm text-muted">{t`Unlimited (own space)`}</p> : <div className="grid gap-1">
       <div className="flex items-center justify-between gap-2 text-sm"><span className="text-muted">{top && peak !== null ? t`Highest usage: ${limitLabel(top.key, top.label)}` : t`Highest usage`}</span>
         <span className="tabular-nums text-ink">{usage}</span></div>

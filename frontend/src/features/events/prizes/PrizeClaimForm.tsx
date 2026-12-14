@@ -34,7 +34,6 @@ export function PrizeClaimForm({ templates, askPan, pending, onSubmit, onCancel 
     if (!template || missing || panBad) return;
     const values = Object.fromEntries(template.fields.map(field => [field.key, (details[field.key] ?? '').trim()]));
     onSubmit({ country: template.country, method: template.method, details: values, ...(askPan ? { pan: panValue } : {}) });
-    setDetails({}); setPan('');
   };
   return <form className="grid gap-3 rounded-xl border border-line p-4" aria-label={t`Payee details`}
     onSubmit={event => { event.preventDefault(); submit(); }}>

@@ -2,7 +2,7 @@ import { formatDateTime } from "../../lib/format";
 import { t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Card, ErrorText, TicketCard } from "../../components/ui";
+import { Card, ConfirmDialog, ErrorText, TicketCard } from "../../components/ui";
 import { memberRequestBlob } from "../../lib/api";
 import { bookingStatusLabel } from "./bookingStatusLabel";
 import { confirmationPath, downloadBookingFile, useBookingConfirmation } from "./bookingConfirmationApi";
@@ -31,8 +31,9 @@ const statusWords = bookingStatusLabel;
 export function BookingConfirmation({ slug, token, onClose }: { slug: string; token: string; onClose?: () => void }) {
   const { detail, rotate } = useBookingConfirmation(slug, token);
   const [qrRefresh, setQrRefresh] = useState(0);
-  const download = useMutation({ mutationFn: (kind: "png" | "ics" | "pdf") => downloadBookingFile(slug, token, kind) });
+  const [confirmRotation, setConfirmRotation] = useState(false);
   const booking = detail.error ? undefined : detail.data;
+  const download = useMutation({ mutationFn: (kind: "png" | "ics" | "pdf") => downloadBookingFile(slug, token, kind, booking) });
   const error = detail.error ?? rotate.error ?? download.error;
   function refreshConfirmation() {
     // Remount the QR to retry its PNG with fresh loading/error state, even for the same credential.
@@ -61,9 +62,12 @@ export function BookingConfirmation({ slug, token, onClose }: { slug: string; to
         <button type="button" className="desk-button" disabled={download.isPending} onClick={() => download.mutate("ics")}>{t`Download calendar`}</button>
         {booking.pass_available ? <button type="button" className="desk-button" disabled={download.isPending} onClick={() => download.mutate("pdf")}>{t`Download printable pass`}</button> : null}
         {booking.qr_value ? <><button type="button" className="desk-button" disabled={download.isPending} onClick={() => download.mutate("png")}>{t`Download QR PNG`}</button>
-          <button type="button" className="desk-button" disabled={rotate.isPending} onClick={() => rotate.mutate()}>{t`Replace private QR`}</button></> : null}
+          <button type="button" className="desk-button" disabled={rotate.isPending} onClick={() => setConfirmRotation(true)}>{t`Replace private QR`}</button></> : null}
       </div>
     </> : null}
+    <ConfirmDialog open={confirmRotation} tone="danger" pending={rotate.isPending} title={t`Replace the private QR?`}
+      message={t`Any printed pass or saved QR for this booking will stop working.`} confirmLabel={t`Replace QR`}
+      onCancel={() => setConfirmRotation(false)} onConfirm={() => { if (!rotate.isPending) rotate.mutate(undefined, { onSettled: () => setConfirmRotation(false) }); }} />
     <div className="flex flex-wrap gap-2">
       <button type="button" className="desk-button-ghost" onClick={refreshConfirmation} disabled={detail.isFetching}>{t`Refresh confirmation`}</button>
       {onClose ? <button className="desk-button-ghost" type="button" onClick={onClose}>{t`Close confirmation`}</button> : null}

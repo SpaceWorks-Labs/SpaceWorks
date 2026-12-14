@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Callout, Field, Modal, SegmentedControl } from "../../components/ui";
 import { presenceApi, presenceKeys, usePresenceMutations, type PresenceStartInput } from "./api";
 import { LOCATION_FAILURE_TEXT, locationPermission, readLocation, type LocationFailure } from "./location";
-import { presenceErrorText, presetLabel, staffAlternative, STATUS_LABELS } from "./presenceCopy";
+import { presenceErrorText, presetLabel, staffAlternative, presenceStatusLabels } from "./presenceCopy";
 
 export type PresenceCheckInSheetProps = {
   slug: string; open: boolean; onClose: () => void; presets: number[];
@@ -18,11 +18,12 @@ export type PresenceCheckInSheetProps = {
   selfCheckIn: boolean;
   /** undefined = not yet known (no session seen); the server still applies the real rule. */
   optOutAllowed?: boolean;
+  hiddenFromScreens?: boolean;
 };
 
 type Phase = { kind: "idle" } | { kind: "locating" } | { kind: "failed"; reason: LocationFailure };
 
-export function PresenceCheckInSheet({ slug, open, onClose, presets, member, claim = false, selfCheckIn, optOutAllowed }: PresenceCheckInSheetProps) {
+export function PresenceCheckInSheet({ slug, open, onClose, presets, member, claim = false, selfCheckIn, optOutAllowed, hiddenFromScreens }: PresenceCheckInSheetProps) {
   const { start } = usePresenceMutations(slug);
   const reasonId = useId();
   const [minutes, setMinutes] = useState(() => presets.includes(120) ? 120 : presets[0]);
@@ -32,7 +33,8 @@ export function PresenceCheckInSheet({ slug, open, onClose, presets, member, cla
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [blocked, setBlocked] = useState(false);
   const projects = useQuery({ queryKey: presenceKeys.projects(slug), queryFn: () => presenceApi.projects(slug), enabled: open && selfCheckIn && member, retry: false });
-  const preference = useQuery({ queryKey: presenceKeys.preference(slug), queryFn: () => presenceApi.preference(slug), enabled: open && selfCheckIn && !claim && optOutAllowed !== false, retry: false });
+  const offerPersonalOptOut = !hiddenFromScreens && optOutAllowed !== false;
+  const preference = useQuery({ queryKey: presenceKeys.preference(slug), queryFn: () => presenceApi.preference(slug), enabled: open && selfCheckIn && !claim && offerPersonalOptOut, retry: false });
   useEffect(() => {
     if (!open || !selfCheckIn) return;
     let live = true;
@@ -52,7 +54,7 @@ export function PresenceCheckInSheet({ slug, open, onClose, presets, member, cla
     setPhase({ kind: "idle" });
     const input: PresenceStartInput = { duration_minutes: minutes, ...outcome.reading,
       status: member ? status : "guest", ...(member && status === "working" ? { project_id: projectId } : {}),
-      ...(optOutAllowed !== false ? { hide_on_display: hideValue } : {}) };
+      ...(offerPersonalOptOut ? { hide_on_display: hideValue } : {}) };
     start.mutate(input, { onSuccess: close });
   };
 
@@ -75,10 +77,11 @@ export function PresenceCheckInSheet({ slug, open, onClose, presets, member, cla
             options={presets.map((value) => ({ value: String(value), label: presetLabel(value) }))} /></div>
         {member ? <div className="grid gap-2"><span className="text-sm font-semibold text-ink">{t`What are you here for?`}</span>
           <SegmentedControl fullWidth label={t`What are you here for?`} value={status} onChange={(value) => setStatus(value as "working" | "visiting")}
-            options={[{ value: "working", label: STATUS_LABELS.working }, { value: "visiting", label: STATUS_LABELS.visiting }]} /></div>
+            options={[{ value: "working", label: presenceStatusLabels().working }, { value: "visiting", label: presenceStatusLabels().visiting }]} /></div>
           : <p className="text-sm text-muted"><Trans>You'll check in as a <strong className="text-ink">guest</strong>.</Trans></p>}
         {member && status === "working" ? <ProjectPicker loading={projects.isLoading} error={projects.isError} rows={projectRows} value={projectId} onChange={setProjectId} /> : null}
-        {optOutAllowed === false ? <p className="text-sm text-muted">{t`This space's “who's in” display shows names, and hiding yours isn't offered here.`}</p>
+        {hiddenFromScreens ? <p className="text-sm text-muted">{t`Your check-in is hidden from public screens.`}</p>
+          : optOutAllowed === false ? <p className="text-sm text-muted">{t`This space's “who's in” display shows names, and hiding yours isn't offered here.`}</p>
           : <label className="flex min-h-11 items-start gap-3 text-sm"><input type="checkbox" role="switch" className="mt-0.5 h-5 w-5 accent-accent" checked={hideValue} onChange={(event) => setHide(event.target.checked)} />
             <span><span className="font-semibold text-ink">{t`Hide me on the display`}</span><span className="block text-muted">{optOutAllowed ? t`You'll appear as “A member” or “A guest”.` : t`Applies if this space lets people hide their name; you'll see the outcome after checking in.`}</span></span></label>}
         {disabledReason ? <p id={reasonId} className="text-sm text-muted">{disabledReason}</p> : null}

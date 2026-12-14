@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { ConfirmDialog, ErrorBlock } from "../../../components/ui";
-import { isRetryable } from "../../../lib/api/errors";
+import { isRetryable, StructuredApiError } from "../../../lib/api/errors";
 import { memberRequest } from "../../../lib/api";
 import { cardPath, myCardsKey, type MyCard } from "./api";
 import { BoxArt } from "../../../components/BoxSpinner";
@@ -29,9 +29,11 @@ export function PhotoCleanup({ card }: { card: MyCard }) {
   const [candidate, setCandidate] = useState<{ job: number; url: string } | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  const [stale, setStale] = useState(false);
   const submitting = useRef(false);
   const start = useMutation({ mutationFn: async () => {
     setDone(null);
+    setStale(false);
     const queued = await memberRequest<CleanupJob>(`${cardPath(card)}/photo/cleanup`, { method: "POST" });
     const job = await waitForJob(queued.id);
     if (job.state !== "succeeded") throw new Error(t`The clean-up didn't finish. Your photo is unchanged; try again later.`);
@@ -48,6 +50,13 @@ export function PhotoCleanup({ card }: { card: MyCard }) {
     await client.invalidateQueries({ queryKey: myCardsKey });
     await client.invalidateQueries({ queryKey: ["member", "card-image"] });
     await client.invalidateQueries({ queryKey: ["member", "card-face"] });
+  }, onError: (error, keep) => {
+    if (keep && error instanceof StructuredApiError && error.status === 409 && error.code === "card_photo_changed") {
+      setConfirming(false);
+      setCandidate(null);
+      setStale(true);
+      void client.invalidateQueries({ queryKey: myCardsKey });
+    }
   }, onSettled: () => { submitting.current = false; } });
   const submitStart = () => {
     if (submitting.current || candidate) return;
@@ -78,7 +87,8 @@ export function PhotoCleanup({ card }: { card: MyCard }) {
     </div> : null}
     <p role="status" aria-live="polite" className="text-sm text-success-ink">{done ?? ""}</p>
     <ErrorBlock error={start.error} onRetry={submitStart} />
-    {!confirming ? <ErrorBlock error={decide.error} onRetry={() => submitDecision(false)} /> : null}
+    {stale ? <p role="alert" className="text-sm text-danger">{t`Your card photo changed. Start a new clean-up to use the current photo.`}</p>
+      : !confirming && candidate ? <ErrorBlock error={decide.error} onRetry={() => submitDecision(false)} /> : null}
     <ConfirmDialog open={confirming} tone="danger" title={t`Use the cleaned photo?`}
       message={t`Using the cleaned photo deletes the original. This can\'t be undone.`}
       confirmLabel={refused ? t`Close` : decide.error ? t`Retry` : t`Use the cleaned photo`}

@@ -3,6 +3,7 @@
 from django.utils.translation import gettext
 from django.conf import settings
 
+from apps.hardware_requests.submission_idempotency import IdempotencyKeyReused, SubmissionKey
 from apps.makerspaces.resource_clone import OwnedImage, clone_transaction, copy_fields
 from apps.makerspaces.resource_clone_extensions import copy_extensions
 
@@ -19,7 +20,7 @@ COPY_FIELDS = frozenset({
 })
 
 
-def clone_space(space, *, actor, copy_booking_rules=False):
+def clone_space(space, *, actor, copy_booking_rules=False, idempotency_key=None):
     from rest_framework.exceptions import ValidationError
     if type(copy_booking_rules) is not bool:
         raise ValidationError({"copy_booking_rules": gettext("Must be a boolean.")})
@@ -27,6 +28,18 @@ def clone_space(space, *, actor, copy_booking_rules=False):
         source = _locked_space(space.pk)
         booking_authority.require_tenant(actor, source.makerspace)
         require_feature(source, "bookings.clone")
+        submission = SubmissionKey.parse(
+            idempotency_key, actor=actor, operation="booking.space_cloned",
+            payload={"source_id": source.pk, "copy_booking_rules": copy_booking_rules},
+        )
+        if submission is not None:
+            prior = BookableSpace.objects.filter(
+                makerspace=source.makerspace, clone_key_fingerprint=submission.key,
+            ).first()
+            if prior is not None:
+                if prior.clone_payload_fingerprint != submission.payload:
+                    raise IdempotencyKeyReused()
+                return prior
         from apps.managed_hosting.extra_quotas import check_extra_quota
         check_extra_quota(source.makerspace, "bookable_spaces")  # decision 284: a copy is a new bookable space
         values = copy_fields(source, COPY_FIELDS)
@@ -39,6 +52,9 @@ def clone_space(space, *, actor, copy_booking_rules=False):
             makerspace=source.makerspace, created_by=actor, is_active=True, is_public=False,
             machine_type=_machine_type(source.makerspace, source.machine_type_id), **values,
         )
+        if submission is not None:
+            clone.clone_key_fingerprint = submission.key
+            clone.clone_payload_fingerprint = submission.payload
         _validate(clone)
         clone.save()
         clone.image_key = assets.copy_image(source.makerspace, OwnedImage(

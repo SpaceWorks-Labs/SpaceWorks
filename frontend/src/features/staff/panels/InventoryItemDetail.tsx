@@ -2,8 +2,10 @@ import { ItemEligibility } from "../eligibility/ItemEligibility";
 import { t } from "@lingui/core/macro";
 import { InventoryDetailNavigation } from "./InventoryDetailNavigation";
 import { useState, type Dispatch, type SetStateAction } from "react";
+import { inventoryArchiveMessage } from "./inventoryRefusals";
 import { TrackingConversionDialog } from "./TrackingConversionDialog";
 import { useSearchParams } from "react-router-dom";
+import { isVersionConflict } from "../../../lib/api/errors";
 import { DetailLayout } from "../../../components/layouts";
 import { ErrorText, SettingsActions, StatCard } from "../../../components/ui";
 import { ImageUploader } from "../ImageUploader";
@@ -14,14 +16,15 @@ import { PriceOverrideCard } from "../pricing/PriceOverrideCard";
 import { IndividualAssets, InventoryAvailability, QrHistory, QuantityAdjust } from "./InventoryPanelParts";
 import { LendingHistory } from "./InventoryLendingHistory";
 import { InventoryItemRelated } from "./InventoryItemRelated";
-import { formFromProduct, type AdjustmentForm, type AdminProduct, type ItemForm } from "./InventoryPanelShared";
+import { formFromProduct, itemChanges, type AdjustmentForm, type AdminProduct, type ItemForm } from "./InventoryPanelShared";
 import type { Category, Makerspace } from "./shared";
 import { capabilityOn } from "../../../lib/features";
 import { ItemWaitlist } from "./ItemWaitlist";
 import { ShowOnShelf } from "../shelf/ShowOnShelf";
 export function InventoryItemDetail({ product, makerspace, canViewAudit, kitEnabled, form, setForm, categories, onClose, pending, error, onSave, onArchive,
-  adjustForm, setAdjustForm, adjustPending, adjustError, onAdjust, invalidate, canEdit = true, fieldErrors, onConverted }: {
+  adjustForm, setAdjustForm, adjustPending, adjustError, onAdjust, invalidate, canEdit = true, fieldErrors, onConverted, editSnapshot, onDiscard, saveError }: {
   canEdit?: boolean; fieldErrors?: Record<string, string>; onConverted?: (product: AdminProduct) => void;
+  editSnapshot?: AdminProduct; onDiscard?: () => void; saveError?: unknown;
   product: AdminProduct; makerspace: Makerspace; canViewAudit: boolean; kitEnabled: boolean; form: ItemForm; setForm: Dispatch<SetStateAction<ItemForm>>;
   categories: Category[]; onClose: () => void; pending: boolean; error?: string; onSave: () => void; onArchive: () => void;
   adjustForm: AdjustmentForm; setAdjustForm: Dispatch<SetStateAction<AdjustmentForm>>; adjustPending: boolean; adjustError?: string; onAdjust: () => void; invalidate: () => void;
@@ -30,8 +33,8 @@ export function InventoryItemDetail({ product, makerspace, canViewAudit, kitEnab
   const allowed = ["details", "stock", "qr", ...(canViewAudit ? ["history", "custody"] : []), "related"];
   const active = allowed.includes(params.get("itemTab") ?? "") ? params.get("itemTab")! : "details";
   const href = (key: string) => { const next = new URLSearchParams(params); next.set("itemTab", key); return `?${next}`; };
-  const original = { ...formFromProduct(product), ...(kitEnabled ? { kit_components: product.kit_components ?? [] } : {}) };
-  const dirty = JSON.stringify(form) !== JSON.stringify(original);
+  const original = formFromProduct(editSnapshot ?? product, kitEnabled);
+  const dirty = Object.keys(itemChanges(form, original)).length > 0;
   const [converting, setConverting] = useState(false);
   const assetUnitsOn = makerspace.enabled_modules?.includes("asset_units") ?? true;
   const individual = product.tracking_mode === "individual";
@@ -49,9 +52,10 @@ export function InventoryItemDetail({ product, makerspace, canViewAudit, kitEnab
         {canEdit ? <>{kitEnabled ? <KitDefinitionEditor value={form.kit_components ?? []} onChange={value => setForm(current => ({ ...current, kit_components: value }))} /> : null}
         <ImageUploader endpoint={`/admin/inventory/${product.id}/image`} currentUrl={product.image_url} label={t`Item photo`} onChanged={invalidate} />
         <PriceOverrideCard makerspaceId={makerspace.id} targetType="inventory_product" targetId={product.id} /></> : null}
-      </InventoryItemFields>{canEdit && dirty ? <SettingsActions onDiscard={() => setForm(original)} onSave={onSave} pending={pending} disabled={!form.name.trim()} /> : null}</> : null}
+      </InventoryItemFields>{canEdit && dirty ? <SettingsActions onDiscard={onDiscard ?? (() => setForm(original))} onSave={onSave} pending={pending} disabled={!form.name.trim() || isVersionConflict(saveError)} /> : null}</> : null}
       {active === "stock" ? <div className="@container grid gap-6"><div className="grid grid-cols-2 gap-3 @xl:grid-cols-3">{[
         [t`Total`, product.total_quantity], [t`Available`, product.available_quantity], [t`Issued`, product.issued_quantity], [t`Damaged`, product.damaged_quantity], [t`Lost`, product.lost_quantity],
+        [t`Reserved`, product.reserved_quantity], [t`On repair shelf`, product.needs_fix_quantity],
       ].map(([label, value]) => <StatCard key={label} label={String(label)} value={value} />)}</div>
         {/* INV-FLOWS: an individual item's stock is owned by its units (adjust-quantity answers 409 individual_stock_is_unit_owned). */}
         {canEdit && product.tracking_mode !== "individual" ? <QuantityAdjust product={product} form={adjustForm} setForm={setAdjustForm} pending={adjustPending} error={adjustError} onSubmit={onAdjust} /> : null}
@@ -67,5 +71,5 @@ export function InventoryItemDetail({ product, makerspace, canViewAudit, kitEnab
       {converting && canConvert && onConverted ? <TrackingConversionDialog open product={product} makerspaceId={makerspace.id} slug={makerspace.slug} onClose={() => setConverting(false)}
         onConverted={converted => { setConverting(false); onConverted(converted); }} /> : null}
     </>}
-    danger={canEdit && !product.is_archived ? [{ title: t`Archive item`, consequence: t`Hides this item from active inventory and the public catalogue. You can undo this change.`, action: { label: t`Archive`, onClick: onArchive, confirm: { title: t`Archive ${product.name}?`, message: t`It leaves the catalogue and can no longer be requested. You can bring it back from the Archived tab.` } } }] : undefined} /></InventoryDetailNavigation>;
+    danger={canEdit && !product.is_archived ? [{ title: t`Archive item`, consequence: t`Hides this item from active inventory and the public catalogue. You can undo this change.`, action: { label: t`Archive`, onClick: onArchive, confirm: { title: t`Archive ${product.name}?`, message: inventoryArchiveMessage(product) } } }] : undefined} /></InventoryDetailNavigation>;
 }

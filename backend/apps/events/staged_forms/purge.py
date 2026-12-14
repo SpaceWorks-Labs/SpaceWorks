@@ -5,6 +5,7 @@ the irreversible permission and app.allow_immutable_delete transaction fence.
 """
 from django.db import connection
 from django.utils import timezone
+from apps.makerspaces.module_purge_operations import delete_rows, previewing
 from .definition_models import EventStageForm
 from .response_models import StageFormAssignment, StageFormResponse, StageFormResponseRevision
 from .upload_models import StageFormAsset, StageFileCleanup
@@ -30,17 +31,18 @@ def delete_locked(*, makerspace, module_key):
     preflight(makerspace=makerspace, module_key=module_key)
     if module_key == "event_reimbursements":
         return 0, frozenset()
-    now = timezone.now()
-    StageFileCleanup.objects.filter(tenant_id=makerspace.pk).update(not_before=now, next_attempt_at=now)
-    # Break the two retained history pointers before deleting immutable children.
-    StageFormAssignment.objects.filter(event__makerspace=makerspace).update(completed_response=None)
-    StageFormResponse.objects.filter(event__makerspace=makerspace).update(current_submitted_revision=None)
+    if not previewing():
+        now = timezone.now()
+        StageFileCleanup.objects.filter(tenant_id=makerspace.pk).update(not_before=now, next_attempt_at=now)
+        # Break the two retained history pointers before deleting immutable children.
+        StageFormAssignment.objects.filter(event__makerspace=makerspace).update(completed_response=None)
+        StageFormResponse.objects.filter(event__makerspace=makerspace).update(current_submitted_revision=None)
     total, labels = 0, set()
     for model in (StageFormAsset, StageFormResponseRevision, StageFormResponse, StageFormAssignment,
                   StageActivationJob, StageReconcileCursor, EventStageMilestone, EventStageForm):
         # Response revisions reach their host through the response; every other row has an event.
         host = "response__event__makerspace" if model is StageFormResponseRevision else "event__makerspace"
-        count, deleted = model._base_manager.filter(**{host: makerspace}).delete()
+        count, deleted = delete_rows(model._base_manager.filter(**{host: makerspace}))
         total += count
         labels.update(deleted)
     # StageFileCleanup intentionally has no FK and is never deleted here.

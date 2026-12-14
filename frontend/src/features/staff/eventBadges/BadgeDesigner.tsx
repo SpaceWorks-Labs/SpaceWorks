@@ -138,7 +138,7 @@ export function BadgeDesigner({ eventId, design, info, roleLabel, onConverted }:
     <footer className="grid gap-3 border-t border-line px-4 py-3">
       <BadgeFileActions eventId={eventId} design={design} settings={settings} longNames={sample === "long"} canEdit={canEdit}
         flush={working.flush} isSaved={working.isSaved} adopt={working.adopt} onNotice={setNotice} onConverted={onConverted} />
-      <BadgePublish design={design} canEdit={canEdit} flush={working.flush} blocked={working.conflict} />
+      <BadgePublish design={design} canEdit={canEdit} flush={working.flush} isSaved={working.isSaved} blocked={working.conflict || working.status === "local" || working.status === "error"} />
     </footer>
   </section>;
 }

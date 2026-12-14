@@ -1,6 +1,7 @@
 """One place that refuses a capability switch-off that would silently lift a live safety or money hold (REVIEW-984).
 
 * `safety.tagout` while a machine is tagged out (409 `tagout_open`);
+* `machines.sessions` while sessions are live or held (409 `machine_sessions_open`);
 * `membership.freeze` while any membership is paused (409 `pauses_active`).
 The settings serializer lets the API exception through (a 409 body), the `/control/` form and the module installer
 use the Django-validation form, so every path that can write `enabled_features` answers the same rule.
@@ -10,12 +11,14 @@ from django.utils.translation import gettext
 
 
 def require_switch_off_allowed(space_id, new_features):
-    """Raise the 409 API exception when `new_features` would lift an open tag-out or a live pause."""
+    """Refuse a capability change that would strand a live operation."""
+    from apps.machines.sessions_state import require_sessions_switch_off_allowed
     from apps.machines.tagout import TagoutSwitchOffRefused, machines_blocking_switch_off
     from apps.makerspaces.membership_freeze import PausesActive, pauses_blocking_switch_off
     machines = machines_blocking_switch_off(space_id, new_features)
     if machines:
         raise TagoutSwitchOffRefused(machines)
+    require_sessions_switch_off_allowed(space_id, new_features)
     count, memberships = pauses_blocking_switch_off(space_id, new_features)
     if count:
         raise PausesActive(count, memberships)

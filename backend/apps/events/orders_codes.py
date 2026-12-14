@@ -31,14 +31,14 @@ def _live(event, code, *, lock=False):
 
 def unlocked_types(event, codes, *, lock=False):
     """`(ticket_type_ids, promos)` for the access codes given; any bad code refuses all."""
-    ids, promos = set(), []
+    ids, promos = set(), {}
     for code in codes or ():
         promo = _live(event, code, lock=lock)
         if promo is None or promo.kind != "access":
             raise OrderRefused("access_code_invalid", gettext("That access code is not valid for this event."))
         ids.add(promo.ticket_type_id)
-        promos.append(promo)
-    return ids, promos
+        promos[promo.pk] = promo
+    return ids, list(promos.values())
 
 
 def discount_promo(event, code, *, lock=False):
@@ -97,3 +97,31 @@ def spend(promo, uses):
         raise NotFound(gettext("Promo code not found."))
     locked.uses += uses
     locked.save(update_fields=["uses"])
+
+
+def release_order_uses(order, actor):
+    """Return the frozen uses exactly once, inside a locked order's terminal transition."""
+    from apps.audit.services import record
+
+    from collections import Counter
+
+    uses = {(row["kind"], row["created_at"]): row["uses"] for row in order.pricing_snapshot.get("code_uses", ())}
+    if not uses:
+        return
+    # Creation times survive tenant moves, where the promo's primary key can change.
+    rows = list(EventPromoCode.objects.select_for_update().filter(
+        makerspace_id=order.makerspace_id, event_id=order.event_id,
+        created_at__in={created_at for _, created_at in uses},
+    ).order_by("pk"))
+    matches = Counter((promo.kind, promo.created_at.isoformat()) for promo in rows)
+    returned = 0
+    for promo in rows:
+        key = promo.kind, promo.created_at.isoformat()
+        count = min(promo.uses, uses.get(key, 0)) if matches[key] == 1 else 0
+        if count:
+            promo.uses -= count
+            promo.save(update_fields=["uses"])
+            returned += count
+    if returned:
+        record(actor, "event.order_code_uses_released", makerspace=order.makerspace, target=order,
+               meta={"uses": returned})

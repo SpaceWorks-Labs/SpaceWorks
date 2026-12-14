@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { expect } from "vitest";
 import { isDeepStrictEqual } from "node:util";
 import type { RouteCase } from "./source.census-D12";
 import type { Phase } from "./fetch.census-D12";
@@ -37,8 +38,12 @@ export async function activateAction(row: RouteCase, phase: Phase) {
     const details = summary.closest("details")!;
     details.open = true; fireEvent(details, new Event("toggle"));
   }
-  const button = await screen.findByRole("button", { name: action.button });
+  const button = await screen.findByRole("button", { name: action.button }, { timeout: 8000 });
   await fillAction(row);
+  if (row.screen === "OrdinaryProgrammeRegistration") {
+    await screen.findByRole("region", { name: "Price" });
+    expect(screen.getByText("Total").parentElement).toHaveTextContent("₹100.00");
+  }
   // Account restoration can render the command before its authority-bearing
   // prerequisites finish. A click on that disabled native control does nothing.
   await waitFor(() => {

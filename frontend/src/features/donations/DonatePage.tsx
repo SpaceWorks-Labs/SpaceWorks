@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -47,12 +47,22 @@ export function DonatePage() {
   const identity = member ? {} : { donor_name: giver.donor_name, donor_email: giver.donor_email, email_code: giver.email_code };
   const tax = giver.wants_tax_receipt
     ? { wants_tax_receipt: true, donor_pan: giver.donor_pan, donor_address: giver.donor_address } : {};
+  const inFlight = useRef(false);
+  const pledgeAttempt = useRef<{ signature: string; key: string } | null>(null);
   const give = useMutation({
-    mutationFn: async (): Promise<GiftStatus | PledgeStatus> => frequency === "once"
-      ? donationsApi.give(slug, { amount, campaign, note, ...identity, ...tax, ...(recognize && campaign ? { recognize_publicly: true } : {}) })
-      : donationsApi.pledge(slug, { amount, interval: frequency, campaign, ...identity, ...tax }),
+    mutationFn: async (): Promise<GiftStatus | PledgeStatus> => {
+      if (frequency === "once") return donationsApi.give(slug, { amount, campaign, note, ...identity, ...tax, ...(recognize && campaign ? { recognize_publicly: true } : {}) });
+      const body = { amount, interval: frequency, campaign, ...identity, ...tax };
+      const signature = JSON.stringify([slug, member, body]);
+      if (pledgeAttempt.current?.signature !== signature) {
+        pledgeAttempt.current = { signature, key: crypto.randomUUID() };
+      }
+      return donationsApi.pledge(slug, body, pledgeAttempt.current.key);
+    },
+    onSettled: () => { inFlight.current = false; },
     onSuccess: result => {
       if ("interval" in result) {
+        pledgeAttempt.current = null;
         if (result.manage_token) navigate(path(`donate/pledge/${encodeURIComponent(result.manage_token)}`));
         else navigate(path("member"));
         return;
@@ -88,7 +98,7 @@ export function DonatePage() {
     {!done && featured ? <CampaignHero campaign={featured} /> : null}
     {!done && data && campaignSlug && !featured ? <p className="text-sm text-muted">{t`That campaign isn't taking gifts right now. You can still give to the space.`}</p> : null}
     {done ? <GiftStatusView gift={done} /> : data ? <Card><form className="grid gap-6" aria-label={t`Give to this space`}
-      onSubmit={event => { event.preventDefault(); give.mutate(); }}>
+      onSubmit={event => { event.preventDefault(); if (!amount || inFlight.current) return; inFlight.current = true; give.mutate(); }}>
       {data.recurring_available ? <div className="grid gap-2">
         <span className="text-sm font-semibold text-ink" aria-hidden="true">{t`How often`}</span>
         <SegmentedControl label={t`How often`} value={frequency} onChange={value => setFrequency(value as Frequency)}

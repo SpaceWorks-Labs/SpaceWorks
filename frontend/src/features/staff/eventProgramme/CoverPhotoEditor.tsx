@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RotateCcw, Undo2 } from "lucide-react";
 import { Card } from "../../../components/ui";
+import { GALLERY_ACCEPT } from "../../../components/ui/galleryUpload";
 import { coverFileName, coverFileProblem, DEFAULT_COVER_EDITS, renderCover, type CoverEdits } from "./coverImage";
 import { CoverCropStage } from "./CoverCropStage";
 import { CoverAdjustControls, CoverCropControls } from "./CoverControls";
@@ -74,7 +75,7 @@ export function CoverPhotoEditor({ onSave, onPendingChange, title = t`Give the e
   return <Card><section className="grid gap-5" aria-label={t`Cover photo editor`}>
     <h3 className="title-section">{title}</h3>
     <label className="grid gap-1 text-sm font-semibold">{source ? t`Choose a different image` : t`Image`}
-      <input type="file" accept="image/jpeg,image/png,image/webp" className="desk-input font-normal" disabled={saving}
+      <input type="file" accept={GALLERY_ACCEPT} className="desk-input font-normal" disabled={saving}
         onChange={event => { const file = event.target.files?.[0]; if (file) choose(file); event.target.value = ""; }} /></label>
     {source && natural ? <>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(16rem,2fr)]">

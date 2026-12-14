@@ -43,6 +43,7 @@ def parents_locked(*, event, stage_form_id, actor):
 def project(asset):
     return {"asset_id": asset.pk, "version": asset.version, "generation": asset.generation,
         "state": asset.state, "question_id": asset.question_id, "purpose": asset.purpose,
+        "filename": asset.original_filename,
         "expected_bytes": asset.expected_bytes, "actual_bytes": asset.actual_bytes,
         "canonical_mime": asset.canonical_mime, "sha256": asset.sha256, "scan_status": asset.scan_status,
         "error_code": asset.error_code, "expires_at": asset.expires_at}
@@ -73,7 +74,8 @@ def _create(*, event_id, stage_form_id, actor, data):
                     "stage_file_question_invalid", status=400)
             require(type(data["size_bytes"]) is int and 0 < data["size_bytes"] <= min(MAX_BYTES, question["file"]["max_bytes_each"])
                 and data["mime"] in MIMES, "stage_file_invalid", status=400)
-            reserved = StageFormAsset.objects.filter(event=ctx.event).exclude(state="deleted")
+            reserved = StageFormAsset.objects.filter(event=ctx.event, state__in=(
+                "initiated", "uploaded", "validating", "ready", "attached"))
             require(reserved.filter(assignment=row, question_id=question["id"], form_revision=row.pinned_form_revision).count()
                 < question["file"]["max_files"], "stage_file_limit")
             member_bytes = reserved.filter(owner_member=ctx.actor).aggregate(total=Sum("expected_bytes"))["total"] or 0
@@ -94,18 +96,22 @@ def _create(*, event_id, stage_form_id, actor, data):
                 not_before=asset.expires_at, next_attempt_at=asset.expires_at)
             ctx.audit("event.stage_file.initiated", asset, asset_id=asset.pk, new_state=asset.state)
             reference = ctx.finish(asset, asset_id=asset.pk)
+        asset = StageFormAsset.objects.select_related("assignment__response").get(
+            pk=reference["asset_id"], event=ctx.event, owner_member=ctx.actor,
+            assignment__stage_form_id=stage_form_id,
+        )
+        editable(asset.assignment, actor=ctx.actor)
+        result = {**reference, **project(asset)}
     # A failed signer leaves a durable reservation; replay signs the same resource.
     from .storage import storage
-    asset = StageFormAsset.objects.select_related("assignment__response").get(pk=reference["asset_id"])
-    editable(asset.assignment, actor=actor)
     if asset.state != "initiated":
-        return {**reference, **project(asset), "upload": None}
+        return {**result, "upload": None}
     until = bounded_not_after(now=timezone.now(), purpose_max_seconds=900,
         limits=(asset.assignment.effective_due_at, asset.created_at + timedelta(minutes=15)))
     descriptor = storage().initialize(UploadRequest(staging=ObjectLocator(bucket=settings.AWS_STORAGE_BUCKET_NAME,
         key=asset.staging_key), generation=asset.generation, mime=asset.declared_mime,
         size_bytes=asset.expected_bytes, not_after=until))
-    return {**reference, **project(asset), "upload": {"method": descriptor.method, "url": descriptor.url,
+    return {**result, "upload": {"method": descriptor.method, "url": descriptor.url,
         "fields": dict(descriptor.fields), "expires_at": descriptor.expires_at, "generation": descriptor.generation}}
 
 

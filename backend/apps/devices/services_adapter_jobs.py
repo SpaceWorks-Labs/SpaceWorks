@@ -190,7 +190,7 @@ def report(principal, job_id, body):
 
 def files(principal, job_id):
     """Short-lived signed URLs for the job's attached files; only while this adapter holds the acknowledged job."""
-    from apps.machines.service_storage import presigned_get_url
+    from apps.machines.service_storage import presigned_job_file_url
     from apps.evidence.storage import StorageUnavailable
     with transaction.atomic():
         device, job, command = _own_job(principal, job_id)
@@ -201,7 +201,7 @@ def files(principal, job_id):
             kind__in=("estimate", "preview", "screenshot")).order_by("created_at"))
         try:
             out = [{"file_id": row.pk, "name": row.original_filename, "content_type": row.content_type,
-                    "size_bytes": row.size_bytes, "kind": row.kind, "url": presigned_get_url(row.object_key)}
+                    "size_bytes": row.size_bytes, "kind": row.kind, "url": presigned_job_file_url(row)}
                    for row in rows]
         except StorageUnavailable as exc:
             raise AdapterError("storage_unavailable", "File storage is unavailable; retry.", status_code=503) from exc

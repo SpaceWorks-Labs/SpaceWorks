@@ -5,7 +5,7 @@ import uuid
 
 from django.apps import apps
 
-from .audit_references import AuditReferenceDisposition
+from .audit_references import AuditReferenceDisposition, SOURCE_ID_PREFIX
 from .references import (
     AUDIT_META_REFERENCES,
     AUDIT_TARGET_DISPOSITIONS,
@@ -33,6 +33,9 @@ def remap_semantic_references(label, source, row, pk_map, references):
         row["issuing_intent"] = intent
     if label in {edge[0] for edge in DISCRIMINATOR_REFERENCES}:
         _remap_discriminator(label, source, row, pk_map, references)
+    if label in {"payments.Payment", "payments.LedgerEntry"}:
+        from .semantic_finance import remap_event_snapshot
+        remap_event_snapshot(row, pk_map)
     if label == "payments.Payment":
         if references.get(label, source["id"], "subject_id"):
             return False
@@ -42,8 +45,16 @@ def remap_semantic_references(label, source, row, pk_map, references):
         from .tracking_references import COST_SOURCE_MODELS
         target = apps.get_model(COST_SOURCE_MODELS[row["source_kind"]])
         row["source_id"] = pk_map.lookup(target, row["source_id"])
+    elif label == "payments.LedgerEntry":
+        from .semantic_finance import remap_ledger_source
+        remap_ledger_source(row, pk_map)
+    elif label == "payments.RefundCase":
+        from .semantic_finance import remap_refund_snapshot
+        row["policy_snapshot"] = remap_refund_snapshot(row["policy_snapshot"], pk_map)
     elif label == "audit.AuditLog":
         _remap_audit(row, pk_map)
+        if not row["target_id"] and "id" in source:
+            _preserve_deleted_audit_target(row, references.get(label, source["id"], "target_type+target_id"))
     elif label == "notifications.Notification":
         row["url_path"] = _remap_notification_url(row["url_path"], pk_map)
     elif label == "hardware_requests.PublicToolLoan":
@@ -87,7 +98,29 @@ def _remap_audit(row, pk_map):
     row["meta"] = _remap_audit_dict(row["action"], row["meta"], pk_map, "")
 
 
+def _preserve_deleted_audit_target(row, reference):
+    if not reference or reference["kind"] not in {
+        "audit_deleted_or_out_of_scope_target", "audit_deleted_destination_target",
+    }:
+        return
+    detail = reference["detail"]
+    label = detail.get("target_model_label")
+    source_id = detail.get("source_target_id")
+    if not isinstance(source_id, str) or not 1 <= len(source_id) <= 100:
+        return
+    target_type = normalize_audit_target_type(detail.get("source_target_type", ""))
+    disposition = AUDIT_TARGET_DISPOSITIONS.get(target_type)
+    if disposition is None or disposition.target_model_label != label:
+        return
+    if isinstance(row["meta"], dict):
+        row["meta"]["source_target_provenance"] = {
+            "id": f"{SOURCE_ID_PREFIX}{source_id}", "model": label,
+        }
+
+
 def _remap_audit_dict(action, value, pk_map, prefix):
+    if isinstance(value, list):
+        return [_remap_audit_dict(action, child, pk_map, f"{prefix}[]") for child in value]
     if not isinstance(value, dict):
         return value
     output = {}
@@ -98,7 +131,7 @@ def _remap_audit_dict(action, value, pk_map, prefix):
         rule = AUDIT_META_REFERENCES.get((action, path))
         if rule:
             child = _remap_audit_value(rule, child, pk_map)
-        elif isinstance(child, dict):
+        elif isinstance(child, (dict, list)):
             child = _remap_audit_dict(action, child, pk_map, path)
         output[str(output_key)] = child
     return output
@@ -106,6 +139,9 @@ def _remap_audit_dict(action, value, pk_map, prefix):
 
 def _remap_audit_value(rule, value, pk_map):
     if rule.disposition is not AuditReferenceDisposition.REMAP or value is None:
+        return value
+    if (rule.accepts_legacy_source_id and isinstance(value, str)
+            and re.fullmatch(rf"{SOURCE_ID_PREFIX}[0-9]+", value)):
         return value
     model = apps.get_model(rule.target_model_label)
     if isinstance(value, list):

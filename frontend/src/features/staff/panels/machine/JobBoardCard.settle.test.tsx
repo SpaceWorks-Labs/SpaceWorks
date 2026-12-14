@@ -20,7 +20,7 @@ function mount(card: StaffJob, actions: string[]) {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   render(<QueryClientProvider client={client}>
     <StaffListContext.Provider value={{ ownerName: "x", canShare: false, actions, makerspace: { id: 2 } }}>
-      <ul><JobBoardCard job={card} {...handlers} /></ul>
+      <ul><JobBoardCard makerspaceId={7} job={card} {...handlers} /></ul>
     </StaffListContext.Provider></QueryClientProvider>);
 }
 

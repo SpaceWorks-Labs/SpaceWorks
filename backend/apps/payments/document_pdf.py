@@ -32,6 +32,8 @@ def _render(document):
     from reportlab.pdfgen.canvas import Canvas
     from apps.operations.printable_pdf import document_paragraph
     from apps.makerspaces.theme_validation import HEX_COLOR
+    from .models import Payment
+    from .subjects import render_renewal_snapshot
     from .document_pdf_assets import load_logo
     from .document_snapshot import bill_status, local_date, payment_navigation, DEFAULT_ACCENT
     from . import document_pdf_tax as tax
@@ -67,7 +69,10 @@ def _render(document):
         story.append(text(bill_status(document), bold=True))
     story.extend([Spacer(1, 5 * mm), text(f"Bill to: {document.payer_label}"), Spacer(1, 5 * mm)])
     rows = [[text(label, small, True) for label in ("Description", "Qty", "Unit", "Total")]]
-    rows.extend([[text(line["label"]), text(line["quantity"]), text(line["unit_amount"]), text(line["total"])]
+    payment = getattr(document, "payment", None)
+    is_renewal = getattr(payment, "subject_type", None) == Payment.SubjectType.MEMBERSHIP_TERM
+    line_label = render_renewal_snapshot if is_renewal else str
+    rows.extend([[text(line_label(line["label"])), text(line["quantity"]), text(line["unit_amount"]), text(line["total"])]
                  for line in document.lines])
     table = Table(rows, colWidths=[94 * mm, 16 * mm, 30 * mm, 30 * mm], repeatRows=1, hAlign="LEFT")
     table.setStyle(TableStyle([
@@ -97,7 +102,6 @@ def _render(document):
         if issuer.get("tax_note"):
             details.append(text(issuer["tax_note"], small))
         # Financial details stay frozen; navigation follows the current tenant.
-        from .models import Payment
         payment = Payment.objects.select_related("makerspace", "via_makerspace").get(pk=document.payment_id)
         navigation = payment_navigation(payment)
         if navigation:

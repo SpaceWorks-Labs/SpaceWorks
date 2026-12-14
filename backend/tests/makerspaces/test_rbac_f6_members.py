@@ -88,8 +88,12 @@ def test_member_endpoint_matrix(case, authority):
     response = call(actor, route)
     if authority == "narrow" or (authority == "inventory" and case == "witness"):
         assert response.status_code in (200, 201), response.data
-        if route[0] != "get":
-            assert AuditLog.objects.filter(actor=actor, makerspace=space).exists()
+        audit = AuditLog.objects.filter(actor=actor, makerspace=space)
+        if case == "role":
+            assert response.status_code == 200
+            assert not audit.exists()  # Reassigning the current role is a no-op.
+        elif route[0] != "get":
+            assert audit.exists()
         if case == "roles":
             # custom_actor maps manage_members onto Space Manager, which lists every
             # built-in with its grants; the action-less-only listing is now reachable

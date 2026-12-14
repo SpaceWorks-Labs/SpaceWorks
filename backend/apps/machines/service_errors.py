@@ -18,13 +18,14 @@ class ServiceConsumptionInvalid(Exception):
 
 
 from rest_framework.exceptions import APIException  # noqa: E402
+from django.utils.translation import gettext_lazy  # noqa: E402
 
 
 class MachineHasLiveWork(APIException):
-    """Flow audit (decision 1124): retiring a machine is refused while bookings or accepted jobs depend on it."""
+    """Retirement is refused while a booking, accepted job or running job depends on the machine."""
     status_code = 409
     default_code = "machine_has_live_work"
-    default_detail = "This machine has upcoming bookings or accepted jobs. Cancel or finish them first."
+    default_detail = gettext_lazy("This machine has upcoming bookings or active jobs. Cancel or finish them first.")
 
     def __init__(self, booking_ids, request_ids):
         self.detail = {"detail": self.default_detail, "code": self.default_code,
@@ -39,3 +40,15 @@ class MachineRetired(APIException):
 
     def __init__(self):
         self.detail = {"detail": self.default_detail, "code": self.default_code}
+
+
+class ConsumableProductUnavailable(APIException):
+    status_code = 400
+    default_code = "consumable_product_unavailable"
+    default_detail = gettext_lazy("The linked inventory product is unavailable. Use an active quantity-tracked product.")
+
+
+class ConsumablePoolRetired(APIException):
+    status_code = 400
+    default_code = "consumable_pool_retired"
+    default_detail = gettext_lazy("This consumable pool is retired.")

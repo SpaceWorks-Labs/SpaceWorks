@@ -55,6 +55,8 @@ class InventoryExportView(APIView):
                 enum=["csv", "xlsx"],
             ),
             OpenApiParameter("ids", OpenApiTypes.STR, OpenApiParameter.QUERY),
+            OpenApiParameter("id", OpenApiTypes.INT, description="Filter by item ID when ids is omitted."),
+            OpenApiParameter("category", OpenApiTypes.INT, description="Filter by category ID when ids is omitted."),
             OpenApiParameter(
                 "archived",
                 OpenApiTypes.STR,

@@ -13,6 +13,7 @@ ENTRIES = (
     P("member.project_invite_sent", gettext_noop("Project teammate invited"), ("project_id",)),
     P("member.project_invite_accepted", gettext_noop("Project teammate invitation accepted"), ("project_id",)),
     P("member.project_invite_declined", gettext_noop("Project teammate invitation declined"), ("project_id",)),
+    P("member.project_invite_cancelled", gettext_noop("Project teammate invitation cancelled"), ("project_id",)),
     P("member.project_block_lifted", gettext_noop("Project invitation block lifted"), ("owner_id",)),
     P("showcase.skill_hidden", gettext_noop("Member skill hidden from the directory"), ("membership_id",)),
     P("showcase.skill_restored", gettext_noop("Member skill shown in the directory again"), ()),

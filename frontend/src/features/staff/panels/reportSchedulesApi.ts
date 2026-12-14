@@ -48,11 +48,21 @@ export type ReportScheduleInput = {
   recipient_actions?: string[];
 };
 
-export const CADENCES: [ReportSchedule["cadence"], string][] = [
-  ["daily", "Daily"],
-  ["weekly", "Weekly"],
-  ["monthly", "Monthly"],
+export const cadences = (): [ReportSchedule["cadence"], string][] => [
+  ["daily", t`Daily`],
+  ["weekly", t`Weekly`],
+  ["monthly", t`Monthly`],
 ];
+
+export const comparisonOptions = [["gt", ">"], ["gte", "≥"], ["lt", "<"], ["lte", "≤"], ["eq", "="]];
+
+export function deliveryStatusLabel(status: string) {
+  switch (status) {
+    case "sent": return t`Sent`;
+    case "failed": return t`Failed`;
+    default: return t`Unknown status`;
+  }
+}
 
 export const MAX_RECIPIENT_EMAILS = 10;
 

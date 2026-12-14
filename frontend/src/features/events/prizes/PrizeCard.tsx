@@ -2,7 +2,7 @@ import { formatLocale } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
 import { formatMoney, paymentMethodLabel } from "../../../lib/money";
 import { useState } from 'react';
-import { StatusPill } from '../../../components/ui';
+import { ActionControl, StatusPill } from '../../../components/ui';
 import { kindLabel, payoutRow, shareLabel, statusLabel, statusTone, type MyPrize, type PrizeCommand } from './api';
 import { PrizeClaimForm } from './PrizeClaimForm';
 import { PrizeSplitEditor } from './PrizeSplitEditor';
@@ -42,21 +42,23 @@ export function PrizeCard({ prize, makerspaceId, actorId, pending, send }: {
       {' · '}{claim.verified ? t`verified by finance` : t`waiting for finance to check`}</p> : null}
     {deadline && !payout ? <p className="text-sm text-muted">{deadline > new Date() ? t`Claim by ${when(prize.claim_deadline)}.`
       : t`The claim window closed on ${when(prize.claim_deadline)}.`}</p> : null}
-    {mode === 'split' ? <PrizeSplitEditor makerspaceId={makerspaceId} eventId={prize.event_id} actorId={actorId} pending={pending} currency={prize.currency ?? ''}
+    {mode === 'split' ? <PrizeSplitEditor makerspaceId={makerspaceId} eventId={prize.event_id} actorId={actorId} pending={pending} currency={prize.currency ?? ''} awardTotal={prize.total}
       onCancel={() => setMode('idle')} onSubmit={shares => run(`prize-awards/${prize.award_id}/split/`, 0, { shares })} /> : null}
     {mode === 'claim' ? <PrizeClaimForm templates={prize.payee_templates} askPan={prize.tax_id_requested} pending={pending}
       onCancel={() => setMode('idle')} onSubmit={fields => run(`prize-awards/${prize.award_id}/claim/`, 0, fields)} /> : null}
     {mode === 'idle' ? <div className="flex flex-wrap gap-2">
       {can('confirm_share') && share ? <button type="button" className="desk-button-primary min-h-11" disabled={pending}
         onClick={() => run(`prize-shares/${share.id}/confirm/`, share.version)}>{t`Confirm my share`}</button> : null}
-      {can('decline_share') && share ? <button type="button" className="desk-button min-h-11" disabled={pending}
-        onClick={() => run(`prize-shares/${share.id}/decline/`, share.version)}>{t`Decline my share`}</button> : null}
+      {can('decline_share') && share ? <ActionControl action={{ label: t`Decline my share`, disabled: pending,
+        confirm: { title: t`Decline your prize share?`, message: t`Your share goes back to the team leader to split again.` },
+        onClick: () => run(`prize-shares/${share.id}/decline/`, share.version) }} /> : null}
       {can('propose_split') && !closed ? <button type="button" className="desk-button min-h-11" disabled={pending}
         onClick={() => setMode('split')}>{t`Split with my team`}</button> : null}
       {can('claim') && !closed ? <button type="button" className="desk-button-primary min-h-11" disabled={pending}
         onClick={() => setMode('claim')}>{claim && claim.state !== 'not_given' ? t`Change payee details` : t`Claim this prize`}</button> : null}
-      {can('remove_claim') ? <button type="button" className="desk-button min-h-11" disabled={pending}
-        onClick={() => run(`prize-awards/${prize.award_id}/claim/remove/`, 0)}>{t`Remove my payee details`}</button> : null}
+      {can('remove_claim') ? <ActionControl action={{ label: t`Remove my payee details`, disabled: pending,
+        confirm: { title: t`Remove your payee details?`, message: t`Your bank and tax details for this claim will be cleared.` },
+        onClick: () => run(`prize-awards/${prize.award_id}/claim/remove/`, 0) }} /> : null}
     </div> : null}
   </article>;
 }

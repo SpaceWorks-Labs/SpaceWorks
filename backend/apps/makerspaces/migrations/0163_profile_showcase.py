@@ -16,7 +16,7 @@ class Migration(migrations.Migration):
             model_name="accountproject", name="status",
             field=models.CharField(
                 choices=[("in_progress", "In progress"), ("completed", "Completed"), ("paused", "Paused")],
-                default="in_progress", max_length=12),
+                default="in_progress", db_default="in_progress", max_length=12),
         ),
         migrations.AddField(
             model_name="accountproject", name="started_on", field=models.DateField(blank=True, null=True)),

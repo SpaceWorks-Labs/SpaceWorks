@@ -79,7 +79,7 @@ export function MemberDues({ dues, currency }: { dues: MemberActivity["membershi
   return (
     <section className="desk-panel p-5">
       <h2 className="title-panel">{t`Membership fee`}</h2>
-<div className="mt-3 grid gap-3 sm:grid-cols-2"><StatCard label={t`Membership fee`} value={feeCurrency ? formatMoney(dues.dues_amount, feeCurrency) : dues.dues_amount} />{outstanding.map(([currency, amount]) => <StatCard key={currency} label={outstanding.length > 1 ? t`Outstanding ${currency.toUpperCase()}` : t`Outstanding`} value={formatMoney(amount, currency)} />)}</div>
+<div className="mt-3 grid gap-3 sm:grid-cols-2"><StatCard label={t`Membership fee`} value={feeCurrency ? formatMoney(dues.dues_amount, feeCurrency) : dues.dues_amount} />{outstanding.map(([currency, amount]) => <StatCard key={currency} label={outstanding.length > 1 ? t`Outstanding (all charges, ${currency.toUpperCase()})` : t`Outstanding (all charges)`} value={formatMoney(amount, currency)} />)}</div>
       {unavailable ? (
         <p className="mt-1 text-sm text-muted">
           {t`Outstanding balance is unavailable right now.`}</p>

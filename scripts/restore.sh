@@ -8,8 +8,17 @@ RESTORE_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="${SPACEWORKS_UPDATE_INSTALL_DIR:-$(cd "$RESTORE_SCRIPT_DIR/.." && pwd)}"
 cd "$ROOT"
 export SPACEWORKS_UPDATE_INSTALL_DIR="$ROOT"
+if (( EUID == 0 )); then
+  helper="$RESTORE_SCRIPT_DIR/installer/restore-owner.sh"
+  path="$helper"; while :; do
+    [[ ! -L "$path" && "$(stat -c %u -- "$path")" == 0 ]] && (( !(8#$(stat -c %a -- "$path") & 022) )) || exit 64
+    [[ "$path" != / ]] || break; path="$(dirname "$path")"
+  done
+  [[ -f "$helper" && "$(stat -c %h -- "$helper")" == 1 ]] || exit 64
+fi
 source "$RESTORE_SCRIPT_DIR/installer/restore-owner.sh"
 require_restore_root "$RESTORE_SCRIPT_DIR/restore.sh" "$@"
+require_trusted_restore_helpers "$RESTORE_SCRIPT_DIR" restore.sh restore-database-ops.sh restore-database-identity.sh restore-database-identity.py installer/restore-work.sh
 
 COMPOSE=("$RESTORE_SCRIPT_DIR/spaceworks-compose.sh" bundled)
 source "$RESTORE_SCRIPT_DIR/spaceworks-repository.sh"
@@ -85,9 +94,9 @@ finished=0
 workers_stopped=0
 claimed=0
 restart_allowed=1
-metadata=""
+quarantined=0
 restart_workers() {
-  if [[ "$workers_stopped" == 1 && "$restart_allowed" == 1 && ${#WORKER_SERVICES[@]} -gt 0 ]]; then
+  if [[ "$workers_stopped" == 1 && "$restart_allowed" == 1 && "$quarantined" == 0 ]]; then
     ${COMPOSE[@]+"${COMPOSE[@]}"} up -d --no-deps "${WORKER_SERVICES[@]}" >/dev/null 2>&1
     workers_stopped=0
   fi
@@ -143,13 +152,14 @@ if [[ -f "$DESTRUCTIVE_MARKER" ]]; then
   prior_stage="$(printf '%s' "$prior_metadata" | sed -n 's/.*"stage": "\([a-z_]*\)".*/\1/p')"
   if [[ "$prior_stage" == "completed" || "$prior_stage" == "restored_quarantined" ]]; then
     reconcile_completed_restore_work || die 'Completed restore cleanup needs private recovery.'
+    backend_stopped=1; workers_stopped=1; [[ "$prior_stage" != restored_quarantined ]] || quarantined=1
     say "A completed restore marker was reconciled; no rollback was required."
     exit 0
   fi
   [[ -s "$PRE_DB" ]] \
     || die "Interrupted destructive restore lacks its pre-restore database dump."
   say "Interrupted destructive restore detected; restoring the pre-restore database and objects."
-  "${COMPOSE[@]}" stop backend worker beat live >/dev/null
+  "${COMPOSE[@]}" stop "$APP_SERVICE" "${WORKER_SERVICES[@]}" >/dev/null
   backend_stopped=1
   workers_stopped=1
   restart_allowed=0
@@ -193,6 +203,14 @@ ${COMPOSE[@]+"${COMPOSE[@]}"} run --rm --no-deps -T backend --role management ag
   -o "/var/lib/spaceworks/ops/work/restore-$RESTORE_ID/archive.tar" \
   "/var/lib/spaceworks/ops/work/restore-$RESTORE_ID/archive.tar.age"
 require_operation_capacity restore "$ARCHIVE" "$PLAIN" || die 'Insufficient measured extraction/rollback capacity.'
+restore_preflight() {
+  control preflight "$RESTORE_ID" \
+    --encrypted-file "/var/lib/spaceworks/ops/work/restore-$RESTORE_ID/archive.tar.age" \
+    --decrypted-bundle "/var/lib/spaceworks/ops/work/restore-$RESTORE_ID/archive.tar" \
+    --current-oci-digest "$oci_digest" "$@"
+}
+preflight_result="$(restore_preflight | tail -n 1)"
+[[ "$preflight_result" == "preflight-ok" ]] || die "Restore preflight failed before extraction."
 ${COMPOSE[@]+"${COMPOSE[@]}"} run --rm --no-deps -T backend --role management python - \
   "/var/lib/spaceworks/ops/work/restore-$RESTORE_ID/archive.tar" \
   "/var/lib/spaceworks/ops/work/restore-$RESTORE_ID/bundle" <<'PY'
@@ -201,33 +219,21 @@ import sys
 import tarfile
 
 archive, destination = map(pathlib.Path, sys.argv[1:])
-with tarfile.open(archive) as bundle:
+with tarfile.open(archive, mode="r:") as bundle:
     bundle.extractall(destination, filter="data")
 PY
 [[ -s "$BUNDLE/manifest.json" && -s "$BUNDLE/database.dump" ]] \
   || die "The archive is missing its manifest or database dump."
-restore_preflight() {
-  control preflight "$RESTORE_ID" \
-    --manifest "/var/lib/spaceworks/ops/work/restore-$RESTORE_ID/bundle/manifest.json" \
-    --bundle "/var/lib/spaceworks/ops/work/restore-$RESTORE_ID/bundle" \
-    --encrypted-file "/var/lib/spaceworks/ops/work/restore-$RESTORE_ID/archive.tar.age" \
-    --decrypted-bundle "/var/lib/spaceworks/ops/work/restore-$RESTORE_ID/archive.tar" \
-    --continuity-secrets "/var/lib/spaceworks/ops/work/restore-$RESTORE_ID/bundle/keys/env.json" \
-    --current-oci-digest "$oci_digest"
-}
-preflight_result="$(restore_preflight | tail -n 1)"
-[[ "$preflight_result" == "preflight-ok" ]] \
-  || die "The restore preflight returned an unknown path result."
 claim_result="$(control claim "$RESTORE_ID" | tail -n 1)"
 [[ "$claim_result" == "claimed" || "$claim_result" == "resume" ]] \
   || die "Restore intent is not at a resumable pre-destructive stage."
 claimed=1
-[[ "$(restore_preflight | tail -n 1)" == "preflight-ok" ]] \
+[[ "$(restore_preflight --bundle "/var/lib/spaceworks/ops/work/restore-$RESTORE_ID/bundle" | tail -n 1)" == "preflight-ok" ]] \
   || die "The admitted legacy restore did not advance through preflight."
 
 drain_seconds="$(control quiesce "$RESTORE_ID" | tail -n 1)"
 [[ "$drain_seconds" =~ ^[0-9]+$ ]] || die "The app returned an invalid presign drain window."
-"${COMPOSE[@]}" stop worker beat live >/dev/null
+"${COMPOSE[@]}" stop "${WORKER_SERVICES[@]}" >/dev/null
 workers_stopped=1
 say "Writers are excluded; draining presigned uploads for ${drain_seconds}s."
 sleep "$drain_seconds"
@@ -272,11 +278,15 @@ control restore-objects "$RESTORE_ID" --bundle-root "/var/lib/spaceworks/ops/wor
   --journal "/var/lib/spaceworks/ops/work/restore-$RESTORE_ID/swap-journal.jsonl" >/dev/null
 control stage "$RESTORE_ID" validating >/dev/null
 control validate "$RESTORE_ID" >/dev/null
+if [[ "$(deployment_value SPACEWORKS_REDIS)" != none ]]; then
+  control purge-broker "$RESTORE_ID" >/dev/null
+fi
 
 if [[ "$kind" == "disaster" || "$decision" == "reset" ]]; then
   control quarantine "$RESTORE_ID" --reason \
     "Disaster/cross-server restore or operator-selected authority reset." >/dev/null
-  say "Restore completed in quarantine. Run recover_superadmin, then acknowledge the residual risk in the console."
+  quarantined=1
+  say "Restore completed in quarantine. Recover the superadmin and acknowledge the residual risk before starting: ${WORKER_SERVICES[*]}."
 else
   control complete "$RESTORE_ID" >/dev/null
   say "In-place rollback completed without authority reset after the reviewed diff."

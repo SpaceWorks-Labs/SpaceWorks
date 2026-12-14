@@ -133,7 +133,9 @@ class Writes(ast.NodeVisitor):
 
 @lru_cache(maxsize=1)
 def census():
-    trees, fields, declarations = {}, {"status", "state"}, []
+    # These non-numeric fields control active QR holds and single-admission replay.
+    fields = {"status", "state", "qr_ids", "submission_key_fingerprint", "submission_payload_fingerprint"}
+    trees, declarations = {}, []
     paths = sorted(p for root in ("apps", "config") for p in (BACKEND / root).rglob("*.py"))
     for path in paths:
         if {"migrations", "__pycache__", "tests"} & set(path.parts) or path.name.startswith("test_"):

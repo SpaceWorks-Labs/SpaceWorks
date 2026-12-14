@@ -1,4 +1,5 @@
 from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, PolymorphicProxySerializer, extend_schema
 from rest_framework import status
 from rest_framework.response import Response
@@ -12,6 +13,7 @@ from apps.admin_api.serializers_payment_summary import scoped_payment_context
 from apps.events import services
 from apps.events import event_authority
 from apps.events.models import EventRegistration
+from apps.events.exceptions import DuplicateRegistration
 from apps.events.event_permissions import MANAGE_REGISTRATIONS, CHECK_IN
 from apps.events.services_registration_tools import annotate_registration_restore_history
 from apps.events.serializers_checkin import EventCheckInResultSerializer
@@ -24,7 +26,6 @@ from apps.events.serializers_admin import (
     EventStaffRegistrationSerializer,
 )
 from apps.events.views_admin_events import (
-    EVENT_ERROR_409,
     EVENT_VALIDATION_ERROR_SCHEMA,
     _manageable_event,
     _manageable_registration,
@@ -119,7 +120,7 @@ class EventRegistrationListView(APIView):
             201: EventRegistrationAdminSerializer,
             400: OpenApiResponse(ErrorSerializer, description='Invalid registration.'),
             401: ErrorSerializer, 403: ErrorSerializer, 404: ErrorSerializer,
-            409: EVENT_ERROR_409,
+            409: OpenApiResponse(ErrorSerializer, description="`duplicate_registration` or an invalid event transition."),
         },
     )
     def post(self, request, pk, *args, **kwargs):
@@ -144,20 +145,26 @@ class EventRegistrationListView(APIView):
                     user__access_status=User.AccessStatus.ACTIVE,
                 )
             ).user
-        registration = services.register(
-            event,
-            member=account,
-            invite_code=serializer.validated_data.get("invite_code"),
-            ticket_type_id=serializer.validated_data.get("ticket_type_id"),
-            promo_code=serializer.validated_data.get("promo_code"),
-            phone=serializer.validated_data.get('phone', ''),
-            email=serializer.validated_data.get('email', ''),
-            custom_answers=serializer.validated_data.get('custom_answers'),
-            form_payload=serializer.validated_data.get('form_payload'),
-            actor=request.user,
-            staff_registration=True,
-            operation_id=serializer.validated_data.get("operation_id"),
-        )
+        try:
+            registration = services.register(
+                event,
+                member=account,
+                invite_code=serializer.validated_data.get("invite_code"),
+                ticket_type_id=serializer.validated_data.get("ticket_type_id"),
+                promo_code=serializer.validated_data.get("promo_code"),
+                phone=serializer.validated_data.get('phone', ''),
+                email=serializer.validated_data.get('email', ''),
+                custom_answers=serializer.validated_data.get('custom_answers'),
+                form_payload=serializer.validated_data.get('form_payload'),
+                actor=request.user,
+                staff_registration=True,
+                operation_id=serializer.validated_data.get("operation_id"),
+            )
+        except DuplicateRegistration:
+            return Response(
+                {"detail": gettext("A registration already exists for this email."), "code": "duplicate_registration"},
+                status=status.HTTP_409_CONFLICT,
+            )
         context = scoped_payment_context(
             request.user,
             rbac.Action.MANAGE_EVENTS,
@@ -176,6 +183,8 @@ class EventRegistrationMarkAttendedView(APIView):
     @extend_schema(
         tags=['Admin events'],
         summary='Mark an event registration attended',
+        description="Returns 409 stage_incomplete for a missing required stage response, or "
+                    "409 stage_policy_invalid when the stage timetable cannot be resolved.",
         request=EventAttendanceMarkSerializer,
         responses={200: PolymorphicProxySerializer(
             component_name="EventAttendanceResult",

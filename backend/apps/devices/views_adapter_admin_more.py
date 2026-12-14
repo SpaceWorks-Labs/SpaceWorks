@@ -3,6 +3,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER
 from apps.admin_api.permissions import IsActiveStaff
 from apps.devices.adapter_access import scoped_binding
 from apps.devices import services_adapter_credentials as creds
@@ -145,9 +146,10 @@ class AdapterWatchSnapshotView(APIView):
     throttle_classes = WATCH_RELAY_THROTTLES
 
     @extend_schema(tags=[TAG], summary="Request one still while a watch session is open", request=None,
-                   responses={201: CommandSerializer, **ERRORS})
+                   parameters=[IDEMPOTENCY_HEADER], responses={201: CommandSerializer, **ERRORS})
     def post(self, request, pk):
-        return Response(CommandSerializer(watch.request_snapshot(request.user, pk)).data, status=201)
+        row = watch.request_snapshot(request.user, pk, idempotency_key=request.headers.get("Idempotency-Key"))
+        return Response(CommandSerializer(row).data, status=201)
 
 
 

@@ -105,7 +105,7 @@ def test_expired_jwt_has_the_same_wire_response_on_an_unlocked_space():
 
 
 @pytest.mark.parametrize("source_frozen", [False, True], ids=["suspended", "suspended-and-frozen"])
-def test_suspended_write_keeps_lifecycle_response_for_local_sessions(source_frozen):
+def test_suspended_write_shows_lifecycle_response_to_tenant_admin(source_frozen):
     space = world("paused-write", {"public_inventory", "membership"}, {"membership.volunteer_credit"})
     staff = bearer_client(make_member("paused-write-manager", space), recent=True)
     member = make_user("paused-write-member")
@@ -121,11 +121,12 @@ def test_suspended_write_keeps_lifecycle_response_for_local_sessions(source_froz
             "name": "Paused tool", "total_quantity": 1, "available_quantity": 1,
         }, format="json")
 
-    for refusal in (inventory_post(staff, space.pk), _member_post(member_client, space.pk)):
-        assert (refusal.status_code, refusal.json()["code"]) == (423, "space_suspended"), refusal.content
-        assert refusal.json() == {
-            "detail": "This space is paused by the platform operator.", "code": "space_suspended",
-        }
+    refusal = inventory_post(staff, space.pk)
+    assert (refusal.status_code, refusal.json()["code"]) == (423, "space_suspended"), refusal.content
+    assert refusal.json() == {
+        "detail": "This space is paused by the platform operator.", "code": "space_suspended",
+    }
+    _assert_same_refusal(_member_post(member_client, space.pk), _member_post(member_client, MISSING), 404, "not_found")
     _assert_same_refusal(inventory_post(outsider, space.pk), inventory_post(outsider, MISSING), 404, "not_found")
     assert not InventoryProduct.objects.filter(makerspace=space).exists()
     assert not VolunteerHourEntry.objects.filter(makerspace=space).exists()

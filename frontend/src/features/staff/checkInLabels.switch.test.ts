@@ -21,6 +21,7 @@ describe("offlineSyncOutcomeLabel", () => {
     ["outside_window", "Outside the check-in window"],
     ["registration_changed", "Registration changed since the roster was downloaded"],
     ["stage_incomplete", "A required stage form is not complete"],
+    ["stage_policy_invalid", "The event organisers need to review a required stage form's schedule"],
     ["guardian_consent_required", "A guardian's consent is needed first"],
     ["guardian_consent_expired", "The guardian's consent has expired"],
     ["guardian_terms_missing", "The guardian has not accepted the current terms"],

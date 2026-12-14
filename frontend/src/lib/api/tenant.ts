@@ -56,13 +56,17 @@ export async function tenantMemberRequest<T>(
 }
 
 export async function tenantPublicRequestBlob(slug: string, path: string): Promise<Blob> {
+  return (await tenantPublicRequestBlobWithHeaders(slug, path)).blob;
+}
+
+export async function tenantPublicRequestBlobWithHeaders(slug: string, path: string) {
   const headers = await publicHeaders(await tenantPublishableKey(slug));
-  const blob = async (response: Response) => {
+  const read = async (response: Response) => {
     if (!response.ok) throw apiError(response.status, await response.json().catch(() => ({})));
-    return response.blob();
+    return { blob: await response.blob(), headers: response.headers };
   };
   return withOptionalSession(
-    async () => blob(await staffFetch(path, { headers }, true, "person")),
-    async () => blob(await fetch(`${API_V1_URL}${path}`, { headers })),
+    async () => read(await staffFetch(path, { headers }, true, "person")),
+    async () => read(await fetch(`${API_V1_URL}${path}`, { headers })),
   );
 }

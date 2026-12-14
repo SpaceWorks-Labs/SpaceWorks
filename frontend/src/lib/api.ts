@@ -31,6 +31,7 @@ export {
   fetchMe,
   memberRequest,
   memberRequestBlob,
+  memberRequestBlobWithHeaders,
   publicV1Request,
   staffRequest,
   staffRequestBlob,
@@ -41,6 +42,7 @@ export {
   tenantMemberRequest,
   tenantPublicRequest,
   tenantPublicRequestBlob,
+  tenantPublicRequestBlobWithHeaders,
 } from "./api/tenant";
 
 export type {

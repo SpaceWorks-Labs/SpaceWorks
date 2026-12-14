@@ -35,7 +35,7 @@ export function TemplateGallery({ design, values, onAdopt, onError }: {
   const reset = useResetDesign(design.id);
   const wide = useWide();
   const shown = useMemo(() => (templates.data ?? []).filter((item) => item.theme === theme), [templates.data, theme]);
-  useCardFonts(design.id, useMemo(() => shown.map((item) => item.document), [shown]));
+  useCardFonts(design.id, useMemo(() => shown.map((item) => item.document), [shown]), values);
   const box = wide ? 190 : 136;
 
   function apply() {

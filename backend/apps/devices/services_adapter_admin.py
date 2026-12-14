@@ -42,6 +42,13 @@ def bind(actor, device, *, target_type, machine_id=None, target_id="", external_
     try:
         with transaction.atomic():
             makerspace = lock_tenant(device.makerspace_id)
+            if machine is not None:
+                machine = Machine.objects.select_for_update(no_key=True).filter(
+                    pk=machine_id, makerspace=makerspace, is_active=True,
+                ).first()
+                if machine is None:
+                    raise NotFound()
+                authorize_staff(actor, makerspace.pk, machine)
             locked = Device.objects.select_for_update().get(pk=device.pk)
             if locked.status == Device.Status.REVOKED:
                 raise AdapterError("adapter_revoked", "This adapter is revoked.", status_code=409)

@@ -29,7 +29,7 @@ def authorized_space(actor, pk, *, lock=False, feature=None):
     query = rbac.scope_by_action(actor, rbac.Action.MANAGE_MAKERSPACE,
                                 servable_queryset(), field="pk")
     if lock:
-        query = query.select_for_update()
+        query = query.select_for_update(no_key=True)
     return get_object_or_404(query, pk=pk)
 
 

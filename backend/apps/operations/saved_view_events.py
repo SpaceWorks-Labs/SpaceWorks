@@ -8,6 +8,7 @@ may keep a limited number per event list (limit key `saved_views`, default none)
 """
 from django.shortcuts import get_object_or_404
 
+from apps.core.ascii_int import ascii_int
 from apps.makerspaces.guards import require_feature
 
 FEATURE = "events.event_saved_views"
@@ -15,8 +16,7 @@ KEY = "event"
 
 
 def event_id_of(state):
-    value = (state or {}).get(KEY)
-    return int(value) if value not in (None, "") and str(value).isdigit() else None
+    return ascii_int((state or {}).get(KEY))
 
 
 def authorize(actor, space, entity, state):

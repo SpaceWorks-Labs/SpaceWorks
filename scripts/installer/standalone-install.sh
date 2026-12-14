@@ -37,6 +37,7 @@ SpaceWorks installer - installs or updates SpaceWorks on this server.
 
 With no options it asks a few questions (press Enter for the suggested answer), installs,
 and finishes by printing the address to open and where the log is. Running it again updates.
+For an existing install, choose option 8 to restore its verified pre-update backup.
 
 Options:
   --version X.Y.Z[-main.N.sha]  Install that release instead of the latest (or SPACEWORKS_VERSION).
@@ -163,7 +164,7 @@ EOF
     vkey() { printf '%s' "$1" | awk -F'[.-]' '{ printf "%06d%06d%06d%09d", $1, $2, $3, ($4 == "main" ? $5 : 0) }'; }
     cut=18; case $have in *-main.*) cut=27 ;; esac
     if awk -v a="$(vkey "$have" | cut -c1-$cut)" -v b="$(vkey "$VER" | cut -c1-$cut)" 'BEGIN { exit !((b "") < (a "")) }'; then
-      fail "Refusing $VER: $have is installed and upgrades are forward-only. To go back, restore the pre-upgrade backup in $INSTALL_DIR/backups. Nothing was changed."
+      fail "Refusing $VER: $have is installed and upgrades are forward-only. To go back, run scripts/update.sh --rollback from $INSTALL_DIR. Nothing was changed."
     fi
   fi
   if [ "$DRY" = 1 ]; then say 'Dry run: nothing will be installed or started.'; fi

@@ -10,9 +10,9 @@ from .audit_references_meta_ux import UX_AUDIT_EDGES
 from .audit_references_wp3 import WP3_AUDIT_EDGES
 
 
-def _reference(disposition, model, *edges):
+def _reference(disposition, model, *edges, accepts_legacy_source_id=False):
     return {
-        edge: AuditReference(disposition, model)
+        edge: AuditReference(disposition, model, accepts_legacy_source_id=accepts_legacy_source_id)
         for edge in edges
     }
 
@@ -31,6 +31,15 @@ from .audit_references_r2_l2 import EDGES as R2_L2_AUDIT_EDGES
 from .audit_references_r2_l4 import EDGES as R2_L4_AUDIT_EDGES
 
 CORE_AUDIT_META_REFERENCES = {
+    **_reference(R, "hardware_requests.PublicProblemReport",
+                 ("asset.problem_report_triaged", "problem_report_id"),
+                 ("request.closed_with_issue", "problem_report_id")),
+    **_reference(R, "hardware_requests.HardwareRequest", ("asset.problem_report_triaged", "request_id")),
+    **_reference(R, "inventory.InventoryAsset", ("public_tool.problem_reported", "asset_ids")),
+    **_reference(R, "makerspaces.MakerspaceMembership", ("membership.dues_cancel_failed", "membership_id")),
+    **_reference(R, "payments.Payment",
+                 ("membership.dues_cancel_failed", "payment_ids"), ("payment.release_failed", "payment_id")),
+    **_reference(S, None, ("payment.release_failed", "subject_id")),  # Polymorphic ledger subject.
     **_reference(S, None, *((action, field) for action in (
         "public_page.updated", "public_page.published", "public_page.unpublished",
         "public_page.handle_claimed", "public_page.handle_released", "public_page.asset_reserved",
@@ -71,6 +80,7 @@ CORE_AUDIT_META_REFERENCES = {
         R, "boxes.QrCode", ("asset.issued", "qr_id"),
         ("public_tool.checked_out", "qr_id"), ("public_tool.returned", "qr_id"),
         ("qr.external_assigned", "qr_id"),
+        ("inventory.asset_retired", "qr_id"),
     ),
     **_reference(
         R, "hardware_requests.HardwareRequest",
@@ -83,6 +93,15 @@ CORE_AUDIT_META_REFERENCES = {
         R, "hardware_requests.HardwareRequestItem",
         ("asset.issued", "request_item_id"),
         ("request.accepted", "accepted.<keys>"),
+    ),
+    # Earlier portable exports put these snapshots in the inert source namespace.
+    **_reference(
+        R, "hardware_requests.HardwareRequestItem", ("request.accepted", "items[].item_id"),
+        accepts_legacy_source_id=True,
+    ),
+    **_reference(
+        R, "inventory.InventoryProduct", ("request.accepted", "items[].product_id"),
+        ("request.accepted", "stock[].product_id"), accepts_legacy_source_id=True,
     ),
     **_reference(
         R, "boxes.Box", ("box.assigned", "box_id"),
@@ -161,9 +180,11 @@ CORE_AUDIT_META_REFERENCES = {
     **_reference(
         R, "inventory.InventoryProduct",
         ("inventory.asset_moved_makerspace", "dest_product_id"),
+        ("inventory.asset_retired", "product_id"),
         ("inventory.asset_updated", "product_id"),
         ("procurement.moved_to_inventory", "product_id"),
     ),
+    **_reference(R, "warranty.Warranty", ("inventory.asset_moved_makerspace", "warranty_id")),
     **_reference(
         R, "machines.Machine", ("machine.typed_usage_logged", "machine_id"),
         ("maintenance.document_added", "machine_id"),

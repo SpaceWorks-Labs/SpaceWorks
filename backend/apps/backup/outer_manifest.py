@@ -169,4 +169,6 @@ def _canonical_json(value):
 
 
 def _digest_json(value):
-    return hashlib.sha256(_canonical_json(value)).hexdigest()
+    return hashlib.sha256(json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str,
+    ).encode("utf-8")).hexdigest()

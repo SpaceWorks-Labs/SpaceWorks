@@ -26,7 +26,7 @@ COPY = {
     "quote_reminder": gettext_noop("still has a quote waiting for you; it expires soon."),
     "quote_approved": gettext_noop("quote was approved."),
     "quote_declined": gettext_noop("quote was declined by the member."),
-    "quote_expired": gettext_noop("quote expired without an answer, so the job was cancelled."),
+    "quote_expired": gettext_noop("was cancelled when the quote expired."),
     "requeued": gettext_noop("failed and was put back at the front of the queue, at no charge."),
     "pickup_reminder": gettext_noop("is ready and waiting for you to collect it."),
     "uncollected": gettext_noop("was not collected in time and is now the space's to recycle."),

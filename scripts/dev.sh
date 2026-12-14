@@ -168,6 +168,7 @@ test_suite() {
     sleep 1
   done
   docker run --rm --network "$RUN" --label "spaceworks.test=$RUN" \
+    -v "$HOST_ROOT/scripts/minio-public-policy.sh:/minio-public-policy.sh:ro" \
     --entrypoint /bin/sh pgsty/silo:RELEASE.2026-09-16T00-00-00Z -c '
       # The whole setup retries as one unit: on a busy runner Docker DNS can drop a lookup in the middle of it.
       setup() {
@@ -175,7 +176,7 @@ test_suite() {
         mc mb --ignore-existing local/evidence && mc version enable local/evidence &&
         mc anonymous set none local/evidence &&
         mc mb --ignore-existing local/public-images && mc version enable local/public-images &&
-        mc anonymous set download local/public-images
+        /bin/sh /minio-public-policy.sh public-images
       }
       n=0; until setup; do n=$((n + 1)); [ "$n" -ge 30 ] && exit 1; sleep 2; done;
     '
@@ -221,8 +222,17 @@ e2e() {
     fi
     sleep 1
   done
-  compose exec -T backend python manage.py seed_e2e --write-json /tmp/e2e-seed.json
+  compose exec -T backend python manage.py seed_e2e --overlap --write-json /tmp/e2e-seed.json
   docker cp spaceworks-backend:/tmp/e2e-seed.json "$HOST_ROOT/frontend/e2e/.seed.json"
+  chmod 600 "$HOST_ROOT/frontend/e2e/.seed.json"
+  # The chart fixture needs its own Vite mode alongside the production preview.
+  local selection
+  for selection in "$@"; do
+    if [[ "$selection" == *ui-overlap* || "$selection" == *utility-overlap* ]]; then
+      export E2E_OVERLAP_UTILITY="${E2E_OVERLAP_UTILITY:-1}"
+      break
+    fi
+  done
   e2e_preview "$@"
 }
 

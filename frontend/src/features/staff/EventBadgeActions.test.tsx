@@ -17,7 +17,9 @@ vi.mock("./eventsBadgeApi", () => ({
   useSaveEventBadgeTemplate: () => ({}),
   useGenerateEventBadges: () => ({}),
 }));
-vi.mock("./eventBadges/DeskBadgeSwitch", () => ({ DeskBadgeSwitch: () => null }));
+vi.mock("./eventBadges/DeskBadgeSwitch", () => ({ DeskBadgeSwitch: ({ canPrint }: { canPrint: boolean }) => (
+  canPrint ? <button type="button">Desk badge print</button> : null
+) }));
 vi.mock("../../components/print-layout/PositionedLayoutEditor", () => ({ PositionedLayoutEditor: () => null }));
 
 it("translates the built-in field label and keeps the server-authored question label", async () => {
@@ -32,4 +34,11 @@ it("translates the built-in field label and keeps the server-authored question l
     expect(await screen.findByRole("checkbox", { name: "Numéro d’inscription" })).toBeVisible();
     expect(screen.getByRole("checkbox", { name: "Laser preference" })).toBeVisible();
   } finally { view.unmount(); i18n.activate(locale); }
+});
+
+it.each(["draft", "cancelled"])("withholds desk badge printing and disables legacy preview for a %s event", status => {
+  const event = { id: 5, status, title: "Showcase" } as StaffEvent;
+  render(<EventBadgeActions event={event} makerspaceId={7} selectedIds={[42]} includeAttended={false} onIncludeAttended={vi.fn()} />);
+  expect(screen.queryByRole("button", { name: "Desk badge print" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Preview" })).toBeDisabled();
 });

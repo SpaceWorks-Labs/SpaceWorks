@@ -34,13 +34,14 @@ type Props = {
   referralSuccess?: string | null;
   claimError?: Error | null;
   claimSuccess?: string | null;
+  fromOverview?: boolean;
 };
 
 
 export function MemberReferrals({
   canRefer, referralsEnabled, emailVerified, invitations, invitationsLoading, invitationError,
   onRefer, onClaim, isReferring = false, claimingId, referralError, referralSuccess, claimError,
-  claimSuccess,
+  claimSuccess, fromOverview = false,
   applicationSchema, admissionMode,
 }: Props) {
   const [email, setEmail] = useState("");
@@ -79,7 +80,7 @@ export function MemberReferrals({
       {invitationError ? <p className="mt-2 text-sm text-danger" role="alert">{invitationError.message}</p> : null}
       {emailVerified !== false && !invitationsLoading && invitations.length === 0 ? <EmptyState message={t`No pending invitations for this makerspace.`} /> : null}
       {emailVerified !== false && invitations.length ? <ul className="mt-3 space-y-3">
-        {invitations.map((invitation) => <InvitationApplication key={invitation.id} invitation={invitation} schema={invitation.is_staff ? null : applicationSchema ?? null} admissionMode={admissionMode} pending={claimingId === invitation.id} onClaim={onClaim} />)}
+        {invitations.map((invitation) => <InvitationApplication key={invitation.id} invitation={invitation} schema={invitation.is_staff ? null : applicationSchema ?? null} admissionMode={admissionMode} pending={claimingId === invitation.id} fromOverview={fromOverview} onClaim={onClaim} />)}
       </ul> : null}
       {claimSuccess ? <p className="mt-3 text-sm text-success-ink" role="status">{claimSuccess}</p> : null}
       {claimError ? <p className="mt-3 text-sm text-danger" role="alert">{claimError.message}</p> : null}
@@ -87,8 +88,8 @@ export function MemberReferrals({
   </div>;
 }
 
-function InvitationApplication({ invitation, schema, admissionMode, pending, onClaim }: {
-  invitation: ClaimableInvitation; schema: CustomFormSchema; admissionMode?: JoinMode; pending: boolean;
+function InvitationApplication({ invitation, schema, admissionMode, pending, onClaim, fromOverview }: {
+  invitation: ClaimableInvitation; schema: CustomFormSchema; admissionMode?: JoinMode; pending: boolean; fromOverview: boolean;
   onClaim: (id: number, answers?: CustomAnswers) => void;
 }) {
   const [answers, setAnswers] = useState<CustomAnswers>({});
@@ -104,7 +105,7 @@ function InvitationApplication({ invitation, schema, admissionMode, pending, onC
       if (schema?.length) onClaim(invitation.id, answers); else onClaim(invitation.id);
     }}>
       <CustomFormFields schema={schema} answers={answers} onChange={setAnswers} errors={errors} disabled={pending} />
-      <button type="submit" className="desk-button-brand w-full sm:w-fit" disabled={pending}>{pending ? <><BoxArt size={16} mono />{t`Claiming…`}</> : t`Claim invitation`}</button>
+      <button type="submit" className="desk-button-brand w-full sm:w-fit" disabled={pending}>{pending ? <><BoxArt size={16} mono />{t`Claiming…`}</> : fromOverview ? t`Accept invitation` : t`Claim invitation`}</button>
     </form>}
   </li>;
 }

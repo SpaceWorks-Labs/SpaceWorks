@@ -16,7 +16,7 @@ from apps.makerspaces.limits import charge_upload, check_upload_headroom, check_
 
 from .images import ALLOWED, normalise
 from .models import CardDesignAsset
-from .storage import presign_staging, put_bytes, take_staging
+from .storage import discard_staging_on_commit, presign_staging, put_bytes, take_staging
 
 LIMITS = {"background": 8 * 1024 * 1024, "image": 8 * 1024 * 1024, "watermark": 5 * 1024 * 1024}
 EDGES = {"background": 2400, "image": 2400, "watermark": 1200}
@@ -37,18 +37,20 @@ def presign(actor, makerspace, kind, content_type, size=None):
 def finalize(actor, makerspace, asset_id):
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(makerspace.pk)
-    row = CardDesignAsset.objects.filter(makerspace=makerspace, asset_id=asset_id).first()
-    if row is None:
-        raise NotFound()
-    if row.ready:
-        return row
-    data = take_staging(row.object_key, LIMITS[row.kind])
-    if data is None:
-        raise ValidationError({"asset_id": gettext("Upload not found; upload the image first.")})
-    check_upload_size(makerspace, len(data))
-    png, width, height, mean = normalise(data, max_edge=EDGES[row.kind])
+    from apps.makerspaces.models import Makerspace
+
     with transaction.atomic():
-        row = CardDesignAsset.objects.select_for_update().get(pk=row.pk)
+        makerspace = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
+        row = CardDesignAsset.objects.select_for_update().filter(makerspace=makerspace, asset_id=asset_id).first()
+        if row is None:
+            raise NotFound()
+        if row.ready:
+            return row
+        data = take_staging(row.object_key, LIMITS[row.kind])
+        if data is None:
+            raise ValidationError({"asset_id": gettext("Upload not found; upload the image first.")})
+        check_upload_size(makerspace, len(data))
+        png, width, height, mean = normalise(data, max_edge=EDGES[row.kind])
         charge_upload(makerspace, len(png), object_key=row.object_key)
         put_bytes(row.object_key, png, "image/png")
         row.content_type, row.size_bytes, row.sha256 = "image/png", len(png), hashlib.sha256(png).hexdigest()
@@ -57,10 +59,14 @@ def finalize(actor, makerspace, asset_id):
                                 "ready"])
         if row.kind == "watermark":
             audit.record(actor, "card_design.watermark_updated", makerspace=makerspace, target=row,
-                         meta={"kind": row.kind})
-        else:
+                         meta={"kind": row.kind, "asset_id": str(row.asset_id), "size_bytes": row.size_bytes})
+        elif row.kind == "background":
             audit.record(actor, "card_design.background_updated", makerspace=makerspace, target=row,
-                         meta={"kind": row.kind})
+                         meta={"kind": row.kind, "asset_id": str(row.asset_id), "size_bytes": row.size_bytes})
+        else:
+            audit.record(actor, "card_design.image_uploaded", makerspace=makerspace, target=row,
+                         meta={"kind": row.kind, "asset_id": str(row.asset_id), "size_bytes": row.size_bytes})
+        discard_staging_on_commit(row.object_key)
     return row
 
 

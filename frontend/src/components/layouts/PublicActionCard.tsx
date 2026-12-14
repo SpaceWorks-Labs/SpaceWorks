@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ActionControl, Card, Modal } from "../ui";
 import type { Action } from "../ui";
 import { useLayoutMedia } from "./useLayoutMedia";
@@ -14,7 +14,7 @@ export type PublicActionCardProps = {
   state: "open" | "closed" | "done";
   doneContent?: ReactNode;
   /** onOpen runs before the sheet opens; secondary adds a second verb that opens the same sheet. */
-  mobileBar: { summary: string; label: string; initiallyOpen?: boolean; onOpen?: () => void; secondary?: { label: string; onOpen: () => void } };
+  mobileBar?: { summary: string; label: string; initiallyOpen?: boolean; onOpen?: () => void; secondary?: { label: string; onOpen: () => void } };
 };
 function ActionCardContent({ title, summary, form, primary, secondary, note, state, doneContent, inSheet = false }: PublicActionCardProps & { inSheet?: boolean }) {
   return <Card className="grid gap-4 shadow-overlay">
@@ -28,15 +28,34 @@ function ActionCardContent({ title, summary, form, primary, secondary, note, sta
 }
 /** One form tree: inline at tablet/desktop (beside the content when it keeps 360px, else under it), a sheet on phones. */
 export function PublicActionCard(props: PublicActionCardProps) {
-  const [open, setOpen] = useState(props.mobileBar.initiallyOpen ?? false);
+  const [open, setOpen] = useState(props.mobileBar?.initiallyOpen ?? false);
   const tablet = useLayoutMedia("(min-width: 768px)");
-  if (tablet) return <aside aria-label={props.title} className="min-w-0 self-start xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)] xl:overflow-y-auto xl:overscroll-contain"><ActionCardContent {...props} /></aside>;
+  const bar = useRef<HTMLDivElement>(null);
+  const showBar = !tablet && Boolean(props.mobileBar);
+  useLayoutEffect(() => {
+    const element = bar.current;
+    if (!showBar || !element) return;
+    const property = "--public-mobile-action-height";
+    const page = document.documentElement;
+    const measure = () => page.style.setProperty(property, `${element.getBoundingClientRect().height}px`);
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
+    observer?.observe(element, { box: "border-box" });
+    window.addEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+      page.style.removeProperty(property);
+    };
+  }, [showBar]);
+  if (tablet || !props.mobileBar) return <aside aria-label={props.title} className="min-w-0 self-start xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)] xl:overflow-y-auto xl:overscroll-contain"><ActionCardContent {...props} /></aside>;
+  const mobileBar = props.mobileBar;
   return <>
-    <div className="sw-public-mobile-bar sw-fixed-bottom-bar flex flex-wrap items-center justify-between gap-3 border-t border-line bg-panel">
-      <p className="min-w-0 flex-1 basis-40 text-sm text-ink">{props.mobileBar.summary}</p>
+    <div ref={bar} className="sw-public-mobile-bar sw-fixed-bottom-bar flex flex-wrap items-center justify-between gap-3 border-t border-line bg-panel">
+      <p className="min-w-0 flex-1 basis-40 text-sm text-ink">{mobileBar.summary}</p>
       <div className="flex flex-wrap gap-2">
-        {props.mobileBar.secondary ? <ActionControl action={{ label: props.mobileBar.secondary.label, onClick: () => { props.mobileBar.secondary?.onOpen(); setOpen(true); } }} /> : null}
-        <ActionControl primary className="desk-button-brand" action={{ label: props.mobileBar.label, onClick: () => { props.mobileBar.onOpen?.(); setOpen(true); } }} />
+        {mobileBar.secondary ? <ActionControl action={{ label: mobileBar.secondary.label, onClick: () => { mobileBar.secondary?.onOpen(); setOpen(true); } }} /> : null}
+        <ActionControl primary className="desk-button-brand" action={{ label: mobileBar.label, onClick: () => { mobileBar.onOpen?.(); setOpen(true); } }} />
       </div>
     </div>
     <Modal open={open} onClose={() => setOpen(false)} title={props.title}

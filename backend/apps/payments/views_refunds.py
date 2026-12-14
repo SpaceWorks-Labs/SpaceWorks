@@ -1,7 +1,7 @@
 """Staff refund endpoint. Gated exactly like waive: same subject-authority helper."""
 
 from django.utils.translation import gettext
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -30,12 +30,15 @@ class PaymentRefundView(APIView):
             "succeeded refunds can never exceed the payment amount. The Payment row itself "
             "is immutable -- refund state lives on the Refund rows returned in `refunds`."
         ),
+        parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER,
+                                     description="Reuse the same key when retrying the same refund.")],
         request=PaymentRefundRequestSerializer,
         responses={
             200: PaymentReconciliationSerializer,
             400: OpenApiResponse(ErrorSerializer, description="Refund not allowed or over the balance."),
             403: OpenApiResponse(ErrorSerializer, description="Permission denied."),
             404: OpenApiResponse(ErrorSerializer, description="Payment or makerspace not found."),
+            409: OpenApiResponse(ErrorSerializer, description="idempotency_key_reused for a different refund."),
             502: OpenApiResponse(ErrorSerializer, description="The provider rejected the refund."),
         },
     )
@@ -59,6 +62,7 @@ class PaymentRefundView(APIView):
             amount=payload.validated_data["amount"],
             reason=payload.validated_data.get("reason", ""),
             actor=request.user,
+            idempotency_key=request.headers.get("Idempotency-Key", ""),
         )
         payment = Payment.objects.prefetch_related("refunds").get(pk=payment.pk)
         context = {"payment_subject_labels": resolve_subject_labels([payment])}

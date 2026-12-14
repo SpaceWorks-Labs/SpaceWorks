@@ -36,7 +36,7 @@ describe("camera button accessible names", () => {
     const uploaded = vi.fn();
     render(<PublicEvidenceUpload slug="test" evidenceType="issue" onUploaded={uploaded} />);
     expect(screen.getByRole("button", { name: "Take photo with camera for Issue photo" })).toHaveTextContent("Take photo with camera");
-    fireEvent.change(screen.getByLabelText("Issue photo"), { target: { files: [new File(["photo"], "issue.png", { type: "image/png" })] } });
+    fireEvent.change(screen.getByLabelText("Issue photo"), { target: { files: [new File(["photo"], "issue.png")] } });
     await waitFor(() => expect(uploaded).toHaveBeenLastCalledWith(7, "grant"));
     expect(screen.getByRole("button", { name: "Retake with camera for Issue photo" })).toHaveTextContent("Retake with camera");
     expect(requestPublicEvidenceUpload).toHaveBeenCalledWith("test", expect.objectContaining({ evidence_type: "issue", content_type: "image/png" }));

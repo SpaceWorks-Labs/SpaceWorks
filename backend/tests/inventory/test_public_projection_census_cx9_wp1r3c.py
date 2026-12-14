@@ -18,7 +18,8 @@ from tests.public_inventory_helpers import PUBLIC_PRODUCT_FIELDS
 from tests.return_helpers import make_issued_request
 
 pytestmark = [pytest.mark.django_db, pytest.mark.area_public_inventory]
-READS = tuple(op for op in operations("public") if op[1] == "GET")
+# The signed-in watch projection has its own owner-scoped census.
+READS = tuple(op for op in operations("public") if op[1] == "GET" and op[0] != "public-inventory-watch")
 
 
 def url(operation, space, product):

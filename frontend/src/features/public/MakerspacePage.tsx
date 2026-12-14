@@ -1,4 +1,6 @@
 import { t } from "@lingui/core/macro";
+import { LogoLoader } from "../../components/LogoLoader";
+import { publicErrorState } from "../inventory/publicErrorState";
 import { TenantHubLinks } from "../hub/TenantHubLinks";
 import { useLandingEnabled } from "../hub/useLandingEnabled";
 import { GITHUB_URL } from "../hub/hubLinks";
@@ -51,8 +53,12 @@ export function MakerspacePage({ profileSlug, profileOnly = false }: { profileSl
   const published = pageQuery.data ?? undefined;
   const pageStyle = usePageBranding(published?.presentation.resolved_theme ?? bootstrap?.theme, published?.presentation.accent_choice);
   if (profileOnly && (pageQuery.data === null || pageQuery.error instanceof StructuredApiError && pageQuery.error.status === 404)) return <NotFoundPage />;
-  // The route chooses this page only once bootstrap is known; nothing to compose before then.
-  if (!bootstrap) return null;
+  if (!bootstrap) {
+    if (bootstrapQuery.error) return <PublicLayout state={publicErrorState(bootstrapQuery.error, { surface: "makerspace" }, () => { void bootstrapQuery.refetch(); })}
+      makerspace={{ name: "Space Works", slug: makerspaceSlug, homeHref: path() }} nav={[]}
+      header={{ title: t`Public page` }} footer={{ links: [] }}><span /></PublicLayout>;
+    return <LogoLoader label={t`Opening Space Works…`} className="min-h-dvh content-center" />;
+  }
   const families = new Set(publicFamilies(bootstrap));
   const name = bootstrap.branding.display_name || bootstrap.makerspace.name || formatSlug(makerspaceSlug) || nounTitleOf(bootstrap.makerspace);
   const chrome = publicPageChrome(makerspaceSlug, name, path, bootstrap);

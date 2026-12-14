@@ -5,6 +5,7 @@ own check-in payload. Per ticket type, then the event, then the organisation lib
 default. The FK lives on `CardDesign`, never on the ticket model. L6 owns the event
 confirmation email and attaches this PDF through `render_ticket` (the contract).
 """
+from django.shortcuts import get_object_or_404
 from django.utils.text import slugify
 from rest_framework.exceptions import APIException, NotFound
 
@@ -74,7 +75,10 @@ def render_ticket(registration, *, fmt="pdf"):
     from apps.card_designs.resolution import resolve
     from apps.card_designs.switches import domain_on
     from .id_cards_holder import _organisers
+    from .id_cards import require_live_output
     event = registration.event
+    from .models import Event
+    require_live_output(get_object_or_404(Event.objects.only("status"), pk=event.pk))
     if not domain_on(event.makerspace, "event_ticket"):
         raise NotFound()
     if registration.status == "attended":

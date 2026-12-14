@@ -16,7 +16,7 @@ import os
 from dataclasses import dataclass, field
 from urllib.parse import unquote, urlparse
 
-from django.db import connections, transaction
+from django.db import DatabaseError, connections, transaction
 
 from . import db_ddl
 from .catalogue.registry import VIEWS_VERSION, installed_views
@@ -26,6 +26,7 @@ from .db_names import PLATFORM_SCHEMA, SPACE_SCHEMA, roles
 
 logger = logging.getLogger(__name__)
 GENERATOR_VERSION = "1"
+FAILED_PREFIX = "spaceworks-analytics-failed:"
 
 
 @dataclass
@@ -87,6 +88,21 @@ def _ready(cursor):
     return ""
 
 
+def failed_views(using="default"):
+    db = connections[using]
+    if db.vendor != "postgresql":
+        return []
+    try:
+        with db.cursor() as cursor, transaction.atomic(using=using):
+            value = db_ddl.read_fingerprint(cursor) or ""
+    except DatabaseError:
+        return []
+    if not value.startswith(FAILED_PREFIX):
+        return []
+    allowed = {view.name for view in installed_views()} | {"views_catalog"}
+    return sorted(set(value.removeprefix(FAILED_PREFIX).split(",")) & allowed)
+
+
 def sync(using="default", *, force=False):
     db = connections[using]
     result = SyncResult()
@@ -105,6 +121,7 @@ def sync(using="default", *, force=False):
         expected = {(schema, name): owner for schema, name, _sql, owner, _reader in rows}
         if not force and db_ddl.read_fingerprint(cursor) == stamp and db_ddl.owners_intact(cursor, names, expected):
             result.state, result.views = "unchanged", len(rows)
+            _reconcile_logins(cursor, using)
             return result
         superuser, _createrole, _version = db_ddl.privileges(cursor)
         with transaction.atomic(using=using):
@@ -120,12 +137,24 @@ def sync(using="default", *, force=False):
                     result.views += 1
                 except Exception as exc:  # one broken view never blocks the others
                     result.failed[f"{schema}.{name}"] = f"{exc.__class__.__name__}: {str(exc).strip()[:160]}"
-            db_ddl.write_fingerprint(cursor, "" if result.failed else stamp)
+            failed = sorted({name.split(".", 1)[1] for name in result.failed})
+            db_ddl.write_fingerprint(cursor, FAILED_PREFIX + ",".join(failed) if failed else stamp)
+        _reconcile_logins(cursor, using)
     if created_fixed:
         from apps.tenant_rls.sync import sync as rls_sync
         rls_sync(using)  # the RESTRICTIVE fixed-role policy exists only once the group does
     result.state = "synced"
     return result
+
+
+def _reconcile_logins(cursor, using):
+    from .provisioning import sweep_orphan_logins
+
+    try:
+        with transaction.atomic(using=using):
+            sweep_orphan_logins(cursor, using=using)
+    except DatabaseError:
+        logger.warning("analytics_login_reconciliation_failed")
 
 
 def post_migrate_sync(sender, using="default", **kwargs):

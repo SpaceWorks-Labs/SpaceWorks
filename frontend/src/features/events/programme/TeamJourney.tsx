@@ -16,7 +16,7 @@ import { HelpQueue } from '../contributions/HelpQueue'
 import { HelpDetail } from '../contributions/HelpDetail'
 import { GalleryPrivacy } from '../hackathonGallery/GalleryPrivacy'
 import { EventResumePanel } from './EventResumePanel'
-import { makerFormats } from './makerFormats'
+import { makerUploadGroups } from './makerFormats'
 
 import { uploadOrigins } from './uploadPolicy'
 import { isRetryable } from "../../../lib/api/errors";
@@ -32,7 +32,7 @@ export function TeamJourney({ context, scope, section, base }: { context: Progra
   if (teams.isPending) return <LogoLoader label={t`Loading your team…`} />
   if (!team) return <div className="grid gap-3"><p>{t`Your team must be ready before this step.`}</p><button className="desk-button" onClick={() => navigate(`${base}/team`)}>{t`Open your team`}</button></div>
   const submissionScope = { ...scope, teamId: team.id }
-  if (section === 'project') return <SubmissionEditor scope={submissionScope} formats={makerFormats} uploadOrigins={uploadOrigins()} />
+  if (section === 'project') return <SubmissionEditor scope={submissionScope} formats={makerUploadGroups()} uploadOrigins={uploadOrigins()} />
   if (section === 'sharing') return <div className="grid gap-6"><TeamSharing scope={submissionScope} leader={team.leader_member_id === scope.accountId} /><EventResumePanel scope={scope} /></div>
   if (!context.programme.capabilities['events.mentoring']) return <p>{t`This event has no mentor programme available.`}</p>
   if (section === 'office-hours') return <OfficeHours scope={scope} teamId={team.id} />
@@ -45,6 +45,6 @@ function TeamSharing({ scope, leader }: { scope: EventScope & { teamId: number }
   const submission = useSubmission(scope)
   if (submission.error) return <ErrorBlock error={submission.error} />
   if (!submission.data?.snapshot_id) return <p>{t`Submit your project before choosing gallery publication.`}</p>
-  return <GalleryPrivacy scope={{ ...scope, actorId: scope.accountId }} teamId={scope.teamId} snapshotId={submission.data.snapshot_id} leader={leader}
-    items={(submission.data.project.asset_ids ?? []).map(id => ({ id, kind: 'asset', label: t`Project file ${id}` }))} />
+  return <GalleryPrivacy scope={{ ...scope, actorId: scope.accountId }} teamId={scope.teamId}
+    snapshotId={submission.data.snapshot_id} leader={leader} />
 }

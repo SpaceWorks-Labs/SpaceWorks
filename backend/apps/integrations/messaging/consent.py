@@ -7,7 +7,7 @@ from rest_framework.exceptions import APIException, NotFound
 
 from apps.accounts.models import User
 from apps.audit.services import record
-from apps.integrations.models import MessagingConsent, MessagingRecipientCorrelation
+from apps.integrations.models import MessagingConsent
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.servability import is_servable
@@ -95,11 +95,12 @@ def grant_consent(*, user, makerspace_id, channel, action, source="member_settin
         from rest_framework.exceptions import ValidationError
         raise ValidationError(gettext("Invalid messaging channel or consent action."))
     # Sender can rotate while acquiring locks: restart before taking a new sender lock.
+    observed_at = timezone.now()
     for _ in range(3):
         space = member_space(user, makerspace_id)
         sender = resolve_sender(space, channel)
         try:
-            return _grant(user, space, channel, action, source, sender)
+            return _grant(user, space, channel, action, source, sender, observed_at)
         except _SenderChanged:
             continue
     error = APIException({"code": "sender_changed", "detail": gettext("Sender configuration changed. Try again.")})
@@ -107,7 +108,7 @@ def grant_consent(*, user, makerspace_id, channel, action, source="member_settin
     raise error
 
 
-def _grant(user, space, channel, action, source, sender):
+def _grant(user, space, channel, action, source, sender, observed_at):
     # Lock order: source gate, sender advisory lock, tenant, User, suppression rows.
     with tenant_write(space.pk):
         if sender and channel == "whatsapp":
@@ -139,13 +140,18 @@ def _grant(user, space, channel, action, source, sender):
         if action == "opted_in" and sender:
             phone_hash = recipient_hash("phone", endpoint.destination if endpoint else user.phone_e164)
             lock_suppression_key(channel, sender.sender_key, phone_hash)
-            rows = suppression_rows(channel, sender.sender_key, phone_hash).select_for_update().order_by("pk")
+            rows = suppression_rows(channel, sender.sender_key, phone_hash).filter(
+                created_at__lte=observed_at,
+            ).select_for_update().order_by("pk")
             lifted = list(rows.values_list("pk", flat=True))
             rows.update(lifted_at=timezone.now())
             if channel == "whatsapp":
-                reset = MessagingRecipientCorrelation.objects.filter(channel=channel, sender_key=sender.sender_key,
-                    phone_hash=phone_hash, state="blocked").delete()[0]
-                if reset:
+                from .correlation import reset_correlation
+                from .protections import unmapped_alias_suppressions
+                alias_stop = unmapped_alias_suppressions(sender.sender_key).filter(created_at__gt=observed_at).exists()
+                if not alias_stop and not suppressed(channel, sender.sender_key, phone_hash) and reset_correlation(
+                    sender.sender_key, phone_hash, observed_at,
+                ):
                     record(user, "messaging.correlation_reset", makerspace=space, meta={"fields": ["state"]})
         row = MessagingConsent.objects.create(makerspace=space, user=user, channel=channel, action=action,
             source=source, phone_e164=user.phone_e164 or "", phone_verified_at=user.phone_verified_at,

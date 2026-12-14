@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Apply the newest fully-published Space Works release to a production Compose stack.
 set +x
 set -euo pipefail
 UPDATE_ARGUMENTS=("$@")
@@ -19,7 +18,7 @@ deployment_services
 LOCK_DIR="$ROOT/.spaceworks-update.lock"
 VERSION_FILE="$ROOT/.spaceworks-version"
 source "$UPDATE_SCRIPT_DIR/spaceworks-repository.sh"
-configure_release_repository
+if [[ "${1:-}" == --rollback ]]; then configure_release_repository read-only; else configure_release_repository; fi
 source "$UPDATE_SCRIPT_DIR/installer/host-paths.sh"
 resolve_host_paths || exit $?
 export SPACEWORKS_OPS_HOST_DIR="$OPS_DIR"
@@ -41,6 +40,7 @@ MODULE_AREAS=""
 MODULE_CONFIRM_REMOVALS=0
 NO_MODULE_CHANGES=0
 REQUESTED_VERSION=""
+RELEASE_ROLLBACK=0
 BUNDLE_STAGE="" PRE_H1_BACKUP=""
 say() { printf '[Space Works updater] %s\n' "$*"; }
 warn() { printf '[Space Works updater] WARNING: %s\n' "$*" >&2; }
@@ -63,72 +63,10 @@ source "$UPDATE_SCRIPT_DIR/install-host-bundle.sh"
 source "$UPDATE_SCRIPT_DIR/update-release-bundle.sh"
 source "$UPDATE_SCRIPT_DIR/update-proxy-edges.sh"
 source "$UPDATE_SCRIPT_DIR/installer/update-backup.sh"
+source "$UPDATE_SCRIPT_DIR/installer/update-restore-release.sh"
 source "$UPDATE_SCRIPT_DIR/installer/privileged-target.sh"
 source "$UPDATE_SCRIPT_DIR/installer/key-backfill.sh"
-while (($# > 0)); do
-  case "$1" in
-    --force) ;;
-    --version)
-      [[ -z "$REQUESTED_VERSION" ]] || die "--version may only be specified once."
-      shift; (($# > 0)) || die "--version requires an immutable main release version."
-      REQUESTED_VERSION="$1"
-      [[ "$REQUESTED_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-main\.[0-9]+\.[0-9a-f]{12}$ ]] \
-        || die "--version requires X.Y.Z-main.<run>.<12 lowercase hex SHA>."
-      ;;
-    --modules) MODULE_REQUESTED=1; MODULE_MODE=interactive ;;
-    --modules-only) MODULE_REQUESTED=1; MODULE_ONLY=1 ;;
-    --no-module-changes) NO_MODULE_CHANGES=1 ;;
-    --all-modules) MODULE_REQUESTED=1; MODULE_MODE=all ;;
-    --areas=*) MODULE_REQUESTED=1; MODULE_MODE=areas; MODULE_AREAS="${1#*=}" ;;
-    --without=*)
-      MODULE_REQUESTED=1; MODULE_WITHOUT="${1#*=}"
-      [[ "$MODULE_MODE" == all || "$MODULE_MODE" == areas ]] || MODULE_MODE=without
-      ;;
-    --makerspace)
-      shift; (($# > 0)) || die "--makerspace requires a slug."
-      MODULE_MAKERSPACE="$1"; MODULE_REQUESTED=1
-      ;;
-    --all-makerspaces) MODULE_ALL_MAKERSPACES=1; MODULE_REQUESTED=1 ;;
-    --confirm-removals) MODULE_CONFIRM_REMOVALS=1 ;;
-    --override-lock) UPDATE_LOCK_OVERRIDE=1 ;;
-    -h|--help)
-      cat <<'EOF'
-Usage: scripts/update.sh [--force] [--version <version>] [module options]
-  --version <version>       deploy this exact published main release of the configured repository
-  --modules                 interactively review current areas (on/partial/off)
-  --modules-only            change modules without checking for a release
-  --all-modules             enable every area and every supported feature in it; existing settings are kept
-  --areas=inventory,machines,...  select exactly these areas (empty = core and always-on only)
-  --without=key1,key2       keep current state, or all modules, except these keys
-  --makerspace <slug>       target one makerspace
-  --all-makerspaces         explicitly target every makerspace
-  --confirm-removals        acknowledge retained-data module removals non-interactively
-  --no-module-changes       update images only
-  --override-lock           clear a verified stale/wedged portable update lock
-EOF
-      exit 0
-      ;;
-    *) die "Unknown option: $1" ;;
-  esac
-  shift
-done
-[[ "$MODULE_ALL_MAKERSPACES" == 0 || -z "$MODULE_MAKERSPACE" ]] \
-  || die "Use either --makerspace or --all-makerspaces, not both."
-[[ "$NO_MODULE_CHANGES" == 0 || "$MODULE_REQUESTED" == 0 ]] \
-  || die "--no-module-changes cannot be combined with module-selection options."
-[[ "$MODULE_ONLY" == 0 || -z "$REQUESTED_VERSION" ]] \
-  || die "--version cannot be combined with --modules-only."
-if [[ "$MODULE_REQUESTED" == 0 && "$NO_MODULE_CHANGES" == 0 && -t 0 && -t 1 ]]; then
-  MODULE_REQUESTED=1
-  MODULE_MODE=interactive
-fi
-if [[ "$MODULE_MODE" == interactive ]]; then
-  [[ "$MODULE_REQUESTED" == 0 || ( -t 0 && -t 1 ) ]] \
-    || die "Interactive module selection needs a terminal; use --all-modules/--without or --no-module-changes."
-  MODULE_INTERACTIVE="$MODULE_REQUESTED"
-fi
-command -v docker >/dev/null 2>&1 || die "Docker is not installed."
-command -v curl >/dev/null 2>&1 || die "curl is required to check GitHub releases."
+source "$UPDATE_SCRIPT_DIR/installer/update-options.sh"
 cleanup() {
   exit_code=$?
   trap - EXIT
@@ -148,7 +86,10 @@ cleanup() {
     fi
   fi
   release_update_lock
-  if [[ -n "$BUNDLE_STAGE" && "$BUNDLE_STAGE" == "$ROOT"/.spaceworks-update.* ]]; then
+  if [[ "$exit_code" != 0 && "${ROLLBACK_IN_PROGRESS:-0}" == 1 ]]; then
+    printf 'Resume with: SPACEWORKS_UPDATE_INSTALL_DIR=%q SPACEWORKS_OPS_HOST_DIR=%q SPACEWORKS_HOST_STATE_DIR=%q bash %q --rollback\n' \
+      "$ROOT" "$OPS_DIR" "$HOST_STATE_DIR" "$BUNDLE_STAGE/scripts/update.sh" >&2
+  elif [[ -n "$BUNDLE_STAGE" && "$BUNDLE_STAGE" == "$ROOT"/.spaceworks-update.* ]]; then
     rm -rf -- "$BUNDLE_STAGE"
   fi
   exit "$exit_code"
@@ -159,6 +100,9 @@ if [[ ! -f "$OPS_DIR/database-pointer.env" || ! -f "$ROOT/scripts/spaceworks-com
   SPACEWORKS_LEGACY_LOCK_ONLY=1
 fi
 acquire_update_lock
+if [[ "$RELEASE_ROLLBACK" == 1 ]]; then restore_previous_release; exit 0; fi
+[[ ! -e "$ROOT/.spaceworks-rollback-active" && ! -L "$ROOT/.spaceworks-rollback-active" ]] \
+  || die 'A release rollback is incomplete. Resume --rollback before updating or changing modules.'
 source "$UPDATE_SCRIPT_DIR/installer/pre-h1.sh"
 transition_pre_h1
 source "$UPDATE_SCRIPT_DIR/retire-update-polling.sh"
@@ -193,20 +137,22 @@ if [[ -z "${PRE_H1_BACKUP:-}" ]]; then
   [[ ! -f "$VERSION_FILE" ]] || current="$(tr -d '[:space:]' < "$VERSION_FILE")"
   previous_version="$current"
   if [[ "$current" == "$version" ]]; then
-    say "$version is already installed."; recompute_storage_once retry
+    verify_running_release "$version" 12 installed || die "Could not verify the revision and readiness of installed release $version."
+    say "$version is already installed and verified."; recompute_storage_once retry
     if [[ "$MODULE_REQUESTED" == 1 ]]; then change_modules; fi
     exit 0
   fi
   refuse_release_downgrade
   handoff_release_bundle
   say "Updating ${current:-untracked installation} to $version."
-  create_update_backup
   admit_privileged_target "$UPDATE_SCRIPT_DIR" || die 'Cannot prove the privileged migration target; no host configuration was changed.'
+  create_update_backup
   export MAKERSPACE_IMAGE_TAG="$version"
   # Check the new backend image exists before replacing any committed host configuration.
   docker pull "$MAKERSPACE_BACKEND_IMAGE:$version"
   plan_key_backfill
   host_configuration_started=1
+  prepare_host_bundle_snapshot
   source "$UPDATE_SCRIPT_DIR/retire-update-tombstone.sh"
   retire_update_tombstone
   install_staged_host_bundle "$(cd "$UPDATE_SCRIPT_DIR/.." && pwd)"
@@ -223,6 +169,7 @@ if [[ -z "${PRE_H1_BACKUP:-}" ]]; then
   source "$UPDATE_SCRIPT_DIR/setup-write-environment.sh"
   source "$UPDATE_SCRIPT_DIR/installer/environment-continuity.sh"
   forward_installer_environment || die 'Could not preserve explicit deployment settings.'
+  [[ -z "$(deployment_value MAKERSPACE_IMAGE_TAG)" ]] || persist_release_image_tag ''
   for selector in SPACEWORKS_OPS_HOST_DIR SPACEWORKS_HOST_STATE_DIR; do
     grep -q "^$selector=" "$ROOT/.env" || env_setting "$selector" "${!selector}"
   done
@@ -245,6 +192,8 @@ if [[ -z "${PRE_H1_BACKUP:-}" ]]; then
   HOST_CONFIG_IMAGE="$MAKERSPACE_BACKEND_IMAGE:$version"
   source "$UPDATE_SCRIPT_DIR/setup-host-orchestration.sh"
   install_producer_capability
+  save_release_rollback "$previous_version" \
+    "$SPACEWORKS_PRIVILEGED_TARGET_NAME|$SPACEWORKS_PRIVILEGED_TARGET_OID|$SPACEWORKS_PRIVILEGED_TARGET_UUID"
   say "Running migrations and replacing application containers."
   # Always exclude every local writer before the migrate dependency can start.
   # This also covers irreversible data migrations; external writers must be fenced by the operator.
@@ -252,7 +201,7 @@ if [[ -z "${PRE_H1_BACKUP:-}" ]]; then
   "${COMPOSE[@]}" stop backend worker beat live
   ${COMPOSE[@]+"${COMPOSE[@]}"} up -d --remove-orphans
   refresh_update_proxy_edges
-  wait_for_backend || die "Release $version did not become ready. The backup is backups/$backup_name."
+  verify_running_release "$version" || die "Could not verify the revision and readiness of release $version. The backup is backups/$backup_name."
 fi
 source "$UPDATE_SCRIPT_DIR/installer/completion.sh"
 verify_full_host_completion "$UPDATE_SCRIPT_DIR" || die 'Required full-host runtime checks failed.'
@@ -290,7 +239,7 @@ if [[ -n "${PRE_H1_BACKUP:-}" ]]; then
 else
   seal_update_backups updated || warn 'Terminal backup receipt failed; recovery files will not expire automatically.'
 fi
-cleanup_run_once_jobs || warn "Could not remove finished start-up jobs."
+cleanup_run_once_jobs report-migration-repairs || warn "Could not remove finished start-up jobs."
 expire_recovery_batches "$UPDATE_SCRIPT_DIR" "$ROOT" "${retained_paths[@]}" \
   || warn 'Private backup retention was refused; inspect the retained backups.'
 say "Release update complete: $version."

@@ -15,6 +15,23 @@ from tests.return_helpers import make_space
 pytestmark = pytest.mark.django_db
 
 
+@pytest.mark.area_inventory
+@pytest.mark.parametrize("key", ["assets", "stocktake_sessions_monthly"])
+def test_control_refuses_direct_creation_of_service_owned_rows(key, client):
+    space = make_space("cx7-control-service-owned")
+    actor = superadmin("cx7-control-service-owned-root")
+    force_recent_control_login(client, actor)
+    prepare(key, space)
+    prototype = row_for(key, space, "Service owned")
+    _, _, _, data = bound_form(prototype, actor)
+    label = prototype._meta
+    url = reverse(f"admin:{label.app_label}_{label.model_name}_add")
+    before = used(space, key)
+    assert client.get(url).status_code == 403
+    assert client.post(url, {**data, "_save": "Save"}).status_code == 403
+    assert used(space, key) == before
+
+
 @pytest.mark.parametrize("key", CASES)
 def test_control_add_post_at_max_returns_exact_form_error(key, client, settings, monkeypatch):
     settings.MANAGED_PLANS_ENABLED = False

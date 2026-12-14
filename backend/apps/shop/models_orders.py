@@ -97,7 +97,7 @@ class ShopOrder(ScopedPiiModelMixin, models.Model):
     #: submit returns the first order instead of creating a second one (and a second charge).
     idempotency_key = models.CharField(max_length=64, blank=True, default="")
     #: Immutable buyer intent, separate from the price quote so retries never reprice.
-    request_fingerprint = models.CharField(max_length=64, blank=True, default="", editable=False)
+    request_fingerprint = models.CharField(max_length=64, blank=True, default="", db_default="", editable=False)
 
     class Meta:
         ordering = ["-created_at", "-pk"]

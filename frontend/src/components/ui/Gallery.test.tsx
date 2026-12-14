@@ -94,6 +94,19 @@ describe("uploadGalleryPhoto", () => {
     expect(attach).toHaveBeenCalledWith("spaces/1/2/images/a.png");
   });
 
+  it.each([
+    ["photo.jfif", "", "image/jpeg"],
+    ["photo.JPE", "image/jpg", "image/jpeg"],
+    ["photo.jpg", "image/pjpeg", "image/jpeg"],
+    ["photo.png", "image/x-png", "image/png"],
+  ])("presigns %s with a canonical image type", async (filename, type, contentType) => {
+    const file = new File(["x"], filename, { type });
+    const presign = vi.fn().mockResolvedValue({ object_key: "photo", upload: { url: "https://s3.test/photo", method: "PUT" } });
+    const transport = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+    await uploadGalleryPhoto(file, { presign, transport, attach: vi.fn() });
+    expect(presign).toHaveBeenCalledExactlyOnceWith({ filename, content_type: contentType, size: 1 });
+  });
+
   it("refuses non-image types before contacting the server and surfaces storage failures", async () => {
     const presign = vi.fn();
     await expect(uploadGalleryPhoto(new File(["x"], "a.gif", { type: "image/gif" }), { presign, attach: vi.fn() }))

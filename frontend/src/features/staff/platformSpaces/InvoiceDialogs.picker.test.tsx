@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CreateInvoiceDialog } from "./InvoiceDialogs";
 
@@ -38,5 +38,28 @@ describe("New invoice: the space picker reaches every space (UX-D P1)", () => {
       makerspace_name: "North Lab", amount_minor: 2500, currency: "USD" } as never} /></QueryClientProvider>);
     expect(screen.getByRole("option", { name: "Bank transfer" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Card (offline)" })).toBeInTheDocument();
+  });
+
+  it("blocks an overflowing invoice and sends one request for a repeated valid submit", async () => {
+    const onClose = vi.fn();
+    render(<QueryClientProvider client={new QueryClient()}><CreateInvoiceDialog onClose={onClose} /></QueryClientProvider>);
+    await screen.findByRole("option", { name: "Space 1" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Space" }), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Hosting" } });
+    const amount = screen.getByLabelText("Amount");
+    fireEvent.change(amount, { target: { value: "21474836.48" } });
+    const create = screen.getByRole<HTMLButtonElement>("button", { name: "Create invoice" });
+    const form = create.form!;
+    expect(create).toBeDisabled();
+    expect(amount).toHaveAccessibleDescription(/Enter an amount up to/);
+    fireEvent.submit(form);
+    expect(staffRequest.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+    fireEvent.change(amount, { target: { value: "21474836.47" } });
+    expect(create).toBeEnabled();
+    act(() => { fireEvent.submit(form); fireEvent.submit(form); });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    const writes = staffRequest.mock.calls.filter(([, init]) => init?.method === "POST");
+    expect(writes).toHaveLength(1);
+    expect(JSON.parse(String(writes[0][1]?.body))).toMatchObject({ amount_minor: 2147483647, currency: "USD" });
   });
 });

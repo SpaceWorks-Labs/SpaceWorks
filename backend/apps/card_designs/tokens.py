@@ -7,6 +7,7 @@ import re
 import secrets
 
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 
 from .models import CardVerifyToken
@@ -20,7 +21,9 @@ def live(kind, card):
     return CardVerifyToken.objects.filter(**{kind: card}, retired_at__isnull=True).first()
 
 
+@transaction.atomic
 def mint(kind, card):
+    card = type(card).objects.select_for_update().get(pk=card.pk)
     current = live(kind, card)
     if current is not None:
         return current
@@ -33,7 +36,9 @@ def retire(kind, card, reason):
         retired_at=timezone.now(), retired_reason=reason)
 
 
+@transaction.atomic
 def rotate(kind, card, reason=CardVerifyToken.Retired.ROTATED):
+    card = type(card).objects.select_for_update().get(pk=card.pk)
     retire(kind, card, reason)
     return mint(kind, card)
 

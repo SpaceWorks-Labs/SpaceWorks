@@ -5,9 +5,11 @@ import { useRef } from "react";
 import { LogoLoader } from "../../components/LogoLoader";
 import { ErrorText, StatusPill } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api";
+import { formatPrice } from "../../lib/money";
+import { paymentStatusLabel } from "../staff/paymentsApi";
 import { decideCost, eventUseKeys, fetchEventUse, type MachineUseRow } from "./api";
 
-const money = (values: Record<string, string>) => Object.entries(values).map(([code, amount]) => `${amount} ${code}`).join(", ") || "-";
+const money = (values: Record<string, string>) => Object.entries(values).map(([code, amount]) => formatPrice(amount, code)).join(", ") || "–";
 const consumed = (items: { label: string; unit: string; quantity: string }[]) => items.map(item => `${item.label || item.unit} ${item.quantity}`).join(", ");
 const isOutage = (error: Error) => !(error instanceof StructuredApiError) || error.status >= 500;
 
@@ -16,7 +18,7 @@ function CostCell({ row, canDecide, busy, onDecide }: {
 }) {
   if (!row.charge) return <span className="text-muted">{t`No charge`}</span>;
   return <div className="grid gap-1">
-    <span>{row.charge.amount} {row.charge.currency} · {row.charge.status}</span>
+    <span>{formatPrice(row.charge.amount, row.charge.currency)} · {paymentStatusLabel(row.charge.status)}</span>
     {row.cost_decision === "approved" ? <StatusPill tone="success" label={t`Approved to charge to the event`} /> : null}
     {canDecide ? <button type="button" className="desk-button min-h-11 w-fit" disabled={busy}
       onClick={() => onDecide(row.cost_decision === "approved" ? "withdrawn" : "approved")}>

@@ -135,7 +135,7 @@ def test_event_charges_registered_and_promoted_once(monkeypatch, django_capture_
     assert Payment.objects.filter(subject_id=waitlisted.pk).count() == 1
 
 
-def test_membership_activation_and_legacy_reactivation_reuse_one_payment(monkeypatch):
+def test_legacy_membership_has_one_dues_charge_per_activation(monkeypatch):
     makerspace = make_space("paid-membership")
     manager = make_member("paid-membership-manager", makerspace)
     user = make_user("paid-membership-user", access_status=User.AccessStatus.ACTIVE)
@@ -154,7 +154,12 @@ def test_membership_activation_and_legacy_reactivation_reuse_one_payment(monkeyp
     membership = _activate_membership(
         manager, makerspace, user, role, source="join"
     )
-    payment = Payment.objects.get(subject_id=membership.pk)
+    charges = Payment.objects.filter(
+        makerspace=makerspace, subject_type=Payment.SubjectType.MAKERSPACE_MEMBERSHIP,
+        subject_id=membership.pk,
+    )
+    payment = charges.get()
+    assert payment.status == Payment.Status.PENDING
     membership.status = "revoked"
     membership.save(update_fields=["status"])
     reactivated = _activate_membership(
@@ -162,9 +167,13 @@ def test_membership_activation_and_legacy_reactivation_reuse_one_payment(monkeyp
     )
     _activate_membership(manager, makerspace, user, role, source="approval")
 
-    assert reactivated.status == "active"
-    assert Payment.objects.filter(subject_id=membership.pk).count() == 1
-    assert Payment.objects.get(pk=payment.pk).status == Payment.Status.PENDING
+    assert (reactivated.pk, reactivated.status) == (membership.pk, "active")
+    assert charges.count() == 2
+    payment.refresh_from_db()
+    assert payment.status == Payment.Status.CANCELED
+    fresh = charges.get(status=Payment.Status.PENDING)
+    assert (fresh.member_id, fresh.amount, fresh.currency) == (user.pk, payment.amount, payment.currency)
+    assert fresh.created_at >= reactivated.activated_at > payment.created_at
 
 
 def test_zero_amount_and_membership_module_disable_charging(monkeypatch):

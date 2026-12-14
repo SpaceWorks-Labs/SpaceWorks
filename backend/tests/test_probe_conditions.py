@@ -18,7 +18,7 @@ READY = "/api/v1/health/readiness/"
 METRICS = "/api/v1/metrics/"
 
 
-def test_a_failed_host_check_is_a_503_with_a_reason(monkeypatch):
+def test_a_failed_public_host_check_is_a_503_without_internal_detail(monkeypatch):
     def not_ready(path):
         raise host_readiness.HostReadinessError("restore marker state does not admit backend")
 
@@ -27,8 +27,7 @@ def test_a_failed_host_check_is_a_503_with_a_reason(monkeypatch):
     response = APIClient().get(READY)
 
     assert response.status_code == 503
-    assert response.json()["status"] == "unavailable"
-    assert "restore marker" in response.json()["detail"]
+    assert response.json() == {"status": "unavailable", "code": "readiness_unavailable"}
 
 
 def test_unavailable_pii_keys_are_a_503_not_a_500(monkeypatch):
@@ -44,7 +43,7 @@ def test_unavailable_pii_keys_are_a_503_not_a_500(monkeypatch):
 
     response = APIClient().get(READY)
 
-    assert response.status_code == 503
+    assert (response.status_code, response.json()["code"]) == (503, "readiness_unavailable")
 
 
 def test_liveness_needs_no_dependency_beyond_the_process():

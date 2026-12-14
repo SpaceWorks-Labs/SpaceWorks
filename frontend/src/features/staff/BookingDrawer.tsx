@@ -15,6 +15,7 @@ import {
   useBookableSpace,
   useBookingAction,
   useDeactivateBookableSpace,
+  useReactivateBookableSpace,
   useSpaceBookings,
   useUpdateBookableSpace,
   type Booking,
@@ -33,7 +34,7 @@ import { BookingDecisionDialog } from "./BookingDecisionDialog";
 import { BookingIssuesList } from "./BookingIssuesList";
 import { machineRefusalText } from "./machineRefusals";
 import { SpacePhotosSection } from "./SpacePhotosSection";
-import { bookingRefusalText } from "../bookings/bookingRefusals";
+import { bookingRefusalError, bookingRefusalText } from "../bookings/bookingRefusals";
 
 /** Later lanes supply their separately authorized tab components through the `additionalTabs` slot. */
 export type BookingDrawerTab = { id: string; label: string; content: ReactNode };
@@ -73,13 +74,14 @@ export function BookingDrawer({ makerspaceId, spaceId, onClose, recurringEnabled
   const bookings = useSpaceBookings(spaceId, filters, page, list.values.ordering, access.reservations);
   const update = useUpdateBookableSpace(makerspaceId, spaceId);
   const deactivate = useDeactivateBookableSpace(makerspaceId, spaceId);
+  const reactivate = useReactivateBookableSpace(makerspaceId, spaceId);
   const action = useBookingAction(makerspaceId, spaceId);
 
   const setFilter = <K extends keyof BookingFilters>(key: K, value: BookingFilters[K]) => {
     list.setFilter(key, String(value ?? ""));
   };
   // UI-EDIT-A: a refused booking action shows inside its open dialog (which keeps the typed reason), not behind it.
-  const actionError = update.error || (confirmDeactivate ? null : deactivate.error) || (pendingAction ? null : action.error);
+  const actionError = update.error || reactivate.error || (confirmDeactivate ? null : deactivate.error) || (pendingAction ? null : action.error);
   // Each optional surface is a tab only when the space enables it AND this actor may use it.
   const optionalTabs: BookingDrawerTab[] = space ? [
     ...(space.checkin_enabled && (access.manager || space.staff_permissions?.includes("check_in")) ? [{
@@ -124,7 +126,10 @@ export function BookingDrawer({ makerspaceId, spaceId, onClose, recurringEnabled
           state={opsQueryState(spaceQuery, "this space")} tabs={tabs.tabs} activeTab={tabs.active}
           status={space ? <StatusBadge status={space.is_active ? "active" : "inactive"} label={space.is_active ? t`Active` : t`Inactive`} /> : undefined}
           meta={space ? [space.location, space.effective_requester_notifications_enabled ? t`Requester emails on` : t`Requester emails off`] : undefined}
-          actions={space?.is_active && access.reservations ? { primary: { label: t`New booking`, onClick: () => setCreateOpen(true) } } : undefined}
+          actions={space?.is_active && access.reservations ? { primary: { label: t`New booking`, onClick: () => setCreateOpen(true) } }
+            : space && !space.is_active && access.manager ? { primary: {
+              label: t`Reactivate space`, pending: reactivate.isPending, onClick: () => reactivate.mutate(),
+            } } : undefined}
           danger={space?.is_active && access.manager && tabs.active === "settings" ? [{ title: t`Deactivate space`,
             consequence: t`The public page will hide this space and no new bookings can be submitted or approved.`,
             action: { label: t`Deactivate space`, confirms: true, tone: "danger", onClick: () => setConfirmDeactivate(true) } }] : undefined}
@@ -159,7 +164,7 @@ export function BookingDrawer({ makerspaceId, spaceId, onClose, recurringEnabled
         message={pendingAction ? t`${actionLabel(pendingAction.action)} for ${pendingAction.booking.name}?` : ""}
         confirmLabel={pendingAction ? actionLabel(pendingAction.action) : t`Confirm`}
         tone={pendingAction?.action === "approve" || pendingAction?.action === "complete" || pendingAction?.action === "restore" ? "default" : "danger"}
-        pending={action.isPending} error={action.error}
+        pending={action.isPending} error={bookingRefusalError(action.error)}
         onCancel={() => { setPendingAction(null); action.reset(); }}
         onConfirm={() => pendingAction && action.mutate({ bookingId: pendingAction.booking.id, action: pendingAction.action }, { onSuccess: () => setPendingAction(null) })}
       />

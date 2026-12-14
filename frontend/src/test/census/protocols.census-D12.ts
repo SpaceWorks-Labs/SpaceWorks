@@ -8,6 +8,11 @@ export type BrowserCommand = {
 };
 const PROOF = "d12-enrollment-proof";
 const EMAIL = "d12@example.test";
+export const REGISTRATION_QUOTE = {
+  path: "/public/workshop/pricing/quote",
+  body: { domain: "events", event_token: "11111111-2222-4333-8444-555555555555", ticket_type_id: 8 },
+  digest: "a".repeat(64),
+};
 export function effectFor(row: RouteCase) {
   if (row.screen === "HostingInvitePage") return { path: "/public/hosting/invitations/resolve", body: { token: PROOF }, fragment: `#token=${PROOF}` };
   if (row.screen === "HostingRequestStatusPage") return { path: "/public/hosting/requests/open", body: { token: PROOF }, fragment: `#token=${PROOF}` };
@@ -36,7 +41,8 @@ export function protocolFor(row: RouteCase): BrowserCommand | undefined {
     idle: "Review what you share and what you save privately.",
     body: { form: { schema_version: 2, form_id: "hackathon-application", revision: 3 }, answers: { institution: "D12 Institute" },
       derivations: {}, save_choices: { institution: false }, saved_detail_versions: { institution: 0 }, event_date_revision: 7,
-      host_waiver_accepted: false, ticket_type_id: 8, email: EMAIL, phone: "+919876543210", expected_version: 0 },
+      host_waiver_accepted: false, ticket_type_id: 8, email: EMAIL, phone: "+919876543210", expected_version: 0,
+      quote_digest: REGISTRATION_QUOTE.digest },
     inputs: [{ label: "Ticket", value: "8" }, { label: "Contact email", value: EMAIL }, { label: "Contact phone", value: "+919876543210" },
       { label: "School or organisation", value: "D12 Institute" }],
   };

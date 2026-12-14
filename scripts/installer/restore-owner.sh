@@ -1,6 +1,30 @@
 #!/usr/bin/env bash
-# Destructive restore is a root operation even for an operator-owned install.
-# The wrapper independently trusts only that install owner's private static env.
+# Destructive restore executes only root-owned, protected host code.
+require_trusted_restore_helpers() {
+  local scripts="$1" path owner mode links helper; shift
+  path="$scripts"
+  while :; do
+    if [[ ! -d "$path" || -L "$path" ]] || ! read -r owner mode < <(stat -c '%u %a' -- "$path") \
+      || [[ "$owner" != 0 ]] || (( 8#$mode & 022 )); then
+      echo 'Restore requires a root-owned, protected host code directory.' >&2
+      exit 64
+    fi
+    [[ "$path" != / ]] || break
+    path="$(dirname "$path")"
+  done
+  for helper in "$@" spaceworks-compose.sh spaceworks-repository.sh compose-deployment.sh \
+    validate-compose-wrapper.py installer/host-paths.sh installer/capacity.sh installer/capacity.py \
+    installer/capacity-metrics.py installer/external-restore-db.py installer/restore-terminal.py \
+    installer/retention.sh installer/retention.py installer/retention-receipts.py; do
+    path="$scripts/$helper"
+    if [[ ! -f "$path" || -L "$path" ]] || ! read -r owner mode links < <(stat -c '%u %a %h' -- "$path") \
+      || [[ "$owner:$links" != 0:1 ]] || (( 8#$mode & 022 )); then
+      echo "Restore requires a root-owned, protected helper: $helper" >&2
+      exit 64
+    fi
+  done
+}
+
 require_restore_root() {
   local entrypoint="$1"; shift
   [[ "$(uname -s)" == Linux ]] || {

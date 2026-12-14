@@ -14,9 +14,9 @@ import { HolographicCard } from "./HolographicCard";
 import { downloadMyCard, useEmailMyCard, useMemberIdentity, useMyCards, useWalletPass, type MyCard } from "./api";
 
 
-const STATUS = { valid: { label: t`Valid`, tone: "success" }, expired: { label: t`Expired`, tone: "warn" },
-  revoked: { label: t`Revoked`, tone: "danger" } } as const;
-const WALLET_LABELS: Record<string, string> = { apple: t`Add to Apple Wallet`, google: t`Save to Google Wallet` };
+const statusLabels = () => ({ valid: { label: t`Valid`, tone: "success" }, expired: { label: t`Expired`, tone: "warn" },
+  revoked: { label: t`Revoked`, tone: "danger" } } as const);
+const walletLabels = (): Record<string, string> => ({ apple: t`Add to Apple Wallet`, google: t`Save to Google Wallet` });
 
 export function WalletPage() {
   const { restoring, identity } = useMemberIdentity();
@@ -50,11 +50,12 @@ function CardEntry({ card }: { card: MyCard }) {
     download.mutate(format);
   };
   const live = card.status !== "revoked";
+  const status = statusLabels()[card.status];
   return <section className="grid gap-3 rounded-card border border-line bg-panel p-4" aria-label={`${card.title}, ${card.issuer}`}>
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div><p className="text-xs font-semibold uppercase text-muted">{card.issuer}</p>
         <h2 className="text-lg font-semibold text-ink">{card.title}</h2></div>
-      <Badge tone={STATUS[card.status].tone}>{STATUS[card.status].label}</Badge>
+      <Badge tone={status.tone}>{status.label}</Badge>
     </div>
     {card.status === "revoked" ? <p role="status" className="rounded-control border border-danger-line p-3 text-sm text-danger">
       {t`This card was revoked. Ask staff for a new one.`}</p> : null}
@@ -72,7 +73,7 @@ function CardEntry({ card }: { card: MyCard }) {
       {card.email_available ? <button type="button" className="desk-button-ghost min-h-11" disabled={email.isPending || email.isSuccess}
         onClick={() => email.mutate({ card })}>{email.isSuccess ? t`Emailed` : t`Email me my card`}</button> : null}
       {card.wallet_platforms.map((platform) => <button key={platform} type="button" className="desk-button-ghost min-h-11"
-        disabled={wallet.isPending} onClick={() => wallet.mutate(platform)}>{WALLET_LABELS[platform] ?? platform}</button>)}
+        disabled={wallet.isPending} onClick={() => wallet.mutate(platform)}>{walletLabels()[platform] ?? t`Save to wallet`}</button>)}
       {card.kind !== "staff_card" ? <button type="button" className="desk-button-ghost min-h-11" aria-expanded={settings} onClick={() => setSettings((value) => !value)}>
         {t`Card settings`}</button> : null}
     </div> : null}

@@ -56,10 +56,9 @@ class MakerspacePaymentSettingsAdminForm(forms.ModelForm):
         return settings
 
     def payment_setting_changes(self):
-        changes = {
-            "makerspace": self.cleaned_data["makerspace"],
-            "default_currency": self.cleaned_data["default_currency"],
-        }
+        changes = {"default_currency": self.cleaned_data["default_currency"]}
+        if self.instance._state.adding:
+            changes["makerspace"] = self.cleaned_data["makerspace"]
         for field in (
             "stripe_publishable_key",
             "stripe_secret_key",
@@ -101,6 +100,13 @@ class MakerspacePaymentSettingsAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
     @admin.display(boolean=True, description=gettext_lazy("Configured"))
     def configured(self, obj):
         return obj.is_configured
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        return (*fields, "makerspace") if obj is not None else fields
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
         if request.method != "POST" or object_id is None:

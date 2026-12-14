@@ -93,7 +93,7 @@ describe("ProcurementReceipts", () => {
     const onChanged = vi.fn();
     mount(<ProcurementReceipts itemId={4} receipts={[]} onChanged={onChanged} />);
     fireEvent.change(screen.getByLabelText("Add receipt"), { target: { files: [new File(["x"], "r.pdf", { type: "application/pdf" })] } });
-    expect(await screen.findByText("Storage upload failed (403)")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^Could not upload r\.pdf\. Storage upload failed \(403\)$/);
     expect(onChanged).not.toHaveBeenCalled();
     expect(staffRequest).not.toHaveBeenCalledWith("/procurement/to-buy/4/receipts", expect.anything());
     vi.unstubAllGlobals();
@@ -212,7 +212,7 @@ describe("useStockTransfer (via the Transfers panel)", () => {
     fireEvent.change(screen.getByLabelText("Reason"), { target: { value: " Restock " } });
     fireEvent.click(screen.getByRole("button", { name: "Move stock" }));
     await waitFor(() => expect(posts()).toHaveLength(1));
-    expect(JSON.parse(posts()[0][1].body)).toEqual({ source_container_id: null, destination_container_id: null, destination_makerspace_id: null, reason: "Restock", lines: [{ product_id: 2, quantity: 1 }] });
+    expect(JSON.parse(posts()[0][1].body)).toEqual({ source_container_id: null, destination_container_id: null, destination_makerspace_id: null, reason: "Restock", lines: [{ product_id: 2, quantity: 1 }], idempotency_key: expect.any(String) });
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["transfers", 7] }));
     await waitFor(() => expect(screen.queryByLabelText("Reason")).toBeNull());
   });

@@ -29,7 +29,7 @@ from apps.makerspaces.guards import require_module
 
 
 FILE_ERRORS = {
-    400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
+    400: OpenApiResponse(ErrorSerializer, description="Invalid upload; invalid_attachment when the job's attachment policy refuses the file, upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
     401: OpenApiResponse(description="Authentication required."),
     403: OpenApiResponse(description="Machine management permission required."),
     404: OpenApiResponse(description="Service request or file was not found."),
@@ -72,26 +72,19 @@ def _narrow_files_to_machine_scope(actor, queryset):
         # action-level tenant grant, so give scoped_related_q concrete ids for its
         # plural resolver.
         manage_scope = set(queryset.values_list("makerspace_id", flat=True).distinct())
-    attached_or_machine = role_scope.scoped_related_q(
+    attached = Q(service_request__isnull=False) & role_scope.scoped_service_request_q(
+        actor, manage_scope, prefix="service_request__",
+    )
+    staged_machine = Q(service_request__isnull=True) & role_scope.scoped_related_q(
         actor,
         manage_scope,
-        # A file can name a machine or reach one through its attached request.
-        machine_id_paths=(
-            "machine_id",
-            "service_request__assigned_machine_id",
-            "service_request__bucket__machine_id",
-        ),
-        type_id_paths=(
-            "machine__machine_type_id",
-            "service_request__assigned_machine__machine_type_id",
-            "service_request__bucket__machine__machine_type_id",
-            "service_request__queue__machine_type_id",
-        ),
+        machine_id_paths=("machine_id",),
+        type_id_paths=("machine__machine_type_id",),
     )
     # A staged queue upload has neither a machine nor a service-request link.
     staged_queue = Q(service_request__isnull=True, attached_at__isnull=True, machine__isnull=True)
     staged_queue &= role_scope.scoped_related_q(actor, manage_scope, type_id_paths=("queue__machine_type_id",))
-    return queryset.filter(attached_or_machine | staged_queue).distinct()
+    return queryset.filter(attached | staged_machine | staged_queue).distinct()
 
 
 class MachineServiceFilePresignView(APIView):
@@ -142,7 +135,8 @@ class MachineServiceFileUrlView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(
-        tags=["Admin machine service"], summary="Create a signed service attachment URL",
+        tags=["Admin machine service"], summary="Create a signed service attachment download URL",
+        description="The short-lived URL forces an attachment download with a server-generated filename.",
         request=None, responses={200: ServiceFileUrlSerializer, **FILE_ERRORS},
     )
     def get(self, request, pk, *args, **kwargs):
@@ -150,7 +144,7 @@ class MachineServiceFileUrlView(APIView):
         if file.service_request_id is None or file.attached_at is None:
             return Response({"detail": gettext("Attachment is not available.")}, status=status.HTTP_409_CONFLICT)
         try:
-            url = service_storage.presigned_get_url(file.object_key)
+            url = service_storage.presigned_job_file_url(file)
         except StorageUnavailable:
             return storage_unavailable_response()
         return Response({"url": url})

@@ -50,6 +50,9 @@ class SpaceControlState(models.Model):
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
     )
     scheduled_at = models.DateTimeField(null=True, blank=True)
+    last_schedule_error_at = models.DateTimeField(null=True, blank=True)
+    schedule_retry_at = models.DateTimeField(null=True, blank=True)
+    schedule_failures = models.PositiveSmallIntegerField(default=0)
     # Reminder keys already mailed for the current schedule, e.g. "purge:30".
     reminders_sent = models.JSONField(default=list, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -99,6 +102,13 @@ class PlatformAnnouncement(models.Model):
     show_to_members = models.BooleanField(default=False)
     email_sent_at = models.DateTimeField(null=True, blank=True)
     email_recipient_count = models.PositiveIntegerField(default=0)
+    email_failed_count = models.PositiveIntegerField(default=0)
+    email_skipped_at = models.DateTimeField(null=True, blank=True)
+    email_retry_requested = models.BooleanField(default=False)
+    email_pending = models.BooleanField(default=False)
+    email_deliveries = models.JSONField(default=dict, blank=True)
+    submission_key = models.CharField(max_length=64, blank=True, default="", db_index=True)
+    submission_payload = models.CharField(max_length=64, blank=True, default="")
     cancelled_at = models.DateTimeField(null=True, blank=True)
     cancelled_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",

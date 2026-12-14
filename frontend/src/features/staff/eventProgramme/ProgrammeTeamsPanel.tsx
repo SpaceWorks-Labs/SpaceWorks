@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { staffRequest } from "../../../lib/api";
-import { ErrorBlock } from "../../../components/ui";
+import { ConfirmDialog, ErrorBlock } from "../../../components/ui";
 import { assetKindLabel } from "../../events/hackathonSubmissions/kindLabels";
 import { CommandSession } from "../../events/hackathonAdmission/transport";
 import { commandErrorText } from "../../events/programmeCommandErrors";
@@ -44,15 +44,29 @@ function Pager({ page, data, change }: { page: number; data?: { count: number; p
 }
 function ProjectCard({ eventId, row, onReinstate }: { eventId: number; row: Project; onReinstate: () => void }) {
   const [reason, setReason] = useState(""); const [triage, setTriage] = useState(row.triage);
+  const [confirming, setConfirming] = useState(false);
   const command = useRef(new CommandSession()); const client = useQueryClient();
   const save = useMutation({ mutationFn: () => command.current.send(`/api/v1/admin/events/${eventId}/submissions/${row.id}/triage/`, "POST", {
     expected_version: row.version, triage, reason,
-  }, true), onSuccess: () => client.invalidateQueries({ queryKey: ["programme-projects", eventId] }) });
+  }, true), onSuccess: () => {
+    setConfirming(false);
+    void client.invalidateQueries({ queryKey: ["programme-projects", eventId] });
+    void client.invalidateQueries({ queryKey: ["hackathon-judging"] });
+    void client.invalidateQueries({ queryKey: ["refund-cases"] });
+  } });
   return <article className="grid gap-3 rounded-control border border-line p-4"><h4 className="font-semibold">{row.title || t`Untitled draft`} · {row.team_name}</h4><p>{t`${submissionStateLabel(row.state)} · revision ${row.version}`}</p>
     <ul>{row.assets.map(asset => <li key={asset.id}>{assetKindLabel(asset.kind)}: {assetStateLabel(asset.state)} ({t`${asset.bytes} bytes`})</li>)}</ul>
-    {row.allowed_actions.includes("triage") ? <><label className="grid gap-1">{t`Eligibility`}<select className="desk-input" value={triage} onChange={e => setTriage(e.target.value)}>{["pending", "eligible", "ineligible", "hidden"].map(value => <option key={value} value={value}>{triageLabel(value)}</option>)}</select></label>
-      <label className="grid gap-1">{t`Reason`}<textarea className="desk-input" maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} /></label><button className="desk-button" disabled={!reason.trim() || save.isPending} onClick={() => save.mutate()}>{t`Save project review`}</button></> : null}
-    {save.error ? <p role="alert" className="text-danger">{commandErrorText(save.error)}</p> : null}
+    {row.allowed_actions.includes("triage") && row.triage !== "ineligible" ? <><label className="grid gap-1">{t`Eligibility`}<select className="desk-input" value={triage} onChange={e => setTriage(e.target.value)}>{["pending", "eligible", "ineligible", "hidden"].map(value => <option key={value} value={value}>{triageLabel(value)}</option>)}</select></label>
+      <label className="grid gap-1">{t`Reason`}<textarea className="desk-input" maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} /></label><button className="desk-button" disabled={!reason.trim() || save.isPending} onClick={() => { if (triage === "ineligible" || triage === "hidden") setConfirming(true); else save.mutate(); }}>{t`Save project review`}</button></> : null}
+    <ConfirmDialog open={confirming} tone="danger" pending={save.isPending}
+      title={triage === "ineligible" ? t`Disqualify project?` : t`Hide project?`}
+      message={triage === "ineligible"
+        ? t`This withdraws the judging assignments. An unpaid entry fee is voided, and a paid entry fee opens a refund case when the event’s refund policy allows it.`
+        : t`This withdraws the judging assignments and hides the project from judging.`}
+      confirmLabel={triage === "ineligible" ? t`Disqualify project` : t`Hide project`}
+      onCancel={() => setConfirming(false)} onConfirm={() => save.mutate()}
+      error={save.error ? new Error(commandErrorText(save.error)) : undefined} />
+    {save.error && !confirming ? <p role="alert" className="text-danger">{commandErrorText(save.error)}</p> : null}
     {row.triage === "ineligible" && row.state !== "withdrawn" ? <div className="flex flex-wrap items-center gap-3 border-t border-line pt-3">
       <p className="text-sm text-muted">{t`Disqualified. Reinstating restores its judging assignments and earlier scores.`}</p>
       <button type="button" className="desk-button inline-flex min-h-11 items-center gap-2" onClick={onReinstate}>

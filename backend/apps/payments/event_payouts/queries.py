@@ -49,8 +49,11 @@ def allowed_actions(obligation, *, request, owner=False, effective_paid=None):
         actions.append("acknowledge_eligibility")
         if payee is not None:
             actions += ["payee_verify", "payee_request_correction"]
-        if (effective_paid if effective_paid is not None else paid(obligation)) == 0:
+        amount_paid = effective_paid if effective_paid is not None else paid(obligation)
+        if amount_paid == 0:
             actions.append("cancel_unpaid")
+        elif amount_paid < obligation.approved_minor:
+            actions.append("close_remainder")
         if ready:
             actions.append("masked_export")
     if rbac.can(request.user, rbac.Action.RECORD_REIMBURSEMENT_PAYOUT, obligation.makerspace_id):

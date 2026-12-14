@@ -2,17 +2,19 @@ from django.utils.translation import gettext
 from apps.operations.durable_dispatch import dispatch
 from django.db import IntegrityError
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import OpenApiResponse, extend_schema
-from rest_framework import status
-from rest_framework.exceptions import ValidationError
+from drf_spectacular.utils import OpenApiResponse, PolymorphicProxySerializer, extend_schema, inline_serializer
+from rest_framework import serializers, status
+from rest_framework.exceptions import ParseError, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api import bulk_import
+from apps.admin_api.bulk_import_parsers import InvalidImportEncoding
 from apps.admin_api.models import BulkImportJob
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.admin_api.serializers_bulk import (
+    BulkImportApplyRefusalSerializer,
     BulkImportApplyResultSerializer,
     BulkImportJobCreateSerializer,
     BulkImportJobSerializer,
@@ -26,14 +28,18 @@ from apps.openapi import BULK_IMPORT_ROWS_EXAMPLE
 from apps.openapi_errors import errors
 
 
-def _rows_from_upload(uploaded_file):
-    """Parse an uploaded import file, mapping bad-input parse errors to 400.
+_ENCODING_ERROR = inline_serializer("BulkImportEncodingError", {
+    "code": serializers.ChoiceField(choices=["invalid_file_encoding"]),
+    "detail": serializers.CharField(),
+})
 
-    rows_from_upload raises ValueError (incl. JSONDecodeError/UnicodeDecodeError,
-    and normalized corrupt-XLSX errors) on malformed files; without this they'd
-    surface as a 500 for what is really user input."""
+
+def _rows_from_upload(uploaded_file):
+    """Parse an uploaded import file, mapping bad-input parse errors to 400."""
     try:
         return bulk_import.rows_from_upload(uploaded_file)
+    except InvalidImportEncoding as exc:
+        raise ParseError(str(exc), code="invalid_file_encoding") from exc
     except ValueError as exc:
         raise ValidationError({"file": str(exc) or gettext("Uploaded file could not be parsed.")})
 
@@ -53,7 +59,8 @@ class BulkImportPreviewView(APIView):
         summary="Preview inventory bulk import",
         request=BulkImportPreviewSerializer,
         responses={200: OpenApiResponse(BulkImportPreviewResultSerializer, description="Import preview with row errors."),
-                   **errors(400, 401, 403, 404, 409)},
+                   400: OpenApiResponse(_ENCODING_ERROR, description="Unsupported file encoding."),
+                   **errors(401, 403, 404, 409)},
         examples=[BULK_IMPORT_ROWS_EXAMPLE],
     )
     def post(self, request, makerspace_id, *args, **kwargs):
@@ -86,7 +93,12 @@ class BulkImportApplyView(APIView):
         summary="Apply inventory bulk import",
         request=BulkImportPreviewSerializer,
         responses={200: OpenApiResponse(BulkImportApplyResultSerializer, description="Import application result."),
-                   **errors(400, 401, 403, 404, 409)},
+                   400: OpenApiResponse(PolymorphicProxySerializer(
+                       component_name="BulkImportApplyError",
+                       serializers=[_ENCODING_ERROR, BulkImportApplyRefusalSerializer],
+                       resource_type_field_name=None,
+                   ), description="Invalid file encoding (invalid_file_encoding), invalid starting stock, or missing asset_units module."),
+                   **errors(401, 403, 404, 409)},
         examples=[BULK_IMPORT_ROWS_EXAMPLE],
     )
     def post(self, request, makerspace_id, *args, **kwargs):
@@ -108,6 +120,13 @@ class BulkImportApplyView(APIView):
                 {"detail": gettext("Import failed due to a data conflict; no changes were applied.")},
                 status=status.HTTP_409_CONFLICT,
             )
+        if not result["applied"]:
+            for row_error in result["errors"]:
+                if row_error.get("code") in {"invalid_initial_stock", "module_disabled"}:
+                    return Response(
+                        {**result, "code": row_error["code"], "detail": gettext("Correct the flagged rows before applying the import.")},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
         return Response(result, status=status.HTTP_200_OK)
 
 
@@ -118,7 +137,8 @@ class BulkImportJobListCreateView(APIView):
         tags=["Bulk import"],
         summary="Create an async inventory bulk import job",
         request=BulkImportJobCreateSerializer,
-        responses={201: BulkImportJobSerializer},
+        responses={201: BulkImportJobSerializer,
+                   400: OpenApiResponse(_ENCODING_ERROR, description="Unsupported file encoding.")},
     )
     def post(self, request, makerspace_id, *args, **kwargs):
         makerspace = _authorized_makerspace(request, makerspace_id)

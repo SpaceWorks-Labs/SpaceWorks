@@ -18,6 +18,28 @@ function mount(onTriaged = vi.fn()) {
 beforeEach(() => { request.mockReset(); });
 
 describe("problem report triage by state", () => {
+  it("starts without an outcome and cannot save", () => {
+    mount();
+    for (const radio of screen.getAllByRole("radio")) expect(radio).not.toBeChecked();
+    const save = screen.getByRole("button", { name: "Save triage" });
+    expect(save).toBeDisabled();
+    fireEvent.click(save);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("saves no issue only when staff deliberately select it", async () => {
+    request.mockResolvedValue({});
+    const onTriaged = mount();
+    fireEvent.click(screen.getByRole("radio", { name: "No issue" }));
+    const save = screen.getByRole("button", { name: "Save triage" });
+    expect(save).toBeEnabled();
+    fireEvent.click(save);
+    await waitFor(() => expect(onTriaged).toHaveBeenCalledTimes(1));
+    expect(request).toHaveBeenCalledExactlyOnceWith("/admin/makerspace/7/problem-reports/3/triage", {
+      method: "POST", body: JSON.stringify({ outcome: "no_issue", resolutions: [], note: "" }),
+    });
+  });
+
   it("an open report needs a quantity before a damage outcome can be saved, then saves it", async () => {
     request.mockResolvedValue({});
     const onTriaged = mount();
@@ -33,6 +55,7 @@ describe("problem report triage by state", () => {
   it("a report already triaged at another desk explains itself and refreshes the queue", async () => {
     request.mockRejectedValue(new StructuredApiError(409, { code: "invalid_transition", detail: "Problem report has already been triaged." }));
     const onTriaged = mount();
+    fireEvent.click(screen.getByRole("radio", { name: "No issue" }));
     fireEvent.click(screen.getByRole("button", { name: "Save triage" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/already moved on/);
     expect(screen.queryByText("Problem report has already been triaged.")).not.toBeInTheDocument();

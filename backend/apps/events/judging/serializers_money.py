@@ -3,7 +3,7 @@
 from rest_framework import serializers
 from apps.payments.money_fields import MoneyField
 
-from .serializers import ClosedSerializer
+from .serializers import ClosedSerializer, CommandInput
 
 from apps.payments.money import MONEY  # noqa: E402
 
@@ -14,6 +14,11 @@ class MissingTeamChargeRead(ClosedSerializer):
     leader_id = serializers.IntegerField()
     amount = MoneyField(**MONEY, allow_null=True)
     currency = serializers.CharField()
+    required_action = serializers.ChoiceField(choices=("raise", "close"))
+
+
+class TeamChargeActionInput(CommandInput):
+    action = serializers.ChoiceField(choices=("raise", "close"), required=False)
 
 
 class DepositRow(ClosedSerializer):
@@ -35,6 +40,7 @@ class DepositSettlementRead(ClosedSerializer):
     settled_at = serializers.DateTimeField(allow_null=True)
     event_ended = serializers.BooleanField()
     rows = DepositRow(many=True)
+    retry_count = serializers.IntegerField()
 
 
 class TeamChargeRead(ClosedSerializer):

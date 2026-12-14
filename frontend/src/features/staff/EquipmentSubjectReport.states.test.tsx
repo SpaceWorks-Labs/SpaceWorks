@@ -25,18 +25,18 @@ it("a refused preview says the report is unavailable for this access and offers 
   expect(screen.queryByRole("button", { name: "Download equipment CSV" })).toBeNull();
 });
 
-it("a loaded report downloads as a CSV file named for the subject and report", async () => {
-  api.staffRequest.mockResolvedValue({ rows: [["request_id"], [42]] });
-  api.staffRequestBlob.mockResolvedValue(new Blob(["a,b"]));
-  const create = vi.fn(() => "blob:csv");
-  Object.assign(URL, { createObjectURL: create, revokeObjectURL: vi.fn() });
-  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+it("a loaded report estimates and prepares a CSV for the same subject", async () => {
+  api.staffRequest.mockImplementation(async path => {
+    if (path.includes("/estimate?")) return { row_count: 1, at_least: false, background_available: true };
+    if (path.includes("/jobs?")) return { results: [] };
+    return { rows: [["request_id"], [42]] };
+  });
   render(view());
   fireEvent.click(screen.getByRole("button", { name: "View equipment report" }));
   fireEvent.click(await screen.findByRole("button", { name: "Download equipment CSV" }));
-  await waitFor(() => expect(click).toHaveBeenCalled());
-  expect(create).toHaveBeenCalled();
-  click.mockRestore();
+  expect(await screen.findByRole("button", { name: "Prepare CSV in background" })).toBeEnabled();
+  await waitFor(() => expect(api.staffRequest).toHaveBeenCalledWith(
+    "/admin/makerspace/17/reports/event-equipment/export/estimate?subject_kind=event&subject_id=45&format=csv"));
 });
 
 it("Hide collapses an open report", async () => {

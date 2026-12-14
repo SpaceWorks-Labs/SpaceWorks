@@ -47,17 +47,19 @@ def _quote(event, member, ticket, invite_code, promo_code, *, actor, admission_l
 
 
 def _existing_registration(event, member, normalized_email, generation, event_hash):
-    if member is not None:
-        existing = EventRegistration.objects.select_for_update().filter(
-            event=event, member=member
-        ).first()
-        if existing:
-            return existing
-    if not settings.PII_ENCRYPTION_ENABLED:
-        return EventRegistration.objects.select_for_update().filter(event=event, email=normalized_email).first()
-    candidates = EventRegistration.objects.select_for_update().filter(
-        event=event, email_hash_generation=generation, email_exact_hash=event_hash
+    from django.db.models import Case, Value, When
+
+    rows = EventRegistration.objects.select_for_update().filter(event=event).order_by(
+        Case(When(status=EventRegistration.Status.CANCELLED, then=Value(1)), default=Value(0)),
+        "-created_at", "-pk",
     )
+    own = rows.filter(member=member).first() if member is not None else None
+    if own and own.status != EventRegistration.Status.CANCELLED:
+        return own
+    if not settings.PII_ENCRYPTION_ENABLED:
+        contact = rows.filter(email=normalized_email).first()
+        return contact if contact and contact.status != EventRegistration.Status.CANCELLED else own or contact
+    candidates = rows.filter(email_hash_generation=generation, email_exact_hash=event_hash)
     existing = next((row for row in candidates if row.email.strip().lower() == normalized_email), None)
     if settings.PII_ENCRYPTION_DUAL_READ:
         from apps.encryption.search import legacy_plaintext_candidates
@@ -66,8 +68,10 @@ def _existing_registration(event, member, normalized_email, generation, event_ha
             EventRegistration.objects.filter(event=event), field_name="email", term=normalized_email, exact=True
         )
         if legacy:
-            return EventRegistration.objects.select_for_update().filter(pk__in=legacy).first() or existing
-    return existing
+            plaintext = rows.filter(pk__in=legacy).first()
+            if plaintext and (not existing or existing.status == EventRegistration.Status.CANCELLED):
+                existing = plaintext
+    return existing if existing and existing.status != EventRegistration.Status.CANCELLED else own or existing
 
 
 def _record_registration(event, actor, registration, status):

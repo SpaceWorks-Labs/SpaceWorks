@@ -71,14 +71,14 @@ describe("import unit options", () => {
 
 describe("Settings › People › Member units switches", () => {
   it("offers unit-scoped staff only with units on, and turns both off together", async () => {
-    staffRequest.mockResolvedValue({});
+    staffRequest.mockResolvedValue({ features_version: "v1" });
     const { rerender } = wrap(<UnitSwitchesSettings space={{ id: 4, enabled_features: ["membership.titles"] }} />);
     expect(screen.queryByRole("checkbox", { name: "Allow unit limits on staff" })).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "Use member units" }));
-    await waitFor(() => expect(JSON.parse(String(staffRequest.mock.calls[0][1].body))).toEqual({ enabled_features: ["membership.titles", "membership.units"] }));
+    await waitFor(() => expect(JSON.parse(String(staffRequest.mock.calls.filter(([, init]) => init?.method === "PATCH")[0][1].body))).toEqual({ expected_features_version: "v1", enabled_features_add: ["membership.units"], enabled_features_remove: [] }));
     rerender(<QueryClientProvider client={new QueryClient()}><UnitSwitchesSettings space={{ id: 4, enabled_features: ["membership.units", "membership.unit_scoped_staff"] }} /></QueryClientProvider>);
     expect(screen.getByRole("checkbox", { name: "Allow unit limits on staff" })).toBeChecked();
     fireEvent.click(screen.getByRole("checkbox", { name: "Use member units" }));
-    await waitFor(() => expect(JSON.parse(String(staffRequest.mock.calls[1][1].body))).toEqual({ enabled_features: [] }));
+    await waitFor(() => expect(JSON.parse(String(staffRequest.mock.calls.filter(([, init]) => init?.method === "PATCH")[1][1].body))).toEqual({ expected_features_version: "v1", enabled_features_add: [], enabled_features_remove: ["membership.units", "membership.unit_scoped_staff"] }));
   });
 });

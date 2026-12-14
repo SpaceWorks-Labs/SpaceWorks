@@ -2,12 +2,16 @@ import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../../../lib/api";
+import { imageUploadMime } from "../../../../components/ui/galleryUpload";
+import { loadDocumentInWindow } from "../../machineDocumentsApi";
 import { machineKeys } from "../../machinesApi";
 
 export type MaintenanceDocument = {
   id: number;
   log_id: number;
   object_key: string;
+  original_filename?: string;
+  content_type?: string;
   size_bytes: number;
   uploaded_by_id: number | null;
   created_at: string;
@@ -37,6 +41,7 @@ export type MaintenanceLog = {
   performed_at: string;
   summary: string;
   cost: string | null;
+  cost_currency?: string;
   parts_note: string;
   created_at: string;
   documents: MaintenanceDocument[];
@@ -75,6 +80,7 @@ export type UploadContract = {
     headers?: Record<string, string>;
   };
 };
+export type MaintenanceDocumentUpload = { object_key: string; original_filename: string };
 
 export const maintenanceKeys = {
   schedules: (machineId: number) => ["maintenance", "schedules", machineId] as const,
@@ -186,7 +192,7 @@ export function usePresignMaintenanceDocument(logId: number) {
         body: JSON.stringify({
           filename: file.name,
           size: file.size,
-          content_type: file.type || "application/octet-stream",
+          content_type: imageUploadMime(file) || "application/octet-stream",
         }),
       },
     ),
@@ -196,9 +202,9 @@ export function usePresignMaintenanceDocument(logId: number) {
 export function useFinalizeMaintenanceDocument(machineId: number, logId: number) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (objectKey: string) => staffRequest<MaintenanceDocument>(
+    mutationFn: (upload: MaintenanceDocumentUpload) => staffRequest<MaintenanceDocument>(
       `/admin/maintenance/logs/${logId}/documents/`,
-      { method: "POST", body: JSON.stringify({ object_key: objectKey }) },
+      { method: "POST", body: JSON.stringify(upload) },
     ),
     onSuccess: async () => {
       await Promise.all([
@@ -211,10 +217,9 @@ export function useFinalizeMaintenanceDocument(machineId: number, logId: number)
 
 export function useMaintenanceDocumentUrl() {
   return useMutation({
-    mutationFn: (id: number) => staffRequest<{ url: string }>(
-      `/admin/maintenance/log-documents/${id}/url/`,
+    mutationFn: ({ id, tab }: { id: number; tab: Window | null }) => loadDocumentInWindow(
+      tab, () => staffRequest<{ url: string }>(`/admin/maintenance/log-documents/${id}/url/`),
     ),
-    onSuccess: ({ url }) => window.open(url, "_blank", "noopener,noreferrer"),
   });
 }
 

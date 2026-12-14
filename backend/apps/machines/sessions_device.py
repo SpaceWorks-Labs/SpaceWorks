@@ -37,9 +37,16 @@ def attributed_member(machine, request):
     ).first()
 
 
+@transaction.atomic
 def _open(job):
     from apps.machines.models import MachineSession
+    from apps.machines.sessions_state import sessions_on
+    from apps.makerspaces.models import Makerspace
+
     request, machine = job.service_request, job.machine
+    space = Makerspace.objects.select_for_update(no_key=True).get(pk=machine.makerspace_id)
+    if not sessions_on(space):
+        return None
     if MachineSession.objects.filter(service_request=request, source="device").exists():
         return None
     member = attributed_member(machine, request)

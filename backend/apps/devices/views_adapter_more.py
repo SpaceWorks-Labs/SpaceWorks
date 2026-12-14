@@ -1,13 +1,14 @@
 """Signed Device Adapter API v1 routes, part 2: job dispatch + files, kiosk checkout, media (signaling, frames,
 recording). Same authentication, tenant gating and 404-when-off behaviour as ``views_adapter``; every one is in
 ``route_registry_adapter`` and delegates to a service (no rule lives in a view)."""
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.response import Response
 
 from apps.devices import services_adapter_jobs as jobs
 from apps.devices import services_adapter_kiosk as kiosk
 from apps.devices import services_adapter_media as media
-from apps.devices.openapi_adapter import RESPONSES
+from apps.devices.errors import DeviceErrorSerializer
+from apps.devices.openapi_adapter import REQUESTS, RESPONSES
 from apps.devices.views_adapter import ERRORS, TAG, _doc
 from apps.devices.views_adapter_base import SignedAdapterView, SignedCredentialView
 
@@ -106,7 +107,12 @@ class AdapterMediaSnapshotView(SignedAdapterView):
 
 
 class AdapterMediaRecordingView(SignedAdapterView):
-    @_doc("Presigned upload for an opt-in recording clip; retention-limited and audited (signed)", "recording",
-          "recording", code=201)
+    @extend_schema(
+        tags=[TAG], summary="Presigned upload for an opt-in recording clip (signed)",
+        request=REQUESTS["recording"],
+        responses={**ERRORS, 201: RESPONSES["recording"],
+                   400: OpenApiResponse(DeviceErrorSerializer, description="invalid_payload, upload_limit or content_type_not_allowed."),
+                   409: OpenApiResponse(DeviceErrorSerializer, description="recording_already_requested or adapter_media_bytes_quota_reached.")},
+    )
     def post(self, request, watch_id):
         return Response(media.recording_upload(request.user, watch_id, request.data), status=201)

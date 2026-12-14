@@ -50,6 +50,17 @@ describe("AnalyticsPanel", () => {
     renderPanel();
     expect(await screen.findByText(/Ask your Space Manager to connect Metabase/)).toBeTruthy();
   });
+  it("names analytics views that the connection reports as failed", async () => {
+    staffRequest.mockImplementation(async (path: string) => path.endsWith("/connection")
+      ? { ...connection, views_failed: ["refund_cases"] }
+      : summary({ can_manage: true, configured: false, dashboards: [] }));
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Connection settings" }));
+    const warning = await screen.findByText("Some analytics views could not be rebuilt.");
+    const alert = warning.closest('[role="alert"]');
+    expect(alert).toBeVisible();
+    expect(alert).toHaveTextContent("refund_cases");
+  });
 
   it("shows the password once after creating the login, and never the embed secret", async () => {
     staffRequest.mockImplementation(async (path: string, options?: RequestInit) => {

@@ -26,14 +26,29 @@ export function PersonalApiAccessPage() {
   const [name, setName] = useState("");
   const [scopes, setScopes] = useState<string[]>([]);
   const [space, setSpace] = useState<string>("");
-  const [days, setDays] = useState(90);
+  const [days, setDays] = useState("90");
+  const expiresInDays = Number(days);
+  const validDays = Number.isInteger(expiresInDays) && expiresInDays >= 1 && expiresInDays <= 365;
   const [secret, setSecret] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ kind: "token" | "app"; id: number } | null>(null);
   const creating = useRef(false);
   const revoking = useRef(false);
+  const attempt = useRef<{ signature: string; key: string } | null>(null);
   const create = useMutation({
-    mutationFn: () => createAccessToken({ name, scopes, makerspace: space ? Number(space) : null, expires_in_days: days }),
+    mutationFn: () => {
+      const body = { name: name.trim(), scopes: [...scopes].sort(), makerspace: space ? Number(space) : null, expires_in_days: expiresInDays };
+      const signature = JSON.stringify(body);
+      if (attempt.current?.signature !== signature) attempt.current = { signature, key: crypto.randomUUID() };
+      return createAccessToken(body, attempt.current.key);
+    },
+    onError: error => {
+      if (error instanceof StructuredApiError && error.status === 409
+          && (error.code === "token_already_created" || error.code === "token_limit_reached")) {
+        void queryClient.invalidateQueries({ queryKey: accessTokensKey });
+      }
+    },
     onSuccess: (created) => {
+      attempt.current = null;
       setSecret(created.token); setName(""); setScopes([]); setSpace("");
       void queryClient.invalidateQueries({ queryKey: accessTokensKey });
     },
@@ -42,7 +57,12 @@ export function PersonalApiAccessPage() {
   const revoke = useMutation({
     mutationFn: (target: { kind: "token" | "app"; id: number }) => target.kind === "token"
       ? revokeAccessToken(target.id) : disconnectApp(target.id),
-    onSuccess: () => {
+    onSuccess: (_result, target) => {
+      if (target.kind === "token" && create.error instanceof StructuredApiError
+          && create.error.code === "token_already_created" && create.error.body.token_id === target.id) {
+        attempt.current = null;
+        create.reset();
+      }
       void queryClient.invalidateQueries({ queryKey: accessTokensKey });
       void queryClient.invalidateQueries({ queryKey: connectedAppsKey });
     },
@@ -57,9 +77,11 @@ export function PersonalApiAccessPage() {
   const scopeLabels = new Map(options.map(option => [option.value, option.label]));
   const describeScopes = (values: string[]) => values.map(value => scopeLabels.get(value) ?? t`Permission label unavailable`).join(", ");
   const needsSpace = scopes.some((value) => options.find((option) => option.value === value)?.needs_space);
-  const errors = placeFieldErrors(create.error, ["name", "scopes", "expires_in_days", ...(needsSpace ? ["makerspace"] : [])]);
+  const replay = create.error instanceof StructuredApiError && create.error.status === 409 && create.error.code === "token_already_created";
+  const errors = placeFieldErrors(create.error, ["name", "scopes", "expires_in_days", ...(needsSpace ? ["makerspace"] : [])],
+    replay ? t`This token was already created. If you did not receive it, revoke it before creating a replacement.` : "");
   const submit = () => {
-    if (creating.current || !name.trim() || !scopes.length || (needsSpace && !space)) return;
+    if (creating.current || !validDays || !name.trim() || !scopes.length || (needsSpace && !space)) return;
     creating.current = true;
     create.mutate();
   };
@@ -88,8 +110,9 @@ export function PersonalApiAccessPage() {
             </select></Field> : null}
           <Field label={t`Expires after (days, up to 365)`} error={errors.on("expires_in_days")}>
             <input type="number" min={1} max={365} className="desk-input w-32" value={days}
-              onChange={(event) => setDays(Math.min(365, Math.max(1, Number(event.target.value) || 90)))} /></Field>
-          <button className="desk-button-primary" disabled={!name.trim() || !scopes.length || (needsSpace && !space) || create.isPending}
+              onChange={(event) => setDays(event.target.value)}
+              onBlur={() => setDays(String(Math.min(365, Math.max(1, Number(days) || 90))))} /></Field>
+          <button className="desk-button-primary" disabled={!validDays || !name.trim() || !scopes.length || (needsSpace && !space) || create.isPending}
             onClick={submit}>{create.isPending ? <><BoxArt size={16} mono />{t`Creating…`}</> : t`Create token`}</button>
           {errors.general ? <ErrorText message={errors.general} onRetry={isRetryable(create.error) ? submit : undefined} /> : null}
           {secret ? <ApiClientSecretReveal secret={secret} onDismiss={() => setSecret(null)} /> : null}

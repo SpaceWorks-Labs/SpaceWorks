@@ -23,7 +23,7 @@ function starter(type: QuestionType): Partial<Question> {
 }
 
 /** `memberCard`: a membership join form, whose plain answers may print on the member card (parity O-B4). */
-export function FormBuilderV2({ value, onChange, errors = {}, context, memberCard = false, quiz = false }: { value: FormSchemaV2; onChange: (value: FormSchemaV2) => void; errors?: Record<string, string>; context?: FormContext; memberCard?: boolean; quiz?: boolean }) {
+export function FormBuilderV2({ value, onChange, errors = {}, context, currency, memberCard = false, quiz = false }: { value: FormSchemaV2; onChange: (value: FormSchemaV2) => void; errors?: Record<string, string>; context?: FormContext; currency?: string; memberCard?: boolean; quiz?: boolean }) {
   const [type, setType] = useState<QuestionType>("short_text");
   const [announcement, setAnnouncement] = useState("");
   const available = QUESTION_TYPES.filter(item => (!quiz || (QUIZ_TYPES as readonly string[]).includes(item)) && (context !== "stage" || !["date_of_birth", "age_at_event"].includes(item)) && (item !== "file" || context));
@@ -70,7 +70,7 @@ export function FormBuilderV2({ value, onChange, errors = {}, context, memberCar
           sensitive: financeFile, disclosure: { organizer: !financeFile, reviewer: false, judge: false },
           ...starter(selectedType),
           ...(quiz ? { quiz: { points: 0 } } : {}),
-          ...(selectedType === "money" ? { money: { currencies: ["INR"], min_minor: 0, max_minor: 10000000 } } : {}),
+          ...(selectedType === "money" ? { money: { currencies: currency ? [currency.toUpperCase()] : [], min_minor: 0, max_minor: 10000000 } } : {}),
           ...(selectedType === "file" && context ? { file: { purpose: FILE_PURPOSES[context], max_files: 1, max_bytes_each: 10485760 } } : {}),
           ...(selectedType === "itinerary" ? { itinerary: { modes: [...TRAVEL_MODES] } } : {}) }] });
       }}><Plus size={20} aria-hidden="true" />{t`Add question`}</button>

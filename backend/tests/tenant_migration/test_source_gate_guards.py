@@ -32,6 +32,10 @@ def test_real_application_tree_has_total_source_gate_coverage():
     assert coverage["lifecycle"]
     assert coverage["objects"]
     assert coverage["fanouts"]
+    assert "apps.events.views_checkin_station.EventStationSessionView.delete" in {
+        entry.target for entry in coverage["http"] if entry.participates
+    }
+    assert "apps.data_export.services._fail_job" in {entry.target for entry in coverage["objects"]}
 
 
 def test_event_personal_broadcast_task_resolves_its_campaign_tenant():
@@ -170,6 +174,7 @@ def test_http_guard_rejects_deliberate_unscoped_anonymous_write(tmp_path):
         "class EscapedView:\n"
         "    permission_classes = [AllowAny]\n"
         "    def post(self, request):\n"
+        "        boundary_tenant_write(123)\n"
         "        return mutate_tenant()\n",
     )
 

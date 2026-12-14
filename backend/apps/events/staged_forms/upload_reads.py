@@ -1,5 +1,7 @@
 """Selected-revision disclosure and private byte reads reauthorize every chunk."""
 from datetime import timedelta
+from pathlib import PurePosixPath
+from urllib.parse import quote
 from django.utils import timezone
 from django.http import HttpResponse, StreamingHttpResponse
 from apps.accounts import rbac
@@ -10,6 +12,9 @@ from apps.makerspaces.private_upload_transport import ObjectLocator, resolve_ran
 from apps.payments.event_payouts.errors import require
 from .upload_models import StageFormAsset
 from .http import member_event
+
+DOWNLOAD_EXTENSIONS = {"application/pdf": ("pdf",), "image/jpeg": ("jpg", "jpeg", "jpe"),
+                       "image/png": ("png",), "image/heic": ("heic", "heif")}
 
 
 def reference_matches(asset, reference):
@@ -35,11 +40,15 @@ def project_references(*, response, selected, question, references, owner=False,
             path = f"/api/v1/admin/events/{response.event_id}/stage-files/{asset.pk}/download/?response_revision={selected.revision}"
         # Staff projections contain only an opaque authorized route, no raw IDs,
         # hashes, object locators or the user's original filename.
-        result.append({"download_url": path, "mime": asset.canonical_mime, "bytes": asset.actual_bytes})
+        reference = {"download_url": path, "mime": asset.canonical_mime, "bytes": asset.actual_bytes}
+        if owner:
+            reference.update(asset_id=asset.pk, generation=asset.generation, sha256=asset.sha256,
+                             filename=asset.original_filename)
+        result.append(reference)
     return result
 
 
-def authorize(request, *, event_id, asset_id, makerspace_id=None, stage_form_id=None, staff=False):
+def authorize(request, *, event_id, asset_id, makerspace_id=None, stage_form_id=None, staff=False, include_filename=False):
     from apps.makerspaces.guards import require_module
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     from apps.presence.guard import require_active_principal
@@ -98,19 +107,28 @@ def authorize(request, *, event_id, asset_id, makerspace_id=None, stage_form_id=
         except (KeyError, ValueError, TypeError):
             require(False, "selected_revision_required", status=400)
         from .upload_snapshot import selected_snapshot
-        selected, snapshot = selected_snapshot(actor, event, asset, revision)
-        require(asset.question_id in allowed and selected.form_revision_id == asset.form_revision_id and any(
-            answer["id"] == asset.question_id and answer["type"] == "file" and any(reference_matches(asset, ref)
-            for ref in answer["value"]) for answer in snapshot["answers"]), "not_found", status=404)
+        with selected_snapshot(actor, event, asset, revision) as (selected, snapshot):
+            require(asset.question_id in allowed and selected.form_revision_id == asset.form_revision_id and any(
+                answer["id"] == asset.question_id and answer["type"] == "file" and any(reference_matches(asset, ref)
+                for ref in answer["value"]) for answer in snapshot["answers"]), "not_found", status=404)
+            _require_available(asset)
+            return (asset, asset.original_filename) if include_filename else asset
+    _require_available(asset)
+    if include_filename:
+        from .views_member import owner_read
+        return asset, owner_read(asset.event, request.user, asset.assignment.response, lambda: asset.original_filename)
+    return asset
+
+
+def _require_available(asset):
     require(asset.expired_at is None and (asset.expires_at is None or timezone.now() < asset.expires_at)
             and asset.state not in ("expired", "deleting", "deleted"), "stage_file_expired", status=410)
     require(asset.state in ("ready", "attached") and asset.scan_status in ("clean", "skipped"), "stage_file_unavailable")
-    return asset
 
 
 def download(request, **kwargs):
     from .storage import storage
-    asset = authorize(request, **kwargs)
+    asset, filename = authorize(request, include_filename=True, **kwargs)
     try:
         byte_range = resolve_range(request.headers.get("Range"), asset.actual_bytes)
     except PrivateTransportError:
@@ -129,6 +147,15 @@ def download(request, **kwargs):
     response["Accept-Ranges"] = "bytes"
     if byte_range.partial:
         response["Content-Range"] = byte_range.content_range
-    response["Content-Disposition"] = 'attachment; filename="stage-file"'
+    extensions = DOWNLOAD_EXTENSIONS.get(asset.canonical_mime, ("bin",))
+    fallback = f"stage-file-{asset.pk}.{extensions[0]}"
+    original = PurePosixPath(filename.replace("\\", "/")).name
+    if original and original not in {".", ".."}:
+        name = PurePosixPath(original)
+        if name.suffix[1:].lower() not in extensions:
+            original = f"{name.stem}.{extensions[0]}"
+        response["Content-Disposition"] = f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(original, safe='')}"
+    else:
+        response["Content-Disposition"] = f'attachment; filename="{fallback}"'
     response["Content-Security-Policy"] = "default-src 'none'; sandbox"
     return response

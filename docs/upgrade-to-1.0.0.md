@@ -105,13 +105,19 @@ New relative to the 0.11.0 candidate tree (the state at the 0.11.0 notes commit)
 | `procurement` | `0011_money_three_decimals` | Three-decimal money. |
 | `shop` | `0003` to `0008` (6 migrations, from `0003_shop_event_offer`) | Event offers, three-decimal money, order idempotency key, order request fingerprint (`0007`), stock movement delete guard (`0008`). |
 
-`makerspaces.0152`, `machines.0039` and `machines.0040` were revised during the release work. A database that applied an earlier source build of this branch should be restored from backup or rebuilt rather than moved forward over those migrations.
-
 `machines/0017_seed_machine_type_metering_packs` was also edited so that a fresh database keeps the built-in names; databases that already applied it are corrected by `0034`.
 
 Installations coming from 0.9.2 or 0.9.3 additionally apply every migration added in the 0.11.0 candidate (for example `hardware_requests` `0030` and `0031`).
 
 Because `audit.0011` is non-atomic, an interrupted run can leave an invalid `audit_venue_fee_payment_idx`. Before retrying, check `pg_index.indisvalid` for that index and, if it is invalid, drop it with `DROP INDEX CONCURRENTLY` and rerun the migrations. Several new migrations add database guards or data steps with no-op reverses, so they are not reversed by an application-image rollback.
+
+### Repair for earlier 1.0 source builds
+
+Keep the standard pre-update backup. During forward PostgreSQL migration, Django checks databases that
+already applied `makerspaces.0152`, `machines.0039` or `machines.0040`. It restores older account-profile
+schema and tenant-scoped machine grant indexes in place before dependent migrations run. It also
+reconciles earlier certification conversions where retained records prove the change, preserving later
+staff decisions. `update.sh` prints a `SpaceWorks pre-1.0 repair:` summary for repairs that commit.
 
 ## New environment variables
 
@@ -163,6 +169,8 @@ Operators coming from 0.9.2 or 0.9.3 also have every variable added for the 0.11
 5. Check related facts, event linked finance and the loan-context reports with an authorized and an unauthorized staff actor.
 6. Check a display screen and, if used, an Anthias player; the Redis container (`redis-cli ping` inside it) and that `redis_data` is mounted; one machine type's consumables. Check existing Shop orders, a QR revocation and its audit record, and any printed output used by the installation.
 
-If an update fails, preserve logs and the previous artifact. An application-image rollback does not undo forward database migrations. Use the [database recovery procedure](update-recovery.md) for the verified backup and matching object state. Upgrades are **forward-only by policy**: the updater refuses to deploy a release older than the one installed, so the only way back to 0.9.2 is restoring the verified pre-update backup ([Rolling back](install-and-update.md#rolling-back)). The automatic rollback after a *failed* update only restarts the images that were running when it began.
+To return to the previous release, run `bash scripts/update.sh --rollback` or select **8) Roll back to the previous release and restore the pre-update database** in the installer. It verifies and restores the pre-update PostgreSQL backup and host configuration, then starts the previous image tags and records the result in `deployment.log`. Database changes since the backup are discarded. If uploaded files also need recovery, use the matching object-storage backup. See [Rolling back](install-and-update.md#rolling-back) and [database recovery](update-recovery.md).
+
+The upgrade rehearsal installs 0.9.3, inventories its schema, upgrades to the candidate build, and checks for new required columns on existing tables that lack database defaults. It then rolls back, compares the restored schema and seeded data with 0.9.3, and writes a record through the old backend image.
 
 Release status: the complete backend/runtime regression, browser suite, PostgreSQL scenarios for the new connections, deployment and old-version upgrade acceptance are still pending. Do not read this procedure as a record that those checks have already passed.

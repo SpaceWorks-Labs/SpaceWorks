@@ -1,5 +1,145 @@
 {
  "description": "Card rendering geometry in millimetres unless a field names pixels or points.",
+ "font_fallback": {
+  "cases": [
+   {
+    "expected": [],
+    "id": "latin",
+    "primary": [
+     [
+      77,
+      77
+     ],
+     [
+      97,
+      97
+     ],
+     [
+      101,
+      101
+     ],
+     [
+      107,
+      107
+     ],
+     [
+      114,
+      114
+     ]
+    ],
+    "text": "Maker",
+    "weight": 400
+   },
+   {
+    "expected": [],
+    "id": "covered",
+    "primary": [
+     [
+      20140,
+      20140
+     ],
+     [
+      26481,
+      26481
+     ]
+    ],
+    "text": "\u6771\u4eac",
+    "weight": 400
+   },
+   {
+    "expected": [
+     "regular-0",
+     "regular-1"
+    ],
+    "id": "card",
+    "primary": [
+     [
+      65,
+      65
+     ]
+    ],
+    "text": "A\u4eac\u4eac\u4e00\ud842\udfb7\ud55c",
+    "weight": 400
+   },
+   {
+    "expected": [
+     "bold-0",
+     "bold-1"
+    ],
+    "id": "certificate-draft",
+    "primary": [
+     [
+      20140,
+      20140
+     ],
+     [
+      26481,
+      26481
+     ]
+    ],
+    "text": "\u6771\u4eac\ud842\udfb7\ud55c",
+    "weight": 700
+   }
+  ],
+  "manifest": {
+   "bold": [
+    {
+     "id": "bold-0",
+     "ranges": [
+      [
+       20140,
+       20140
+      ],
+      [
+       26481,
+       26481
+      ],
+      [
+       134071,
+       134071
+      ]
+     ]
+    },
+    {
+     "id": "bold-1",
+     "ranges": [
+      [
+       54620,
+       54620
+      ]
+     ]
+    }
+   ],
+   "regular": [
+    {
+     "id": "regular-0",
+     "ranges": [
+      [
+       20140,
+       20140
+      ],
+      [
+       26481,
+       26481
+      ],
+      [
+       134071,
+       134071
+      ]
+     ]
+    },
+    {
+     "id": "regular-1",
+     "ranges": [
+      [
+       54620,
+       54620
+      ]
+     ]
+    }
+   ]
+  }
+ },
  "layer_boxes": [
   {
    "center_mm": [
@@ -482,5 +622,20 @@
   "pdf_rotation": 30,
   "size_mm": 12.45090909,
   "stock": "cr80-landscape"
+ },
+ "watermark_cjk": {
+  "baseline_below_center_mm": 14.0,
+  "input": {
+   "angle_deg": 42,
+   "asset_id": null,
+   "colour": "#006E63",
+   "kind": "text",
+   "opacity_pct": 17,
+   "text": "\ud842\udfb7\u6771\u4eac \ud55c\uae00\u5de5\u623f"
+  },
+  "opacity": 0.17,
+  "pdf_rotation": -42,
+  "size_mm": 42.0,
+  "stock": "a4-portrait"
  }
 }

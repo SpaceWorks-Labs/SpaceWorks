@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import { loaders, tags, version } from "virtual:spaceworks-api-tags";
 import type { ApiTagPayload, ApiTagSummary } from "./apiReferenceModel";
 import { ApiOperationSection, MethodPill } from "./ApiOperationSection";
+import { configuredApiUrl } from "../../../lib/runtimeConfig";
 import { LogoLoader } from "../../../components/LogoLoader";
 
 export const API_REFERENCE_PATH = "/docs/api/reference";
@@ -57,7 +58,7 @@ function ApiTagPage({ summary }: { summary: ApiTagSummary }) {
   useEffect(() => {
     if (payload && hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
   }, [payload, hash]);
-  const origin = typeof window === "undefined" ? "" : window.location.origin;
+  const origin = configuredApiUrl().replace(/\/api$/, "");
   return <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_16rem] xl:gap-12">
     <div className="grid min-w-0 gap-8">
       <header className="grid max-w-[72ch] gap-3">

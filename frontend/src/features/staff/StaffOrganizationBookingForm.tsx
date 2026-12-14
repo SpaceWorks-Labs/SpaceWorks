@@ -2,6 +2,8 @@ import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
+import { invalidatePaymentViews } from "./paymentsApi";
+import { organizationHoursKeys } from "./organizationHoursApi";
 import { staffRequest } from "../../lib/api";
 import { bookingKeys, type BookableSpace, type Booking } from "./bookingsApi";
 import { StaffBookingAvailability } from "./StaffBookingAvailability";
@@ -34,12 +36,14 @@ export function StaffOrganizationBookingForm({ makerspaceId, space }: { makerspa
     mutationFn: (body: { organization_id: number; contact_member_id: number; starts_at: string; ends_at: string; note: string }) =>
       staffRequest<Booking>(`/admin/spaces/${space.id}/organization-bookings/`, { method: "POST", body: JSON.stringify(body) }),
     onSuccess: async () => {
+      invalidatePaymentViews(client, makerspaceId);
       setOrganizationId(0); setContactId(0); setNote("");
       await Promise.all([
         client.invalidateQueries({ queryKey: bookingKeys.bookings(space.id) }),
         client.invalidateQueries({ queryKey: bookingKeys.availability(space.id) }),
         client.invalidateQueries({ queryKey: bookingKeys.spaces(makerspaceId) }),
         client.invalidateQueries({ queryKey: ["booking-queue", makerspaceId] }),
+        client.invalidateQueries({ queryKey: organizationHoursKeys.all }),
         client.invalidateQueries({ queryKey: ["public-space-availability"] }),
       ]);
     },

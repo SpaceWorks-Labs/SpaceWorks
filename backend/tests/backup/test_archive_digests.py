@@ -1,6 +1,6 @@
 from datetime import timedelta
 import hashlib
-from io import BytesIO, StringIO
+from io import BytesIO
 import json
 from pathlib import Path
 import shutil
@@ -17,9 +17,9 @@ from apps.accounts.models import User
 from apps.backup import archive_builder, storage
 from apps.backup.archive_payload import _build_info
 from apps.backup.archive_import import import_disaster_archive
-from apps.backup.management.commands.backup_control import Command
 from apps.backup.models import BackupArchive, RestoreOperation
 from apps.makerspaces.models import Makerspace
+from tests.backup.import_preflight_test_support import make_import_fixture
 
 
 def _restore(stage=RestoreOperation.Stage.CLAIMED, *, archive_sha256=""):
@@ -156,93 +156,40 @@ def test_built_archive_manifest_contains_streamed_content_ledger(
 
 @pytest.mark.django_db
 def test_preflight_rejects_altered_declared_bundle_file(tmp_path):
-    _actor, restore = _restore()
-    bundle = tmp_path / "bundle"
-    bundle.mkdir()
-    database = bundle / "database.dump"
-    database.write_bytes(b"original")
-    contents = [{
-        "path": "database.dump",
-        "size": len(b"original"),
-        "sha256": hashlib.sha256(b"original").hexdigest(),
-    }]
-    manifest_path = bundle / "manifest.json"
-    manifest_path.write_text(json.dumps(_manifest(restore, contents=contents)))
-    database.write_bytes(b"altered")
+    fixture = make_import_fixture(tmp_path, restore_facts={"objects": [], "settings": {}})
+    archive = BackupArchive.objects.create(
+        id=fixture.manifest["archive_id"], scope="deployment", status="available",
+        object_key="backup-archives/deployment/altered.tar.age",
+        archive_sha256=fixture.expected_sha256, manifest=fixture.manifest, age_encrypted=True,
+        expires_at=timezone.now() + timedelta(days=1),
+    )
+    restore = RestoreOperation.objects.create(
+        archive=archive, kind="rollback_in_place", stage="claimed",
+    )
+    fixture.members["database.dump"] = b"altered"
+    fixture.write(sign=False)
 
-    with pytest.raises(CommandError, match="database.dump"):
+    with pytest.raises(CommandError, match=r"\[component_digest\].*database.dump"):
         call_command(
-            "backup_control",
-            "preflight",
-            str(restore.pk),
-            "--manifest",
-            str(manifest_path),
-            "--bundle",
-            str(bundle),
+            "backup_control", "preflight", str(restore.pk),
+            "--encrypted-file", str(fixture.encrypted),
+            "--decrypted-bundle", str(fixture.bundle),
         )
+    restore.refresh_from_db()
+    assert restore.stage == RestoreOperation.Stage.CLAIMED
 
 
 @pytest.mark.django_db
-def test_preflight_accepts_v1_manifest_without_content_ledger(
-    monkeypatch, settings, tmp_path
-):
+def test_preflight_rejects_unsigned_v1_manifest_without_content_ledger(tmp_path):
     _actor, restore = _restore()
-    settings.BACKUP_OPS_DIR = tmp_path
     manifest_path = tmp_path / "manifest.json"
     manifest_path.write_text(json.dumps(_manifest(
         restore, format_name="spaceworks-phase5a-v1"
     )))
-    monkeypatch.setattr(
-        Command, "_check_setting_policies", staticmethod(lambda _archived: None)
-    )
-    monkeypatch.setattr(
-        "apps.backup.backup_control_preflight.shutil.which",
-        lambda _command: "/usr/bin/tool",
-    )
-
-    class Cursor:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_args):
-            return None
-
-        def execute(self, query):
-            assert query == "SHOW server_version_num"
-
-        def fetchone(self):
-            return (160000,)
-
-    class Connection:
-        def cursor(self):
-            return Cursor()
-
-    monkeypatch.setattr(
-        "apps.backup.backup_control_preflight.connections",
-        {"default": Connection()},
-    )
-
-    class Client:
-        def head_bucket(self, **_kwargs):
-            return {}
-
-    monkeypatch.setattr(storage, "client", lambda: Client())
-    output = StringIO()
-
-    call_command(
-        "backup_control",
-        "preflight",
-        str(restore.pk),
-        "--manifest",
-        str(manifest_path),
-        "--bundle",
-        str(tmp_path),
-        stdout=output,
-    )
-
+    with pytest.raises(CommandError, match=r"\[format_unsupported\]"):
+        call_command("backup_control", "preflight", str(restore.pk), "--manifest", str(manifest_path))
     restore.refresh_from_db()
-    assert restore.stage == RestoreOperation.Stage.PREFLIGHT
-    assert "preflight-ok" in output.getvalue()
+    assert restore.stage == RestoreOperation.Stage.CLAIMED
 
 
 @pytest.mark.django_db

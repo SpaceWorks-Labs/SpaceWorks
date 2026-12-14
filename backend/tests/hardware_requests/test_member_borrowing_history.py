@@ -140,7 +140,8 @@ def test_merged_account_ownership_is_read_without_widening_normal_workflow_scope
 @pytest.mark.parametrize("condition", ["restricted", "suspended", "inactive", "walk_in", "revoked"])
 def test_account_or_membership_restrictions_refuse_the_owners_own_rows(own_history, condition):
     w = own_history
-    request_row(w)
+    loan = request_row(w, status="issued")
+    request_row(w, status="returned")
     if condition == "revoked":
         role = w.space.roles.get(slug="member")
         MakerspaceMembership.objects.create(makerspace=w.space, user=w.owner, role="custom", assigned_role=role, status="revoked")
@@ -153,7 +154,15 @@ def test_account_or_membership_restrictions_refuse_the_owners_own_rows(own_histo
     else:
         w.owner.access_status = condition
         w.owner.save(update_fields=["access_status"])
-    assert authenticated_client(w.owner).get(w.url).status_code == 403
+    client = authenticated_client(w.owner)
+    response = client.get(w.url)
+    assert response.status_code == 403 and response.data["code"] == "permission_denied"
+    current = client.get(f"{w.url}?period=current")
+    if condition == "restricted":
+        assert current.status_code == 200 and "code" not in current.data
+        assert [row["id"] for row in current.data["results"]] == [loan.pk]
+    else:
+        assert current.status_code == 403 and current.data["code"] == "permission_denied"
 
 
 @pytest.mark.parametrize("state", ["suspended", "archived"])

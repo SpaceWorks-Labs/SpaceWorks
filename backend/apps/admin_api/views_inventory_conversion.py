@@ -1,6 +1,7 @@
 """Explicit quantity <-> individual conversion for one inventory product (decision 1091)."""
 
 from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.response import Response
@@ -10,7 +11,7 @@ from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.admin_api.serializers_inventory import InventoryProductAdminSerializer
 from apps.inventory.models import InventoryAsset, InventoryProduct, TrackingMode
-from apps.inventory.tracking_conversion import convert_tracking_mode
+from apps.inventory.tracking_conversion import MAX_CONVERSION_UNITS, convert_tracking_mode
 from apps.inventory.tracking_conversion_blockers import conversion_blockers
 from apps.makerspaces.guards import require_module
 from apps.openapi_errors import errors
@@ -59,6 +60,10 @@ class InventoryConvertTrackingView(APIView):
         target = (TrackingMode.QUANTITY if product.tracking_mode == TrackingMode.INDIVIDUAL else TrackingMode.INDIVIDUAL)
         blockers = conversion_blockers(product, target)
         to_individual = target == TrackingMode.INDIVIDUAL
+        if to_individual and product.total_quantity > MAX_CONVERSION_UNITS:
+            blockers.append({"code": "conversion_unit_limit",
+                             "detail": gettext("A conversion can create at most 500 units."),
+                             "count": product.total_quantity})
         retire = 0 if to_individual else InventoryAsset.objects.filter(product=product).exclude(
             status=InventoryAsset.Status.RETIRED).count()
         return Response({"current": product.tracking_mode, "target": target,
@@ -69,6 +74,7 @@ class InventoryConvertTrackingView(APIView):
         tags=["Admin inventory"], summary="Convert an item between quantity and individual tracking",
         description=("Audited and atomic. quantity -> individual creates exactly `total_quantity` units; "
                      "individual -> quantity retires the (all in-stock) units and revokes their QR codes. "
+                     "400 `conversion_unit_limit` if more than 500 units would be created. "
                      "409 `conversion_blocked` names every blocker; 409 `already_target_mode` if nothing to do."),
         request=ConvertTrackingSerializer,
         responses={200: InventoryProductAdminSerializer, **errors(400, 401, 403, 404, 409, 423)},

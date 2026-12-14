@@ -22,11 +22,11 @@ class MakerspaceMembershipSettings(models.Model):
     configured = models.BooleanField(default=False)
     join_mode = models.CharField(max_length=16, choices=JoinMode.choices, default=JoinMode.APPROVAL)
     # Decision 975: WHEN the form is asked, independent of `join_mode` (who may join / who decides).
-    join_order = models.CharField(max_length=16, choices=JoinOrder.choices, default=JoinOrder.FORM_FIRST)
-    form_due_days = models.PositiveSmallIntegerField(default=7)
+    join_order = models.CharField(max_length=16, choices=JoinOrder.choices, default=JoinOrder.FORM_FIRST, db_default="form_first")
+    form_due_days = models.PositiveSmallIntegerField(default=7, db_default=7)
     # Typed-predicate allow-list (`membership_auto_approval`); empty list + auto_approve = approve on submit.
-    auto_approve = models.BooleanField(default=False)
-    auto_approval_conditions = models.JSONField(default=list, blank=True)
+    auto_approve = models.BooleanField(default=False, db_default=False)
+    auto_approval_conditions = models.JSONField(default=list, db_default=[], blank=True)
     vouches_required = models.PositiveSmallIntegerField(default=1)
     voucher_min_tenure_days = models.PositiveIntegerField(default=30)
     voucher_pending_limit = models.PositiveSmallIntegerField(default=3)

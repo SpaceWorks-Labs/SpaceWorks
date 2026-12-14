@@ -22,6 +22,14 @@ const base: MemberPayment = {
 };
 
 describe("MemberPaymentRows", () => {
+  it("P4-7 shows native payment guidance without a web payment action", () => {
+    render(<MemberPaymentRows onCheckout={vi.fn()} payments={[{
+      ...base, status: "pending", continue_in_app: true, online_payment_available: false,
+    }]} />);
+    expect(screen.getByText("Finish paying in the app.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Generate payment link" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Pay at the space")).not.toBeInTheDocument();
+  });
   it("shows the payer the refunds recorded on their charge, never a failed attempt", () => {
     render(
       <MemberPaymentRows

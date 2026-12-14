@@ -52,7 +52,7 @@ class PaymentCaptureFlag(models.Model):
     resolved_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     resolved_at = models.DateTimeField(null=True, blank=True)
     refund_case = models.ForeignKey("payments.RefundCase", null=True, blank=True, on_delete=models.PROTECT,
-                                    related_name="+")
+                                    related_name="capture_flags")
 
     class Meta:
         ordering = ["-flagged_at", "-pk"]

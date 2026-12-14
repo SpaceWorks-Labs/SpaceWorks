@@ -2,13 +2,19 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { BookingDrawer } from "./BookingDrawer";
-const { useSpaceBookings } = vi.hoisted(() => ({ useSpaceBookings: vi.fn() }));
+const { useSpaceBookings, useBookableSpace, reactivate } = vi.hoisted(() => ({
+  useSpaceBookings: vi.fn(),
+  useBookableSpace: vi.fn(() => ({ data: { id: 4, name: "Bench", location: "Lab", is_active: true,
+    can_manage_grants: true, effective_requester_notifications_enabled: false },
+    isLoading: false, error: null, refetch: vi.fn() })),
+  reactivate: vi.fn(),
+}));
 vi.mock("./bookingsApi", () => ({
   // A full manager: booking tabs are gated per resource grant (bookingStaffPermissions).
-  useBookableSpace: () => ({ data: { id: 4, name: "Bench", location: "Lab", is_active: true, can_manage_grants: true,
-    effective_requester_notifications_enabled: false }, isLoading: false, error: null, refetch: vi.fn() }),
+  useBookableSpace,
   useSpaceBookings, useUpdateBookableSpace: () => ({ error: null, isPending: false, mutate: vi.fn() }),
   useDeactivateBookableSpace: () => ({ error: null, isPending: false, mutate: vi.fn() }),
+  useReactivateBookableSpace: () => ({ error: null, isPending: false, mutate: reactivate }),
   useBookingAction: () => ({ error: null, isPending: false, mutate: vi.fn() }),
 }));
 vi.mock("./PaymentReconcileActions", () => ({ PaymentReconcileActions: () => null }));
@@ -38,4 +44,18 @@ describe("booking agenda navigation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show all bookings" }));
     await waitFor(() => expect(listCall()?.[1].booking_id).toBeUndefined());
   });
+});
+
+it("lets booking managers reactivate an inactive space", () => {
+  const active = useBookableSpace();
+  useBookableSpace.mockReturnValue({ ...active, data: { ...active.data, is_active: false } });
+  useSpaceBookings.mockReturnValue({ isLoading: false, data: { count: 0, results: [] } });
+  const view = render(<MemoryRouter><BookingDrawer makerspaceId={7} spaceId={4} onClose={vi.fn()} /></MemoryRouter>);
+  expect(screen.queryByRole("button", { name: "New booking" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Reactivate space" }));
+  expect(reactivate).toHaveBeenCalledTimes(1);
+  useBookableSpace.mockReturnValue(active);
+  view.rerender(<MemoryRouter><BookingDrawer makerspaceId={7} spaceId={4} onClose={vi.fn()} /></MemoryRouter>);
+  expect(screen.getByRole("button", { name: "New booking" })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "Reactivate space" })).not.toBeInTheDocument();
 });

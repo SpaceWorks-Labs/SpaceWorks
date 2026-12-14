@@ -130,12 +130,15 @@ def on_access(row):
 def notify_session_ending(binding, session, minutes):
     """One notice per session (the event row's operation id is derived from the session, so a repeat is a no-op)."""
     now = timezone.now()
+    from django.db import transaction
+
     try:
-        row = AdapterEvent.objects.create(
-            makerspace_id=binding.makerspace_id, device=binding.device, binding=binding,
-            operation_id=uuid.uuid5(uuid.NAMESPACE_URL, f"adapter-session-ending:{session.pk}"),
-            event_type="session.ending_soon", capability="safety", observed_at=now, received_at=now,
-            data={"session_id": session.pk, "minutes": minutes})
+        with transaction.atomic():
+            row = AdapterEvent.objects.create(
+                makerspace_id=binding.makerspace_id, device=binding.device, binding=binding,
+                operation_id=uuid.uuid5(uuid.NAMESPACE_URL, f"adapter-session-ending:{session.pk}"),
+                event_type="session.ending_soon", capability="safety", observed_at=now, received_at=now,
+                data={"session_id": session.pk, "minutes": minutes})
     except IntegrityError:
         return False
     if session.member_id is None:

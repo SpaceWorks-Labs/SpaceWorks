@@ -7,7 +7,7 @@ import { isRetryable } from "../../../lib/api/errors";
 import type { ReportCatalogItem } from "./operationsReportsConfig";
 import { emptyScheduleForm, ReportScheduleForm, scheduleToForm } from "./ReportScheduleForm";
 import {
-  createSchedule,
+  cadences, comparisonOptions, createSchedule, deliveryStatusLabel,
   deleteSchedule,
   listChatDestinations,
   listSchedules,
@@ -19,10 +19,11 @@ import {
   type ReportSchedule,
   type ReportScheduleInput,
 } from "./reportSchedulesApi";
+import { reportFieldLabel } from "./reportFieldLabels";
 import { Panel } from "./shared";
 import { LogoLoader } from "../../../components/LogoLoader";
 
-const when = (value: string | null) => (value ? <RelativeTime date={value} /> : "never");
+const when = (value: string | null) => (value ? <RelativeTime date={value} /> : t`Never`);
 
 /** Recurring exports. `reports` is the catalog already filtered to exportable + available. */
 export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: number; reports: ReportCatalogItem[] }) {
@@ -90,14 +91,14 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
             <div className="min-w-0">
               <p className="font-semibold text-ink">{title(schedule.report_key)}</p>
               <p className="text-xs text-muted">
-                {t`${schedule.cadence} · ${schedule.format.toUpperCase()} · grain ${schedule.grain}`}
+                {[cadences().find(([value]) => value === schedule.cadence)?.[1], schedule.format.toUpperCase(), reportFieldLabel(schedule.grain)].filter(Boolean).join(" · ")}
                 {schedule.filters?.window_days ? t` · last ${schedule.filters.window_days} days` : ""}
                 {destinationLabel(schedule.destination) ? ` · ${destinationLabel(schedule.destination)}` : ""}
                 {schedule.recipient_emails.length ? ` · ${schedule.recipient_emails.join(", ")}` : ""}
                 {schedule.recipient_roles?.length ? t` · roles: ${schedule.recipient_roles.join(", ")}` : ""}
                 {schedule.recipient_actions?.length ? t` · actions: ${schedule.recipient_actions.join(", ")}` : ""}
                 {schedule.condition?.non_empty ? t` · non-empty only` : ""}
-                {schedule.condition?.metric ? ` · ${schedule.condition.metric} ${schedule.condition.operator} ${schedule.condition.value} ${schedule.condition.currency ?? ""}` : ""}
+                {schedule.condition?.metric ? ` · ${reportFieldLabel(schedule.condition.metric)} ${comparisonOptions.find(([value]) => value === schedule.condition?.operator)?.[1] ?? ""} ${schedule.condition.value} ${schedule.condition.currency ?? ""}` : ""}
               </p>
               <p className="text-xs text-muted">{t`Next run `}{when(schedule.next_run_at)} {t` · last run `}{when(schedule.last_run_at)}</p>
               {schedule.last_delivery?.download_url ? (
@@ -118,7 +119,7 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
           </div>
           {runResult?.id === schedule.id ? (
             <p className="mt-2 text-sm text-ink" role="status">
-              {t`Run ${runResult.delivery.status}.${" "}`}
+              {deliveryStatusLabel(runResult.delivery.status)}{" · "}
               {runResult.delivery.download_url ? (
                 <a className="underline" href={runResult.delivery.download_url} target="_blank" rel="noreferrer">{t`Download the file`}</a>
               ) : runResult.delivery.error || t`No file was produced.`}

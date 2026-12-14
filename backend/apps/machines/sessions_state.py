@@ -5,7 +5,17 @@ latest duration correction, the member an unattributed device session was assign
 and whether staff confirmed it. Callers that list many sessions prefetch `amendments`.
 """
 
+from rest_framework.exceptions import APIException
+
 FEATURE = "machines.sessions"
+
+
+class MachineSessionsOpen(APIException):
+    status_code = 409
+    default_code = "machine_sessions_open"
+
+    def __init__(self, message):
+        super().__init__({"detail": message, "code": self.default_code})
 
 
 def sessions_on(makerspace):
@@ -18,6 +28,30 @@ def require_sessions(makerspace):
     if not sessions_on(makerspace):
         raise NotFound()
     return makerspace
+
+
+def require_sessions_switch_off_allowed(space_id, new_features):
+    from django.db import transaction
+    from django.db.models import Q
+    from django.utils.translation import gettext
+
+    from apps.machines.models import Machine, MachineSession
+    from apps.makerspaces.models import Makerspace
+
+    if not space_id or FEATURE in (new_features or ()):
+        return
+    stored = Makerspace.objects.filter(pk=space_id).values_list("enabled_features", flat=True).first()
+    if FEATURE not in (stored or ()):
+        return
+    with transaction.atomic():
+        # Settings writers hold the makerspace lock. Also take the machine locks
+        # so unlimited session starts can keep using only their own machine lock.
+        list(Machine.objects.select_for_update(no_key=True).filter(makerspace_id=space_id)
+             .order_by("pk").values_list("pk", flat=True))
+        sessions = MachineSession.objects.filter(makerspace_id=space_id)
+        held = (Q(flagged=True) | Q(member__isnull=True)) & ~Q(amendments__kind="confirm")
+        if sessions.filter(Q(ended_at__isnull=True) | held).exists():
+            raise MachineSessionsOpen(gettext("Stop or confirm all machine sessions before turning sessions off."))
 
 
 def _amendments(session):
@@ -62,7 +96,7 @@ def status(session):
 
 
 def charge_state(session, payment=None):
-    """job | none | running | raised | held | free -- what money this session carries."""
+    """The session's billing state, including an unresolved charge failure."""
     if session.service_request_id:
         return "job"
     if not session.billable:
@@ -73,4 +107,10 @@ def charge_state(session, payment=None):
         return "running"
     if needs_review(session):
         return "held"
+    from apps.machines.sessions_billing import CHARGE_FAILED, charge_audits
+    last_action = charge_audits(makerspace_id=session.makerspace_id, session_id=str(session.pk)).order_by(
+        "-pk",
+    ).values_list("action", flat=True).first()
+    if last_action == CHARGE_FAILED:
+        return "failed"
     return "free"

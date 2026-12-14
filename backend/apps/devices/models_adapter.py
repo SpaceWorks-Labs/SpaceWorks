@@ -101,6 +101,7 @@ class AdapterCommand(models.Model):
     capability = models.CharField(max_length=32)
     command = models.CharField(max_length=32)
     params = models.JSONField(default=dict)
+    submission_key = models.CharField(max_length=64, blank=True, default="", db_index=True)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.QUEUED)
     attempts = models.PositiveIntegerField(default=0)
     lease_token_digest = models.CharField(max_length=64, null=True, blank=True)

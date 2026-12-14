@@ -58,6 +58,7 @@ NAMESPACE_AREAS = {
     **_areas((LENDING, MACHINES), "procurement", "vendor"),
     **_areas((MACHINES,), "certification", "certification_type", "consumable", "machine", "machine_access",
              "machine_consumable_pool", "machine_downtime", "machine_service", "machine_session",
+             "machine_service_queue", "machine_service_request",
              "machine_type", "machine_type_consumable", "machine_type_document", "machine_type_pricing",
              "machine_type_setup", "machine_type_template"),
     # Decision 342: a machine session or job logged for an event belongs to both areas' managers.

@@ -19,7 +19,7 @@ from apps.makerspaces.models_account_profile import AccountProfile
 from apps.makerspaces.models_profiles import PublicHandle
 from apps.inventory.public_image_storage import public_url
 
-from .display import present_rows
+from .display import screen_rows
 from .privacy import settings_for
 
 MAX_CARDS = 24
@@ -54,7 +54,7 @@ def _card(profile, handle, row, *, signed_in):
 def here_now(space, viewer=None, request=None):
     signed_in = bool(viewer is not None and getattr(viewer, "is_authenticated", False))
     policy = settings_for(space)
-    rows = [r for r in present_rows(space) if not (r.membership_id and r.membership.status != "active")]
+    rows = [r for r in screen_rows(space) if not (r.membership_id and r.membership.status != "active")]
     candidates = [r for r in rows if policy.show_names and r.membership_id and r.status != "guest"
                   and not r.hide_on_display]
     ids = [r.account_id for r in candidates]

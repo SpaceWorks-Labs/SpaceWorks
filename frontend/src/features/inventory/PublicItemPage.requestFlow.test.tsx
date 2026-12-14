@@ -76,7 +76,9 @@ it.each([false, true])("returns through real sign-in to the same item and quanti
   const submit = screen.getByRole("button", { name: "Submit request" });
   await waitFor(() => expect(submit).toBeEnabled()); fireEvent.click(submit);
   expect(await screen.findByRole("heading", { name: "Request submitted" })).toBeVisible();
-  expect(submitPublicRequest).toHaveBeenCalledWith("forge", expect.objectContaining({ items: [{ product_id: 4, quantity: 3 }], requested_for: "Build a community desk" }));
+  expect(submitPublicRequest).toHaveBeenCalledExactlyOnceWith("forge", {
+    items: [{ product_id: 4, quantity: 3 }], requested_for: "Build a community desk", website: "",
+  }, expect.stringMatching(/^[0-9a-f-]{36}$/));
   expect(screen.getByRole("link", { name: "My requests" })).toHaveAttribute("href", "/m/forge/member/loans/history");
 });
 it("keeps quantity and purpose when the phone sheet closes", async () => {

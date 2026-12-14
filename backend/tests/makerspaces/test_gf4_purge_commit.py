@@ -34,9 +34,7 @@ def test_purge_storage_is_deferred_until_every_database_transaction_commits(monk
     target = lifecycle_purge if whole_tenant else module_purge
     monkeypatch.setattr(target, "presentation_purge_scope", source_scope)
     if whole_tenant:
-        from apps.makerspaces import lifecycle
-        monkeypatch.setattr(lifecycle, "_delete_storage_keys", cleanup)
-        monkeypatch.setattr(lifecycle, "_delete_public_image_keys", cleanup)
+        monkeypatch.setattr(lifecycle_purge, "reconcile_purge_objects", cleanup)
         monkeypatch.setattr(lifecycle_purge, "_delete_object_graph", lambda *args: None)
     else:
         monkeypatch.setattr(module_purge, "_delete_private_keys", cleanup)
@@ -48,7 +46,7 @@ def test_purge_storage_is_deferred_until_every_database_transaction_commits(monk
         else:
             module_purge.purge_module(tenant, "membership", actor)
         assert calls == []
-    assert len(calls) == 2
+    assert len(calls) == (1 if whole_tenant else 2)
 
 
 def test_missing_events_app_does_not_import_models_or_block_core_purge_scope(monkeypatch):

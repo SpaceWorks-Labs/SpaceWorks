@@ -50,6 +50,12 @@ from tests.census.reader_families_census_D13 import generated_proofs
 
 READ_PROOFS.update(generated_proofs())
 READ_PROOFS.update(LOCKED_GATE_READS)
+READ_PROOFS.update({
+    ("apps/hardware_requests/self_checkout_views.py", "_require_return_access", "feature:inventory.self_checkout"):
+        "tests/census/test_connections_census_D13_r14_readers.py::test_tool_return_reads_switch_and_only_refuses_without_a_loan",
+    ("apps/card_designs/views_print_face.py", "DeskPrintRecordMixin.post", "feature:membership.card_desk_print"):
+        "tests/census/test_connections_census_D13_r14_readers.py::test_desk_print_batch_reads_locked_feature_and_records_once",
+})
 
 # Reviewed N/A reasons (checked premises) are not generated behaviour proofs; they are cited as `NA:` and validated by `_check`.
 from tests.census.r21_na_census_D13 import lane_na_proofs, na_proofs  # noqa: E402

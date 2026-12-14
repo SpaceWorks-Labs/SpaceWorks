@@ -78,7 +78,7 @@ FIELD_NAMES = {
     'events.MentorTeamAssignment': frozenset('id version mode state active_from ended_at run_id event makerspace mentor_assignment team created_by'.split()),
     'events.EventHelpType': frozenset('id version key label skill_tags priority open_limit organizer_contact_action claim_minutes expiry_minutes event makerspace'.split()),
     'events.EventHelpRequest': frozenset('id version origin structured_zone summary state priority created_at last_opened_at open_generation first_claimed_at last_claimed_at resolved_at cancelled_at exclusive_until dedup_key practice_run_id claim_uuid claim_generation claim_expires_at expires_at event makerspace team type raised_by raised_by_role_assignment claimed_by'.split()),
-    'events.EventHelpAction': frozenset('id version kind note rating created_at event makerspace request actor'.split()),
+    'events.EventHelpAction': frozenset('id version kind note rating created_at event makerspace request actor from_assignment to_assignment'.split()),
     'events.EventHelpComment': frozenset('id version origin body created_at event makerspace request author'.split()),
     'events.OfficeHoursBooking': frozenset('id version state operation_uuid created_at cancelled_at event makerspace slot team booked_by mentor_assignment'.split()),
     'events.OfficeHoursChange': frozenset('id version reason old_schedule new_schedule created_at event makerspace slot actor'.split()),

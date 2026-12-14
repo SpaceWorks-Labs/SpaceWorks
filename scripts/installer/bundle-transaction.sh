@@ -14,13 +14,15 @@ bundle_path_safe() {
 snapshot_host_configuration() {
   local relative destination
   bundle_path_safe backups || return
-  for relative in "${HOST_BUNDLE_FILES[@]}" "${RETIRED_HOST_FILES[@]}" .env; do
+  local paths=("${HOST_BUNDLE_FILES[@]}" "${RETIRED_HOST_FILES[@]}" .env .spaceworks-layer
+    .spaceworks-managed-files.json .spaceworks-storage-recomputed-0.12.0 .spaceworks-handles-claimed-0.12.0)
+  for relative in "${paths[@]}"; do
     bundle_path_safe "$relative" || return
   done
   mkdir -p "$HOST_CONFIG_BACKUP_DIR" || return
   chmod 700 "$HOST_CONFIG_BACKUP_DIR" || return
   : > "$HOST_CONFIG_BACKUP_DIR/files" || return
-  for relative in "${HOST_BUNDLE_FILES[@]}" "${RETIRED_HOST_FILES[@]}" .env; do
+  for relative in "${paths[@]}"; do
     destination="$ROOT/$relative"
     if [[ -f "$destination" ]]; then
       mkdir -p "$HOST_CONFIG_BACKUP_DIR/$(dirname "$relative")" || return
@@ -46,6 +48,7 @@ rollback_host_configuration() {
   [[ "${HOST_CONFIG_SNAPSHOT_READY:-0}" == 1 ]] || return 0
   local state relative destination temporary
   while read -r state relative; do
+    bundle_path_safe "$relative" || return
     destination="$ROOT/$relative"
     if [[ "$state" == present ]]; then
       temporary="$(mktemp "$(dirname "$destination")/.deploy-recover.XXXXXX")" || return

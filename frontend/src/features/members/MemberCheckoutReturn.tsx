@@ -32,7 +32,8 @@ export function MemberCheckoutReturn({ onPaymentsTab = true }: { onPaymentsTab?:
   useEffect(() => {
     if (outcome !== "success" || !onPaymentsTab || polls >= CHECKOUT_POLLS) return;
     const timer = window.setTimeout(() => {
-      void client.invalidateQueries({ predicate: (query) => query.queryKey[0] === "member" && query.queryKey.includes("payments") });
+      void client.invalidateQueries({ predicate: (query) => query.queryKey[0] === "member" && (query.queryKey.includes("payments") || query.queryKey[1] === "restricted-payments"
+        || query.queryKey[1] === "my-usage" || query.queryKey[2] === "activity") });
       void client.invalidateQueries({ queryKey: ["payment-documents"] });
       setPolls((count) => count + 1);
     }, CHECKOUT_POLL_MS);

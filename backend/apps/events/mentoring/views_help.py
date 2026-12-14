@@ -1,6 +1,6 @@
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.response import Response
 from apps.admin_api.permissions import IsActiveStaff
 from apps.events.contributions.api_common import ProgrammeView, page_schema, paginated
@@ -47,7 +47,8 @@ class HelpCollectionView(ProgrammeView):
         return paginated(request, rows, lambda row: projections.help_request(row, actor=request.user,
             event=event, member=not self.admin))
 
-    @extend_schema(request=HelpCreateSerializer, responses={201: HelpSerializer, **ERRORS})
+    @extend_schema(request=HelpCreateSerializer, responses={201: HelpSerializer, **ERRORS, 409: OpenApiResponse(
+        ERRORS[409], description="Command conflict, including event_help_unavailable for a closed event.")})
     def post(self, request, pk, makerspace_id=None):
         # Staff authority and live switches precede even malformed input (517).
         # Members need the parsed team id to prove standing before the switches.

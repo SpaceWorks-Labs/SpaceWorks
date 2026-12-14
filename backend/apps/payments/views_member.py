@@ -1,12 +1,15 @@
+from django.utils import timezone
 from django.utils.translation import gettext
 from django.db.models import Count, IntegerField, OuterRef, Q, Subquery
-from drf_spectacular.utils import OpenApiResponse, OpenApiParameter, extend_schema
-from rest_framework import status
+from drf_spectacular.utils import OpenApiResponse, OpenApiParameter, PolymorphicProxySerializer, extend_schema
+from rest_framework import serializers, status
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.native_session import is_native_session
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.payments import stripe_client
 from apps.payments.member_access import (
@@ -25,7 +28,7 @@ from apps.payments.serializers import (
 from apps.payments.services import PaymentRailConflict, create_checkout_url
 from apps.payments.subjects import resolve_subject_labels
 from apps.payments.reconciliation import with_refunds
-from apps.payments.due_dates import order_by_due
+from apps.payments.due_dates import due_condition, order_by_due
 from apps.payments.serializers_reconciliation import PaymentListFilterSerializer
 from apps.payments.schemas_billing import PAYMENT_FILTER_ERROR
 
@@ -96,6 +99,28 @@ class ArchivedPaymentDiscoveryView(APIView):
         return Response(ArchivedPaymentSummarySerializer(rows, many=True).data)
 
 
+class MemberPaymentPageSerializer(serializers.Serializer):
+    count = serializers.IntegerField()
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+    results = MemberPaymentSerializer(many=True)
+
+
+class MemberPaymentPagination(PageNumberPagination):
+    page_size = 24
+
+
+def _filter_member_due(queryset, state):
+    from apps.makerspaces.models import Makerspace
+
+    now = timezone.now()
+    owners = Makerspace.objects.filter(pk__in=queryset.order_by().values("makerspace_id")).only("timezone")
+    conditions = Q(pk__in=[])
+    for owner in owners:
+        conditions |= Q(makerspace_id=owner.pk) & due_condition(owner, state, now=now)
+    return queryset.filter(conditions, status=Payment.Status.PENDING)
+
+
 class MemberPaymentHistoryView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -105,15 +130,20 @@ class MemberPaymentHistoryView(APIView):
         description=(
             "Active memberships and account-only charge owners may read their own history. "
             "A revoked member reapplying through an approved admission may read only that "
-            "application's pending admission charge; previous membership debt stays refused."
+            "application's pending admission charge; previous membership debt stays refused. "
+            "Supply page=1 for a 24-row page. Omitting page returns the legacy array."
         ),
-        parameters=[OpenApiParameter("due_state", str, enum=["overdue", "due_today", "upcoming"])],
+        parameters=[OpenApiParameter("due_state", str, enum=["overdue", "due_today", "upcoming"]),
+                    OpenApiParameter("page", int)],
         request=None,
         responses={
-            200: MemberPaymentSerializer(many=True),
+            200: PolymorphicProxySerializer(component_name="MemberPaymentHistory",
+                                            serializers=[MemberPaymentPageSerializer, MemberPaymentSerializer(many=True)],
+                                            resource_type_field_name=None, many=False),
             400: OpenApiResponse(PAYMENT_FILTER_ERROR),
             401: OpenApiResponse(ErrorSerializer, description="Authentication required."),
             403: OpenApiResponse(ErrorSerializer, description="No active membership and no charge here."),
+            404: OpenApiResponse(ErrorSerializer, description="Requested page does not exist."),
         },
     )
     def get(self, request, makerspace_id):
@@ -124,24 +154,21 @@ class MemberPaymentHistoryView(APIView):
             )
         filters = PaymentListFilterSerializer(data=request.query_params)
         filters.is_valid(raise_exception=True)
-        queryset = with_refunds(member_payment_queryset(request.user, makerspace_id).select_related("makerspace"))
-        queryset = queryset.prefetch_related("refund_cases")
+        queryset = member_payment_queryset(request.user, makerspace_id)
         # Collaborative charges use their OWNING space's local day, not this page's zone.
         state = filters.validated_data.get("due_state")
-        rows = list(order_by_due(queryset))
         if state:
-            from apps.payments.due_dates import due_state
-            rows = [row for row in rows if due_state(row) == state]
-        return Response(
-            MemberPaymentSerializer(
-                rows,
-                many=True,
-                context={
-                    "payment_subject_labels": resolve_subject_labels(rows),
-                    **_member_payment_context(rows, request.user),
-                },
-            ).data
-        )
+            queryset = _filter_member_due(queryset, state)
+        queryset = order_by_due(with_refunds(queryset.select_related("makerspace")))
+        queryset = queryset.prefetch_related("refund_cases", "capture_flags")
+        pager = MemberPaymentPagination() if "page" in request.query_params else None
+        rows = pager.paginate_queryset(queryset, request) if pager else list(queryset)
+        data = MemberPaymentSerializer(rows, many=True, context={
+            "native_session": is_native_session(request.user),
+            "payment_subject_labels": resolve_subject_labels(rows),
+            **_member_payment_context(rows, request.user),
+        }).data
+        return pager.get_paginated_response(data) if pager else Response(data)
 
 
 def _member_payment_context(rows, viewer=None):
@@ -151,6 +178,7 @@ def _member_payment_context(rows, viewer=None):
     serializer would re-read settings, credentials and the settlement table once per
     charge. Every row in one member list belongs to one space, so the rail resolves once.
     """
+    from apps.payments.checkout_subject import cancelled_pending_payment_ids
     from apps.payments.models import ManualSettlement
 
     from apps.payments.payment_rows_l5 import member_offline_context
@@ -168,4 +196,8 @@ def _member_payment_context(rows, viewer=None):
     for row in rows:
         if (row.makerspace_id, row.subject_type) not in rails:
             rails[(row.makerspace_id, row.subject_type)] = online_payments_enabled_for(row)
-    return {"payment_rails": rails, "payment_settlements": receipts, "payment_offline": member_offline_context(rows, viewer)}
+    return {
+        "payment_rails": rails, "payment_settlements": receipts,
+        "payment_offline": member_offline_context(rows, viewer),
+        "cancelled_pending_payment_ids": cancelled_pending_payment_ids(rows),
+    }

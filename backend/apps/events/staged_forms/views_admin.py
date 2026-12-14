@@ -133,7 +133,8 @@ class StageResponseDetailView(PrivateView):
         response = get_object_or_404(StageFormResponse, pk=response_id, event=event)
         revision = request.query_params.get("revision")
         require(revision is None or revision.isdecimal() and len(revision) <= 10 and int(revision) > 0, "invalid_revision", status=400)
-        return Response(detail(actor=request.user, response=response, revision=int(revision) if revision else None))
+        projection = detail(actor=request.user, response=response, revision=int(revision) if revision else None)
+        return Response(s.StageResponseDetailSerializer(projection).data)
 
 
 class StageResponseFinanceDetailView(PrivateView):
@@ -151,7 +152,8 @@ class StageResponseFinanceDetailView(PrivateView):
         revision = request.query_params.get("revision")
         require(revision is None or revision.isdecimal() and len(revision) <= 10 and int(revision) > 0, "invalid_revision", status=400)
         admit_finance_read(response.event, request.user, lambda fresh: authorize(request, fresh.makerspace))
-        return Response(detail(actor=request.user, response=response, revision=int(revision) if revision else None, finance=True))
+        projection = detail(actor=request.user, response=response, revision=int(revision) if revision else None, finance=True)
+        return Response(s.StageResponseFinanceDetailSerializer(projection).data)
 
 
 def completion_summary(row, actor):

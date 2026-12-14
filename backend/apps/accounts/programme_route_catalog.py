@@ -82,6 +82,8 @@ ROUTES = (
     ('events-programme-admin-roles', ('GET', 'HEAD', 'PATCH'), 'event'),
     ('events-programme-admin-roles-approve', ('POST',), 'event'),
     ('events-programme-admin-roles-revoke', ('POST',), 'event'),
+    ('events-programme-admin-sponsors-list', ('GET', 'HEAD', 'POST'), 'event'),
+    ('events-programme-admin-sponsors-detail', ('GET', 'HEAD', 'PATCH', 'DELETE'), 'event'),
     ('events-programme-admin-volunteer-postings-list', ('GET', 'HEAD', 'POST'), 'event'),
     ('events-programme-admin-volunteer-postings-detail', ('GET', 'HEAD', 'PATCH'), 'event'),
     ('events-programme-admin-shifts-list', ('GET', 'HEAD', 'POST'), 'event'),
@@ -280,5 +282,9 @@ NATIVE_DECISIONS = {**NATIVE_DECISIONS, **E_B4_NATIVE_DECISIONS}
 from .programme_route_catalog_e_b7 import E_B7_NATIVE_DECISIONS, E_B7_ROUTES  # noqa: E402
 ROUTES += E_B7_ROUTES
 NATIVE_DECISIONS = {**NATIVE_DECISIONS, **E_B7_NATIVE_DECISIONS}
+
+SPONSOR_MANAGEMENT = {"events-programme-admin-sponsors-list", "events-programme-admin-sponsors-detail"}
+NATIVE_WEB_ONLY = NATIVE_WEB_ONLY | SPONSOR_MANAGEMENT
+NATIVE_DECISIONS = {**NATIVE_DECISIONS, **dict.fromkeys(SPONSOR_MANAGEMENT, "web_only")}
 
 BY_NAME = {name: (methods, target) for name, methods, target in ROUTES}

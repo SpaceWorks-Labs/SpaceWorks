@@ -23,25 +23,29 @@ def _kind(link):
     return "session" if link.session_id else "booking" if link.booking_id else "request"
 
 
-def _charges(links):
+def _charges(event, links):
     from apps.payments.models import Payment
     wanted = defaultdict(set)
     for link in links:
         wanted[PAYMENT_KIND[_kind(link)]].add(link.session_id or link.service_request_id or link.booking_id)
     found = {}
     for kind, ids in wanted.items():
-        for pay in Payment.objects.filter(subject_type=kind, subject_id__in=ids):
+        for pay in Payment.objects.filter(makerspace_id=event.makerspace_id, subject_type=kind,
+                                          subject_id__in=ids).exclude(status__in=("canceled", "waived")):
             found[(kind, pay.subject_id)] = pay
     return found
 
 
 def rows_for(event):
+    from apps.bookings.models import Booking
     from apps.machines import sessions_state as state
     from apps.machines.models import MachineUsageEntry
     links = list(MachineEventLink.objects.filter(event=event).select_related(
         "machine_type", "session__machine", "session__member", "service_request__member",
         "service_request__requester", "booking__space", "booking__member").prefetch_related("cost_approvals").order_by("-created_at", "-id"))
-    charges = _charges(links)
+    links = [link for link in links if not link.booking_id
+             or link.booking.status not in (Booking.Status.CANCELLED, Booking.Status.NO_SHOW)]
+    charges = _charges(event, links)
     usage = defaultdict(list)
     request_ids = [link.service_request_id for link in links if link.service_request_id]
     for entry in MachineUsageEntry.objects.filter(service_request_id__in=request_ids).select_related("consumable_pool"):
@@ -78,6 +82,9 @@ def rows_for(event):
             "created_at": link.created_at,
             "charge": {"amount": str(pay.amount), "currency": pay.currency, "status": pay.status} if pay else None,
             "cost_decision": decision.decision if decision else None,
+            "approved_cost": {"amount": decision.amount, "currency": decision.currency}
+            if pay and decision and decision.decision == MachineEventCostApproval.Decision.APPROVED
+            and decision.amount is not None else None,
         })
     return rows
 
@@ -90,8 +97,9 @@ def totals_for(rows):
         charge = row["charge"]
         if charge:
             charged[charge["currency"]] += Decimal(charge["amount"])
-            if row["cost_decision"] == MachineEventCostApproval.Decision.APPROVED:
-                approved[charge["currency"]] += Decimal(charge["amount"])
+        cost = row["approved_cost"]
+        if cost:
+            approved[cost["currency"]] += cost["amount"]
     return {
         "sessions": sum(1 for row in rows if row["kind"] == "session"),
         "bookings": sum(1 for row in rows if row["kind"] == "booking"),

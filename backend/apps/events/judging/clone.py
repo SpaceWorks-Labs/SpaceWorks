@@ -43,6 +43,8 @@ def copy_definitions_locked(*, source_event_id, target_event, actor, sponsor_map
         HackathonPrize.objects.create(event=target_event, name=row.name, description=row.description,
             criteria=deepcopy(row.criteria), form=deepcopy(row.form), eligibility_rules=deepcopy(row.eligibility_rules),
             track=tracks.get(row.track_id), sponsor_id=sponsor_id, order=row.order, award_count=row.award_count,
+            kind=row.kind, funding=row.funding, value_text=row.value_text,
+            estimated_value=row.estimated_value, amount_per_winner=row.amount_per_winner,
             winner_selection_mode=row.winner_selection_mode if sponsor_id else "manager")
     count = 0
     for row in bounded_children(JudgingRound.objects.filter(event=source).order_by("pk")):

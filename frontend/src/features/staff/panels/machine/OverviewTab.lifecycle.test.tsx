@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StructuredApiError } from "../../../../lib/api/errors";
@@ -20,8 +20,9 @@ function mount(row: Machine, props: Partial<{ canRetire: boolean; canUnretire: b
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   client.setQueryData(["staff", "makerspaces"], [{ id: 1, enabled_modules: ["machines"],
     enabled_features: ["charges.enabled", "charges.machines", ...(props.pricing ? ["charges.pricing"] : [])] }]);
-  return render(<QueryClientProvider client={client}><OverviewTab machine={row} makerspaceId={1}
+  const view = render(<QueryClientProvider client={client}><OverviewTab machine={row} makerspaceId={1}
     canManageMachines canEdit canOperate canRetire={props.canRetire ?? false} canUnretire={props.canUnretire ?? false} /></QueryClientProvider>);
+  return { ...view, client };
 }
 beforeEach(() => { staffRequest.mockReset(); });
 
@@ -58,12 +59,25 @@ describe("machine edits by lifecycle state", () => {
     expect(screen.getByRole("button", { name: /^Reactivate/ })).toBeInTheDocument();
   });
 
+  it("invalidates downtime and lockout state after retirement", async () => {
+    staffRequest.mockResolvedValue({ ...machine, status: "offline", is_active: false });
+    const { client } = mount(machine, { canRetire: true });
+    const downtime = ["machine-downtime", 4];
+    const lockout = ["machine-lockout", 4];
+    client.setQueryData(downtime, {});
+    client.setQueryData(lockout, {});
+    fireEvent.click(screen.getByRole("button", { name: /^Retire/ }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Retire" }));
+    await waitFor(() => expect(client.getQueryState(downtime)?.isInvalidated).toBe(true));
+    expect(client.getQueryState(lockout)?.isInvalidated).toBe(true);
+  });
+
   it("explains a retire refused for live work in plain words", async () => {
     staffRequest.mockRejectedValue(new StructuredApiError(409, { code: "machine_has_live_work", detail: "raw", booking_ids: [1, 2], service_request_ids: [9] }));
     mount(machine, { canRetire: true });
     fireEvent.click(screen.getByRole("button", { name: /^Retire/ }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Retire" }));
-    expect(await screen.findByText(/Still waiting on it: 2 upcoming bookings and 1 accepted job\. Cancel or move them, then retire it\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Still waiting on it: 2 upcoming bookings and 1 active job\. Resolve them first, then retire it\./)).toBeInTheDocument();
   });
 });
 
@@ -72,7 +86,7 @@ describe("FLOW-MACH refusal copy", () => {
     [{ code: "machine_retired", detail: "raw" }, /retired, so it can't be changed\. Reactivate it first/],
     [{ code: "space_has_live_bookings", detail: "raw", count: 3, booking_ids: [1, 2, 3] }, /3 upcoming bookings still use this space/],
     [{ code: "space_has_live_bookings", detail: "raw", count: 1, booking_ids: [1] }, /1 upcoming booking still uses this space/],
-    [{ code: "machine_has_live_work", detail: "raw", booking_ids: [], service_request_ids: [4] }, /Still waiting on it: 1 accepted job./],
+    [{ code: "machine_has_live_work", detail: "raw", booking_ids: [], service_request_ids: [4] }, /Still waiting on it: 1 active job./],
   ])("409 %o", (body, copy) => expect(machineRefusalText(new StructuredApiError(409, body))).toMatch(copy));
 
   it("keeps an unknown refusal's own message", () => expect(machineRefusalText(new StructuredApiError(400, { detail: "Machine is retired." }))).toBe("Machine is retired."));

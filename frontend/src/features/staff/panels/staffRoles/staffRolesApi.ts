@@ -89,11 +89,12 @@ export function noControlsReason(row: StaffRoleRow, policy: StaffRolesPolicy | u
   return "";
 }
 
-export const deliveryText = (status: string | null | undefined) => status === "sent"
-  ? t`Invitation email sent.`
-  : status === "pending" || status === "sending"
-    ? t`Invitation email queued. It is being sent now.`
-    : t`The email could not be sent; ask them to check the address and resend.`;
+export function deliveryText(status: string | null | undefined) {
+  if (status === "already_created") return t`This invitation is already open.`;
+  if (status === "sent") return t`Invitation email sent.`;
+  if (status === "pending" || status === "sending") return t`Invitation email queued. It is being sent now.`;
+  return t`The email could not be sent; ask them to check the address and resend.`;
+}
 
 /** Roles whose reach a machine scope narrows; the policy names them, these two are the fallback. */
 export const scopedRoles = (policy: StaffRolesPolicy | undefined) => policy?.scoped_role_slugs ?? ["machine_manager", "technician"];

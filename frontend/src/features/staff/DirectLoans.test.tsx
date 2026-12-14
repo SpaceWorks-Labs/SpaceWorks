@@ -13,8 +13,8 @@ vi.mock("./handover/DirectHandoverWizard", () => ({ DirectHandoverWizard: ({ onC
 vi.mock("../inventory/KitChecklist", () => ({ useKitChecklist: () => ({ ready: true, counts: [] }), KitChecklistCapture: () => null }));
 const makerspace = { id: 1, name: "Lab", slug: "lab", public_code: "LAB1", telegram_group_chat_id: "", frontend_domain: null, hidden_from_central_directory: false };
 beforeEach(() => { list.mockReturnValue({ results: [], count: 0, page: 1, pageSize: 24, setPage: vi.fn(), isLoading: false, isError: false }); });
-function mount(url: string) {
-  return render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[url]}><DirectLoans makerspace={makerspace} /></MemoryRouter></QueryClientProvider>);
+function mount(url: string, canIssueDirectLoan = true) {
+  return render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[url]}><DirectLoans makerspace={makerspace} canIssueDirectLoan={canIssueDirectLoan} /></MemoryRouter></QueryClientProvider>);
 }
 it("keeps returned-tab pages separate under the existing query prefix and preserves other URL parameters", () => {
   mount("/admin/direct?handout=returned&source=desk");
@@ -38,4 +38,11 @@ it("opens one handout from a ?loan= link and clears it back to the desk (UX-PRO-
   expect(screen.getByRole("link", { name: "Returned" })).toHaveAttribute("href", "?handout=returned");
   fireEvent.click(screen.getByRole("button", { name: "Show every handout" }));
   expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ path: "/admin/makerspace/1/direct-loans?status=checked_out" }));
+});
+
+it("keeps the on-loan handout list available to return-only staff without issue controls", () => {
+  mount("/admin/direct?handout=returned", false);
+  expect(list).toHaveBeenCalledWith(expect.objectContaining({ path: "/admin/makerspace/1/direct-loans?status=checked_out" }));
+  expect(screen.queryByRole("button", { name: "New handout" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Returned" })).toBeNull();
 });

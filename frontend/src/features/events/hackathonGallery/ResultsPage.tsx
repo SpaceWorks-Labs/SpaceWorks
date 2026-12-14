@@ -14,7 +14,7 @@ export function ResultsPage({ makerspaceSlug, publicToken, eventTitle, peoplesCh
   const query = usePublicResults(makerspaceSlug, publicToken, search);
   const finalists = query.data?.finalists ?? [];
   const searching = !!search.trim();
-  return <DetailLayout title={`${eventTitle} results`} state={{ status: query.isLoading ? 'loading' : query.isError ? 'error' : 'ready',
+  return <DetailLayout title={t`${eventTitle} results`} state={{ status: query.isLoading ? 'loading' : query.isError ? 'error' : 'ready',
     error: query.error?.message, onRetry: isRetryable(query.error) ? () => void query.refetch() : undefined }} main={<div className="grid gap-4">
       {/* D13: search the announced awards and finalists by project title or prize. */}
       <form role="search" className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); setSearch(text); }}>

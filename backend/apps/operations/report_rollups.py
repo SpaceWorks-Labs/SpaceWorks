@@ -45,6 +45,19 @@ def finalize_evidence_rollups(makerspace, *, through=None, start_at=None, actor=
     return changed
 
 
+@transaction.atomic
+def record_rollup_failure(makerspace, started_at):
+    cursor, _ = ReportRollupCursor.objects.select_for_update().get_or_create(
+        makerspace=makerspace, source_module=SOURCE_MODULE,
+    )
+    if cursor.last_success_at is not None and cursor.last_success_at >= started_at:
+        return
+    cursor.last_error_code = "rollup_failed"
+    cursor.save(update_fields=("last_error_code", "updated_at"))
+    audit.record(None, "report.rollup_failed", makerspace=makerspace, target=cursor,
+                 meta={"source_module": SOURCE_MODULE, "error_code": cursor.last_error_code})
+
+
 def satisfy_retention_fence(makerspace, cutoff, *, actor=None):
     cutoff = _day_start(cutoff)
     finalize_evidence_rollups(makerspace, through=cutoff, actor=actor)

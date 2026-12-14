@@ -18,6 +18,8 @@ a zero-decimal one to whole units: min(ISO exponent, 2) (R10).
 
 from decimal import ROUND_DOWN, Decimal
 
+from hashlib import sha256
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.payments.availability import SUBJECT_DOMAINS
@@ -29,7 +31,8 @@ ZERO = Decimal("0.00")
 POLICY_AREAS = frozenset(RefundPolicy.Area.values)
 #: Cancellations the space made itself are owed in full, whatever the policy (decisions 60, 72).
 FULL_REASONS = {RefundCase.ReasonCode.EVENT_CANCELLED: "event_cancelled_full",
-                RefundCase.ReasonCode.STAFF_CANCELLED: "staff_cancelled_full"}
+                RefundCase.ReasonCode.STAFF_CANCELLED: "staff_cancelled_full",
+                RefundCase.ReasonCode.LOAN_NOT_COLLECTED: "loan_not_collected_full"}
 
 
 def round_down(amount, currency):
@@ -41,12 +44,59 @@ def precision_ok(amount, currency):
     return round_down(amount, currency) == Decimal(amount)
 
 
-def refundable_balance(payment):
-    return max(payment.amount - Refund.counted_total(payment), ZERO)
+def original_capture_id(payment):
+    return (payment.stripe_payment_intent_id if payment.provider == Payment.Provider.STRIPE
+            else payment.external_payment_id) or ""
+
+
+def capture_payment_key(provider_payment_id):
+    return sha256(provider_payment_id.encode()).hexdigest()
+
+
+def capture_for_refund(payment, key):
+    flags = payment.capture_flags.filter(
+        Q(resolution="refund_case") | Q(refund_case__separate_capture=True),
+        provider=payment.provider, kind__in=("late", "duplicate"),
+    ).exclude(provider_payment_id="")
+    return next((flag for flag in flags if capture_payment_key(flag.provider_payment_id) == key), None)
+
+
+def has_local_capture_rail(payment):
+    # Tenant moves retain capture history and clear checkout/intent/order handles.
+    return bool(original_capture_id(payment) or payment.stripe_checkout_session_id or payment.external_order_id)
+
+
+def refund_capture_keys(payment, capture):
+    if capture is None:
+        return {""}
+    keys = {capture_payment_key(capture.provider_payment_id)}
+    if capture.kind == capture.Kind.LATE and capture.provider_payment_id == original_capture_id(payment):
+        # Before capture-specific refunds, a late capture used the original anchor.
+        keys.add("")
+    return keys
+
+
+def refund_principal(payment, capture=None):
+    if capture is not None:
+        return capture.captured_amount or ZERO
+    if any(flag.kind == flag.Kind.LATE and (flag.refund_case_id or flag.resolution != flag.Resolution.ISSUE_RECEIVED)
+           for flag in payment.capture_flags.all()):
+        # A cancelled charge promoted by a late capture has no regular collection.
+        return ZERO
+    return payment.amount
+
+
+def refundable_balance(payment, *, capture=None):
+    return max(refund_principal(payment, capture) - Refund.counted_total(payment, capture=capture), ZERO)
+
+
+def case_capture(case):
+    return next(iter(case.capture_flags.all()), None) if case.separate_capture else None
 
 
 def succeeded_total(payment):
-    rows = Refund.objects.filter(payment=payment, status=Refund.Status.SUCCEEDED, amended_by__isnull=True)
+    rows = Refund.objects.filter(payment=payment, status=Refund.Status.SUCCEEDED, amended_by__isnull=True,
+                                 capture_payment_key="")
     return sum((row.amount for row in rows), ZERO)
 
 

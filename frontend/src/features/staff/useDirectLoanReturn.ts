@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../lib/api";
@@ -20,6 +20,8 @@ export function useDirectLoanReturn(makerspace: Makerspace) {
   const [returnEvidenceId, setReturnEvidenceId] = useState<number | null>(null);
   const [returnNotes, setReturnNotes] = useState("");
   const [returnQrPayload, setReturnQrPayload] = useState("");
+  const [captureSource, setCaptureSource] = useState<"manual" | "camera">("manual");
+  const operation = useRef<{ payload: string; key: string } | null>(null);
   // Set after a return that recorded damage or loss: the request whose charges staff decide next.
   const [chargeRequestId, setChargeRequestId] = useState<number | null>(null);
   useEffect(() => {
@@ -29,14 +31,20 @@ export function useDirectLoanReturn(makerspace: Makerspace) {
     setReturnQrPayload("");
   }, [makerspace.id]);
   const returnLoan = useMutation({
-    mutationFn: ({ loanId, evidenceId, notes, qrPayload, resolutions, kitChecklist }: ReturnLoanPayload) =>
-      staffRequest<DirectLoan>(`/admin/direct-loans/${loanId}/return`, {
-        method: "POST",
-        body: JSON.stringify({ evidence_id: evidenceId, notes, qr_payload: qrPayload.trim(), resolutions, kit_checklist: kitChecklist ?? [] }),
-      }),
+    mutationFn: ({ loanId, evidenceId, notes, qrPayload, captureSource, allowPartial, resolutions, kitChecklist }: ReturnLoanPayload) => {
+      const body = JSON.stringify({ evidence_id: evidenceId, notes, qr_payload: qrPayload.trim(), resolutions,
+        kit_checklist: kitChecklist ?? [], ...(qrPayload.trim() ? { capture_source: captureSource } : {}),
+        ...(allowPartial ? { allow_partial: true } : {}) });
+      const payload = JSON.stringify([loanId, body]);
+      if (operation.current?.payload !== payload) operation.current = { payload, key: crypto.randomUUID() };
+      return staffRequest<DirectLoan>(`/admin/direct-loans/${loanId}/return`, {
+        method: "POST", body, headers: { "Idempotency-Key": operation.current.key },
+      });
+    },
     onSuccess: (returned, { resolutions }) => {
       if (returned?.request_id && needsDamageCharges(makerspace, resolutions)) setChargeRequestId(returned.request_id);
-      queryClient.invalidateQueries({ queryKey: ["direct-loans", makerspace.id] });
+      void queryClient.invalidateQueries({ queryKey: ["direct-loans", makerspace.id] });
+      void queryClient.invalidateQueries({ queryKey: ["member", "borrowing-history", makerspace.id] });
       invalidateInventoryViews(queryClient, makerspace.id, makerspace.slug);
       resetReturnState();
     },
@@ -52,6 +60,8 @@ export function useDirectLoanReturn(makerspace: Makerspace) {
   const openReturnModal = (loan: DirectLoan) => {
     returnLoan.reset();
     setReturningLoan(loan);
+    operation.current = null;
+    setCaptureSource("manual");
     setReturnEvidenceId(null);
     setReturnNotes("");
     setReturnQrPayload("");
@@ -61,7 +71,7 @@ export function useDirectLoanReturn(makerspace: Makerspace) {
     returnLoan.reset();
     resetReturnState();
   };
-  const submitReturn = (resolutions: DirectLoanResolution[], kitChecklist?: KitCount[]) => {
+  const submitReturn = (resolutions: DirectLoanResolution[], kitChecklist?: KitCount[], allowPartial = false) => {
     if (!returningLoan || returnEvidenceId === null || !returnNotes.trim()) return;
     if (returningLoan.return_scan_required && !returnQrPayload.trim()) return;
     returnLoan.mutate({
@@ -69,6 +79,8 @@ export function useDirectLoanReturn(makerspace: Makerspace) {
       evidenceId: returnEvidenceId,
       notes: returnNotes.trim(),
       qrPayload: returnQrPayload,
+      captureSource,
+      allowPartial,
       resolutions,
       kitChecklist,
     });
@@ -82,7 +94,10 @@ export function useDirectLoanReturn(makerspace: Makerspace) {
     error: returnLoan.error ? lendingRefusalText(returnLoan.error) : "",
     setReturnEvidenceId,
     setReturnNotes,
-    setReturnQrPayload,
+    setReturnQrPayload: (payload: string, source: "manual" | "camera") => {
+      setReturnQrPayload(payload);
+      setCaptureSource(source);
+    },
     openReturnModal,
     closeReturnModal,
     submitReturn,

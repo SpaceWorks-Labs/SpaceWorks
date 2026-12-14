@@ -15,6 +15,7 @@ from django.utils.translation import gettext
 from rest_framework.exceptions import APIException, ValidationError
 
 from apps.audit import services as audit
+from apps.boxes.access import require_labelable_asset
 from apps.boxes.models import QrCode
 from apps.boxes.qr_lookup import EXTERNAL_VALUE_MAX_LENGTH, normalize_scanned, scanned_q
 from apps.inventory.models import InventoryAsset, InventoryProduct, TrackingMode
@@ -106,7 +107,8 @@ def conflict_for(holder, code):
 
 def target_for(makerspace, *, product_id=None, asset_id=None):
     if asset_id:
-        asset = get_object_or_404(InventoryAsset, pk=asset_id, makerspace=makerspace)
+        asset = get_object_or_404(InventoryAsset.objects.select_for_update(), pk=asset_id, makerspace=makerspace)
+        require_labelable_asset(asset)
         return QrCode.TargetType.ASSET, asset
     product = get_object_or_404(InventoryProduct, pk=product_id, makerspace=makerspace)
     if product.tracking_mode == TrackingMode.INDIVIDUAL:

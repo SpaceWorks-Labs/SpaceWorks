@@ -2,6 +2,8 @@
 
 from django.utils.translation import gettext
 from rest_framework import serializers
+
+from apps.evidence.serializers import NormalisedMimeChoiceField
 from apps.machines.serializers_actions import EXPECTED_BACK_HELP, validate_expected_back_at
 from apps.payments.money_fields import MoneyField
 
@@ -16,7 +18,7 @@ PHOTOS = serializers.ListField(child=serializers.CharField(max_length=2000), req
 class IssuePhotoUploadSerializer(serializers.Serializer):
     """Declare size in bytes; PUT-only storage requires it (400 upload_size_required)."""
     size = serializers.IntegerField(required=False, min_value=1)
-    content_type = serializers.ChoiceField(choices=["image/jpeg", "image/png", "image/webp"])
+    content_type = NormalisedMimeChoiceField(choices=["image/jpeg", "image/png", "image/webp"])
 
 
 class IssuePhotoUploadResponseSerializer(serializers.Serializer):

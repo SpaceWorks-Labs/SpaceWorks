@@ -46,7 +46,7 @@ describe("member inbox", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Filters" }));
       fireEvent.click(await screen.findByRole("button", { name: "Réservations" }));
       fireEvent.click(screen.getByRole("button", { name: "Show results" }));
-      fireEvent.click(screen.getByRole("button", { name: "Mark all read" }));
+      fireEvent.click(screen.getByRole("button", { name: "Mark Réservations read" }));
       expect(await screen.findByText("(1 unread)")).toBeVisible();
       expect(memberRequest.mock.calls.filter(([, options]) => options?.method === "POST")).toEqual([
         ["/notifications/inbox/7/read-all?feature=bookings", { method: "POST" }],

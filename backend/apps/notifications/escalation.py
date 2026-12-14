@@ -53,7 +53,9 @@ def _rooms(space):
 
 
 def escalate(space, group):
+    from apps.integrations.dispatch_channels import sanitize_notification_error
     from apps.integrations.dispatch_destination import deliver_text_to_destination
+    from apps.operations.cloud_jobs.contracts import BudgetExpired, GuardLost
     from .browser_alerts import enqueue
     from .models_browser_alerts import NotificationEscalation
     from .models_inbox import NotificationInboxRow
@@ -64,21 +66,32 @@ def escalate(space, group):
     except IntegrityError:
         return False
     label = f"{group['feature'].replace('_', ' ')}: {group['event'].replace('_', ' ')}"
-    posted = 0
+    posted, attempted, failures = 0, 0, {}
     with override_for(makerspace=space):  # rooms have no single recipient: the makerspace default language
         room_text = gettext("Still waiting for staff: a %(label)s notice has not been opened for 30 minutes. "
                             "Open the staff console to act on it.") % {"label": label}
     for room in _rooms(space):
-        ok, _error = deliver_text_to_destination(
-            space, room, text=room_text,
-            feature=group["feature"], event="escalation", reference=f"escalation-{row.pk}-{room.pk}")
-        posted += int(bool(ok))
+        attempted += 1
+        try:
+            ok, error = deliver_text_to_destination(
+                space, room, text=room_text,
+                feature=group["feature"], event="escalation", reference=f"escalation-{row.pk}-{room.pk}")
+        except (BudgetExpired, GuardLost):
+            raise
+        except Exception as exc:
+            ok, error = False, sanitize_notification_error(exc)
+        if ok:
+            posted += 1
+        else:
+            failures[error] = failures.get(error, 0) + 1
+    with transaction.atomic():
+        NotificationEscalation.objects.filter(pk=row.pk).update(rooms_posted=posted)
+        record(None, "notification.escalated", makerspace=space, target=row,
+               meta={"feature": group["feature"], "event": group["event"], "rooms": posted,
+                     "attempted": attempted, "failed": attempted - posted, "failure_codes": failures})
     for pk in NotificationInboxRow.objects.filter(makerspace=space, event_key=group["event_key"]).values_list(
             "pk", flat=True)[:20]:
         enqueue(pk)
-    NotificationEscalation.objects.filter(pk=row.pk).update(rooms_posted=posted)
-    record(None, "notification.escalated", makerspace=space, target=row,
-           meta={"feature": group["feature"], "event": group["event"], "rooms": posted})
     return True
 
 

@@ -44,7 +44,10 @@ def create_self_service(actor, *, name, slug, description="", website=""):
     policy = creation_policy(locked_actor)
     if not policy["eligible"]:
         raise PermissionDenied(policy["reason"])
-    if Organization.objects.filter(created_by=locked_actor).count() >= policy["max_owned"]:
+    owned = Organization.objects.filter(created_by=locked_actor, is_active=True).exclude(
+        review_status=Organization.ReviewStatus.DECLINED,
+    )
+    if owned.count() >= policy["max_owned"]:
         raise OrganizationConflict(gettext("Your organization ownership limit has been reached."))
     recent = AuditLog.objects.filter(
         actor=locked_actor, action="organization.self_created",

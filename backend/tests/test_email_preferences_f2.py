@@ -117,7 +117,11 @@ def test_signed_unsubscribe_cannot_mutate_a_frozen_tenant():
     space, user = setup_space("f2-unsubscribe-frozen")
     close_gate(space, make_actor("f2-unsubscribe-gate"))
     token = unsubscribe_token(space.pk, user.pk, "bookings")
-    response = APIClient().post(f"/api/v1/notifications/unsubscribe/{token}",
-                                {"List-Unsubscribe": "One-Click"}, format="json")
-    assert response.status_code == 423
+    missing_token = unsubscribe_token(987654321, user.pk, "bookings")
+    client = APIClient()
+    body = {"List-Unsubscribe": "One-Click"}
+    missing = client.post(f"/api/v1/notifications/unsubscribe/{missing_token}", body, format="json")
+    response = client.post(f"/api/v1/notifications/unsubscribe/{token}", body, format="json")
+    assert (missing.status_code, missing.json()["code"]) == (404, "not_found")
+    assert (response.status_code, response.json()["code"], response.content) == (404, "not_found", missing.content)
     assert not MemberNotificationPreference.objects.filter(makerspace=space).exists()

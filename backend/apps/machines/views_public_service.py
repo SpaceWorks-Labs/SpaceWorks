@@ -11,7 +11,8 @@ from rest_framework.views import APIView
 
 from apps.apiclients.throttling import MemberPrincipalRateThrottle
 from apps.hardware_requests.exceptions import ErrorSerializer
-from apps.machines import service_workflow
+from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER
+from apps.machines import job_intake, service_workflow
 from apps.machines.models import Machine, MachineServiceRequest
 from apps.machines.public_service_serializers import (
     PublicMachineServiceSubmitResponseSerializer,
@@ -27,7 +28,7 @@ SERVICE_SUBMIT_ERRORS = {
     401: OpenApiResponse(ErrorSerializer, description="Authentication is required."),
     403: OpenApiResponse(ErrorSerializer, description="Active membership, waiver acceptance, and presence are required."),
     404: OpenApiResponse(ErrorSerializer, description="Makerspace or machine not found."),
-    409: OpenApiResponse(ErrorSerializer, description="Machine service request conflict."),
+    409: OpenApiResponse(ErrorSerializer, description="Machine service request conflict, including idempotency_key_reused."),
     429: OpenApiResponse(ErrorSerializer, description="Request rate limit exceeded."),
 }
 
@@ -40,6 +41,7 @@ class PublicMachineServiceSubmitView(APIView):
     @extend_schema(
         tags=["Public machine service"],
         summary="Submit a machine service request as a member",
+        parameters=[IDEMPOTENCY_HEADER],
         request=PublicMachineServiceSubmitSerializer,
         responses={201: PublicMachineServiceSubmitResponseSerializer, **SERVICE_SUBMIT_ERRORS},
     )
@@ -59,16 +61,18 @@ class PublicMachineServiceSubmitView(APIView):
         serializer = PublicMachineServiceSubmitSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        from apps.makerspaces.models import Makerspace
+        makerspace = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
+        key = job_intake.submission_key(request, data, surface="machine")
+        if (prior := job_intake.replay_submission(makerspace, request.user, key)) is not None:
+            return Response(PublicMachineServiceSubmitResponseSerializer(prior).data, status=status.HTTP_201_CREATED)
         machine = get_object_or_404(
             Machine.objects.filter(makerspace=makerspace, is_active=True),
             pk=data["machine_id"],
         )
         # One intake for every type (#140): the same switch, per-type setting and limit.
-        from apps.machines.job_intake import require_member_job_gate
         from apps.machines.job_rules import require_open_job_limit
-        from apps.makerspaces.models import Makerspace
-        makerspace = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
-        require_member_job_gate(makerspace, request.user, machine.machine_type)
+        job_intake.require_member_job_gate(makerspace, request.user, machine.machine_type)
         require_open_job_limit(makerspace, request.user, machine.machine_type)
         service_request = service_workflow.submit(
             machine,
@@ -84,6 +88,7 @@ class PublicMachineServiceSubmitView(APIView):
             capability_payload=data.get("capability_payload"),
             certification_override_reason=data.get("certification_override_reason", ""),
         )
+        job_intake.record_submission(service_request, key)
         return Response(
             PublicMachineServiceSubmitResponseSerializer(service_request).data,
             status=status.HTTP_201_CREATED,

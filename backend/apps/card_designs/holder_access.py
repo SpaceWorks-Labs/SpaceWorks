@@ -12,15 +12,21 @@ from .holders import registered
 MAX_CARDS = 50
 
 
-def own_card(user, kind, card_id, *, staff_ok=False):
+def own_card(user, kind, card_id, *, staff_ok=False, write=False):
     """The caller's own card. Staff cards (O-B4) have no photo upload, e-mail or extras, so only the views that
     pass `staff_ok=True` (face, download, check link, wallet) reach one; the rest answer 404."""
     if kind == "staff_card" and not staff_ok:
         raise NotFound()
     spec = registered().get(kind)
     card = spec.model().objects.filter(pk=card_id).first() if spec else None
-    if (card is None or spec.account_id(card) != user.pk or not spec.switched_on(card)
-            or spec.standing(card) is None):
+    if card is None or spec.account_id(card) != user.pk or not spec.switched_on(card):
+        raise NotFound()
+    if write:
+        card = spec.model().objects.select_for_update().filter(pk=card_id).first()
+        if card is None or spec.account_id(card) != user.pk or not spec.switched_on(card):
+            raise NotFound()
+    standing = spec.standing(card)
+    if standing is None or (write and standing != "valid"):
         raise NotFound()
     return spec, card
 

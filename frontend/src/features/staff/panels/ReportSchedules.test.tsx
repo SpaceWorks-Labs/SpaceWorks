@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StructuredApiError } from "../../../lib/api";
+import { activatePseudoLocale, pseudo } from "../../../test/pseudoLocale";
 import { expectNoA11yViolations } from "../../../test/axe";
 import { reportItem } from "../../../test/analyticsFixtures";
 import type { ReportCatalogItem } from "./operationsReportsConfig";
@@ -74,7 +75,7 @@ describe("ReportSchedules", () => {
 
     expect(await screen.findByText("Most lent")).toBeVisible();
     expect(screen.getByText(/Next run .* last run/)).toBeVisible();
-    expect(screen.getByText(/weekly · XLSX · grain day · last 7 days · Ops room · ops@example.com/)).toBeVisible();
+    expect(screen.getByText(/Weekly · XLSX · Day · last 7 days · Ops room · ops@example.com/)).toBeVisible();
 
     fireEvent.click(screen.getByRole("button", { name: "Run now" }));
 
@@ -83,6 +84,17 @@ describe("ReportSchedules", () => {
     expect(link).toHaveAttribute("href", "https://files.example/report.xlsx");
 
     await expectNoA11yViolations(container);
+  });
+
+  it("translates cadence, grain and delivery status from the active catalogue", async () => {
+    const restore = activatePseudoLocale(["Weekly", "Day", "Sent"]);
+    try {
+      renderPanel();
+      const row = await screen.findByText(content => content.includes(pseudo("Weekly")) && content.includes(pseudo("Day")));
+      expect(row).toBeVisible();
+      fireEvent.click(screen.getByRole("button", { name: "Run now" }));
+      expect(await screen.findByRole("status")).toHaveTextContent(pseudo("Sent"));
+    } finally { restore(); }
   });
 
   it("reports a skipped run instead of a raw 409", async () => {

@@ -73,6 +73,7 @@ def my_prizes(actor, makerspace_id):
                          "prize_name": award.prize_name, "rank": award.rank, "kind": award.prize.kind,
                          "value_text": award.prize.value_text, "status": award_status(award),
                          "currency": currency(event.makerspace),
+                         "total": award.prize.amount_per_winner if is_leader and award.prize.kind == "cash" else None,
                          "my_share": _share(share), "my_payout": _payout(payout),
                          "claim": claim_projection(claim) if claim else None, "claim_deadline": claim_deadline(event),
                          "is_leader": is_leader, "allowed_actions": actions,
@@ -143,13 +144,15 @@ def prize_pool(event):
     from apps.payments.models import Payment, SponsorshipCharge
     from .models_definitions import HackathonPrize
     from .options import currency
+    money = currency(event.makerspace)
     cash = HackathonPrize.objects.filter(event=event, kind="cash", funding="space", amount_per_winner__isnull=False)
     announced = sum((row.amount_per_winner * row.award_count for row in cash), ZERO)
     earmarked = SponsorshipCharge.objects.filter(makerspace=event.makerspace, event=event, earmark="prize_pool")
     funded = Payment.objects.filter(makerspace=event.makerspace, subject_type="sponsorship",
                                     subject_id__in=earmarked.values("pk"),
+                                    currency=money,
                                     status__in=("paid_online", "paid_offline")).aggregate(total=Sum("amount"))["total"]
-    standing = HackathonPrizePayout.objects.filter(event=event, kind="payout", reversal__isnull=True)
+    standing = HackathonPrizePayout.objects.filter(event=event, currency=money, kind="payout", reversal__isnull=True)
     totals = standing.aggregate(gross=Sum("amount"), tds=Sum("tds_amount"))
     owed = ZERO
     from .payout_split import owed_amount
@@ -158,9 +161,9 @@ def prize_pool(event):
             owed += owed_amount(award)  # part-paid prizes still owe their unpaid shares
     from .peoples_choice_money import owed as peoples_choice_owed
     owed += peoples_choice_owed(event)  # #181: a People's choice cash prize is owed like a judged one.
-    recovered = HackathonPrizeOutcome.objects.filter(event=event, kind="recovery_repaid").aggregate(
+    recovered = HackathonPrizeOutcome.objects.filter(event=event, currency=money, kind="recovery_repaid").aggregate(
         total=Sum("amount"))["total"]
-    return {"currency": currency(event.makerspace), "announced_total": announced, "sponsor_funded": funded or ZERO,
+    return {"currency": money, "announced_total": announced, "sponsor_funded": funded or ZERO,
             "paid_gross": totals["gross"] or ZERO, "tds_recorded": totals["tds"] or ZERO, "owed": owed,
             "recovered": recovered or ZERO,
             "sponsor_direct_awards": current_awards(event).filter(prize__funding="sponsor_direct").count()}

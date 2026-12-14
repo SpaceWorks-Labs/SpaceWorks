@@ -17,9 +17,11 @@ APNS = "https://api.push.apple.com/3/device/"
 def notify(wallet_pass):
     import httpx
     tokens = [row.push_token for row in wallet_pass.devices.all() if row.push_token]
+    if not tokens:
+        return True
     creds = apple_for(wallet_pass.makerspace_id)
-    if not tokens or creds is None:
-        return 0
+    if creds is None:
+        return False
     sent, paths = 0, []
     try:
         # httpx takes certificate FILES; they live only for this push (mkstemp is 0600) and are removed after.
@@ -30,8 +32,11 @@ def notify(wallet_pass):
                 file.write(blob)
         with httpx.Client(http2=True, cert=tuple(paths), timeout=10) as client:
             for token in tokens:
-                response = client.post(APNS + token, json={}, headers={"apns-topic": creds.pass_type_id})
-                sent += response.status_code == 200
+                try:
+                    response = client.post(APNS + token, json={}, headers={"apns-topic": creds.pass_type_id})
+                    sent += response.status_code == 200
+                except httpx.HTTPError:
+                    logger.warning("wallet_apple_push_failed", extra={"pass_id": wallet_pass.pk})
     except Exception:
         logger.warning("wallet_apple_push_failed", extra={"pass_id": wallet_pass.pk})
     finally:
@@ -40,4 +45,4 @@ def notify(wallet_pass):
                 os.remove(path)
             except OSError:
                 pass
-    return sent
+    return sent == len(tokens)

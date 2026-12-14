@@ -119,11 +119,7 @@ class EventImageView(APIView):
         except StorageUnavailable:
             return storage_unavailable_response()
         if result.status != "ok":
-            if result.status in {"empty", "too_large"}:
-                public_image_storage.delete_object(object_key)
-                public_image_storage.delete_object(
-                    public_image_storage.staging_key(object_key)
-                )
+            # This result describes a snapshot. Another request can already have promoted the key.
             raise ValidationError(
                 {"object_key": public_image_storage.finalize_error_message(result)}
             )
@@ -132,10 +128,6 @@ class EventImageView(APIView):
         except StorageUnavailable:
             return storage_unavailable_response()
         if not is_valid_image:
-            public_image_storage.delete_object(object_key)
-            public_image_storage.delete_object(
-                public_image_storage.staging_key(object_key)
-            )
             raise ValidationError({"object_key": gettext("Uploaded file is not a valid image.")})
         try:
             from apps.makerspaces.limits import check_upload_size

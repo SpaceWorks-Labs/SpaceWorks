@@ -89,7 +89,7 @@ describe("ID-programme import from a Google Sheet (L13)", () => {
     expect(preview).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Sheet link"), { target: { value: LINK } });
     fireEvent.click(preview);
-    fireEvent.click(await screen.findByRole("button", { name: "Add 1 people" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add 1 person" }));
     await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
     const [, previewInit] = staffRequest.mock.calls[0];
     expect(JSON.parse(previewInit.body)).toEqual({ source: "google_sheet", url: LINK });

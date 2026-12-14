@@ -97,8 +97,10 @@ export function useUpdateOrganization(id: number, slug: string) {
 export function useCreateOrganizationInvitation(id: number) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (payload: { governance_actions: string[]; granted_actions: string[]; expires_in_days: number; invitee_email?: string }) =>
-      staffRequest<CreatedInvitation>(`/admin/organizations/${id}/invitations/`, { method: "POST", body: JSON.stringify(payload) }),
+    mutationFn: ({ operationKey, ...payload }: { governance_actions: string[]; granted_actions: string[]; expires_in_days: number; invitee_email?: string; operationKey?: string }) =>
+      staffRequest<CreatedInvitation | OrganizationInvitation>(`/admin/organizations/${id}/invitations/`, {
+        method: "POST", body: JSON.stringify(payload), ...(operationKey ? { headers: { "Idempotency-Key": operationKey } } : {}),
+      }),
     onSuccess: () => client.invalidateQueries({ queryKey: ["organizations", id, "invitations"] }),
   });
 }

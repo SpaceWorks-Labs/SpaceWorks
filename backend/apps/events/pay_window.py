@@ -46,9 +46,9 @@ def _pending_charge(registration):
 def due(limit):
     from apps.makerspaces.scheduled_scope import live_space_ids
     return list(EventRegistration.objects.filter(
-        pay_by__lte=timezone.now(), status=EventRegistration.Status.REGISTERED,
+        pay_by__lte=timezone.now(), status=EventRegistration.Status.REGISTERED, event__status=Event.Status.PUBLISHED,
         event__makerspace_id__in=live_space_ids(FEATURE),
-    ).order_by("pay_by").values_list("pk", flat=True)[:limit])
+    ).order_by("pay_by", "pk").values_list("pk", flat=True)[:limit])
 
 
 def expire(registration_id):
@@ -62,11 +62,13 @@ def _expire(event, *, registration_id, actor):
     from .services_registration_state import cancel_registration
     locked = _lock_registration(event, registration_id)
     if (locked.pay_by is None or locked.pay_by > timezone.now()
-            or locked.status != EventRegistration.Status.REGISTERED or event.status != Event.Status.PUBLISHED):
+            or locked.status != EventRegistration.Status.REGISTERED):
         return False
-    if _pending_charge(locked) is None:  # paid (or never charged) while the sweep was queued: nothing to release
+    if event.status != Event.Status.PUBLISHED or _pending_charge(locked) is None:
         locked.pay_by = None
         locked.save(update_fields=["pay_by"])
+        audit.record(actor, "event.registration.pay_window_cleared", makerspace=event.makerspace, target=locked,
+                     meta={"event_status": event.status})
         return False
     cancel_registration(locked, actor=actor)
     locked.refresh_from_db()

@@ -6,7 +6,7 @@ import { HelpDetail } from './HelpDetail';
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock('../../../lib/api', async original => ({
-  ...(await original<typeof import('../../../lib/api')>()), staffRequest: request,
+  ...(await original<typeof import('../../../lib/api')>()), staffRequest: request, memberRequest: request,
 }));
 
 let restoreLocale: (() => void) | undefined;
@@ -35,8 +35,25 @@ it('shows translated help status and actions, with an accessible reason when a n
   expect(resolve).toBeDisabled();
   expect(reopen).toBeDisabled();
   expect(resolve).toHaveAccessibleDescription(pseudo('Add a short note first.'));
-  fireEvent.change(screen.getByLabelText('Resolution or follow-up note'), { target: { value: 'Connector checked.' } });
+  fireEvent.change(screen.getByLabelText('Resolution note'), { target: { value: 'Connector checked.' } });
   expect(resolve).toBeEnabled();
-  expect(reopen).toBeEnabled();
+  expect(reopen).toBeDisabled();
   expect(await screen.findByText('No messages yet')).toBeVisible();
+});
+
+it('clears the resolution note on success and requires a fresh reopening reason', async () => {
+  let resolved = false;
+  request.mockReset().mockImplementation(async (path, init) => {
+    if (init?.method === 'POST') { resolved = true; return { id: 601 }; }
+    if (path.includes('comments')) return { count: 0, results: [] };
+    return { id: 601, event_id: 42, version: resolved ? 2 : 1, state: resolved ? 'resolved' : 'claimed',
+      category: 'Soldering', summary: 'Check the connector.', allowed_actions: resolved ? ['reopen'] : ['resolve'] };
+  });
+  render(<QueryClientProvider client={new QueryClient()}>
+    <HelpDetail scope={{ accountId: 17, makerspaceId: 9, eventId: 42 }} helpId={601} onClose={vi.fn()} />
+  </QueryClientProvider>);
+  fireEvent.change(await screen.findByLabelText('Resolution note'), { target: { value: 'Connector checked.' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Resolve request' }));
+  expect(await screen.findByLabelText('Reason for reopening')).toHaveValue('');
+  expect(screen.getByRole('button', { name: 'Reopen request' })).toBeDisabled();
 });

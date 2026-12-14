@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import type { SettingsLayoutSection } from "../../../components/layouts";
 import { ErrorText, SettingsRow } from "../../../components/ui";
-import { staffRequest } from "../../../lib/api";
+import { changeFeatures } from "../modules/useModuleSwitches";
 
 type Space = { id: number; enabled_modules?: string[]; enabled_features?: string[] };
 
@@ -30,14 +30,14 @@ export function JoinRegisterSwitches({ space }: { space: Space }) {
   const client = useQueryClient();
   const features = space.enabled_features ?? [];
   const update = useMutation({
-    mutationFn: (next: string[]) => staffRequest(`/admin/makerspaces/${space.id}`, { method: "PATCH", body: JSON.stringify({ enabled_features: next }) }),
+    mutationFn: ({ key, on }: { key: string; on: boolean }) => changeFeatures(space.id, on ? { add: [key] } : { remove: [key] }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["makerspace-settings", space.id] });
       void client.invalidateQueries({ queryKey: ["makerspaces"] });
       void client.invalidateQueries({ queryKey: ["staff", "makerspaces"] });
     },
   });
-  const toggle = (key: string, on: boolean) => update.mutate(on ? [...features.filter((item) => item !== key), key] : features.filter((item) => item !== key));
+  const toggle = (key: string, on: boolean) => update.mutate({ key, on });
   return <>
     {SWITCHES.map((item) => <SettingsRow key={item.key} label={item.row()} helper={item.helper()}>
       <label className="flex min-h-11 items-start gap-3 text-sm text-ink">

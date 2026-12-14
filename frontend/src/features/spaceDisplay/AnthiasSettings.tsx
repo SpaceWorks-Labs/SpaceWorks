@@ -1,8 +1,10 @@
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
+import { formatLocale } from "../../lib/format";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ActionControl, ErrorBlock, ErrorText, Field } from "../../components/ui";
 import { isRetryable, placeFieldErrors, StructuredApiError } from "../../lib/api/errors";
+import { toast } from "../../components/ui/toastStore";
 import { anthiasApi, anthiasKeys, type AnthiasPlayer, type AnthiasTest } from "./anthiasApi";
 
 const REASONS = (): Record<string, string> => ({
@@ -28,7 +30,14 @@ function PlayerRow({ makerspaceId, player, onChanged }: { makerspaceId: number; 
   const errors = placeFieldErrors(update.error, ["name", "host_url", "username", "password"]);
   const test = useMutation({ mutationFn: () => anthiasApi.test(makerspaceId, player.id), onSuccess: (r) => { setTested(r); onChanged(); } });
   const sync = useMutation({ mutationFn: () => anthiasApi.sync(makerspaceId, player.id), onSuccess: onChanged });
-  const remove = useMutation({ mutationFn: () => anthiasApi.remove(makerspaceId, player.id), onSuccess: onChanged });
+  const remove = useMutation({ mutationFn: () => anthiasApi.remove(makerspaceId, player.id), onSuccess: result => {
+    const remaining = result?.cleanup_failed_count ?? 0;
+    if (remaining > 0) toast(plural(remaining, {
+      one: "Player removed. Delete the remaining Space Works asset on the player.",
+      other: "Player removed. Delete the # remaining Space Works assets on the player.",
+    }), { tone: "error" });
+    onChanged();
+  } });
   const failed = [test, sync, remove].find(action => action.error);
   const busy = test.isPending || sync.isPending || remove.isPending || update.isPending;
   const status = player.status === "ok" ? t`In sync` : player.status === "error" ? t`Error: ${reasonText(player.last_error)}` : t`Not synced yet`;
@@ -36,7 +45,7 @@ function PlayerRow({ makerspaceId, player, onChanged }: { makerspaceId: number; 
     <p className="flex flex-wrap items-baseline justify-between gap-2"><span className="font-semibold">{player.name}</span>
       <span className="break-all font-mono text-xs text-muted">{player.host_url}</span></p>
     <p className={`text-sm ${player.status === "error" ? "text-danger" : "text-muted"}`} role="status">{status}
-      {player.last_synced_at ? ` · ${new Date(player.last_synced_at).toLocaleString()}` : ""}</p>
+      {player.last_synced_at ? ` · ${new Date(player.last_synced_at).toLocaleString(formatLocale())}` : ""}</p>
     {player.api_version ? <p className="text-xs text-muted">{t`Anthias ${player.anthias_version || "?"}, API ${player.api_version}`}</p> : null}
     {tested ? <p role="status" className={`text-sm ${tested.ok ? "text-success-ink" : "text-danger"}`}>
       {tested.ok ? t`Connected. Anthias ${tested.anthias_version || "?"}, API ${tested.api_version}.` : reasonText(tested.reason)}</p> : null}
@@ -67,7 +76,7 @@ function PlayerRow({ makerspaceId, player, onChanged }: { makerspaceId: number; 
       <ActionControl action={{ label: t`Test connection`, pending: test.isPending, disabled: busy, onClick: () => test.mutate() }} />
       <ActionControl action={{ label: t`Sync now`, pending: sync.isPending, disabled: busy, onClick: () => sync.mutate() }} />
       <ActionControl action={{ label: t`Remove`, tone: "danger", pending: remove.isPending, disabled: busy, onClick: () => remove.mutate(),
-        confirm: { title: t`Remove this player?`, message: t`SpaceWorks deletes the web assets it made on the player, then forgets it.`, confirmLabel: t`Remove` } }} />
+        confirm: { title: t`Remove this player?`, message: t`Space Works removes this player from the space and tries to delete the web assets it created on the player.`, confirmLabel: t`Remove` } }} />
     </div>
   </li>;
 }

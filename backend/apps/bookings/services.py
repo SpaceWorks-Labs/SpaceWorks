@@ -30,6 +30,7 @@ __all__ = [
     'create_booking',
     'create_space',
     'deactivate_space',
+    'reactivate_space',
     'mark_no_show',
     'reject_booking',
     'remove_space_image',
@@ -77,6 +78,10 @@ def deactivate_space(space, *, actor):
     return services_spaces.deactivate_space(
         space, actor=actor, audit_service=audit
     )
+
+
+def reactivate_space(space, *, actor):
+    return services_spaces.reactivate_space(space, actor=actor, audit_service=audit)
 
 
 def validate_space_image_key(space, object_key):

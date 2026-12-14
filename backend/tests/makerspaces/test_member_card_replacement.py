@@ -11,7 +11,7 @@ from django.db import IntegrityError, transaction
 from apps.boxes.models import QrCode
 from apps.makerspaces import member_card_services as services
 from apps.makerspaces import membership_services
-from apps.makerspaces.models import Makerspace, MakerspaceMembership, MemberCard
+from apps.makerspaces.models import Makerspace, MakerspaceMembership, MemberCard, MembershipRequest
 from tests.makerspaces.test_membership_j1 import manager, member_role, space, user
 
 pytestmark = pytest.mark.django_db
@@ -49,7 +49,12 @@ def test_a_reactivated_member_can_hold_a_card_again():
     services.issue_card(boss, membership)
 
     membership_services.revoke_membership(boss, membership)
-    membership_services.request_membership(member, makerspace)
+    outcome = membership_services.request_membership(member, makerspace)
+    assert outcome["outcome"] == "requested"
+    membership.refresh_from_db()
+    assert membership.status == "revoked"
+    request = MembershipRequest.objects.get(pk=outcome.id, state=MembershipRequest.State.REQUESTED)
+    membership_services.approve_request(boss, request, member_role(makerspace))
     membership.refresh_from_db()
 
     assert membership.status == "active"

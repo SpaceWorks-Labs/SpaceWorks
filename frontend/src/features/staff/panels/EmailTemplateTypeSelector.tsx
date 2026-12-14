@@ -19,6 +19,6 @@ export function EmailTemplateTypeSelector({
   onSelect: (machineType: MachineTypeOption | null) => void;
 }) {
   return <SegmentedControl label={t`Machine type`} value={selectedTypeId === null ? "space" : String(selectedTypeId)}
-    options={[...(canEditSpaceDefault ? [{ value: "space", label: t`Space default` }] : []), ...types.map(type => ({ value: String(type.id), label: `${type.name}${type.is_overridden ? " · Edited" : ""}` }))]}
+    options={[...(canEditSpaceDefault ? [{ value: "space", label: t`Space default` }] : []), ...types.map(type => ({ value: String(type.id), label: type.is_overridden ? t`${type.name} · Edited` : type.name }))]}
     onChange={value => onSelect(value === "space" ? null : types.find(type => String(type.id) === value) ?? null)} />;
 }

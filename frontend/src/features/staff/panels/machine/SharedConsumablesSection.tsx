@@ -59,7 +59,10 @@ export function SharedConsumablesSection({ makerspaceId, pools, existingPools, p
 }
 
 type StockDraft = { adjustingId: number | null; quantityDelta: string };
-export function ConsumablePoolList({ makerspaceId, pools, visible = true, draft, onDraftChange }: { makerspaceId: number; pools: PrinterPool[]; visible?: boolean; draft?: StockDraft; onDraftChange?: Dispatch<SetStateAction<StockDraft>> }) {
+export function ConsumablePoolList({ makerspaceId, pools, visible = true, canEditTypePools = true, draft, onDraftChange }: {
+  makerspaceId: number; pools: PrinterPool[]; visible?: boolean; canEditTypePools?: boolean;
+  draft?: StockDraft; onDraftChange?: Dispatch<SetStateAction<StockDraft>>;
+}) {
   const queryClient = useQueryClient();
   const [localDraft, setLocalDraft] = useState<StockDraft>({ adjustingId: null, quantityDelta: "" });
   const { adjustingId, quantityDelta } = draft ?? localDraft;
@@ -98,6 +101,7 @@ export function ConsumablePoolList({ makerspaceId, pools, visible = true, draft,
           const percent = initial > 0 ? Math.max(0, Math.min(100, (remaining / initial) * 100)) : 0;
           const state = poolStockState(pool);
           const isPublic = pool.is_public !== false;
+          const editable = pool.machine_type_id == null || canEditTypePools;
           const isAdjusting = adjustingId === pool.id;
           const validAdjustment = quantityDelta.trim() !== "" && Number.isFinite(Number(quantityDelta)) && Number(quantityDelta) !== 0;
           return (
@@ -129,7 +133,7 @@ export function ConsumablePoolList({ makerspaceId, pools, visible = true, draft,
                       act on what the user reads (WCAG 2.5.3 Label in Name) -- "click Public" has to
                       match. State lives in the label rather than aria-pressed: carrying both a
                       changing name and a pressed state double-signals the same fact. */}
-                  <button
+                  {editable ? <button
                     aria-label={isPublic ? t`Public: ${label} — activate to hide from requesters` : t`Hidden: ${label} — activate to show to requesters`}
                     className={isPublic ? "desk-button-warn" : "desk-button-success"}
                     disabled={visibility.isPending}
@@ -137,7 +141,7 @@ export function ConsumablePoolList({ makerspaceId, pools, visible = true, draft,
                     onClick={() => visibility.mutate({ id: pool.id, isPublic: !isPublic })}
                   >
                     {isPublic ? t`Public` : t`Hidden`}
-                  </button>
+                  </button> : null}
                 </div>
                 <div>
                   <div
@@ -154,7 +158,7 @@ export function ConsumablePoolList({ makerspaceId, pools, visible = true, draft,
                     <strong className="text-ink">{pool.remaining_grams}</strong> / {pool.initial_grams} {unit}
                   </p>
                 </div>
-                {isAdjusting ? (
+                {editable && (isAdjusting ? (
                   <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); if (validAdjustment) adjustPool.mutate({ id: pool.id, quantity_delta: quantityDelta }); }}>
                     <label className="eyebrow grid min-w-48 flex-1 gap-1">
                       {t`Adjustment (${unit}, + or −)`}<input
@@ -177,8 +181,8 @@ export function ConsumablePoolList({ makerspaceId, pools, visible = true, draft,
                 ) : (
                   <button className="desk-button justify-self-start" type="button" onClick={() => { setAdjustingId(pool.id); setQuantityDelta(""); adjustPool.reset(); }}>
                     {t`Adjust stock`}</button>
-                )}
-                <PriceOverrideCard makerspaceId={makerspaceId} targetType="consumable_pool" targetId={pool.id} compact />
+                ))}
+                {editable ? <PriceOverrideCard makerspaceId={makerspaceId} targetType="consumable_pool" targetId={pool.id} compact /> : null}
               </div>
             </article>
           );

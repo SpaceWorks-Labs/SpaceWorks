@@ -3,7 +3,7 @@
 // canvas (tests) a fixed average advance stands in so layout stays deterministic.
 import { useEffect, useState } from "react";
 
-import { canonicalFamily } from "./fontLoader";
+import { cardFontStack, CARD_FONT_LOADED } from "./fontLoader";
 import type { MeasureText } from "./studioText";
 
 let context: CanvasRenderingContext2D | null | undefined;
@@ -20,8 +20,7 @@ export const fallbackMeasure: MeasureText = (text, _span, sizePt) => [...text].l
 export const canvasMeasure: MeasureText = (text, span, sizePt) => {
   const ctx = canvas();
   if (!ctx || !text) return text ? fallbackMeasure(text, span, sizePt) : 0;
-  const family = canonicalFamily(span.family);
-  ctx.font = `${span.weight} ${sizePt}px "SW Card ${family}", "${family}", sans-serif`;
+  ctx.font = `${span.weight} ${sizePt}px ${cardFontStack(span.family, span.weight)}`;
   const width = ctx.measureText(text).width;
   // A canvas without a real text engine (jsdom's stub) reports 0: fall back so layout stays usable.
   return width > 0 ? width : fallbackMeasure(text, span, sizePt);
@@ -35,7 +34,11 @@ export function useFontEpoch() {
     if (!fonts?.addEventListener) return;
     const bump = () => setEpoch((value) => value + 1);
     fonts.addEventListener("loadingdone", bump);
-    return () => fonts.removeEventListener("loadingdone", bump);
+    fonts.addEventListener(CARD_FONT_LOADED, bump);
+    return () => {
+      fonts.removeEventListener("loadingdone", bump);
+      fonts.removeEventListener(CARD_FONT_LOADED, bump);
+    };
   }, []);
   return epoch;
 }

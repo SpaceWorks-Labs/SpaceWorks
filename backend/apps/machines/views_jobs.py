@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 
 from apps.apiclients.throttling import ClientTierRateThrottle, MemberPrincipalRateThrottle
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER
 from apps.machines import event_use, job_intake, job_policy
 from apps.machines.job_files import stage_job_file
 from apps.machines.models import MachineServiceRequest
@@ -110,12 +111,16 @@ class PublicJobSubmitView(APIView):
     @extend_schema(tags=["Public machine service"], summary="Request a job on any machine type",
                    description=("Members of this makerspace who are checked in (and have signed the waiver when "
                                 "waivers are on). Files must be staged first. The 3D-printer form is an alias."),
-                   request=JobSubmitSerializer, responses={201: JobCreatedSerializer, **ERRORS})
+                   parameters=[IDEMPOTENCY_HEADER], request=JobSubmitSerializer,
+                   responses={201: JobCreatedSerializer, **ERRORS, 409: OpenApiResponse(
+                       ErrorSerializer, description="Job limit or other conflict, including idempotency_key_reused.",
+                   )})
     def post(self, request, makerspace_slug):
         space = _space(makerspace_slug)
         payload = JobSubmitSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
-        row = job_intake.submit_job(space, request.user, payload.validated_data)
+        key = job_intake.submission_key(request, payload.validated_data, surface="job")
+        row = job_intake.submit_job(space, request.user, payload.validated_data, submission_key=key)
         return Response(JobCreatedSerializer(row).data, status=status.HTTP_201_CREATED)
 
 

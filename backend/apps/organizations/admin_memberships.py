@@ -10,17 +10,23 @@ from apps.accounts.reauthentication import require_recent_reauth
 from apps.audit import services as audit
 from apps.organizations.models import Organization, OrganizationMembership
 from apps.organizations.governance import GOVERNANCE_ACTIONS
-from apps.organizations.services_governance import assert_governor_remains
+from apps.organizations.services_governance import assert_governor_remains, update_membership
+from apps.organizations.exceptions import OrganizationConflict
+from apps.organizations.services_invitations import require_approved_for_grants
 from apps.organizations.admin_errors import control_mutation
 from config.admin_access import SuperuserOnlyModelAdmin
 from django.utils.translation import gettext
 
 
 class OrganizationMembershipForm(forms.ModelForm):
+    edit_version = forms.CharField(required=False, widget=forms.HiddenInput)
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if "user" in self.fields:
             self.fields["user"].queryset = self.fields["user"].queryset.filter(person_q())
+        if self.instance.pk:
+            self.initial["edit_version"] = self.instance.updated_at.isoformat()
 
     class Meta:
         model = OrganizationMembership
@@ -105,18 +111,19 @@ class OrganizationMembershipAdmin(RecentReauthenticationAdminMixin, SuperuserOnl
         require_recent_reauth(request)
         organization = Organization.objects.select_for_update().get(pk=obj.organization_id)
         if change:
-            assert_governor_remains(organization, replaced_id=obj.pk,
-                                   status=obj.status, actions=obj.governance_actions)
-        if not change:
-            obj.created_by = request.user
+            locked = OrganizationMembership.objects.select_for_update().get(pk=obj.pk, organization=organization)
+            if form is not None and form.cleaned_data.get("edit_version") != locked.updated_at.isoformat():
+                raise OrganizationConflict(gettext("This membership changed. Reload the form and try again."))
+            updated = update_membership(organization, locked.pk, actor=request.user, status=obj.status,
+                                        governance_actions=obj.governance_actions, granted_actions=obj.granted_actions)
+            obj.updated_at = updated.updated_at
+            return
+        require_approved_for_grants(organization)
+        obj.created_by = request.user
         super().save_model(request, obj, form, change)
         audit.record(
             request.user,
-            (
-                "organization.membership_updated"
-                if change
-                else "organization.membership_created"
-            ),
+            "organization.membership_created",
             target=obj,
             meta={
                 "organization_slug": obj.organization.slug,

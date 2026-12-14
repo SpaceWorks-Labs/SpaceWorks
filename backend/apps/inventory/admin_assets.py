@@ -1,7 +1,9 @@
 from django.contrib import admin
+from django.db import transaction
 from django.utils.safestring import mark_safe
 from unfold.admin import ModelAdmin
 
+from apps.audit import services as audit
 from apps.boxes.models import QrCode
 from apps.boxes.qr_lookup import label_value
 from apps.boxes.qr_render import render_qr_label_svg
@@ -19,7 +21,20 @@ class InventoryAssetAdmin(CapacityAdminMixin, SuperuserOnlyModelAdmin, ModelAdmi
     search_fields = ("asset_tag", "serial_number", "product__name")
     autocomplete_fields = ("makerspace", "product", "box")
     list_select_related = ("makerspace", "product", "box")
-    readonly_fields = ("qr_preview",)
+    readonly_fields = ("qr_preview", "makerspace", "product", "status", "box")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @transaction.atomic
+    def save_model(self, request, obj, form, change):
+        if form.changed_data:
+            obj.save(update_fields=[*form.changed_data, "updated_at"])
+            audit.record(request.user, "inventory.asset_updated", makerspace=obj.makerspace, target=obj,
+                         meta={"fields": sorted(form.changed_data), "product_id": obj.product_id})
 
     def qr_preview(self, obj):
         if not obj or not obj.pk:

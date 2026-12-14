@@ -115,6 +115,13 @@ def _rate(part, whole):
     return None if not whole else (Decimal(part) * 100 / Decimal(whole)).quantize(Decimal("0.01"))
 
 
+def renewal_forecast_basis(term):
+    """Keep amount and currency together, including for older terms without a snapshot."""
+    if term.price is not None and term.currency:
+        return term.currency, term.price
+    return term.plan.currency, term.plan.renewal_price
+
+
 def build_membership_renewals(makerspace_id, *, limit=None, date_range=None, grain="month", now=None, actor=None):
     from apps.makerspaces.models import Makerspace
     now = now or timezone.now()
@@ -134,21 +141,27 @@ def build_membership_renewals(makerspace_id, *, limit=None, date_range=None, gra
     window_start, window_end = membership_window(space, date_range, max(now, first), first)
     records = []
     for period, left, right in calendar_periods(space, window_start, window_end, grain):
-        groups = {}
+        groups, payments = {}, {}
         for term in terms:
             if left <= term.ends_at < right:
-                groups.setdefault(term.currency or term.plan.currency, []).append(term)
-        for currency, due in sorted(groups.items()):
+                currency, amount = renewal_forecast_basis(term)
+                groups.setdefault(currency, []).append((term, amount))
+                if term.renewal_payment_id:
+                    payment = term.renewal_payment
+                    payments.setdefault(payment.currency, []).append(payment)
+        for currency in sorted(groups.keys() | payments.keys()):
+            forecasts = groups.get(currency, [])
+            due = [term for term, _ in forecasts]
             done = [term for term in due if renewed(term)]
             new_due = [term for term in due if term.kind == "new"]
             new_done = [term for term in new_due if term in done]
-            raised = [term.renewal_payment for term in due if term.renewal_payment_id]
+            raised = payments.get(currency, [])
             collected = [payment for payment in raised if payment.status in PAID]
             records.append({
                 "period": period, "currency": currency, "due": len(due), "renewed": len(done),
                 "renewal_rate": _rate(len(done), len(due)), "first_year_due": len(new_due),
                 "first_year_renewed": len(new_done), "first_year_renewal_rate": _rate(len(new_done), len(new_due)),
-                "forecast_amount": sum((term.plan.renewal_price for term in due), Decimal("0.00")),
+                "forecast_amount": sum((amount for _, amount in forecasts), Decimal("0.00")),
                 "actual_amount": sum((payment.amount for payment in collected), Decimal("0.00")),
                 "charges_raised": len(raised), "charges_collected": len(collected),
                 "collection_rate": _rate(len(collected), len(raised)),
@@ -156,7 +169,8 @@ def build_membership_renewals(makerspace_id, *, limit=None, date_range=None, gra
     return ReportResult(RENEWAL_FIELDS, records if limit is None else records[:limit], {
         **scope_meta(ids), "grain": grain,
         "definition": "Terms ending in each period, how many renewed (a next term within grace), first-year "
-                      "renewals, the renewal amount forecast from plan prices against what was collected, "
+                      "renewals, forecast amounts by term currency and collected amounts by payment currency, "
                       "and the share of renewal charges collected.",
-        "limitations": "Forecast uses today's plan renewal price; lifetime and non-renewing plans are excluded.",
+        "limitations": "Forecast uses the term's frozen price and currency when available. Older terms use the "
+                       "current plan renewal price and currency. Lifetime and non-renewing plans are excluded.",
     })

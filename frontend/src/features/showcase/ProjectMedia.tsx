@@ -36,7 +36,7 @@ export function ProjectMedia({ project }: { project: ShowcaseProject & { id: num
       {project.image_url ? <img src={project.image_url} alt={t`Current banner`} className="aspect-video w-full max-w-md rounded-lg bg-hover object-cover" /> : null}
       <div className="flex flex-wrap gap-2">
         <label className="desk-button cursor-pointer">{project.image_url ? t`Replace banner` : t`Upload banner`}
-          <input ref={bannerInput} type="file" accept="image/*" className="sr-only" disabled={busy} onChange={() => pick("banner", bannerInput)} /></label>
+          <input ref={bannerInput} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={() => pick("banner", bannerInput)} /></label>
         {project.image_url ? <button type="button" className="desk-button-ghost" disabled={busy} onClick={() => { clear.reset(); setRemoving("banner"); }}>{t`Remove banner`}</button> : null}
       </div>
     </div>
@@ -56,7 +56,7 @@ export function ProjectMedia({ project }: { project: ShowcaseProject & { id: num
         <label className="grid gap-1 text-sm">{t`Caption for the next image`}
           <input className="desk-input" maxLength={200} value={caption} onChange={event => setCaption(event.target.value)} /></label>
         <label className="desk-button cursor-pointer">{t`Add gallery image`}
-          <input ref={galleryInput} type="file" accept="image/*" className="sr-only" disabled={busy} onChange={() => pick("gallery", galleryInput)} /></label>
+          <input ref={galleryInput} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={() => pick("gallery", galleryInput)} /></label>
       </div> : <p className="text-sm text-muted">{t`The gallery is full (12 images).`}</p>}
     </div>
     {upload.error ? <p role="alert" className="text-sm text-danger">{errorText(upload.error)}</p> : null}

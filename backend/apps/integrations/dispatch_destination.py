@@ -19,6 +19,7 @@ from apps.integrations.dispatch_channels import (
     _channel_configured,
     ChannelModuleUnavailable,
     channel_module_blocks,
+    configuration_blocks,
     sanitize_notification_error,
 )
 from apps.integrations.notification_enums import ChatNotificationChannel
@@ -67,6 +68,8 @@ def deliver_text_to_destination(
         return False, "channel_module_unavailable"
     if blocked:
         return False, "notification_channel_module_disabled"
+    if configuration_blocks(makerspace, channel):
+        return False, "notification_channel_configuration_disabled"
     if not _channel_configured(makerspace, channel, destination):
         return False, "notification_channel_not_configured"
     if not limits.reserve_notification_quota(makerspace, channel):

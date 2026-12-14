@@ -11,7 +11,7 @@ from .types import TenantPredicate as P
 FIELDS = {
     "forms_quiz.FormVersion": "id makerspace form_key revision schema created_by created_at",
     "forms_quiz.Quiz": "id makerspace title description schema revision created_by archived_at created_at updated_at",
-    "forms_quiz.QuizAttempt": "id makerspace quiz membership number quiz_revision answers result status "
+    "forms_quiz.QuizAttempt": "id makerspace quiz membership number quiz_revision operation_id operation_digest answers result status "
                               "submitted_at graded_at graded_by",
 }
 DATASETS = {

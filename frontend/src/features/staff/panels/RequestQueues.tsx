@@ -40,7 +40,7 @@ import { DamageChargeDialog, needsDamageCharges } from "../loanCharges/DamageCha
 import { RequestCancelDialog } from "./RequestCancelDialog";
 import { BulkDecisionBar } from "../bulk/BulkDecisionBar";
 import { BoxSpinner } from "../../../components/BoxSpinner";
-import { isRetryable } from "../../../lib/api/errors";
+import { isRetryable, StructuredApiError } from "../../../lib/api/errors";
 
 export type RequestItem = {
   id: number;
@@ -82,6 +82,7 @@ export type HardwareRequest = {
   items: RequestItem[];
   // AdminRequestSerializer serializes the assigned container as the flat `assigned_box_label`.
   assigned_box_label?: string | null;
+  assigned_box_id?: number | null;
   assigned_box?: { code: string; label: string };
   // Lane L12: the collection window; an accepted request expires after `pickup_until`.
   pickup_from?: string | null;
@@ -135,8 +136,8 @@ export function Queues({ makerspace, guestOnly, canViewAudit = false, recovery, 
   };
 
   const action = useMutation({
-    mutationFn: ({ path, body }: { path: string; body?: object }) => staffRequest(path, { method: "POST", body: JSON.stringify(body ?? {}) }),
-    onSuccess: (_data, { path }) => invalidateRequestQueues(queryClient, makerspace.id, actionInvalidationScope(path)),
+    mutationFn: ({ path, body }: { path: string; body?: object }) => staffRequest<HardwareRequest>(path, { method: "POST", body: JSON.stringify(body ?? {}) }),
+    onSuccess: (data, { path }) => invalidateRequestQueues(queryClient, makerspace.id, actionInvalidationScope(path), data),
     // UI-EDIT-A: a stale view (the request already moved on) refreshes the queues so the row shows its real state.
     onError: (error, { path }) => { if (isStaleLendingConflict(error)) invalidateRequestQueues(queryClient, makerspace.id, actionInvalidationScope(path)); },
   });
@@ -181,22 +182,26 @@ export function Queues({ makerspace, guestOnly, canViewAudit = false, recovery, 
     if (rejectRow) void runAction(`/admin/requests/${rejectRow.id}/reject`, { reason: values.reason });
   };
   const submitReturn = (values: ReturnRequestValues) => {
-    if (returnRow) void runAction(`/admin/requests/${returnRow.id}/return`, { evidence_id: values.evidenceId, box_code: values.boxCode, remark: values.remark, resolutions: values.resolutions, kit_checklist: values.kitChecklist ?? [] }, () => { closeModals(); if (needsDamageCharges(makerspace, values.resolutions)) setChargeRequestId(returnRow.id); });
+    if (returnRow) void runAction(`/admin/requests/${returnRow.id}/return`, { evidence_id: values.evidenceId, box_code: values.boxCode, capture_source: values.captureSource, remark: values.remark, resolutions: values.resolutions, kit_checklist: values.kitChecklist ?? [] }, () => { closeModals(); if (needsDamageCharges(makerspace, values.resolutions)) setChargeRequestId(returnRow.id); });
   };
   const submitAssignIssue = async (values: AssignIssueValues) => {
     if (!assignIssueRow) return;
     setModalError("");
     let boxAssigned = false;
     try {
-      await action.mutateAsync({ path: `/admin/requests/${assignIssueRow.id}/assign-box`, body: { box_code: values.boxCode } });
+      const assigned = await action.mutateAsync({ path: `/admin/requests/${assignIssueRow.id}/assign-box`, body: { box_code: values.boxCode } }) as HardwareRequest;
       boxAssigned = true;
       await action.mutateAsync({
         path: `/admin/requests/${assignIssueRow.id}/issue`,
-        body: { evidence_id: values.evidenceId, remark: values.remark, rejects: values.rejects, asset_qr_payloads: values.assetQrPayloads, kit_checklist: values.kitChecklist ?? [] },
+        body: { evidence_id: values.evidenceId, remark: values.remark, rejects: values.rejects,
+          asset_qr_payloads: values.assetQrPayloads, kit_checklist: values.kitChecklist ?? [],
+          expected_box_id: assigned?.assigned_box_id ?? undefined,
+          issue_quantities: values.issueQuantities, short_reason: values.shortReason },
       });
       closeModals();
     } catch (error) {
-      const message = issueErrorMessage(error);
+      const message = (error instanceof StructuredApiError && error.code === "box_unavailable" && error.detail)
+        || issueErrorMessage(error);
       setModalError(boxAssigned ? t`Box assigned, but issue failed: ${message} The request still needs the issue step; retry with the assigned box.` : message);
     }
   };

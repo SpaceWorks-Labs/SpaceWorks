@@ -245,7 +245,7 @@ def apply(actor, batch, space, remove_backgrounds=None):
         audit.record(actor, "card_photo_batch.applied", makerspace=space, target=batch,
                      meta={"batch_id": batch.pk, "holder_kind": batch.kind, "count": count})
         from .tasks import process_photo_batch
-        transaction.on_commit(lambda: process_photo_batch.delay(batch.pk))
+        transaction.on_commit(lambda: process_photo_batch.delay(batch.pk), robust=True)
     return batch
 
 
@@ -277,9 +277,13 @@ def _drop_objects(batch):
 
 def purge_expired_batches(limit=50):
     """Photos of an abandoned batch are temporary: gone 7 days after creation, finished or not."""
+    from django.db.models import Q
+
     now = timezone.now()
-    for batch in CardPhotoBatch.objects.filter(expires_at__lte=now).exclude(
-            state=CardPhotoBatch.State.APPLYING).filter(items__file_key__gt="").distinct()[:limit]:
+    due = CardPhotoBatch.objects.filter(expires_at__lte=now).filter(
+        Q(cleanup_retry_at__isnull=True) | Q(cleanup_retry_at__lte=now))
+    for batch in due.exclude(state=CardPhotoBatch.State.APPLYING).filter(
+            items__file_key__gt="").distinct().order_by("expires_at", "pk")[:limit]:
         if batch.state == CardPhotoBatch.State.DRAFT:
             # Conditional claim first: a batch that went APPLYING after the read keeps its photos.
             claimed = CardPhotoBatch.objects.filter(
@@ -287,4 +291,6 @@ def purge_expired_batches(limit=50):
             if not claimed:
                 continue
         _drop_objects(batch)
+        if batch.items.exclude(file_key="").exists():
+            CardPhotoBatch.objects.filter(pk=batch.pk).update(cleanup_retry_at=now + timedelta(hours=6))
     return 0

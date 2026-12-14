@@ -19,9 +19,9 @@ from tests.census.faults_census_D06 import FAULTS
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_backup, pytest.mark.area_platform]
 OWNERS = {
-    "apps/backup/backup_control_preflight.py": ("_validate_legacy",),
+    "apps/backup/backup_control_preflight.py": ("_validate_host",),
     "apps/backup/managed/staging.py": ("store",),
-    "apps/backup/object_restore_cleanup.py": ("_clean",),
+    "apps/backup/object_restore_cleanup.py": ("_clean_row",),
     "apps/operations/cloud_quotas/transport.py": ("_copy_size",),
 }
 
@@ -46,7 +46,7 @@ def prepare(site, injected, monkeypatch, settings, tmp_path):
         return lambda: _copy_size(injected.sdk, params), type(injected.error), check
     restore, space = restore_fixture()
     snapshots = list(RestoreOperation.objects.order_by("pk").values())
-    if site.owner == "_validate_legacy":
+    if site.owner == "_validate_host":
         from apps.backup import backup_control_preflight as preflight
         from apps.backup.management.commands.backup_preflight import build_info, check_setting_policies
         from apps.backup.settings_policy import POLICIES
@@ -57,7 +57,7 @@ def prepare(site, injected, monkeypatch, settings, tmp_path):
         # executed; the real mount, version, build and settings checks still run.
         monkeypatch.setattr(preflight.shutil, "which", lambda name: "/usr/bin/" + name)
         manifest = {"postgres": {"source_server_major": 14}, "build": build_info(), "settings": facts}
-        call = lambda: preflight._validate_legacy(restore, manifest, bundle_path=None,
+        call = lambda: preflight._validate_host(manifest, facts,
             current_oci_digest="", build_info=build_info, check_setting_policies=check_setting_policies)
         expected = CommandError
     elif site.owner == "store":
@@ -115,7 +115,7 @@ def test_maintenance_failure_keeps_recovery_material(site, fault, monkeypatch, s
 
 
 def test_settled_cleanup_retains_retry_receipt_and_reports_failure(monkeypatch, settings, tmp_path, caplog):
-    site = next(s for s in sites_for("maintenance_storage_completion") if s.owner == "_clean")
+    site = next(s for s in sites_for("maintenance_storage_completion") if s.owner == "_clean_row")
     injected = StorageFault(site, "timeout")
     call, expected, check = prepare(site, injected, monkeypatch, settings, tmp_path)
     result, error = invoke_failure(call, injected)

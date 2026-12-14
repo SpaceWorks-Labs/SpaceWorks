@@ -14,19 +14,21 @@ follows the module-purge contract (`module_purge`) exactly, narrowed per parent:
 """
 
 from django.utils.translation import gettext
-from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import connection, transaction
+from django.db import transaction
 
 from apps.audit import services as audit
 from apps.integrations.notification_cutover import guarded
+from apps.tenant_migration.gate_runtime import tenant_write
 from config.locale_resolution import display
 
 from .capability_purge_plans import BY_KEY, PLANS
+from .lifecycle_authority import require_current_platform_superadmin
 from .module_purge import (
     _delete_external_references,
     _delete_private_keys,
     _free_private_storage,
+    purge_delete_context,
 )
 
 
@@ -51,9 +53,7 @@ def _plan(key):
     return plan
 
 
-def _resolve(makerspace, key, actor):
-    if not getattr(actor, "is_superuser", False):
-        raise ValidationError(gettext("Only a superadmin can purge capability data."))
+def _resolve(makerspace, key):
     plan = _plan(key)
     if key in (makerspace.enabled_features or []):
         raise ValidationError(
@@ -87,29 +87,25 @@ def _collect(locked, plan):
 @guarded()
 def purge_capability(makerspace, key, actor):
     """Delete one capability's data for one makerspace. Returns the row counts."""
-    plan = _resolve(makerspace, key, actor)
-    # Recorded in the space's own log: the space survives, and its managers may read what
-    # the platform deleted (the actor is the row's actor, as everywhere).
-    audit.record(actor, "makerspace.capability_purge_started", makerspace=makerspace,
-                 target=makerspace, meta={"capability": plan.key})
-    with transaction.atomic():
+    actor = require_current_platform_superadmin(actor)
+    plan = _resolve(makerspace, key)
+    with tenant_write(makerspace.pk):
+        actor = require_current_platform_superadmin(actor, lock=True)
         locked = makerspace.__class__.objects.select_for_update().get(pk=makerspace.pk)
         # Re-check under the lock: a switch-on could have committed since `_resolve`.
         if plan.key in (locked.enabled_features or []):
             raise ValidationError(gettext('{key} was switched back on; switch it off before purging.').format(key=plan.key))
         private_keys, private_sizes = _collect(locked, plan)
-        with connection.cursor() as cursor:
-            if settings.MANAGED_POSTGRES:
-                cursor.execute("SET LOCAL app.allow_immutable_delete = 'on'")
-            else:
-                cursor.execute("SET LOCAL session_replication_role = 'replica'")
+        audit.record(actor, "makerspace.capability_purge_started", makerspace=locked,
+                     target=locked, meta={"capability": plan.key})
+        with purge_delete_context() as cursor:
             outcome = plan.delete(locked, cursor)
         counts = dict(outcome)
         external = _delete_external_references(locked, outcome.model_labels)
         if external:
             counts["external_tenant_references"] = external
-    audit.record(actor, "makerspace.capability_purged", makerspace=makerspace, target=makerspace,
-                 meta={"capability": plan.key, "counts": counts})
+        audit.record(actor, "makerspace.capability_purged", makerspace=locked, target=locked,
+                     meta={"capability": plan.key, "counts": counts})
     transaction.on_commit(lambda: _free_private_storage(
         makerspace, private_sizes, _delete_private_keys(private_keys)))
     return counts

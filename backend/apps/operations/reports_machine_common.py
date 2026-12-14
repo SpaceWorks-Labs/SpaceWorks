@@ -70,10 +70,13 @@ def machines(space, scope):
 
 
 def requests(space, scope):
-    return MachineServiceRequest.objects.filter(makerspace_id__in=space_ids(space)).filter(scope_q(
-        scope, machine_id_paths=role_scope.SERVICE_REQUEST_MACHINE_PATHS,
-        type_id_paths=role_scope.SERVICE_REQUEST_TYPE_PATHS, makerspace_field="makerspace_id",
-    )).order_by()
+    rows = MachineServiceRequest.objects.filter(makerspace_id__in=space_ids(space))
+    if not isinstance(scope, dict):
+        return rows.filter(role_scope.service_request_scope_q(scope)).order_by()
+    query = Q(pk__in=[])
+    for space_id, resolved in scope.items():
+        query |= Q(makerspace_id=space_id) & role_scope.service_request_scope_q(resolved)
+    return rows.filter(query).order_by()
 
 
 def type_q(scope, path):

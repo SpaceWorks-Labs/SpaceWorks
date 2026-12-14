@@ -34,8 +34,10 @@ export async function uploadToStorage(upload: PrintUpload, file: File) {
   if (!res.ok) throw new Error(t`Upload failed (${res.status})`);
 }
 
-export function submitPrintRequest(slug: string, payload: PrintRequestPayload) {
-  return tenantPublicRequest<{ public_token: string; status: string }>(slug, `/public/${slug}/machine-service/3d-printer/requests`, { method: "POST", body: JSON.stringify(payload) });
+export function submitPrintRequest(slug: string, payload: PrintRequestPayload, idempotencyKey: string = crypto.randomUUID()) {
+  return tenantPublicRequest<{ public_token: string; status: string }>(slug, `/public/${slug}/machine-service/3d-printer/requests`, {
+    method: "POST", body: JSON.stringify(payload), headers: { "Idempotency-Key": idempotencyKey },
+  });
 }
 
 export function fetchPrintStatus(publicToken: string) {

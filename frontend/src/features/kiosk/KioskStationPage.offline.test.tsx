@@ -8,7 +8,7 @@ import { useKioskQueue } from "./useKioskQueue";
 import { endKioskSession } from "./kioskApi";
 
 vi.mock("./useKioskQueue", () => ({ useKioskQueue: vi.fn(), registerKioskSync: vi.fn() }));
-vi.mock("./kioskApi", () => ({ endKioskSession: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("./kioskApi", async original => ({ ...await original<typeof import("./kioskApi")>(), endKioskSession: vi.fn().mockResolvedValue(undefined) }));
 const reset = vi.fn().mockResolvedValue(undefined);
 const hook = { queue: null as OfflineQueue | null, setQueue: vi.fn(), online: false,
   storageError: null, restored: false, save: vi.fn(), refresh: vi.fn(), retry: vi.fn(), reset };

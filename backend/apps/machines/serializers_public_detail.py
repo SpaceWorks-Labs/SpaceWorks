@@ -1,8 +1,5 @@
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
-from django.db.models import Sum
-from apps.accounts import rbac
-from .models import MachineUsageEntry
 
 from .serializers_public_machines import PublicMachineSerializer
 from .public_detail import queue_estimate, training
@@ -17,12 +14,6 @@ class PublicQueueEstimateSerializer(MachineQueueSummarySerializer):
 class PublicMachineDetailSerializer(PublicMachineSerializer):
     machine_type = serializers.SerializerMethodField()
     id = serializers.IntegerField(read_only=True)
-
-    @extend_schema_field({"type": "string", "format": "decimal"})
-    def get_usage_hours(self, machine):
-        total = rbac.scope_verified_tenant(MachineUsageEntry.objects.all(), machine.makerspace,
-            field="machine__makerspace_id").filter(machine=machine).aggregate(total=Sum("hours"))["total"] or 0
-        return f"{total:.2f}"
 
     @extend_schema_field({"type": "object", "properties": {"id": {"type": "integer"}, "name": {"type": "string"}, "icon": {"type": "string"}}})
     def get_machine_type(self, machine):

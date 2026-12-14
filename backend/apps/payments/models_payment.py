@@ -98,13 +98,8 @@ class Payment(models.Model):
     subject_type = models.CharField(max_length=48, choices=SubjectType.choices)
     subject_id = models.PositiveBigIntegerField()
     member = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="payments")
-    # Which makerspace's member area may surface this charge, beyond the owning space.
-    # A collaborative event is hosted by A, so the Payment is A's (ownership decides which
-    # Stripe account is charged), but the member reached it through B and has no membership
-    # at A. This column is deliberately NOT on EventRegistration: a purge clears that row's
-    # provenance (activity history is what a purge is for) and the host's own purge deletes
-    # the registration outright, either of which would strand a receipt or a payable debt.
-    # SET_NULL, not PROTECT: this is a routing hint, not ownership -- `makerspace` is that.
+    # A collaborative charge belongs to its host space. Keep the member-area routing hint on the
+    # payment so it survives registration purge and remains independent of ledger ownership.
     via_makerspace = models.ForeignKey(
         "makerspaces.Makerspace", null=True, blank=True,
         on_delete=models.SET_NULL, related_name="payments_via",
@@ -118,10 +113,7 @@ class Payment(models.Model):
     currency = models.CharField(max_length=3, validators=[currency_validator])
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
     due_at = models.DateTimeField(null=True, blank=True)
-    # Provider-agnostic columns (phase 4). The `stripe_*` columns below are retained as
-    # read-only historic, exactly as `MachineServiceRequest.payment_*` was when Payment
-    # took over: rows are immutable once terminal, so a migration may only ADD nullable
-    # columns and may never rewrite what is already there.
+    # The provider-agnostic columns coexist with the historical Stripe handles on terminal rows.
     provider = models.CharField(
         max_length=16, choices=Provider.choices, default=Provider.STRIPE
     )
@@ -149,6 +141,8 @@ class Payment(models.Model):
     # Lane L15. The frozen quote (lines, discount, waiver, sources, digest) the amount was
     # computed from; `{}` for charges raised without the pricing kernel. Insert-only.
     pricing_snapshot = models.JSONField(default=dict, blank=True)
+    event_id_snapshot = models.PositiveBigIntegerField(null=True, blank=True, editable=False)
+    programme_generation = models.PositiveIntegerField(default=0, editable=False)
     created_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="created_payments")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -162,7 +156,25 @@ class Payment(models.Model):
             ),
         ]
         constraints = [
-            models.UniqueConstraint(fields=["makerspace", "subject_type", "subject_id"], name="payment_one_per_subject"),
+            models.UniqueConstraint(
+                fields=["makerspace", "subject_type", "subject_id", "programme_generation"],
+                condition=~models.Q(subject_type="makerspace_membership"),
+                name="payment_one_per_subject",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(programme_generation=0) | models.Q(subject_type__in=("team_registration", "event_deposit")),
+                name="payment_programme_generation_subject",
+            ),
+            models.UniqueConstraint(
+                fields=["makerspace", "subject_type", "subject_id"],
+                condition=models.Q(subject_type__in=("team_registration", "event_deposit"), status="pending"),
+                name="payment_one_pending_programme",
+            ),
+            models.UniqueConstraint(
+                fields=["makerspace", "subject_id"],
+                condition=models.Q(subject_type="makerspace_membership", status="pending"),
+                name="payment_one_pending_dues",
+            ),
             # Scoped BY PROVIDER: two vendors are free to mint the same opaque id, and a
             # global unique index would make the second one unstorable. Partial, because
             # NULL means "no checkout raised yet" and many rows sit in that state.
@@ -214,8 +226,10 @@ class Payment(models.Model):
         if self.pk:
             original = type(self).objects.filter(pk=self.pk).values(
                 "status", "amount", "provider", "stripe_provider", "stripe_connected_account_id", "stripe_application_fee_amount", "online_rail", "due_at",
-                "tax_snapshot", "method_label", "pricing_snapshot",
+                "tax_snapshot", "method_label", "pricing_snapshot", "event_id_snapshot",
             ).first()
+            if original and original["event_id_snapshot"] != self.event_id_snapshot:
+                raise ValidationError(gettext("The event linked to a charge is immutable."))
             if original and original["tax_snapshot"] != self.tax_snapshot:
                 raise ValidationError(gettext("A charge's tax snapshot is immutable."))
             if original and original["pricing_snapshot"] != self.pricing_snapshot:
@@ -253,6 +267,11 @@ class Payment(models.Model):
                 and original['online_rail'] != self.online_rail
             ):
                 raise ValidationError(gettext('The online payment rail is immutable once claimed.'))
+        if self._state.adding and self.event_id_snapshot is None and self.subject_type in self.EVENT_SUBJECT_TYPES:
+            from apps.events.orders_finance import subject_event_ids
+
+            subject = (self.subject_type, self.subject_id)
+            self.event_id_snapshot = subject_event_ids([subject], makerspace_id=self.makerspace_id).get(subject)
         self.full_clean()
         return super().save(*args, **kwargs)
 

@@ -73,6 +73,8 @@ def grant_access(actor, makerspace, member, *, machine=None, machine_type=None, 
             "machine_type_id": getattr(machine_type, "pk", None),
             "expires_at": expires_at.isoformat() if expires_at else None}
     if existing is not None:
+        meta["before"] = {"expires_at": existing.expires_at.isoformat() if existing.expires_at else None}
+        meta["after"] = {"expires_at": meta["expires_at"]}
         existing.expires_at, existing.note, existing.expiry_notice_sent_at = expires_at, str(note)[:1000], None
         existing.save(update_fields=["expires_at", "note", "expiry_notice_sent_at"])
         record(actor, "machine_access.renewed", makerspace=makerspace, target=existing, meta=meta)

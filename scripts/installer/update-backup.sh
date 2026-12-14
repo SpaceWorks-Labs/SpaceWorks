@@ -1,14 +1,75 @@
 #!/usr/bin/env bash
 # Updater readiness and active-pointer SQL backup, under the held operation lock.
+backend_ready_probe='
+from http.client import HTTPConnection, HTTPException
+from sys import exit
+
+connection = HTTPConnection("localhost", 8000, timeout=3)
+try:
+    connection.request("GET", "/api/v1/health/readiness/")
+    ready = connection.getresponse().status == 200
+except (OSError, HTTPException, ValueError):
+    ready = False
+finally:
+    connection.close()
+exit(0 if ready else 1)
+'
+
 wait_for_backend() {
   local _
   for _ in $(seq 1 60); do
-    if ${COMPOSE[@]+"${COMPOSE[@]}"} exec -T "$APP_SERVICE" python -c \
-      "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/readiness/', timeout=3).read()" \
+    if timeout -k 2s 8s "${COMPOSE[@]}" exec -T "$APP_SERVICE" python -c "$backend_ready_probe" \
       >/dev/null 2>&1; then
       return 0
     fi
     sleep 3
+  done
+  return 1
+}
+
+release_revision() {
+  local release="$1" marker revision
+  local markers=("$UPDATE_SCRIPT_DIR/../.spaceworks-release.json" "$ROOT/.spaceworks-managed-files.json")
+  [[ -z "${BUNDLE_STAGE:-}" ]] || markers+=("$BUNDLE_STAGE/runtime/.spaceworks-release.json")
+  for marker in "${markers[@]}"; do
+    [[ -f "$marker" ]] || continue
+    revision="$(python3 -I -c 'import json,sys
+with open(sys.argv[1], encoding="utf-8") as handle:
+    facts = json.load(handle)
+if facts.get("release") == sys.argv[2]:
+    print(facts.get("commit", ""))' "$marker" "$release" 2>/dev/null)" || return 1
+    if [[ "$revision" =~ ^[0-9a-f]{40}$ && "${revision:0:12}" == "${release##*.}" ]]; then
+      printf '%s\n' "$revision"
+      return 0
+    fi
+  done
+  return 1
+}
+
+verified_backend_container() {
+  local expected="$1" container actual
+  container="$(timeout -k 2s 10s "${COMPOSE[@]}" ps --quiet "$APP_SERVICE" 2>/dev/null)" || return 1
+  [[ "$container" =~ ^[0-9a-f]{64}$ ]] || return 1
+  actual="$(timeout -k 2s 10s docker inspect --type container \
+    --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$container" 2>/dev/null)" || return 1
+  [[ "$actual" == "$expected" ]] || return 1
+  printf '%s\n' "$container"
+}
+
+verify_running_release() {
+  local release="$1" expected container attempts="${2:-60}" attempt before after
+  [[ "$release" =~ ^[0-9]+\.[0-9]+\.[0-9]+-main\.[0-9]+\.[0-9a-f]{12}$ ]] || return 1
+  expected="$(release_revision "$release")" || return 1
+  before="$(cat "$VERSION_FILE" 2>/dev/null || true)"
+  [[ "${3:-}" != installed || "$before" == "$release" ]] || return 1
+  container="$(verified_backend_container "$expected")" || return 1
+  for ((attempt=1; attempt<=attempts; attempt++)); do
+    if timeout -k 2s 8s docker exec "$container" python -c "$backend_ready_probe" >/dev/null 2>&1; then
+      after="$(cat "$VERSION_FILE" 2>/dev/null || true)"
+      [[ "$before" == "$after" && "$container" == "$(verified_backend_container "$expected")" ]] || return 1
+      return 0
+    fi
+    if ((attempt < attempts)); then sleep 3; fi
   done
   return 1
 }
@@ -57,13 +118,19 @@ create_update_backup() {
 # An outside database has no bundled `db` container: dump it from the backend container with the
 # version-matched pg_dump, then stream the file to backups/ and remove the working copy.
 create_external_update_backup() {
-  local container_path size
+  local container_path size url mode identity
   backup_name="pre-update-$(date -u +%Y%m%dT%H%M%SZ)-$$.dump"
   container_path="/var/lib/spaceworks/ops/work/$backup_name"
   say "Creating database backup backups/$backup_name (outside database)."
   require_operation_capacity upgrade || die 'Measured peak capacity admission failed; update cancelled.'
-  size="$("${COMPOSE[@]}" exec -T "$APP_SERVICE" python - "$backup_name" < "$UPDATE_SCRIPT_DIR/installer/external-db-dump.py")" \
-    || die 'Database backup failed; update cancelled. A transaction pooler cannot be dumped: set DATABASE_URL to the direct or session connection.'
+  url="$(deployment_value SPACEWORKS_MAINTENANCE_DATABASE_URL | sed 's/\\\(.\)/\1/g')"
+  mode="$(deployment_value DATABASE_MAINTENANCE_CONNECTION_MODE)"
+  [[ -n "$url" ]] || die 'Set the direct or session database owner connection before upgrading.'
+  identity="$SPACEWORKS_PRIVILEGED_TARGET_NAME|$SPACEWORKS_PRIVILEGED_TARGET_OID|$SPACEWORKS_PRIVILEGED_TARGET_UUID"
+  size="$(SPACEWORKS_ROLLBACK_MAINTENANCE_URL="$url" DATABASE_CONNECTION_MODE="${mode:-direct}" "${COMPOSE[@]}" exec -T \
+    -e SPACEWORKS_ROLLBACK_MAINTENANCE_URL -e DATABASE_CONNECTION_MODE "$APP_SERVICE" python - "$backup_name" "$identity" \
+    < "$UPDATE_SCRIPT_DIR/installer/external-db-dump.py")" \
+    || die 'Database backup failed; update cancelled. Check the database owner connection and the active database identity.'
   [[ "${size//$'\r'/}" =~ ^[0-9]{1,15}$ ]] || die 'Database backup did not report a size; update cancelled.'
   # The dump holds every record: create it private (the sealed-recovery check refuses group/other access).
   ( umask 077; "${COMPOSE[@]}" exec -T "$APP_SERVICE" cat "$container_path" > "$ROOT/backups/$backup_name" ) \

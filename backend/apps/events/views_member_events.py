@@ -106,6 +106,11 @@ class MemberCollaborativeEventListView(APIView):
             .order_by("starts_at", "id")
         )
         events = list(with_public_tickets(events))
+        registrations = {registration.event_id: registration for registration in EventRegistration.objects.filter(
+            event_id__in=[event.pk for event in events], member=request.user,
+        ).exclude(status=EventRegistration.Status.CANCELLED).only(
+            "event_id", "status", "host_waiver_id", "host_waiver_version_accepted",
+        )}
         # One query for every host's active waiver, instead of one per event.
         active_waivers = {
             waiver.makerspace_id: waiver
@@ -117,7 +122,8 @@ class MemberCollaborativeEventListView(APIView):
         return Response(
             CollaborativeEventSerializer(
                 events, many=True, context={"active_host_waivers": active_waivers, "request": request,
-                                           "consent_repair_event_ids": consent_repair_event_ids(events, request.user, active_waivers),
+                                           "my_registration_statuses": {pk: row.status for pk, row in registrations.items()},
+                                           "consent_repair_event_ids": consent_repair_event_ids(events, request.user, active_waivers, registrations),
                                            "ticket_membership_ids": ticket_membership_ids(request.user, events)},
             ).data
         )
@@ -165,7 +171,7 @@ class MemberCollaborativeEventRegistrationView(APIView):
                 via_makerspace=membership.makerspace, **registration_data,
             )
         except DuplicateRegistration:
-            owned_row = EventRegistration.objects.filter(event=event, member=request.user).first()
+            owned_row = EventRegistration.objects.filter(event=event, member=request.user).order_by("-created_at", "-pk").first()
             return Response({"status": owned_row.status if owned_row else None}, status=status.HTTP_201_CREATED)
         return Response(project_collaborative_registration(registration, request=request, via=membership.makerspace),
                         status=status.HTTP_201_CREATED)

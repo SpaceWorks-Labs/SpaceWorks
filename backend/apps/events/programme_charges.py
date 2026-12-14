@@ -17,6 +17,7 @@ from apps.audit.services import record
 logger = logging.getLogger(__name__)
 SETTLED = ("paid_online", "paid_offline")
 PAID_OR_WAIVED = (*SETTLED, "waived")
+REPEATABLE_SUBJECTS = ("team_registration", "event_deposit")
 
 
 def _component(subject_type):
@@ -36,33 +37,47 @@ def _snapshot(event, subject_type, amount, currency, target):
                  mode="paid").to_snapshot()
 
 
-def find_charge(event, subject_type, subject_id):
+def find_charge(event, subject_type, subject_id, *, locked=False):
     from apps.payments.models import Payment
-    return Payment.objects.filter(makerspace=event.makerspace, subject_type=subject_type,
-                                  subject_id=subject_id).first()
+    rows = Payment.objects.select_for_update() if locked else Payment.objects
+    return rows.filter(makerspace=event.makerspace, subject_type=subject_type, subject_id=subject_id).order_by(
+        "-programme_generation", "-pk",
+    ).first()
 
 
+@transaction.atomic
 def raise_charge(*, event, subject_type, subject_id, member, amount, actor, audit_action, target):
-    """Record (once) the charge for one project or team. Returns the Payment or None (free/off)."""
+    """Record the current obligation and retain earlier charges for reconciliation."""
     from apps.payments.availability import charge_tracking_enabled, online_payments_enabled
     from apps.payments.models import MakerspacePaymentSettings, Payment
     from apps.payments.services import create_checkout, create_payment
     if not amount or Decimal(amount) <= 0 or not charge_tracking_enabled(event.makerspace, "events"):
         return None
-    existing = find_charge(event, subject_type, subject_id)
+    repeatable = subject_type in REPEATABLE_SUBJECTS
+    if repeatable:
+        type(event).objects.select_for_update().only("pk").get(pk=event.pk)
+    existing = find_charge(event, subject_type, subject_id, locked=repeatable)
+    generation = 0
     if existing is not None:
-        return existing  # One charge per project or team: a team that changes size is never re-priced.
+        if not repeatable or not _requires_new_charge(existing, actor):
+            return existing
+        generation = existing.programme_generation + 1
     currency = MakerspacePaymentSettings.for_makerspace(event.makerspace).default_currency
     try:
         with transaction.atomic():
             payment = create_payment(
                 makerspace=event.makerspace, subject_type=subject_type, subject_id=subject_id, member=member,
                 amount=Decimal(amount), currency=currency, created_by=actor or member, subject_label=event.title,
-                due_at=event.starts_at, pricing_snapshot=_snapshot(event, subject_type, amount, currency, target))
+                due_at=event.starts_at, pricing_snapshot=_snapshot(event, subject_type, amount, currency, target),
+                programme_generation=generation)
     except IntegrityError:
-        return find_charge(event, subject_type, subject_id)
+        current = find_charge(event, subject_type, subject_id)
+        if current is not None and current.programme_generation == generation:
+            return current
+        raise
     record(actor or member, audit_action, makerspace=event.makerspace, target=payment,
-           meta={"event_id": event.pk, "payment_id": payment.pk, "subject_type": subject_type})
+           meta={"event_id": event.pk, "payment_id": payment.pk, "subject_type": subject_type,
+                 "previous_payment_id": existing.pk if existing else None})
     if payment.status == Payment.Status.PENDING and online_payments_enabled(event.makerspace, "events"):
         def checkout():
             try:
@@ -71,6 +86,29 @@ def raise_charge(*, event, subject_type, subject_id, member, amount, actor, audi
                 logger.error("Programme checkout failed", extra={"payment_id": payment.pk})
         transaction.on_commit(checkout)
     return payment
+
+
+def _requires_new_charge(payment, actor):
+    from django.utils.translation import gettext
+    from apps.payments.models import Payment, RefundCase
+    from apps.payments.refund_policy import refund_principal, refundable_balance, succeeded_total
+    from apps.payments.services_refund_cases import void_reversed_due_case
+    from .orders_errors import OrderRefused
+
+    if payment.status == Payment.Status.CANCELED:
+        return True
+    if payment.status not in SETTLED:
+        return False
+    if refund_principal(payment) == 0 or succeeded_total(payment) >= payment.amount:
+        return True
+    if (refundable_balance(payment) < payment.amount or RefundCase.objects.filter(
+        payment=payment, status__in=(RefundCase.Status.APPROVED, RefundCase.Status.APPROVAL_FAILED),
+    ).exists()):
+        raise OrderRefused("programme_refund_in_progress", gettext("Resolve the previous refund before readmitting."))
+    team_charge = payment.subject_type == Payment.SubjectType.TEAM_REGISTRATION
+    void_reversed_due_case(payment, actor=actor, reason_code="team_rejected" if team_charge else "registration_cancelled",
+                          reason="team_readmitted" if team_charge else "registration_readmitted")
+    return False
 
 
 def settled_or_free(event, subject_type, subject_id):
@@ -83,17 +121,20 @@ def settled_or_free(event, subject_type, subject_id):
 
 def _has_due_case(payment):
     from apps.payments.models import RefundCase
-    return RefundCase.objects.filter(payment=payment, kind=RefundCase.Kind.DUE).exists()
+    return RefundCase.objects.filter(payment=payment, kind=RefundCase.Kind.DUE).exclude(
+        status=RefundCase.Status.VOID,
+    ).exists()
 
 
 @transaction.atomic
-def close_charge(*, event, subject_type, subject_id, actor, reason_code, audit_action, open_due=True):
+def close_charge(*, event, subject_type, subject_id, actor, reason_code, audit_action, open_due=True,
+                 payment_id=None, may_close=None):
     """Void a pending charge, or (``open_due``) open a full-amount refund DUE case on a paid one.
     Never refunds: a staff decision on the case does that."""
     from apps.payments.reconciliation import cancel_pending
     from apps.payments.services_refund_partial import add_due_share
     payment = cancel_pending(makerspace=event.makerspace, subject_type=subject_type, subject_id=subject_id,
-                             actor=actor)
+                             actor=actor, payment_id=payment_id, may_cancel=may_close)
     if payment is None:
         return None
     case = None

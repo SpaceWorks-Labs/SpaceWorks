@@ -77,7 +77,8 @@ describe("JobBoard (GAP2 M3-M5)", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: "Files (2)" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("part.stl")).toBeVisible();
-    expect(within(dialog).getAllByRole("button", { name: "Download" })).toHaveLength(2);
+    expect(within(dialog).getByRole("button", { name: "Download part.stl" })).toBeVisible();
+    expect(within(dialog).getByRole("button", { name: "Download notes.pdf" })).toBeVisible();
     expect(within(dialog).getAllByRole("button", { name: "Load preview" })).toHaveLength(1);
     expect(within(dialog).getByText("3D model")).toBeVisible();
   });

@@ -9,6 +9,7 @@ import { adapterErrorMessage } from "../panels/machine/adapters/adapterCopy";
 import { ShelfCheckHistory } from "./ShelfCheckHistory";
 import { ShowOnShelf } from "./ShowOnShelf";
 import { shelfApi, shelfKeys, type ShelfCheckEntry } from "./shelfApi";
+import { useOperationId } from "../eventProgramme/useOperationId";
 
 type Mark = { status: "ok" | "attention"; note: string };
 
@@ -19,9 +20,13 @@ export function ShelfChecksPanel({ makerspaceId }: { makerspaceId: number }) {
   const [marks, setMarks] = useState<Record<string, Mark>>({});
   const filter = useDeferredValue(prefix.trim());
   const locations = useQuery({ queryKey: shelfKeys.locations(makerspaceId, filter), queryFn: () => shelfApi.locations(makerspaceId, filter), retry: false });
+  const operationId = useOperationId();
   const save = useMutation({
-    mutationFn: () => shelfApi.saveCheck(makerspaceId, { scope_label: filter, entries: Object.entries(marks).map(([location, mark]): ShelfCheckEntry => ({ location, ...mark })) }),
-    onSuccess: () => { setMarks({}); void client.invalidateQueries({ queryKey: shelfKeys.checks(makerspaceId) }); },
+    mutationFn: () => {
+      const input = { scope_label: filter, entries: Object.entries(marks).map(([location, mark]): ShelfCheckEntry => ({ location, ...mark })) };
+      return shelfApi.saveCheck(makerspaceId, input, operationId({ makerspaceId, input }));
+    },
+    onSuccess: () => { operationId(null); setMarks({}); void client.invalidateQueries({ queryKey: shelfKeys.checks(makerspaceId) }); },
   });
   const marked = Object.keys(marks).length;
   const mark = (location: string, next: Mark | null) => setMarks(current => { const { [location]: _gone, ...rest } = current; return next ? { ...rest, [location]: next } : rest; });

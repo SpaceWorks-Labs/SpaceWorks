@@ -19,8 +19,8 @@ export const listAccessTokens = () => memberRequest<AccessToken[]>("/auth/access
 export const listConnectedApps = () => memberRequest<ConnectedApp[]>("/auth/connected-apps");
 export const getPersonScopes = () => memberRequest<PersonScopeCatalog>("/auth/access-token-scopes");
 
-export function createAccessToken(body: { name: string; scopes: string[]; makerspace: number | null; expires_in_days: number }) {
-  return memberRequest<AccessToken & { token: string }>("/auth/access-tokens", { method: "POST", body: JSON.stringify(body) });
+export function createAccessToken(body: { name: string; scopes: string[]; makerspace: number | null; expires_in_days: number }, key: string) {
+  return memberRequest<AccessToken & { token: string }>("/auth/access-tokens", { method: "POST", body: JSON.stringify(body), headers: { "Idempotency-Key": key } });
 }
 
 export const revokeAccessToken = (id: number) => memberRequest<void>(`/auth/access-tokens/${id}`, { method: "DELETE" });

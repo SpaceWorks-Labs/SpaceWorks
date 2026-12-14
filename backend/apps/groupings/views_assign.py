@@ -6,6 +6,7 @@
 * `GET/PUT admin/makerspaces/<id>/staff/<mid>/grouping-scope` -- confine a staff membership to values
   (manage_member_units, needs `membership.grouping_scoped_staff`; a scoped caller cannot change scopes).
 """
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
@@ -54,12 +55,13 @@ class MembershipGroupingsView(APIView):
                    description="`{values: {dimension_id: value_id | null}}`. Archived values and dimensions take "
                                "no new members. Audited as membership.grouping_changed.",
                    request=MemberGroupingsWriteSerializer, responses={200: MemberGroupingsSerializer, **ERRORS})
+    @transaction.atomic
     def put(self, request, makerspace_id, membership_id):
         membership = _member(request, makerspace_id, membership_id)
         data = MemberGroupingsWriteSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         for dimension_id, value_id in data.validated_data["values"].items():
-            assign.set_member_value(request.user, membership, int(dimension_id), value_id, action=MEMBERS)
+            assign.set_member_value(request.user, membership, dimension_id, value_id, action=MEMBERS)
         return Response(_payload(membership))
 
 

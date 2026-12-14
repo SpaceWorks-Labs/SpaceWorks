@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 DISABLED_EMAIL_REASONS = frozenset({
     "Email is disabled for this makerspace.", "notification_source_disabled",
 })
+DAILY_QUOTA_REASON = "Daily email limit reached for this space."
 
 
 def email_skip_reason(makerspace, address, *, user_id=None, feature="", stream="", event=""):
@@ -33,12 +34,15 @@ def email_skip_reason(makerspace, address, *, user_id=None, feature="", stream="
     )
 
 
-def _create_email_log(*, held_intent=None, **values):
+def _create_email_log(*, held_intent=None, quota_refusal="", **values):
     """Insert, or admit the original redacted intent without duplicating it."""
     from apps.encryption.write_fence import assert_mapped_write_allowed
     with transaction.atomic():
         makerspace = values.get("makerspace")
         assert_mapped_write_allowed(None if makerspace is None else makerspace.id)
+        if quota_refusal and values.get("source_kind") != "events.ticket_claim":
+            values["source_metadata"] = {**values["source_metadata"], "quota_refusal": quota_refusal}
+            values["email_retryable"] = False
         if values.get("source_kind") == "events.ticket_claim" and values.get("status") != EmailLog.Status.SKIPPED:
             reserved = values.get("status", EmailLog.Status.PENDING) == EmailLog.Status.PENDING
             values["source_metadata"] = {**values["source_metadata"], "quota_admission": "reserved" if reserved else "held"}
@@ -105,13 +109,14 @@ def _reserve_email(values):
             status__in=(EmailLog.Status.FAILED, EmailLog.Status.SKIPPED)).count()
         refusal = monthly_refusal(makerspace, "email_monthly", adding=1 - unreserved + monthly_extra)
         if refusal:
-            return _create_email_log(**values, status=EmailLog.Status.FAILED, error=refusal)
+            return _create_email_log(**values, status=EmailLog.Status.FAILED, error=refusal,
+                                     quota_refusal="email_monthly_limit_reached")
         if platform_path:
             refusal = platform_limits.platform_refusal(makerspace, "platform_email_monthly", adding=1 + platform_extra)
             if refusal:
                 platform_limits.note_reached(makerspace, "platform_email_monthly")
                 return _create_email_log(**values, status=EmailLog.Status.FAILED if held else EmailLog.Status.SKIPPED,
-                                         error=refusal)
+                                         error=refusal, quota_refusal="platform_email_monthly_limit_reached")
         try:
             limit = limits.resource_limit(makerspace, "email")
         except (ValueError, TypeError):
@@ -125,8 +130,8 @@ def _reserve_email(values):
             counter = DailyEmailCounter.objects.select_for_update().filter(
                 makerspace=makerspace, day=local_day).first()
             if (counter.count if counter else 0) >= limit:
-                return _create_email_log(**values, status=EmailLog.Status.FAILED,
-                                         error="Daily email limit reached for this space.")
+                return _create_email_log(**values, status=EmailLog.Status.FAILED, error=DAILY_QUOTA_REASON,
+                                         quota_refusal="email_daily_limit_reached")
             if counter is None:
                 counter = DailyEmailCounter.objects.create(makerspace=makerspace, day=local_day)
             counter.count += 1

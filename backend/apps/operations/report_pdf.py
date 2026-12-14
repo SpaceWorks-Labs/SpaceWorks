@@ -6,7 +6,7 @@ from xml.sax.saxutils import escape
 from django.utils.translation import gettext
 
 
-def render_pdf(rows, *, provenance, title):
+def render_pdf(rows, *, provenance, title, output=None):
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
@@ -17,7 +17,7 @@ def render_pdf(rows, *, provenance, title):
     style = ParagraphStyle("report", fontName=font, fontSize=9, leading=13, wordWrap="CJK")
     def paragraph(value):
         return Paragraph(escape(str(value if value is not None else "")), style)
-    buffer = BytesIO()
+    buffer = BytesIO() if output is None else output
     doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=40, rightMargin=40,
                             topMargin=40, bottomMargin=40, title=title)
     story = [paragraph(title), Spacer(1, 12)]
@@ -32,9 +32,11 @@ def render_pdf(rows, *, provenance, title):
                                    ("LINEBELOW", (0, 0), (-1, -1), .3, colors.HexColor("#d7dce2"))]))
         return built
 
-    for index, row in enumerate(rows[1:], 1):
+    rows = iter(rows)
+    header = next(rows, ())
+    for index, row in enumerate(rows, 1):
         story.extend([Spacer(1, 14), paragraph(f"Record {index}")])
-        pairs = list(zip(rows[0], row, strict=True))
+        pairs = list(zip(header, row, strict=True))
         # Parity C19: the event report appends `money_*` and `spending_*` columns only when the viewer may see
         # money; they print as their own Money and Spending sections instead of two more rows of the table.
         main = [pair for pair in pairs if not pair[0].startswith(("money_", "spending_"))]
@@ -48,4 +50,5 @@ def render_pdf(rows, *, provenance, title):
         canvas.setFont(font, 8)
         canvas.drawRightString(A4[0] - 40, 22, f"Page {document.page}")
     doc.build(story, onFirstPage=footer, onLaterPages=footer)
-    return buffer.getvalue()
+    if output is None:
+        return buffer.getvalue()

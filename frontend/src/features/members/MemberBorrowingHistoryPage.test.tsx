@@ -10,6 +10,9 @@ import { MemberBorrowingHistoryPage } from "./MemberBorrowingHistoryPage";
 const state = vi.hoisted(() => ({ request: vi.fn(), actor: 1, enabled: true, mode: "central", publicInventory: true, extraFeatures: [] as string[] }));
 vi.mock("../../lib/api", async () => ({ ...await vi.importActual<typeof import("../../lib/api")>("../../lib/api"),
   memberRequest: state.request, getAccessToken: () => `head.${btoa(JSON.stringify({ user_id: state.actor }))}.sig` }));
+vi.mock("../../lib/api/sessionTokens", async importOriginal => ({
+  ...await importOriginal<typeof import("../../lib/api/sessionTokens")>(), getSessionOwner: () => String(state.actor),
+}));
 vi.mock("../../lib/tenant", () => ({
   useTenant: () => ({ mode: state.mode, slug: "lab", bootstrap: { makerspace: { id: 7, name: "Lab", public_inventory_enabled: state.publicInventory }, branding: {}, modules: ["request_workflow", "public_inventory"], features: [...(state.enabled ? ["loans.enabled"] : []), ...state.extraFeatures] } }),
   useTenantPath: () => (part = "") => `${state.mode === "single" ? "" : "/m/lab"}/${part}`,
@@ -86,12 +89,32 @@ describe("account-only borrowing history", () => {
     expect(screen.queryByText("Owned drill")).toBeNull();
   });
 
-  it("never requests history or inventory when lending is unavailable", async () => {
+  it("probes for current loans when lending is unavailable and the server can refuse an empty space", async () => {
     state.enabled = false;
+    read = () => Promise.reject(new StructuredApiError(404, { code: "module_disabled", detail: "Lending switched off." }));
     show();
     expect(await screen.findByText("Borrowing history is unavailable for this space.")).toBeVisible();
-    expect(state.request).not.toHaveBeenCalled();
+    expect(state.request).toHaveBeenCalledWith("/member/makerspaces/7/borrowing-history?period=current&page=1");
     expect(screen.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/m/lab/");
+  });
+
+  it("shows a restricted borrower's outstanding loans across pages and omits closed history", async () => {
+    state.request.mockImplementation((path: string) => path === "/auth/me"
+      ? Promise.reject(new StructuredApiError(401, { code: "account_restricted", detail: "Restricted." }))
+      : Promise.resolve({ count: 25, next: null, previous: null, results: [
+        { ...row(path.includes("page=2") ? "Another tool held" : "Tool held"), status: "issued", source: "public_self_checkout" },
+      ] }));
+    show();
+    expect(await screen.findByText("Tool held")).toBeVisible();
+    expect(screen.queryByLabelText("Borrowing view")).toBeNull();
+    expect(screen.getByRole("link", { name: "Return a tool" })).toHaveAttribute("href", "/m/lab/checkout?mode=return");
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Another tool held")).toBeVisible();
+    expect(state.request.mock.calls.map(([path]) => path)).toEqual([
+      "/auth/me",
+      "/member/makerspaces/7/borrowing-history?period=current&page=1",
+      "/member/makerspaces/7/borrowing-history?period=current&page=2",
+    ]);
   });
 
   it("does not carry another account's cached history across an account switch", async () => {

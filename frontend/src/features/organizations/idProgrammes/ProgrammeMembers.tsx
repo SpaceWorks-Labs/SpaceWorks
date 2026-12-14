@@ -2,7 +2,7 @@
 // a bulk bar (approve, reject, revoke, renew, email, download) and "Add a person".
 import { formatLocale } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { Badge, ConfirmDialog, ErrorBlock, OverflowMenu, PagePager } from "../../../components/ui";
@@ -139,14 +139,22 @@ function AddPerson({ programmeId }: { programmeId: number }) {
   const add = useAddProgrammeCard(programmeId);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const submitting = useRef(false);
+  const ready = Boolean(name.trim()) && email.includes("@");
   return <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
-    event.preventDefault(); add.mutate({ name: name.trim(), email: email.trim() }, { onSuccess: () => { setName(""); setEmail(""); } });
+    event.preventDefault();
+    if (!ready || submitting.current) return;
+    submitting.current = true;
+    add.mutate({ name: name.trim(), email: email.trim() }, {
+      onSuccess: () => { setName(""); setEmail(""); },
+      onSettled: () => { submitting.current = false; },
+    });
   }}>
     <label className="grid gap-1 text-xs font-semibold text-muted"><span>{t`Name`}</span>
       <input className="desk-input min-h-11" value={name} maxLength={120} onChange={(event) => setName(event.target.value)} /></label>
     <label className="grid gap-1 text-xs font-semibold text-muted"><span>{t`Email`}</span>
       <input className="desk-input min-h-11" type="email" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-    <button type="submit" className="desk-button min-h-11" disabled={!name.trim() || !email.includes("@") || add.isPending}>{t`Add and invite`}</button>
+    <button type="submit" className="desk-button min-h-11" disabled={!ready || add.isPending}>{t`Add and invite`}</button>
     {add.error ? <div className="basis-full"><ErrorBlock error={add.error} /></div> : null}
   </form>;
 }

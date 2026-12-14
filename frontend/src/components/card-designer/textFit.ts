@@ -1,5 +1,7 @@
 /// <reference lib="es2022.intl" />
 
+import { cardFontStack } from "./fontLoader";
+
 // Shrink-to-fit for the on-screen card, mirroring apps/card_designs/rendering_text.py so
 // the designer shows what prints: wrap at the design size and shrink in 0.5 pt steps
 // until the lines fit the box (6 pt floor), but keep a short value such as a name on
@@ -37,7 +39,7 @@ export function canvasMeasure(style: Pick<FitStyle, "family" | "weight" | "track
   const ctx = measurementContext(fontEpoch);
   if (!ctx) return null;
   return (text, sizePt) => {
-    ctx.font = `${style.weight} ${sizePt}px "${style.family}", sans-serif`;
+    ctx.font = `${style.weight} ${sizePt}px ${cardFontStack(style.family, style.weight)}`;
     return ctx.measureText(text).width + Math.max(0, [...text].length - 1) * style.trackingPt;
   };
 }

@@ -1,10 +1,13 @@
 from django.contrib import admin, messages
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
+from django.utils import timezone
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from unfold.admin import ModelAdmin
 
 from apps.apiclients import key_request_decisions
 from apps.apiclients.models import ApiKeyRequest
+from apps.audit import services as audit
 from config.admin_access import SuperuserOnlyModelAdmin
 
 
@@ -19,13 +22,38 @@ class ApiKeyRequestAdmin(RecentReauthenticationAdminMixin, SuperuserOnlyModelAdm
     list_display = ("label", "makerspace", "requester", "status", "created_at")
     list_filter = ("status", "makerspace")
     readonly_fields = (
+        "makerspace",
         "requester",
+        "label",
+        "reason",
+        "allowed_origins",
+        "status",
         "created_at",
         "updated_at",
         "resolved_by",
         "resolved_at",
     )
     search_fields = ("label",)
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        return (*fields, "resolution_note") if obj is not None and obj.status != ApiKeyRequest.Status.PENDING else fields
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @transaction.atomic
+    def save_model(self, request, obj, form, change):
+        if "resolution_note" in form.changed_data:
+            updated = self.get_queryset(request).filter(pk=obj.pk, status=ApiKeyRequest.Status.PENDING).update(
+                resolution_note=obj.resolution_note, updated_at=timezone.now(),
+            )
+            if updated:
+                audit.record(request.user, "api_key_request.resolution_note_updated",
+                             makerspace=obj.makerspace, target=obj)
 
     @admin.action(description=gettext_lazy("Approve selected API key requests and issue clients"))
     def approve_and_issue(self, request, queryset):

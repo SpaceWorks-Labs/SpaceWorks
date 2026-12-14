@@ -17,6 +17,7 @@ NATIVE_HEADER_GLOBAL_ROUTES = {
     "member-global-profile-project-import",
     "member-projects", "member-project", "member-project-teammate-search",
     "member-project-teammates", "member-project-teammate", "member-project-banner",
+    "member-project-pending-invites", "member-project-pending-invite",
     "member-project-gallery", "member-project-gallery-image",
     "member-project-notices", "member-project-invite", "member-project-block",
 }

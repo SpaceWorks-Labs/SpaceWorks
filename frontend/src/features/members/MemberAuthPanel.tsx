@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { MfaFlow } from "../auth/MfaFlow";
 import { isMfaChallenge, type MfaChallenge } from "../auth/mfaApi";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { AuthLayout } from "../../components/layouts";
 import { SegmentedControl } from "../../components/ui";
 import { AuthStepCard } from "../auth/AuthStepCard";
@@ -22,6 +22,8 @@ import { PasskeySignInButton } from "../auth/passkeys/PasskeySignInButton";
 import { usePasskeySignIn } from "../auth/passkeys/usePasskeySignIn";
 import { tokenHeaders, useTurnstileGate } from "../../components/auth/useTurnstileGate";
 import { authErrorCode, authErrorMessage } from "../../lib/api/authErrorCopy";
+import { onSessionCleared } from "../../lib/api/sessionContext";
+import { getSessionGeneration } from "../../lib/api/sessionTokens";
 import { LegalLinks } from "../legal/LegalLinks";
 import { UsernameField, usernameUsable } from "../profile/username/UsernameField";
 import type { UsernameStatus } from "../profile/username/usernameApi";
@@ -35,6 +37,7 @@ export function MemberAuthPanel({
   embedded = false,
   eyebrow,
   loginTitle,
+  verifyExistingEmail = false,
   context,
   footer,
 }: {
@@ -48,6 +51,7 @@ export function MemberAuthPanel({
   eyebrow?: string;
   /** Heading for the sign-in mode where "Member sign in" would be wrong (the staff console). */
   loginTitle?: string;
+  verifyExistingEmail?: boolean;
   /** Shown above the form, e.g. the reason for signing in or an error from the host page. */
   context?: ReactNode;
   /** Shown after the form, e.g. a way to back out of the host flow. */
@@ -67,21 +71,68 @@ export function MemberAuthPanel({
   const [error, setError] = useState("");
   const [errorCode, setErrorCode] = useState<string>();
   const [notice, setNotice] = useState("");
-  const [verificationOnly, setVerificationOnly] = useState(false);
+  const [verificationOnly, setVerificationOnly] = useState(verifyExistingEmail);
   const [finishing, setFinishing] = useState(false);
   const [phoneStep, setPhoneStep] = useState(false);
   const [verificationCode, setVerificationCode] = useState("");
+  const mounted = useRef(false);
+  const intent = useRef(0);
+  const request = useRef<(() => boolean) | null>(null);
+  const installing = useRef(false);
+  const verificationOwner = useRef(getSessionGeneration("person"));
+  const [providerVersion, setProviderVersion] = useState(0);
   const { selfServeAccounts, passwordLogin, passkeysEnabled, phoneLogin, turnstileSiteKey } = usePublicSignInConfig();
-  // Between "the code was right" and "the host knows who signed in" the form must not come back:
-  // that round trip can take seconds on a slow link and looked like the sign-in had been refused.
+  const captureIntent = useCallback(() => {
+    const generation = getSessionGeneration("person");
+    const current = intent.current;
+    return () => mounted.current && intent.current === current && generation === getSessionGeneration("person");
+  }, []);
+  const begin = () => {
+    if (request.current) return null;
+    intent.current += 1;
+    const owns = captureIntent();
+    request.current = owns;
+    setPending(true);
+    return owns;
+  };
+  const end = (owns: () => boolean) => {
+    if (request.current !== owns) return;
+    request.current = null;
+    if (mounted.current) setPending(false);
+  };
+  useLayoutEffect(() => {
+    mounted.current = true;
+    const reset = () => {
+      intent.current += 1;
+      request.current = null;
+      setPending(false); setFinishing(false); setPassword(""); setError(""); setErrorCode(undefined); setNotice("");
+      setMode("login"); setPhoneStep(false); setMfaChallenge(undefined);
+      setEmail(""); setDisplayName(""); setPhone(""); setUsername("");
+      setVerificationOnly(false); setVerificationCode("");
+    };
+    reset();
+    if (verifyExistingEmail) {
+      verificationOwner.current = getSessionGeneration("person");
+      setVerificationOnly(true);
+    }
+    const unsubscribe = onSessionCleared(context => { if (context === "person" && !installing.current) { reset(); setProviderVersion(version => version + 1); } });
+    return () => { mounted.current = false; intent.current += 1; request.current = null; unsubscribe(); };
+  }, [makerspaceSlug, verifyExistingEmail]);
   const finish = async () => {
+    const owns = captureIntent();
     setFinishing(true);
     try { await onAuthenticated(); }
-    catch (failure) { setError(authErrorMessage(failure, t`Unable to finish signing in. Try again.`)); }
-    finally { setFinishing(false); }
+    catch (failure) { if (owns()) setError(authErrorMessage(failure, t`Unable to finish signing in. Try again.`)); }
+    finally { if (owns()) setFinishing(false); }
+  };
+  const install = (access: string) => {
+    installing.current = true;
+    try { setAccessToken(access, "person"); }
+    finally { installing.current = false; }
+    verificationOwner.current = getSessionGeneration("person");
   };
   const signedIn = (result: PasswordLoginResponse) => {
-    setAccessToken(result.access, "person");
+    install(result.access);
     if (result.surface === "verification_only") {
       setVerificationOnly(true);
       setNotice(t`Enter the verification code sent to your email.`);
@@ -89,16 +140,21 @@ export function MemberAuthPanel({
       void finish();
     }
   };
-  const passkey = usePasskeySignIn({ enabled: passkeysEnabled && mode === "login" && !mfaChallenge && !verificationOnly && !finishing, onSignedIn: signedIn });
+  const passkey = usePasskeySignIn({ enabled: passkeysEnabled && mode === "login" && !pending && !mfaChallenge && !verificationOnly && !finishing, onSignedIn: signedIn });
   // A sign-in or sign-up the server answered with captcha_required: show the check, resend with its token.
   // The check resubmits whichever step asked for it: the sign-in/sign-up form or the verification resend.
   const captchaFor = useRef<"submit" | "resend">("submit");
-  const captcha = useTurnstileGate(turnstileSiteKey, (token) => { void (captchaFor.current === "resend" ? resendVerification(token) : submit(token)); });
-  useEffect(() => {
-    if (!selfServeAccounts) setMode("login");
-  }, [selfServeAccounts]);
+  const captcha = useTurnstileGate(turnstileSiteKey, (token) => { void (captchaFor.current === "resend" ? verify(true, token) : submit(token)); });
+  useLayoutEffect(() => {
+    if (selfServeAccounts || mode !== "signup") return;
+    intent.current += 1;
+    request.current = null;
+    setPassword(""); setMode("login"); setPending(false); setNotice("");
+  }, [selfServeAccounts, mode]);
   const submit = async (captchaToken?: string) => {
-    setPending(true);
+    if (mode === "signup" && !selfServeAccounts) return;
+    const owns = begin();
+    if (!owns) return;
     setError("");
     setErrorCode(undefined);
     setNotice("");
@@ -109,76 +165,71 @@ export function MemberAuthPanel({
           headers: tokenHeaders(captchaToken),
           body: JSON.stringify({ display_name: displayName, handle: username.trim().toLowerCase(), email, phone, password, website: "" }),
         });
+        if (!owns()) return;
         captcha.reset();
+        setPassword("");
         setMode("login");
         setNotice(t`Check your email to verify the new account, then sign in.`);
       } else {
-        const request = { username: email, password } satisfies PasswordLoginRequest;
+        const passwordRequest = { username: email, password } satisfies PasswordLoginRequest;
         const result = await publicV1Request<PasswordLoginResponse | MfaChallenge>("/auth/login", {
           method: "POST",
           credentials: "include",
           headers: tokenHeaders(captchaToken),
-          body: JSON.stringify(request),
+          body: JSON.stringify(passwordRequest),
         });
+        if (!owns()) return;
         captcha.reset();
         if (isMfaChallenge(result)) { setPassword(""); setMfaChallenge(result); return; }
         signedIn(result);
       }
     } catch (nextError) {
+      if (!owns()) return;
       captchaFor.current = "submit";
       if (!captcha.catchError(nextError)) {
         setError(authErrorMessage(nextError, t`Unable to continue.`));
         setErrorCode(authErrorCode(nextError));
       }
     } finally {
-      setPending(false);
+      end(owns);
     }
   };
-  const confirmVerification = async () => {
-    setPending(true);
+  const verify = async (resend: boolean, captchaToken?: string) => {
+    if (!verificationOnly || verificationOwner.current !== getSessionGeneration("person")) return;
+    const owns = begin();
+    if (!owns) return;
     setError("");
     try {
-      await staffRequest("/auth/email-verification/confirm", {
-        method: "POST",
-        body: JSON.stringify({ code: verificationCode }),
+      await staffRequest(`/auth/email-verification/${resend ? "resend" : "confirm"}`, {
+        method: "POST", ...(resend ? { headers: tokenHeaders(captchaToken) } : { body: JSON.stringify({ code: verificationCode }) }),
       });
-      void finish();
+      if (!owns()) return;
+      if (resend) { captcha.reset(); setNotice(t`If the details are valid, a verification email has been sent.`); }
+      else void finish();
     } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : t`Unable to verify email.`);
-    } finally {
-      setPending(false);
-    }
-  };
-  const resendVerification = async (captchaToken?: string) => {
-    setPending(true);
-    setError("");
-    try {
-      await staffRequest("/auth/email-verification/resend", { method: "POST", headers: tokenHeaders(captchaToken) });
-      captcha.reset();
-      setNotice(t`If the details are valid, a verification email has been sent.`);
-    } catch (nextError) {
+      if (!owns()) return;
       captchaFor.current = "resend";
-      if (!captcha.catchError(nextError)) setError(authErrorMessage(nextError, t`Unable to resend the code.`));
+      if (!resend || !captcha.catchError(nextError)) setError(authErrorMessage(nextError, resend ? t`Unable to resend the code.` : t`Unable to verify email.`));
     } finally {
-      setPending(false);
+      end(owns);
     }
   };
   if (finishing) return <AuthStepCard embedded={embedded} eyebrow={eyebrow} state={{ status: "ready" }}
     media={{ icon: "ShieldCheck", tone: "accent" }} title={t`Signing you in`} body={t`Loading your account.`}
     primary={{ label: t`Signing you in…`, pending: true, pendingLabel: t`Signing you in…`, onClick: () => undefined }} />;
   if (mfaChallenge) return <MfaFlow embedded={embedded} eyebrow={eyebrow} extra={footer} challenge={mfaChallenge} turnstileSiteKey={turnstileSiteKey} onCancel={() => setMfaChallenge(undefined)}
-    onComplete={(result) => { setAccessToken(result.access, "person"); setMfaChallenge(undefined); if (result.surface === "verification_only") setVerificationOnly(true); else void finish(); }} />;
+    onComplete={(result) => { install(result.access); setMfaChallenge(undefined); if (result.surface === "verification_only") setVerificationOnly(true); else void finish(); }} />;
   if (phoneStep && phoneLogin) return <PhoneSignInStep embedded={embedded} eyebrow={eyebrow} turnstileSiteKey={turnstileSiteKey}
     onBack={() => setPhoneStep(false)} onMfaChallenge={challenge => { setPhoneStep(false); setMfaChallenge(challenge); }}
     onSignedIn={result => { setPhoneStep(false); signedIn(result); }} />;
   if (verificationOnly) return <AuthStepCard embedded={embedded} eyebrow={eyebrow} footer={footer} state={{ status: "ready" }}
     media={{ icon: "Info", tone: "accent" }} title={t`Verify your email`}
-    body={<p>{t`Enter the verification code sent to your email. This session can only verify the address until email ownership is confirmed.`}</p>}
+    body={<p>{verifyExistingEmail ? t`Verify your email before applying for membership.` : t`Enter the verification code sent to your email. This session can only verify the address until email ownership is confirmed.`}</p>}
     primary={{ label: t`Verify email`, pending, pendingLabel: t`Please wait…`, onClick: () => (document.getElementById("member-verify") as HTMLFormElement)?.requestSubmit() }}
-    escape={{ label: t`Resend code`, disabled: pending, disabledReason: t`Wait for verification to finish.`, onClick: () => void resendVerification() }}
-    content={<form id="member-verify" className="grid gap-3" onSubmit={(event) => { event.preventDefault(); if (!pending) void confirmVerification(); }}>
+    escape={{ label: verifyExistingEmail && !notice ? t`Send code` : t`Resend code`, disabled: pending, disabledReason: t`Wait for verification to finish.`, onClick: () => void verify(true) }}
+    content={<form id="member-verify" className="grid gap-3" onSubmit={(event) => { event.preventDefault(); void verify(false); }}>
       <label className="grid gap-2 text-sm font-semibold" htmlFor="member-verification-code">{t`Verification code`}<input id="member-verification-code" className="desk-input w-full" inputMode="numeric" autoComplete="one-time-code"
-          value={verificationCode} onChange={(event) => setVerificationCode(event.target.value)} required />
+          value={verificationCode} onChange={(event) => setVerificationCode(event.target.value)} disabled={pending} required />
       </label>
       {notice ? <p role="status" className="text-sm text-success-ink">{notice}</p> : null}
       {captcha.slot}
@@ -186,18 +237,19 @@ export function MemberAuthPanel({
     <button type="submit" disabled={pending} hidden aria-hidden="true" tabIndex={-1} />
     </form>} />;
   const title = mode === "login" ? loginTitle ?? t`Member sign in` : t`Create a member account`;
-  const modeSwitch = selfServeAccounts ? { label: t`Account access`, value: mode,
+  const modeSwitch = selfServeAccounts ? { label: t`Account access`, value: mode, disabled: pending,
     options: [{ value: "login", label: t`Sign in` }, { value: "signup", label: t`Create account` }],
-    onChange: (next: string) => { setMode(next as "login" | "signup"); setError(""); captcha.reset(); } } : undefined;
+    onChange: (next: string) => { if (!request.current && next !== mode) { intent.current += 1; setMode(next as "login" | "signup"); setError(""); captcha.reset(); } } } : undefined;
   const passkeyButton = passkey.supported ? <PasskeySignInButton pending={passkey.pending} error={passkey.error} onClick={passkey.signIn} /> : null;
   const phoneButton = phoneLogin && mode === "login" ? <button type="button" className="desk-button min-h-11 w-full gap-2" onClick={() => setPhoneStep(true)}><Smartphone aria-hidden="true" size={20} />{t`Continue with phone`}</button> : null;
-  const social = <>{passkeyButton}{phoneButton}<SocialSignInButtons surface="member" onMfaChallenge={setMfaChallenge} email={email} makerspaceSlug={makerspaceSlug} onSuccess={(result) => {
+  const social = mode === "login" && !pending ? <>{passkeyButton}{phoneButton}<SocialSignInButtons key={`${makerspaceSlug}:${verifyExistingEmail}:${providerVersion}`} captureIntent={captureIntent} surface="member" onMfaChallenge={setMfaChallenge} email={email} makerspaceSlug={makerspaceSlug} onSuccess={(result) => {
     if (isMfaChallenge(result)) { setPassword(""); setMfaChallenge(result); return; }
-    setAccessToken(result.access, "person"); void finish();
-  }} /></>;
+    install(result.access); void finish();
+  }} /></> : null;
   const legal = selfServeAccounts ? t`One account works at every makerspace you join.` : t`This space does not run self sign-up. Ask a staff member to add you.`;
   // UIUX-AUDIT-1.0.0 (UX-A): Enter in the Email field must not fire a password sign-in this space does not offer.
-  const form = <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); if (!pending && (mode === "signup" || passwordLogin)) void submit(); }}>
+  const form = <form onSubmit={(event) => { event.preventDefault(); if (mode === "signup" || passwordLogin) void submit(); }}>
+    <fieldset className="grid gap-4" disabled={pending}>
       <p className="text-sm text-muted">{mode === "signup" ? t`Use one global account across every makerspace you join.`
         : passwordLogin ? t`Sign in to manage memberships, waivers, visits, and payments.`
         : t`This space signs members in through an identity provider.`}</p>
@@ -222,6 +274,7 @@ export function MemberAuthPanel({
         {pending ? <><BoxArt size={16} mono />{t`Please wait…`}</> : mode === "login" ? t`Sign in` : t`Create account`}
       </button> : null}
     <button type="submit" disabled={pending} hidden aria-hidden="true" tabIndex={-1} />
+    </fieldset>
     </form>;
   // Embedded in another page's card: the same controls under that page's own heading.
   if (embedded) return <section aria-label={title} className="grid min-w-0 gap-4">

@@ -21,8 +21,8 @@ export function previewKind(extension: string): PreviewKind | null {
 }
 
 export const KIND_LABELS: Record<PreviewKind, string> = {
-  mesh: i18n._({ id: "file_preview.mesh", message: "3D model" }),
-  toolpath: i18n._({ id: "file_preview.toolpath", message: "Toolpath seen from above" }),
-  drawing: i18n._({ id: "file_preview.drawing", message: "Drawing" }),
-  image: i18n._({ id: "file_preview.image", message: "Image" }),
+  get mesh() { return i18n._({ id: "file_preview.mesh", message: "3D model" }); },
+  get toolpath() { return i18n._({ id: "file_preview.toolpath", message: "Toolpath seen from above" }); },
+  get drawing() { return i18n._({ id: "file_preview.drawing", message: "Drawing" }); },
+  get image() { return i18n._({ id: "file_preview.image", message: "Image" }); },
 };

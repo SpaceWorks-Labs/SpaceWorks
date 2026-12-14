@@ -6,6 +6,7 @@ import { DetailLayout } from "../../../components/layouts";
 import { KeyValueCard, StatusPill, type Action } from "../../../components/ui";
 import { eventPickupRefreshInterval, isUnpaid, orderStatus, shopMoney } from "../../shop/shopApi";
 import { ShopBuyerOrderView } from "../../shop/ShopBuyerOrderView";
+import { invalidateRefundViews } from "../refunds/refundsApi";
 import { paymentStatusLabel } from "../paymentsApi";
 import type { ShopAccess } from "./shopAccess";
 import { CancelDialog, CollectDialog, PaymentDialog } from "./ShopOrderDialogs";
@@ -36,6 +37,7 @@ export function ShopOrderDetail({ makerspaceId, orderId, access, onBack, onBuyer
   const done = (order: ShopStaffOrder) => {
     client.setQueryData(staffShopKeys.order(makerspaceId, orderId), order);
     void client.invalidateQueries({ queryKey: staffShopKeys.all(makerspaceId) });
+    invalidateRefundViews(client, makerspaceId);
     setDialog(null);
   };
   const movePickup = useMutation({ mutationFn: () => movePickupToSpace(orderId), onSuccess: done });
@@ -43,8 +45,7 @@ export function ShopOrderDetail({ makerspaceId, orderId, access, onBack, onBuyer
   const collect = useMutation({ mutationFn: (code: string) => collectOrder(orderId, code), onSuccess: done });
   const pay = useMutation({ mutationFn: (body: Parameters<typeof takePayment>[1]) => takePayment(orderId, body), onSuccess: done });
   const cancel = useMutation({ mutationFn: (reason: string) => cancelOrder(orderId, reason), onSuccess: done });
-  const giveBack = useMutation({ mutationFn: ({ rows, reason }: { rows: Parameters<typeof returnItems>[1]; reason: string }) =>
-    returnItems(orderId, rows, reason), onSuccess: done });
+  const giveBack = useMutation({ mutationFn: (args: Parameters<typeof returnItems>) => returnItems(...args), onSuccess: done });
   const order = access.view && !query.error ? query.data : undefined;
   if (order && receipt) return <ShopReceipt orderId={order.id} onBack={() => setReceipt(false)} />;
   const status = order?.status ?? "";
@@ -103,6 +104,6 @@ export function ShopOrderDetail({ makerspaceId, orderId, access, onBack, onBuyer
     {order && dialog === "cancel" ? <CancelDialog open paid={Boolean(order.paid_at)} onClose={() => setDialog(null)} pending={cancel.isPending}
       error={cancel.error} onSubmit={reason => cancel.mutate(reason)} /> : null}
     {order && dialog === "return" ? <ShopReturnDialog open order={order} onClose={() => setDialog(null)} pending={giveBack.isPending}
-      error={giveBack.error} onSubmit={(rows, reason) => giveBack.mutate({ rows, reason })} /> : null}
+      error={giveBack.error} onSubmit={(rows, reason, key) => giveBack.mutate([order.id, rows, reason, key])} /> : null}
   </>;
 }

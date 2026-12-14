@@ -19,6 +19,7 @@ from apps.machines.models import (
 from apps.machines.print_uploads import validate_print_upload
 
 from apps.machines.printer_capabilities import resolve_global_printer_type
+from apps.machines.service_public_queue import PUBLIC_QUEUE_NAME
 from apps.machines.service_queue_eta import queue_snapshot_for
 from apps.machines.service_storage import create_staged_queue_file, finalize_file
 from apps.machines.service_workflow import submit
@@ -66,7 +67,7 @@ def resolve_queue(makerspace, queue_id, *, compatibility=False):
     """Resolve an active public queue; canonical requests never create a queue."""
     rows = _kernel_queues(makerspace)
     if compatibility:
-        row = rows.filter(legacy_print_bucket_id=queue_id).first() if queue_id is not None else rows.filter(name="Public Requests").first()
+        row = rows.filter(legacy_print_bucket_id=queue_id).first() if queue_id is not None else rows.filter(name=PUBLIC_QUEUE_NAME).first()
     elif queue_id is not None:
         row = rows.filter(pk=queue_id).first()
     else:
@@ -140,16 +141,17 @@ def _kernel_payload(queue, data):
     return payload
 
 
-def submit_request(makerspace, data, actor, *, compatibility=False):
+def submit_request(makerspace, data, actor, *, compatibility=False, submission_key=None):
     """Submit a kernel request and charge print quota exactly once."""
-    queue = resolve_queue(makerspace, data.get("queue_id"), compatibility=compatibility)
     # The 3D-printer form is an alias of the uniform job intake (#140): same gate and limit.
-    from apps.machines.job_intake import require_member_job_gate
-    require_member_job_gate(makerspace, actor, queue.machine_type)
+    from apps.machines import job_intake
     with transaction.atomic():
         from apps.makerspaces.models import Makerspace
         makerspace = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
-        require_member_job_gate(makerspace, actor, queue.machine_type)
+        if (prior := job_intake.replay_submission(makerspace, actor, submission_key)) is not None:
+            return prior
+        queue = resolve_queue(makerspace, data.get("queue_id"), compatibility=compatibility)
+        job_intake.require_member_job_gate(makerspace, actor, queue.machine_type)
         from apps.machines.job_rules import require_open_job_limit
         require_open_job_limit(makerspace, actor, queue.machine_type)
         limits.check_quota(makerspace, "print", adding=1)
@@ -160,6 +162,7 @@ def submit_request(makerspace, data, actor, *, compatibility=False):
             raise ValidationError({"file_ids": gettext("One or more uploads are invalid, already used, or not yours.")})
         for file in files:
             finalize_file(row, file_id=file.pk, actor=actor)
+        job_intake.record_submission(row, submission_key)
         return row
 
 

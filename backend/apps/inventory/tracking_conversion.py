@@ -13,7 +13,10 @@ The availability module rebuilds the stock buckets from the unit rows.
 
 from django.db import transaction
 from django.utils.translation import gettext
+from rest_framework.exceptions import ValidationError
 
+from apps.accounts import rbac
+from apps.accounts.models import User
 from apps.audit import services as audit
 from apps.boxes.models import QrCode
 from apps.boxes.services import revoke_qr_code
@@ -24,7 +27,8 @@ from apps.inventory.availability import (
 from apps.inventory.models import InventoryAsset, InventoryProduct, TrackingMode
 from apps.inventory.tracking_conversion_blockers import TrackingConversionRefused, conversion_blockers
 from apps.makerspaces import limits
-from apps.makerspaces.guards import require_module_locked
+from apps.makerspaces.authority_lock import require_under_lock
+from apps.makerspaces.guards import require_module, require_module_locked
 
 
 
@@ -51,21 +55,23 @@ def add_units(product, count):
     reconcile_individual_product_from_assets(product)
 
 
+MAX_CONVERSION_UNITS = 500
+
+
 def _to_individual(actor, product):
     count = product.total_quantity  # blockers leave only in-stock units, so every new unit is available
+    if count > MAX_CONVERSION_UNITS:
+        raise ValidationError({"detail": gettext("A conversion can create at most 500 units."), "code": "conversion_unit_limit"})
     product.tracking_mode = TrackingMode.INDIVIDUAL
     product.save(update_fields=["tracking_mode", "updated_at"])
     add_units(product, count)
     return {"units_created": count, "units_retired": 0}
 
 
-def _to_quantity(actor, product):
-    units = list(InventoryAsset.objects.select_for_update().filter(product_id=product.pk)
-                 .exclude(status=InventoryAsset.Status.RETIRED).order_by("pk"))
+def _to_quantity(actor, product, units, qrs):
+    for qr in qrs:
+        revoke_qr_code(actor, qr)
     for unit in units:
-        for qr in QrCode.objects.filter(makerspace_id=unit.makerspace_id, target_type=QrCode.TargetType.ASSET,
-                                        target_id=unit.pk, status=QrCode.Status.ACTIVE):
-            revoke_qr_code(actor, qr)
         unit.status = InventoryAsset.Status.RETIRED
         unit.save(update_fields=["status", "updated_at"])
     restore_quantity_tracking(product, len(units))
@@ -78,7 +84,20 @@ def convert_tracking_mode(actor, product, target):
         raise TrackingConversionRefused("invalid_target", gettext("Choose quantity or individual."))
     with transaction.atomic():
         space = require_module_locked(product.makerspace_id, "asset_units" if target == TrackingMode.INDIVIDUAL else "public_inventory")
-        locked = InventoryProduct.objects.select_for_update().select_related("makerspace").get(pk=product.pk)
+        require_module(space, "public_inventory")
+        require_under_lock(actor, space.pk, lambda: rbac.can(
+            User.objects.get(pk=actor.pk), rbac.Action.EDIT_INVENTORY, space.pk,
+        ))
+        if target == TrackingMode.QUANTITY:
+            unit_rows = InventoryAsset.objects.filter(makerspace=space, product_id=product.pk).exclude(
+                status=InventoryAsset.Status.RETIRED,
+            )
+            qrs = list(QrCode.objects.select_for_update().filter(
+                makerspace=space, target_type=QrCode.TargetType.ASSET,
+                target_id__in=unit_rows.values("pk"), status=QrCode.Status.ACTIVE,
+            ).order_by("pk"))
+            units = list(unit_rows.select_for_update().order_by("pk"))
+        locked = InventoryProduct.objects.select_for_update().get(pk=product.pk, makerspace=space)
         locked.makerspace = space
         if locked.tracking_mode == target:
             raise TrackingConversionRefused("already_target_mode", gettext("This item is already tracked that way."))
@@ -90,7 +109,8 @@ def convert_tracking_mode(actor, product, target):
                 blockers,
             )
         before = {"tracking_mode": locked.tracking_mode, "total_quantity": locked.total_quantity}
-        result = (_to_individual if target == TrackingMode.INDIVIDUAL else _to_quantity)(actor, locked)
+        result = (_to_individual(actor, locked) if target == TrackingMode.INDIVIDUAL
+                  else _to_quantity(actor, locked, units, qrs))
         audit.record(actor, "inventory.tracking_converted", makerspace=locked.makerspace, target=locked,
                      meta={"from": before["tracking_mode"], "to": target, "total_quantity": before["total_quantity"],
                            "units_created": result["units_created"], "units_retired": result["units_retired"]})

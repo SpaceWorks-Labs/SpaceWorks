@@ -56,7 +56,8 @@ def _create(user, space, membership, duration, *, actor, status, project=None,
             hide_on_display=None, claim=None, registration=None):
     require_member_account(user)
     now = timezone.now()
-    expiry = now + timedelta(minutes=duration)
+    duration_delta = timedelta(minutes=duration)
+    expiry = now + duration_delta
     if registration:
         expiry = min(expiry, registration.event.ends_at)
     if claim:
@@ -65,7 +66,10 @@ def _create(user, space, membership, duration, *, actor, status, project=None,
         raise PresenceError("presence_expired", gettext("The check-in authorization has expired."))
     active = list(_rows(user, space))
     for row in active:
-        if (row.expires_at > now and row.expires_at - row.started_at == timedelta(minutes=duration)
+        expected_expiry = row.started_at + duration_delta
+        if claim:
+            expected_expiry = min(expected_expiry, claim.absolute_expires_at)
+        if (row.expires_at > now and row.expires_at == expected_expiry
                 and row.status == status and row.account_project_id == getattr(project, "pk", None)
                 and row.event_registration_id == getattr(registration, "pk", None)
                 and row.created_via_claim_session_id == getattr(claim, "pk", None)

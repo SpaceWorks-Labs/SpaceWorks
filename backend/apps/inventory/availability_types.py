@@ -1,3 +1,11 @@
+MAX_STOCK_QUANTITY = 1_000_000
+MAX_STORED_STOCK_QUANTITY = 2_147_483_647
+
+
+class StaleStockCount(Exception):
+    """A stock bucket has changed since the caller read it."""
+
+
 class InsufficientStock(Exception):
     pass
 

@@ -1,8 +1,8 @@
-import { formatLocale } from "../../lib/format";
+import { formatLocale, formatNumber } from "../../lib/format";
 import { t } from "@lingui/core/macro";
 import { SettingsQueryState } from "./SettingsQueryState";
 import { SettingsEditorActions } from "./SettingsEditorActions";
-import { SettingsRow } from "../../components/ui";
+import { ConfirmDialog, SettingsRow } from "../../components/ui";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { AbandonedUploadCleanupSection } from "./AbandonedUploadCleanupSection";
@@ -30,22 +30,37 @@ export function EvidenceRetentionPanel({ makerspaceId }: { makerspaceId: number 
   const policy = useEvidenceRetentionPolicy(makerspaceId);
   const update = useUpdateEvidenceRetention(makerspaceId);
   const effectiveDays = policy.data?.effective_days ?? 0;
-  const preview = useEvidenceRetentionPreview(
-    makerspaceId,
-    effectiveDays,
-    Boolean(policy.data),
-  );
   const [days, setDays] = useState("");
   const [daysTouched, setDaysTouched] = useState(false);
+  const [confirmation, setConfirmation] = useState<{ override: number | null; days: number } | null>(null);
+  const numericDays = Number(days);
+  const validDays = Number.isInteger(numericDays) && numericDays >= 30 && numericDays <= 3650;
+  const previewDays = confirmation?.days ?? (validDays ? numericDays : effectiveDays);
+  const preview = useEvidenceRetentionPreview(
+    makerspaceId, effectiveDays, Boolean(policy.data),
+    previewDays !== effectiveDays ? previewDays : undefined,
+  );
+  const matchingPreview = preview.data?.policy_days === previewDays ? preview.data : undefined;
 
   useEffect(() => {
     if (policy.data) { setDays(String(policy.data.effective_days)); setDaysTouched(false); }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the draft is reseeded only when the stored policy values change; depending on policy.data would overwrite a typed value on every refetch
   }, [policy.data?.effective_days, policy.data?.override_days]);
 
+  const save = (override: number | null) => {
+    if (!policy.data || update.isPending || confirmation) return;
+    const proposedDays = override ?? policy.data.platform_default_days;
+    if (proposedDays < effectiveDays) {
+      update.reset();
+      setConfirmation({ override, days: proposedDays });
+    } else {
+      update.mutate({ object_retention_days: override });
+    }
+  };
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    update.mutate({ object_retention_days: Number(days) });
+    if (validDays) save(numericDays);
   };
 
   if (policy.isLoading) return <SettingsQueryState query={policy} resource={t`evidence retention`} />;
@@ -66,16 +81,17 @@ export function EvidenceRetentionPanel({ makerspaceId }: { makerspaceId: number 
             min="30"
             max="3650"
             value={days}
+            disabled={Boolean(confirmation) || update.isPending}
             onChange={(event) => { setDays(event.target.value); setDaysTouched(true); }}
             required
           />
         </label>
-        <SettingsEditorActions dirty={days !== String(effectiveDays) || (daysTouched && policy.data.override_days === null)} onDiscard={() => { setDays(String(effectiveDays)); setDaysTouched(false); }} pending={update.isPending} disabled={update.isPending} />
+        <SettingsEditorActions dirty={days !== String(effectiveDays) || (daysTouched && policy.data.override_days === null)} onDiscard={() => { setDays(String(effectiveDays)); setDaysTouched(false); }} pending={update.isPending} disabled={!validDays || update.isPending || Boolean(confirmation)} />
         <button
           className="desk-button"
           type="button"
-          disabled={update.isPending || policy.data.override_days === null}
-          onClick={() => update.mutate({ object_retention_days: null })}
+          disabled={update.isPending || Boolean(confirmation) || policy.data.override_days === null}
+          onClick={() => save(null)}
         >
           {t`Use platform default`}</button>
       </form>
@@ -89,14 +105,29 @@ export function EvidenceRetentionPanel({ makerspaceId }: { makerspaceId: number 
       <SettingsQueryState query={preview} resource={t`retention preview`}><div className="mt-3 rounded-lg border border-line bg-surface p-3 text-sm">
         {preview.isLoading ? <span className="text-muted">{t`Calculating preview…`}</span> : null}
         {preview.error ? <span className="text-danger">{errorText(preview.error)}</span> : null}
-        {preview.data ? (
+        {matchingPreview ? (
           <p>
-            <span className="font-semibold">{t`Preview:`}</span>{t` ${preview.data.object_candidates} photo objects (${bytes(preview.data.candidate_bytes)}) are eligible as of ${new Date(preview.data.as_of).toLocaleString(formatLocale())}.`}
-            {preview.data.has_more ? t` The first sweep will continue in bounded batches.` : ""}
+            <span className="font-semibold">{t`Preview:`}</span>{t` ${formatNumber(matchingPreview.object_candidates)} photo objects (${bytes(matchingPreview.candidate_bytes)}) are eligible as of ${new Date(matchingPreview.as_of).toLocaleString(formatLocale())}.`}
+            {matchingPreview.has_more ? t` The first sweep will continue in bounded batches.` : ""}
           </p>
         ) : null}
       </div></SettingsQueryState>
 
+      {confirmation && (!matchingPreview || preview.isError) ? (
+        <div role="status" className="text-sm text-muted">
+          {preview.isFetching ? t`Calculating the impact of the shorter window…` : t`The impact of the shorter window could not be verified.`}
+          <button type="button" className="desk-button-ghost" onClick={() => setConfirmation(null)}>{t`Cancel`}</button>
+        </div>
+      ) : null}
+      {confirmation && matchingPreview && !preview.isError ? (
+        <ConfirmDialog open tone="danger" safePrimary title={t`Shorten photo retention?`}
+          message={t`With a ${confirmation.days}-day window, ${formatNumber(matchingPreview.object_candidates)} photo objects (${bytes(matchingPreview.candidate_bytes)}) are eligible for permanent deletion when automatic expiry runs.`}
+          confirmLabel={t`Shorten retention`} pending={update.isPending} error={update.error}
+          onCancel={() => setConfirmation(null)}
+          onConfirm={() => update.mutate({ object_retention_days: confirmation.override }, {
+            onSuccess: () => setConfirmation(null),
+          })} />
+      ) : null}
     </div></SettingsRow><AbandonedUploadCleanupSection
         policy={policy.data}
         preview={preview.data}

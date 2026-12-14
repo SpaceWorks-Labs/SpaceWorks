@@ -10,7 +10,7 @@ import json
 
 from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import ParseError, ValidationError
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -18,7 +18,9 @@ from rest_framework.views import APIView
 from apps.admin_api import bulk_import_members as planner
 from apps.admin_api import import_sources
 from apps.admin_api.bulk_import_members_apply import apply_members
-from apps.admin_api.bulk_import_parsers import MAX_IMPORT_ROWS, MAX_IMPORT_UPLOAD_BYTES, rows_from_upload
+from apps.admin_api.bulk_import_parsers import (
+    MAX_IMPORT_ROWS, MAX_IMPORT_UPLOAD_BYTES, InvalidImportEncoding, rows_from_upload,
+)
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_membership_l4 import (
     ErasureDecisionInputSerializer, ImportedMemberSerializer, StaffErasureSerializer,
@@ -67,6 +69,8 @@ def _read(request, space):
     upload = sheet.as_upload() if sheet else data.validated_data["file"]
     try:
         rows = rows_from_upload(upload)
+    except InvalidImportEncoding as exc:
+        raise ParseError(str(exc), code="invalid_file_encoding") from exc
     except ValueError as exc:
         raise ValidationError({"file": str(exc) or gettext("The file could not be read.")}) from exc
     headers = list(rows[0].keys()) if rows else []
@@ -84,7 +88,8 @@ class MemberImportPreviewView(APIView):
                    description="Maps columns (a mapping is suggested), normalises rows and reports what would "
                                "be created, updated or skipped and why. Writes nothing. CSV, TSV or .xlsx, "
                                "parsed on the server, or a public Google Sheet (`source=google_sheet`, `url`; "
-                               "the response then carries `source` and `sheet_sha256`).",
+                               "the response then carries `source` and `sheet_sha256`). "
+                               "Unsupported file encodings return 400 `invalid_file_encoding`.",
                    request={"multipart/form-data": MemberImportUploadSerializer},
                    responses={200: _PREVIEW, **ERRORS, **import_sources.SHEET_ERRORS})
     def post(self, request, makerspace_id):
@@ -104,7 +109,8 @@ class MemberImportApplyView(APIView):
                                "record only; nothing links to an account until the person signs in with "
                                "that verified email and accepts. Audited as membership.imported. A Google "
                                "Sheet source is fetched again and refused with `sheet_changed` if it no "
-                               "longer matches the preview's `sheet_sha256`.",
+                               "longer matches the preview's `sheet_sha256`. Unsupported file encodings "
+                               "return 400 `invalid_file_encoding`.",
                    request={"multipart/form-data": MemberImportUploadSerializer},
                    responses={200: _RESULT, **ERRORS, **import_sources.SHEET_ERRORS})
     def post(self, request, makerspace_id):

@@ -31,6 +31,7 @@ export function OrganizationInvitationRedeemPage() {
     let active = true;
     refreshAccessToken()
       .then((refreshed) => refreshed ? fetchMe() : null)
+      .catch(() => null)
       .then((current) => { if (active && current) setUser(current); })
       .finally(() => { if (active) setRestoring(false); });
     return () => { active = false; };

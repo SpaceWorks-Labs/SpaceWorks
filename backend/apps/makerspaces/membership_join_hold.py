@@ -113,7 +113,8 @@ def sweep_join_order(*, now=None, limit=200, counts=None):
     scoped = rbac.scope_for_scheduled_work(MembershipRequest.objects.all()).filter(
         admission_managed=True, makerspace_id__in=live_space_ids("membership"))
     due_holds = scoped.filter(state="held", hold_until__lte=now).order_by("hold_until", "pk")[:limit]
-    for row in bounded.page(due_holds, "admission-unhold"):
+    failure_count = "skipped" if bounded.active() else "failed"
+    for row in bounded.page(due_holds, "membership-admissions:unhold"):
         with fanout_tenant_write(row.makerspace_id, operation="membership_admission_unhold", counts=counts) as allowed:
             if not allowed:
                 continue
@@ -125,11 +126,11 @@ def sweep_join_order(*, now=None, limit=200, counts=None):
                         _release(None, space, locked, "expiry")
                         counts["unheld"] = counts.get("unheld", 0) + 1
             except Exception:  # noqa: BLE001 -- one request never stops the sweep
-                counts["failed"] = counts.get("failed", 0) + 1
+                counts[failure_count] = counts.get(failure_count, 0) + 1
                 logger.warning("membership_admission_unhold_failed", extra={"request_id": row.pk})
     soon = scoped.filter(state="accepted_awaiting_form", form_reminded_at__isnull=True,
                          form_due_at__gt=now, form_due_at__lte=now + REMINDER_WINDOW).order_by("form_due_at", "pk")[:limit]
-    for row in bounded.page(soon, "admission-form-reminder"):
+    for row in bounded.page(soon, "membership-admissions:form-reminder"):
         with fanout_tenant_write(row.makerspace_id, operation="membership_form_reminder", counts=counts) as allowed:
             if not allowed:
                 continue
@@ -147,6 +148,6 @@ def sweep_join_order(*, now=None, limit=200, counts=None):
                     notify_admission(locked, "form_reminder")
                     counts["reminded"] = counts.get("reminded", 0) + 1
             except Exception:  # noqa: BLE001
-                counts["failed"] = counts.get("failed", 0) + 1
+                counts[failure_count] = counts.get(failure_count, 0) + 1
                 logger.warning("membership_form_reminder_failed", extra={"request_id": row.pk})
     return counts

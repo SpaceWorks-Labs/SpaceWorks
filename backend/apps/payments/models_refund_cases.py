@@ -94,6 +94,7 @@ class RefundCase(models.Model):
         NOT_SHORTLISTED = "not_shortlisted", gettext_noop("Team not shortlisted")
         # Hack-money G10: a staff-approved deposit settlement returns an attendee's deposit.
         DEPOSIT_RETURNED = "deposit_returned", gettext_noop("Deposit returned after the event")
+        LOAN_NOT_COLLECTED = "loan_not_collected", gettext_noop("Loan closed before pickup")
 
     payment = models.ForeignKey(Payment, on_delete=models.PROTECT, related_name="refund_cases")
     kind = models.CharField(max_length=16, choices=Kind.choices)
@@ -107,6 +108,7 @@ class RefundCase(models.Model):
     due_amount = MoneyDecimalField(max_digits=13, decimal_places=3, default=0)
     #: The policy figures used to compute `due_amount`, frozen for the receipt trail.
     policy_snapshot = models.JSONField(default=dict, blank=True)
+    separate_capture = models.BooleanField(default=False)
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.OPEN)
     #: The latest refund attempt an approval created. An FK, not 1:1 -- a failed provider
     #: attempt is retried with a fresh Refund row (R2).
@@ -130,11 +132,12 @@ class RefundCase(models.Model):
         ordering = ["-created_at", "-pk"]
         constraints = [
             models.UniqueConstraint(
-                fields=["payment"], condition=models.Q(status__in=["open", "approval_failed"]),
+                fields=["payment"], condition=models.Q(status__in=["open", "approval_failed"], separate_capture=False),
                 name="refund_case_one_active_per_payment",
             ),
             models.UniqueConstraint(
-                fields=["payment"], condition=models.Q(kind="due"), name="refund_case_one_due_per_payment",
+                fields=["payment"], condition=models.Q(kind="due", separate_capture=False),
+                name="refund_case_one_due_per_payment",
             ),
             models.CheckConstraint(condition=models.Q(due_amount__gte=0), name="refund_case_due_not_negative"),
             models.CheckConstraint(

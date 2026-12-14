@@ -98,5 +98,7 @@ def project_answers(schema, snapshot, *, viewer, current_schema=None, file_proje
             result["value"] = file_projector(question=question, references=deepcopy(row.get("value", [])))
         else:
             result["value"] = deepcopy(row.get("value"))
+            from .answers_v2 import answer_display
+            result.update(answer_display(question, result["value"]))
         rows.append(result)
     return {"version": 2, "form_id": schema["form_id"], "form_revision": schema["revision"], "answers": rows}

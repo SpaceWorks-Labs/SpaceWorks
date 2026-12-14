@@ -21,6 +21,7 @@ export type ApiClient = {
   scopes: string[];
   is_active: boolean;
   created_at: string;
+  rotation_etag: string;
 };
 
 export type ApiClientScopeOption = {
@@ -128,9 +129,10 @@ export function deleteApiClient(clientId: number) {
   });
 }
 
-export function rotateApiClient(clientId: number) {
-  return staffRequest<ApiClientCreateResponse>(`/admin/api-clients/${clientId}/rotate-secret`, {
+export function rotateApiClient(client: ApiClient) {
+  return staffRequest<ApiClientCreateResponse>(`/admin/api-clients/${client.id}/rotate-secret`, {
     method: "POST",
+    headers: { "If-Match": client.rotation_etag },
   });
 }
 

@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -11,7 +11,10 @@ vi.mock("./StaffWorkspace", () => ({ StaffWorkspace: ({ notice }: { notice?: Rea
 vi.mock("./MakerspacePicker", () => ({ MakerspacePicker: ({ person }: { person?: boolean }) => <p>Pick a makerspace{person ? " (person)" : ""}</p> }));
 vi.mock("./StaffAccessDenied", () => ({ StaffAccessDenied: () => <p>Tenant access denied</p> }));
 vi.mock("../members/MemberAuthPanel", () => ({ MemberAuthPanel: () => <p>Person sign-in</p> }));
-vi.mock("./PlatformSignInPanel", () => ({ PlatformSignInPanel: () => <p>Platform sign-in</p> }));
+vi.mock("./PlatformSignInPanel", () => ({ PlatformSignInPanel: ({ notice, initialUsername }: { notice?: string; initialUsername?: string }) =>
+  <><p>Platform sign-in</p><p role="status">{notice}</p><input aria-label="Username" value={initialUsername ?? ""} readOnly /></> }));
+vi.mock("./ChangePasswordGate", () => ({ ChangePasswordGate: ({ onChanged }: { onChanged: () => void }) =>
+  <button onClick={onChanged}>Password update returned 200</button> }));
 
 const space = (id: number, slug: string) => ({ id, slug, name: slug.toUpperCase() });
 const staffRole = (id: number, slug: string) => ({ makerspace: { id, slug, name: slug }, roles: [{ id: 1, slug: "inventory_manager", name: "Inventory Manager" }], actions: ["view_inventory"] });
@@ -30,6 +33,21 @@ describe("one account per person: the console gate", () => {
     show(); expect(screen.getByText("Person sign-in")).toBeInTheDocument();
     session.mockReturnValue(base({ user: null, platform: true }));
     show("/admin?context=platform"); expect(screen.getByText("Platform sign-in")).toBeInTheDocument();
+  });
+
+  it("deliberately signs out after the forced password change and shows a success notice", () => {
+    const invalidateQueries = vi.fn();
+    const signOut = vi.fn(async () => {
+      session.mockReturnValue(base({ user: null, platform: true }));
+    });
+    session.mockReturnValue(base({ user: person({ username: "root", must_change_password: true }),
+      platform: true, signOut, queryClient: { invalidateQueries } }));
+    show("/admin?context=platform");
+    fireEvent.click(screen.getByRole("button", { name: "Password update returned 200" }));
+    expect(signOut).toHaveBeenCalledOnce();
+    expect(invalidateQueries).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent("Password changed. Sign in with your new password.");
+    expect(screen.getByLabelText("Username")).toHaveValue("root");
   });
 
   it("a person without staff roles or grants gets no console", () => {

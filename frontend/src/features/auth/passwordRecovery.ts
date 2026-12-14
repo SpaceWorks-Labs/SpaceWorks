@@ -1,3 +1,6 @@
+import { t } from "@lingui/core/macro";
+import { authErrorMessage } from "../../lib/api/authErrorCopy";
+import { fieldErrors, StructuredApiError } from "../../lib/api/errors";
 import type {
   ForgotPasswordRequest,
   LegacyResetPasswordConfirm,
@@ -7,7 +10,13 @@ import type {
 } from "../../generated/api";
 import { publicV1Request } from "../../lib/api";
 
-export const CONFIRM_FAILURE_MESSAGE = "Invalid or expired verification code.";
+export function confirmationFailure(error: unknown) {
+  const passwordError = fieldErrors(error).new_password;
+  if (error instanceof StructuredApiError && passwordError && (error.code === "password_policy" || error.code === "password_breached")) {
+    return { password: error.code === "password_breached" ? authErrorMessage(error) : passwordError, general: "" };
+  }
+  return { password: "", general: t`Invalid or expired verification code.` };
+}
 export const RESEND_COOLDOWN_SECONDS = 60;
 
 // Release 2 (one account per person): recovery is person (the default) or platform only.

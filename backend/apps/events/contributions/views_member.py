@@ -137,7 +137,8 @@ class SignupListView(ShiftListView):
     @extend_schema(responses={200: page_schema("MemberShiftSignupPage", SignupSerializer), **ERRORS})
     def get(self, request, pk, makerspace_id):
         self.event(request, pk, makerspace_id)
-        return paginated(request, EventShiftSignup.objects.filter(event_id=pk, member=request.user).order_by("pk"), projections.signup)
+        return paginated(request, EventShiftSignup.objects.filter(event_id=pk, member=request.user)
+                         .select_related("shift").order_by("pk"), projections.signup)
 
 
 class SignupDetailView(SignupListView):

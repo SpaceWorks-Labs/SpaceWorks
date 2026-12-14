@@ -22,6 +22,7 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from apps.integrations.models import EmailLog
+from apps.integrations.dispatch_admit import terminal_quota_refusals
 from apps.integrations.services import EmailRetryError, retry_email_log
 
 
@@ -56,7 +57,7 @@ class Command(BaseCommand):
         rows = EmailLog.objects.filter(
             status__in=[EmailLog.Status.FAILED, EmailLog.Status.SENDING],
             updated_at__gte=cutoff,
-        ).order_by("updated_at")[: options["limit"]]
+        ).exclude(terminal_quota_refusals()).order_by("updated_at")[: options["limit"]]
 
         retried = skipped = 0
         for log in rows:

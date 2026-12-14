@@ -134,3 +134,11 @@ class ReportDelivery(models.Model):
 
     def __str__(self):
         return f"delivery {self.pk} of schedule {self.schedule_id}: {self.status}"
+
+
+class ReportFileCleanup(models.Model):
+    """Deployment-local deletion journal that survives a schedule's removal."""
+
+    source_makerspace_id = models.PositiveBigIntegerField(null=True)
+    object_key = models.CharField(max_length=255, unique=True)
+    next_attempt_at = models.DateTimeField(db_index=True)

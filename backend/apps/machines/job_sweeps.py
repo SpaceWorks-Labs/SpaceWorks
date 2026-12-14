@@ -10,6 +10,8 @@ import logging
 from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import CharField, Exists, F, OuterRef, Q, Subquery
+from django.db.models.functions import Cast
 from django.utils import timezone
 
 from apps.accounts import rbac
@@ -20,18 +22,18 @@ logger = logging.getLogger(__name__)
 LIMIT = 200
 
 
-def _rows(queryset):
+def _rows(queryset, *ordering):
     # Only spaces with job requests switched on (#183B), read through the registry helpers
     # so a tombstoned app or an off parent module counts as off too.
     from apps.makerspaces.scheduled_scope import live_space_ids
     return rbac.scope_for_scheduled_work(queryset.filter(
-        makerspace_id__in=live_space_ids(job_policy.JOB_REQUESTS))).order_by("pk")[:LIMIT]
+        makerspace_id__in=live_space_ids(job_policy.JOB_REQUESTS))).order_by(*ordering, "pk")[:LIMIT]
 
 
 def _each(rows, operation, counts, work):
     from apps.operations.cloud_jobs import bounded
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
-    for row in bounded.page(rows, "machine-job-flow"):
+    for row in bounded.page(rows, f"machine-job-flow:{operation}"):
         with fanout_tenant_write(row.makerspace_id, operation=operation, counts=counts) as go:
             if not go:
                 continue
@@ -65,17 +67,37 @@ def _remind_pickup(row, stage):
 
 
 def run_job_flow_sweep(*, now=None):
+    from apps.audit.models import AuditLog
+    from apps.machines.job_charges import SUBJECT
     from apps.machines.service_workflow_review import decline_quote, promote_prepaid
+    from apps.makerspaces.scheduled_scope import live_space_ids
+    from apps.payments.models import Payment
     now = now or timezone.now()
     counts = {"skipped": 0}
     quoted = Job.objects.filter(status=Job.Status.QUOTED, quote_approved_at__isnull=True)
     _each(_rows(quoted.filter(quote_expires_at__lte=now)), "quote_expired", counts,
-          lambda row: decline_quote(row, None, expired=True))
+          lambda row: decline_quote(row, None, expired=True, now=now))
     due = now - timedelta(days=job_policy.QUOTE_REMINDER_DAY)
     _each(_rows(quoted.filter(quote_reminded_at__isnull=True, quoted_at__lte=due, quote_expires_at__gt=now)),
           "quote_reminder", counts, _remind_quote)
     awaiting = Job.objects.filter(status=Job.Status.QUOTED, prepay=True, quote_approved_at__isnull=False)
-    _each(_rows(awaiting), "prepaid_queued", counts, lambda row: promote_prepaid(row))
+    payments = Payment.objects.filter(makerspace_id=OuterRef("makerspace_id"), subject_type=SUBJECT,
+                                      subject_id=OuterRef("pk"))
+    settled = payments.filter(status__in=(Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE,
+                                          Payment.Status.WAIVED))
+    charges_off = ~Q(makerspace_id__in=live_space_ids(("charges.enabled", "charges.machines")))
+    ready = awaiting.filter(Exists(settled) | (~Exists(payments) & charges_off))
+    _each(_rows(ready), "prepaid_queued", counts, promote_prepaid)
+    expired = awaiting.filter(quote_expires_at__lte=now).filter(Exists(payments.filter(status=Payment.Status.PENDING)))
+    failures = AuditLog.objects.filter(
+        makerspace_id=OuterRef("makerspace_id"), target_type=Job._meta.label_lower,
+        target_id=Cast(OuterRef("pk"), CharField()), action="machine_service.quote_checkout_close_failed",
+    ).order_by("-created_at").values("created_at")[:1]
+    expired = expired.alias(last_close_failure=Subquery(failures))
+    # Full-profile ticks try untouched quotes first and rotate persistent failures.
+    # Free-profile chunks already page past failures with their durable PK cursor.
+    _each(_rows(expired, F("last_close_failure").asc(nulls_first=True)), "prepaid_expired", counts,
+          lambda row: decline_quote(row, None, expired=True, now=now))
     for stage, days in enumerate(job_policy.PICKUP_REMINDER_DAYS, start=1):
         ready = Job.objects.filter(status=Job.Status.COMPLETED, pickup_reminders_sent=stage - 1,
                                    completed_at__lte=now - timedelta(days=days))

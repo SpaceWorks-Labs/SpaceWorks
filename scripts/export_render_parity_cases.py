@@ -92,18 +92,54 @@ def _certificate_constants():
     return signature, seal
 
 
-def _watermark_case(stock, size):
+def _watermark_case(stock, size, text="SPACE WORKS", angle=-30, opacity=10):
     from reportlab.lib.units import mm
     from apps.card_designs import rendering_background, rendering_text
-    from apps.card_designs.rendering import RenderContext
-
-    mark = {"kind": "text", "text": "SPACE WORKS", "asset_id": None, "colour": "#006E63", "opacity_pct": 10, "angle_deg": -30}
+    mark = {"kind": "text", "text": text, "asset_id": None, "colour": "#006E63", "opacity_pct": opacity, "angle_deg": angle}
     canvas = Mock()
-    with patch.object(rendering_text, "nearest_face", return_value=("Outfit-Bold", frozenset())):
-        rendering_background.draw_watermark(canvas, {"watermark": mark}, _document(*size)["front"], RenderContext())
-    return {"stock": stock, "input": mark, "size_mm": round(canvas.setFont.call_args.args[1] / mm, 8),
-            "baseline_below_center_mm": round(-canvas.drawCentredString.call_args.args[1] / mm, 8),
+    with patch.object(rendering_text, "nearest_face", return_value=("Outfit-Bold", frozenset(range(128)))), \
+            patch.object(rendering_text, "runs", return_value=[("Print-NotoSansJP-Bold", text)]), \
+            patch.object(rendering_text, "string_width", return_value=42), patch.object(rendering_text, "draw_runs") as drawn:
+        rendering_background.draw_watermark(canvas, {"watermark": mark}, _document(*size)["front"], None)
+    if drawn.called:
+        _canvas, _runs, _x, baseline, font_size = drawn.call_args.args
+    else:
+        font_size = canvas.setFont.call_args.args[1]
+        baseline = canvas.drawCentredString.call_args.args[1]
+    return {"stock": stock, "input": mark, "size_mm": round(font_size / mm, 8),
+            "baseline_below_center_mm": round(-baseline / mm, 8),
             "pdf_rotation": canvas.rotate.call_args.args[0], "opacity": canvas.setFillAlpha.call_args.args[0]}
+
+
+def _font_fallback_cases():
+    from apps.card_designs.fonts import code_ranges
+    from apps.operations import printable_fonts
+    from scripts import bundle_cjk_fonts as bundle
+
+    # Use small, deterministic cmaps to pin priority, coverage holes and non-BMP characters across OS font releases.
+    cmaps = {"NotoSansJP-Regular.ttf": set(map(ord, "京東𠮷")), "NotoSansKR-Regular.ttf": set(map(ord, "京한")),
+             "NotoSansJP-Bold.ttf": set(map(ord, "京東𠮷")), "NotoSansKR-Bold.ttf": set(map(ord, "京한"))}
+    manifest = {}
+    with patch.object(bundle, "font_cmap", cmaps.__getitem__), patch.object(printable_fonts, "font_cmap", cmaps.__getitem__), \
+            patch.object(printable_fonts, "font_paths", return_value=cmaps):
+        # The production chain is ordered by face and requested weight. Use that same ordering for the fixture subsets.
+        for bold, label in ((False, "regular"), (True, "bold")):
+            with patch.object(bundle, "fallback_chain", printable_fonts.fallback_chain.__wrapped__), \
+                    patch.object(printable_fonts, "fallback_chain", printable_fonts.fallback_chain.__wrapped__):
+                groups = list(bundle.canvas_subsets(bold))
+                manifest[label] = [{"id": f"{label}-{index}", "ranges": code_ranges(codes)}
+                                   for index, (_filename, codes) in enumerate(groups)]
+    cases = []
+    for key, text, primary, label in (("latin", "Maker", "Maker", "regular"),
+                                      ("covered", "東京", "東京", "regular"),
+                                      ("card", "A京京一𠮷한", "A", "regular"),
+                                      ("certificate-draft", "東京𠮷한", "東京", "bold")):
+        remaining = set(map(ord, text)) - set(map(ord, primary))
+        expected = [item["id"] for item in manifest[label] if any(
+            start <= code <= end for start, end in item["ranges"] for code in remaining)]
+        cases.append({"id": key, "text": text, "primary": code_ranges(map(ord, set(primary))),
+                      "weight": 700 if label == "bold" else 400, "expected": expected})
+    return {"manifest": manifest, "cases": cases}
 
 
 def render_parity_cases():
@@ -128,4 +164,6 @@ def render_parity_cases():
             "raster": {key: _raster_case(stocks.STOCKS[key]) for key in (stock, "a4-portrait", "4x6")},
             "layer_boxes": [_layer_box(size, stock)], "text_fit": _text_cases(), "radial": radial, "print_export": print_case,
             "signature": signature, "seal": seal, "qr_preview": _qr_preview(), "watermark": _watermark_case(stock, size),
+            "watermark_cjk": _watermark_case("a4-portrait", stocks.STOCKS["a4-portrait"], "𠮷東京 한글工房", 42, 17),
+            "font_fallback": _font_fallback_cases(),
             "sheets": {paper: [round(value, 8) for value in sheets.grid(paper, *size)] for paper in ("a4", "per_card")}}

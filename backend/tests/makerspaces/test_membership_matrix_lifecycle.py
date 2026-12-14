@@ -39,7 +39,10 @@ def test_reactivation_clears_the_revocation_record():
     membership.refresh_from_db()
     assert (membership.revoked_by_id, membership.revocation_reason) == (boss.pk, "Paused")
 
-    membership_services.request_membership(member, makerspace)
+    rejoin = membership_services.request_membership(member, makerspace)
+    assert rejoin["outcome"] == "requested"
+    request = MembershipRequest.objects.get(pk=rejoin["request_id"])
+    membership_services.approve_request(boss, request, member_role(makerspace))
 
     membership.refresh_from_db()
     assert membership.status == "active"

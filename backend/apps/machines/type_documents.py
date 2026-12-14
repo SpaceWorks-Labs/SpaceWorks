@@ -22,6 +22,7 @@ from .models_type_setup import MachineTypeDocument
 
 
 def presign(space, content_type, filename, size=None):
+    content_type = storage.canonical_mime(content_type, filename)
     ext = storage.ext_for(content_type, filename)
     object_key = storage.machine_object_key(space.pk, ext)
     limits.check_upload_headroom(space)  # refuse before the upload when storage is full
@@ -87,4 +88,6 @@ def member_documents(space, machine_type):
 
 
 def signed_url(row):
-    return storage.presigned_get_url(row.object_key)
+    return storage.presigned_get_url(
+        row.object_key, filename=row.original_filename or f"machine-type-document-{row.pk}",
+    )

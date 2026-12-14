@@ -44,6 +44,30 @@ class ProjectInviteView(AccountOwnerView):
         return Response(status=204)
 
 
+class PendingProjectInviteSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    account_id = serializers.IntegerField()
+    display_name = serializers.CharField()
+    created_at = serializers.DateTimeField()
+
+
+class PendingProjectInvitesView(AccountOwnerView):
+    @extend_schema(tags=[TAG], summary="List pending invitations to a project I own", request=None,
+                   responses={200: PendingProjectInviteSerializer(many=True), **ERRORS})
+    def get(self, request, pk):
+        rows = consent.pending_invites(self.actor(request), pk)
+        return Response(PendingProjectInviteSerializer(rows, many=True).data,
+                        headers={"Cache-Control": "private, no-store"})
+
+
+class PendingProjectInviteView(AccountOwnerView):
+    @extend_schema(tags=[TAG], summary="Cancel a pending invitation to a project I own", request=None,
+                   responses={204: None, **ERRORS})
+    def delete(self, request, pk, invite_id):
+        consent.cancel_invite(self.actor(request), pk, invite_id)
+        return Response(status=204)
+
+
 class TeammateBlockView(AccountOwnerView):
     @extend_schema(tags=[TAG], summary="Lift my block so this owner can add me to projects again",
                    request=None, responses={204: None, **ERRORS})

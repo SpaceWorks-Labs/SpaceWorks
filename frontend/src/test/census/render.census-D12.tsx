@@ -71,7 +71,7 @@ function visibleCopy(candidates: readonly string[]) {
 async function show(row: RouteCase, phase: Phase, display: typeof DISPLAYS[number]) {
   const platform = row.platform === true || row.screen === "SuperadminPage";
   if (row.screen.startsWith("StaffApp")) localStorage.setItem(`spaceworks.staff.selectedMakerspace:${platform ? "platform" : "person"}`, "1");
-  const search = new URLSearchParams();
+  const search = new URLSearchParams(row.search);
   if (platform) search.set("context", "platform");
   if (row.screen === "FirebaseBridgePage") search.set("space", "1");
   const action = actionFor(row);
@@ -188,7 +188,8 @@ describe(`D12 every ${mode} production route, at the real fetch boundary`, () =>
         expect(network.domain().map(exchange => exchange.status)).toEqual(network.domain().map(() => null));
         const action = actionFor(row);
         if (action?.file) {
-          expect(screen.getByLabelText(action.file.label)).toBeDisabled();
+          const { label } = action.file;
+          await waitFor(() => expect(screen.getByLabelText(label)).toBeDisabled());
           expect(screen.getByText(`Uploading ${action.file.name}...`, { exact: true })).toHaveAttribute("role", "status");
         } else if (action) {
           // ActionControl's documented pending state is a named, disabled,

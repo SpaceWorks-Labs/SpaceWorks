@@ -248,8 +248,8 @@ describe("role-screen audit: module and capability switches", () => {
     ["machine_manager", without(["machines", "machine_service"]), ["machines", "handover"], "dashboard"],
     ["shop_manager", without(["shop"]), ["shop"], "dashboard"],
     ["technician", without([], ["machines.repairs", "inventory.repairs", "bookings.room_repairs"]), ["repairs"], "dashboard"],
-    ["inventory_manager", without([], ["loans.enabled"]), ["requests", "inventory", "direct", "ledger", "accountability", "stocktake"], "dashboard"],
-    ["handover", without(["machine_service"], ["inventory.self_checkout"]), ["handover", "direct"], "dashboard"],
+    ["inventory_manager", without([], ["loans.enabled"]), ["requests", "inventory", "ledger", "accountability", "stocktake"], "dashboard"],
+    ["handover", without(["machine_service"], ["inventory.self_checkout"]), ["handover"], "dashboard"],
     ["space_manager", without(["reports", "analytics", "notifications"], ["safety.incidents"]), ["reports", "analytics", "notifications", "incidents"], "dashboard"],
   ] as [string, Space, string[], string][])("%s: switching the module off removes %j and keeps a sensible landing", (role, space, gone, landing) => {
     const { tabs, nav, landing: home } = consoleFor(role, space);
@@ -470,8 +470,9 @@ describe("inventory read access (M3, M4)", () => {
     for (const tab of ["qr", "containers"]) expect(tabs).not.toContain(tab);
   });
 
-  it("keeps the Scanner closed with neither view_inventory nor manage_qr, and for the narrow handover desk", () => {
-    expect(getStaffAccess(["edit_inventory"], false, false).allowedTabs).not.toContain("scanner");
+  it("follows implied inventory read authority and keeps Scanner closed for unrelated and handover-only actors", () => {
+    expect(getStaffAccess(["edit_inventory"], false, false).allowedTabs).toContain("scanner");
+    expect(getStaffAccess(["view_audit"], false, false).allowedTabs).not.toContain("scanner");
     expect(tabsFor("handover").allowedTabs).not.toContain("scanner");
   });
 

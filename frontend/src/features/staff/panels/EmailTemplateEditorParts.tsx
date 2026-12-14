@@ -4,6 +4,18 @@ import type { TemplateDetail, Preview } from "./EmailTemplateEditor";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
 
+export function templateCategoryLabel(key: string) {
+  const labels: Record<string, string> = {
+    hardware: t`Hardware`, printing: t`Printing`, machines: t`Machines`, machine_service: t`Machine service`,
+    events: t`Events`, bookings: t`Bookings`, api: t`API access`, accounts: t`Accounts`, security: t`Security`,
+    membership: t`Membership`, payments: t`Payments`, shop: t`Shop`, staff: t`Staff`, requester: t`Requester`,
+    member: t`Member`, organizer: t`Organizer`, attendee: t`Attendee`, applicant: t`Applicant`,
+    technician: t`Technician`, platform: t`Platform`, donations: t`Donations`, members: t`Members`,
+    maintenance: t`Maintenance`, stock: t`Stock`, devices: t`Devices`, certifications: t`Certifications`,
+  };
+  return labels[key] ?? key.replace(/_/g, " ");
+}
+
 export function TemplateHeader({ detail, active, typeOverride, onActive }: { detail: TemplateDetail; active: boolean; typeOverride: boolean; onActive: (active: boolean) => void }) {
   return <div className="flex flex-wrap items-start justify-between gap-3">
     {detail.description ? <p className="max-w-3xl text-sm text-muted">{detail.description}</p> : null}

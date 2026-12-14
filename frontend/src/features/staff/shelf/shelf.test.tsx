@@ -60,6 +60,7 @@ describe("ShelfChecksPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: /Save shelf check/ }));
     await waitFor(() => expect(staffRequest.mock.calls.some(([path, init]) => String(path).endsWith("/shelf-checks") && init?.method === "POST")).toBe(true));
     const post = staffRequest.mock.calls.find(([path, init]) => String(path).endsWith("/shelf-checks") && init?.method === "POST")!;
+    expect(post[1].headers["Idempotency-Key"]).toEqual(expect.any(String));
     expect(JSON.parse(post[1].body).entries).toEqual([{ location: "Shelf A", status: "ok", note: "" }, { location: "Shelf B", status: "attention", note: "Bin 3 empty" }]);
   });
 });

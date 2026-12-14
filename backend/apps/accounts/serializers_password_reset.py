@@ -92,8 +92,8 @@ class PasswordResetFailureSerializer(serializers.Serializer):
 
 class PasswordValidationFailureSerializer(serializers.Serializer):
     new_password = serializers.ListField(child=serializers.CharField())
-    code = serializers.CharField(required=False, help_text="`password_breached` when the password appears in a "
-                                                           "known data breach (Have I Been Pwned).")
+    code = serializers.ChoiceField(choices=["password_policy", "password_breached"])
+    # This response is emitted after the recovery proof has been verified.
 
 
 class RecoveryUnavailableSerializer(serializers.Serializer):

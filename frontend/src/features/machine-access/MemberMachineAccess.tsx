@@ -29,5 +29,12 @@ export function MemberMachineAccess({ makerspaceId }: { makerspaceId: number }) 
     {query.data?.open_machines.length ? <div className="mt-4"><h3 className="title-section">{t`Open to all members`}</h3>
       <ul className="mt-2 grid gap-1 text-sm">{query.data.open_machines.map(row => <li key={row.id} className="grid gap-1">{row.name}
         {heldSince.has(row.id) ? <LockedOutBanner since={heldSince.get(row.id)} /> : null}</li>)}</ul></div> : null}
+    {query.data?.required_tests?.length ? <div className="mt-4">
+      <h3 className="title-section">{t`Required tests`}</h3>
+      <ul className="mt-2 grid gap-2 text-sm">{query.data.required_tests.map(row => <li key={row.machine_id} className="flex flex-wrap items-center gap-2">
+        <span>{row.machine_name} · {row.quiz_title ?? t`Test unavailable`}</span>
+        <StatusPill label={row.passed ? t`Passed` : t`Required before use`} tone={row.passed ? "success" : "warn"} />
+      </li>)}</ul>
+    </div> : null}
   </section>;
 }

@@ -16,6 +16,7 @@ export type MergePreview = {
   grace_opens: boolean;
   moves: { repoint: { rows: number }; keep_on_shell: { rows: number }; unique_resolve: { rows: number; kept_on_shell: number } };
   conflicts: { model: string; field: string; kept_on_shell: boolean }[];
+  pending_charge_cancellations?: { id: string; amount: string; currency: string }[];
   preview_sha256: string;
   expires_at: string;
 };

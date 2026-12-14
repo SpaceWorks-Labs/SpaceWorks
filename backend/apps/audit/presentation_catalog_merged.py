@@ -86,6 +86,7 @@ ENTRIES = (
     P("stocktake.policy_updated", gettext_noop("Stocktake policy updated")),
     P("stocktake.schedule_created", gettext_noop("Stocktake schedule created")),
     P("stocktake.schedule_deleted", gettext_noop("Stocktake schedule deleted")),
+    P("stocktake.schedule_skipped", gettext_noop("Stocktake schedule skipped"), ("reason", "due", "next_due")),
     P("stocktake.schedule_updated", gettext_noop("Stocktake schedule updated")),
     P("stocktake.scheduled", gettext_noop("Stocktake scheduled")),
 )

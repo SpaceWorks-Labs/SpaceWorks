@@ -30,12 +30,13 @@ def update(actor, space, machine_type, data):
         raise ValidationError({"training_notes": gettext("Keep training notes under 10,000 characters.")})
     row, _ = MachineTypeSetup.objects.select_for_update().get_or_create(makerspace=space, machine_type=machine_type)
     changed = sorted(key for key in FIELDS if key in data and getattr(row, key) != data[key])
+    before = {key: getattr(row, key) for key in changed}
     for key in changed:
         setattr(row, key, data[key])
     row.save()
     if changed:
         audit.record(actor, "machine_type_setup.updated", makerspace=space, target=machine_type,
-                     meta={"fields": changed})
+                     meta={"fields": changed, "before": before, "after": {key: data[key] for key in changed}})
     return row
 
 

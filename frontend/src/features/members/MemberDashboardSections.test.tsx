@@ -26,15 +26,13 @@ describe("MemberTerm", () => {
 describe("MemberDues", () => {
   it("lists each currency separately and never adds them", () => {
     render(<MemberDues dues={{ dues_amount: "25.00", outstanding_by_currency: { inr: "500.00", usd: "10.00" } }} />);
-    expect(screen.getByText("Outstanding INR")).toBeInTheDocument();
-    expect(screen.getByText(/500[.]00/)).toBeInTheDocument();
-    expect(screen.getByText("Outstanding USD")).toBeInTheDocument();
-    expect(screen.getByText(/10[.]00/)).toBeInTheDocument();
+    expect(screen.getByText("Outstanding (all charges, INR)").parentElement).toHaveTextContent("₹500.00");
+    expect(screen.getByText("Outstanding (all charges, USD)").parentElement).toHaveTextContent("$10.00");
   });
 
   it("formats a single outstanding balance once, without repeating the currency code", () => {
     render(<MemberDues dues={{ dues_amount: "25.00", outstanding_by_currency: { usd: "1422.00" } }} />);
-    expect(screen.getByText("Outstanding")).toBeInTheDocument();
+    expect(screen.getByText("Outstanding (all charges)")).toBeInTheDocument();
     expect(screen.getByText(/1,422[.]00/)).toBeInTheDocument();
     expect(screen.queryByText(/USD.*USD/)).not.toBeInTheDocument();
   });

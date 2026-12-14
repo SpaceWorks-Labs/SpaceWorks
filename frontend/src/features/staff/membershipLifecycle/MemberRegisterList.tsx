@@ -1,11 +1,11 @@
 import { formatCalendarDate } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
 import { useState, type Key } from "react";
-import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { DataTable, StatusPill, type DataTableColumn } from "../../../components/ui";
 import { ListFilters } from "../../../components/layouts/ListFilters";
-import { StructuredApiError, staffRequestBlob } from "../../../lib/api";
+import { StructuredApiError } from "../../../lib/api";
 import { useUrlListState } from "../../../lib/useUrlListState";
 import { SavedViewsMenu } from "../SavedViewsMenu";
 import { STANDING_LABELS, lifecycleApi, lifecycleKeys, standingTone, type RegisterRow, type RowResult } from "../membershipLifecycleApi";
@@ -13,7 +13,7 @@ import { RegisterMachineAccessBar } from "../../machine-access/RegisterMachineAc
 import { RegisterBulkBar, RegisterBulkResults, type BulkAbilities } from "./RegisterBulkBar";
 import { RegisterFilters } from "./RegisterFilters";
 import { REGISTER_FILTER_DEFAULTS, activeRegisterFilters, chipFromStanding, registerChips, registerFilterParams, registerQuery, rowResultLabel, type RegisterFilterValues } from "./registerModel";
-import { BoxArt } from "../../../components/BoxSpinner";
+import { useReportExportDialog } from "../panels/useReportExportDialog";
 
 const ROW_CAP = 2000;
 const errorText = (error: unknown) => (error instanceof StructuredApiError ? error.message : t`Couldn't load the register.`);
@@ -38,16 +38,7 @@ export function MemberRegisterList({ makerspaceId, initialStanding = "", feature
     queryFn: () => lifecycleApi.registerFiltered(makerspaceId, query), placeholderData: keepPreviousData });
   const [selected, setSelected] = useState<Key[]>([]);
   const [results, setResults] = useState<RowResult[] | null>(null);
-  const exportCsv = useMutation({
-    mutationFn: () => staffRequestBlob(`/admin/makerspace/${makerspaceId}/reports/member-register/export?format=csv`),
-    onSuccess: (blob) => {
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = "member-register.csv";
-      link.click();
-      URL.revokeObjectURL(link.href);
-    },
-  });
+  const reportExport = useReportExportDialog(makerspaceId);
   const can: BulkAbilities = { titles: on("titles"), units: on("units"), reminders: on("renewal_desk"), cards: canManageCards };
   const bulkOn = on("register_bulk") && (Object.values(can).some(Boolean) || canGrantMachineAccess);
   const rows = register.data ?? [];
@@ -87,15 +78,16 @@ export function MemberRegisterList({ makerspaceId, initialStanding = "", feature
       <p className="text-sm text-muted" role="status">{register.isSuccess
         ? rows.length >= ROW_CAP ? t`Showing the first ${ROW_CAP} members. Narrow the filters, or export the full register.` : t`${rows.length} members`
         : ""}</p>
-      <button className="desk-button" type="button" disabled={exportCsv.isPending} onClick={() => exportCsv.mutate()}>
-        {exportCsv.isPending ? <><BoxArt size={16} mono />{t`Preparing…`}</> : t`Export CSV`}</button>
+      <button className="desk-button" type="button" onClick={() => reportExport.open("member-register", "csv", t`Member register`)}>
+        {t`Export CSV`}</button>
     </div>
     {masked ? <p className="text-sm text-muted">{t`Names and emails are hidden. Open a personal-data access window to see them.`}</p> : null}
-    {exportCsv.error ? <p role="alert" className="text-sm text-danger">{errorText(exportCsv.error)}</p> : null}
+    {reportExport.dialog}
     {register.isError ? <p role="alert" className="text-sm text-danger">{errorText(register.error)}</p> : null}
     {bulkOn ? <RegisterBulkBar makerspaceId={makerspaceId} selected={selected.map(Number)} can={can} matchCount={rows.length} filter={registerFilterParams(values)} onClear={() => setSelected([])}
       onResults={(next) => { setResults(next); setSelected([]); }} /> : null}
-    {bulkOn && canGrantMachineAccess ? <RegisterMachineAccessBar makerspaceId={makerspaceId} selected={selected.map(Number)} onDone={() => setSelected([])} /> : null}
+    {bulkOn && canGrantMachineAccess ? <RegisterMachineAccessBar makerspaceId={makerspaceId} selected={selected.map(Number)} onDone={() => setSelected([])} onRemaining={setSelected}
+      memberName={id => { const row = rows.find(item => item.membership_id === id); return row?.name || row?.email; }} /> : null}
     {results ? <RegisterBulkResults results={results} rows={rows} onDismiss={() => setResults(null)} /> : null}
     {register.isError ? null : <DataTable caption={t`Members`} columns={columns} data={rows} loading={register.isLoading} skeletonCols={6}
       getRowId={(row) => row.membership_id} {...(bulkOn ? { selectedIds: selected, onSelectionChange: setSelected } : {})}

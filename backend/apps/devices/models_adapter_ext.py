@@ -146,6 +146,8 @@ class AdapterWatch(models.Model):
     recording_key = models.CharField(max_length=200, blank=True)
     recording_expires_at = models.DateTimeField(null=True, blank=True)
     recording_purged_at = models.DateTimeField(null=True, blank=True)
+    recording_size_bytes = models.PositiveBigIntegerField(default=0)
+    recording_purge_attempted_at = models.DateTimeField(null=True, blank=True)
     expires_at = models.DateTimeField()
     created_at = models.DateTimeField(default=timezone.now)
     ended_at = models.DateTimeField(null=True, blank=True)

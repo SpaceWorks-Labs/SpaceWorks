@@ -5,7 +5,9 @@ from unittest.mock import patch
 import pytest
 
 from apps.audit.models import AuditLog
+from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem
 from apps.inventory import availability, availability_quantities as quantities
+from apps.inventory.availability_quarantine import quarantine_return
 from apps.inventory.availability import InsufficientStock
 from apps.inventory.availability_stock import save_stock_change
 from apps.inventory.models import InventoryProduct
@@ -130,63 +132,69 @@ def test_consume_with_adjustment_returns_the_product_and_the_ledger_row():
 @pytest.mark.parametrize("quantity", [0, -1, "0"])
 def test_triage_refuses_a_non_positive_quantity(quantity):
     product = primes_product("aqp-triage-bad")
-    actor = make_member("aqp-triage-bad-sm", product.makerspace)
-    with pytest.raises(InsufficientStock, match="Triage quantity must be positive."):
-        availability.move_available_to_triage_bucket(product, quantity, outcome="damaged", reason="r", actor=actor)
+    with pytest.raises(InsufficientStock, match="Insufficient issued stock to quarantine this return."):
+        quarantine_return(product, quantity)
     assert row(product) == (3, 5, 7, 11, 13, 17, 60)
 
 
-@pytest.mark.parametrize("outcome, expected, deltas", [
-    ("damaged", (1, 5, 7, 13, 13, 17, 56), (-2, 2, 0)),
-    ("missing", (1, 5, 7, 11, 15, 17, 56), (-2, 0, 2)),
+def quarantined_line(product, held=3):
+    actor = make_member(f"{product.makerspace.slug}-sm", product.makerspace)
+    request = HardwareRequest.objects.create(makerspace=product.makerspace, requester=actor,
+                                             requester_username=actor.username, status="returned")
+    return HardwareRequestItem.objects.create(
+        request=request, product=product, requested_quantity=held, accepted_quantity=held,
+        issued_quantity=held, returned_quantity=held, quarantined_quantity=held,
+    )
+
+
+@pytest.mark.parametrize("outcome, expected, damaged, lost", [
+    ("damaged", (4, 5, 7, 13, 13, 14, 56), 13, 13),
+    ("missing", (4, 5, 7, 11, 15, 14, 56), 11, 15),
 ])
-def test_triage_moves_available_stock_to_the_damaged_or_lost_bucket(outcome, expected, deltas):
-    product = primes_product(f"aqp-triage-{outcome}")
-    actor = make_member(f"aqp-triage-{outcome}-sm", product.makerspace)
-    availability.move_available_to_triage_bucket(product, "2", outcome=outcome, reason="triage", actor=actor)
+def test_triage_moves_one_reports_held_stock_to_damaged_or_lost(outcome, expected, damaged, lost):
+    product = primes_product(f"aqp-triage-{outcome}", total=56)
+    item = quarantined_line(product)
+    movements = availability.settle_report_quantity(item, 2, outcome)
     assert row(product) == expected
-    adjustment = InventoryAdjustment.objects.get(product=product)
-    assert (adjustment.delta_available, adjustment.delta_damaged, adjustment.delta_lost) == deltas
-    assert adjusted_audit(product).meta == {"delta_available": deltas[0], "delta_damaged": deltas[1],
-                                            "delta_lost": deltas[2], "reason": "triage"}
+    assert movements == {
+        "before": {"available_quantity": 3, "damaged_quantity": 11, "lost_quantity": 13, "needs_fix_quantity": 17},
+        "after": {"available_quantity": 4, "damaged_quantity": damaged, "lost_quantity": lost, "needs_fix_quantity": 14},
+    }
+    availability.settle_report_line(item, outcome, 2)
+    item.refresh_from_db()
+    assert (item.quarantined_quantity, item.returned_quantity, item.damaged_quantity, item.missing_quantity) == (
+        0, 1, 2 if outcome == "damaged" else 0, 2 if outcome == "missing" else 0,
+    )
 
 
-def test_triage_to_needs_fix_moves_the_units_recomputes_the_total_and_audits_the_bucket():
-    product = primes_product("aqp-triage-fix")
-    actor = make_member("aqp-triage-fix-sm", product.makerspace)
-    with patch("apps.inventory.availability_quantities.save_stock_change", wraps=save_stock_change) as saved:
-        locked = availability.move_available_to_triage_bucket(product, 3, outcome="needs_fix", reason="bent", actor=actor)
-    assert (locked.available_quantity, locked.needs_fix_quantity) == (0, 20)  # moving all 3 available is allowed
-    assert row(product) == (0, 5, 7, 11, 13, 20, 56)  # the total is the recomputed bucket sum, not the stored 60
-    assert saved.call_args.kwargs["update_fields"] == [
-        "available_quantity", "needs_fix_quantity", "total_quantity", "updated_at"]
-    adjustment = InventoryAdjustment.objects.get(product=product)
-    assert (adjustment.delta_available, adjustment.delta_damaged, adjustment.delta_lost) == (-3, 0, 0)
-    assert (adjustment.reason, adjustment.created_by_id, adjustment.makerspace_id) == (
-        "bent", actor.pk, product.makerspace_id)
-    log = adjusted_audit(product)
-    assert log.meta == {"delta_available": -3, "delta_damaged": 0, "delta_lost": 0, "target_bucket": "needs_fix",
-                        "reason": "bent"}
-    assert log.actor_id == actor.pk
+def test_triage_to_needs_fix_keeps_held_units_on_the_shelf_and_returns_exact_bucket_snapshots():
+    product = primes_product("aqp-triage-fix", total=56)
+    item = quarantined_line(product)
+    with patch("apps.inventory.availability_quarantine.save_stock_change", wraps=save_stock_change) as saved:
+        movements = availability.settle_report_quantity(item, 3, "needs_fix")
+    assert row(product) == (3, 5, 7, 11, 13, 17, 56)
+    assert saved.call_args.kwargs["update_fields"] == ["needs_fix_quantity", "available_quantity", "updated_at"]
+    buckets = {"available_quantity": 3, "needs_fix_quantity": 17, "damaged_quantity": 11, "lost_quantity": 13}
+    assert movements == {"before": buckets, "after": buckets}
 
 
-def test_triage_to_needs_fix_refuses_more_than_available_with_the_counts_named():
+def test_triage_to_needs_fix_refuses_more_than_the_report_holds_even_when_the_shelf_has_stock():
     product = primes_product("aqp-triage-short")
-    actor = make_member("aqp-triage-short-sm", product.makerspace)
-    with pytest.raises(InsufficientStock) as caught:
-        availability.move_available_to_triage_bucket(product, 4, outcome="needs_fix", reason="r", actor=actor)
-    assert str(caught.value) == "Cannot move 4: only 3 available."
+    item = quarantined_line(product)
+    with pytest.raises(InsufficientStock, match="Insufficient quarantined stock to settle this report."):
+        availability.settle_report_quantity(item, 4, "needs_fix")
     assert row(product) == (3, 5, 7, 11, 13, 17, 60)
 
 
 def test_triage_refuses_an_unknown_outcome_before_it_checks_the_transaction():
     product = primes_product("aqp-triage-unknown")
-    actor = make_member("aqp-triage-unknown-sm", product.makerspace)
-    with patch("apps.inventory.availability_quantities.connection", SimpleNamespace(in_atomic_block=False)):
+    item = quarantined_line(product)
+    with patch("apps.inventory.availability_quarantine.connection", SimpleNamespace(in_atomic_block=False)):
         with pytest.raises(InsufficientStock, match="Unsupported triage inventory outcome."):
-            availability.move_available_to_triage_bucket(product, 1, outcome="bogus", reason="r", actor=actor)
-        with pytest.raises(RuntimeError, match="move_available_to_triage_bucket must be called inside transaction.atomic()."):
-            availability.move_available_to_triage_bucket(product, 1, outcome="needs_fix", reason="r", actor=actor)
+            availability.settle_report_quantity(item, 1, "bogus")
+        with pytest.raises(RuntimeError, match="settle_report_quantity must be called inside transaction.atomic()."):
+            availability.settle_report_quantity(item, 1, "needs_fix")
+    assert row(product) == (3, 5, 7, 11, 13, 17, 60)
 
 
 def test_issue_available_moves_units_to_issued_and_never_below_zero():

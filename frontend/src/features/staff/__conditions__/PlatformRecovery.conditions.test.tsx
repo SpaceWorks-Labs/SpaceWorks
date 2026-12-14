@@ -73,11 +73,15 @@ describe("a space's backups and restores", () => {
     expect(screen.queryByRole("button", { name: "Restore…" })).toBeNull();
   });
   it("Back up now starts a backup and reloads the restore points", async () => {
-    api.backup.mockResolvedValue({});
+    const started = point({ id: "a2", status: "running", trigger: "on_demand", completed_at: null });
+    api.backup.mockResolvedValue(started);
     const spy = show();
     await screen.findByRole("button", { name: "Restore…" });
+    api.list.mockResolvedValue([started, point()]);
     fireEvent.click(screen.getByRole("button", { name: "Back up now" }));
-    expect(await screen.findByText("Backup started; it appears below when it completes.")).toBeVisible();
+    expect(await screen.findByText("Backup in progress.")).toHaveRole("status");
+    expect(await screen.findByRole("button", { name: "Back up now" })).toBeDisabled();
+    expect(api.backup).toHaveBeenCalledExactlyOnceWith(7);
     expect(spy).toHaveBeenCalledWith({ queryKey: ["space-backups", 7] });
   });
   it("Restore opens the restore flow for the operation it started and reloads the restores", async () => {

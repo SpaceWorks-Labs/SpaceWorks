@@ -192,7 +192,8 @@ def _place_online_order(space, buyer, data, key):
             raise out_of_stock(exc, basket.labels) from None
         payment = raise_charge(order, basket, actor=buyer.actor)
         audit.record(buyer.account, "shop.order_placed", makerspace=space, target=order, meta={
-            "order_id": order.pk, "channel": "online", "total": str(order.total), "guest": buyer.is_guest,
+            "order_id": order.pk, "channel": "online", "total": str(order.amount_due), "currency": order.currency,
+            "guest": buyer.is_guest,
             "rail": bool(rail), "pickup_at": pickup_at, "lines": len(basket.items)})
         if payment is None:
             settle_locked(order, actor=None)

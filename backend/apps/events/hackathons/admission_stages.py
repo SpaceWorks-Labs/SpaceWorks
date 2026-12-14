@@ -128,21 +128,31 @@ def update(*, event_id, stage_id, actor, data):
         return stage
 
 
+def has_reviewer_standing(actor, event):
+    from apps.accounts.staff_identity import is_person
+    from apps.accounts.tenant_refusal import has_standing
+    from apps.events.event_authority import _active, can
+    from apps.events.event_permissions import VIEW
+
+    return (_active(actor) and is_person(actor)
+            and (has_standing(actor, event.makerspace_id) or can(actor, event, VIEW)))
+
+
 def set_panel(*, event_id, stage_id, actor, data):
     from apps.accounts.models import User
-    from apps.accounts.staff_identity import person_q
     reviewer_ids = sorted(set(data["reviewer_ids"]))
     with command(event_id=event_id, actor=actor, data=data, action=f"stage.panel:{stage_id}",
                  permission="review_applications", account_ids=tuple(reviewer_ids), gate=require_feature, capability_command="hackathons.admission_stages.set_panel") as ctx:
         require_feature(ctx.event)
         stage = get_object_or_404(AdmissionStage.objects.select_for_update(), pk=stage_id, event=ctx.event)
-        if ctx.reference:
-            return stage
-        check_version(stage, data["expected_version"])
-        people = set(User.objects.filter(person_q(), pk__in=reviewer_ids, is_active=True, access_status="active")
-                     .values_list("pk", flat=True))
+        if not ctx.reference:
+            check_version(stage, data["expected_version"])
+        people = {person.pk for person in User.objects.filter(pk__in=reviewer_ids)
+                  if has_reviewer_standing(person, ctx.event)}
         if people != set(reviewer_ids):
             fail("not_found", gettext("Not found."), status=404)
+        if ctx.reference:
+            return stage
         live = {row.reviewer_id: row for row in AdmissionStageReviewer.objects.select_for_update()
                 .filter(stage=stage, removed_at__isnull=True)}
         added = [pk for pk in reviewer_ids if pk not in live]

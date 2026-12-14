@@ -69,6 +69,8 @@ FIELDS = {
     ('events.EventHelpRequest', 'version'): 'Authored definition or historical workflow evidence; preserved behind reset operational gates and live target authority.',
     ('events.EventHelpAction', 'actor'): 'Typed subject/attribution reference; remapped retained history alone grants no target authority.',
     ('events.EventHelpAction', 'event'): 'Typed subject/attribution reference; remapped retained history alone grants no target authority.',
+    ('events.EventHelpAction', 'from_assignment'): 'Remapped prior assignment for historical attribution.',
+    ('events.EventHelpAction', 'to_assignment'): 'Remapped replacement assignment for historical attribution.',
     ('events.EventHelpAction', 'kind'): 'Authored definition or historical workflow evidence; preserved behind reset operational gates and live target authority.',
     ('events.EventHelpAction', 'makerspace'): 'Authored definition or historical workflow evidence; preserved behind reset operational gates and live target authority.',
     ('events.EventHelpAction', 'note'): 'Authored definition or historical workflow evidence; preserved behind reset operational gates and live target authority.',

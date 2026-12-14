@@ -21,8 +21,19 @@ export type WorkOrderInput = {
 };
 
 export const OPEN_STATUSES: WorkOrderStatus[] = ["open", "in_progress", "on_hold"];
-export const STATUS_LABELS: Record<WorkOrderStatus, string> = { open: t`Open`, in_progress: t`In progress`, on_hold: t`On hold`, done: t`Done`, cancelled: t`Cancelled` };
-export const PRIORITY_LABELS: Record<WorkOrderPriority, string> = { low: t`Low`, normal: t`Normal`, high: t`High`, urgent: t`Urgent` };
+export const STATUS_LABELS: Record<WorkOrderStatus, string> = {
+  get open() { return t`Open`; },
+  get in_progress() { return t`In progress`; },
+  get on_hold() { return t`On hold`; },
+  get done() { return t`Done`; },
+  get cancelled() { return t`Cancelled`; },
+};
+export const PRIORITY_LABELS: Record<WorkOrderPriority, string> = {
+  get low() { return t`Low`; },
+  get normal() { return t`Normal`; },
+  get high() { return t`High`; },
+  get urgent() { return t`Urgent`; },
+};
 
 export const workOrderKeys = {
   all: ["work-orders"] as const,
@@ -57,6 +68,11 @@ function useRefresh() {
     client.invalidateQueries({ queryKey: machineKeys.all }),
     client.invalidateQueries({ queryKey: ["machine"] }),
     client.invalidateQueries({ queryKey: ["machine-downtime"] }),
+    client.invalidateQueries({ queryKey: ["maintenance"] }),
+    client.invalidateQueries({ queryKey: ["machine-lockout"] }),
+    client.invalidateQueries({ queryKey: ["dashboard"] }),
+    client.invalidateQueries({ queryKey: ["dashboard-maintenance-queue"] }),
+    client.invalidateQueries({ queryKey: ["machine-job-board"] }),
   ]);
 }
 

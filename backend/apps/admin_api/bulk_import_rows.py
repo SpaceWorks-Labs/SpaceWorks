@@ -1,9 +1,13 @@
+from collections import defaultdict
+
 from django.utils.translation import gettext
 
 from apps.boxes.external_qr import value_error
 from apps.boxes.models import Box
 from apps.boxes.qr_lookup import normalize_scanned
+from apps.inventory.availability_types import MAX_STOCK_QUANTITY
 from apps.inventory.models import Category, InventoryProduct, PublicAvailabilityMode, TrackingMode
+from apps.makerspaces.platform import module_enabled
 
 
 REQUIRED_FIELDS = {"name", "total_quantity", "available_quantity"}
@@ -22,6 +26,7 @@ OPTIONAL_FIELDS = {
     "issued_quantity",
     "damaged_quantity",
     "lost_quantity",
+    "needs_fix_quantity",
     # A label printed outside SpaceWorks, linked on apply (`bulk_import_qr`).
     "qr_code",
 }
@@ -33,6 +38,7 @@ QUANTITY_BUCKET_FIELDS = {
     "issued_quantity",
     "damaged_quantity",
     "lost_quantity",
+    "needs_fix_quantity",
 }
 DETAIL_WARNING_FIELDS = {"description", "storage_location", "category", "image_key"}
 
@@ -65,24 +71,9 @@ def _normalize_row(makerspace, row, mapping):
         if column and data.get(field) in (None, ""):
             warnings[field] = "Optional detail is blank."
 
-    for field in [
-        "total_quantity",
-        "available_quantity",
-        "reserved_quantity",
-        "issued_quantity",
-        "damaged_quantity",
-        "lost_quantity",
-    ]:
+    for field in QUANTITY_BUCKET_FIELDS:
         if field in data:
             data[field] = _int_value(data[field], field, errors)
-    # A missing required bucket is a row error, and still needs a safe value
-    # while the preview checks the independent bucket-sum invariant below.
-    data.setdefault("available_quantity", 0)
-    data.setdefault("reserved_quantity", 0)
-    data.setdefault("issued_quantity", 0)
-    data.setdefault("damaged_quantity", 0)
-    data.setdefault("lost_quantity", 0)
-
     for field in ["is_public", "public_self_checkout_enabled", "show_public_count"]:
         if field in data:
             data[field] = _bool_value(data[field])
@@ -95,19 +86,6 @@ def _normalize_row(makerspace, row, mapping):
         errors["tracking_mode"] = "Invalid tracking mode."
     if data["public_availability_mode"] not in PublicAvailabilityMode.values:
         errors["public_availability_mode"] = "Invalid public availability mode."
-
-    total_used = sum(
-        data[field]
-        for field in [
-            "available_quantity",
-            "reserved_quantity",
-            "issued_quantity",
-            "damaged_quantity",
-            "lost_quantity",
-        ]
-    )
-    if "total_quantity" in data and total_used > data["total_quantity"]:
-        errors["total_quantity"] = "Quantity buckets cannot exceed total quantity."
 
     box_code = data.pop("box_code", None)
     data["box_id"] = None
@@ -141,8 +119,12 @@ def _int_value(value, field, errors):
     except (TypeError, ValueError, OverflowError):
         errors[field] = "Must be an integer."
         return 0
-    if parsed < 0:
+    if isinstance(value, bool) or (not isinstance(value, str) and value != parsed):
+        errors[field] = gettext("Must be an integer.")
+    elif parsed < 0:
         errors[field] = "Must be non-negative."
+    elif parsed > MAX_STOCK_QUANTITY:
+        errors[field] = gettext("Quantity is out of range.")
     return parsed
 
 
@@ -155,14 +137,14 @@ def _bool_value(value):
 def _existing_names(makerspace, rows, mapping):
     name_column = mapping.get("name")
     if not name_column:
-        return set()
-    names = [row[name_column] for row in rows if isinstance(row.get(name_column), str) and row[name_column]]
-    return set(
-        InventoryProduct.objects.filter(
-            makerspace=makerspace,
-            name__in=names,
-        ).values_list("name", flat=True)
-    )
+        return {}
+    names = {row[name_column] for row in rows if isinstance(row.get(name_column), str) and row[name_column]}
+    matches = defaultdict(list)
+    for name, archived in InventoryProduct.objects.filter(
+        makerspace=makerspace, name__in=names,
+    ).values_list("name", "is_archived"):
+        matches[name].append(archived)
+    return matches
 
 
 def _row_action(normalized, existing_names):
@@ -170,3 +152,12 @@ def _row_action(normalized, existing_names):
     if not name:
         return "error"
     return "update" if name in existing_names else "create"
+
+
+def initial_stock_problem(makerspace, data):
+    protected = QUANTITY_BUCKET_FIELDS - {"total_quantity", "available_quantity"}
+    if data.get("available_quantity") != data.get("total_quantity") or any(data.get(field) for field in protected):
+        return "invalid_initial_stock", {"total_quantity": gettext("New items must start with all stock available and other buckets empty.")}
+    if data.get("tracking_mode") == TrackingMode.INDIVIDUAL and not module_enabled(makerspace, "asset_units"):
+        return "module_disabled", {"tracking_mode": gettext("Enable asset units before creating an individually tracked item.")}
+    return "", {}

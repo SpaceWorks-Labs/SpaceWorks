@@ -3,7 +3,7 @@
 A team decides how to share a cash prize. The LEADER proposes a split over the sealed members of
 the winning snapshot; each member confirms (or declines) in the app. Staff may instead record a
 split already confirmed (they heard it in the room). The leader's own share is confirmed when
-proposed. Shares never exceed the prize amount, and a split is fixed once any payout stands.
+proposed. Shares never exceed the prize amount. After a payout, only declined shares may be reallocated.
 
 With no shares the L21b default is unchanged: one payout, to the leader. Nothing here moves money:
 each confirmed share is later paid by its own hand-recorded payout row.
@@ -60,17 +60,34 @@ def _validate_rows(award, snapshot, rows):
         raise ValidationError({"shares": gettext("Split the prize between members of the winning team, once each.")})
     if sum((Decimal(row["amount"]) for row in rows), Decimal("0")) > total:
         raise ValidationError({"shares": gettext('The shares add up to more than the prize ({total}).').format(total=total)})
-    if has_standing_payout(award):
-        raise ProgrammeError("payout_exists", gettext("A payout is already recorded for this prize; reverse it first."))
-    from .models_prize_money import HackathonPrizeOutcome
-    from .prize_lineage import lineage_ids
-    if HackathonPrizeOutcome.objects.filter(award_id__in=lineage_ids(award)).exists():
-        raise ProgrammeError("already_settled", gettext("This prize has a recorded outcome; its split is fixed."))
+
+
+def _share_audit(shares):
+    return [{"member_id": share.member_id, "amount": str(share.amount), "state": share.state} for share in shares]
 
 
 def _replace(event, award, rows, *, actor, confirmed_for):
+    from .models_prize_money import HackathonPrizeOutcome
     from .payout_split import lineage_shares
-    lineage_shares(award).delete()  # never paid: no payout stands (checked)
+    from .prize_lineage import lineage_ids, standing_payouts
+
+    shares = lineage_shares(award)
+    existing = list(shares.order_by("pk"))
+    paid = dict(standing_payouts(award).values_list("recipient_id", "amount"))
+    retained = []
+    replaceable = shares
+    if paid:
+        retained = [share for share in existing if share.state != "declined" or share.member_id in paid]
+        protected = {share.member_id for share in retained} | set(paid)
+        if len(retained) == len(existing) or any(row["member_id"] in protected for row in rows):
+            raise ProgrammeError("payout_exists", gettext("Only declined shares can be changed after a payout."))
+        reserved = sum((paid.get(share.member_id, share.amount) for share in retained), Decimal("0"))
+        if reserved + sum((row["amount"] for row in rows), Decimal("0")) > award_total(award):
+            raise ValidationError({"shares": gettext("The new shares exceed the prize amount still available.")})
+        replaceable = shares.exclude(pk__in=[share.pk for share in retained])
+    if HackathonPrizeOutcome.objects.filter(award_id__in=lineage_ids(award)).exists():
+        raise ProgrammeError("already_settled", gettext("This prize has a recorded outcome; its split is fixed."))
+    replaceable.delete()
     now = timezone.now()
     made = []
     for row in rows:
@@ -78,7 +95,7 @@ def _replace(event, award, rows, *, actor, confirmed_for):
         made.append(HackathonPrizeShare.objects.create(
             event=event, makerspace=event.makerspace, award=award, member_id=row["member_id"], amount=row["amount"],
             state="confirmed" if confirmed else "proposed", proposed_by=actor, confirmed_at=now if confirmed else None))
-    return made
+    return made, _share_audit(existing), _share_audit([*retained, *made])
 
 
 def winning_owner(event, award_id, actor):
@@ -122,9 +139,10 @@ def propose(event_id, award_id, *, actor, data):
             if leader_of(snapshot) != actor.pk:
                 raise ProgrammeError("leader_required", gettext("Only the team leader proposes the split."), status=403)
             _validate_rows(award, snapshot, values["shares"])
-            shares = _replace(event, award, values["shares"], actor=actor, confirmed_for={actor.pk})
+            shares, before, after = _replace(event, award, values["shares"], actor=actor, confirmed_for={actor.pk})
             record(actor, "event.prize.split_proposed", makerspace=event.makerspace, target=award,
-                   meta={"event_id": event.pk, "award_id": award.pk, "shares": len(shares)})
+                   meta={"event_id": event.pk, "award_id": award.pk, "shares": len(after),
+                         "before": before, "after": after})
             from .prize_notices import prize_step_notice
             for share in shares:  # each other member is asked to confirm their share
                 if share.state == "proposed":
@@ -147,9 +165,10 @@ def record_split(event_id, award_id, *, actor, data):
             snapshot = runtime().snapshot(award.submission_snapshot_id)
             _validate_rows(award, snapshot, values["shares"])
             members = {row["member_id"] for row in values["shares"]}
-            shares = _replace(event, award, values["shares"], actor=actor, confirmed_for=members)
+            _, before, after = _replace(event, award, values["shares"], actor=actor, confirmed_for=members)
             record(actor, "event.prize.split_recorded", makerspace=event.makerspace, target=award,
-                   meta={"event_id": event.pk, "award_id": award.pk, "shares": len(shares)})
+                   meta={"event_id": event.pk, "award_id": award.pk, "shares": len(after),
+                         "before": before, "after": after})
             return award_projection(award)
         return command(event, actor, values, path=f"prize-awards/{award_id}/split", run=run)
 
@@ -194,4 +213,4 @@ def award_projection(award):
     shares = lineage_shares(award).order_by("pk")
     return {"award_id": award.pk, "prize_name": award.prize_name, "total": award.prize.amount_per_winner,
             "shares": [share_projection(row) for row in shares],
-            "split_open": not has_standing_payout(award)}
+            "split_open": not has_standing_payout(award) or shares.filter(state="declined").exists()}

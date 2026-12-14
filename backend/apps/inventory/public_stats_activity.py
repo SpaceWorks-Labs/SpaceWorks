@@ -45,5 +45,6 @@ def lending_loans(makerspace, window):
     rows = HardwareRequest.objects.filter(
         makerspace=makerspace, issued_at__isnull=False, items__issued_quantity__gt=0,
         items__product__is_public=True, items__product__is_archived=False,
-    ).exclude(items__product__public_availability_mode=PublicAvailabilityMode.HIDDEN)
+        items__product__public_availability_mode__in=(PublicAvailabilityMode.EXACT_COUNT, PublicAvailabilityMode.STATUS_ONLY),
+    )
     return suppressed(in_window(rows, "issued_at", window).values("pk").distinct().count())

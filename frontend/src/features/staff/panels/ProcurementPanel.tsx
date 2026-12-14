@@ -1,7 +1,6 @@
 import { QueryErrors } from "../../../components/ui/QueryErrors";
-import { formatLocale } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { Field, FormErrorSummary, Modal, ErrorText } from "../../../components/ui";
@@ -10,7 +9,7 @@ import { downloadStaffFile, staffRequest } from "../../../lib/api";
 import {
   groupProcurementRows,
   ProcurementRow,
-  itemTotal,
+  costSummary,
   labelStatus,
   statusOptions,
   type Kind,
@@ -31,11 +30,13 @@ import { useDebouncedValue } from "../../../lib/useDebouncedValue";
 import { inventoryQueryState } from "./inventoryPresentation";
 import { type Makerspace, useStaffGet } from "./shared";
 import { capabilityOn } from "../../../lib/features";
+import { invalidateInventoryViews } from "../queryInvalidation";
 import { invalidateFinance } from "../../finance/financeApi";
 import { MarkBoughtDialog } from "./MarkBoughtDialog";
 import { VendorsPanel } from "./VendorsPanel";
 import { AreaOverviewPage } from "../areaOverview/AreaOverviewPage";
 import { procurementRefusalText } from "./inventoryRefusals";
+import { useOperationId } from "../eventProgramme/useOperationId";
 
 type StatusFilter = "all" | ToBuyStatus;
 const ADD_FIELDS = () => ({ name: { id: "tobuy-name", label: t`Item name` }, quantity: { id: "tobuy-quantity", label: t`Quantity` },
@@ -43,7 +44,8 @@ const ADD_FIELDS = () => ({ name: { id: "tobuy-name", label: t`Item name` }, qua
   vendor_name: { id: "tobuy-vendor", label: t`Vendor` }, actual_unit_cost: { id: "tobuy-actual", label: t`Actual unit cost` } });
 // The list is a capped array (server max 500); counts say when more rows exist than are shown.
 const LIST_LIMIT = 200;
-type UpdateVariables = { id: number; payload: { status: ToBuyStatus; vendor_name: string; actual_unit_cost: number | null } };
+const MAX_QUANTITY = 1_000_000;
+type UpdateVariables = { id: number; payload: Partial<{ status: ToBuyStatus; vendor_name: string; actual_unit_cost: number | null }> };
 
 type Form = {
   name: string;
@@ -80,6 +82,8 @@ export function ProcurementPanel({
 }: ProcurementPanelProps) {
   const queryClient = useQueryClient();
   const [form, setForm] = useState<Form>(emptyForm);
+  const createOperationId = useOperationId();
+  const completedCreates = useRef(0);
   const [params, setParams] = useSearchParams();
   const statusFilter = (params.get("status") ?? "requested") as StatusFilter;
   const [addOpen, setAddOpen] = useState(false);
@@ -112,27 +116,32 @@ export function ProcurementPanel({
   ]);
 
   const create = useMutation({
-    mutationFn: () => {
-      const path = canChooseKind ? `${base}?kind=${form.kind}` : base;
-      return staffRequest(path, {
-        method: "POST",
-        body: JSON.stringify({
-          name: form.name,
-          quantity: Number(form.quantity) || 1,
-          link: form.link,
-          estimated_unit_cost: form.estimated_unit_cost ? Number(form.estimated_unit_cost) : null,
-          vendor_name: form.vendor_name,
-          actual_unit_cost: form.actual_unit_cost ? Number(form.actual_unit_cost) : null,
-          machine_type: form.machine_type ? Number(form.machine_type) : null,
-        }),
-      });
-    },
+    mutationFn: ({ path, body, key }: { path: string; body: string; key: string }) =>
+      staffRequest(path, { method: "POST", body, headers: { "Idempotency-Key": key } }),
     onSuccess: () => {
+      completedCreates.current += 1;
       setForm(emptyForm);
       setAddOpen(false);
       invalidate();
     },
   });
+  const quantity = Number(form.quantity);
+  const canAdd = !create.isPending && Boolean(form.name.trim()) && (!requiresMachineType || Boolean(form.machine_type))
+    && Number.isInteger(quantity) && quantity >= 1 && quantity <= MAX_QUANTITY;
+  const submitNewItem = () => {
+    if (!canAdd) return;
+    const path = canChooseKind ? `${base}?kind=${form.kind}` : base;
+    const body = JSON.stringify({
+      name: form.name,
+      quantity,
+      link: form.link,
+      estimated_unit_cost: form.estimated_unit_cost ? Number(form.estimated_unit_cost) : null,
+      vendor_name: form.vendor_name,
+      actual_unit_cost: form.actual_unit_cost ? Number(form.actual_unit_cost) : null,
+      machine_type: form.machine_type ? Number(form.machine_type) : null,
+    });
+    create.mutate({ path, body, key: createOperationId([completedCreates.current, path, body]) });
+  };
 
   const update = useMutation({
     mutationFn: (vars: UpdateVariables) =>
@@ -158,9 +167,8 @@ export function ProcurementPanel({
 
   const rows = items.data ?? [];
   const addErrors = fieldErrors(create.error);
-  const visibleEstimatedTotal = rows.reduce((sum, item) => sum + itemTotal(item, "estimated"), 0);
-  const openBudget = rows.filter((item) => !["received", "cancelled"].includes(item.status)).reduce((sum, item) => sum + itemTotal(item, "estimated"), 0);
-  const receivedTotal = rows.filter((item) => item.status === "received").reduce((sum, item) => sum + itemTotal(item, "actual"), 0);
+  const openRows = rows.filter(item => !["received", "cancelled"].includes(item.status));
+  const receivedRows = rows.filter(item => item.status === "received");
 
   const add = { label: t`Add item`, onClick: () => setAddOpen(true) };
   const tabHref = (status: string) => { const next = new URLSearchParams(params); next.set("status", status); return `?${next}`; };
@@ -177,19 +185,24 @@ export function ProcurementPanel({
     empty={{ message: t`Nothing on the list yet. Add the first thing your space needs.`, action: add }}
     filteredEmpty={term ? { message: t`Nothing matches “${term}” in this stage.`, action: { label: t`Clear search`, onClick: () => setParams(current => { const next = new URLSearchParams(current); next.delete("q"); return next; }) } }
       : { message: t`Nothing in this stage yet. Add an item or view all stages.`, action: { label: t`View all`, href: tabHref("all") } }}
-    stats={[{ label: t`Estimated total (visible)`, value: formatAmount(visibleEstimatedTotal) }, { label: t`Open budget`, value: formatAmount(openBudget) }, { label: t`Spent (received)`, value: formatAmount(receivedTotal) }]}
+    stats={[{ label: t`Estimated total (visible)`, value: costSummary(rows, "estimated") },
+      { label: t`Open budget`, value: costSummary(openRows, "estimated") },
+      { label: t`Spent (received)`, value: costSummary(receivedRows, "actual") }]}
     tabs={[...statusOptions, "all"].map(status => ({ key: status, label: status === "all" ? t`All` : labelStatus(status as ToBuyStatus), href: tabHref(status), count: tabCount(status) }))} activeTab={statusFilter}
     body={{ kind: "rows", rows: <>{shownCount !== undefined && shownCount > rows.length ? <p role="status" className="text-sm text-muted">{t`Showing the newest ${rows.length} of ${shownCount}. Search to find an older item.`}</p> : null}{groupProcurementRows(rows).map(group => <section key={group.key} className="grid gap-3"><h2 className="title-section">{group.label}</h2>
       {group.rows.map(item => <ProcurementRow key={item.id} item={item} makerspaceSlug={makerspace.slug} updatePending={update.isPending && update.variables?.id === item.id} deletePending={remove.isPending && remove.variables === item.id}
-        onSave={draft => update.mutate({ id: item.id, payload: { status: draft.status, vendor_name: draft.vendor_name, actual_unit_cost: draft.actual_unit_cost ? Number(draft.actual_unit_cost) : null } })}
+        onSave={({ actual_unit_cost, ...fields }) => update.mutate({ id: item.id, payload: {
+          ...fields,
+          ...(actual_unit_cost === undefined ? {} : { actual_unit_cost: actual_unit_cost === "" ? null : Number(actual_unit_cost) }),
+        } })}
         onDelete={() => remove.mutate(item.id)} onMove={() => setMoveTarget(item)} onReceiptsChanged={invalidate} onMarkBought={() => setBoughtTarget(item)}
         updateError={update.variables?.id === item.id ? procurementRefusalText(update.error) : undefined} deleteError={remove.variables === item.id ? procurementRefusalText(remove.error) : undefined} />)}</section>)}</> }}
     detail={<>{inventoryTabAvailable ? <ReorderSuggestions makerspaceId={makerspace.id} canProcure /> : null}<Modal open={addOpen} onClose={() => setAddOpen(false)} title={t`Add item`}>
-      <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); if (form.name.trim() && (!requiresMachineType || form.machine_type)) create.mutate(); }}>
+      <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); submitNewItem(); }}>
         {/* UX-PRO-FIX-2: a refused add names each field's problem under it, with a focused summary. */}
         <div className="sm:col-span-2"><FormErrorSummary error={create.error} fields={ADD_FIELDS()} /></div>
         <Field label={t`Item name`} className="sm:col-span-2" error={addErrors.name}><input id="tobuy-name" className="desk-input sm:col-span-2" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-        <Field label={t`Quantity`} error={addErrors.quantity}><input id="tobuy-quantity" className="desk-input" type="number" min={1} value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} /></Field>
+        <Field label={t`Quantity`} error={addErrors.quantity}><input id="tobuy-quantity" className="desk-input" type="number" required min={1} max={MAX_QUANTITY} value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} /></Field>
         <Field label={t`Link`} optional error={addErrors.link}><input id="tobuy-link" className="desk-input" type="url" value={form.link} onChange={(e) => setForm({ ...form, link: e.target.value })} /></Field>
         <Field label={t`Estimated unit cost`} error={addErrors.estimated_unit_cost}><input id="tobuy-estimate" className="desk-input" type="number" min={0} step="any" value={form.estimated_unit_cost} onChange={(e) => setForm({ ...form, estimated_unit_cost: e.target.value })} /></Field>
         <Field label={t`Vendor`} error={addErrors.vendor_name}><input id="tobuy-vendor" className="desk-input" value={form.vendor_name} onChange={(e) => setForm({ ...form, vendor_name: e.target.value })} /></Field>
@@ -210,17 +223,17 @@ export function ProcurementPanel({
             <span className="normal-case tracking-normal text-danger">{t`No machine types are linked to your role.`}</span>
           ) : null}
         </label>
-        {canChooseKind ? <KindSelect value={form.kind} onChange={(kind) => setForm({ ...form, kind })} /> : <AddButton disabled={create.isPending || !form.name.trim() || (requiresMachineType && !form.machine_type)} label={create.isPending ? t`Adding…` : t`Add`} />}
-        {canChooseKind ? <AddButton disabled={create.isPending || !form.name.trim() || (requiresMachineType && !form.machine_type)} label={create.isPending ? t`Adding…` : t`Add item`} className="sm:col-span-2" /> : null}
+        {canChooseKind ? <KindSelect value={form.kind} onChange={(kind) => setForm({ ...form, kind })} /> : null}
+        <AddButton disabled={!canAdd} label={create.isPending ? t`Adding…` : canChooseKind ? t`Add item` : t`Add`} className={canChooseKind ? "sm:col-span-2" : undefined} />
       </form>
         <ErrorText message={(Object.keys(addErrors).length ? "" : create.error?.message) || machineTypes.error?.message} />
       </Modal><ErrorText message={exportToBuy.error?.message} />
       <ProcurementMoveModal item={moveTarget?.source_consumable ? null : moveTarget} makerspace={makerspace} onClose={() => setMoveTarget(null)} onMoved={invalidate} />
       {moveTarget?.source_consumable ? <RefillConsumableDialog key={moveTarget.id} item={moveTarget} onClose={() => setMoveTarget(null)}
-        onDone={() => { invalidate(); void queryClient.invalidateQueries({ queryKey: ["consumables", makerspace.id] }); }} /> : null}
-      {boughtTarget ? <MarkBoughtDialog key={boughtTarget.id} item={boughtTarget} makerspaceId={makerspace.id} vendorsEnabled={vendorsEnabled}
+        onDone={() => { invalidate(); void invalidateInventoryViews(queryClient, makerspace.id, makerspace.slug); }} /> : null}
+      {boughtTarget ? <MarkBoughtDialog key={boughtTarget.id} item={boughtTarget} makerspaceId={makerspace.id} timeZone={makerspace.timezone} vendorsEnabled={vendorsEnabled}
         onClose={() => setBoughtTarget(null)} onDone={() => { setBoughtTarget(null); invalidate(); invalidateFinance(queryClient, makerspace.id);
-          void queryClient.invalidateQueries({ queryKey: ["consumables", makerspace.id] }); }} /> : null}
+          void invalidateInventoryViews(queryClient, makerspace.id, makerspace.slug); }} /> : null}
     </>} />}</>;
 }
 function KindSelect({ value, onChange }: { value: Kind; onChange: (kind: Kind) => void }) {
@@ -229,4 +242,3 @@ function KindSelect({ value, onChange }: { value: Kind; onChange: (kind: Kind) =
 function AddButton({ disabled, label, className = "" }: { disabled: boolean; label: string; className?: string }) {
  return <button className={`desk-button-primary ${className}`} type="submit" disabled={disabled}>{label}</button>;
 }
-function formatAmount(value: number) { return value.toLocaleString(formatLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }

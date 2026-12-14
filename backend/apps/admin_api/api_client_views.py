@@ -18,6 +18,9 @@ from apps.admin_api.api_client_serializers import (
     ApiClientSerializer,
     ApiClientCreateResponseSerializer,
 )
+from apps.admin_api.api_client_serializers_clients import (
+    ETAG_RESPONSE_HEADER, IF_MATCH_HEADER, ApiClientChanged, client_etag,
+)
 from apps.admin_api.api_key_request_views import (
     ApiKeyRequestListCreateView as ApiKeyRequestListCreateView,
 )
@@ -133,7 +136,7 @@ class ApiClientListCreateView(RecentReauthenticationMixin, generics.ListCreateAP
 
 
 @extend_schema_view(
-    get=extend_schema(responses={200: ApiClientSerializer, **ERRORS}),
+    get=extend_schema(parameters=[ETAG_RESPONSE_HEADER], responses={200: ApiClientSerializer, **ERRORS}),
     patch=extend_schema(responses={200: ApiClientSerializer, **ERRORS}),
     delete=extend_schema(responses={204: None, **ERRORS}),
 )
@@ -148,6 +151,12 @@ class ApiClientDetailView(RecentReauthenticationMixin, generics.RetrieveUpdateDe
     def get_queryset(self):
         return _visible_clients(self.request.user).select_related("makerspace")
 
+    def retrieve(self, request, *args, **kwargs):
+        instance = self.get_object()
+        return Response(self.get_serializer(instance).data, headers={
+            "ETag": client_etag(instance), "Cache-Control": "private, no-store",
+        })
+
     def get_object(self):
         instance = super().get_object()
         if not rbac.can(
@@ -159,12 +168,14 @@ class ApiClientDetailView(RecentReauthenticationMixin, generics.RetrieveUpdateDe
         return instance
 
     def perform_update(self, serializer):
-        previous_scopes = list(serializer.instance.scopes)
         changing_scopes = "scopes" in serializer.validated_data
         changing_scope_ceiling = (
             changing_scopes or "client_type" in serializer.validated_data
         )
         with transaction.atomic():
+            makerspace_id = serializer.instance.makerspace_id
+            makerspace = (Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace_id)
+                          if makerspace_id is not None else None)
             # Every PATCH re-reads the row under FOR UPDATE: serializer.save() full-saves
             # the instance, so a stale one would overwrite a concurrent revoke/rename.
             # Do not join the nullable makerspace FK in this FOR UPDATE query.
@@ -172,7 +183,8 @@ class ApiClientDetailView(RecentReauthenticationMixin, generics.RetrieveUpdateDe
                 pk=serializer.instance.pk
             )
             previous_scopes = list(serializer.instance.scopes)
-            makerspace = _related_makerspace(serializer.instance.makerspace_id)
+            if serializer.instance.makerspace_id != makerspace_id:
+                raise PermissionDenied()
             serializer.instance.makerspace = makerspace
             if changing_scope_ceiling:
                 # is_valid() ran before the lock. Check the combined incoming values
@@ -187,7 +199,10 @@ class ApiClientDetailView(RecentReauthenticationMixin, generics.RetrieveUpdateDe
             )
             if reactivating and makerspace is not None:
                 limits.check_quota(makerspace, "api_clients", adding=1)
+            before = {field: getattr(serializer.instance, field) for field in serializer.validated_data}
             instance = serializer.save()
+            audit.record(self.request.user, "api_client.updated", makerspace=makerspace, target=instance,
+                         meta={"before": before, "after": {field: getattr(instance, field) for field in before}})
             if changing_scopes and previous_scopes != instance.scopes:
                 audit.record(
                     self.request.user,
@@ -204,12 +219,6 @@ class ApiClientDetailView(RecentReauthenticationMixin, generics.RetrieveUpdateDe
                 else:
                     audit.record(self.request.user, "api_client.revoked", makerspace=makerspace, target=instance)
         sync_makerspace_origins(instance.makerspace)
-        audit.record(
-            self.request.user,
-            "api_client.updated",
-            makerspace=instance.makerspace,
-            target=instance,
-        )
 
     def perform_destroy(self, instance):
         makerspace = instance.makerspace
@@ -227,7 +236,8 @@ class ApiClientDetailView(RecentReauthenticationMixin, generics.RetrieveUpdateDe
     tags=["API clients"],
     summary="Rotate API client secret",
     request=None,
-    responses={200: ApiClientCreateResponseSerializer, **ERRORS},
+    parameters=[IF_MATCH_HEADER, ETAG_RESPONSE_HEADER],
+    responses={200: ApiClientCreateResponseSerializer, 412: ErrorSerializer, **ERRORS},
 )
 class ApiClientRotateSecretView(RecentReauthenticationMixin, generics.GenericAPIView):
     serializer_class = ApiClientSerializer
@@ -244,11 +254,7 @@ class ApiClientRotateSecretView(RecentReauthenticationMixin, generics.GenericAPI
                 self.get_queryset().select_for_update(of=("self",)),
                 pk=self.kwargs["pk"],
             )
-            if not rbac.can(
-                request.user,
-                rbac.Action.MANAGE_MAKERSPACE,
-                client.makerspace_id,
-            ):
+            if not rbac.can(request.user, rbac.Action.MANAGE_MAKERSPACE, client.makerspace_id):
                 raise PermissionDenied()
             client.makerspace = _related_makerspace(client.makerspace_id)
             self.check_object_permissions(request, client)
@@ -261,6 +267,9 @@ class ApiClientRotateSecretView(RecentReauthenticationMixin, generics.GenericAPI
                 raise PermissionDenied(
                     gettext("Only a global superadmin may rotate a client with privileged scopes.")
                 )
+            if_match = request.headers.get("If-Match")
+            if if_match is not None and client_etag(client) != if_match.strip():
+                raise ApiClientChanged(gettext("This API client changed. Refresh it before rotating its secret."))
             current_secret = client.get_secret()
             raw_secret = secrets.token_urlsafe(32)
             while secrets.compare_digest(raw_secret, current_secret):
@@ -269,14 +278,9 @@ class ApiClientRotateSecretView(RecentReauthenticationMixin, generics.GenericAPI
             client.previous_secret_encrypted = client.secret_encrypted
             client.previous_secret_valid_until = grace_expires_at
             client.set_secret(raw_secret)
-            client.save(
-                update_fields=[
-                    "secret_encrypted",
-                    "previous_secret_encrypted",
-                    "previous_secret_valid_until",
-                    "updated_at",
-                ]
-            )
+            client.save(update_fields=(
+                "secret_encrypted", "previous_secret_encrypted", "previous_secret_valid_until", "updated_at",
+            ))
             audit.record(
                 request.user,
                 "api_client.secret_rotated",
@@ -289,6 +293,4 @@ class ApiClientRotateSecretView(RecentReauthenticationMixin, generics.GenericAPI
             )
         data = ApiClientSerializer(client, context=self.get_serializer_context()).data
         data["client_secret"] = raw_secret
-        response = Response(data)
-        response["Cache-Control"] = "private, no-store"  # a one-time secret: never cached
-        return response
+        return Response(data, headers={"ETag": client_etag(client), "Cache-Control": "private, no-store"})

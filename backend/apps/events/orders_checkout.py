@@ -126,13 +126,18 @@ def place_order(event, *, member, actor, request, digest=None, operation_id=None
     if not only_addons:  # decision 284: a ticket order is the START of registrations (add-on orders sell no seat)
         from apps.managed_hosting.extra_quotas import check_extra_quota
         check_extra_quota(event.makerspace, "event_registrations_monthly", adding=priced.seats)
+    code_uses = [{"kind": promo.kind, "created_at": promo.created_at.isoformat(), "uses": 1}
+                 for promo in priced.access_promos]
+    if priced.promo is not None:
+        code_uses.append({"kind": priced.promo.kind, "created_at": priced.promo.created_at.isoformat(),
+                          "uses": priced.promo_uses})
     order = EventOrder.objects.create(
         makerspace=event.makerspace, event=event, buyer=member, currency=priced.quote.currency,
         subtotal=priced.quote.subtotal, discount_total=priced.quote.discount_total,
         fee_total=sum((line.net for line in priced.quote.lines if line.component == "booking_fee"), 0),
         total=priced.quote.total, digest=priced.quote.digest, promo_code=priced.promo,
         pricing_snapshot=priced.quote.to_snapshot(buyer_attends=bool(request.get("buyer_attends", True)),
-                                                  attendees=len(attendees)))
+                                                  attendees=len(attendees), code_uses=code_uses))
     _lines(order, priced)
     spend(priced.promo, priced.promo_uses)
     for promo in priced.access_promos:

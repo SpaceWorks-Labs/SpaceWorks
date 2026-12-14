@@ -18,10 +18,13 @@ from .views_browser_firebase_resume import BrowserFirebaseResumeView
 from .views_browser_firebase_global_resume import BrowserFirebaseGlobalResumeView
 from .views_preferences import MemberPreferenceView, OneClickUnsubscribeView
 
-from .views_broadcasts import BroadcastCreateView, AnnouncementFeedView
+from .views_broadcasts import AnnouncementFeedView, BroadcastCreateView, BroadcastHistoryView, BroadcastRecipientPreviewView
 
 urlpatterns = [
     path("broadcasts/<int:makerspace_id>", BroadcastCreateView.as_view(), name="broadcast-create"),
+    path("broadcasts/<int:makerspace_id>/history", BroadcastHistoryView.as_view(), name="broadcast-history"),
+    path("broadcasts/<int:makerspace_id>/recipient-preview", BroadcastRecipientPreviewView.as_view(),
+         name="broadcast-recipient-preview"),
     path("announcements/<int:makerspace_id>", AnnouncementFeedView.as_view(), name="announcement-feed"),
     path("inbox/<int:makerspace_id>", InboxListView.as_view(), name="inbox-list"),
     path("inbox/<int:makerspace_id>/families", InboxFamiliesView.as_view(), name="inbox-families"),

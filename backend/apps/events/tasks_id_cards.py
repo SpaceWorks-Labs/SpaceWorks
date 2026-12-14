@@ -13,10 +13,10 @@ logger = logging.getLogger(__name__)
 def reconcile_event_id_cards_task(limit=50):
     from .id_cards import reconcile_due, reconcile_event
     done = 0
-    for event_id in bounded.items(reconcile_due(limit=bounded.rows(limit))):
+    for event_id in reconcile_due(limit=bounded.rows(limit)):
         try:
             reconcile_event(event_id)
             done += 1
         except Exception:
-            logger.warning("event_id_card_reconcile_failed", extra={"event_id": event_id})
+            logger.exception("event_id_card_reconcile_failed", extra={"event_id": event_id})
     return done

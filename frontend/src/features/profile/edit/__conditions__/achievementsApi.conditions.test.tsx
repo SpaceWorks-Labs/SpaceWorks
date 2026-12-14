@@ -28,7 +28,7 @@ function fixture() {
 }
 beforeEach(() => request.mockReset());
 
-it("creates and edits a self-reported achievement and invalidates both views each time", async () => {
+it("creates and edits a self-reported achievement and invalidates the editor and both profile views each time", async () => {
   request.mockResolvedValueOnce(entry).mockResolvedValueOnce({ ...entry, title: "Built another bench" });
   const { invalidate, wrapper } = fixture();
   const { result } = renderHook(useAchievementMutations, { wrapper });
@@ -40,8 +40,8 @@ it("creates and edits a self-reported achievement and invalidates both views eac
     [path + "/7", { method: "PATCH", body: JSON.stringify(edited) }],
   ]);
   expect(invalidate.mock.calls).toEqual([
-    [{ queryKey: achievementsKey }], [{ queryKey: ownProfileKey }],
-    [{ queryKey: achievementsKey }], [{ queryKey: ownProfileKey }],
+    [{ queryKey: achievementsKey }], [{ queryKey: ownProfileKey }], [{ queryKey: ["public-profile"] }],
+    [{ queryKey: achievementsKey }], [{ queryKey: ownProfileKey }], [{ queryKey: ["public-profile"] }],
   ]);
 });
 
@@ -69,7 +69,7 @@ it("posts a submission id, refreshes importable entries and leaves cache alone o
   const { invalidate, wrapper } = fixture();
   const { result } = renderHook(useImportSubmission, { wrapper });
   await act(async () => { await result.current.mutateAsync(9); });
-  expect(invalidate.mock.calls).toEqual([[{ queryKey: importableKey }], [{ queryKey: ownProfileKey }]]);
+  expect(invalidate.mock.calls).toEqual([[{ queryKey: importableKey }], [{ queryKey: ownProfileKey }], [{ queryKey: ["public-profile"] }]]);
   invalidate.mockClear();
   await act(async () => { await expect(result.current.mutateAsync(9)).rejects.toMatchObject({ status: 409, code: "already_imported" }); });
   expect(fieldError(refused, "projects")).toBe("This submission is already one of your projects.");
@@ -84,7 +84,7 @@ it("deletes an owned achievement and reloads the achievement and owner profile c
   const { result } = renderHook(useAchievementMutations, { wrapper });
   await act(async () => { await result.current.remove.mutateAsync(7); });
   expect(request.mock.calls).toEqual([[path + "/7", { method: "DELETE" }]]);
-  expect(invalidate.mock.calls).toEqual([[{ queryKey: achievementsKey }], [{ queryKey: ownProfileKey }]]);
+  expect(invalidate.mock.calls).toEqual([[{ queryKey: achievementsKey }], [{ queryKey: ownProfileKey }], [{ queryKey: ["public-profile"] }]]);
 });
 
 it("disables a pending project import and places its duplicate refusal on the import panel", async () => {

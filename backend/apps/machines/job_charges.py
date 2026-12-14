@@ -37,7 +37,8 @@ def frozen(job):
     return FrozenQuote(job.quote_snapshot) if job.quote_snapshot else None
 
 
-def _raise_frozen(job, actor, quote):
+def _raise_frozen(job, actor, quote, *, stage):
+    from apps.machines.service_payments import record_charge_failure
     from apps.payments.availability import charge_tracking_enabled
     from apps.payments.pricing.charging import raise_priced
     from apps.payments.services import create_payment
@@ -56,9 +57,9 @@ def _raise_frozen(job, actor, quote):
         # A concurrent raise won payment_one_per_subject: that row is this job's one charge.
         payment = payment_for(job)
         if payment is None:
-            logger.exception("machine_job_charge_not_recorded", extra={"service_request_id": job.pk})
+            record_charge_failure(job, actor, stage, quote=quote)
     except Exception:
-        logger.exception("machine_job_charge_not_recorded", extra={"service_request_id": job.pk})
+        record_charge_failure(job, actor, stage, quote=quote)
         return None
     _offer_checkout(job, payment)
     return payment
@@ -73,7 +74,7 @@ def _offer_checkout(job, payment):
 def raise_prepay(job, actor):
     """The member approved a prepaid quote: raise exactly the quoted amount, pending."""
     quote = frozen(job)
-    return _raise_frozen(job, actor, quote) if quote is not None else None
+    return _raise_frozen(job, actor, quote, stage="prepay") if quote is not None else None
 
 
 def charge_completed(job, actor):
@@ -91,7 +92,7 @@ def charge_completed(job, actor):
             logger.exception("machine_job_actual_quote_failed", extra={"service_request_id": job.pk})
             actual = None
         if actual is None or actual.total > quote.total:
-            return _raise_frozen(job, actor, quote)
+            return _raise_frozen(job, actor, quote, stage="completed_frozen")
     return service_payments.create_for_completed_request(job, actor)
 
 

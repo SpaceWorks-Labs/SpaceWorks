@@ -209,9 +209,9 @@ def test_a_depended_on_module_cannot_be_uninstalled_from_the_console(client, spa
     assert "required by" in response.json()["detail"]
 
 
-def test_the_console_offers_no_way_to_destroy_data(client, space, superadmin):
-    # Purge is deliberately CLI-only: no single surface may both hide and destroy.
-    from django.urls import NoReverseMatch
-
-    with pytest.raises(NoReverseMatch):
-        reverse("admin-module-purge", args=[space.id])
+def test_the_console_refuses_purge_while_module_is_still_installed(client, space, superadmin):
+    apply_profile(space, EVERYTHING)
+    response = auth(client, superadmin).get(reverse("admin-module-purge", args=[space.id]), {"key": "bookings"})
+    assert (response.status_code, response.data["code"]) == (409, "purge_refused")
+    space.refresh_from_db()
+    assert "bookings" in space.enabled_modules

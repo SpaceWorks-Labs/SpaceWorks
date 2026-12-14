@@ -3,14 +3,27 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { toast, invalidateToastUndo, toastSession } from "../../../components/ui/toastStore";
 import { StructuredApiError, staffRequest } from "../../../lib/api";
-import type { Makerspace } from "../panels/shared";
+
 import { inverse, type Plan, type Step } from "./modulePlans";
+
+export async function changeFeatures(spaceId: number, { add = [], remove = [] }: {
+  add?: readonly string[]; remove?: readonly string[];
+}) {
+  const path = `/admin/makerspaces/${spaceId}`;
+  const settings = await staffRequest<{ features_version?: string }>(path, { cache: "no-store" });
+  if (!settings.features_version) {
+    throw new StructuredApiError(409, { code: "feature_delta_unavailable",
+      detail: t`Feature changes are unavailable until the server supports versioned updates.` });
+  }
+  return staffRequest(path, { method: "PATCH", body: JSON.stringify({
+    expected_features_version: settings.features_version, enabled_features_add: add, enabled_features_remove: remove,
+  }) });
+}
 
 const errorText = (error: unknown) => error instanceof StructuredApiError ? error.detail ?? error.message : t`Couldn't change this switch. Try again.`;
 
 /**
- * Saving is per switch (the install and uninstall routes take one key; the feature route takes the full
- * list), so every change saves immediately and the toast offers Undo. A plan is a few ordered calls, all
+ * Module and feature switches save immediately, and the toast offers Undo. A plan is a few ordered calls, all
  * through the audited services; a refused call stops the run and the screen reloads what actually changed.
  */
 export function useModuleSwitches(makerspaceId: number) {
@@ -28,13 +41,12 @@ export function useModuleSwitches(makerspaceId: number) {
     try {
       for (const step of steps) {
         if (step.kind === "module") {
+          if (step.action === "uninstall") {
+            await staffRequest(`/admin/makerspace/${makerspaceId}/modules/uninstall?key=${encodeURIComponent(step.key)}`, { cache: "no-store" });
+          }
           await staffRequest(`/admin/makerspace/${makerspaceId}/modules/${step.action}`, { method: "POST", body: JSON.stringify({ key: step.key }) });
         } else {
-          const settings = await staffRequest<Makerspace>(`/admin/makerspaces/${makerspaceId}`);
-          const next = new Set(settings.enabled_features ?? []);
-          step.remove?.forEach(key => next.delete(key));
-          step.add?.forEach(key => next.add(key));
-          await staffRequest(`/admin/makerspaces/${makerspaceId}`, { method: "PATCH", body: JSON.stringify({ enabled_features: [...next] }) });
+          await changeFeatures(makerspaceId, step);
         }
         done.push(step);
       }

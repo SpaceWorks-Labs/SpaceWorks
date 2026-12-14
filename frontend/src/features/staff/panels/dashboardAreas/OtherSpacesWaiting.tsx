@@ -5,7 +5,7 @@ import { staffRequest } from "../../../../lib/api";
 import { isRetryable } from "../../../../lib/api/errors";
 import { consoleSessionHref } from "../../../../lib/api/sessionContext";
 import { staffTabPath } from "../../staffTabs";
-import { isUrgent, itemLabel, type Attention } from "./attention";
+import { isActionable, isUrgent, itemLabel, type Attention } from "./attention";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 /** Each space is one small counts-only read; past this many the space switcher is the better tool. */
@@ -34,7 +34,7 @@ export function OtherSpacesWaiting({ spaces }: { spaces: readonly OtherSpace[] }
     <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{shown.map((space, index) => {
       const read = reads[index];
       const href = consoleSessionHref(staffTabPath("dashboard", false, space.slug));
-      const waiting = read.data?.waiting ?? [];
+      const waiting = (read.data?.waiting ?? []).filter(item => isActionable(item.key));
       const total = waiting.reduce((sum, item) => sum + item.count, 0);
       const urgent = waiting.filter(item => isUrgent(item.key)).reduce((sum, item) => sum + item.count, 0);
       const top = waiting[0];

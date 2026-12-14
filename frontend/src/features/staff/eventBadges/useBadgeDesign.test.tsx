@@ -41,6 +41,22 @@ describe("badge autosave", () => {
     expect(result.current.status).toBe("saved");
   });
 
+  it("flush waits for an autosave already in flight", async () => {
+    let finish!: (saved: CardDesign) => void;
+    request.mockImplementationOnce(() => new Promise<CardDesign>(resolve => { finish = resolve; }));
+    const { result } = setup();
+    act(() => result.current.update({ heading: "Ready to print" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS); });
+    const settled = vi.fn();
+    const flushing = result.current.flush().then(settled);
+    await act(async () => { await Promise.resolve(); });
+    expect(result.current.status).toBe("saving");
+    expect(settled).not.toHaveBeenCalled();
+    await act(async () => { finish(design(4)); await flushing; });
+    expect(result.current.isSaved()).toBe(true);
+    expect(settled).toHaveBeenCalledOnce();
+  });
+
   it("keeps the design on this device when the network drops, and saves when it comes back", async () => {
     request.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValue(design(4));
     const { result } = setup();

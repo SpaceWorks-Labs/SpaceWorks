@@ -69,7 +69,7 @@ class MaintenanceLogDocumentSerializer(serializers.ModelSerializer):
     class Meta:
         model = MaintenanceLogDocument
         fields = (
-            "id", "log_id", "object_key", "size_bytes",
+            "id", "log_id", "object_key", "size_bytes", "original_filename", "content_type",
             "uploaded_by_id", "created_at",
         )
         read_only_fields = fields
@@ -84,7 +84,7 @@ class MaintenanceLogSerializer(serializers.ModelSerializer):
         model = MaintenanceLog
         fields = (
             "id", "machine_id", "performed_by_id", "performed_at", "summary",
-            "cost", "parts_note", "created_at", "documents",
+            "cost", "cost_currency", "parts_note", "created_at", "documents",
         )
         read_only_fields = fields
 
@@ -105,7 +105,7 @@ class MaintenanceDocumentPresignSerializer(StrictFieldsSerializer):
     """Declare size in bytes; PUT-only storage requires it (400 upload_size_required)."""
     size = serializers.IntegerField(required=False, min_value=1)
     filename = serializers.CharField(max_length=255)
-    content_type = serializers.CharField(max_length=100)
+    content_type = serializers.CharField(max_length=100, allow_blank=True)
 
 
 class MaintenanceDocumentUploadSerializer(serializers.Serializer):
@@ -122,6 +122,7 @@ class MaintenanceDocumentPresignResponseSerializer(serializers.Serializer):
 
 class MaintenanceDocumentFinalizeSerializer(StrictFieldsSerializer):
     object_key = serializers.CharField(max_length=500)
+    original_filename = serializers.CharField(max_length=255, required=False, allow_blank=True)
 
 
 class MaintenanceDocumentUrlSerializer(serializers.Serializer):

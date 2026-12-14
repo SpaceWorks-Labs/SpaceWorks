@@ -103,7 +103,7 @@ it("guards a pending preference write and adopts the returned cell in its recipi
   memberRequest.mockImplementation(async (_path, init) => init?.method === "PATCH"
     ? new Promise(resolve => { finish = resolve; }) : { cells: [cell] });
   const { client } = mount(<PreferenceCentre makerspaceId={2} digests />);
-  const control = await screen.findByLabelText("bookings daily digest");
+  const control = await screen.findByRole("checkbox", { name: "Bookings Daily digest for optional emails" });
   fireEvent.click(control);
   await waitFor(() => expect(control).toBeDisabled());
   fireEvent.click(control);
@@ -126,7 +126,7 @@ it.each([
     return { cells: [cell] };
   });
   const { client } = mount(<PreferenceCentre makerspaceId={2} digests />);
-  const control = await screen.findByLabelText("bookings daily digest");
+  const control = await screen.findByRole("checkbox", { name: "Bookings Daily digest for optional emails" });
   fireEvent.click(control);
   expect(await screen.findByText(copy)).toBeVisible();
   expect(client.getMutationCache().getAll()[0]?.state.error).toMatchObject({ status, code });

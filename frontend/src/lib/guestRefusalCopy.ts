@@ -7,6 +7,7 @@ import { t } from "@lingui/core/macro";
  * presence) shows these too. Returns null for any other code.
  */
 export function guestRefusalMessage(code: string | undefined): string | null {
+  if (code === "operation_id_reused") return t`This submission belongs to a different guest pass. Review your guest list before trying again.`;
   switch (code) {
     // Issuing and buying passes (makerspaces/guest_pass_issue.py, guest_pass_day.py).
     case "guest_not_eligible": return t`This person can't get a guest pass here. Ask space staff.`;

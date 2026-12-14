@@ -37,6 +37,8 @@ class HardwareRequest(ScopedPiiModelMixin, models.Model):
     requester_contact_email = models.TextField(blank=True)
     requester_contact_phone = models.TextField(blank=True)
     requester_contact_verified = models.BooleanField(default=True)
+    submission_key_fingerprint = models.CharField(max_length=64, blank=True, default="")
+    submission_payload_fingerprint = models.CharField(max_length=64, blank=True, default="")
     anonymous_idempotency_key_fingerprint = models.CharField(
         max_length=64,
         blank=True,
@@ -81,6 +83,7 @@ class HardwareRequest(ScopedPiiModelMixin, models.Model):
     issued_at = models.DateTimeField(null=True)
     return_due_at = models.DateTimeField(null=True, blank=True, db_index=True)
     return_reminder_sent_at = models.DateTimeField(null=True, blank=True)
+    return_reminder_retry_at = models.DateTimeField(null=True, blank=True)
     renewal_count = models.PositiveIntegerField(default=0)
     issue_evidence = models.OneToOneField(
         "evidence.EvidencePhoto",
@@ -144,6 +147,11 @@ class HardwareRequest(ScopedPiiModelMixin, models.Model):
         ]
         constraints = [
             models.UniqueConstraint(
+                fields=["makerspace", "submission_key_fingerprint"],
+                condition=~models.Q(submission_key_fingerprint=""),
+                name="uniq_hwreq_submission_key",
+            ),
+            models.UniqueConstraint(
                 fields=["assigned_box"],
                 condition=models.Q(
                     status__in=[
@@ -181,6 +189,8 @@ class HardwareRequestItem(models.Model):
     missing_quantity = models.PositiveIntegerField(default=0)
     # Units rejected as broken at handover (never issued; sent to the needs_fix bucket).
     needs_fix_quantity = models.PositiveIntegerField(default=0)
+    # Returned units held for an unresolved self-checkout problem report.
+    quarantined_quantity = models.PositiveIntegerField(default=0)
 
     class Meta:
         constraints = [

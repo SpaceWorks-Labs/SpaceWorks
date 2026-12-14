@@ -33,13 +33,16 @@ describe("MachineTypeGuide", () => {
   });
 
   it("shows the notes and opens a document through its signed link", async () => {
-    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const replace = vi.fn();
+    const tab = { opener: window, location: { replace }, document: document.implementation.createHTMLDocument() } as unknown as Window;
+    const open = vi.spyOn(window, "open").mockReturnValue(tab);
     memberRequest.mockImplementation(async (path: string) => path.endsWith("/url") ? { url: "https://signed.test/laser" } : guide);
     show();
     expect(await screen.findByText("Before you use it")).toBeVisible();
     expect(screen.getByText("Wear eye protection.")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Laser manual" }));
-    await waitFor(() => expect(open).toHaveBeenCalledWith("https://signed.test/laser", "_blank", "noopener,noreferrer"));
+    expect(open).toHaveBeenCalledExactlyOnceWith("", "_blank");
+    await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith("https://signed.test/laser"));
     expect(memberRequest).toHaveBeenCalledWith("/member/machine-type-documents/4/url");
     open.mockRestore();
   });

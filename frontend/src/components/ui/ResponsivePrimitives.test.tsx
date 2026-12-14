@@ -55,17 +55,19 @@ it("hides a headerless table's header row on phones", () => {
 });
 
 it("opens an overflow menu rightwards when its trigger sits near the left edge", () => {
-  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ right: 60 } as DOMRect);
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ left: 16, right: 60 } as DOMRect);
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(256);
   render(<OverflowMenu actions={[{ label: "Archive", onClick: () => {} }]} />);
   fireEvent.click(screen.getByRole("button", { name: "More actions" }));
-  expect(screen.getByRole("menu")).toHaveClass("left-0");
+  expect(screen.getByRole("menu")).toHaveStyle({ left: "0px" });
 });
 
 it("opens an overflow menu leftwards from a trigger on the right", () => {
-  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ right: 1200 } as DOMRect);
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ left: 900, right: 944 } as DOMRect);
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(256);
   render(<OverflowMenu actions={[{ label: "Archive", onClick: () => {} }]} />);
   fireEvent.click(screen.getByRole("button", { name: "More actions" }));
-  expect(screen.getByRole("menu")).toHaveClass("right-0");
+  expect(screen.getByRole("menu")).toHaveStyle({ left: "-212px" });
 });
 
 it("stretches a full-width segmented control and gives phone sheets a visible close", () => {

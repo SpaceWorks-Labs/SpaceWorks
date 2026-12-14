@@ -19,7 +19,7 @@ def frozen_policy(row):
     values = {**{name: getattr(row.stage_form, name) for name in (
         "stage", "activation_point", "required", "missed_action", "blocked_actions", "lock_on_next_stage", "audience",
         "opening_mode", "opens_at", "opening_offset_seconds", "due_mode", "due_at", "due_after_seconds",
-        "due_event_offset_seconds", "reminder_offsets")}, **row.policy_snapshot}
+        "due_event_offset_seconds", "reminder_offsets")}, **row.policy_snapshot, "published_at": row.stage_form.published_at}
     from datetime import datetime
     for key in ("opens_at", "due_at"):
         if isinstance(values[key], str):
@@ -96,16 +96,19 @@ def reconcile_participant_locked(*, subject, locks, now=None):
                    meta={"assignment_id": row.pk})
 
 
-def reschedule_event_locked(*, event, locks, actor=None):
+def reschedule_event_locked(*, event, locks, actor=None, owner_ids=None):
     """G calls after incrementing event_date_revision, before its outer commit.
 
     Completed/locked responses stay closed. Extensions keep their reviewed delta.
     Invalid moved schedules refuse the outer date edit; no silent relocking.
     """
     require_outer(locks, event)
-    lock_stage_parents(event=event, owner_ids=locks.account_ids)
+    from apps.payments.event_payouts.errors import require
+    owner_ids = locks.account_ids if owner_ids is None else owner_ids
+    require(set(owner_ids) <= set(locks.account_ids), "owner_fence_required")
+    lock_stage_parents(event=event, owner_ids=owner_ids)
     for row in StageFormAssignment.objects.select_for_update().filter(event=event,
-        owner_member_id__in=locks.account_ids).exclude(state="cancelled").exclude(
+        owner_member_id__in=owner_ids).exclude(state="cancelled").exclude(
             schedule_event_date_revision=event.event_date_revision).order_by("pk"):
         policy = frozen_policy(row)
         row.schedule_event_date_revision = event.event_date_revision

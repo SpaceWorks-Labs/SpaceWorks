@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { usePresence } from "../../lib/motion";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { RouteLink } from "./RouteLink";
@@ -10,12 +10,6 @@ export type OverflowMenuProps = { actions: Action[]; label?: string; className?:
 export function OverflowMenu({ actions, label = t`More actions`, className = "", mobileActions = [], showLabel = false }: OverflowMenuProps) {
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState<Action | null>(null);
-  // A trigger near the left edge (a wrapped phone header row) opens its menu rightwards, never off-screen.
-  const [alignStart, setAlignStart] = useState(false);
-  const toggle = (next: boolean) => {
-    if (next) setAlignStart((trigger.current?.getBoundingClientRect().right ?? Infinity) < 272);
-    setOpen(next);
-  };
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -23,6 +17,28 @@ export function OverflowMenu({ actions, label = t`More actions`, className = "",
   const id = useId();
   const presence = usePresence(open);
   const close = (restore = false) => { setOpen(false); if (restore) trigger.current?.focus(); };
+  useLayoutEffect(() => {
+    const anchor = trigger.current;
+    const container = root.current;
+    const panel = menu.current;
+    if (!open || !anchor || !container || !panel) return;
+    const position = () => {
+      const { left, right } = anchor.getBoundingClientRect();
+      const width = panel.offsetWidth;
+      const maxLeft = Math.max(0, (document.documentElement.clientWidth || window.innerWidth) - width);
+      const rightAligned = right - width;
+      const preferred = rightAligned < 0 && left <= maxLeft ? left : rightAligned;
+      const viewportLeft = Math.min(Math.max(preferred, 0), maxLeft);
+      panel.style.left = `${viewportLeft - container.getBoundingClientRect().left - container.clientLeft}px`;
+    };
+    position();
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
+    return () => {
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position, true);
+    };
+  }, [open, presence.present]);
   useEffect(() => {
     if (!open) return;
     const visible = menu.current ? rovingItems(menu.current, '[role="menuitem"]') : [];
@@ -54,14 +70,14 @@ export function OverflowMenu({ actions, label = t`More actions`, className = "",
   }}>
     <button ref={trigger} type="button" className="desk-button min-w-11 gap-2"
       aria-label={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined}
-      onClick={() => { focusLast.current = false; toggle(!open); }}
+      onClick={() => { focusLast.current = false; setOpen(!open); }}
       onKeyDown={event => {
         if (["ArrowDown", "ArrowUp"].includes(event.key)) {
-          event.preventDefault(); focusLast.current = event.key === "ArrowUp"; toggle(true);
+          event.preventDefault(); focusLast.current = event.key === "ArrowUp"; setOpen(true);
         }
       }}>{showLabel ? <>{label}<Icon name="ChevronDown" /></> : <Icon name="Ellipsis" />}</button>
     {presence.present ? <div id={id} ref={menu} role="menu" aria-label={label} data-state={presence.state} onAnimationEnd={presence.onAnimationEnd} inert={presence.closing}
-      className={`sw-fx-menu absolute ${alignStart ? "left-0" : "right-0"} z-30 mt-2 max-h-[min(60dvh,28rem)] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-xl border border-line bg-panel p-1 shadow-overlay`}
+      className="sw-fx-menu absolute z-30 mt-2 max-h-[min(60dvh,28rem)] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-xl border border-line bg-panel p-1 shadow-overlay"
       onKeyDown={event => {
         if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(true); }
         else if (event.key === "Tab") close(true);

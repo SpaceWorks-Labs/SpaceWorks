@@ -50,7 +50,7 @@ export function ShopCatalogue({ makerspaceId, access }: { makerspaceId: number; 
       : { message: t`No products yet. Add the first thing you sell.`, action: { label: t`New product`, onClick: () => setEditing("new") } }}
     pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage }}
     body={{ kind: "rows", rows: rows.map(product => {
-      const stock = (product.variants ?? []).reduce((sum, variant) => sum + (variant.available ?? 0), 0);
+      const stock = (product.variants ?? []).filter(variant => variant.is_active && !variant.archived_at).reduce((sum, variant) => sum + (variant.available ?? 0), 0);
       return <ListRow key={product.id} title={product.name}
         identity={product.image_url ? { kind: "image", src: product.image_url } : { kind: "icon", icon: "Circle", tone: "neutral" }}
         meta={<span className="text-sm text-muted">{KIND_LABELS[product.kind ?? "other"]}{product.category ? ` · ${product.category}` : ""} · {priceText(product)} · {t`${stock} available`}</span>}

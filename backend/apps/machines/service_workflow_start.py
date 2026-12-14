@@ -6,16 +6,18 @@ locks a concurrent commit's deferred foreign-key checks take; a joined or plain 
 deadlocked start/submit/cancel against the device printer adapter.
 
 Lock order (C1/C13/C15): write fence -> request -> scope (pooled queue row, or the
-bucket's own machine) -> chosen machine(s) in id order -> consumable pool. The queue's
+bucket's own machine) -> chosen machine(s) in id order -> custom type -> consumable pool. The queue's
 in-progress count is read BEFORE locking the chosen machine and without a row lock:
 every entry into in_progress already holds the queue lock, so it can only over-count.
 """
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
+from rest_framework.exceptions import ValidationError
 
 from apps.machines import role_scope
-from apps.machines.models import Machine, MachineServiceRequest, ServiceQueue
+from apps.machines.models import Machine, MachineConsumablePool, MachineServiceRequest, MachineType, ServiceQueue
 from apps.machines.service_errors import ServiceConsumptionInvalid, ServiceMachineUnavailable
 from apps.machines.service_workflow_helpers import (
     _assert_request_write_allowed,
@@ -102,6 +104,18 @@ def _require_machine_free(locked, machine, batch):
         _require_available(machine)
 
 
+def _start_pool(locked, pool_id):
+    if pool_id is None:
+        return None
+    pool = MachineConsumablePool.objects.filter(pk=pool_id, makerspace_id=locked.makerspace_id).first()
+    if pool is None:
+        raise ValidationError({
+            "consumable_pool": gettext("Choose a consumable pool in this makerspace."),
+            "code": "invalid_consumable_pool",
+        })
+    return pool
+
+
 def start(service_request, actor, machine_scope, *, machine_id=None, estimated_minutes=None, consumable_pool_id=None, planned_grams=None, planned_quantity=None, batch=None):
     with transaction.atomic():
         _assert_request_write_allowed(service_request)
@@ -129,21 +143,34 @@ def start(service_request, actor, machine_scope, *, machine_id=None, estimated_m
             raise ServiceMachineUnavailable("Machine is not available for this service request.")
         if locked.queue_id and machine.machine_type_id != queue.machine_type_id:
             raise ServiceMachineUnavailable("Machine is not compatible with this service queue.")
+        if locked.bucket_id and machine.machine_type_id != locked.bucket.machine.machine_type_id:
+            raise ValidationError({
+                "machine_id": gettext("Choose a machine of the same type as the original machine."),
+                "code": "machine_type_mismatch",
+            })
         _require_machine_free(locked, machine, batch)
+        if not machine.machine_type.is_builtin:
+            # A custom metering-unit edit must serialize even with unpooled starts.
+            machine.machine_type = MachineType.objects.select_for_update(no_key=True).get(pk=machine.machine_type_id)
         from apps.machines.booking_gate import check as booking_check
         from apps.machines.lockout import require_not_locked_out
         require_not_locked_out(machine)
         booking_check(machine, locked.member_id or locked.requester_id, purpose="service")
         if estimated_minutes is not None:
             locked.estimated_minutes = _minutes(estimated_minutes, "estimated_minutes")
+        pool = _start_pool(locked, consumable_pool_id)
         _require_printer_start_inputs(locked, machine, consumable_pool_id, planned_grams)
-        if consumable_pool_id is not None or planned_grams is not None or planned_quantity is not None:
-            if consumable_pool_id is None or (planned_grams is None) == (planned_quantity is None):
+        if pool is not None or planned_grams is not None or planned_quantity is not None:
+            if pool is None or (planned_grams is None) == (planned_quantity is None):
                 raise ServiceConsumptionInvalid("A consumable pool and exactly one planned quantity must be supplied together.")
-            from apps.machines.models import MachineConsumablePool
             from apps.machines.service_consumable_pools import reserve_for_request
-            reserve_for_request(locked, actor, pool=MachineConsumablePool.objects.get(pk=consumable_pool_id),
-                                planned_grams=planned_grams, planned_quantity=planned_quantity, machine=machine)
+            try:
+                reserve_for_request(locked, actor, pool=pool, planned_grams=planned_grams,
+                                    planned_quantity=planned_quantity, machine=machine)
+            except ValidationError as exc:
+                if isinstance(exc.detail, dict) and "consumable_pool" in exc.detail:
+                    raise ValidationError({**exc.detail, "code": "invalid_consumable_pool"}) from exc
+                raise
             locked.refresh_from_db()
         locked.assigned_machine, locked.status, locked.handled_by, locked.started_at = machine, MachineServiceRequest.Status.IN_PROGRESS, actor, timezone.now()
         locked.batch = batch

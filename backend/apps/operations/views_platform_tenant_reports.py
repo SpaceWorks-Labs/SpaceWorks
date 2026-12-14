@@ -12,6 +12,10 @@ from apps.makerspaces.models import Makerspace
 from apps.makerspaces.servability import servable_queryset
 from .platform_scope import _platform_context_for_view
 from .views_dashboard_api import DashboardView
+from .views_report_export_jobs import (
+    ReportEstimateView, ReportExportJobCreateView, ReportExportJobDetailView,
+    ReportExportJobDownloadView, ReportExportJobTicketView,
+)
 from .views_reports import AnalyticsView, ReportCatalogView, ReportExportView
 
 
@@ -51,3 +55,23 @@ class PlatformTenantDashboardView(PlatformTenantReadMixin, DashboardView):
 @extend_schema(tags=["Platform tenant reports"], description="Platform browser export only. Unservable tenants are refused; the canonical export RBAC, module checks and render throttle apply.")
 class PlatformTenantExportView(PlatformTenantReadMixin, ReportExportView):
     pass
+
+
+class PlatformTenantReportEstimateView(PlatformTenantReadMixin, ReportEstimateView):
+    pass
+
+
+class PlatformTenantReportJobView(PlatformTenantReadMixin, ReportExportJobCreateView):
+    http_method_names = ["get", "head", "options", "post"]
+
+
+class PlatformTenantReportJobDetailView(PlatformTenantReadMixin, ReportExportJobDetailView):
+    pass
+
+
+class PlatformTenantReportDownloadView(PlatformTenantReadMixin, ReportExportJobDownloadView):
+    http_method_names = ["get", "head", "options", "post"]
+
+
+class PlatformTenantReportTicketView(PlatformTenantReadMixin, ReportExportJobTicketView):
+    http_method_names = ["options", "post"]

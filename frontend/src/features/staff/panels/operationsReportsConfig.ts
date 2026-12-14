@@ -1,8 +1,13 @@
 import type { ReportCatalogItem } from "../../../generated/api";
+import type { ReportExportFormat } from "./ReportExportDialog";
 export type { ReportCatalog, ReportCatalogItem } from "../../../generated/api";
 
 export function reportFormats(report: Pick<ReportCatalogItem, "allowed_formats">): Array<"csv" | "xlsx"> {
   return report.allowed_formats?.length ? report.allowed_formats.filter((format): format is "csv" | "xlsx" => format !== "pdf") : ["csv", "xlsx"];
+}
+
+export function exportFormats(report: Pick<ReportCatalogItem, "allowed_formats">): ReportExportFormat[] {
+  return report.allowed_formats?.length ? report.allowed_formats : ["csv", "xlsx"];
 }
 
 export function reportGrain(report: Pick<ReportCatalogItem, "grains"> | undefined, requested: string): string {

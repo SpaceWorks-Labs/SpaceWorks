@@ -57,10 +57,16 @@ class RefundCaseSerializer(serializers.ModelSerializer):
         # Read from the prefetched refund lines (`refund_case_access.with_case_rows`), so
         # a page of cases costs no query per row. Same rule as `Refund.counted_total`.
         from apps.payments.models import Refund
+        from apps.payments.refund_policy import case_capture, refund_capture_keys, refund_principal
+
+        capture = case_capture(case)
+        if case.separate_capture and capture is None:
+            return "0.00"
+        anchors = refund_capture_keys(case.payment, capture)
         counted = sum((row.amount for row in case.payment.refunds.all()
-                       if row.status in Refund.COUNTED_STATUSES and not hasattr(row, "amended_by")),
-                      Decimal("0.00"))
-        return str(max(case.payment.amount - counted, Decimal("0.00")))
+                       if row.status in Refund.COUNTED_STATUSES and not hasattr(row, "amended_by")
+                       and row.capture_payment_key in anchors), Decimal("0.00"))
+        return str(max(refund_principal(case.payment, capture) - counted, Decimal("0.00")))
 
 
 class RefundCaseListResponseSerializer(serializers.Serializer):
@@ -68,6 +74,7 @@ class RefundCaseListResponseSerializer(serializers.Serializer):
     next = serializers.URLField(allow_null=True)
     previous = serializers.URLField(allow_null=True)
     results = RefundCaseSerializer(many=True)
+    bulk_keep_membership = serializers.BooleanField()
 
 
 class RefundCaseFilterSerializer(serializers.Serializer):

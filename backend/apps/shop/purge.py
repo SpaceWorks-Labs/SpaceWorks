@@ -9,6 +9,7 @@ snapshotted label and documents, so a purged shop's money stays readable and set
 
 def delete(space, cursor):
     from apps.makerspaces.module_purge_collectors_single_model import PurgeResult
+    from apps.makerspaces.module_purge_operations import delete_rows, delete_sql
 
     from .models import (
         ShopCashSession, ShopEventOffer, ShopKitComponent, ShopOrder, ShopProduct, ShopSettings, ShopStockMovement,
@@ -19,13 +20,13 @@ def delete(space, cursor):
               ShopSettings)
     # Shop consumable costs key on the movements about to go (no FK). The purge runs under
     # `app.allow_immutable_delete`, which the tracking-fact trigger honours.
-    cursor.execute(
-        "DELETE FROM machines_consumablecostrecord WHERE makerspace_id = %s AND source_kind IN "
+    deleted_costs = delete_sql(cursor, "machines.ConsumableCostRecord",
+        "makerspace_id = %s AND source_kind IN "
         "('shop_sale', 'shop_return') AND source_id IN (SELECT id FROM shop_shopstockmovement "
         "WHERE makerspace_id = %s)", [space.pk, space.pk])
-    counts = {"machines.ConsumableCostRecord": cursor.rowcount} if cursor.rowcount > 0 else {}
+    counts = {"machines.ConsumableCostRecord": deleted_costs} if deleted_costs else {}
     for model in models:
-        _count, labels = model.objects.filter(makerspace=space).delete()
+        _count, labels = delete_rows(model.objects.filter(makerspace=space))
         for label, value in labels.items():
             counts[label] = counts.get(label, 0) + value
     from .models import ShopCheckoutHold, ShopOrderLine, ShopOrderReturn

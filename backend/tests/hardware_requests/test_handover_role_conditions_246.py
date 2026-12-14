@@ -179,7 +179,7 @@ def test_direct_handout_cannot_issue_more_than_stock_or_use_another_spaces_produ
                      items=[{"product_id": scarce.pk, "quantity": 5}]), format="json")
     cross = boss.post(direct_url(mine), direct_payload(makerspace=mine, borrower=borrower,
                       items=[{"product_id": foreign.pk, "quantity": 1}]), format="json")
-    assert over.status_code == 400 and over.json()["code"] == "validation_error"  # decision 1145
+    assert (over.status_code, over.json()["code"]) == (400, "tool_unavailable")
     assert cross.status_code == 400 and cross.json()["code"] == "validation_error"
     scarce.refresh_from_db()
     foreign.refresh_from_db()

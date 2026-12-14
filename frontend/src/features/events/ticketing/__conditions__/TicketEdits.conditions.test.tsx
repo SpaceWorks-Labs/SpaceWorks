@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -31,7 +31,31 @@ function manage(props: Partial<Parameters<typeof TicketManageActions>[0]> = {}) 
   </TenantProvider></MemoryRouter></QueryClientProvider>);
   return invalidate;
 }
-beforeEach(() => { mocks.member.mockReset(); mocks.tenant.mockReset(); mocks.tenant.mockResolvedValue(shop); });
+beforeEach(() => {
+  mocks.member.mockReset();
+  mocks.tenant.mockReset();
+  mocks.tenant.mockResolvedValue(shop);
+  setChange(() => ({}));
+});
+
+function setChange(write: () => unknown) {
+  mocks.member.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (!path.endsWith("/change-type/")) return write();
+    const body = JSON.parse(String(init?.body));
+    return body.preview ? (body.ticket_type_id ? { status: "quoted", digest: "quote", difference: "0", currency: "INR" }
+      : { status: "available" }) : write();
+  });
+}
+
+async function confirmChange() {
+  const select = await screen.findByLabelText("New ticket type");
+  fireEvent.change(select, { target: { value: "3" } });
+  const button = screen.getByRole("button", { name: "Change my ticket" });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm ticket change" }));
+  return select;
+}
 
 describe("manage my ticket by registration state", () => {
   it("a registered place at an upcoming event offers transfer and change", async () => {
@@ -69,42 +93,38 @@ describe("manage my ticket by registration state", () => {
 
 describe("ticket edits: refusals, double submit and refresh", () => {
   it("a refused type change shows the server's sentence and keeps the chosen type", async () => {
-    mocks.member.mockRejectedValue(new StructuredApiError(409, { detail: "That ticket type sold out while you decided.", code: "sold_out" }));
+    setChange(() => Promise.reject(new StructuredApiError(409, { detail: "That ticket type sold out while you decided.", code: "sold_out" })));
     manage();
-    const select = await screen.findByLabelText("New ticket type");
-    fireEvent.change(select, { target: { value: "3" } });
-    fireEvent.click(screen.getByRole("button", { name: "Change my ticket" }));
+    const select = await confirmChange();
     expect(await screen.findByText("That ticket type sold out while you decided.")).toBeVisible();
     expect((select as HTMLSelectElement).value).toBe("3");
   });
   it("sends the change once while it is in flight and reloads the ticket afterwards", async () => {
     let finish: (value: unknown) => void = () => undefined;
-    mocks.member.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+    setChange(() => new Promise(resolve => { finish = resolve; }));
     const invalidate = manage();
-    fireEvent.change(await screen.findByLabelText("New ticket type"), { target: { value: "3" } });
-    fireEvent.click(screen.getByRole("button", { name: "Change my ticket" }));
+    await confirmChange();
     await waitFor(() => expect(screen.getByRole("button", { name: /Changing/ })).toBeDisabled());
     fireEvent.click(screen.getByRole("button", { name: /Changing/ }));
-    expect(mocks.member).toHaveBeenCalledTimes(1);
+    expect(mocks.member.mock.calls.filter(([, init]) => !JSON.parse(init.body).preview)).toHaveLength(1);
     finish({ status: "changed", registration_id: 31, order: null, checkout_url: "" });
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["event-ticket"] }));
   });
   it("a change that still needs payment does not reload the ticket: the type is not changed yet", async () => {
-    mocks.member.mockResolvedValue({ status: "payment_required", registration_id: 31, order: { id: 44 }, checkout_url: "https://pay.example.com/c/1" });
+    setChange(() => ({ status: "payment_required", registration_id: 31, order: { id: 44 }, checkout_url: "https://pay.example.com/c/1" }));
     const invalidate = manage();
-    fireEvent.change(await screen.findByLabelText("New ticket type"), { target: { value: "3" } });
-    fireEvent.click(screen.getByRole("button", { name: "Change my ticket" }));
+    await confirmChange();
     expect(await screen.findByText("Pay the difference to finish the change.")).toBeVisible();
     expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ["event-ticket"] });
   });
   it("sends the transfer once while it is in flight", async () => {
     let finish: (value: unknown) => void = () => undefined;
-    mocks.member.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+    setChange(() => new Promise(resolve => { finish = resolve; }));
     manage();
     fireEvent.change(screen.getByLabelText("Their email address"), { target: { value: "friend@example.com" } });
     fireEvent.click(screen.getByRole("button", { name: "Send the transfer offer" }));
     await waitFor(() => expect(screen.getByRole("button", { name: /Sending/ })).toBeDisabled());
-    expect(mocks.member).toHaveBeenCalledTimes(1);
+    expect(mocks.member.mock.calls.filter(([path]) => String(path).endsWith("/transfer/"))).toHaveLength(1);
     finish({ id: 1, status: "offered", expires_at: "2026-12-01T10:00:00Z" });
   });
 });

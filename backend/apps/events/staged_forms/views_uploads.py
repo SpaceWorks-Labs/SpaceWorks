@@ -8,9 +8,13 @@ from .serializers_uploads import (StageFileCreateCommand, StageFileCompleteComma
     StageFileSerializer, StageFileCreatedSerializer, StageFileCommandResult)
 from .upload_models import StageFormAsset
 from .upload_commands import project
+from .views_member import owner_read
 from . import upload_workflow, upload_reads
 
 KEY = [OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=True)]
+DOWNLOAD = [OpenApiParameter("Range", str, OpenApiParameter.HEADER),
+            OpenApiParameter("Content-Disposition", str, OpenApiParameter.HEADER, response=[200, 206],
+                             description="Attachment filename with a MIME-based fallback and UTF-8 original name.")]
 
 
 class StageFileCreateView(PrivateView):
@@ -29,7 +33,7 @@ class StageFileDetailView(PrivateView):
             action=f"stage_file.complete:{asset_id}", stage_form_id=stage_form_id)
         row = get_object_or_404(StageFormAsset, pk=asset_id, event=event, owner_member=request.user,
                                assignment__stage_form_id=stage_form_id)
-        return Response(project(row))
+        return Response(owner_read(event, request.user, row.assignment.response, lambda: project(row)))
 
     @extend_schema(tags=["Event stage files"], parameters=KEY, request=StageCommand,
                    responses={200: StageFileCommandResult, **ERRORS})
@@ -51,15 +55,14 @@ class StageFileCompleteView(PrivateView):
 
 
 class StageFileDownloadView(PrivateView):
-    @extend_schema(tags=["Event stage files"], parameters=[OpenApiParameter("Range", str, OpenApiParameter.HEADER)],
+    @extend_schema(tags=["Event stage files"], parameters=DOWNLOAD,
                    responses={200: OpenApiTypes.BINARY, 206: OpenApiTypes.BINARY, 416: None, **ERRORS})
     def get(self, request, makerspace_id, pk, stage_form_id, asset_id):
         return upload_reads.download(request, event_id=pk, makerspace_id=makerspace_id, stage_form_id=stage_form_id, asset_id=asset_id)
 
 
 class StageStaffFileDownloadView(PrivateView):
-    @extend_schema(tags=["Event stage files"], parameters=[OpenApiParameter("response_revision", int, required=True),
-        OpenApiParameter("Range", str, OpenApiParameter.HEADER)],
+    @extend_schema(tags=["Event stage files"], parameters=[OpenApiParameter("response_revision", int, required=True), *DOWNLOAD],
         responses={200: OpenApiTypes.BINARY, 206: OpenApiTypes.BINARY, 416: None, **ERRORS})
     def get(self, request, pk, asset_id):
         return upload_reads.download(request, event_id=pk, asset_id=asset_id, staff=True)

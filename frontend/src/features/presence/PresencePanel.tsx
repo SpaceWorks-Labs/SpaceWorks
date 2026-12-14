@@ -4,7 +4,7 @@ import { StatusPill } from "../../components/ui";
 import { DEFAULT_PRESETS, usePresenceCurrent, usePresenceMutations } from "./api";
 import { PresenceCheckInSheet } from "./PresenceCheckInSheet";
 import { PresenceRenewPrompt } from "./PresenceRenewPrompt";
-import { clockTime, displayDisclosure, minutesLeft, presenceErrorText, presetLongLabel, STATUS_LABELS, timeLeftLabel } from "./presenceCopy";
+import { clockTime, displayDisclosure, minutesLeft, presenceErrorText, presetLongLabel, presenceStatusLabels, timeLeftLabel } from "./presenceCopy";
 import { renewPhase, useNow, useRenewNotification } from "./renewReminder";
 import { requestWebNotify, webNotifyPermission } from "./webNotify";
 import { LogoLoader } from "../../components/LogoLoader";
@@ -42,6 +42,7 @@ function PresencePanelBody({ slug, spaceName, member, claim, selfCheckIn, sheetO
   const [permission, setPermission] = useState(webNotifyPermission);
   const presets = current.data?.presets?.length ? current.data.presets : DEFAULT_PRESETS;
   const optOutAllowed = current.data?.personal_opt_out_allowed ?? session?.personal_opt_out_allowed;
+  const hiddenFromScreens = current.data?.hidden_from_screens;
   const showSession = session && (live || phase === "expired");
   const error = renew.error ?? end.error;
 
@@ -54,10 +55,10 @@ function PresencePanelBody({ slug, spaceName, member, claim, selfCheckIn, sheetO
     {current.isError ? <p role="alert" className="mt-2 text-sm text-danger">{presenceErrorText(current.error).text}</p> : null}
     {current.isSuccess && showSession ? <div className="mt-3 grid gap-4">
       <div className="grid gap-1">
-        <p className="text-sm text-ink"><strong>{STATUS_LABELS[session.status]}</strong>
+        <p className="text-sm text-ink"><strong>{presenceStatusLabels()[session.status]}</strong>
           {session.status === "attending_event" ? <span className="text-muted"> {t` · set by your event ticket check-in`}</span> : null}</p>
         {live ? <p className="text-sm text-muted"><span className="tabular-nums">{timeLeftLabel(minutesLeft(session, now))}</span> {t` · until `}<time className="tabular-nums" dateTime={session.expires_at}>{clockTime(session.expires_at)}</time></p> : null}
-        <p className="text-sm text-muted">{displayDisclosure(session)}</p>
+        <p className="text-sm text-muted">{hiddenFromScreens ? t`Your check-in is hidden from public screens.` : displayDisclosure(session)}</p>
       </div>
       <PresenceRenewPrompt session={session} phase={phase} now={now} presets={presets} pending={renew.isPending} onRenew={(minutes) => renew.mutate(minutes)} />
       {live && phase === "none" ? <div className="grid gap-2"><span className="text-sm font-semibold text-ink">{t`Extend from now`}</span>
@@ -75,6 +76,6 @@ function PresencePanelBody({ slug, spaceName, member, claim, selfCheckIn, sheetO
     </div> : null}
     {error ? <p role="alert" className="mt-3 text-sm text-danger">{presenceErrorText(error).text}</p> : null}
     {open ? <PresenceCheckInSheet open slug={slug} onClose={() => setOpen(false)} presets={presets} member={member} claim={claim}
-      selfCheckIn={selfCheckIn} optOutAllowed={optOutAllowed} /> : null}
+      selfCheckIn={selfCheckIn} optOutAllowed={optOutAllowed} hiddenFromScreens={hiddenFromScreens} /> : null}
   </section>;
 }

@@ -1,6 +1,8 @@
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { ErrorText } from "../../../components/ui";
+import { StructuredApiError } from "../../../lib/api";
+import { commandErrorText } from "../../events/programmeCommandErrors";
 import { useEventStaffGrants } from "../eventStaffGrantsApi";
 import { useStaffCommand, useStaffQuery, type Plan, type ProgressRow, type Stage } from "./api";
 
@@ -28,16 +30,23 @@ export function StagePlanner({ eventId, stage }: { eventId: number; stage: Stage
   (grants.data?.results ?? []).forEach(row => { if (!people.has(row.user)) people.set(row.user, `Event team member #${row.user}`); });
   chosen.forEach(id => { if (!people.has(id)) people.set(id, `Account #${id}`); });
   const toggle = (id: number, on: boolean) => setChosen(on ? [...chosen, id] : chosen.filter(value => value !== id));
-  const savePanel = () => command.mutate({ suffix: `/application-stages/${stage.id}/panel/`, method: "PUT", idempotent: true,
-    body: { expected_version: stage.version, reviewer_ids: chosen } });
+  const panelPath = `/application-stages/${stage.id}/panel/`;
+  const savePanel = () => command.mutate({ suffix: panelPath, method: "PUT", idempotent: true,
+    body: { expected_version: stage.version, reviewer_ids: chosen } }, { onSuccess: () => setPlan(null) });
   const preview = () => planner.mutate({ suffix: `/application-stages/${stage.id}/assignment-preview/`,
     body: { strategy, ...(seed ? { seed } : {}) } }, { onSuccess: result => { setPlan(result); setSeed(result.seed); } });
   const apply = () => plan && command.mutate({ suffix: `/application-stages/${stage.id}/assignment-apply/`, idempotent: true,
     body: { expected_version: 0, seed: plan.seed, strategy: plan.strategy, fingerprint: plan.fingerprint } },
-  { onSuccess: () => setPlan(null) });
+  { onSuccess: () => setPlan(null), onError: error => {
+    if (error instanceof StructuredApiError && error.code === "plan_changed") setPlan(null);
+  } });
+  const error = command.error ?? planner.error ?? decisions.error;
+  const panelUnavailable = command.variables?.suffix === panelPath && command.error instanceof StructuredApiError
+    && command.error.status === 404 && command.error.code === "not_found";
   return <div className="grid gap-4 border-t border-line pt-3">
-    {command.error || planner.error || decisions.error
-      ? <ErrorText message={(command.error ?? planner.error ?? decisions.error)!.message} /> : null}
+    {error ? <ErrorText message={panelUnavailable
+      ? t`The panel could not be saved. Check that each reviewer has an active account with access to this makerspace.`
+      : commandErrorText(error)} /> : null}
     <fieldset className="grid gap-2">
       <legend className="text-sm font-semibold text-ink">{t`Reviewer panel`}</legend>
       <p className="text-sm text-muted">{t`Panel members see only this stage's review workspace and their own assignments.`}</p>

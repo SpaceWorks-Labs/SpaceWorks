@@ -27,7 +27,8 @@ def project(stage):
             "assignment_seed": stage.assignment_seed, "assigned_at": stage.assigned_at,
             "frozen": stage.frozen_at is not None,
             "panel": [{"reviewer_id": row.reviewer_id, "label": row.reviewer.display_name or row.reviewer.username}
-                      for row in panel.order_by("reviewer_id")],
+                      for row in panel.order_by("reviewer_id")
+                      if admission_stages.has_reviewer_standing(row.reviewer, stage.event)],
             "standing": len(admission_stage_assign.candidates(stage))}
 
 

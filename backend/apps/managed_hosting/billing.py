@@ -7,13 +7,17 @@ the payer opened). Every write is superadmin-only (the online settlement is the
 provider's signed callback) and audited at platform level and in the space.
 """
 
+import json
+
 from django.utils.translation import gettext
 from django.db import connection, transaction
 from django.db.models import Max
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
+from django.utils.crypto import salted_hmac
+from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.audit import services as audit
+from apps.audit.models import AuditLog
 from apps.makerspaces.lifecycle_authority import require_platform_superadmin
 from apps.makerspaces.models import Makerspace
 from apps.space_controls.errors import SpaceControlConflict
@@ -36,11 +40,34 @@ def _number():
     return f"SWH-{year}-{sequence:05d}"
 
 
-def create_invoice(actor, data):
+def create_invoice(actor, data, *, operation_key=""):
     require_platform_superadmin(actor)
     require_plans_enabled()
     with transaction.atomic():
-        space = Makerspace.objects.select_for_update().get(pk=data["makerspace_id"])
+        space = Makerspace.objects.select_for_update().filter(pk=data["makerspace_id"]).first()
+        if space is None:
+            raise ValidationError({"makerspace_id": gettext("Choose an existing makerspace.")})
+        if type(data["amount_minor"]) is not int or not 1 <= data["amount_minor"] <= 2147483647:
+            raise ValidationError({"amount_minor": gettext("Enter a positive amount within the supported range.")},
+                                  code="max_value")
+        if len(operation_key) > 64:
+            raise ValidationError({"code": "idempotency_key_invalid", "detail": gettext("The operation ID is too long.")})
+        meta = {}
+        if operation_key:
+            digest = salted_hmac("managed_hosting.invoice_operation", operation_key, algorithm="sha256").hexdigest()
+            payload = json.dumps(data, sort_keys=True, default=str)
+            fingerprint = salted_hmac("managed_hosting.invoice_payload", payload, algorithm="sha256").hexdigest()
+            receipt = AuditLog.objects.filter(
+                actor=actor, makerspace=space, action="managed_hosting.invoice_created", meta__operation=digest,
+            ).first()
+            if receipt is not None:
+                if receipt.meta["fingerprint"] != fingerprint:
+                    raise SpaceControlConflict("idempotency_conflict", gettext("This operation ID was already used."))
+                invoice = HostingInvoice.objects.filter(pk=receipt.target_id, makerspace=space).first()
+                if invoice is None:
+                    raise NotFound()
+                return invoice
+            meta.update(operation=digest, fingerprint=fingerprint)
         from .hosting_type import require_hosted
         require_hosted(space)  # decision 236: hosting billing is for hosted spaces only
         from apps.accounts import rbac
@@ -60,7 +87,7 @@ def create_invoice(actor, data):
             amount_minor=data["amount_minor"], currency=data["currency"].upper(), due_on=data["due_on"], billing_contact_ids=sorted(set(contacts)),
             period_start=data.get("period_start"), period_end=data.get("period_end"), created_by=actor)
         audit.record(actor, "managed_hosting.invoice_created", makerspace=space, target=row,
-                     meta={"amount_minor": row.amount_minor, "currency": row.currency, "due_on": str(row.due_on)})
+                     meta={**meta, "amount_minor": row.amount_minor, "currency": row.currency, "due_on": str(row.due_on)})
         from .billing_notices import notify
         notify(row, "issued")
     return row
@@ -77,7 +104,7 @@ def _settle(invoice, *, method, reference, received_on, amount_minor, note, acto
     from .billing_notices import notify
     notify(invoice, "paid")
     if invoice.makerspace_id:
-        transaction.on_commit(lambda: lift_if_settled(invoice.makerspace_id))
+        transaction.on_commit(lambda: lift_if_settled(invoice.makerspace_id), robust=True)
 
 
 def record_payment(actor, invoice_id, *, method, reference, received_on, note=""):
@@ -86,11 +113,14 @@ def record_payment(actor, invoice_id, *, method, reference, received_on, note=""
     if method.startswith("online_"):
         raise ValidationError({"method": gettext("Online payments are recorded by the provider's callback.")})
     with transaction.atomic():
-        invoice = HostingInvoice.objects.select_for_update().get(pk=invoice_id)
+        invoice = HostingInvoice.objects.select_for_update().filter(pk=invoice_id).first()
+        if invoice is None:
+            raise NotFound()
         if invoice.status != HostingInvoice.Status.OPEN:
             raise SpaceControlConflict("invoice_not_open", gettext("Only an open invoice can be marked paid."))
         _settle(invoice, method=method, reference=reference, received_on=received_on,
                 amount_minor=invoice.amount_minor, note=note, actor=actor)
+        _clear_checkout(invoice, actor)
     return invoice
 
 
@@ -101,17 +131,42 @@ def void(actor, invoice_id, reason):
     if not 3 <= len(reason) <= 300:
         raise ValidationError({"reason": gettext("Give a reason of 3 to 300 characters.")})
     with transaction.atomic():
-        invoice = HostingInvoice.objects.select_for_update().get(pk=invoice_id)
+        invoice = HostingInvoice.objects.select_for_update().filter(pk=invoice_id).first()
+        if invoice is None:
+            raise NotFound()
         if invoice.status != HostingInvoice.Status.OPEN:
             raise SpaceControlConflict("invoice_not_open", gettext("Only an open invoice can be voided."))
         invoice.status, invoice.voided_at, invoice.void_reason = HostingInvoice.Status.VOID, timezone.now(), reason
         invoice.save(update_fields=["status", "voided_at", "void_reason"])
+        _clear_checkout(invoice, actor)
         audit.record(actor, "managed_hosting.invoice_voided", makerspace=invoice.makerspace, target=invoice, meta={})
         from .billing_notices import notify
         notify(invoice, "voided")
     if invoice.makerspace_id:
-        transaction.on_commit(lambda: lift_if_settled(invoice.makerspace_id))
+        transaction.on_commit(lambda: lift_if_settled(invoice.makerspace_id), robust=True)
     return invoice
+
+
+def _clear_checkout(invoice, actor):
+    if not invoice.provider_session_id:
+        return
+    from .online import PENDING
+
+    handle = invoice.provider_session_id
+    invoice.provider_session_id = ""
+    invoice.save(update_fields=["provider_session_id"])
+    if not handle.startswith(PENDING):
+        transaction.on_commit(lambda: close_checkout(invoice, invoice.provider, handle, actor), robust=True)
+
+
+def close_checkout(invoice, provider, handle, actor, *, settings_row=None):
+    from .online import _stripe_close, _razorpay_close
+
+    closer = {"stripe": _stripe_close, "razorpay": _razorpay_close}.get(provider)
+    if closer and closer(settings_row or PlatformHostingBillingSettings.load(), handle):
+        return
+    audit.record(actor, "managed_hosting.invoice_checkout_close_failed", makerspace=invoice.makerspace,
+                 target=invoice, meta={"provider": provider})
 
 
 def overdue_q(today, grace_days):
@@ -126,34 +181,50 @@ def is_overdue(invoice, today=None):
 
 def lift_if_settled(makerspace_id):
     """End payment-overdue read-only once nothing is overdue past the grace period."""
-    from apps.space_controls.models import SpaceControlState
-    from apps.space_controls.services_access import lift_read_only
+    return _reconcile_overdue(makerspace_id, timezone.localdate(), allow_enforce=False)
 
-    settings_row = PlatformHostingBillingSettings.load()
-    if HostingInvoice.objects.filter(makerspace_id=makerspace_id,
-                                     **overdue_q(timezone.localdate(), settings_row.grace_days)).exists():
-        return None
-    return lift_read_only(None, makerspace_id, source=SpaceControlState.ReadOnlySource.PAYMENT_OVERDUE)
+
+def _reconcile_overdue(makerspace_id, today, *, allow_enforce):
+    from apps.space_controls.models import SpaceControlState
+    from apps.space_controls.services_access import lift_read_only, set_read_only
+    from .hosting_type import is_hosted
+
+    source = SpaceControlState.ReadOnlySource.PAYMENT_OVERDUE
+    with transaction.atomic():
+        space = Makerspace.objects.select_for_update().filter(pk=makerspace_id).first()
+        if space is None:
+            return None
+        settings_row = PlatformHostingBillingSettings.load()
+        if settings_row.auto_enforce_enabled and is_hosted(space) and HostingInvoice.objects.filter(
+            makerspace=space, **overdue_q(today, settings_row.grace_days),
+        ).exists():
+            if allow_enforce:
+                return set_read_only(None, space.pk, OVERDUE_REASON, source=source)
+        elif SpaceControlState.objects.filter(makerspace=space, read_only_at__isnull=False,
+                                              read_only_source=source).exists():
+            lift_read_only(None, space.pk, source=source)
+    return None
 
 
 def enforce_overdue(today=None):
     """Read-only after the grace period, ONLY when the superadmin enabled auto-enforcement."""
     from apps.space_controls.models import SpaceControlState
-    from apps.space_controls.services_access import set_read_only
-
-    settings_row = PlatformHostingBillingSettings.load()
-    if not settings_row.auto_enforce_enabled:
+    from .availability import plans_enabled
+    if not plans_enabled():
         return 0
+    settings_row = PlatformHostingBillingSettings.load()
     today = today or timezone.localdate()
-    space_ids = set(HostingInvoice.objects.filter(makerspace__isnull=False, **overdue_q(today, settings_row.grace_days))
-                    .values_list("makerspace_id", flat=True))
+    space_ids = set(SpaceControlState.objects.filter(
+        read_only_at__isnull=False, read_only_source=SpaceControlState.ReadOnlySource.PAYMENT_OVERDUE,
+    ).values_list("makerspace_id", flat=True))
+    if settings_row.auto_enforce_enabled:
+        space_ids.update(HostingInvoice.objects.filter(
+            makerspace__isnull=False, **overdue_q(today, settings_row.grace_days),
+        ).values_list("makerspace_id", flat=True))
     changed = 0
-    from .hosting_type import is_hosted
     for space_id in sorted(space_ids):
-        if not is_hosted(space_id):
-            continue  # decision 236: an own space is never restricted for a hosting invoice
         try:
-            if set_read_only(None, space_id, OVERDUE_REASON, source=SpaceControlState.ReadOnlySource.PAYMENT_OVERDUE):
+            if _reconcile_overdue(space_id, today, allow_enforce=True):
                 changed += 1
         except SpaceControlConflict:
             continue  # archived or importing: nothing to restrict

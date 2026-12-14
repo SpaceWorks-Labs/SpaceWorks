@@ -53,6 +53,7 @@ def _retry_countdown(retries):
 
 
 def _claim_log(log_id):
+    from .dispatch_admit import quota_refusal_is_terminal
     from .dispatch_outbox import admit_held_email
     candidate = EmailLog.objects.filter(pk=log_id).first()
     if candidate is not None and not admit_held_email(candidate):
@@ -65,7 +66,8 @@ def _claim_log(log_id):
 
         assert_mapped_write_allowed(candidate.makerspace_id)
         log = EmailLog.objects.select_for_update().filter(pk=log_id).first()
-        if log is None or log.status in (EmailLog.Status.SENT, EmailLog.Status.SKIPPED):
+        if (log is None or log.status in (EmailLog.Status.SENT, EmailLog.Status.SKIPPED)
+                or quota_refusal_is_terminal(log)):
             return None
         from .mail_providers.outbox import claim_due
         from .mail_retry_policy import unresolved_acceptance
@@ -78,8 +80,11 @@ def _claim_log(log_id):
         if (log.status == EmailLog.Status.FAILED and log.source_kind in ADAPTERS
                 and log.attempts >= attempt_limit(log)):
             return None
-        if log.status == EmailLog.Status.SENDING and not sending_claim_is_stale(log):
-            return None
+        if log.status == EmailLog.Status.SENDING:
+            if not sending_claim_is_stale(log):
+                return None
+            from .services import audit_uncertain_claim
+            audit_uncertain_claim(log)
         log.status = EmailLog.Status.SENDING
         log.error = ""
         log.lease_token = new_token()  # a takeover rotates it, fencing the previous holder out

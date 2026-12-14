@@ -84,6 +84,9 @@ def test_cancelled_paid_registration_cannot_revive_or_reuse_terminal_charge(trac
     space = make_space("member-cancel-paid-revival")
     if tracked:
         enable_charges(space)
+    else:
+        space.enabled_features = [key for key in space.enabled_features if key != "charges.events"]
+        space.save(update_fields=["enabled_features"])
     member = make_member(space)
     event = make_event(space, is_public=True)
     event.payment_amount = Decimal("12")
@@ -98,13 +101,27 @@ def test_cancelled_paid_registration_cannot_revive_or_reuse_terminal_charge(trac
         reverse("public-event-register", kwargs={"makerspace_slug": space.slug, "public_token": event.public_token}),
         {"custom_answers": {}}, format="json",
     )
-    assert response.status_code == 409
+    assert (response.status_code, response.data.get("code")) == (201, None), response.data
+    replacement = event.registrations.get(pk=response.data["registration_id"])
+    assert replacement.pk != registration.pk
+    assert (replacement.member_id, replacement.status) == (member.pk, EventRegistration.Status.REGISTERED)
     registration.refresh_from_db()
     assert registration.status == EventRegistration.Status.CANCELLED
-    assert event.registrations.count() == 1
-    assert AuditLog.objects.filter(action="event.registration_created").count() == 1
+    assert event.registrations.count() == 2
+    assert list(AuditLog.objects.filter(
+        makerspace=space, action="event.registration_created",
+    ).order_by("pk").values_list("meta__registration_id", flat=True)) == [registration.pk, replacement.pk]
+    event_charges = Payment.objects.filter(makerspace=space, subject_type=Payment.SubjectType.EVENT_REGISTRATION)
     if tracked:
-        assert Payment.objects.get(subject_id=registration.pk, subject_type="event_registration").status == "canceled"
+        assert event_charges.get(subject_id=registration.pk).status == Payment.Status.CANCELED
+    else:
+        assert not event_charges.filter(subject_id=registration.pk).exists()
+    fresh = event_charges.filter(subject_id=replacement.pk)
+    if tracked and not make_free:
+        charge = fresh.get()
+        assert (charge.status, charge.amount) == (Payment.Status.PENDING, Decimal("12"))
+    else:
+        assert not fresh.exists()
 
 
 def test_free_cancelled_registration_revives_with_a_new_fifo_position():

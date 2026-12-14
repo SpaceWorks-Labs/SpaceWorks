@@ -17,7 +17,7 @@ EXEMPTIONS = {
         'Only temporal-comparison is configuration-name comparison (rejoin_dues_rule != after_lapse, stored day-count settings); the body reads no clock, date or window (round 32 lane B).'),
     'apps/makerspaces/limits_check.py::check_quota': ('a77956f467f991e8d545a18399b67b7820c1dff60318444560291a1a6df9a41e',
         'Only name matches on the quota keys (events_monthly, bookings_monthly); no clock is read here, the monthly window lives in check_space_quota / check_monthly (month_start is proven in quota_cases_census_D04) (round 32 lane B).'),
-    'apps/admin_api/cloud_work.py::chunk': ('56d6973036f1775e9da17d3179b4d8cebd95857a4292f3a0113e6baec835ee1f',
+    'apps/admin_api/cloud_work.py::chunk': ('22810a25818b5233e011fd1a11e7f4a32e4d407b4111b57ab7d7ba68b9662426',
         'Only call:now stamps completed_at (failed branch and last page); no comparison, window or boundary decision in this body, the chunk budget is context.check() (round 32 lane B).'),
     'apps/makerspaces/tasks.py::refresh_github_contributions_task': ('590214c20c2aec5a7b34e5743e367bcc2c870398e0c70b75c6ed1d753345f35c',
         'Only call:shared_task (decorator); the body names no clock, the sync window is decided by github_contributions.due_for_sync (its own census operation) (round 32 lane B).'),
@@ -57,8 +57,8 @@ EXEMPTIONS = {
         'Only name signal; grows a refund case by an amount capped at the refundable balance, reading no clock, date or window in this body.'),
     'apps/payments/event_payouts/purge.py::preserve_no_liability_locked': ('e80273b670952c830011d7726e2b291bd2ecdd513e8d5c950257cd29ca23348c',
         'Only temporal-comparison is is-not-None presence checks of stamped columns (terminal_financial_at, expires_at) before an audit write; no clock or window is read.'),
-    'apps/payments/capture_flags.py::_open_flag_case': ('23ac322aa5dbf524263af057613186e089f4415dd13e0344b4b54572bd368fb5',
-        'Only temporal-comparison is captured_amount > payment.amount and due <= 0, money amount comparisons; no clock, date or window is read.'),
+    'apps/payments/capture_flags.py::_open_flag_case': ('2cdaf5dcde006ac6344d65eaba48067f2c13e7e17821b2b6b0e34a1ebea76d2a',
+        'The temporal-comparison signal comes from testing capture metadata and refund balances. The body does not read a clock or window.'),
     "apps/operations/management/commands/_seed_e2e_discovery.py::seed_discovery": (
         "5f01aa33eaf467364b4765fda31d674138cf6aa1fdf4ec04437c0980698eb082",
         "E2E fixture seed: stamps email_verified_at with the clock and schedules one demo event 7 elapsed days ahead (lines 15-26); no comparison, window or boundary decision."),
@@ -96,7 +96,7 @@ EXEMPTIONS = {
         "17c362f835c1c52fad17448796adeaf4b3c967e98d50ea4230365e4b380f3478",
         "Showcase seed: the demo maintenance schedules fall due 4 and 1 local days in the past (lines 129-136); fixture offsets only, no comparison or window."),
     "apps/operations/management/commands/_showcase_people.py::member_account": (
-        "ac5c881cecc9773f07805b8a0ae3f231d6a3d266885af5d4244d6c763443eb24",
+        "b0442f3992c96c722ceb53849e00661e488d676b29943defb13ac260d5ec5ab5",
         "Showcase seed: stamps email_verified_at with the clock when it is unset (line 56); a recorded instant that is never compared."),
     "apps/operations/management/commands/_showcase_peoples_choice.py::seed_peoples_choice": (
         "4b28391f3a6cf3f6b634e214bca0342d95fff609ae624f0a8a77d1a84787787e",

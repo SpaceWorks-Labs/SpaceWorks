@@ -43,7 +43,11 @@ export function QrTools({ makerspace }: { makerspace: Makerspace }) {
     main={<div className="grid gap-6">
         <ActionBox title={t`Add labels`}>
           <SegmentedControl label={t`Label type`} value={labelMode} options={[{ value: "item", label: t`Item` },
-            ...(assetUnitsEnabled ? [{ value: "units", label: t`Units` }, { value: "reprint", label: t`Reprint a unit` }] : [])]} onChange={value => { setLabelMode(value); setProductId(""); setAssetId(""); }} />
+            ...(assetUnitsEnabled ? [
+              { value: "units", label: t`Units` },
+              { value: "add-units", label: t`Add units` },
+              { value: "reprint", label: t`Reprint a unit` },
+            ] : [])]} onChange={value => { setLabelMode(value); setProductId(""); setAssetId(""); }} />
           <Field label={t`Inventory item`}><select className="desk-input w-full" value={productId} disabled={!hasBatch || products.isLoading} onChange={(event) => selectProduct(event.target.value)}>
             <option value="">{t`Inventory item`}</option>
             {productOptions.filter(product => labelMode === "item" ? product.tracking_mode !== "individual" : product.tracking_mode === "individual").map((product) => (
@@ -55,11 +59,12 @@ export function QrTools({ makerspace }: { makerspace: Makerspace }) {
           {selectedProduct ? <p className="mt-2 text-xs text-muted">{t`Tracked as ${modeLabel(selectedProduct.tracking_mode)}`}</p> : null}
           {selectedIsIndividual && assetUnitsEnabled ? (
             <div className="mt-2 grid gap-3">
-              {labelMode === "units" ? <div className="grid gap-2 sm:grid-cols-[110px_1fr_auto]">
+              {labelMode === "units" || labelMode === "add-units" ? <div className="grid gap-2 sm:grid-cols-[110px_1fr_auto]">
                 <Field label={t`Unit count`}><input className="desk-input" inputMode="numeric" value={assetCount} onChange={(event) => setAssetCount(event.target.value)} /></Field>
                 <Field label={t`Label prefix`}><input className="desk-input" value={assetPrefix} onChange={(event) => setAssetPrefix(event.target.value)} /></Field>
                 <button className="desk-button" type="button" disabled={!canGenerateAssets || generateAssets.isPending} onClick={() => generateAssets.mutate()}>
-                  {generateAssets.isPending ? <><BoxArt size={16} mono />{t`Generating…`}</> : t`Generate missing/new unit QRs`}
+                  {generateAssets.isPending ? <><BoxArt size={16} mono />{t`Generating…`}</>
+                    : labelMode === "add-units" ? t`Add units` : t`Generate missing/new unit QRs`}
                 </button>
               </div> : null}
               {labelMode === "reprint" ? <div className="grid gap-2 border-t border-line pt-3 sm:grid-cols-[minmax(0,1fr)_auto]">

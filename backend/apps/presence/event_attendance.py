@@ -5,6 +5,7 @@ from datetime import timedelta
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
+from apps.audit import services as audit
 from apps.tenant_migration.gate_runtime import tenant_write
 from .models import PresenceSession
 from .policy import presets, require_account, require_enabled
@@ -35,6 +36,7 @@ def event_attendance(registration):
     from apps.events.models import EventRegistration
     from apps.events.services import _locked_event
     from .services import _create, _lock_account
+    space = None
     try:
         registration = EventRegistration.objects.select_related("event__makerspace", "member").get(pk=registration.pk)
         space, account = registration.event.makerspace, registration.member
@@ -74,4 +76,11 @@ def event_attendance(registration):
     except Exception:
         # The event transaction is already committed. Never log PII or body text.
         logger.warning("presence_event_hook_skipped", extra={"registration_id": registration.pk})
+        if space is not None:
+            try:
+                with tenant_write(space.pk):
+                    audit.record(None, "presence.event_attendance_failed", makerspace=space, target=registration,
+                                 meta={"registration_id": registration.pk})
+            except Exception:
+                logger.warning("presence_event_hook_audit_failed", extra={"registration_id": registration.pk})
         return None

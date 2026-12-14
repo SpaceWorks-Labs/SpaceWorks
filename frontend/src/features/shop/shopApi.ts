@@ -1,13 +1,14 @@
 import { formatMoney } from "../../lib/money";
 import { t } from "@lingui/core/macro";
 import type {
-  ShopBuyerOrder, ShopLineInput, ShopOrderCreate, ShopOrderPlaced, ShopPublicProduct, ShopPublicVariant, ShopQuote,
+  ShopBuyerOrder as GeneratedBuyerOrder, ShopLineInput, ShopOrderCreate, ShopOrderPlaced, ShopPublicProduct, ShopPublicVariant, ShopQuote,
   ShopCheckoutRestart, ShopSummary,
 } from "../../generated/api";
 import { memberRequest, StructuredApiError, tenantMemberRequest, tenantPublicRequest } from "../../lib/api";
 
 /** Release 2 L22: the public shop, the guest status page and a buyer's own orders. */
-export type { ShopBuyerOrder, ShopLineInput, ShopPublicProduct, ShopPublicVariant, ShopQuote, ShopSummary };
+export type ShopBuyerOrder = Omit<GeneratedBuyerOrder, "tax_inclusive"> & { tax_inclusive?: boolean };
+export type { ShopLineInput, ShopPublicProduct, ShopPublicVariant, ShopQuote, ShopSummary };
 export type Paged<T> = { count: number; next: string | null; previous: string | null; results: T[] };
 export type OrderRequest = Omit<ShopOrderCreate, "lines"> & { lines: ShopLineInput[] };
 
@@ -116,12 +117,22 @@ const MESSAGES: Record<string, string> = {
 export function shopErrorMessage(error: unknown, labelFor?: (variantId: number) => string) {
   if (!error) return "";
   if (!(error instanceof StructuredApiError)) return t`Something went wrong. Try again.`;
+  if (error.status === 403 && error.code === "member_only" && Array.isArray(error.body.items)) {
+    const names = error.body.items.filter((item): item is string => typeof item === "string").join(", ");
+    if (names) return t`Only members of this space can buy these items: ${names}.`;
+  }
   if (error.code === "out_of_stock") {
     const available = Number(error.body.available ?? 0);
     const name = labelFor?.(Number(error.body.variant_id)) || "One item";
     return available > 0 ? t`${name}: only ${available} left. Lower the quantity and try again.` : t`${name} has just sold out.`;
   }
   return (error.code && MESSAGES[error.code]) || error.detail || error.message;
+}
+
+export function unavailableShopVariants(error: unknown): number[] {
+  if (!(error instanceof StructuredApiError) || error.status !== 409 || error.code !== "item_unavailable"
+      || !Array.isArray(error.body.variant_ids)) return [];
+  return error.body.variant_ids.filter((id): id is number => typeof id === "number" && Number.isSafeInteger(id));
 }
 
 /** A 409 price_changed carries the server's new quote; the buyer confirms it before paying. */

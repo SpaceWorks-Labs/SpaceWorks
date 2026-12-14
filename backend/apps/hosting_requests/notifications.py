@@ -24,6 +24,7 @@ from config.locale_resolution import override_for
 logger = logging.getLogger(__name__)
 
 SOURCE_KIND = "hosting_request"
+LINK_EVENTS = ("hosting_request_verify", "hosting_request_changes_requested")
 
 
 def _first_delivery_only(log):
@@ -59,7 +60,22 @@ def _send(row_id, *, to_email, subject, text_body, event, audience, applicant=Tr
     except Exception:
         # No exception text: provider failures can carry credentials or addresses.
         logger.warning(f"{event}_failed", extra={"hosting_request_id": row_id})
+        if applicant and event in LINK_EVENTS:
+            from apps.integrations.models_email import EmailLog
+
+            EmailLog.objects.create(source_kind=SOURCE_KIND, source_id=row_id, event=event,
+                                    stream="governance", audience=audience, connection_kind="platform",
+                                    status=EmailLog.Status.FAILED, error="hosting_link_delivery_failed",
+                                    email_retryable=False)
         return "unavailable"
+
+
+def latest_link_delivery(row):
+    from apps.integrations.models_email import EmailLog
+
+    return EmailLog.objects.filter(source_kind=SOURCE_KIND, source_id=row.pk, event__in=LINK_EVENTS).order_by(
+        "-created_at", "-pk",
+    ).values_list("status", flat=True).first()
 
 
 def schedule_verify(row, raw_token):

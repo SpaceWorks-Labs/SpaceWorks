@@ -22,7 +22,7 @@ from .tenant_dump_envelope import (
     build_tenant_content_ledger,
     seal_outer_bundle,
 )
-from .tenant_dump_errors import TenantDumpBuildError, TenantDumpVerificationError
+from .tenant_dump_errors import TenantDumpBuildError, TenantDumpDispositionRefused, TenantDumpVerificationError
 from .tenant_dump_key_inventory import (
     enumerate_immutable_source_keys,
     manifest_key_inventory,
@@ -187,6 +187,8 @@ def _claim_derivation(capture_id):
     capture = TenantDumpCapture.objects.select_for_update().get(pk=capture_id)
     if capture.status != TenantDumpCapture.Status.CAPTURED:
         raise TenantDumpBuildError("The Lane D capture is not ready for derivation.")
+    if capture.catalog_digest != CATALOG_SCHEMA_SHA256:
+        raise TenantDumpVerificationError("Pending captures must finish on the release that started them.")
     capture.status = TenantDumpCapture.Status.DERIVING
     capture.save(update_fields=("status", "updated_at"))
     return capture
@@ -236,7 +238,7 @@ def _fail_derivation(capture_id, exc):
         status=TenantDumpCapture.Status.DERIVING,
     ).update(
         status=TenantDumpCapture.Status.FAILED,
-        refusal_code="derivation_failed",
+        refusal_code=exc.reason_code if isinstance(exc, TenantDumpDispositionRefused) else "derivation_failed",
         refusal_detail=detail,
         updated_at=timezone.now(),
     )

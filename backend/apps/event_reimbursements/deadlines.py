@@ -13,13 +13,41 @@ from .work_items import schedule_claim_locked
 from .accepted_policy import claim_due, attendance_required
 
 
+def _expire_appeal_locked(ctx, *, pool, award, claim, obligation, reservation, reason):
+    from .claim_decision_models import ClaimAppeal
+
+    appeal = ClaimAppeal.objects.select_for_update().filter(claim=claim, resolution_at__isnull=True).first()
+    if appeal is None:
+        return False
+    held = reservation.held_minor
+    original = appeal.original_decision
+    release_locked(pool, reservation, operation_id=ctx.data["operation_id"], actor=ctx.actor,
+                   reason_code=reason, retain_committed=reservation.committed_minor)
+    appeal.resolved_decision, appeal.resolution_at = original, timezone.now()
+    appeal.save(update_fields=["resolved_decision", "resolution_at"])
+    changed(claim, state=original.outcome, current_decision=original, info_due_at=None)
+    finalize_terminal_locked(ctx, claim, force=True)
+    if obligation is not None and obligation.state == "open":
+        from apps.payments.event_payouts.eligibility_workflow import release_lapsed_appeal_locked
+        release_lapsed_appeal_locked(obligation, actor=ctx.actor, operation_id=ctx.data["operation_id"])
+    ctx.audit("event.reimbursement.appeal_expired", claim, appeal_id=appeal.pk, reason_code=reason,
+              released_minor=held, retained_minor=reservation.committed_minor, currency=pool.currency)
+    return True
+
+
 def close_award_locked(ctx, *, pool, award, claim, reason):
     if award.reason_code == "direct_booking":
         return False  # G12: booked travel is money already spent; only finance cancels it, by hand.
     reservation = BudgetReservation.objects.select_for_update().get(award=award, pool=pool)
     obligation = EventPayoutObligation.objects.select_for_update().filter(source_kind="event_reimbursement",
         source_uuid=claim.uuid).first() if claim else None
+    if claim is not None and claim.state == "returned_for_info" and reason in ("claim_deadline", "no_show"):
+        if _expire_appeal_locked(ctx, pool=pool, award=award, claim=claim, obligation=obligation,
+                                 reservation=reservation, reason=reason):
+            return True
     if obligation and obligation.state != "cancelled":
+        if obligation.state == "settled":
+            return False
         from apps.payments.event_payouts.eligibility_workflow import hold_for_domain_review_locked
         hold_for_domain_review_locked(obligation, actor=ctx.actor, operation_id=ctx.data["operation_id"], reason_code=reason)
         return False

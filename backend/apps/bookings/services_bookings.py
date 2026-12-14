@@ -11,12 +11,12 @@ from rest_framework import serializers
 from apps.audit import services as audit
 from apps.accounts.account_obligations import lock_obligation_owner
 from apps.bookings import notifications
-from apps.bookings.exceptions import BookingConflict, BookingInvalidTransition
+from apps.bookings.exceptions import BookingInvalidTransition
 from apps.bookings.models import BookableSpace, Booking
 from apps.forms_schema.validation import validate_answers
 from apps.makerspaces import limits
 from apps.makerspaces.guards import require_module_locked
-from apps.bookings.services_schedule import confirmed_overlap as _confirmed_overlap
+from apps.bookings.submission_replay import matching_pending, replay_booking, save_result
 
 
 def _locked_space(space_id):
@@ -57,11 +57,10 @@ def _audit(space, actor, action, target, meta=None):
 def _require_certification(space, member, actor, override_reason):
     """Gate a member's booking on a machine access grant (decision 319), when the space names a type.
 
-    Imported lazily and skipped entirely unless `machine_type_id` is set, so `bookings`
-    never starts requiring the `machines` module: a space with no machine type (every
-    space in a bookings-only install) never reaches this import.
+    Imported lazily for resources linked to a machine or type, so a bookings-only
+    deployment with neither never needs the machines module.
     """
-    if member is None or not space.machine_type_id:
+    if member is None or not (space.machine_id or space.machine_type_id):
         return
     from apps.machines.access_grants import require_access, require_type_access
     from apps.makerspaces.platform import module_enabled
@@ -85,6 +84,7 @@ def create_booking(
     space, *, starts_at, ends_at, member=None, name=None, email=None, phone=None,
     custom_answers=None, note='', actor=None, certification_override_reason='',
     price_confirmation=None, replaces=None, house=False, organization=None,
+    submission=None, event_id=None, check_price=None,
 ):
     """`price_confirmation`: a staff preview digest verified after locked admission
     (`staff_price_confirmation`); a stale one raises 409 before anything is written.
@@ -116,6 +116,8 @@ def create_booking(
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied(gettext("Staff booking requires an active local member."))
         require_active_member(member, locked_space.makerspace)
+    if prior := replay_booking(locked_space, submission, member):
+        return prior
     now = timezone.now()
     status = Booking.Status.CONFIRMED if house else admission_status(locked_space)
     if house:
@@ -147,6 +149,11 @@ def create_booking(
         from apps.groupings.eligibility import require as require_eligible
         require_eligible(member, locked_space.makerspace, 'booking', f'room:{locked_space.pk}',
                          {'starts_at': starts_at, 'purpose': 'event'})
+    if check_price is not None:
+        check_price(locked_space)
+    if submission is None and status == Booking.Status.PENDING and replaces is None and organization is None:
+        if prior := matching_pending(booking, event_id):
+            return prior
     limits.check_quota(locked_space.makerspace, 'bookings', adding=1)
     # Decision 221(d): serialise this member's term allowance BEFORE any quote reads it, so the
     # price verified/frozen below is the price the ledger row written after the save matches.
@@ -188,8 +195,8 @@ def create_booking(
         from apps.bookings.service_payments import create_for_confirmed_booking
 
         create_for_confirmed_booking(booking, actor, priced=verified)
+    save_result(locked_space, submission, {"booking_id": booking.pk})
     return _refresh(booking)
-
 
 def _locked_booking(booking):
     from apps.encryption.write_fence import assert_mapped_write_allowed
@@ -211,17 +218,12 @@ def approve_booking(booking, *, actor):
             gettext("Cannot transition booking from %(from)s to confirmed.") % {"from": locked.status},
             code="booking_status_conflict",
         )
-    if not space.is_active:
-        raise BookingInvalidTransition(gettext("Inactive spaces cannot approve bookings."), code="space_inactive")
-    from apps.bookings.services_schedule import enforce_opening_hours
+    from apps.bookings.admission import validate_admission
 
-    enforce_opening_hours(space, locked.starts_at, locked.ends_at)
-    if locked.ends_at <= timezone.now():
+    now = timezone.now()
+    if locked.ends_at <= now:
         raise BookingInvalidTransition(gettext("Ended bookings cannot be approved."), code="booking_ended")
-    if _confirmed_overlap(
-        space, locked.starts_at, locked.ends_at, exclude=locked.pk
-    ):
-        raise BookingConflict('This space is already booked for that time.')
+    validate_admission(space, locked, now=now, actor=actor, check_conflict=True, at_approval=True)
     locked.status = Booking.Status.CONFIRMED
     locked.calendar_sequence += 1
     locked.calendar_updated_at = timezone.now()

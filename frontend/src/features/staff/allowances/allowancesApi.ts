@@ -20,7 +20,7 @@ export const allowancesKey = (makerspaceId: number) => ["staff-allowances", make
 /** One read per space: the server already narrows rows to what this person manages (#224). */
 export function useStaffAllowances(makerspaceId: number) {
   return useQuery({
-    queryKey: allowancesKey(makerspaceId), retry: false, staleTime: 5 * 60_000,
+    queryKey: allowancesKey(makerspaceId), retry: false, staleTime: 0,
     queryFn: () => staffRequest<StaffAllowances>(`/admin/makerspace/${makerspaceId}/allowances`),
   });
 }

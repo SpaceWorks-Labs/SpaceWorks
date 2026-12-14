@@ -7,6 +7,7 @@ type MasterData = { manufacturer?: string; model?: string; sku?: string; barcode
   reorder_point?: number; reorder_quantity?: number; kit_components?: KitComponent[] };
 
 export type AdminProduct = Product & MasterData & {
+  updated_at?: string;
   borrowing_terms?: string;
   reserved_quantity: number;
   needs_fix_quantity: number;
@@ -62,11 +63,18 @@ export function adjustPayload(form: AdjustmentForm) {
   return { delta_available: Number(form.delta_available || 0), delta_damaged: Number(form.delta_damaged || 0), delta_lost: Number(form.delta_lost || 0), reason: form.reason.trim() };
 }
 
-export function formFromProduct(product: AdminProduct): ItemForm {
+export function itemChanges(form: ItemForm, original: ItemForm) {
+  const baseline = payloadFromForm(original, false);
+  return Object.fromEntries(Object.entries(payloadFromForm(form, false))
+    .filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(baseline[key as keyof typeof baseline])));
+}
+
+export function formFromProduct(product: AdminProduct, kitEnabled = false): ItemForm {
   return { name: product.name, tracking_mode: product.tracking_mode, category: product.category ? String(product.category) : "", description: product.description, total_quantity: String(product.total_quantity), available_quantity: String(product.available_quantity), storage_location: product.storage_location ?? "", is_public: product.is_public, public_self_checkout_enabled: product.public_self_checkout_enabled, show_public_count: product.show_public_count, public_availability_mode: product.public_availability_mode,
     borrowing_terms: product.borrowing_terms ?? "", manufacturer: product.manufacturer ?? "", model: product.model ?? "", sku: product.sku ?? "", barcode: product.barcode ?? "",
     supplier: product.supplier ?? "", reorder_point: String(product.reorder_point ?? 0), reorder_quantity: String(product.reorder_quantity ?? 0),
-    is_consumable: product.is_consumable, public_show_expected_back: product.public_show_expected_back, event_only: product.event_only };
+    is_consumable: product.is_consumable, public_show_expected_back: product.public_show_expected_back, event_only: product.event_only,
+    ...(kitEnabled ? { kit_components: product.kit_components ?? [] } : {}) };
 }
 
 export function defaultToBuyQuantity(product: AdminProduct) {

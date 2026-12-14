@@ -19,7 +19,7 @@ from apps.makerspaces.servability import is_servable
 from .admission_errors import fail
 from .admission_models import HackathonConfig
 from .admission_stage_models import AdmissionStage, AdmissionStageAssignment, AdmissionStageReview, AdmissionStageReviewer
-from .admission_stages import STAGES, require_feature
+from .admission_stages import STAGES, has_reviewer_standing, require_feature
 from .review_projection import alias, reviewer_answers
 
 
@@ -29,7 +29,8 @@ def _active(actor):
 
 
 def on_panel(actor, stage):
-    return AdmissionStageReviewer.objects.filter(stage=stage, reviewer=actor, removed_at__isnull=True).exists()
+    return (has_reviewer_standing(actor, stage.event)
+            and AdmissionStageReviewer.objects.filter(stage=stage, reviewer=actor, removed_at__isnull=True).exists())
 
 
 def authorize_panel(actor, stage):
@@ -168,7 +169,8 @@ def submit(*, actor, stage_id, assignment_id, data):
         row.save()
         if row.state == AdmissionStageAssignment.State.RECUSED:
             audit.record(actor, "event.admission_stage.review_recused", makerspace=stage.event.makerspace,
-                         target=row, meta={"event_id": stage.event_id, "stage_id": stage.pk, "assignment_id": row.pk})
+                         target=row, meta={"event_id": stage.event_id, "stage_id": stage.pk, "assignment_id": row.pk,
+                                           "recusal_code": data["recusal_code"]})
         else:
             audit.record(actor, "event.admission_stage.review_submitted", makerspace=stage.event.makerspace,
                          target=row, meta={"event_id": stage.event_id, "stage_id": stage.pk, "assignment_id": row.pk})
@@ -180,7 +182,7 @@ def coverage(stage, application):
     from .review_workflow import conflicted
     rows = AdmissionStageAssignment.objects.filter(stage=stage, application=application, state="submitted",
                                                    review__isnull=False)
-    panel = set(AdmissionStageReviewer.objects.filter(stage=stage, removed_at__isnull=True)
-                .values_list("reviewer_id", flat=True))
+    links = AdmissionStageReviewer.objects.filter(stage=stage, removed_at__isnull=True).select_related("reviewer")
+    panel = {link.reviewer_id for link in links if has_reviewer_standing(link.reviewer, stage.event)}
     return len({row.reviewer_id for row in rows if row.reviewer_id in panel
                 and not conflicted(stage.event_id, row.reviewer_id, application)})

@@ -2,7 +2,7 @@
 OPERATIONS = {
     'apps/events/contributions/role_workflow.py::_open': '9842eb2273d6360bd3dad45a46e737be7370bad53101f4ccc78dd709b058d5d9',
     'apps/events/hackathons/admission_workflow.py::require_application_open': 'd075a324e44a45777ab175656e084bd2c4f5d0f6791e67b3cf08975b3b79ea99',
-    'apps/integrations/dispatch_outbox.py::_create_email_log': 'd35c282750d948edb37dae69a2a47fd83b2ca63ca04e51863becc072b48cc807',
+    'apps/integrations/dispatch_outbox.py::_create_email_log': 'fde2f49d09cf28b7438711ac38f5e728f48bca52589fc87a32d9f31c6cea5e46',
     'apps/events/mentoring/help_expiry.py::deadline': '33c85a3a01764a653ad93620b141590923d6c856d902935d0d74f803cfc5ff4b',
     'apps/events/mentoring/help_expiry.py::live_claim': '5c555538f4ccf028df2308b8515e88f051293da91ae5571ef4c59f61da861ff9',
     'apps/events/mentoring/help_expiry.py::require_live': 'c5dca639d726efc71fdbb4290a3707af0c71779851811e8326c638a4589546a8',

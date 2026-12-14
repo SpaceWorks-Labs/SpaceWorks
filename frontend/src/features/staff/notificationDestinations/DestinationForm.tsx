@@ -37,7 +37,8 @@ export function DestinationForm({
   const [webhookUrl, setWebhookUrl] = useState("");
   const [chatId, setChatId] = useState(destination?.telegram_chat_id ?? "");
   const [signingSecret, setSigningSecret] = useState("");
-  const [isActive, setIsActive] = useState(destination?.is_active ?? true);
+  const [initialIsActive] = useState(destination?.is_active ?? true);
+  const [isActive, setIsActive] = useState(initialIsActive);
   const [payloadVersion, setPayloadVersion] = useState(destination?.payload_version ?? 1);
   const [scope, setScope] = useState<DestinationScope>(destination?.scope ?? EMPTY_SCOPE);
   // Parity A10: on create the server generates the webhook secret and returns it this once.
@@ -57,7 +58,7 @@ export function DestinationForm({
             ...(webhookUrl ? { webhook_url: webhookUrl } : {}),
             ...(channel === "webhook" && signingSecret ? { signing_secret: signingSecret } : {}),
             telegram_chat_id: channel === "telegram" ? chatId : "",
-            is_active: isActive,
+            ...(!destination || isActive !== initialIsActive ? { is_active: isActive } : {}),
             payload_version: payloadVersion,
             scope,
           }),

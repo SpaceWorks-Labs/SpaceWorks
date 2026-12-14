@@ -32,6 +32,7 @@ from apps.integrations.views_platform_credentials import (
 from apps.accounts.views_platform_native_apps import NativeAppDetailView, NativeAppListCreateView
 from apps.encryption.views_space_keys import SpaceArchiveKeyView, SpaceKeyRotateView, SpaceKeysView
 from apps.makerspaces.views_capability_purge import CapabilityPurgeView
+from apps.makerspaces.views_module_purge import ModulePurgeView
 from apps.backup.views_drills import RestoreDrillListView, RestoreDrillSettingsView
 from apps.separability.registry import runtime_active
 
@@ -106,6 +107,7 @@ urlpatterns = [
          name="admin-platform-space-archive-key"),
     path("platform/spaces/<int:makerspace_id>/capability-purge", CapabilityPurgeView.as_view(),
          name="admin-platform-space-capability-purge"),
+    path("platform/spaces/<int:makerspace_id>/module-purge", ModulePurgeView.as_view(), name="admin-module-purge"),
     path("platform/restore-drills", RestoreDrillListView.as_view(), name="admin-platform-restore-drills"),
     path("platform/restore-drills/settings", RestoreDrillSettingsView.as_view(),
          name="admin-platform-restore-drill-settings"),

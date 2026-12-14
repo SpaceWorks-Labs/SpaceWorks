@@ -12,4 +12,8 @@ describe("archiving a smart group a plan renews by (decision 1133, smart_group_i
     expect(groupingErrorText(apiError(409, { code: "smart_group_in_use", plan_ids: [4] }))).toMatch(/^1 membership plan renews/);
     expect(groupingErrorText(apiError(403, { detail: "Only a Space Manager can change this." }))).toBe("Only a Space Manager can change this.");
   });
+  it("shows the archive blocker the server names when no renewal plan uses the group", () => {
+    const error = apiError(409, { code: "smart_group_in_use", detail: "Remove this group from the eligibility rule before archiving it." });
+    expect(groupingErrorText(error)).toBe("Remove this group from the eligibility rule before archiving it.");
+  });
 });

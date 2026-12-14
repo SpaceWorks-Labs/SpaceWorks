@@ -49,7 +49,8 @@ def _photo(space, raw):
     from apps.evidence import storage
     if not isinstance(raw, dict) or set(raw) - {"object_key", "content_type", "consent"}:
         raise ValidationError(gettext("Upload the photo first, then send its key and consent."))
-    key, kind = str(raw.get("object_key") or ""), str(raw.get("content_type") or "")
+    from apps.maker_formats import normalise_declared_mime
+    key, kind = str(raw.get("object_key") or ""), normalise_declared_mime(raw.get("content_type"))
     prefix = f"member-cards/{space.pk}/"
     if not key.startswith(prefix) or "/" in key[len(prefix):] or kind not in settings.EVIDENCE_ALLOWED_MIME:
         raise ValidationError(gettext("Unknown upload."))
@@ -215,6 +216,8 @@ def presign_join_photo(space, plan, content_type, size=None):
     from apps.makerspaces import member_card_storage
     if modes(space, plan)["photo"] == "off":
         raise ValidationError({"detail": gettext("This plan does not ask for a photo.")})
+    from apps.maker_formats import normalise_declared_mime
+    content_type = normalise_declared_mime(content_type)
     if content_type not in settings.EVIDENCE_ALLOWED_MIME:
         raise ValidationError({"content_type": gettext("Unsupported image type.")})
     from apps.evidence import storage

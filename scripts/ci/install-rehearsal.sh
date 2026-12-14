@@ -4,9 +4,7 @@
 #
 #   bash scripts/ci/install-rehearsal.sh            # Linux, macOS, or Windows Git Bash
 #
-# It packs THIS working tree (tracked + untracked, not ignored) and the old release ref, starts a
-# privileged ubuntu:24.04 container running its own dockerd (Docker-in-Docker; Alpine docker:dind is
-# not a supported installer distribution) and inside it:
+# It packs the working tree and old release into a privileged Ubuntu container running its own Docker.
 #   1. builds this tree's backend/frontend images into a local registry and serves both trees as
 #      published GitHub releases from an offline HTTPS fixture (scripts/ci/install_rehearsal_fixture.py)
 #      with the release ASSETS (install.sh, bundle tarball, SHA256SUMS) of scripts/release-assets.sh;
@@ -17,13 +15,13 @@
 #      owner's public proxy (edge, storage) fail; API health; no website container;
 #   4. installs the old release (0.9.3) exactly as its own installer finished, records data and a staff
 #      grant, upgrades with the release installer, checks both survived and that install.sh/update.sh
-#      --version <old> refuse the downgrade.
+#      --version <old> refuse the downgrade, then verifies the old images, data and full schema after rollback.
 # Base images, apt packages and (by default) the old images come from the network. REHEARSAL_MEMORY
 # caps the container (default 8g: needs a >= 10 GiB Docker Desktop VM; build + one stack peak near
 # 5 GiB). On an 8 GiB VM use REHEARSAL_MEMORY=6g and ONE scenario per invocation (cache persists):
 #   REHEARSAL_MEMORY=6g REHEARSAL_SCENARIOS=full bash scripts/ci/install-rehearsal.sh   # then api, then upgrade
-# Disk: ~40 GiB; build caches persist in the volume spaceworks-rehearsal-docker (REHEARSAL_CLEAN=1
-# removes it). 30-60 minutes on a first run. Settings: REHEARSAL_OLD_REF (origin/codex/release-0.9.3),
+# Build caches persist in spaceworks-rehearsal-docker (REHEARSAL_CLEAN=1 removes it).
+# Settings: REHEARSAL_OLD_REF (origin/codex/release-0.9.3),
 # REHEARSAL_OLD_VERSION (0.9.3-main.29.c1f9518a5eed), REHEARSAL_OLD_IMAGES (pull|build),
 # REHEARSAL_SCENARIOS ("full api upgrade"). Exit status 0 only when every check passed.
 set -euo pipefail
@@ -50,7 +48,7 @@ host_main() {
   tar -C "$root" --null -T "$work/local.list" -czf "$work/local.tar.gz"
   git -C "$root" ls-files -s > "$work/local.modes"
   git -C "$root" archive --format=tar.gz -o "$work/old.tar.gz" "$OLD_REF"
-  cp "$root/scripts/ci/install-rehearsal.sh" "$root/scripts/ci/install_rehearsal_fixture.py" "$work/"
+  cp "$root/scripts/ci/"{install-rehearsal.sh,install-rehearsal-rollback.sh,install_rehearsal_fixture.py} "$work/"
   mount="$work"
   if command -v cygpath >/dev/null 2>&1; then mount="$(cygpath -w "$work")"; export MSYS_NO_PATHCONV=1; fi
   docker run --rm --privileged --name spaceworks-rehearsal --memory "${REHEARSAL_MEMORY:-8g}" \
@@ -102,12 +100,14 @@ prepare_host() {
 }
 
 build_images() {  # tree version
-  local tree="$1" version="$2" target=()
+  local tree="$1" version="$2" target=() spec="$OLD_SPEC" revision
+  if [[ "$version" == "$NEW_VERSION" ]]; then spec="$NEW_SPEC"; fi
+  revision="$(python3 "$FIXTURE" revision "$spec")"
   ! grep -q ' AS release' "$tree/backend/Dockerfile" || target=(--target release)
   logged "build-backend-$version" docker buildx build --load "${target[@]}" \
-    --build-context cloud_tooling="$tree" --build-arg BUILD_GIT_DESCRIBE="$version" \
+    --build-context cloud_tooling="$tree" --build-arg BUILD_GIT_DESCRIBE="$version" --label "org.opencontainers.image.revision=$revision" \
     -t "$REG/spaceworks-backend:$version" "$tree/backend"
-  logged "build-frontend-$version" docker buildx build --load -t "$REG/spaceworks-frontend:$version" "$tree/frontend"
+  logged "build-frontend-$version" docker buildx build --load --build-arg "BUILD_GIT_SHA=$revision" -t "$REG/spaceworks-frontend:$version" "$tree/frontend"
 }
 
 publish_images() {
@@ -203,6 +203,7 @@ fresh_scenario() {  # full|api
   check "full: curl install.sh | sh (non-interactive)" pipe_install "install-full" "$dir" --non-interactive --answers-file "$file" --frontend "$frontend"
   check "full: installed $NEW_VERSION" version_is "$dir" "$NEW_VERSION"
   check "full: API health" wait_http "${health[@]}"
+  check 'full: rollback without a pre-update backup refuses' rollback_refused rollback-missing "$dir"
   check "full: website answers" wait_http http://127.0.0.1/
   check "full: re-run is an idempotent update" pipe_install "rerun-full" "$dir" --non-interactive
   check "full: version unchanged after re-run" version_is "$dir" "$NEW_VERSION"
@@ -238,15 +239,8 @@ q = q.filter(user__username="rehearsal-staff"); k = q.filter(track="staff", stat
 print("KEPT" if k.exists() else "LOST %s" % list(q.values_list("track", "status", "assigned_role__slug")))' | grep -E "^(KEPT|LOST)" | tee /dev/stderr | grep -q '^KEPT'
 }
 
-same_data() {  # before after: users never drop, admin and makerspaces kept
-  python3 -c 'import json, sys
-b, a = (json.loads(v) for v in sys.argv[1:])
-sys.exit(not (a["users"] >= b["users"] and a["admin"] and a["spaces"] == b["spaces"] and b["spaces"]))' "$1" "$2"
-}
-old_dirs() {  # the 0.9.x compose wrapper reads its host dirs from the environment only, never from .env
-  SPACEWORKS_OPS_HOST_DIR=/var/lib/sw-sw-upgrade/ops SPACEWORKS_HOST_STATE_DIR=/var/lib/sw-sw-upgrade/host "$@"; }
 upgrade_scenario() {
-  local dir=/opt/sw-upgrade before after key
+  local dir=/opt/sw-upgrade before after key old_rows
   mkdir -m 700 "$dir"
   tar -C "$dir" -xzf /rehearsal/old.tar.gz
   # The 0.9.3 installer copied its release, ran setup.sh on confirmed answers, then wrote the marker.
@@ -265,6 +259,9 @@ upgrade_scenario() {
   check "upgrade: old API health (0.9.3's nginx kept a recreated backend's old IP: restart it)" eval "old_dirs compose_in '$dir' restart frontend >/dev/null 2>&1; wait_http http://127.0.0.1/api/v1/health/"
   before="$(old_dirs snapshot "$dir")"; echo "      data before: ${before:-none}"
   check "upgrade: seed a $OLD_VERSION staff grant" old_dirs seed_staff "$dir"
+  old_rows="$(old_dirs rollback_rows "$dir")"
+  old_dirs release_columns "$dir" > "$LOGS/old-columns.txt"
+  old_dirs release_schema "$dir" > "$LOGS/old-schema.sql"
   check "upgrade: dry run plans the update" pipe_install dry-upgrade "$dir" --dry-run --non-interactive
   check "upgrade: dry run kept $OLD_VERSION" version_is "$dir" "$OLD_VERSION"
   check "upgrade: curl install.sh | sh upgrades" pipe_install upgrade "$dir" --non-interactive
@@ -278,16 +275,19 @@ upgrade_scenario() {
   EXPECT='Refusing release downgrade' check "downgrade: update.sh --version refused" refused \
     logged downgrade-update bash "$dir/scripts/update.sh" --force --no-module-changes --version "$OLD_VERSION"
   check "downgrade: still $NEW_VERSION and healthy" bash -c "[[ \$(tr -d '[:space:]' < '$dir/.spaceworks-version') == '$NEW_VERSION' ]] && curl -fsS -o /dev/null http://127.0.0.1/api/v1/health/"
-  remove_install "$dir"
+  rollback_scenario "$dir" "$old_rows"
+  clear_stacks
+  rm -rf -- "$dir" /var/lib/sw-sw-upgrade
 }
 
 inside_main() {
+  source /rehearsal/install-rehearsal-rollback.sh
   prepare_host
   publish_images
   start_release_fixture
   local scenario
   for scenario in ${REHEARSAL_SCENARIOS:-full api upgrade}; do
-    clear_stacks; case "$scenario" in full|api) fresh_scenario "$scenario" ;; upgrade) upgrade_scenario ;; esac
+    clear_stacks; case "$scenario" in full|api) fresh_scenario "$scenario" ;; upgrade|rollback) upgrade_scenario ;; esac
   done
   ((FAILURES == 0)) && echo 'Rehearsal passed.' || echo "Rehearsal FAILED: $FAILURES check(s); logs in $LOGS."
   ((FAILURES == 0))

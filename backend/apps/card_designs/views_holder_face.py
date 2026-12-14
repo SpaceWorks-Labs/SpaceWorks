@@ -53,10 +53,10 @@ def live_card(user, kind, card_id):
 
 
 def face(kind, card):
-    from .cards import context_for, document_for
+    from .cards import context_for, document_with_artwork_scope
     from .rendering_extras import barcode_payload, barcode_svg_uri
-    document = document_for(kind, card)
-    context = context_for(kind, card, document)
+    document, artwork_space_id = document_with_artwork_scope(kind, card)
+    context = context_for(kind, card, document, artwork_space_id=artwork_space_id)
     values = {key: value for key, value in context.values.items()
               if context.allow_sensitive or key not in SENSITIVE}
     return {"document": document, "values": {key: "" if value is None else str(value) for key, value in values.items()},

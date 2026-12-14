@@ -28,7 +28,8 @@ def _suppress(value):
 
 def organization_insights(spaces):
     from apps.events.organizer_models import EventOrganizer
-    rows = (EventOrganizer.objects.filter(event__makerspace__in=spaces, organization__is_active=True)
+    rows = (EventOrganizer.objects.filter(event__makerspace__in=spaces, organization__is_active=True,
+                                        event__status__in=("published", "completed"))
             .values("organization_id", "organization__name")
             .annotate(events=Count("event", distinct=True),
                       registrations=Count("event__registrations", distinct=True,

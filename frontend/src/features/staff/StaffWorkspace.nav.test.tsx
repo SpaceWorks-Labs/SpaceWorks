@@ -19,7 +19,7 @@ describe("StaffWorkspace shell contracts", () => {
   });
   it("W2 handout-only navigation is flat and limited to its operational destinations", () => {
     renderWorkspace("/m/lab/admin/requests", { actions: handout });
-    expect(nav().getAllByRole("link").filter(link => !link.textContent?.includes("View public")).map(link => link.textContent)).toEqual(["Home", "Requests", "Borrow requests", "Direct handout", "Pickups", "Payments", "Inbox"]);
+    expect(nav().getAllByRole("link").filter(link => !link.textContent?.includes("View public")).map(link => link.textContent)).toEqual(["Home", "Requests", "Borrow requests", "Direct handout", "Pickups", "Payments", "Inbox", "Ledger"]);
     // DEEP-UX-5: "Requests" is the unified hub (`decisions`); the hardware queue is "Borrow requests".
     expect(nav().getByRole("link", { name: "Requests" })).toHaveAttribute("href", "/m/lab/admin/decisions");
     expect(nav().getByRole("link", { name: "Borrow requests" })).toHaveAttribute("href", "/m/lab/admin/requests");
@@ -199,7 +199,7 @@ it("W30 large unread counts display 99+ while the accessible name retains the re
 });
 it("Borrow requests never uses stale dashboard data for an actor who cannot read dashboard", () => {
   const client = queryClient(); client.setQueryData(["dashboard", 1], { pending_requests: 9, awaiting_issue: 5 });
-  renderWorkspace("/m/lab/admin/requests", { actions: ["issue_request", "manage_qr"] }, client);
+  renderWorkspace("/m/lab/admin/requests", { actions: ["issue_request", "view_audit"] }, client);
   expect(nav().queryByRole("link", { name: "Home" })).toBeNull();
   expect(nav().getByRole("link", { name: "Borrow requests" })).toBeInTheDocument();
 });

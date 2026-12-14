@@ -7,7 +7,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from unfold.admin import ModelAdmin
 
-from apps.apiclients.admin_forms import ApiClientAdminForm
+from apps.apiclients.admin_forms import ApiClientAdminForm, CLIENT_FIELDS
 from apps.apiclients.models import ApiClient, ApiClientImportApproval, ApiKeyRequest
 from apps.apiclients.notifications import notify_api_key_request_resolved
 from apps.apiclients.scope_registry import LEGACY_SCOPE
@@ -15,6 +15,7 @@ from apps.apiclients.services import sync_makerspace_origins
 from apps.audit import services as audit
 from apps.makerspaces import limits
 from apps.makerspaces.admin_limits import CapacityAdminMixin
+from apps.makerspaces.models import Makerspace
 from config.admin_access import SuperuserOnlyModelAdmin
 
 
@@ -63,6 +64,7 @@ class ApiClientAdmin(RecentReauthenticationAdminMixin, CapacityAdminMixin, Super
         "smtp_use_tls",
         "smtp_use_ssl",
         "smtp_from_email",
+        "edit_baseline",
         "client_id",
         "makerspace_public_code",
         "makerspace_public_api_key",
@@ -74,27 +76,53 @@ class ApiClientAdmin(RecentReauthenticationAdminMixin, CapacityAdminMixin, Super
     )
 
     # Generate + reveal the secret once at creation.
+    @transaction.atomic
     def save_model(self, request, obj, form, change):
-        new_secret = None
-        if not change:
+        if change:
+            makerspace_id = ApiClient.objects.values_list("makerspace_id", flat=True).get(pk=obj.pk)
+            fields = set(form.changed_data) & set(CLIENT_FIELDS)
+            destination_id = obj.makerspace_id if "makerspace" in fields else makerspace_id
+            from apps.tenant_migration.gate_runtime import assert_write_allowed
+            space_ids = {makerspace_id, destination_id} - {None}
+            for pk in sorted(space_ids):
+                assert_write_allowed(pk)
+            spaces = {space.pk: space for space in Makerspace.objects.select_for_update(no_key=True)
+                      .filter(pk__in=space_ids).order_by("pk")}
+            current = ApiClient.objects.select_for_update().get(pk=obj.pk)
+            if current.makerspace_id != makerspace_id:
+                raise DjangoValidationError(gettext_lazy("The API client's makerspace changed. Reload it before editing."))
+            source = spaces.get(makerspace_id)
+            obj.makerspace = spaces.get(destination_id)
+            before = {"makerspace_id": makerspace_id, "is_active": current.is_active}
+            if "is_active" not in fields:
+                obj.is_active = current.is_active
+            if fields:
+                obj.save(update_fields=[*sorted(fields), "updated_at"])
+            moved = makerspace_id != destination_id
+            settings_fields = [] if moved else self._save_makerspace_settings(obj, form)
+            if moved:
+                sync_makerspace_origins(source)
+            audit.record(request.user, "api_client.updated",
+                         makerspace=obj.makerspace, target=obj, meta={
+                             "surface": "control", "before": before,
+                             "after": {"makerspace_id": destination_id, "is_active": obj.is_active},
+                             "fields": sorted(fields), "settings_fields": settings_fields,
+                         })
+        else:
             obj.created_by = request.user
             new_secret = secrets.token_urlsafe(32)
             obj.set_secret(new_secret)
-        super().save_model(request, obj, form, change)
-        # Literal actions keep both rows presentable (a conditional action is denied).
-        if change:
-            audit.record(request.user, "api_client.updated",
-                         makerspace=obj.makerspace, target=obj, meta={"surface": "control"})
-        else:
+            super().save_model(request, obj, form, change)
+            settings_fields = self._save_makerspace_settings(obj, form)
             audit.record(request.user, "api_client.created",
-                         makerspace=obj.makerspace, target=obj, meta={"surface": "control"})
-        self._save_makerspace_settings(obj, form)
-        sync_makerspace_origins(obj.makerspace)
-        if new_secret:
+                         makerspace=obj.makerspace, target=obj,
+                         meta={"surface": "control", "settings_fields": settings_fields})
             messages.warning(
                 request,
                 f"Client secret for {obj.client_id} (shown once - copy it now): {new_secret}",
             )
+        if not change or fields & {"makerspace", "is_active", "allowed_origins"}:
+            sync_makerspace_origins(obj.makerspace)
 
     def delete_model(self, request, obj):
         makerspace = obj.makerspace
@@ -112,7 +140,7 @@ class ApiClientAdmin(RecentReauthenticationAdminMixin, CapacityAdminMixin, Super
 
     def _save_makerspace_settings(self, obj, form):
         if not obj.makerspace_id:
-            return
+            return []
         makerspace = obj.makerspace
         text_fields = [
             "telegram_group_chat_id",
@@ -120,29 +148,29 @@ class ApiClientAdmin(RecentReauthenticationAdminMixin, CapacityAdminMixin, Super
             "smtp_username",
             "smtp_from_email",
         ]
+        changes = (form.integration_changes(form.cleaned_data) if isinstance(form, ApiClientAdminForm)
+                   else form.cleaned_data)
+        written = []
         for field in text_fields:
-            setattr(makerspace, field, form.cleaned_data.get(field) or "")
-        # Secret columns join update_fields only when this form replaced them, so a stale copy never rewrites a
-        # token or password that a concurrent API save rotated.
-        written = list(text_fields)
-        if form.cleaned_data.get("telegram_bot_token"):
-            makerspace.set_telegram_bot_token(form.cleaned_data["telegram_bot_token"])
+            if field in changes:
+                setattr(makerspace, field, changes[field] or "")
+                written.append(field)
+        if changes.get("telegram_bot_token"):
+            makerspace.set_telegram_bot_token(changes["telegram_bot_token"])
             written.append("telegram_bot_token")
-        if form.cleaned_data.get("smtp_password"):
-            makerspace.set_smtp_password(form.cleaned_data["smtp_password"])
+        if changes.get("smtp_password"):
+            makerspace.set_smtp_password(changes["smtp_password"])
             written.append("smtp_password")
-        makerspace.smtp_port = form.cleaned_data.get("smtp_port") or 587
-        makerspace.smtp_use_tls = bool(form.cleaned_data.get("smtp_use_tls"))
-        makerspace.smtp_use_ssl = bool(form.cleaned_data.get("smtp_use_ssl"))
-        makerspace.save(
-            update_fields=[
-                *written,
-                "smtp_port",
-                "smtp_use_tls",
-                "smtp_use_ssl",
-                "updated_at",
-            ]
-        )
+        if "smtp_port" in changes:
+            makerspace.smtp_port = changes["smtp_port"] or 587
+            written.append("smtp_port")
+        for field in ("smtp_use_tls", "smtp_use_ssl"):
+            if field in changes:
+                setattr(makerspace, field, bool(changes[field]))
+                written.append(field)
+        if written:
+            makerspace.save(update_fields=[*written, "updated_at"])
+        return sorted(written)
 
     @admin.display(description=gettext_lazy("Makerspace code"))
     def makerspace_public_code(self, obj):

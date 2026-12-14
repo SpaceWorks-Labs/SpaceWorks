@@ -41,25 +41,28 @@ export function StaffApp({ guestOnly = false }: { guestOnly?: boolean }) {
   const { activeMakerspace, consoleMakerspaces, makerspaces, queryClient, recovery, selected, singleTenantLocked, tenant, user } = session;
   // The shared enrolment handler (#128 C-1): a staff call refused mid-session swaps the console in place.
   const [enrolmentRequired, setEnrolmentRequired] = useState(false);
+  const [changedPasswordFor, setChangedPasswordFor] = useState("");
+  const passwordChangedNotice = changedPasswordFor ? t`Password changed. Sign in with your new password.` : undefined;
   useEffect(() => onMfaEnrollmentRequired(() => setEnrolmentRequired(true)), []);
   useEffect(() => { if (user && mfaGate(user) === "none") setEnrolmentRequired(false); }, [user]);
   const memberHref = tenant.mode !== "single" && session.routeMakerspaceSlug ? `/m/${encodeURIComponent(session.routeMakerspaceSlug)}/member` : "/member";
   if (session.restoring) return <StaffLoading message={t`Restoring session...`} restoring />;
   // MfaFlow is a whole page (CenteredCardLayout owns the main landmark and the h1).
   if (session.mfaChallenge) return <MfaFlow key={session.mfaChallenge.challenge} challenge={session.mfaChallenge} onComplete={session.mfaCompleted} onCancel={() => session.setMfaChallenge(undefined)} />;
-  if (!user && session.platform) return <PlatformSignInPanel error={session.login.error?.message} isPending={session.login.isPending} onSubmit={session.login.mutate} />;
+  if (!user && session.platform) return <PlatformSignInPanel error={session.login.error?.message} isPending={session.login.isPending} initialUsername={changedPasswordFor} notice={passwordChangedNotice}
+    onSubmit={credentials => { setChangedPasswordFor(""); session.login.mutate(credentials); }} />;
   if (!user && session.accountLimited) return <AccountLimitedPage state={session.accountLimited.state} detail={session.accountLimited.detail}
     memberHref={memberHref} onSignOut={() => { void session.signOut(); }} />;
   if (!user) {
     return <MemberAuthPanel eyebrow={guestOnly ? t`Front desk` : t`Staff console`} loginTitle={t`Sign in to the staff console`} makerspaceSlug={session.routeMakerspaceSlug ?? ""}
-      onAuthenticated={() => { void session.personAuthenticated(); }}
-      footer={<a className="text-sm font-semibold underline" href="/admin?context=platform">{t`Platform administrator? Sign in here`}</a>} />;
+      onAuthenticated={() => { setChangedPasswordFor(""); void session.personAuthenticated(); }}
+      footer={<>{passwordChangedNotice ? <p role="status" className="text-sm text-success-ink">{passwordChangedNotice}</p> : null}
+        <a className="text-sm font-semibold underline" href="/admin?context=platform">{t`Platform administrator? Sign in here`}</a></>} />;
   }
   if (user.must_change_password) {
     return <ChangePasswordGate username={user.username} onSignOut={session.signOut} onChanged={() => {
-      // Drop any error-cached protected queries so the console opens with fresh data.
-      queryClient.invalidateQueries({ queryKey: ["staff", "makerspaces"] });
-      session.setUser({ ...user, must_change_password: false });
+      setChangedPasswordFor(user.username);
+      void session.signOut().catch(() => undefined);
     }} />;
   }
   const isSuperadmin = isSuperadminUser(user);

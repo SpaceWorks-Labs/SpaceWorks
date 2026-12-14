@@ -98,7 +98,7 @@ JSON_REFERENCE_FIELDS = PROGRAMME_JSON_FIELDS | REIMBURSEMENT_JSON_FIELDS | EQUI
         ("payments.PaymentDocument", "lines"),
         ("payments.PaymentDocument", "tax_breakdown"),
         ("payments.MakerspaceBillingSettings", "reminder_days_after"),
-        # Policy windows, percent, fee and currency figures; no account or object references.
+        # Policy figures plus shares[].item and source facts, remapped by semantic_finance.
         ("payments.RefundCase", "policy_snapshot"),
         ("tenant_migration.ExternalTenantReference", "snapshot"),
     }

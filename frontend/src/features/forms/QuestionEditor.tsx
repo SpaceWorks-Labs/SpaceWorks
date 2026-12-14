@@ -24,7 +24,7 @@ export function QuestionEditor({ question: q, earlier, onChange, context, member
     {memberCard ? <PrintableToggle question={q} onChange={printable => update({ printable: printable || undefined })} /> : null}
     <ExtraQuestionEditor question={q} onChange={onChange} />
     {q.type === "money" ? <fieldset className="grid gap-3 sm:grid-cols-2"><legend className="text-sm font-semibold">{t`Money`}</legend>
-      <label className="grid gap-1 text-sm">{t`Allowed currencies (ISO codes, comma separated)`}<input className="desk-input" value={q.money?.currencies.join(", ") ?? ""} onChange={e => update({ money: { ...q.money, currencies: e.target.value.split(",").map(code => code.trim().toUpperCase()) } })} /></label>
+      <label className="grid gap-1 text-sm">{t`Allowed currencies (ISO codes, comma separated)`}<input className="desk-input" required value={q.money?.currencies.join(", ") ?? ""} onChange={e => update({ money: { ...q.money, currencies: e.target.value.split(",").map(code => code.trim().toUpperCase()) } })} /></label>
       {(["min_minor", "max_minor"] as const).map(key => <label key={key} className="grid gap-1 text-sm">{key === "min_minor" ? t`Minimum` : t`Maximum`} {t` minor units`}<input className="desk-input" type="number" min={0} max={Number.MAX_SAFE_INTEGER} step={1} value={q.money?.[key] ?? ""} onChange={e => update({ money: { currencies: [], ...q.money, [key]: e.target.value === "" ? undefined : Number(e.target.value) } })} /></label>)}
     </fieldset> : null}
     {q.type === "file" ? <fieldset className="grid gap-3 sm:grid-cols-2"><legend className="text-sm font-semibold">{t`Files`}</legend><p className="text-sm text-muted sm:col-span-2">{t`File purpose: ${filePurpose}. The current form determines the upload policy.`}</p>

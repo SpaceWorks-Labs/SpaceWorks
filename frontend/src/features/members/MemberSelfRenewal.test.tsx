@@ -33,7 +33,7 @@ it("lets an account-only borrower renew from the borrowing page when the server 
   wrap(<BorrowingHistoryList rows={[{ ...loan, can_renew: true, renewal_refusal: null }]} space={space} />);
   const invalidate = vi.spyOn(client, "invalidateQueries");
   fireEvent.click(screen.getByRole("button", { name: "Renew loan" }));
-  await waitFor(() => expect(request).toHaveBeenCalledWith("/member/makerspaces/7/loans/12/renew", { method: "POST", body: "{}" }));
+  await waitFor(() => expect(request).toHaveBeenCalledWith("/member/makerspaces/7/loans/12/renew", { method: "POST", body: "{}", headers: { "Idempotency-Key": expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) } }));
   await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["member", "borrowing-history"] }));
 });
 

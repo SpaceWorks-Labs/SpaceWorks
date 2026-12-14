@@ -7,6 +7,19 @@ cannot say which call site wrote it. ``presentation_discovery`` keeps this exact
 
 # Literal actions whose metadata is built at runtime somewhere.
 NON_LITERAL_META_ACTIONS = frozenset({
+    "access_token.created",
+    "asset.problem_report_triaged",
+    "backup.settings_updated",
+    "inventory.asset_moved_makerspace",
+    "member_card.printed",
+    "membership.invitation_claimed",
+    "membership.requested",
+    "public_tool.checked_out",
+    "public_tool.returned",
+    "request.item_rejected_at_handover",
+    "request.renewed",
+    "staff_card.printed",
+    "stocktake.adjustments_applied",
     "backup.destination_created",
     "backup.destination_probed",
     "backup.destination_updated",
@@ -32,7 +45,6 @@ NON_LITERAL_META_ACTIONS = frozenset({
     "audit.signing_key_rotation_completed",
     "audit.signing_key_rotation_failed",
     "audit.signing_key_rotation_started",
-    "backup.settings_updated",
     "data_export.download_url_issued",
     "data_export.downloaded",
     "data_export.requested",
@@ -56,6 +68,8 @@ NON_LITERAL_META_ACTIONS = frozenset({
 
 # Every constant a resolvable dynamic action (``a if x else b``) can produce.
 DYNAMIC_EXACT_ACTIONS = frozenset({
+    "inventory.created",
+    "inventory.updated",
     "public_page.updated", "public_page.published", "public_page.unpublished",
     "public_page.handle_claimed", "public_page.handle_released", "public_page.asset_reserved",
     "public_page.asset_uploaded", "public_page.asset_deleted",
@@ -147,6 +161,8 @@ WRAPPER_SITE_PREFIXES = {
     "hardware_requests/direct_loan_audit.py": ("admin_direct.",),
     "hardware_requests/problem_report_workflow.py": ("item.",),
     "hardware_requests/return_helpers.py": ("item.",),
+    "hardware_requests/direct_loan_returns.py": ("request.returned", "request.partially_returned", "request.closed_with_issue"),
+    "hardware_requests/self_checkout_returns.py": ("request.returned", "request.partially_returned", "request.closed_with_issue"),
     "hardware_requests/return_workflow.py": (
         "request.returned",
         "request.partially_returned",

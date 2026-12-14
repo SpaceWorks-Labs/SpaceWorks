@@ -41,8 +41,8 @@ def add_due_share(payment, *, amount, reason_code, actor, snapshot=None):
         case.save(update_fields=["due_amount", "policy_snapshot", "updated_at"])
         record_case(actor, "payment.refund_case_updated", case, due_amount=str(total), reason_code=reason_code)
     else:
-        kind = (RefundCase.Kind.REQUEST if RefundCase.objects.filter(payment=locked, kind=RefundCase.Kind.DUE).exists()
-                else RefundCase.Kind.DUE)
+        has_due = RefundCase.objects.filter(payment=locked, kind=RefundCase.Kind.DUE, separate_capture=False).exists()
+        kind = RefundCase.Kind.REQUEST if has_due else RefundCase.Kind.DUE
         case = RefundCase.objects.create(payment=locked, kind=kind, area=area_for(locked), reason_code=reason_code,
                                          due_amount=owed, policy_snapshot={"shares": [facts]})
         record_case(actor, "payment.refund_case_opened", case, due_amount=str(owed), reason_code=reason_code)

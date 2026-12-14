@@ -78,6 +78,7 @@ class MemberSessionSerializer(serializers.ModelSerializer):
             return max(int((timezone.now() - obj.started_at).total_seconds() // 60), 0)
         return state.effective_minutes(obj)
 
+    @extend_schema_field(serializers.ChoiceField(choices=("job", "none", "running", "raised", "held", "failed", "free")))
     def get_charge_state(self, obj) -> str:
         return state.charge_state(obj, self._payment(obj))
 

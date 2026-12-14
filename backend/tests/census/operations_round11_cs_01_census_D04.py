@@ -4,7 +4,7 @@ OPERATIONS = {
     "apps/apiclients/person_auth.py::_throttle": "7aafb70385764433b146980c3a902dc2591d0c3456676f5bbed648e9b706c2c8",
     "apps/apiclients/person_auth.py::PersonalAccessTokenAuthentication._record_activity": "d79ff890214ec70db675d2e55b88c087a3a1c4e13f4bc76047ff78e61bc32ee6",
     "apps/apiclients/person_auth.py::PersonalAccessTokenAuthentication.authenticate": "571fdd3018c482ecd987df528d3d445956b4f9a91ad1d3e3cfa68158b0c6382d",
-    "apps/apiclients/views_tokens.py::AccessTokenRevokeView.delete": "8182dce201cd20f1e0cb18f16df9994bb8ca82c01822e41d3654d5b96a0c9d5e",
+    "apps/apiclients/views_tokens.py::AccessTokenRevokeView.delete": "1c566f370a4dacbb9b05eec3ce63502b2629282e30e829bdc8faef525712f29b",
     "apps/card_designs/batch_cards.py::_members": "c02aeed68a0081a92fb4476276d7cc38189e1d604e549f8de073434ec3cecffe",
     # Existing card cases still cover lease, grace, audit-window, and display boundaries.
     "apps/card_designs/cutouts.py::_claim": "bd3c2510175babf85a553907db4a72dd12b8d17a7c48be9725525d42a38cba58",
@@ -39,7 +39,7 @@ OPERATIONS = {
     "apps/card_designs/wallet/service.py::sweep_changed": "8d1f99948faea5628f5968276b32305a9d379f21d1d6cb1483e94011665463e1",
     "apps/card_designs/wallet/views_apple.py::ApplePassSerialsView.get": "56e162d5463c53bfcd0db22f786c3edbb83f720998092fe940977505a3f9d134",
     # Only the name matches. The body scopes rows by actor/tenant without a clock or window.
-    "apps/hardware_requests/renewal_workflow.py::scope_member_renewal": "cd1efc0df70be980f03d6318ec0fa8b86dbad82069ea2cab4a40ddbc8640a189",
+    "apps/hardware_requests/renewal_workflow.py::scope_member_renewal": "ad1f0796f8706b91bf72813db183a6a4c577d60a85f6198230021c101b97e04a",
     "apps/id_programmes/cards.py::decide": "864557158c5e5c0b15713b1789b66a4550986f6567eab1af94f0cf1f5423c81e",
     "apps/id_programmes/invites.py::_send_invite": "81a8963299a979c29d3edefe16544514222eb2e92f8dea9ae00e8681e785f7a7",
     "apps/machines/serializers_actions.py::validate_expected_back_at": "92014b9c6041019b80d46610f6faf0836a8633ff0f1e7dd2ea235c138b9291b2",

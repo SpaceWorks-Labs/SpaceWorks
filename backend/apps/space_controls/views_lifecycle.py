@@ -16,12 +16,13 @@ from rest_framework import status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
+from apps.audit import services as audit
 from apps.makerspaces.models import Makerspace
 
 from . import serializers as s
 from .errors import SpaceControlConflict
 from .models import SpaceControlState
-from .services_schedule import is_archived
+from .services_schedule import _clear, is_archived, schedule_purge_after_archive
 from .views_controls import CONTROL_ERRORS, TAGS, _ControlView
 from .write_policy import control_context
 
@@ -57,7 +58,10 @@ class ArchiveNowView(_ControlView):
                     # Archiving a paused space ends the pause in the same transaction (as a
                     # scheduled archive does), so it is never both paused and archived.
                     _clear_suspension(space, locked_state(space))
-                lifecycle.archive(space, actor)
+                archived = lifecycle.archive(space, actor)
+                state = SpaceControlState.objects.select_for_update().filter(makerspace=space).first()
+                if state is not None and state.archive_on is not None:
+                    schedule_purge_after_archive(state, actor, now=archived.archived_at)
         except DjangoValidationError as exc:
             raise SpaceControlConflict("space_not_active", " ".join(exc.messages)) from exc
 
@@ -71,18 +75,24 @@ class UnarchiveView(_ControlView):
     def run(self, actor, pk, data):
         from apps.makerspaces import lifecycle
 
-        space = Makerspace.objects.get(pk=pk)
-        if not is_archived(space):
-            raise SpaceControlConflict("space_not_archived", gettext("This space is not archived."))
+        from .services_access import locked_space
+
         with transaction.atomic(), control_context():
+            space = locked_space(pk)
+            if not is_archived(space):
+                raise SpaceControlConflict("space_not_archived", gettext("This space is not archived."))
+            state = SpaceControlState.objects.select_for_update().filter(makerspace=space).first()
             try:
                 lifecycle.unarchive(space, actor)
             except DjangoValidationError as exc:
                 raise _conflict(exc) from exc
-            # A purge scheduled for the archived space no longer applies.
-            SpaceControlState.objects.filter(makerspace=space).update(
-                purge_due_at=None, archive_on=None, scheduled_at=None, scheduled_by=None,
-                schedule_note="", reminders_sent=[])
+            if state is not None:
+                if state.has_schedule:
+                    audit.record(actor, "space_control.schedule_cancelled", makerspace=space, target=space,
+                                 meta={"reason_code": "space_unarchived", "scheduled_by_id": state.scheduled_by_id,
+                                       **{field: getattr(state, field).isoformat() if getattr(state, field) else None
+                                          for field in ("archive_on", "purge_due_at", "scheduled_at")}})
+                _clear(state)
 
     @extend_schema(tags=TAGS, summary="Unarchive a space", request=s.SpaceControlEmptySerializer,
                    responses={200: s.HealthCardSerializer, **CONTROL_ERRORS})

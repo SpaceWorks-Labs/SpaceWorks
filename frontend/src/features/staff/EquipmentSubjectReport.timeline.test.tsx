@@ -23,9 +23,10 @@ function view(kind: "event" | "booking", { enabled = modules, grants = actions }
 }
 
 it.each(["event", "booking"] as const)("opens and exports the exact %s loan timeline", async kind => {
-  api.staffRequest.mockResolvedValue({ rows: [["occurred_at", "request_id", "milestone"],
-    ["2026-11-01T10:00:00Z", 42, "closed_with_issue"]] });
-  api.staffRequestBlob.mockRejectedValue(new Error("offline"));
+  api.staffRequest.mockImplementation(async path => {
+    if (path.includes("/estimate?")) throw new Error("offline");
+    return { rows: [["occurred_at", "request_id", "milestone"], ["2026-11-01T10:00:00Z", 42, "closed_with_issue"]] };
+  });
   render(view(kind));
   expect(api.staffRequest).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "View loan timeline" }));
@@ -35,9 +36,9 @@ it.each(["event", "booking"] as const)("opens and exports the exact %s loan time
   expect(api.staffRequest).toHaveBeenCalledWith(
     `/admin/makerspace/17/analytics/${kind}-loan-timeline?${query}`, expect.any(Object));
   fireEvent.click(screen.getByRole("button", { name: "Download loan timeline CSV" }));
-  await waitFor(() => expect(api.staffRequestBlob).toHaveBeenCalledWith(
-    `/admin/makerspace/17/reports/${kind}-loan-timeline/export?${query}&format=csv`));
-  expect(await screen.findByRole("alert")).toHaveTextContent("loan timeline could not be downloaded");
+  await waitFor(() => expect(api.staffRequest).toHaveBeenCalledWith(
+    `/admin/makerspace/17/reports/${kind}-loan-timeline/export/estimate?${query}&format=csv`));
+  expect(await screen.findByRole("alert")).toHaveTextContent("offline");
 });
 
 it.each(["event", "booking"] as const)("hides the %s loan timeline without loans, its module or actions", kind => {

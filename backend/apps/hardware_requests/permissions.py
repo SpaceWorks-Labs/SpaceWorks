@@ -1,5 +1,10 @@
 from rest_framework.permissions import BasePermission
 
+from apps.admin_api.permissions import gate_local_any_action
+from apps.makerspaces.guards import require_feature
+from apps.makerspaces.models import Makerspace
+from apps.makerspaces.platform import feature_enabled
+
 from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.makerspaces.origin_scope import staff_origin_scope_allows
@@ -70,6 +75,34 @@ class CanIssueDirectLoan(BasePermission):
         if not _active_authenticated(user) or not staff_origin_scope_allows(request, view):
             return False
         return bool(rbac.makerspaces_for_action(user, rbac.Action.ISSUE_DIRECT_LOAN))
+
+
+class CanListOrIssueDirectLoan(CanIssueDirectLoan):
+    def has_permission(self, request, view):
+        if request.method not in {"GET", "HEAD", "OPTIONS"}:
+            return super().has_permission(request, view)
+        return _active_authenticated(request.user) and staff_origin_scope_allows(request, view)
+
+
+def scope_direct_loan_list(user, makerspace_id, queryset):
+    from apps.hardware_requests.models import PublicToolLoan
+    from apps.makerspaces.member_unit_scope import narrow_user_queryset
+
+    issue, returns = rbac.Action.ISSUE_DIRECT_LOAN, rbac.Action.RETURN_REQUEST
+    space = gate_local_any_action(
+        user, (issue, returns), Makerspace.objects.all(), field="id", pk=makerspace_id,
+        before=lambda pk: require_feature(pk, "inventory.self_checkout"),
+    )
+    can_issue = rbac.can(user, issue, space.pk)
+    enabled = feature_enabled(space, "inventory.self_checkout")
+    action = issue if can_issue and enabled else returns
+    queryset = narrow_user_queryset(rbac.scope_by_action(user, action, queryset), user, space.pk,
+                                    "requester_id", action)
+    if not can_issue or not enabled:
+        queryset = queryset.filter(status=PublicToolLoan.Status.CHECKED_OUT)
+    if not enabled and not queryset.exists():
+        require_feature(space, "inventory.self_checkout")
+    return queryset
 
 
 class CanReturnRequest(BasePermission):

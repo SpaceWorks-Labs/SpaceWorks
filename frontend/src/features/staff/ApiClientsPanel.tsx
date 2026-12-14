@@ -195,7 +195,10 @@ export function ApiClientsPanel({
             activeError={setActive.error}
             onSetActive={(clientId, active) => setActive.mutate({ clientId, active })}
             onDelete={(clientId) => deleteClient.mutate(clientId)}
-            onRotate={(clientId) => rotateClient.mutate(clientId)}
+            onRotate={(clientId) => {
+              const client = apiClients.data?.results.find((row) => row.id === clientId);
+              if (client) rotateClient.mutate(client);
+            }}
             onScopesUpdate={(clientId, nextScopes) => updateScopes.mutate({ clientId, nextScopes })}
           />
           </>) }, ...(canManageMakerspace ? [{ id: "oauth-apps", title: t`App connections (OAuth)`,

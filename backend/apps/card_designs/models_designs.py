@@ -55,6 +55,7 @@ class CardDesign(models.Model):
     published_document = models.JSONField(null=True, blank=True)
     published_revision = models.PositiveIntegerField(null=True, blank=True)
     published_at = models.DateTimeField(null=True, blank=True)
+    event_reconcile_due_at = models.DateTimeField(null=True, blank=True)
     # Owner decision 219(h): a removed override that was ever published is archived, not
     # deleted. Resolution skips it (holders fall back down the chain); its history stays.
     archived_at = models.DateTimeField(null=True, blank=True)

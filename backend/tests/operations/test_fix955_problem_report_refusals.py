@@ -59,8 +59,9 @@ def test_standing_without_the_action_is_403_when_the_module_is_on(method, path):
 @pytest.mark.parametrize("method,path", ROUTES)
 def test_module_off_is_404_before_the_missing_action_403(method, path):
     space, reader, report = _world(f"f955-pr-off-{len(path)}")
+    # fx-a REQ-08: triage is a request-workflow duty, so the gating module is request_workflow, not reports.
     Makerspace.objects.filter(pk=space.pk).update(
-        enabled_modules=sorted(set(space.enabled_modules or []) - {"reports"}))
+        enabled_modules=sorted(set(space.enabled_modules or []) - {"request_workflow"}))
     response = _call(reader, space, method, path, report.pk)
     assert (response.status_code, response.json()["code"]) == (404, "module_disabled")
 

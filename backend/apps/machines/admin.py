@@ -1,9 +1,10 @@
 from django.contrib import admin
-from django.db import models
+from django.db import models, transaction
 
 from unfold.admin import ModelAdmin
 
 from apps.accounts.admin_pii_masking import PiiMaskingAdminMixin
+from apps.audit import services as audit
 
 from apps.machines import services
 from apps.machines.models import (
@@ -46,6 +47,14 @@ class MachineTypeAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
         },
     }
 
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        if obj is not None:
+            fields = (*fields, "makerspace")
+            if obj.is_builtin:
+                fields = (*fields, "slug")
+        return fields
+
     def get_form(self, request, obj=None, **kwargs):
         # CHECK machinetype_builtin_is_global: is_builtin is read-only here, so a row typed in through the
         # admin is custom and must name its space; a blank one would reach the database as a 500.
@@ -83,6 +92,19 @@ class MachineAdmin(CapacityAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
         "updated_at",
     )
     actions = ["retire_selected", "unretire_selected", "mark_maintenance", "mark_idle"]
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        return (*fields, "makerspace", "machine_type") if obj is not None else fields
+
+    @transaction.atomic
+    def save_model(self, request, obj, form, change):
+        if not change:
+            super().save_model(request, obj, form, change)
+            audit.record(request.user, "machine.created", makerspace=obj.makerspace, target=obj)
+        elif form.changed_data:
+            obj.save(update_fields=[*form.changed_data, "updated_at"])
+            audit.record(request.user, "machine.updated", makerspace=obj.makerspace, target=obj)
 
     # No hard delete of machines anywhere — retirement is the only lifecycle action.
     def has_delete_permission(self, request, obj=None):

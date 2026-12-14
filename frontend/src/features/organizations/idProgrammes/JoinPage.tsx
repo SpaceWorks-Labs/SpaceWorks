@@ -2,7 +2,7 @@
 // account (the email comes from it); photo upload with consent when the programme asks for one,
 // cropped to the card's photo frame first; answers can be filled from Saved details on request.
 import { plural, t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 
@@ -21,13 +21,13 @@ type PublicProgramme = { name: string; slug: string; description: string; organi
   state: "signed_out" | "open" | "closed" | "waiting" | "approved" | "not_approved" | "revoked" };
 type Presign = { object_key: string; url: string; fields?: Record<string, string>; method?: string; headers?: Record<string, string> };
 
-const STATE_COPY: Record<string, { title: string; body: string }> = {
+const stateCopy = (): Record<string, { title: string; body: string }> => ({
   waiting: { title: t`Waiting for approval`, body: t`We'll email you when the organiser decides.` },
   approved: { title: t`Approved — see your card`, body: t`Your card is in My cards.` },
   not_approved: { title: t`Not approved`, body: t`The organiser didn't approve this request.` },
   revoked: { title: t`Card revoked`, body: t`Ask the organiser if you think this is a mistake.` },
   closed: { title: t`Closed`, body: t`This programme isn't taking new people right now.` },
-};
+});
 
 function useNoIndex() {
   useEffect(() => {
@@ -53,12 +53,16 @@ export function JoinPage() {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [filled, setFilled] = useState<number | null>(null);
+  const submitting = useRef(false);
+  const refreshUnavailable = (error: Error) => {
+    if (error instanceof StructuredApiError && error.status === 404) return programme.refetch();
+  };
   // Opt-in: Saved details are read only when the person presses the button, and only kept in this form.
   const prefill = useMutation({ mutationFn: () => memberRequest<{ values: Record<string, string> }>(`${base}/prefill`),
     onSuccess: ({ values }) => {
       setAnswers((current) => ({ ...current, ...Object.fromEntries(Object.entries(values).filter(([key]) => !(current[key] ?? "").trim())) }));
       setFilled(Object.keys(values).length);
-    } });
+    }, onError: refreshUnavailable });
   const [consent, setConsent] = useState(false);
   const join = useMutation({ mutationFn: async () => {
     let photoKey = "";
@@ -74,10 +78,10 @@ export function JoinPage() {
     }
     return memberRequest<{ state: string }>(`${base}/join`, { method: "POST",
       body: JSON.stringify({ answers, photo_object_key: photoKey, photo_consent: Boolean(photo) && consent }) });
-  }, onSuccess: () => void programme.refetch() });
+  }, onSuccess: () => programme.refetch(), onError: refreshUnavailable,
+  onSettled: () => { submitting.current = false; } });
 
   const data = programme.data;
-  if (!restoring && data?.state === "signed_out") return <MemberAuthPanel onAuthenticated={() => { void programme.refetch(); }} />;
   // A missing or switched-off programme stays one enumeration-safe answer. An outage (5xx, 429, no response) is
   // retryable; a refusal (403) keeps its explanation and the Home way out, without a Retry (decision 588).
   const failed = programme.error && !(programme.error instanceof StructuredApiError && programme.error.status === 404) ? programme.error : null;
@@ -85,9 +89,10 @@ export function JoinPage() {
     ? <CenteredCardLayout state={{ status: "error", error: failed.message, onRetry: () => { void programme.refetch(); } }}
       title={t`Programme sign-up`} body={null} primary={{ label: t`Home`, href: "/" }} />
     : <CenteredCardLayout state={{ status: "ready" }} title={t`Programme sign-up`} body={failed.message} primary={{ label: t`Home`, href: "/" }} />;
-  if (restoring || !data) return <CenteredCardLayout state={restoring || programme.isLoading ? { status: "loading" } : { status: "ready" }}
+  if (restoring || programme.isError || !data) return <CenteredCardLayout state={restoring || programme.isLoading ? { status: "loading" } : { status: "ready" }}
     title={t`We can't find this programme`} body={t`The link may be wrong, or the programme has closed.`} primary={{ label: t`Home`, href: "/" }} />;
-  const done = STATE_COPY[data.state];
+  if (data.state === "signed_out") return <MemberAuthPanel onAuthenticated={() => { void programme.refetch(); }} />;
+  const done = stateCopy()[data.state];
   if (done) return <CenteredCardLayout state={{ status: "ready" }} eyebrow={data.organization_name} title={done.title} body={done.body}
     primary={data.state === "approved" ? { label: t`Open My cards`, href: "/member/cards" } : { label: t`Home`, href: "/" }} />;
   const missing = data.questions.some((question) => question.required && !(answers[question.key] ?? "").trim())
@@ -95,7 +100,12 @@ export function JoinPage() {
 
   return <CenteredCardLayout state={{ status: "ready" }} width="wide" eyebrow={data.organization_name} title={data.name}
     body={data.description || (data.requires_approval ? t`The organiser approves each request.` : t`Your card is issued straight away.`)}
-    content={<form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); join.mutate(); }}>
+    content={<form className="grid gap-3" onSubmit={(event) => {
+      event.preventDefault();
+      if (missing || submitting.current || join.isSuccess) return;
+      submitting.current = true;
+      join.mutate();
+    }}>
       {data.questions.some((question) => question.prefill) ? <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="desk-button-ghost min-h-11" disabled={prefill.isPending} onClick={() => prefill.mutate()}>
           {prefill.isPending ? <><BoxArt size={16} mono />{t`Filling…`}</> : t`Fill from my Saved details`}</button>
@@ -103,7 +113,7 @@ export function JoinPage() {
           : filled ? plural(filled, { one: "Filled # answer. Check it before sending.", other: "Filled # answers. Check them before sending." }) : t`Nothing in your Saved details matches these questions.`}</span>
       </div> : null}
       {data.questions.map((question) => <label key={question.key} className="grid gap-1 text-sm font-semibold text-ink">
-        <span>{question.label}{question.required ? "" : " (optional)"}</span>
+        <span>{question.required ? question.label : t`${question.label} (optional)`}</span>
         {question.type === "choice" ? <select className="desk-input min-h-11" value={answers[question.key] ?? ""} required={question.required}
           onChange={(event) => setAnswers({ ...answers, [question.key]: event.target.value })}>
           <option value="">{t`Choose…`}</option>{(question.options ?? []).map((option) => <option key={option}>{option}</option>)}</select>
@@ -119,7 +129,7 @@ export function JoinPage() {
           onChange={(event) => setConsent(event.target.checked)} />{t`I agree my photo is stored privately and printed on my card.`}</label> : null}
       </div> : null}
       {join.error || prefill.error ? <ErrorText message={(join.error ?? prefill.error)?.message} /> : null}
-      <div><button type="submit" className="desk-button-primary min-h-11" disabled={missing || join.isPending}>
+      <div><button type="submit" className="desk-button-primary min-h-11" disabled={missing || join.isPending || join.isSuccess}>
         {join.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Ask to join`}</button></div>
     </form>}
     primary={{ label: t`Home`, href: "/" }} />;

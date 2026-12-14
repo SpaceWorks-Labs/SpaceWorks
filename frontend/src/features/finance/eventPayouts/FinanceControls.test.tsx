@@ -45,6 +45,21 @@ describe("server-driven finance actions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Request owner correction" }));
     expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({ reason_code: "routing_mismatch", note: "Please review the receiving account" }));
   });
+  it("confirms closing a partially paid obligation only when the server offers that action", () => {
+    const row = { ...payout, effective_paid_minor: 400, remaining_minor: 600, coordination_state: "attached" as const,
+      allowed_actions: ["close_remainder"] as const };
+    render(<CancelObligation scope={scope} payout={row} poolVersion={9} />);
+    fireEvent.change(screen.getByLabelText("Reason code"), { target: { value: "event_cancelled" } });
+    fireEvent.change(screen.getByLabelText("Finance explanation"), { target: { value: "No further expenses to reimburse" } });
+    fireEvent.click(screen.getByLabelText("I confirm the unpaid remainder should be closed."));
+    fireEvent.click(screen.getByRole("button", { name: "Close unpaid remainder" }));
+    expect(mutate).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm closure" }));
+    expect(mutate).toHaveBeenCalledWith({
+      expected_version: 3, expected_revision_sequence: 1, expected_pool_version: 9,
+      reason_code: "event_cancelled", note: "No further expenses to reimburse",
+    }, expect.anything());
+  });
   it("binds acknowledgement and hold release to current eligibility", async () => {
     const { container } = render(<PayoutHolds scope={scope} payout={{ ...payout, holds: [{ id: "hold", kind: "eligibility",
       reason_code: "attendance_changed", hold_until: null, allowed_actions: ["release_hold"] }] }} />);

@@ -11,7 +11,7 @@ from datetime import timedelta
 
 from django.db import transaction
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.audit import services as audit
 
@@ -19,6 +19,12 @@ from .models import Event, EventIdCard, EventRegistration
 
 CONFIRMED = (EventRegistration.Status.REGISTERED, EventRegistration.Status.ATTENDED)
 VALID_AFTER_END = timedelta(days=1)
+LIVE_EVENT_STATUSES = (Event.Status.PUBLISHED, Event.Status.COMPLETED)
+
+
+def require_live_output(event):
+    if event.status not in LIVE_EVENT_STATUSES:
+        raise NotFound()
 
 
 def valid_until(event):
@@ -44,8 +50,9 @@ def reconcile_event(event_id, actor=None):
     """Issue missing cards and revoke cards of registrations that ended. -> (issued, revoked)."""
     from apps.card_designs.lifecycle import on_issue, on_revoke
     from apps.card_designs.switches import event_cards_on
-    event = Event.objects.select_related("makerspace").filter(pk=event_id).first()
-    if event is None or not event_cards_on(event.makerspace) or not has_published_design(event):
+    event = Event.objects.select_for_update(of=("self",)).select_related("makerspace").filter(pk=event_id).first()
+    if (event is None or event.status not in LIVE_EVENT_STATUSES
+            or not event_cards_on(event.makerspace) or not has_published_design(event)):
         return 0, 0
     live = {card.registration_id: card for card in EventIdCard.objects.select_for_update().filter(
         event=event, status=EventIdCard.Status.ACTIVE)}
@@ -76,7 +83,8 @@ def _revoke_locked(actor, card, reason):
     card.revoked_reason = reason[:300]
     card.save(update_fields=["status", "revoked_at", "revoked_by", "revoked_reason", "updated_at"])
     audit.record(actor, "event_card.revoked", makerspace=card.makerspace, target=card,
-                 meta={"card_id": card.pk, "event_id": card.event_id})
+                 meta={"card_id": card.pk, "event_id": card.event_id,
+                       **({"reason_code": "event_cancelled"} if reason == "event_cancelled" else {})})
 
 
 @transaction.atomic
@@ -92,6 +100,14 @@ def revoke(actor, card, reason):
     return card
 
 
+def revoke_for_cancellation_locked(event, *, actor):
+    from apps.card_designs.lifecycle import on_revoke
+
+    for card in EventIdCard.objects.select_for_update().filter(event=event, status=EventIdCard.Status.ACTIVE):
+        _revoke_locked(actor, card, "event_cancelled")
+        on_revoke("event_card", card)
+
+
 def set_role(actor, card, role=None, locked=None):
     from .id_cards_roles import set_role as _set_role
     return _set_role(actor, card, role, locked)
@@ -100,14 +116,20 @@ def set_role(actor, card, role=None, locked=None):
 def reconcile_due(limit=50):
     """Events with a published card design that are live or upcoming."""
     from apps.card_designs.models import CardDesign
+    from apps.operations.cloud_jobs import bounded
+    from .tasks_sweeps import take_ids
+
     now = timezone.now()
     from apps.makerspaces.scheduled_scope import live_space_ids
     # Event ID cards are their own capability (#183B): no reconcile while it is off.
     events = Event.objects.filter(ends_at__gte=now - VALID_AFTER_END,
-                                  makerspace_id__in=live_space_ids("events.id_cards"))
-    spaces = CardDesign.objects.filter(domain="event_card", event__isnull=True, published_document__isnull=False) \
-        .values_list("makerspace_id", flat=True)
-    with_design = CardDesign.objects.filter(domain="event_card", published_document__isnull=False,
-                                            event__isnull=False, archived_at__isnull=True).values_list("event_id", flat=True)
+                                  makerspace_id__in=live_space_ids("events.id_cards"),
+                                  status__in=LIVE_EVENT_STATUSES)
+    designs = CardDesign.objects.filter(
+        domain="event_card", published_document__isnull=False, card_role__isnull=True)
+    spaces = designs.filter(event__isnull=True).values_list("makerspace_id", flat=True)
+    with_design = designs.filter(event__isnull=False, archived_at__isnull=True).values_list("event_id", flat=True)
     rows = events.filter(pk__in=with_design) | events.filter(makerspace_id__in=spaces)
-    return list(rows.order_by("starts_at").values_list("pk", flat=True).distinct()[:limit])
+    if bounded.active():
+        return bounded.page(rows.values_list("pk", flat=True)[:limit], "event-id-card-events")
+    return take_ids("event-id-card-events", rows, limit=min(limit, 500))

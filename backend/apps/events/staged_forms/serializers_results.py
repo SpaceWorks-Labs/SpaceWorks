@@ -51,6 +51,7 @@ class StageShortlistResult(StageDefinitionResult):
 
 class StageVirtualContext(serializers.Serializer):
     stage_form_id = serializers.IntegerField()
+    stage_form_version = serializers.IntegerField()
     schema = serializers.DictField()
     event_date_revision = serializers.IntegerField()
     response_id = serializers.IntegerField(allow_null=True)

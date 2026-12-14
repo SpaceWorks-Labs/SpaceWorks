@@ -25,7 +25,7 @@ it("renews the owned loan and refreshes member activity", async () => {
   request.mockResolvedValue({ return_due_at: "2026-10-20T00:00:00Z", renewal_count: 1 });
   const invalidate = setup();
   fireEvent.click(screen.getByRole("button", { name: "Renew loan" }));
-  await waitFor(() => expect(request).toHaveBeenCalledWith("/member/makerspaces/7/loans/12/renew", { method: "POST", body: "{}" }));
+  await waitFor(() => expect(request).toHaveBeenCalledWith("/member/makerspaces/7/loans/12/renew", { method: "POST", body: "{}", headers: { "Idempotency-Key": expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) } }));
   await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["member", "lab", "activity"] }));
   expect(await screen.findByRole("button", { name: "Loan renewed" })).toBeDisabled();
 });

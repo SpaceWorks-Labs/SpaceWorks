@@ -57,6 +57,8 @@ services:
       # Docker Desktop hands the container the bridge gateway, never loopback, so the
       # dev stack opts in to the website route to keep /control/ on localhost:8000 (#191).
       CONTROL_PLANE_PROXY: "true"
+      MANAGED_PLANS_ENABLED: "${MANAGED_PLANS_ENABLED:-}"
+      PUBLIC_SPACE_REQUESTS_ENABLED: "${PUBLIC_SPACE_REQUESTS_ENABLED:-False}"
       # The browser Origin is the Vite dev server. It must be allowed or the
       # staff-console refresh/logout CSRF check 403s and a page reload drops the
       # session back to the login screen.
@@ -104,6 +106,8 @@ services:
   worker:
     environment:
       TRUSTED_PROXY_COUNT: "0"
+      MANAGED_PLANS_ENABLED: "${MANAGED_PLANS_ENABLED:-}"
+      PUBLIC_SPACE_REQUESTS_ENABLED: "${PUBLIC_SPACE_REQUESTS_ENABLED:-False}"
     volumes:
       - ./backend:/app
 

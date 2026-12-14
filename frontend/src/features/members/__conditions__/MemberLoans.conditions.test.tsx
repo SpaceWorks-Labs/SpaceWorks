@@ -22,6 +22,7 @@ const renewPath = base + "/loans/12/renew";
 const withdrawPath = base + "/requests/12/withdraw";
 const leavePath = base + "/waitlist/2/leave";
 const post = { method: "POST", body: "{}" };
+const keyedRenewal = { ...post, headers: { "Idempotency-Key": expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) } };
 const canonical = "This item doesn't exist or you can't access it.";
 const moduleOff = "request_workflow is turned off for this makerspace.";
 const loanOff = "loans.enabled is turned off for this makerspace.";
@@ -68,7 +69,7 @@ it.each([
   const client = show(<MemberLoanRenew makerspaceId={7} makerspaceSlug="forge" requestId={12} />);
   fireEvent.click(screen.getByRole("button", { name: "Renew loan" }));
   await refusal(client, status, code, message);
-  expect(request).toHaveBeenCalledExactlyOnceWith(renewPath, post);
+  expect(request).toHaveBeenCalledExactlyOnceWith(renewPath, keyedRenewal);
 });
 
 it("holds one loan renewal pending and retries an outage before refreshing both loan views", async () => {
@@ -80,14 +81,15 @@ it("holds one loan renewal pending and retries an outage before refreshing both 
   const busy = await screen.findByRole("button", { name: "Renewing..." });
   expect(busy).toBeDisabled();
   fireEvent.click(busy);
-  expect(request).toHaveBeenCalledExactlyOnceWith(renewPath, post);
+  expect(request).toHaveBeenCalledExactlyOnceWith(renewPath, keyedRenewal);
   fail(new StructuredApiError(503, { code: "tenant_migration_gate_unavailable", detail: "Service unavailable." }));
   const retry = await screen.findByRole("button", { name: "Retry" });
   expect(client.getMutationCache().getAll()[0]?.state.error).toMatchObject({ status: 503, code: "tenant_migration_gate_unavailable" });
   fireEvent.click(retry);
   expect(await screen.findByRole("button", { name: "Loan renewed" })).toBeDisabled();
-  expect(request.mock.calls).toEqual([[renewPath, post], [renewPath, post]]);
+  expect(request.mock.calls).toEqual([[renewPath, keyedRenewal], [renewPath, keyedRenewal]]);
   expect(client.getQueryState(activity)?.isInvalidated).toBe(true);
+  expect(request.mock.calls[1][1]?.headers).toEqual(request.mock.calls[0][1]?.headers);
   expect(client.getQueryState(borrowing)?.isInvalidated).toBe(true);
 });
 

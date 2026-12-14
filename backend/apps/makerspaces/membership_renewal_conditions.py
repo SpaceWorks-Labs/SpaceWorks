@@ -270,6 +270,8 @@ def presign_photo(space, content_type, size=None):
     from django.conf import settings
     from apps.evidence import storage
     from apps.makerspaces import member_card_storage
+    from apps.maker_formats import normalise_declared_mime
+    content_type = normalise_declared_mime(content_type)
     if content_type not in settings.EVIDENCE_ALLOWED_MIME:
         raise ValidationError({"content_type": gettext("Unsupported image type.")})
     from apps.makerspaces.limits import check_upload_headroom

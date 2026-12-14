@@ -7,6 +7,7 @@ class ReportCatalogItemSerializer(serializers.Serializer):
     title = serializers.CharField()
     fields = serializers.ListField(child=serializers.CharField())
     exportable = serializers.BooleanField()
+    export_estimate = serializers.BooleanField(required=False)
     summary = serializers.BooleanField()
     required_modules = serializers.ListField(child=serializers.CharField())
     available = serializers.BooleanField(allow_null=True)

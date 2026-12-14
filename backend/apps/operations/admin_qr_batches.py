@@ -38,7 +38,14 @@ class QrPrintBatchAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
     search_fields = ("title", "makerspace__name")
     inlines = (QrPrintBatchItemInline,)
     # Status transitions belong to mark_batch_printed, never the admin form.
-    readonly_fields = ("status", "printed_at")
+    readonly_fields = ("status", "printed_at", "created_by")
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        return (*fields, "makerspace") if obj is not None else fields
+
+    def has_delete_permission(self, request, obj=None):
+        return obj is not None and obj.status == QrPrintBatch.Status.DRAFT and super().has_delete_permission(request, obj)
 
     def has_change_permission(self, request, obj=None):
         return super().has_change_permission(request, obj) and (

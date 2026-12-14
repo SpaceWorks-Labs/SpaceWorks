@@ -4,12 +4,12 @@ import { StructuredApiError } from "../../lib/api";
 import { guestRefusalMessage } from "../../lib/guestRefusalCopy";
 import type { PresenceSession, PresenceStatus } from "./api";
 
-export const STATUS_LABELS: Record<PresenceStatus, string> = {
+export const presenceStatusLabels = (): Record<PresenceStatus, string> => ({
   working: t`Working on a project`,
   visiting: t`Visiting`,
   attending_event: t`Attending an event`,
   guest: t`Guest`,
-};
+});
 
 export const staffAlternative = () => t`Ask staff at the desk or use the check-in kiosk instead.`;
 

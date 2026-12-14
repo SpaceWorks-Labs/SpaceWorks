@@ -1,10 +1,12 @@
-"""Real creator census and UTC month boundary across manual, scheduled and control."""
+"""Real creator census and UTC month boundary, including the control admission fence."""
 import ast
 from datetime import timedelta
 from pathlib import Path
 
 import pytest
 from django.contrib import admin
+from django.core.exceptions import PermissionDenied
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
@@ -12,7 +14,7 @@ from apps.managed_hosting.extra_quota_counters import COUNTERS, month_start
 from apps.managed_hosting.extra_quotas import ExtraQuotaReached
 from apps.makerspaces.limit_modules import KEY_MODULE
 from apps.operations.models import StocktakeSchedule, StocktakeSession
-from tests.limits_0120.admin_capacity_helpers_cx7 import bound_form, form_errors
+from tests.limits_0120.admin_capacity_helpers_cx7 import bound_form
 from tests.modules.switch_matrix_object_helpers import object_world, response_pair, rolled_back
 from tests.operations.route_support_cx11b_g4 import snapshot
 from tests.operations.test_scheduled_stocktake_quota_cx7 import dispatch
@@ -40,7 +42,9 @@ def creators():
 
 def test_stocktake_creator_and_quota_registry_census_has_no_unassigned_operation():
     assert creators() == {("services_stocktake_workflow.py", "create_stocktake"), ("stocktake_discipline.py", "dispatch")}
-    assert admin.site._registry[StocktakeSession].quota_key == "stocktake_sessions_monthly"
+    assert set(admin.site._registry[StocktakeSession].readonly_fields) == {
+        field.name for field in StocktakeSession._meta.fields
+    }
     assert {key for key, module in KEY_MODULE.items() if module == "stocktake"} == {
         "stocktake_sessions_monthly", "shelf_checks_monthly"}
     # Device shelf walks have their own three-transport quota and race matrix;
@@ -72,7 +76,6 @@ def test_each_creator_shares_the_real_monthly_counter_and_refuses_without_writes
         audits = AuditLog.objects.count()
         before = snapshot()
         if creator.startswith("manual"):
-            from django.urls import reverse
             response = client.post(reverse("stocktakes", args=[space.pk]), {"notes": "Manual " + str(index)}, format="json")
             assert response_pair(response) == ((201, None) if admitted else (409, "stocktake_sessions_monthly_quota_reached"))
         elif creator == "scheduled":
@@ -85,18 +88,21 @@ def test_each_creator_shares_the_real_monthly_counter_and_refuses_without_writes
                     409, "stocktake_sessions_monthly_quota_reached")
         else:
             row = StocktakeSession(makerspace=space, started_by=root, notes="Control " + str(index))
-            form, model_admin, request, _ = bound_form(row, root)
-            assert form.is_valid() is admitted
-            if admitted:
-                model_admin.save_model(request, form.save(commit=False), form, False)
-            else:
-                assert [code for code, _ in form_errors(form)] == ["stocktake_sessions_monthly_quota_reached"]
+            _, model_admin, request, _ = bound_form(row, root)
+            assert model_admin.has_add_permission(request) is False
+            request.method = "GET"
+            with pytest.raises(PermissionDenied):
+                model_admin.add_view(request)
         if not admitted:
             assert snapshot() == before
         elif creator != "control":
             assert list(AuditLog.objects.order_by("pk").values_list("action", flat=True)[audits:]) == [
                 "stocktake.scheduled" if creator == "scheduled" else "stocktake.created"]
 
+    if creator == "control":
+        attempt(0, False)
+        assert COUNTERS["stocktake_sessions_monthly"](space) == 0
+        return
     if maximum:
         attempt(0, True)
         assert COUNTERS["stocktake_sessions_monthly"](space) == maximum

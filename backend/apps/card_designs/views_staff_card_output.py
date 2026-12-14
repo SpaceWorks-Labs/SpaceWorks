@@ -28,6 +28,7 @@ from .serializers_staff_cards import (StaffCardJobCreateSerializer, StaffCardNum
 from .staff_card_access import card_for, space_for
 from .stocks import STOCKS
 from .switches import DESK_PRINT, STAFF_CARDS_AUTO
+from .views_print_face import DeskPrintRecordMixin, fit_to_stock
 
 TAGS = ["Staff ID cards"]
 
@@ -105,35 +106,45 @@ class StaffCardJobListView(APIView):
         return Response(CardJobSerializer(job).data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
 
-class StaffCardPrintFaceView(APIView):
+class StaffCardPrintFaceView(DeskPrintRecordMixin, APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "card_render"
 
-    @extend_schema(tags=TAGS, summary="One staff card face for desk printing (PNG, 300 dpi)",
-                   description="Same contract as the member-card print face; audited once per card as "
-                               "`staff_card.printed` (front face request). Off unless `membership.card_desk_print`.",
-                   parameters=[OpenApiParameter("side", str, enum=["front", "back"]),
-                               OpenApiParameter("stock", str, enum=sorted(STOCKS), required=False)],
-                   request=None, responses={(200, "image/png"): OpenApiTypes.BINARY, **errors(400, 401, 403, 404, 429)})
-    def get(self, request, pk):
-        from . import staff_card_services as services
-        from .cards import render
-        from .views_print_face import fit_to_stock
-        card = card_for(request.user, pk)
+    print_action = "staff_card.printed"
+
+    @staticmethod
+    def record_batch(actor, cards, operation):
+        from .staff_card_services import record_print
+
+        for card in cards:
+            record_print(actor, card, desk_print_operation=operation)
+
+    @staticmethod
+    def printable_card(actor, pk):
+        card = card_for(actor, pk)
         if not feature_enabled(card.makerspace, DESK_PRINT):
             raise NotFound()
         if not card.is_active:
             raise PermissionDenied(gettext("A revoked card cannot be printed."))
-        require_pii_access(request.user, card.makerspace_id)
+        require_pii_access(actor, card.makerspace_id)
+        return card
+
+    @extend_schema(tags=TAGS, summary="One staff card face for desk printing (PNG, 300 dpi)",
+                   description="Read-only. Off unless the space turned on desk printing.",
+                   parameters=[OpenApiParameter("side", str, enum=["front", "back"]),
+                               OpenApiParameter("stock", str, enum=sorted(STOCKS), required=False)],
+                   request=None, responses={(200, "image/png"): OpenApiTypes.BINARY, **errors(400, 401, 403, 404, 429)})
+    def get(self, request, pk):
+        from .cards import render
+
+        card = self.printable_card(request.user, pk)
         side, stock = request.query_params.get("side", "front"), request.query_params.get("stock")
         if side not in ("front", "back") or (stock and stock not in STOCKS):
             raise ValidationError({"detail": gettext("Choose the front or back, and a known stock.")})
         data, _type, filename = render("staff_card", card, fmt="png", side=side)
         if stock:
             data, _size = fit_to_stock(data, stock)
-        if side == "front":
-            services.record_print(request.user, card)
         response = HttpResponse(data, content_type="image/png")
         response["Content-Disposition"] = f'inline; filename="{filename}"'
         response["Cache-Control"] = "no-store"

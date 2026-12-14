@@ -98,7 +98,8 @@ class SkillSuggestionsView(ShowcaseMemberView):
 
 class SpaceProjectGalleryView(ShowcaseMemberView):
     @extend_schema(tags=[TAG], summary="Browse the projects of this space's members",
-                   parameters=[_Q, OpenApiParameter("tag", str), OpenApiParameter("status", str),
+                   parameters=[_Q, OpenApiParameter("tag", str, description="Exact project tag."),
+                               OpenApiParameter("status", str),
                                OpenApiParameter("page", int)],
                    request=None, responses={200: ShowcaseProjectPageSerializer, **ERRORS})
     def get(self, request, makerspace_id):
@@ -209,9 +210,7 @@ def _hide(row):
 class AdminHideDetailView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=[ADMIN_TAG], summary="Show a hidden skill or project in this space again", request=None,
-                   responses={204: None, **ERRORS})
-    def delete(self, request, makerspace_id, pk):
+    def _scoped_hide(self, request, makerspace_id, pk):
         space = _space(request, makerspace_id)
         row = get_object_or_404(ShowcaseHide.objects.select_related("membership__user"), pk=pk, makerspace=space)
         allowed = unit_scope.allowed_user_ids(request.user, space.pk, MANAGE)
@@ -221,6 +220,18 @@ class AdminHideDetailView(APIView):
             Q(profile__user_id__in=allowed) | Q(teammates__user_id__in=allowed), pk=row.project_id,
         ).exists():
             raise Http404
+        return space, row
+
+    @extend_schema(tags=[ADMIN_TAG], summary="Read the reason for a current showcase hide in this space",
+                   request=None, responses={200: ShowcaseHideSerializer, **ERRORS})
+    def get(self, request, makerspace_id, pk):
+        _, row = self._scoped_hide(request, makerspace_id, pk)
+        return Response(ShowcaseHideSerializer(_hide(row)).data, headers={"Cache-Control": "private, no-store"})
+
+    @extend_schema(tags=[ADMIN_TAG], summary="Show a hidden skill or project in this space again", request=None,
+                   responses={204: None, **ERRORS})
+    def delete(self, request, makerspace_id, pk):
+        space, row = self._scoped_hide(request, makerspace_id, pk)
         row.delete()
         action = "showcase.skill_restored" if row.kind == "skill" else "showcase.project_restored"
         audit.record(request.user, action, makerspace=space,

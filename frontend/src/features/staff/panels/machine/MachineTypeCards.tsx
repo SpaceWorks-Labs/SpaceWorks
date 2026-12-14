@@ -17,10 +17,10 @@ type Props = {
 // Only the states worth surfacing on a card. `idle` is the resting state and says nothing;
 // `reserved` is normal scheduling. What an operator scans this grid for is "what is busy"
 // and "what is not usable".
-const HIGHLIGHT: { status: MachineStatus; label: string; tone: "success" | "warn" | "danger" }[] = [
-  { status: "running", label: "running", tone: "success" },
-  { status: "maintenance", label: t`in maintenance`, tone: "warn" },
-  { status: "offline", label: "offline", tone: "danger" },
+const HIGHLIGHT: { status: MachineStatus; label: (count: number) => string; tone: "success" | "warn" | "danger" }[] = [
+  { status: "running", label: count => plural(count, { one: "# running", other: "# running" }), tone: "success" },
+  { status: "maintenance", label: count => plural(count, { one: "# in maintenance", other: "# in maintenance" }), tone: "warn" },
+  { status: "offline", label: count => plural(count, { one: "# offline", other: "# offline" }), tone: "danger" },
 ];
 
 /** The type's own configured icon (short text the space chose) when set, else the generic cog. */
@@ -66,7 +66,7 @@ export function MachineTypeCards({
       {machineTypes.map((machineType) => {
         const owned = machines.filter((machine) => machine.machine_type.id === machineType.id);
         const highlights = HIGHLIGHT.map(({ status, label, tone }) => ({
-          label,
+          status, label,
           tone,
           count: owned.filter((machine) => machine.status === status).length,
         })).filter((entry) => entry.count > 0);
@@ -88,7 +88,7 @@ export function MachineTypeCards({
               )}
               {!machinesLoading && !machinesFailed
                 ? highlights.map((entry) => (
-                    <StatusPill key={entry.label} label={`${entry.count} ${entry.label}`} tone={entry.tone} />
+                    <StatusPill key={entry.status} label={entry.label(entry.count)} tone={entry.tone} />
                   ))
                 : null}
             </span>}

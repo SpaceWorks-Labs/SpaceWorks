@@ -10,6 +10,7 @@ import logging
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 
 from apps.audit import services as audit
 # Re-exported, not used here: tests and callers reach it through this barrel.
@@ -39,6 +40,7 @@ logger = logging.getLogger(__name__)
 def create_payment(
     *, makerspace, subject_type, subject_id, member, amount, currency, created_by,
     via_makerspace=None, subject_label="", due_at=None, pricing_snapshot=None, frozen_tax=None,
+    programme_generation=0,
 ):
     # A missing source is NOT fatal any more. Recording what a member owes is separate
     # from being able to collect it online: a space that takes cash still needs the debt
@@ -110,12 +112,18 @@ def create_payment(
             tax_snapshot=tax_snapshot,
             # Lane L15: the frozen net quote this amount came from (insert-only).
             pricing_snapshot=pricing_snapshot or {},
+            programme_generation=programme_generation,
         )
     except ValidationError as exc:
         # Payments audit 0.12.0 (B-3): `full_clean` reports an already-raised charge for
         # this subject as a ValidationError, but every seam's replay/race recovery catches
         # IntegrityError -- the same duplicate then answered 500 instead of the existing charge.
-        if Payment.objects.filter(makerspace=makerspace, subject_type=subject_type, subject_id=subject_id).exists():
+        charges = Payment.objects.filter(makerspace=makerspace, subject_type=subject_type, subject_id=subject_id)
+        if subject_type == Payment.SubjectType.MAKERSPACE_MEMBERSHIP:
+            charges = charges.filter(status=Payment.Status.PENDING)
+        elif subject_type in (Payment.SubjectType.TEAM_REGISTRATION, Payment.SubjectType.EVENT_DEPOSIT):
+            charges = charges.filter(Q(programme_generation=programme_generation) | Q(status=Payment.Status.PENDING))
+        if charges.exists():
             raise IntegrityError("payment_one_per_subject") from exc
         raise
     # Raising a charge is when a member incurs a debt; the log previously recorded

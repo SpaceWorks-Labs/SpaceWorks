@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { StructuredApiError } from "../../../lib/api";
 import type { Programme, ProgrammeCard } from "./api";
@@ -118,9 +118,11 @@ describe("add a person", () => {
     expect(add).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: " new@x.test " } });
     expect(add).toBeEnabled();
-    fireEvent.click(add);
+    const form = add.closest("form")!;
+    act(() => { fireEvent.submit(form); fireEvent.submit(form); });
     await waitFor(() => expect(writes[0]).toMatchObject({ path: "/admin/id-programmes/9/cards", method: "POST", body: { name: "New Person", email: "new@x.test" } }));
     await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue(""));
+    expect(writes).toHaveLength(1);
   });
   it("shows the server's typed error and keeps the typed values", async () => {
     writeError = new StructuredApiError(409, { detail: "Already invited", code: "duplicate_email" });

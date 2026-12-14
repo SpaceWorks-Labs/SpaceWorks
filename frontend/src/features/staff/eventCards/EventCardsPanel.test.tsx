@@ -29,7 +29,7 @@ it('enables issuance after publishing through the canonical design mutation even
     throw new Error(`Unexpected private card test path: ${path}`)
   })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<QueryClientProvider client={client}><EventCardsPanel eventId={7} features={['events.id_cards']} /></QueryClientProvider>)
+  render(<QueryClientProvider client={client}><EventCardsPanel eventId={7} eventStatus="published" features={['events.id_cards']} /></QueryClientProvider>)
   const issue = await screen.findByRole('button', { name: 'Issue cards now' })
   expect(issue).toBeDisabled()
   fireEvent.click(screen.getByRole('radio', { name: 'Card design' }))
@@ -49,8 +49,8 @@ const stubEventApi = () => request.mockImplementation(async (path: string) => {
   if (path === '/admin/events/7/card-jobs') return []
   throw new Error(`Unexpected private card test path: ${path}`)
 })
-const showPanel = (props: { makerspaceId?: number }) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-  <EventCardsPanel eventId={7} features={['events.id_cards']} {...props} /></QueryClientProvider>)
+const showPanel = (props: { makerspaceId?: number; eventStatus?: string }) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+  <EventCardsPanel eventId={7} eventStatus="published" features={['events.id_cards']} {...props} /></QueryClientProvider>)
 
 it('offers the bulk photo upload for this event once cards exist and the space is known', async () => {
   stubEventApi()
@@ -64,4 +64,13 @@ it('hides the bulk photo upload without a space id', async () => {
   showPanel({})
   await screen.findByRole('button', { name: 'Issue cards now' })
   expect(screen.queryByRole('button', { name: 'Upload many photos' })).toBeNull()
+})
+
+it.each(['draft', 'cancelled'])('prevents issuance and new print jobs for a %s event with a published design', async (eventStatus) => {
+  stubEventApi()
+  showPanel({ eventStatus })
+  expect(await screen.findByText('Asha')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Issue cards now' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: /^All cards \(PDF\)/ })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'All cards (ZIP)' })).toBeDisabled()
 })

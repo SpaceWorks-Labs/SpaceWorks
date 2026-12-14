@@ -154,19 +154,23 @@ export async function mountGoogleButton(
   surface: SocialSurface,
   onSuccess: (result: SocialLoginResult | MfaChallenge) => void,
   onError: (error: Error) => void,
+  admitted: () => boolean = () => true,
 ) {
   const { nonce } = await requestNonce("google", surface);
   await loadScript("https://accounts.google.com/gsi/client");
+  if (!admitted()) return;
   if (!window.google) throw new Error(t`Google sign-in is unavailable.`);
   window.google.accounts.id.initialize({
     client_id: clientId,
     nonce,
     callback: async ({ credential }: { credential?: string }) => {
+      if (!admitted()) return;
       if (!credential) return onError(new Error(t`Google sign-in was cancelled.`));
       try {
-        onSuccess(await complete("google", surface, credential, nonce));
+        const result = await complete("google", surface, credential, nonce);
+        if (admitted()) onSuccess(result);
       } catch (error) {
-        onError(error instanceof Error ? error : new Error(t`Google sign-in failed.`));
+        if (admitted()) onError(error instanceof Error ? error : new Error(t`Google sign-in failed.`));
       }
     },
   });

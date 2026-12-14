@@ -4,17 +4,19 @@ Parts live under `card-jobs/<ms>/<job>/part-<n>-<uuid>`; the result replaces the
 per-person PDFs are merged with pypdf; the ZIP is rebuilt from the parts' entries.
 """
 import io
+import logging
 import zipfile
 from uuid import uuid4
 
 from . import batch_cards
-from .cards import context_for, document_for
+from .cards import context_for, document_with_artwork_scope
 from .render_memo import render_scope
 from .holders import spec_for
 from .rendering import render_pdf
 from .sheets import grid, render_sheets
-from .storage import delete_quietly, get_bytes, put_bytes
+from .storage import StorageUnavailable, delete, delete_quietly, get_bytes, put_bytes
 
+logger = logging.getLogger(__name__)
 CHUNK = 50
 
 
@@ -39,9 +41,10 @@ def render_chunk(job, kind, cards):
     rendered, failed = [], []
     for card in cards:
         try:
-            document = document_for(kind, card)
-            rendered.append((card, document, context_for(kind, card, document)))
+            document, artwork_space_id = document_with_artwork_scope(kind, card)
+            rendered.append((card, document, context_for(kind, card, document, artwork_space_id=artwork_space_id)))
         except Exception:
+            logger.warning("card_job_render_failed", extra={"job_id": job.pk, "card_id": card.pk})
             failed.append(card.pk)
     if not rendered:
         return None, "", failed
@@ -114,10 +117,19 @@ def discard_part(key):
 
 
 def discard_parts(job_id):
+    from django.db import transaction
     from .models import CardJob
-    job = CardJob.objects.filter(pk=job_id).first()
-    if job is None:
-        return
-    for key in job.parts or ():
-        discard_part(key)
-    CardJob.objects.filter(pk=job_id).update(parts=[])
+
+    with transaction.atomic():
+        job = CardJob.objects.select_for_update().filter(pk=job_id).first()
+        if job is None or not job.finished:
+            return
+        failed = []
+        for key in job.parts or ():
+            try:
+                delete(key)
+            except StorageUnavailable:
+                failed.append(key)
+        if failed != job.parts:
+            job.parts = failed
+            job.save(update_fields=["parts"])

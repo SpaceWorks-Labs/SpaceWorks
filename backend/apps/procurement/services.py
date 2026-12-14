@@ -8,8 +8,9 @@ from apps.admin_api.serializers_inventory import InventoryProductAdminCreateSeri
 from apps.admin_api.views_inventory import _assert_box_in_makerspace, _assert_category_in_makerspace
 from apps.audit import services as audit
 from apps.inventory import availability
+from apps.inventory.availability_types import MAX_STOCK_QUANTITY
 from apps.inventory.models import InventoryProduct
-from apps.inventory.tracking_conversion import add_units
+from apps.inventory.tracking_conversion import MAX_CONVERSION_UNITS, add_units
 from apps.procurement.models import ToBuyItem
 from apps.procurement.services_drafts import create_hardware_draft, create_reorder_draft
 
@@ -68,6 +69,9 @@ def move_to_inventory(
             # Decision 1091: an individual item's stock is its units. Received hardware becomes units, never a bare
             # bucket credit that would leave stock without units to issue.
             product = InventoryProduct.objects.select_for_update().select_related("makerspace").get(pk=product.pk)
+            if quantity > MAX_CONVERSION_UNITS:
+                raise ValidationError({"detail": gettext("Too many individual units for one stock move."),
+                                       "code": "conversion_unit_limit"})
             add_units(product, quantity)
         else:
             try:
@@ -135,6 +139,9 @@ def move_to_printing(actor, item, *, target, data):
         return result
 
 def _assert_move_allowed(item, expected_kind):
+    if item.source_shop_variant_id or item.source_consumable_id:
+        raise ValidationError({"detail": gettext("Use the purchase's own stock workflow."),
+                               "code": "procurement_origin_move_forbidden"})
     if item.kind != expected_kind:
         raise ValidationError({"kind": gettext('Item must be {expected_kind}.').format(expected_kind=expected_kind)})
     if item.status != ToBuyItem.Status.RECEIVED:
@@ -150,6 +157,8 @@ def _positive_quantity(value):
         raise ValidationError({"quantity": gettext("Quantity must be a positive integer.")}) from exc
     if quantity < 1:
         raise ValidationError({"quantity": gettext("Quantity must be at least 1.")})
+    if quantity > MAX_STOCK_QUANTITY:
+        raise ValidationError({"detail": gettext("Receipt quantity is out of range."), "code": "quantity_out_of_range"})
     return quantity
 
 

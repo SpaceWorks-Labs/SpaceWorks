@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Receipt } from "lucide-react";
 
 import { SegmentedControl } from "../../../components/ui";
+import { invalidateRefundViews } from "../refunds/refundsApi";
 import { SettingsEditorActions } from "../SettingsEditorActions";
 import { usePriceDropCheck } from "../priceDrop/usePriceDropCheck";
 import { PricingImpactDialog } from "./PricingImpactDialog";
@@ -31,7 +32,7 @@ export function PricingDomainCard({ makerspaceId, domain }: { makerspaceId: numb
   });
   const save = useMutation({
     mutationFn: (data: PricingDefault) => pricingApi.save(makerspaceId, domain, toWrite(data, draft!)),
-    onSuccess: data => { client.setQueryData(key, data); setImpact(null); },
+    onSuccess: data => { client.setQueryData(key, data); setImpact(null); invalidateRefundViews(client, makerspaceId); },
   });
   const drop = usePriceDropCheck(makerspaceId);
 

@@ -15,6 +15,34 @@ from apps.machines.models_job_fields import JobFlowFields
 from apps.payments.money_model import MoneyDecimalField
 
 
+def accepts_queued_requests(machine):
+    from apps.machines.models_catalog import Machine
+
+    return machine.is_active and machine.status in (
+        Machine.Status.IDLE, Machine.Status.RUNNING, Machine.Status.RESERVED,
+    )
+
+
+def prior_reprint(original, root, key):
+    from apps.hardware_requests.submission_idempotency import IdempotencyKeyReused
+    from apps.machines.service_errors import ServiceInvalidTransition
+
+    rows = MachineServiceRequest.objects.filter(makerspace_id=original.makerspace_id)
+    if key is not None:
+        prior = rows.filter(submission_key_fingerprint=key.key).first()
+        if prior is not None:
+            if prior.submission_payload_fingerprint != key.payload:
+                raise IdempotencyKeyReused()
+            return prior
+    statuses = MachineServiceRequest.Status
+    unfinished = rows.filter(reprint_of=root, status__in=(statuses.ACCEPTED, statuses.IN_PROGRESS,
+                                                           statuses.CHANGES_REQUESTED, statuses.QUOTED,
+                                                           statuses.PENDING)).order_by("pk").first()
+    if unfinished is not None and key is not None:
+        raise ServiceInvalidTransition(gettext("A reprint for this job is already open."))
+    return unfinished
+
+
 class ServiceQueue(models.Model):
     """A makerspace-wide, machine-type-compatible service queue."""
 
@@ -79,7 +107,7 @@ class ServiceBucket(models.Model):
 def get_or_create_default_bucket(machine, *, makerspace=None):
     """Return the locked machine's active default service bucket.
 
-    A service queue is only meaningful on an active, currently-idle machine.  The
+    A service bucket is only meaningful on a machine that can accept queued work. The
     machine row lock serializes competing initializers; the IntegrityError branch
     also covers deployments where a concurrent transaction won before our lock.
     """
@@ -88,15 +116,14 @@ def get_or_create_default_bucket(machine, *, makerspace=None):
     if not getattr(machine, "pk", None):
         raise ValidationError(gettext("Machine must be saved before creating a service bucket."))
     with transaction.atomic():
-        locked = Machine.objects.select_for_update().get(pk=machine.pk)
+        locked = Machine.objects.select_for_update(no_key=True).get(pk=machine.pk)
         expected_makerspace_id = getattr(makerspace, "pk", makerspace)
         if (
             not locked.makerspace_id
-            or not locked.is_active
-            or locked.status != Machine.Status.IDLE
+            or not accepts_queued_requests(locked)
             or (expected_makerspace_id is not None and locked.makerspace_id != expected_makerspace_id)
         ):
-            raise ValidationError(gettext("Only an active idle machine can receive service requests."))
+            raise ValidationError(gettext("Only an active machine in service can receive requests."))
         try:
             bucket, _ = ServiceBucket.objects.get_or_create(
                 machine=locked,
@@ -146,6 +173,8 @@ class MachineServiceRequest(ScopedPiiModelMixin, JobFlowFields, models.Model):
     contact_email = models.TextField(blank=True)
     contact_phone = models.TextField(blank=True)
     public_token = models.UUIDField(default=uuid.uuid4, editable=False, unique=True, db_index=True)
+    submission_key_fingerprint = models.CharField(max_length=64, blank=True, default="", editable=False)
+    submission_payload_fingerprint = models.CharField(max_length=64, blank=True, default="", editable=False)
     legacy_print_request_id = models.PositiveIntegerField(null=True, blank=True, unique=True, editable=False)
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True)
@@ -222,6 +251,11 @@ class MachineServiceRequest(ScopedPiiModelMixin, JobFlowFields, models.Model):
             models.Index(fields=["failed_at"], name="servicereq_failed_idx"),
         ]
         constraints = [
+            models.UniqueConstraint(
+                fields=["makerspace", "submission_key_fingerprint"],
+                condition=~Q(submission_key_fingerprint=""),
+                name="uniq_machine_job_submission_key",
+            ),
             models.CheckConstraint(condition=Q(estimated_minutes__gte=0), name="service_req_est_minutes_nonnegative"),
             models.CheckConstraint(condition=Q(actual_minutes__gte=0), name="service_req_actual_minutes_nonnegative"),
             models.CheckConstraint(condition=Q(fail_percent_complete__gte=0, fail_percent_complete__lte=100), name="service_req_fail_percent_range"),

@@ -1,7 +1,3 @@
-from decimal import Decimal
-
-from django.db.models import DecimalField, Sum
-from django.db.models.functions import Coalesce
 from django.http import Http404
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.generics import ListAPIView
@@ -12,6 +8,7 @@ from apps.makerspaces.editions import require_public_surface
 from apps.apiclients.throttling import ClientTierRateThrottle
 from apps.machines.models import Machine
 from apps.machines.serializers_public_machines import PublicMachineSerializer
+from apps.machines.usage_totals import annotate_machine_usage
 from apps.makerspaces.lookup import get_public_makerspace
 from apps.makerspaces.guards import require_module_for_servable
 from apps.hardware_requests.exceptions import ErrorSerializer
@@ -56,19 +53,12 @@ class PublicMachineListView(ListAPIView):
         require_module_for_servable(makerspace, 'machines')
         if not makerspace.public_site_enabled:
             raise Http404
-        queryset = (
+        queryset = annotate_machine_usage(
             Machine.objects.select_related('machine_type')
             .filter(
                 makerspace=makerspace,
                 is_public=True,
                 is_active=True,
-            )
-            .annotate(
-                usage_total=Coalesce(
-                    Sum('usage_entries__hours'),
-                    Decimal('0'),
-                    output_field=DecimalField(max_digits=12, decimal_places=2),
-                )
             )
             .order_by('name', 'id')
         )

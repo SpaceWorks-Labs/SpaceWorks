@@ -49,6 +49,7 @@ export type DeploymentSummary = DeploymentNoticeData & {
   database_major: number;
   storage: Array<{ label: string; upload: "put" | "post"; versioned: boolean; object_lock: boolean }>;
   last_worker_success_at: string | null;
+  worker_heartbeat?: { state: "live" | "stale" | "never" | "unknown" | "unconfigured"; last_seen_at: string | null };
   last_scheduler_success_at: string | null;
   portable_dump_available: boolean;
   portable_dump_reason?: string;

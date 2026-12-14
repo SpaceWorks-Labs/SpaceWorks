@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({
   action: { mutate: vi.fn(), isPending: false, error: null },
   bulk: { mutate: vi.fn(), isPending: false, error: null as Error | null, data: undefined },
   query: { data: { typed_rows: [{ registrations: 7, attended: 3 }] }, isLoading: false, error: null },
-  download: { mutate: vi.fn(), isPending: false, error: null },
+  filters: new URLSearchParams("subject_kind=event&subject_id=2"),
 }));
 // The participation funnel reads the programme analytics API; the aggregate counts here are the subject.
 vi.mock("./eventProgramme/EventProgrammeAnalytics", () => ({ EventProgrammeAnalytics: () => null }));

@@ -20,7 +20,8 @@ def _clean_pixels(data, max_bytes):
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             with Image.open(BytesIO(data)) as source:
-                if source.format not in {"JPEG", "PNG", "WEBP"} or getattr(source, "n_frames", 1) != 1:
+                if (source.format not in {"JPEG", "MPO", "PNG", "WEBP"}
+                        or (source.format != "MPO" and getattr(source, "n_frames", 1) != 1)):
                     raise ValueError("Unsupported image.")
                 if source.width * source.height > MAX_PIXELS:
                     raise ValueError("Image dimensions are too large.")

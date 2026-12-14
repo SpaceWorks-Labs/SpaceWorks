@@ -4,8 +4,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../../../../lib/api";
-
-type Page<T> = { count: number; next: string | null; previous: string | null; results: T[] };
+import { collectPublicPages } from "../../../../../lib/collectPublicPages";
+import type { PaginatedResponse } from "../../../../../types/inventory";
+import { invalidateJobViews } from "../machineJobsApi";
 export type PrinterBinding = { id: string; makerspace: number; device: string; machine: number | null; enabled: boolean;
   auto_apply_terminal: boolean; created_at: string; updated_at: string };
 export type PrinterJobState = "awaiting" | "reported" | "applied" | "needs_review" | "cancelled";
@@ -33,7 +34,9 @@ export const printerKeys = {
 
 export function usePrinterBindings(space: number) {
   return useQuery({ queryKey: printerKeys.bindings(space),
-    queryFn: () => staffRequest<Page<PrinterBinding>>(`/admin/makerspace/${space}/device-printer-bindings`) });
+    queryFn: () => collectPublicPages(page => staffRequest<PaginatedResponse<PrinterBinding>>(
+      `/admin/makerspace/${space}/device-printer-bindings${page > 1 ? `?page=${page}` : ""}`,
+    )) });
 }
 
 export function useBindingMutation(space: number) {
@@ -50,7 +53,9 @@ export function useBindingMutation(space: number) {
 
 export function usePrinterJobs(space: number) {
   return useQuery({ queryKey: printerKeys.jobs(space),
-    queryFn: () => staffRequest<Page<PrinterJob>>(`/admin/makerspace/${space}/printer-jobs`) });
+    queryFn: () => collectPublicPages(page => staffRequest<PaginatedResponse<PrinterJob>>(
+      `/admin/makerspace/${space}/printer-jobs${page > 1 ? `?page=${page}` : ""}`,
+    )) });
 }
 
 export function usePrinterJob(id: string | null) {
@@ -64,9 +69,14 @@ export function useJobMutation(space: number) {
     mutationFn: (change: { create: { binding_id: string; service_request_id: number; external_job_id: string } } | { apply: string }) =>
       "create" in change ? staffRequest<PrinterJob>(`/admin/makerspace/${space}/printer-jobs`, json("POST", change.create))
         : staffRequest<PrinterJob>(`/admin/printer-jobs/${change.apply}/apply`, json("POST", {})),
-    onSuccess: (job) => {
+    onSuccess: (job, change) => {
       client.setQueryData(printerKeys.job(job.id), job);
       void client.invalidateQueries({ queryKey: printerKeys.jobs(space) });
+      if ("apply" in change) {
+        void invalidateJobViews(client, space, undefined,
+          job.service_request == null ? [] : [{ id: job.service_request, machineId: job.machine }],
+          job.machine ?? undefined);
+      }
     },
   });
 }

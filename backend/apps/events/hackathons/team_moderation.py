@@ -175,6 +175,10 @@ def restore(*, event_id, team_id, actor, data):
         team.leader_id = leader_id if leader_id in {row.member_id for row in rows} else (rows[0].member_id if rows else team.leader_id)
         team.state, team.deleted_at, team.deleted_snapshot, team.version = "forming", None, {}, team.version + 1
         team.save()
+        from apps.events.programme_charges import find_charge
+        from .team_payments import raise_team_charge
+        if ctx.event.status != "cancelled" and find_charge(ctx.event, "team_registration", team.pk) is not None:
+            raise_team_charge(team, actor)
         ctx_record(ctx, "team_restored", team, version=team.version, members=len(rows))
         from .team_notifications import emit_team_locked
         emit_team_locked(team=team, kind="team_membership_updated", member_ids=[row.member_id for row in rows])

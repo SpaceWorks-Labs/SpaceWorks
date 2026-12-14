@@ -20,10 +20,12 @@ def delete_adapter_rows(makerspace):
 
     counts, labels = {}, set()  # object bytes: devices_private_keys, deleted post-commit
     from .storage_reservations import deletion_claim
+    from .module_purge_operations import previewing
     # The purge's tenant lock makes the row -> durable debt transfer atomic.
     # READY alone is not charge provenance for artifacts predating accounting.
-    for artifact in m.AdapterArtifact.objects.filter(makerspace=makerspace):
-        deletion_claim(makerspace, artifact.object_key, artifact.size_bytes, charged=False, claim=False)
+    if not previewing():
+        for artifact in m.AdapterArtifact.objects.filter(makerspace=makerspace):
+            deletion_claim(makerspace, artifact.object_key, artifact.size_bytes, charged=False, claim=False)
     for key, model in (
         ("adapter_artifacts", m.AdapterArtifact), ("adapter_telemetry", m.AdapterTelemetryPoint), ("adapter_telemetry_drops", m.AdapterTelemetryDrop),
         ("adapter_config_versions", m.AdapterConfigVersion), ("adapter_access_caches", m.AdapterAccessCache),

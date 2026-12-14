@@ -35,6 +35,8 @@ class EventStationBadgeView(_StationCookieView):
         request=None, responses={200: StationBadgeSerializer, 403: GENERIC_ERROR, 404: GENERIC_ERROR, 409: GENERIC_ERROR})
     def get(self, request, public_token, registration_id, *args, **kwargs):
         event, credential, session = self.station_session(request, public_token)
+        from .id_cards import require_live_output
+        require_live_output(event)
         badge_prints.require_desk_print(event)
         registration = get_object_or_404(EventRegistration.objects.select_related("event__makerspace"),
                                          pk=registration_id, event=event,
@@ -46,9 +48,12 @@ class EventStationBadgeView(_StationCookieView):
         from .services_capabilities import admit_capabilities
         # The badge row carries the registrant's private name and photo: read it under a live read admission
         # bound to this station's own standing (R26-3), never a staff grant.
+        station_standing = _station_standing(self, request, public_token, event, credential, session)
+        def revalidate(fresh):
+            station_standing(fresh)
+            require_live_output(fresh)
         with grant_scope():
-            admit_capabilities(event, "services_capabilities.authority_read", actor=None,
-                               revalidate=_station_standing(self, request, public_token, event, credential, session))
+            admit_capabilities(event, "services_capabilities.authority_read", actor=None, revalidate=revalidate)
             response = Response(badge_desk.desk_payload(event, registration=registration))
         response["Cache-Control"] = "private, no-store"
         return response

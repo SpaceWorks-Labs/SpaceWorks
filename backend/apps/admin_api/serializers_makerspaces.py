@@ -1,9 +1,13 @@
+from hashlib import sha256
+import json
+
 from django.utils.translation import gettext
 from apps.core.input_bounds import FERNET_200_MAX_BYTES, MaxItemsValidator, MaxUtf8BytesValidator
 from apps.integrations.email_provider_serializers import EmailProviderFields
 from apps.admin_api.serializers_space_email import SpaceEmailSenderFields
 from apps.admin_api.serializers_theme import ThemeConfigField
 from rest_framework import serializers
+from rest_framework.exceptions import APIException
 
 from config.locale_registry import django_languages
 
@@ -23,6 +27,10 @@ from apps.makerspaces.reminder_policy import validate_reminder_lead_hours
 from apps.admin_api.serializers_creation_setup import MakerspaceCreationSetupSerializer, CreationInviteDeliverySerializer
 
 
+class FeaturesChanged(APIException):
+    status_code = 409
+
+
 class MakerspaceSerializer(
     MakerspaceValidationMixin,
     MakerspaceMutationMixin,
@@ -39,6 +47,7 @@ class MakerspaceSerializer(
         return value
 
     def validate(self, attrs):
+        self._apply_feature_delta(attrs)
         attrs = super().validate(attrs)
         fields = ("organization_id", "organization_name")
         supplied = [field for field in fields if field in attrs]
@@ -54,6 +63,30 @@ class MakerspaceSerializer(
                 for field in fields
             })
         return attrs
+
+    def get_features_version(self, obj) -> str:
+        configuration = [sorted(obj.enabled_features or []), sorted(obj.enabled_modules or [])]
+        return sha256(json.dumps(configuration).encode()).hexdigest()
+
+    def _apply_feature_delta(self, attrs):
+        add = attrs.pop("enabled_features_add", None)
+        remove = attrs.pop("enabled_features_remove", None)
+        expected = attrs.pop("expected_features_version", None)
+        if add is None and remove is None and expected is None:
+            return
+        if self.instance is None or expected is None or (add is None and remove is None) or "enabled_features" in attrs:
+            raise serializers.ValidationError(gettext("Send a feature change and its version together, without a full feature list."))
+        if self.get_features_version(self.instance) != expected:
+            raise FeaturesChanged({"code": "stale_version", "detail": gettext("Features changed. Reload before trying again.")})
+        added, removed = set(add or ()), set(remove or ())
+        if added & removed:
+            raise serializers.ValidationError(gettext("A feature cannot be enabled and disabled in the same change."))
+        attrs["enabled_features"] = sorted((set(self.instance.enabled_features or []) | added) - removed)
+
+    features_version = serializers.SerializerMethodField()
+    expected_features_version = serializers.RegexField(r"\A[0-9a-f]{64}\Z", required=False, write_only=True)
+    enabled_features_add = serializers.ListField(child=serializers.CharField(max_length=100), required=False, write_only=True, max_length=1000)
+    enabled_features_remove = serializers.ListField(child=serializers.CharField(max_length=100), required=False, write_only=True, max_length=1000)
 
     organization_id = serializers.IntegerField(
         required=False, write_only=True, min_value=1,
@@ -198,6 +231,7 @@ class MakerspaceSerializer(
             "unavailable_apps",
             "resource_limit_overrides",
             "enabled_features",
+            "features_version", "expected_features_version", "enabled_features_add", "enabled_features_remove",
             "theme_config",
             "branding_config",
             "public_display_name",

@@ -5,7 +5,7 @@ import source from "./NotifyWhenBack.tsx?raw";
 import { NotifyWhenBack } from "./NotifyWhenBack";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("../../lib/api", () => ({ tenantPublicRequest: request }));
+vi.mock("../../lib/api", () => ({ tenantPublicRequest: request, getAccessToken: () => "person-token" }));
 const methods = [...source.matchAll(/method:\s*"(\w+)"/g)].map(match => match[1]);
 beforeEach(() => { request.mockReset(); });
 
@@ -17,17 +17,15 @@ for (const method of methods) {
   for (const outcome of ["success", "refusal"] as const) {
     it(`${method} pending and ${outcome} preserve the correct subscription state`, async () => {
       const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
-      request.mockResolvedValue({ subscribed: true });
-      const view = render(<QueryClientProvider client={client}><NotifyWhenBack slug="lab" productId={7} /></QueryClientProvider>);
-      if (method === "DELETE") {
-        fireEvent.click(screen.getByRole("button", { name: "Notify me when back" }));
-        await screen.findByRole("button", { name: "Cancel notification" });
-      }
+      request.mockResolvedValueOnce({ subscribed: method === "DELETE" });
+      const view = render(<QueryClientProvider client={client}><NotifyWhenBack slug="lab" productId={7} availability={{ mode: "status_only", label: "Unavailable" }} /></QueryClientProvider>);
+      const button = await screen.findByRole("button", { name: method === "POST" ? "Notify me when back" : "Cancel notification" });
+      expect(request).toHaveBeenCalledExactlyOnceWith("lab", "/public/lab/inventory/7/watch/");
       request.mockClear();
       let resolve!: (value: unknown) => void;
       let reject!: (error: Error) => void;
       request.mockImplementationOnce(() => new Promise((yes, no) => { resolve = yes; reject = no; }));
-      fireEvent.click(screen.getByRole("button", { name: method === "POST" ? "Notify me when back" : "Cancel notification" }));
+      fireEvent.click(button);
       await waitFor(() => expect(screen.getByRole("button")).toBeDisabled());
       expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
       expect(request.mock.calls).toEqual([["lab", "/public/lab/inventory/7/watch/",

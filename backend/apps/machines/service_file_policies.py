@@ -85,3 +85,9 @@ def policy_for_queue(queue) -> ServiceFilePolicy:
     policy = value.get("service_file_policy") or default_service_file_policy()
     validate_service_file_policy(policy)
     return get_policy(policy["name"], policy["version"])
+
+
+def policy_for_request(service_request) -> ServiceFilePolicy:
+    if service_request.queue_id:
+        return policy_for_queue(service_request.queue)
+    return policy_for_machine(service_request.bucket.machine)

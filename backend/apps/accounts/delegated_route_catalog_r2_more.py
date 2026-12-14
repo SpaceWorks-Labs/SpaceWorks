@@ -31,6 +31,7 @@ machine-type-document-detail""".split())
 # the `membership.showcase` switch and member unit scope; none is delegable.
 MEMBERSHIP_ROUTES |= frozenset("""admin-showcase-skills admin-showcase-projects admin-showcase-hides
 admin-showcase-hide""".split())
+MEMBERSHIP_ROUTES |= {"admin-presence-my-screen-privacy", "broadcast-history", "broadcast-recipient-preview"}
 # COMP-5: the accounting journal CSV re-checks view_finance (moved here from delegated_route_catalog_r2.py at the ceiling).
 MEMBERSHIP_ROUTES |= frozenset({"finance-accounting-export"})
 # Decision 960 (groupings): dimensions, member values, staff grouping scope and smart groups. Each view re-checks its

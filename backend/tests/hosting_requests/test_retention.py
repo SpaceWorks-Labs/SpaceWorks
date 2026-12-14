@@ -27,7 +27,8 @@ def mail_log(row):
 
 
 def test_deletes_only_expired_unverified_public_rows_and_their_mail_logs(managed):
-    expired, _ = public_row(status=S.PENDING_VERIFICATION, verification_expires_at=ago(minutes=1))
+    expired, _ = public_row(status=S.PENDING_VERIFICATION, verification_expires_at=ago(days=8))
+    recoverable, _ = public_row(status=S.PENDING_VERIFICATION, verification_expires_at=ago(minutes=1))
     fresh, _ = public_row(status=S.PENDING_VERIFICATION, verification_expires_at=ago(minutes=-60))
     invited, _ = invited_row(
         makerspace=space("retention-inviter"), status=S.PENDING_VERIFICATION,
@@ -40,7 +41,7 @@ def test_deletes_only_expired_unverified_public_rows_and_their_mail_logs(managed
     assert retention.sweep()["deleted"] == 1
     assert not HostingRequest.objects.filter(pk=expired.pk).exists()
     assert not EmailLog.objects.filter(pk=log.pk).exists()
-    assert set(HostingRequest.objects.values_list("pk", flat=True)) == {fresh.pk, invited.pk, submitted.pk}
+    assert set(HostingRequest.objects.values_list("pk", flat=True)) == {recoverable.pk, fresh.pk, invited.pk, submitted.pk}
     assert EmailLog.objects.filter(pk=kept_log.pk).exists()
 
 
@@ -99,7 +100,7 @@ def test_each_run_is_bounded(managed, monkeypatch):
     monkeypatch.setattr(retention, "BATCH", 2)
     monkeypatch.setattr(retention, "MAX_LOOPS", 2)
     for _ in range(5):
-        public_row(status=S.PENDING_VERIFICATION, verification_expires_at=ago(hours=1))
+        public_row(status=S.PENDING_VERIFICATION, verification_expires_at=ago(days=8))
     assert retention.sweep()["deleted"] == 4
     assert HostingRequest.objects.count() == 1
     assert retention.sweep()["deleted"] == 1

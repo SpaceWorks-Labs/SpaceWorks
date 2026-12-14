@@ -18,7 +18,7 @@ RELATIONS = {
 }
 
 
-def load(kind, makerspace_id, ids, *, scope_id=None, scoped=False):
+def load(kind, makerspace_id, ids, *, scope_id=None, scoped=False, skip_revoked=None):
     filters = {"makerspace_id": makerspace_id, "pk__in": ids}
     parent = {"programme_card": "programme_id", "event_card": "event_id"}.get(kind)
     if scoped and parent:
@@ -26,7 +26,13 @@ def load(kind, makerspace_id, ids, *, scope_id=None, scoped=False):
     rows = spec_for(kind).model().objects.filter(**filters)
     if kind == "member_card":
         rows = rows.filter(servable_q("makerspace"))
-    cards = {row.pk: row for row in rows.select_related(*RELATIONS[kind])}
+    spec = spec_for(kind)
+    cards = {}
+    for row in rows.select_related(*RELATIONS[kind]):
+        if skip_revoked is not None and spec.standing(row) == "revoked":
+            skip_revoked.append(row.pk)
+        else:
+            cards[row.pk] = row
     return [cards[pk] for pk in ids if pk in cards]
 
 

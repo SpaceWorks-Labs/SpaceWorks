@@ -88,7 +88,7 @@ describe("device adapters console", () => {
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Pause" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/adapter-bindings/b1/commands",
-      { method: "POST", body: JSON.stringify({ capability: "control", command: "pause", params: {} }) }));
+      { method: "POST", headers: { "Idempotency-Key": expect.any(String) }, body: JSON.stringify({ capability: "control", command: "pause", params: {} }) }));
   });
 
   it("binds a machine and shows binding_exists in plain words", async () => {

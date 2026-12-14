@@ -8,6 +8,7 @@ SOURCE_LOCAL_AUDIT_EDGES = frozenset(
         ("event.registration_attended", "operation_id"),
         ("event.registration_attended", "session_id"),
         ("event.station_session_started", "session_id"),
+        ("event.station_session_ended", "session_id"),
         ("audit.signing_key_rotation_aborted", "rotation_id"),
         ("audit.signing_key_rotation_started", "rotation_id"),
         ("audit.signing_key_rotation_completed", "rotation_id"),

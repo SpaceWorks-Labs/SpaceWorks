@@ -76,7 +76,11 @@ export function OverviewTab({ machine, makerspaceId, canManageMachines, canEdit,
   const lifecycle = useMutation({
     mutationFn: (action: "retire" | "unretire") =>
       action === "retire" ? retireMachine(machine.id) : unretireMachine(machine.id),
-    onSuccess: refreshMachine,
+    onSuccess: () => Promise.all([
+      refreshMachine(),
+      queryClient.invalidateQueries({ queryKey: ["machine-downtime", machine.id] }),
+      queryClient.invalidateQueries({ queryKey: ["machine-lockout", machine.id] }),
+    ]),
   });
   const updateField = (field: keyof MachineForm, value: string) =>
     setForm((current) => ({ ...current, [field]: value }));

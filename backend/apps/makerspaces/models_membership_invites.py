@@ -22,7 +22,7 @@ class MembershipInviteLink(models.Model):
     unit = models.ForeignKey("makerspaces.MemberUnit", null=True, blank=True, on_delete=models.SET_NULL,
                              related_name="invite_links")
     #: Decision 975: grouping values the link presets, `{"<dimension_id>": value_id}` (`membership.groupings`).
-    grouping_values = models.JSONField(default=dict, blank=True)
+    grouping_values = models.JSONField(default=dict, db_default={}, blank=True)
     max_uses = models.PositiveIntegerField(default=1)
     uses = models.PositiveIntegerField(default=0)
     expires_at = models.DateTimeField(null=True, blank=True)

@@ -3,6 +3,7 @@ from uuid import uuid4
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
 from django.db.models import F, Q
 from apps.encryption.mappers import ScopedPiiModelMixin
@@ -117,3 +118,17 @@ class Booking(ScopedPiiModelMixin, BookingArrivalFields, BookingDepartureFields)
             if original.pricing_snapshot != self.pricing_snapshot:
                 raise ValidationError(gettext("A booking's requested price is frozen."))
         super().save(*args, **kwargs)
+
+
+class BookingSubmission(models.Model):
+    """Committed result of one scoped booking or recurrence submission."""
+
+    space = models.ForeignKey(BookableSpace, on_delete=models.CASCADE, related_name="+")
+    key = models.CharField(max_length=64)
+    payload_digest = models.CharField(max_length=64)
+    result = models.JSONField(encoder=DjangoJSONEncoder)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["space", "key"], name="booking_submission_space_key"),
+        ]

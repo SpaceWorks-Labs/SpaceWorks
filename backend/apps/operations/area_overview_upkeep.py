@@ -6,8 +6,6 @@ type narrowing) and `inventory.consumables.consumable_rows` (inventory view acti
 machine scope, pool scope) -- so grouping never shows a row the flat list would not.
 """
 
-from decimal import Decimal
-
 from rest_framework.exceptions import NotFound
 
 from apps.operations.area_tree import GroupTree, money_text, none_key
@@ -57,6 +55,7 @@ def tobuy_tree(actor, space, *, areas=None, status="open"):
     from apps.makerspaces.folded_capabilities import TOBUY_KEYS, require_any_capability
     from apps.procurement import access
     from apps.procurement.models import ToBuyItem
+    from apps.procurement.reports import with_purchase_totals
 
     require_any_capability(space, TOBUY_KEYS)
     if not access.can_use(actor, space.pk):
@@ -69,7 +68,7 @@ def tobuy_tree(actor, space, *, areas=None, status="open"):
     elif status != "all":
         rows = rows.filter(status=status)
     tree = GroupTree()
-    for item in rows.order_by("name", "pk"):
+    for item in with_purchase_totals(rows).order_by("name", "pk"):
         area = "machines" if item.kind == ToBuyItem.Kind.PRINTING else "inventory"
         if areas and area not in areas:
             continue
@@ -80,11 +79,14 @@ def tobuy_tree(actor, space, *, areas=None, status="open"):
         else:
             category = _tobuy_category(item)
             path = [area_step(area), category_step(getattr(category, "pk", None), getattr(category, "name", ""))]
-        unit = item.actual_unit_cost if item.actual_unit_cost is not None else item.estimated_unit_cost
-        cost = (unit or Decimal("0")) * item.quantity
-        tree.add(path, attention=int(item.status == "requested"), money={"": cost}, item={
+        if item.actual_line is not None:
+            cost, currency = item.actual_line, item.actual_line_currency
+        else:
+            cost, currency = item.estimated_line, item.estimated_currency
+        money = {currency: cost} if currency and cost is not None else None
+        tree.add(path, attention=int(item.status == "requested"), money=money, item={
             "id": item.pk, "label": item.name, "status": item.status, "quantity": item.quantity,
-            "amount": money_text(cost), "currency": ""})
+            "amount": money_text(cost), "currency": currency})
     return tree
 
 

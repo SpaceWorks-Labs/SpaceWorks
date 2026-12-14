@@ -5,27 +5,33 @@ import { Field, Modal } from "../../../components/ui";
 import { staffShopError } from "./staffShopApi";
 import type { ReturnRow, ShopStaffOrder } from "./staffShopOrdersApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useOperationId } from "../eventProgramme/useOperationId";
 
 type Row = { quantity: number; disposition: ReturnRow["disposition"] };
 
 /** Taking items back: per line, how many and whether they go back on the shelf or are written off. */
 export function ShopReturnDialog({ open, onClose, order, pending, error, onSubmit }: {
   open: boolean; onClose: () => void; order: ShopStaffOrder; pending: boolean; error: unknown;
-  onSubmit: (rows: ReturnRow[], reason: string) => void;
+  onSubmit: (rows: ReturnRow[], reason: string, key: string) => void;
 }) {
   const returned = (lineId: number) => order.returns.filter(row => row.line_id === lineId).reduce((sum, row) => sum + row.quantity, 0);
   const [rows, setRows] = useState<Record<number, Row>>({});
   const [reason, setReason] = useState("");
+  const operationId = useOperationId();
   const chosen = Object.entries(rows).filter(([, row]) => row.quantity > 0)
     .map(([lineId, row]) => ({ line_id: Number(lineId), quantity: row.quantity, disposition: row.disposition }));
   const set = (lineId: number, patch: Partial<Row>) =>
     setRows(current => ({ ...current, [lineId]: { ...(current[lineId] ?? { quantity: 0, disposition: "restock" }), ...patch } }));
-  return <Modal open={open} onClose={onClose} title={t`Return items`} size="xl"
+  return <Modal open={open} onClose={() => { if (!pending) onClose(); }} title={t`Return items`} size="xl"
     footer={<div className="flex flex-wrap justify-end gap-2">
       <button type="button" className="desk-button min-h-11" onClick={onClose} disabled={pending}>{t`Close`}</button>
       <button type="submit" form="shop-return" className="desk-button-primary min-h-11" disabled={pending || !chosen.length || !reason.trim()}>
         {pending ? <><BoxArt size={16} mono />{t`Working…`}</> : t`Record return`}</button></div>}>
-    <form id="shop-return" className="grid gap-4" onSubmit={event => { event.preventDefault(); onSubmit(chosen, reason.trim()); }}>
+    <form id="shop-return" className="grid gap-4" onSubmit={event => {
+      event.preventDefault();
+      if (pending || !chosen.length || !reason.trim()) return;
+      onSubmit(chosen, reason.trim(), operationId([order.id, chosen, reason.trim()]));
+    }}>
       <p className="text-sm">{t`The refund is not paid here: a refund case opens for the money, and staff approve it in the Refunds tab.`}</p>
       {order.lines.map(line => {
         const left = line.quantity - returned(line.id);

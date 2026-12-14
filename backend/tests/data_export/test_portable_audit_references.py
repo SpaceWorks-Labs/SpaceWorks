@@ -1,5 +1,6 @@
 import json
 from datetime import timedelta
+from types import SimpleNamespace
 
 import pytest
 from django.utils import timezone
@@ -11,6 +12,7 @@ from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem
 from apps.hardware_requests.request_workflow import accept_request
 from apps.inventory.models import InventoryProduct
 from apps.makerspaces.models import MakerspaceMembership, MakerspaceRole
+from apps.tenant_migration.semantic_remap import _remap_audit_dict
 from tests.encryption.conftest import enabled_encryption
 from tests.data_export.portable_helpers import (
     archive_files,
@@ -158,8 +160,26 @@ def test_workflow_dictionary_key_ids_follow_the_declared_pk_map():
         for row in csv_rows(files, "audit/audit_log.csv")
         if row["action"] == "request.accepted"
     )
-    assert json.loads(row["meta"])["accepted"] == {str(item.pk): 1}
+    meta = json.loads(row["meta"])
+    assert meta["accepted"] == {str(item.pk): 1}
+    assert meta["items"] == [{"item_id": item.pk, "product_id": product.pk, "accepted": 1}]
+    assert [stock["product_id"] for stock in meta["stock"]] == [product.pk]
     assert "source:" not in row["meta"]
+
+    target_item, target_product = item.pk + 1000, product.pk + 2000
+    mapping = {(HardwareRequestItem, item.pk): target_item, (InventoryProduct, product.pk): target_product}
+    pk_map = SimpleNamespace(lookup=lambda model, value: mapping[model, int(value)])
+    remapped = _remap_audit_dict(row["action"], meta, pk_map, "")
+    assert remapped["accepted"] == {str(target_item): 1}
+    assert remapped["items"] == [{"item_id": target_item, "product_id": target_product, "accepted": 1}]
+    assert remapped["stock"] == [{**meta["stock"][0], "product_id": target_product}]
+
+    legacy_items = [{"item_id": f"source:{item.pk}", "product_id": f"source:{product.pk}", "accepted": 1}]
+    legacy_stock = [{**meta["stock"][0], "product_id": f"source:{product.pk}"}]
+    legacy = _remap_audit_dict(row["action"], {**meta, "items": legacy_items, "stock": legacy_stock}, pk_map, "")
+    assert legacy["accepted"] == {str(target_item): 1}
+    assert legacy["items"] == legacy_items
+    assert legacy["stock"] == legacy_stock
 
 
 def _deleted_presign(makerspace, actor, *, with_cleanup_audit):

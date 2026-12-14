@@ -1,7 +1,8 @@
 import { t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { staffRequest } from "../../lib/api";
+import { staffRequest, tenantPublicRequest } from "../../lib/api";
+import { accountStatusRefusal } from "../../lib/api/errors";
 import { Field } from "../../components/ui";
 import { LogoLoader } from "../../components/LogoLoader";
 
@@ -34,6 +35,17 @@ export function useKitChecklist(path: string, body: object, enabled = true,
       token, values: { ...(current.token === token ? current.values : {}), [key]: value },
     })),
   };
+}
+
+export async function toolChecklistRequest(slug: string, body: object, returning: boolean, preview: () => Promise<KitPreview>) {
+  try {
+    return await preview();
+  } catch (error) {
+    if (!returning || accountStatusRefusal(error) !== "restricted") throw error;
+    return tenantPublicRequest<KitPreview>(slug, `/public/${slug}/tools/return?checklist=true`, {
+      method: "POST", body: JSON.stringify(body),
+    });
+  }
 }
 
 function staffPreview(path: string, body: object) {

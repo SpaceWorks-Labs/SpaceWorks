@@ -17,12 +17,17 @@ export function useBookingConfirmation(slug: string, token: string) {
   return { detail, rotate };
 }
 
-export async function downloadBookingFile(slug: string, token: string, kind: "png" | "ics" | "pdf") {
+export async function downloadBookingFile(slug: string, token: string, kind: "png" | "ics" | "pdf", booking?: Pick<BookingConfirmation, "space_name" | "starts_at" | "timezone">) {
   const blob = await memberRequestBlob(confirmationPath(slug, token) + (kind === "png" ? "confirmation.png" : kind === "pdf" ? "pass.pdf" : "calendar.ics"));
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `booking.${kind}`;
+  const room = booking?.space_name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "booking";
+  const dateParts = booking ? new Intl.DateTimeFormat("en", {
+    timeZone: booking.timezone, year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date(booking.starts_at)) : [];
+  const date = dateParts.length ? ["year", "month", "day"].map(part => dateParts.find(item => item.type === part)?.value).join("-") : "";
+  link.download = `${room}${date ? `-${date}` : ""}.${kind}`;
   link.click();
   URL.revokeObjectURL(url);
 }

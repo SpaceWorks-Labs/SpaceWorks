@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { CameraCapture } from "../../components/ui";
+import { GALLERY_ACCEPT, imageUploadMime } from "../../components/ui/galleryUpload";
 import { publicV1Request, staffRequest } from "../../lib/api";
 
 type PresignResponse = {
@@ -53,7 +54,7 @@ export async function uploadPublicImage(
   const presigned = await request<PresignResponse>(endpoint, {
     method: "POST",
     body: JSON.stringify({
-      content_type: file.type || "application/octet-stream",
+      content_type: imageUploadMime(file) || "application/octet-stream",
       filename: file.name,
       ...extraBody,
       size: file.size,
@@ -210,7 +211,7 @@ export function ImageUploader({
               id={inputId}
               ref={inputRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept={GALLERY_ACCEPT}
               disabled={disabled || status === "uploading"}
               onChange={(event) => {
                 const file = event.target.files?.[0];

@@ -18,7 +18,7 @@ export function LayerList({ layers, selectedId, onSelect, onMove, onToggle, onDu
         aria-pressed={layer.id === selectedId} onClick={() => onSelect(layer.id)}>{name}</button>
       <button className="desk-button min-h-11 min-w-11" type="button" aria-label={t`Send ${name} backward`} disabled={index === 0} onClick={() => onMove(index, index - 1)}><ArrowUp size={16} aria-hidden="true" /></button>
       <button className="desk-button min-h-11 min-w-11" type="button" aria-label={t`Bring ${name} forward`} disabled={index === layers.length - 1} onClick={() => onMove(index, index + 1)}><ArrowDown size={16} aria-hidden="true" /></button>
-      <button className="desk-button min-h-11 min-w-11" type="button" aria-pressed={Boolean(layer.locked)} aria-label={`${layer.locked ? "Unlock" : "Lock"} ${name}`} onClick={() => onToggle(layer.id, "locked")}>
+      <button className="desk-button min-h-11 min-w-11" type="button" aria-pressed={Boolean(layer.locked)} aria-label={layer.locked ? t`Unlock ${name}` : t`Lock ${name}`} onClick={() => onToggle(layer.id, "locked")}>
         {layer.locked ? <Lock size={16} aria-hidden="true" /> : <LockOpen size={16} aria-hidden="true" />}</button>
       <button className="desk-button min-h-11 min-w-11" type="button" aria-pressed={Boolean(layer.hidden)} disabled={PROTECTED.includes(layer.type)}
         aria-label={PROTECTED.includes(layer.type) ? t`${name} always prints` : layer.hidden ? t`Show ${name}` : t`Hide ${name}`} onClick={() => onToggle(layer.id, "hidden")}>

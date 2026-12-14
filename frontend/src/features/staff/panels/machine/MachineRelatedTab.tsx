@@ -17,8 +17,7 @@ import type { StaffJob } from "./machineJobsApi";
 import { LogoLoader } from "../../../../components/LogoLoader";
 import { isRetryable } from "../../../../lib/api/errors";
 
-/** `GET machine-bookings` row (decision 242, MC11), hand-typed until the client is regenerated. */
-type MachineBookingRow = { id: number; machine_id: number; machine_name: string; member_name: string; starts_at: string; ends_at: string; status: string };
+import type { MachineBookingRow } from "./MachineBookingsScreen";
 
 /** The drawer's own tabs this tab can jump to (they are siblings, not links). */
 export type DrawerJump = { key: string; label: string };

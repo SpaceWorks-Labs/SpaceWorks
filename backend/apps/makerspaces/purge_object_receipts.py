@@ -1,0 +1,80 @@
+"""Reconcile the exact storage keys retained by committed tenant purges."""
+
+from datetime import timedelta
+import logging
+
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
+
+from apps.backup.models import DeploymentRecoveryState
+from apps.evidence import storage
+from apps.object_storage import delete_all_versions
+from apps.storage_capabilities.budget import raise_if_fenced
+from .models_purge_receipts import TenantPurgeObjectReceipt
+from .models_storage_reservations import StorageQuotaReservation
+
+logger = logging.getLogger(__name__)
+
+
+def record_purge_object_receipts(makerspace_id, private_keys, public_keys):
+    endpoint = settings.AWS_S3_ENDPOINT_URL or ""
+    locators = {(endpoint, settings.AWS_STORAGE_BUCKET_NAME, key) for key in private_keys}
+    for key in public_keys:
+        locators.add((endpoint, settings.PUBLIC_IMAGE_BUCKET, key))
+        locators.add((endpoint, settings.PUBLIC_IMAGE_BUCKET, f"staging/{key}"))
+    for row in StorageQuotaReservation.objects.filter(makerspace_id=makerspace_id).iterator():
+        locators.update({
+            (row.storage_endpoint, row.bucket, row.staging_key),
+            (row.storage_endpoint, row.final_bucket, row.object_key),
+            (row.storage_endpoint, row.final_bucket, row.final_key),
+        })
+    now = timezone.now()
+    TenantPurgeObjectReceipt.objects.bulk_create([
+        TenantPurgeObjectReceipt(
+            source_makerspace_id_snapshot=makerspace_id, storage_endpoint=endpoint,
+            bucket=bucket, object_key=key, next_reconcile_at=now,
+        )
+        for endpoint, bucket, key in sorted(locators)
+    ])
+    return len(locators)
+
+
+def reconcile_purge_objects(*, makerspace_id=None, now=None, limit=100):
+    now = now or timezone.now()
+    if not DeploymentRecoveryState.objects.filter(pk=1, mode=DeploymentRecoveryState.Mode.NORMAL).exists():
+        return 0
+    due = TenantPurgeObjectReceipt.objects.filter(next_reconcile_at__lte=now)
+    if makerspace_id is not None:
+        due = due.filter(source_makerspace_id_snapshot=makerspace_id)
+    return sum(_reconcile_one(pk, now) for pk in due.order_by("next_reconcile_at", "pk")
+               .values_list("pk", flat=True)[:limit])
+
+
+@transaction.atomic
+def _reconcile_one(pk, now):
+    row = TenantPurgeObjectReceipt.objects.select_for_update(skip_locked=True).filter(
+        pk=pk, next_reconcile_at__lte=now,
+    ).first()
+    if row is None:
+        return False
+    try:
+        if row.storage_endpoint != (settings.AWS_S3_ENDPOINT_URL or ""):
+            raise storage.StorageUnavailable("Purge receipt storage endpoint has changed.")
+        client = storage._client()
+        try:
+            if not delete_all_versions(client, bucket=row.bucket, key=row.object_key).absence_confirmed:
+                raise storage.StorageUnavailable("Purge object absence was not confirmed.")
+        finally:
+            client.close()
+    except Exception as exc:
+        raise_if_fenced(exc)
+        logger.warning("tenant_purge_object_reconcile_failed",
+                       extra={"receipt_id": row.pk, "error_type": type(exc).__name__})
+        row.next_reconcile_at = now + timedelta(minutes=60)
+        row.save(update_fields=["next_reconcile_at"])
+        return False
+    row.next_reconcile_at = now + timedelta(hours=6)
+    row.last_reconciled_at = now
+    row.save(update_fields=["next_reconcile_at", "last_reconciled_at"])
+    return True

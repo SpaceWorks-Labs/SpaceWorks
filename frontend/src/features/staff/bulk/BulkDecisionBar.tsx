@@ -1,15 +1,20 @@
 import { t } from "@lingui/core/macro";
 import { useId, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { ConfirmDialog, ErrorText, Field } from "../../../components/ui";
+import { ConfirmDialog, ErrorText, Field, Modal } from "../../../components/ui";
 import { StructuredApiError, staffRequest } from "../../../lib/api";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 
 export const BULK_LIMIT = 50;
 export type BulkRow = { id: number; label: string };
-export type BulkDecision = { key: string; label: string; needsReason?: boolean; danger?: boolean };
+export type BulkDecision = {
+  key: string; label: string; needsReason?: boolean; danger?: boolean;
+  confirmMessage?: (ids: number[]) => string;
+  canSubmit?: (ids: number[]) => boolean;
+  confirmMembership?: (ids: number[]) => boolean;
+};
 type Result = { decided: number; ids: number[] };
-type Batch = { path: string; ids: number[]; reason: string };
+type Batch = { path: string; ids: number[]; reason: string; keep_membership?: boolean };
 
 function causeText(cause: unknown): string {
   if (cause === "not_found") return new StructuredApiError(404, { code: "not_found" }).message;
@@ -54,11 +59,13 @@ function BulkDecisionPanel({ title, rows, decisions, path, onDone }: BarProps) {
   const [reason, setReason] = useState("");
   // UX-8.7: a danger decision (reject, decline) for many people asks first, naming the count.
   const [confirming, setConfirming] = useState<BulkDecision | null>(null);
+  const [keepMembership, setKeepMembership] = useState<boolean | null>(null);
   const sending = useRef(false);
   const decisionLabel = confirming?.label ?? "";
   const count = selected.length;
+  const chooseMembership = confirming?.confirmMembership?.(selected) === true;
   const decide = useMutation({
-    mutationFn: ({ path, ids, reason }: Batch) => staffRequest<Result>(path, { method: "POST", body: JSON.stringify({ ids, reason }) }),
+    mutationFn: ({ path, ...body }: Batch) => staffRequest<Result>(path, { method: "POST", body: JSON.stringify(body) }),
     onSuccess: () => { setSelected([]); setReason(""); onDone(); },
     onSettled: () => { sending.current = false; setConfirming(null); },
   });
@@ -68,8 +75,11 @@ function BulkDecisionPanel({ title, rows, decisions, path, onDone }: BarProps) {
     decide.mutate(batch);
   };
   const submit = (decision: BulkDecision) => {
-    if (!selected.length || (decision.needsReason && !reason.trim())) return;
-    send({ path: path(decision.key), ids: selected, reason: reason.trim() });
+    if (!selected.length || (decision.needsReason && !reason.trim()) || decision.canSubmit?.(selected) === false) return;
+    const membership = decision.confirmMembership?.(selected) === true;
+    if (membership && keepMembership === null) return;
+    send({ path: path(decision.key), ids: selected, reason: reason.trim(),
+      ...(membership ? { keep_membership: keepMembership! } : {}) });
   };
   const visible = rows;
   const toggle = (rowId: number) => setSelected(current => current.includes(rowId) ? current.filter(value => value !== rowId)
@@ -102,19 +112,35 @@ function BulkDecisionPanel({ title, rows, decisions, path, onDone }: BarProps) {
         <input className="desk-input" maxLength={500} value={reason} onChange={event => setReason(event.target.value)} />
       </Field> : null}
       <div className="flex flex-wrap gap-2">{decisions.map(decision => {
-        const blocked = !selected.length || decide.isPending || Boolean(decision.needsReason && !reason.trim());
+        const blocked = !selected.length || decide.isPending || Boolean(decision.needsReason && !reason.trim()) || decision.canSubmit?.(selected) === false;
+        const needsConfirmation = decision.danger || Boolean(decision.confirmMessage);
         return <button key={decision.key} type="button" className={decision.danger ? "desk-button-danger min-h-11" : "desk-button-primary min-h-11"}
-          disabled={blocked} onClick={() => decision.danger ? setConfirming(decision) : submit(decision)}>
-          {`${decision.label}${decision.danger ? "…" : ""} (${selected.length})`}</button>;
+          disabled={blocked} onClick={() => { if (needsConfirmation) { setKeepMembership(null); setConfirming(decision); } else submit(decision); }}>
+          {`${decision.label}${needsConfirmation ? "…" : ""} (${selected.length})`}</button>;
       })}</div>
       <p role="status" className="text-sm text-muted">{decide.isPending ? t`Deciding ${selected.length}…` : decide.isSuccess ? t`Done: ${decide.data.decided} decided.` : t`${selected.length} selected`}</p>
       {errors.general ? <ErrorText message={errors.general} onRetry={retry} /> : null}
     </fieldset> : null}
-    <ConfirmDialog open={Boolean(confirming)} tone="danger" pending={decide.isPending}
+    <ConfirmDialog open={Boolean(confirming) && !chooseMembership} tone="danger" pending={decide.isPending}
       title={t`${decisionLabel} ${count} selected?`}
-      message={t`All ${count} selected are decided together, and this cannot be undone from here.`}
+      message={confirming?.confirmMessage?.(selected) ?? t`All ${count} selected are decided together, and this cannot be undone from here.`}
       confirmLabel={`${decisionLabel} (${count})`}
       onCancel={() => setConfirming(null)}
       onConfirm={() => { if (confirming) submit(confirming); }} />
+    <Modal open={chooseMembership} busy={decide.isPending} title={t`${decisionLabel} ${count} selected?`}
+      onClose={() => setConfirming(null)} footer={<div className="desk-actions flex flex-wrap justify-end gap-2">
+        <button type="button" className="desk-button" disabled={decide.isPending} onClick={() => setConfirming(null)}>{t`Cancel`}</button>
+        <button type="button" className="desk-button-primary" disabled={decide.isPending || keepMembership === null}
+          onClick={() => { if (confirming) submit(confirming); }}>{decisionLabel}</button>
+      </div>}>
+      <p className="text-sm">{confirming?.confirmMessage?.(selected)}</p>
+      <fieldset className="mt-3" disabled={decide.isPending}>
+        <legend className="font-semibold">{t`Membership terms for these refunds`}</legend>
+        <label className="flex min-h-11 items-center gap-2"><input type="radio" name={`${id}-membership`}
+          checked={keepMembership === true} onChange={() => setKeepMembership(true)} />{t`Keep the memberships`}</label>
+        <label className="flex min-h-11 items-center gap-2"><input type="radio" name={`${id}-membership`}
+          checked={keepMembership === false} onChange={() => setKeepMembership(false)} />{t`End the membership terms`}</label>
+      </fieldset>
+    </Modal>
   </div>;
 }

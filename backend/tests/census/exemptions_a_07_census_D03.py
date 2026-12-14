@@ -1,46 +1,30 @@
 """D03 per-site review, lane A (apps a-l), decision 827: exact key -> (AST fingerprint, site-specific reason)."""
 EXEMPTIONS = {
     'apps/admin_api/api_client_views.py::ApiClientDetailView.perform_update::save#1': (
-        '039f22447ba57ca20488120ceb25ab59d79b8cc61a524dd23ece35983943ea7c',
+        'cf108d52dc03872ad8be1e3e60dceebc1cff9e0e1a7423b19d854e62c000a67d',
         'FIX-840: every PATCH now re-reads the row with ApiClient.objects.select_for_update().get(pk=...) inside the atomic block before serializer.save(), so a stale instance never overwrites a concurrent revoke or rename'),
     'apps/card_designs/font_fetch.py::request_family::update#1': (
         '0a2beb345cffe52c05db6dd8cdd642c88de89e6c9d65845545cc99448f2cccd8',
         'FIX-840: the UPDATE is filtered state=FAILED (compare-and-set in the database) and only a caller whose update matched queues the weight, so a row a concurrent fetch moved to PENDING or READY is never overwritten'),
-    'apps/hardware_requests/handover_issue_helpers.py::issue_individual_assets::save#1': (
-        'f1775c0802a55ef62c3b9bea62eb26b7ca3cfb4f358bf29fe6a8879cf7d3e171',
-        'the function takes select_for_update (QrCode.objects.select_for_update()) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     # 1290 sweep: translated box assignment errors; reviewed guard still holds at apps/hardware_requests/handover_workflow.py:39 (makerspace row lock)
-    'apps/hardware_requests/handover_workflow.py::assign_box::create#1': (
-        '56eca0bcbb642121a52b2c8088e9d45e003098a3a0aa4a180162d96758f33dc1',
-        'The transaction locks the makerspace and request before checking ACCEPTED, then locks the active box before checking occupancy. The BoxScan insert records the assignment under those same locks (apps/hardware_requests/handover_workflow.py:39)'),
+    'apps/hardware_requests/handover_workflow.py::assign_box::create#1': ('582d7d641f9db8e41b5f03e5076e0491914568f552b9fe3e3af6b2d4a6e80022', 'The makerspace and request locks serialize the box assignment and its append-only scan.'),
     'apps/hardware_requests/notification_loan_lifecycle.py::notify::save#1': (
         'a92b04cb59f0ba9f3a4a1bbbf84ae43122368a36c322060e77623adbdbdf2b68',
         'the function takes select_for_update (row = rbac.scope_notification_policy(HardwareRequest.objects.select_for_update(),) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     # 1290 sweep: added account-only renewal scoping; reviewed guard still holds at apps/hardware_requests/renewal_workflow.py:117 (tenant-scoped loan row lock)
     'apps/hardware_requests/renewal_workflow.py::renew_loan::save#1': (
-        '34127047adcf40a79d261ced205782bc14c5843316030d9c129ed1635f7ff2ca',
+        '6533f94d61e477d2c74496aa5af6e9d96b0a264a9fdd6b42d134cc9a66a8ae68',
         'Renewal locks the scoped loan FOR UPDATE in the locked makerspace. Member scope requires the exact requester and staff scope is checked for the loan source before eligibility is rechecked and the renewal count and due date are saved (apps/hardware_requests/renewal_workflow.py:117)'),
     'apps/hardware_requests/replay_prepare.py::prepare::create#1': (
         '3ec09b57b5727367332226e221d850532c9fe7e36cd39b22c31a56a39ea7300d',
         'the function takes select_for_update (existing = ReplayCommand.objects.select_for_update().filter(**owner).first()) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/hardware_requests/self_checkout_helpers.py::_checkout_box::update#1': (
-        'b88cdcaf9ae2bc23e1c33a27b3c0852892a55135709c1f00399880ac4e819a0b',
-        'asset_filters is a local dict; dict.update is a pure in-memory call, not a database write'),
-    'apps/hardware_requests/self_checkout_helpers.py::_return_request_items::save#1': (
-        '0f387e3f1851dbbf5e54e05a25c5e5cc0cdd1fe755305bf4e778f596ebc65466',
-        'the function takes select_for_update (items = list(request.items.select_for_update())) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
+    'apps/hardware_requests/self_checkout_helpers.py::_checkout_box::update#1': ('8e7a76d89b9d9d24b7bc6c2a2fa3d34bd1201a15503e12bc575bfa62dc7fc38e', 'Checkout locks the tenant, box and selected assets before issuing stock and setting the scoped units to issued.'),
     # 1290 sweep: translated return validation errors; reviewed guard still holds at apps/hardware_requests/self_checkout_returns.py:56 (makerspace row lock)
-    'apps/hardware_requests/self_checkout_returns.py::return_tool::create#1': (
-        '3cf767264f78aecdac0617bcbd3a03b78fa3aca42fd9fe6958348f60e82b0bde',
-        'The transaction locks the makerspace, then reads the CHECKED_OUT loan FOR UPDATE and checks the requester and any contact key. The ReturnEvent insert and returned-state save commit together under those locks (apps/hardware_requests/self_checkout_returns.py:56)'),
+    'apps/hardware_requests/self_checkout_returns.py::return_tool::create#1': ('c234dfdd57491fc578325773f54064ffb82678c91bfba6d8d15fcb1c02a8b6d8', 'The locked makerspace servability check, active QR loan and single-use evidence checks precede the return event.'),
     # 1290 sweep: translated return validation errors; reviewed guard still holds at apps/hardware_requests/self_checkout_returns.py:56 (makerspace row lock)
-    'apps/hardware_requests/self_checkout_returns.py::return_tool::create#2': (
-        '3cf767264f78aecdac0617bcbd3a03b78fa3aca42fd9fe6958348f60e82b0bde',
-        'The transaction locks the makerspace and the CHECKED_OUT loan and verifies the borrower. The return QrScanEvent is inserted after the returned-state save under those same locks (apps/hardware_requests/self_checkout_returns.py:56)'),
+    'apps/hardware_requests/self_checkout_returns.py::return_tool::create#2': ('c234dfdd57491fc578325773f54064ffb82678c91bfba6d8d15fcb1c02a8b6d8', 'The append-only return scan uses the locked QR and owned loan in the transaction that records the return.'),
     # 1290 sweep: translated return validation errors; reviewed guard still holds at apps/hardware_requests/self_checkout_returns.py:56 (makerspace row lock)
-    'apps/hardware_requests/self_checkout_returns.py::return_tool::create#3': (
-        '3cf767264f78aecdac0617bcbd3a03b78fa3aca42fd9fe6958348f60e82b0bde',
-        'The transaction locks the makerspace and the CHECKED_OUT loan and verifies the borrower. When requested, the PublicProblemReport is inserted after the returned-state save in the same transaction (apps/hardware_requests/self_checkout_returns.py:56)'),
+    'apps/hardware_requests/self_checkout_returns.py::return_tool::create#3': ('c234dfdd57491fc578325773f54064ffb82678c91bfba6d8d15fcb1c02a8b6d8', 'The report is inserted in the same locked loan transaction as its inventory hold and return evidence.'),
     'apps/hardware_requests/waitlist.py::join::create#1': (
         '2b02164adeec7d110bc2583c498469ab5139b2aaceb8999be99b1476bfee38c8',
         'the function takes select_for_update (product = type(product).objects.select_for_update().get(pk=product.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
@@ -100,10 +84,10 @@ EXEMPTIONS = {
         '9dbd9778898c4dd1b4666bf831fd7f5681163096ff18bab62b65773b6e71b7ee',
         'the function takes select_for_update (makerspace = Makerspace.objects.select_for_update().get(pk=candidate.makerspace_id)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/integrations/dispatch_outbox.py::_reserve_email::create#1': (
-        '9815f9809a4fb239896b1a2b01fd36e2137f54bb99f2b38cb13046047055f365',
+        'd7b0f4b0decf463551053b12a65ac60c4bd12a4d5b7e05f7b337e674b54eb5a7',
         'the function takes select_for_update (makerspace = type(makerspace).objects.select_for_update(no_key=True).get(pk=makerspace.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/integrations/dispatch_outbox.py::_reserve_email::save#1': (
-        '9815f9809a4fb239896b1a2b01fd36e2137f54bb99f2b38cb13046047055f365',
+        'd7b0f4b0decf463551053b12a65ac60c4bd12a4d5b7e05f7b337e674b54eb5a7',
         'the function takes select_for_update (makerspace = type(makerspace).objects.select_for_update(no_key=True).get(pk=makerspace.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/integrations/document_email_state.py::decide::get_or_create#1': (
         '8366cb1e8bdb865e040b707a3ca99d45c223425b1771ed0f1b777be1164ad10e',
@@ -219,31 +203,14 @@ EXEMPTIONS = {
     'apps/integrations/views_push.py::PushDeviceListCreateView.post::save#1': (
         '8ca20c5f1ae1240bd5ee499eeac834d5230913c18534d82aa29daee61ea797fe',
         'the function takes select_for_update (device = PushDevice.objects.select_for_update().filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/inventory/availability_assets.py::move_asset_status::save#1': ('83c1cbdd655779706f7df0e931c64a7b2d348c08be1075326d84d37f5d1481c1', 'contract in the move_asset_status docstring: the caller holds the asset row lock, and all four callers do (admin_api/views_assets.py locks the asset select_for_update before the call, hardware_requests/problem_report_workflow.py, maintenance/repairs/service_state.py and operations/services_transfers.py each read the InventoryAsset FOR UPDATE inside atomic); the product row is locked with InventoryProduct.objects.select_for_update() before bucket counts and asset status are written.'),
+    'apps/inventory/availability_assets.py::move_asset_status::save#1': ('9d3f86c05201b4ae795ccda48709afecab4f427edeb0a4291f9db015e40082e8', 'The caller holds the asset lock. The product lock covers reconciliation and ordinary moves refuse report-held assets.'),
     'apps/inventory/availability_quantities.py::adjust_quantities::create#1': (
-        'ac5e22955586e15771eb736287fe86ad1c9049b6a5462ba0f6b7103722921b18',
+        '4bff63d41f374dddcdefc9b0f06168c1aad5dddb70449989d7e00d65adc9cdcc',
         'the function takes select_for_update (locked = InventoryProduct.objects.select_for_update().get(pk=product.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/inventory/availability_quantities.py::move_available_to_triage_bucket::create#1': (
-        '0ea54ce481914851bbf453c61f8e9342331ed2340f9a0977786f913127783b11',
-        'the function takes select_for_update (locked = InventoryProduct.objects.select_for_update().get(pk=product.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/inventory/availability_requests.py::issue_items::save#1': (
-        '48b2db3fce0b5f2d59ee42d3489a34212653f7f912a17129d1fc862873fd7e7d',
-        'request items are children of the request the caller passes in already locked (handover_workflow.py:158-162 locks before issue_items); every InventoryProduct is locked select_for_update in pk order at lines 102-107 before any write'),
-    'apps/inventory/availability_requests.py::repair_from_needs_fix::save_stock_change#1': (
-        '26b48858bdc81fa44fa8c3cf2d7c43f6af5827c5c7e200d531df35bcf275ec3d',
-        'the function takes select_for_update (locked = InventoryProduct.objects.select_for_update().get(pk=product.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/inventory/availability_requests.py::reserve_for_request::save_stock_change#1': (
-        '95130611e82a6941e301591e9a2b961665926d4f859e00625b79254646aa6a44',
-        'the function takes select_for_update (for product in InventoryProduct.objects.select_for_update()) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/inventory/availability_requests.py::return_items::save#1': (
-        '4cb8ad31cb241c0653714f9642c1e7608d7bee3f6d2fabc04a6d25a7b045f237',
-        'request items belong to the request the callers pass: return_workflow.py:53,70 locked_request under the Makerspace lock; direct_loan_returns.py:90 passes locked.request under the Makerspace lock and the select_for_update PublicToolLoan (lines 61-64); every InventoryProduct is locked select_for_update in pk order at lines 194-199 before any write'),
-    'apps/inventory/availability_requests.py::return_items::save_stock_change#1': (
-        '4cb8ad31cb241c0653714f9642c1e7608d7bee3f6d2fabc04a6d25a7b045f237',
-        'the function takes select_for_update (for product in InventoryProduct.objects.select_for_update()) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/inventory/availability_requests.py::scrap_from_needs_fix::save_stock_change#1': (
-        '21da39b0ecbe6a4a57e048768d4fd1bf4c29ef945dcef7226ace3d93c37c26cb',
-        'the function takes select_for_update (locked = InventoryProduct.objects.select_for_update().get(pk=product.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
+    'apps/inventory/availability_requests.py::issue_items::save#1': ('ff74456b3d9b90a86054098d7b8b43d972aca472ef798c25dda132afe63cd0d9', 'The accepted request and its products are locked before availability saves the validated line quantities.'),
+    'apps/inventory/availability_requests.py::repair_from_needs_fix::save_stock_change#1': ('c5a8620466617e67325fd562134d9df493c0279bc400aeb2ae2d214aba598097', 'The product lock covers the unallocated shelf count and repairs exclude stock held for report triage.'),
+    'apps/inventory/availability_requests.py::reserve_for_request::save_stock_change#1': ('06e0c1c902b9033d2849bf88e69159cea23160957d2a19fcb56a63a562db57c8', 'Products are locked in PK order before reservation tests and writes, including event-only refusals.'),
+    'apps/inventory/availability_requests.py::scrap_from_needs_fix::save_stock_change#1': ('32e878fa15f930331c046b46579540d9e89b73ac360f303e4119d76e5b9b4707', 'The product lock covers the unallocated shelf count and scrap excludes stock held for report triage.'),
     'apps/inventory/availability_shop.py::release_hold::save#2': (
         '03e067e62299c6c53b04fa19dbb452412bbc0d0d82041d850a1d357db86ba7a1',
         'the function takes select_for_update (holds = list(ShopCheckoutHold.objects.select_for_update().filter(order=order, released_at_) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
@@ -254,10 +221,10 @@ EXEMPTIONS = {
         '347cda409d59456228de7b65aee5c774b17c69a1c3aee6ff59c1298fa81c79de',
         'the function takes select_for_update (holds = {hold.variant_id: hold for hold in ShopCheckoutHold.objects.select_for_update().fi) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/inventory/availability_transfers.py::transfer_available_quantity::save_stock_change#1': (
-        '4e5970d0a14715186591eb79499ade7713f7454ce678022cb6997591c4623c46',
+        '27b3e03e326687c3b3faa68736002808b06526d0d2a7ecd1fddef4a1659d8d18',
         'the function takes select_for_update (for product in InventoryProduct.objects.select_for_update()) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/inventory/availability_transfers.py::transfer_available_quantity::save_stock_change#2': (
-        '4e5970d0a14715186591eb79499ade7713f7454ce678022cb6997591c4623c46',
+        '27b3e03e326687c3b3faa68736002808b06526d0d2a7ecd1fddef4a1659d8d18',
         'the function takes select_for_update (for product in InventoryProduct.objects.select_for_update()) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/inventory/equipment_use_service.py::_linked_use::create#1': (
         '33585d225622b77893c046a0c7bc0eeabb6e5eb8edbf19690da3849d8faefa83',
@@ -274,4 +241,11 @@ EXEMPTIONS = {
     'apps/audit/keys.py::advance_attestation_cutover::update#1': (
         '8ca761d133d9a75925a54bee2d06c7669d60dc664f21b47ca4f5f34d76603201',
         'single conditional UPDATE filtered attested_from_id__lt=cutover (keys.py:273) is a database-side compare-and-set that can only raise the cutover, so a stale lower value never overwrites a higher one'),
+    'apps/hardware_requests/workflow.py::close_returned_with_issue::save#1': ('94ffdcb800b9032b707814913fbbff36fa8e9e5ecb9ad349306a65cada8f1c2b', 'Triage holds the makerspace, report and request locks and calls this transition only after a confirmed damaged or missing resolution.'),
+    'apps/inventory/availability_quarantine.py::quarantine_return::save_stock_change#1': ('a509ffbcedaa1a19c17a1106275dcc0b04ea9fec9213d55266b70014afd9ef10', 'return_self_checkout_items holds the product row lock and this writer refuses quantities above issued stock before creating the triage hold.'),
+    'apps/inventory/availability_requests.py::issue_items::save#2': ('ff74456b3d9b90a86054098d7b8b43d972aca472ef798c25dda132afe63cd0d9', 'The reviewed issue workflow selects and locks concrete units in prepare_issue before passing the planned status changes.'),
+    'apps/inventory/availability_returns.py::return_items::save_stock_change#1': ('6e70b897b5204f5f6d906db4f5460818365eeb76f5c914d42c6ee447b06c3fe7', 'Availability locks products in PK order and checks issued stock before applying the evidence-backed return buckets.'),
+    'apps/inventory/availability_returns.py::return_items::save#1': ('6e70b897b5204f5f6d906db4f5460818365eeb76f5c914d42c6ee447b06c3fe7', 'Reviewed and direct returns hold the makerspace and request locks from resolution validation through line accounting.'),
+    'apps/inventory/availability_returns.py::return_self_checkout_items::save#1': ('04017a3f63d0dc2d3870dcd66d25facfbeb79fec365e0501d64dc3f1f4fc96bf', 'Select-for-update locks each outstanding request line before incrementing returned units and recording its quarantine quantity.'),
+    'apps/hardware_requests/submission_idempotency.py::SubmissionKey.record::save#1': ('71d58ed2bac6c2e856e0055540425d2d48f03e21f7ca6187fd76bc4d8216c406', 'Submit and direct handout hold the makerspace lock across replay lookup and record fingerprints on the newly created request.'),
 }

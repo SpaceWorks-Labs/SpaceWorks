@@ -193,6 +193,7 @@ def test_public_image_post_finalize_retries_transient_missing_object(
     settings.STORAGE_PRESIGN_METHOD = method
     final_key = "printers/1/photo.png"
     staged = public_image_storage.staging_key(final_key)
+    private_stage = f"staging/public-images/{final_key}"
     data = png()
     image_store.objects[staged] = (data, "image/png")
     attempts = []
@@ -217,8 +218,8 @@ def test_public_image_post_finalize_retries_transient_missing_object(
 
     assert result.status == "ok"
     assert result.size == len(data)
-    assert attempts == ([final_key, staged, staged, final_key] if transient_key == "staging"
-                        else [final_key, staged, final_key, final_key])
+    assert attempts == ([final_key, private_stage, staged, private_stage, staged, final_key]
+                        if transient_key == "staging" else [final_key, private_stage, staged, final_key, final_key])
     assert image_store.objects == {final_key: (data, "image/png")}
     assert image_store.writes == [final_key]
 

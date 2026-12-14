@@ -118,7 +118,7 @@ def test_public_booker_names_require_public_availability_in_service():
             show_public_availability=False,
         )
 
-def test_inactive_space_is_terminal_and_preserves_bookings():
+def test_inactive_space_can_be_reactivated_and_preserves_bookings():
     space, actor = make_space(), make_actor()
     existing = book(space)
     # Decision 1124: a space with upcoming bookings cannot be deactivated, so this booking has already ended.
@@ -137,6 +137,19 @@ def test_inactive_space_is_terminal_and_preserves_bookings():
     existing.refresh_from_db()
     assert existing.status == Booking.Status.CONFIRMED
     assert AuditLog.objects.count() == before
+    active = services.reactivate_space(space, actor=actor)
+    assert active.is_active is True
+    entry = AuditLog.objects.get(action="booking.space_reactivated", target_id=str(space.pk))
+    assert (entry.actor_id, entry.makerspace_id, entry.meta) == (
+        actor.pk, space.makerspace_id, {"old_status": "inactive", "new_status": "active"},
+    )
+    with pytest.raises(BookingInvalidTransition) as caught:
+        services.reactivate_space(space, actor=actor)
+    assert_error(caught.value, "space_already_active")
+    existing.refresh_from_db()
+    assert (existing.status, existing.starts_at, existing.ends_at) == (
+        Booking.Status.CONFIRMED, ended, ended + timedelta(hours=1),
+    )
 
 
 def test_booking_normalizes_identity_and_has_pii_free_exact_audit_target():

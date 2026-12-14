@@ -104,7 +104,9 @@ def reserve_email_log(values, *, reason):
             source_id=row.envelope_id, recipient_id=values["recipient_id"],
             source_metadata__delivery_id=row.pk).first()
         if existing is not None:
-            if existing.status == "failed" and existing.source_metadata.get("canonical_admission") == "held":
+            from .dispatch_admit import quota_refusal_is_terminal
+            if (existing.status == "failed" and existing.source_metadata.get("canonical_admission") == "held"
+                    and not quota_refusal_is_terminal(existing)):
                 existing = _reserve_email({**values, "held_intent": existing})
                 _admission(existing)
             existing._deduplicated = True

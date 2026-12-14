@@ -70,9 +70,10 @@ def test_a_box_checkout_never_lends_a_consumable_inside_it():
                         total_quantity=5, available_quantity=5)
     qr = QrCode.objects.create(makerspace=space, target_type="box", target_id=box.pk)
     from django.db import transaction
-    with transaction.atomic():
-        _, lent, _, _ = self_checkout_helpers._checkout_target(qr)
-    assert {p.pk for p in lent} == {tool.pk}
+    with transaction.atomic(), pytest.raises(RequestValidationError) as denied:
+        self_checkout_helpers._checkout_target(qr)
+    assert denied.value.code == "box_contents_ineligible"
+    assert buckets(tool) == (2, 0, 0, 0, 2)
     assert buckets(glue) == (5, 0, 0, 0, 5)
 
 

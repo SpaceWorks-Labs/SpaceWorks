@@ -137,6 +137,10 @@ describe("unexpected online payments (FlagsSection)", () => {
     serve([flag()]);
     wrap(<FlagsSection makerspaceId={1} />);
     fireEvent.click(await screen.findByRole("button", { name: "Issue receipt on what arrived" }));
+    const confirm = await screen.findByRole("dialog", { name: "Issue a receipt?" });
+    expect(within(confirm).getByText(/100\.00.*resolves the flag permanently/)).toBeVisible();
+    expect(writes()).toHaveLength(0);
+    fireEvent.click(within(confirm).getByRole("button", { name: "Issue receipt" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Decision saved.");
     expect(JSON.parse(String(writes()[0][1].body))).toEqual({ resolution: "issue_received" });
     expect(staffRequest.mock.calls.filter(([, init]) => !init?.method).length).toBeGreaterThan(1);
@@ -145,13 +149,17 @@ describe("unexpected online payments (FlagsSection)", () => {
     staffRequest.mockImplementation((_path: string, init?: RequestInit) => init?.method === "POST" ? never() : Promise.resolve({ count: 1, results: [flag()], next: null, previous: null }));
     wrap(<FlagsSection makerspaceId={1} />);
     fireEvent.click(await screen.findByRole("button", { name: "Open a refund case" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Open a refund case" })).toBeDisabled());
+    expect(writes()).toHaveLength(0);
+    fireEvent.click(await screen.findByRole("button", { name: "Open refund case" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Open refund case" })).toBeDisabled());
     expect(writes()).toHaveLength(1);
   });
   it("a refused decision shows the server's sentence and the flag stays", async () => {
     serve([flag()], apiError(409, { detail: "This payment was already decided." }));
     wrap(<FlagsSection makerspaceId={1} />);
     fireEvent.click(await screen.findByRole("button", { name: "Open a refund case" }));
+    expect(writes()).toHaveLength(0);
+    fireEvent.click(await screen.findByRole("button", { name: "Open refund case" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("This payment was already decided.");
     expect(screen.getByText("Booking 4")).toBeInTheDocument();
   });
@@ -172,7 +180,7 @@ describe("receipt numbers per year (FyReceiptsSetting)", () => {
   it("a refused switch shows the server's sentence and the switch stays as it was", async () => {
     staffRequest.mockImplementation(async (path: string, init?: RequestInit) => {
       if (init?.method === "PATCH") throw apiError(409, { detail: "Receipt documents must stay on while numbers run per year." });
-      return path.endsWith("/financial-year") ? { current_label: "2026-27" } : { number_prefix: "SW" };
+      return path.endsWith("/financial-year") ? { current_label: "2026-27" } : { number_prefix: "SW", features_version: "v1" };
     });
     wrap(<FyReceiptsSetting makerspace={{ id: 3, enabled_features: ["billing.documents"] }} />);
     fireEvent.click(await screen.findByRole("switch"));
@@ -180,11 +188,12 @@ describe("receipt numbers per year (FyReceiptsSetting)", () => {
     expect(screen.getByRole("switch")).not.toBeChecked();
   });
   it("turning it off sends the other features unchanged and is guarded while it saves", async () => {
-    staffRequest.mockImplementation((path: string, init?: RequestInit) => init?.method === "PATCH" ? never() : Promise.resolve(path.endsWith("/financial-year") ? { current_label: "2026-27" } : { number_prefix: "SW" }));
+    staffRequest.mockImplementation((path: string, init?: RequestInit) => init?.method === "PATCH" ? never() : Promise.resolve(path.endsWith("/financial-year") ? { current_label: "2026-27" } : { number_prefix: "SW", features_version: "v1" }));
     wrap(<FyReceiptsSetting makerspace={{ id: 3, enabled_features: ["billing.documents", "billing.fy_receipts"] }} />);
     fireEvent.click(await screen.findByRole("switch"));
-    await waitFor(() => expect(screen.getByRole("switch")).toBeDisabled());
-    expect(JSON.parse(String(writes()[0][1].body))).toEqual({ enabled_features: ["billing.documents"] });
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(screen.getByRole("switch")).toBeDisabled();
+    expect(JSON.parse(String(writes()[0][1].body))).toEqual({ expected_features_version: "v1", enabled_features_add: [], enabled_features_remove: ["billing.fy_receipts"] });
     expect(writes()).toHaveLength(1);
   });
 });

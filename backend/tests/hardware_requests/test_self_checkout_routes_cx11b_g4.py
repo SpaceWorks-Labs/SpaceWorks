@@ -3,12 +3,15 @@ import pytest
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from apps.audit.models import AuditLog
 from apps.boxes.models import QrCode, QrScanEvent
 from apps.evidence.models import EvidencePhoto
 from apps.hardware_requests.models import PublicToolLoan, ReturnEvent
 from apps.hardware_requests.self_checkout_workflow import checkout_tool
 from tests.hardware_requests.handout_support_cx11b_g4 import handout_world
-from tests.operations.route_support_cx11b_g4 import cycle, send
+from tests.operations.route_support_cx11b_g4 import (
+    cycle, no_domain_writes, recorded_actions, response_pair, rolled_back, send, snapshot, switch,
+)
 
 pytestmark = [pytest.mark.django_db, pytest.mark.area_lending, pytest.mark.area_inventory]
 
@@ -53,11 +56,26 @@ def test_self_checkout_route_performs_the_physical_evidence_workflow(native, key
             returned.refresh_from_db()
             assert returned.consumption_state == "consumed"
     action = {"hardware_requests:public-tool-evidence-url": "evidence.upload_url_issued", "hardware_requests:public-tool-checkout": "public_tool.checked_out", "hardware_requests:public-tool-return": "public_tool.returned"}[name]
-    # The account route requires sign-in; the public feature gate still precedes that
-    # check. This intentionally preserves the public contract instead of applying 481.
-    cycle(space, key, lambda: send(client, "POST", url, body), check,
+    audit = (action,) if name.endswith("evidence-url") else (action, "loan.lifecycle_confirmed")
+    foreign = lambda: send(APIClient(), "POST", url, body)
+    if loan:
+        audit = ("request.returned", *audit)
+        before = snapshot()
+        original = switch(space, key)
+        with no_domain_writes():
+            refused = foreign()
+        assert response_pair(refused) == (404, "feature_disabled")
+        assert refused.data["feature"] == "inventory.self_checkout"
+        assert snapshot() == before
+        with rolled_back():
+            baseline = AuditLog.objects.count()
+            response = send(client, "POST", url, body)
+            assert response_pair(response) == (200, None)
+            check(response)
+            assert recorded_actions(baseline, audit) == list(audit)
+        assert snapshot() == before
+        switch(space, key, original=original)
+    cycle(space, None if loan else key, lambda: send(client, "POST", url, body), check,
           on=(200 if loan else 201, None), off=(404, "feature_disabled"), refusal_key="inventory.self_checkout",
-          foreign=lambda: send(APIClient(), "POST", url, body),
-          foreign_pair=lambda disabled: (404, "feature_disabled") if disabled else (401, "not_authenticated"),
-              # notify() confirms the issue/return with a lifecycle receipt (provenance for its notification).
-              audit=(action,) if name.endswith("evidence-url") else (action, "loan.lifecycle_confirmed"))
+          foreign=foreign, audit=audit,
+          foreign_pair=lambda disabled: (404, "feature_disabled") if disabled else (401, "not_authenticated"))

@@ -18,6 +18,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.ascii_int import ascii_int
 from apps.accounts import rbac
 from apps.admin_api.list_options import StaffListPagination
 from apps.admin_api.permissions import IsActiveStaff
@@ -122,8 +123,8 @@ def _filter(rows, params, space):
         review = Q(ended_at__isnull=False) & (Q(flagged=True) | Q(member__isnull=True)) & ~Q(amendments__kind="confirm")
         rows = rows.filter(review) if status_filter == "review" else rows.filter(ended_at__isnull=False).exclude(review)
     for key, field in (("machine", "machine_id"), ("machine_type", "machine_type_id"), ("member", "member_id")):
-        if str(params.get(key, "")).isdigit():
-            rows = rows.filter(**{field: int(params[key])})
+        if (value := ascii_int(params.get(key))) is not None:
+            rows = rows.filter(**{field: value})
     if params.get("source") in MachineSession.Source.values:
         rows = rows.filter(source=params["source"])
     try:

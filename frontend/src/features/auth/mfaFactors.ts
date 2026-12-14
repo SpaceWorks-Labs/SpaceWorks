@@ -18,18 +18,16 @@ export function usableFactors(challenge: MfaChallenge, passkeysSupported: boolea
   return factors.length ? factors : availableFactors(challenge);
 }
 
-export const SWITCH_LABEL: Record<MfaFactor, string> = {
+export const switchLabels = (): Record<MfaFactor, string> => ({
   totp: t`Use an authenticator code instead`,
   passkey: t`Use a passkey instead`,
   recovery: t`Use a recovery code instead`,
   email_code: t`Email me a code instead`,
-};
-
-const RISK = "We don't recognise this device or network, so we need one more check.";
+});
 
 /** Title, body and field label for one factor. `legacy` keeps the pre-S-B wording. */
 export function stepCopy(challenge: MfaChallenge, factor: MfaFactor) {
-  const risk = challenge.purpose === "risk" ? `${RISK} ` : "";
+  const risk = challenge.purpose === "risk" ? t`We don't recognise this device or network, so we need one more check. ` : "";
   if (challenge.enrollment_required) {
     return { title: t`Set up two-step sign-in`, label: t`Authenticator code`,
       body: t`Add Space Works to your authenticator app to secure this account. Staff need two-step sign-in before the staff console opens. Once you're signed in you can also add a passkey from Account security.` };

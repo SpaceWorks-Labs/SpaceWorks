@@ -30,6 +30,7 @@ export function quotaMessage(code: string): string {
     case "event_quota_reached": return i18n._({ id: "api.error.event_quota", message: "This space has created as many events this month as the platform operator allows. Existing events are not affected; new ones can be created again next month, or once the limit is raised." });
     case "booking_quota_reached": return i18n._({ id: "api.error.booking_quota", message: "This space has taken as many bookings this month as the platform operator allows. Existing bookings are not affected; new ones open again next month, or once the limit is raised." });
     case "payment_quota_reached": return i18n._({ id: "api.error.payment_quota", message: "This space has reached its monthly limit for new paid transactions. Charges that already exist can still be paid, online or at the desk." });
+    case "notification_quota_exceeded": return i18n._({ id: "api.error.notification_quota", message: "The daily notification limit has been reached. Try again after the allowance resets." });
     case "platform_rail_limit_reached": return i18n._({ id: "api.error.platform_rail_limit", message: "Online payment through the platform is paused for this space until next month. This charge can still be paid at the desk, or online if the space uses its own payment account." });
     case "platform_wallet_limit_reached": return i18n._({ id: "api.error.platform_wallet_limit", message: "This space has added as many wallet passes through the platform this month as it may. Your card still works in the app; try adding it to your wallet again next month." });
     default: return code.endsWith("_quota_reached") || (code.startsWith("platform_") && code.endsWith("_limit_reached"))
@@ -84,6 +85,9 @@ const VERSION_CONFLICT_MESSAGE = () => i18n._({ id: "api.error.version_conflict"
 
 function friendlyMessage(status: number, body: ApiErrorBody, code?: string) {
   if (status === 409 && isVersionConflictCode(code)) return VERSION_CONFLICT_MESSAGE();
+  if (status === 409 && code === "token_limit_reached") return i18n._({ id: "api.error.token_limit", message: "You have reached the limit for active tokens. Revoke an existing token before creating another." });
+  if (status === 409 && code === "organization_not_approved") return i18n._({ id: "api.error.organization_not_approved", message: "This organization cannot currently grant access. Contact the organization for help." });
+  if (status === 400 && code === "notification_channel_configuration_disabled") return i18n._({ id: "api.error.notification_channel_disabled", message: "Room notifications are switched off for this channel." });
   if (status === 404 && typeof body.detail === "string" && DJANGO_NOT_FOUND.test(body.detail.trim())) return NOT_FOUND_MESSAGE;
   // F-12 (decision 1103): a concealed or canonical 404 (`not_found`, or DRF's bare "Not found." with no code) says
   // what it means in plain words. A typed module/feature-off 404 keeps its own code and copy (isSurfaceOff).

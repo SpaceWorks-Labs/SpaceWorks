@@ -3,6 +3,7 @@ from django.utils.translation import gettext
 from datetime import timedelta
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from apps.audit.services import record
 from apps.events.contributions import commands
 from apps.events.contributions.errors import ProgrammeError, check_version, require_state
 from apps.events.contributions.ports import ports
@@ -75,6 +76,9 @@ def create(*, actor, event_id, payload, mentor_origin=False):
             _team(actor, event, team_id)
 
     def mutate(event, locks):
+        now = timezone.now()
+        if event.status != "published" or event.ends_at <= now:
+            raise ProgrammeError("event_help_unavailable", gettext("Help requests are closed for this event."))
         help_type = EventHelpType.objects.filter(event=event, key=payload["type_key"]).first()
         if not help_type:
             raise ProgrammeError("invalid_help_type", gettext("Choose an available help category."), status=400)
@@ -103,8 +107,8 @@ def create(*, actor, event_id, payload, mentor_origin=False):
             raised_by=actor, raised_by_role_assignment=assignment,
             origin="mentor" if mentor_origin else "attendee" if drop_in else "team", structured_zone=payload.get("zone", {}),
             summary=payload["summary"], priority=help_type.priority,
-            exclusive_until=timezone.now() + timedelta(minutes=5), practice_run_id=practice,
-            expires_at=min(event.ends_at, timezone.now() + timedelta(minutes=help_type.expiry_minutes)))
+            exclusive_until=now + timedelta(minutes=5), practice_run_id=practice,
+            expires_at=min(event.ends_at, now + timedelta(minutes=help_type.expiry_minutes)))
         notice_locked(row, event, "created")
         return row
 
@@ -204,7 +208,12 @@ def command(*, actor, event_id, help_id, payload, action, member_surface=False):
                              claim_uuid=None, claim_expires_at=None)
         else:
             raise ProgrammeError("invalid_transition", gettext("Unknown help command."), status=400)
-        commands.new_row(EventHelpAction, event, request=row, actor=actor, kind=action, note=note)
+        assignments = {"from_assignment_id": old_assignee, "to_assignment_id": row.claimed_by_id}
+        history = commands.new_row(EventHelpAction, event, request=row, actor=actor, kind=action, note=note,
+                                   **assignments)
+        if action == "assign":
+            record(actor, "event.mentor_help.assigned", makerspace=event.makerspace, target=history,
+                   meta={"request_id": row.pk, **assignments})
         notice_locked(row, event, "claim_released" if old_assignee and not row.claimed_by_id else action)
         return row
 

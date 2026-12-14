@@ -8,7 +8,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 from django.core.exceptions import ValidationError as SchemaError
 from rest_framework.exceptions import APIException, ValidationError
-from .answers_v2 import normalize_answer, unanswered
+from .answers_v2 import answer_display, normalize_answer, unanswered
 from .conditions import visible
 from .profile_fields import PROFILE_FIELDS, ProfileValueError, normalize_dob, normalize_profile_value
 from .schema_v2 import validate_schema
@@ -204,6 +204,7 @@ def validate_submission(*, schema, payload, subject=None, context=None, file_res
             continue
         values[qid] = value
         answers.append({"id": qid, "label": question["label"], "type": kind, "value": value,
+                        **answer_display(question, value),
                         **({"sensitive": True} if question.get("sensitive") else {})})
     if errors:
         error("invalid_answer", errors)

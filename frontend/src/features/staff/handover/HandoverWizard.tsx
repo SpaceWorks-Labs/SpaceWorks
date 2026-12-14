@@ -17,6 +17,7 @@ import { ReturnConfetti } from "../../../components/delight/ReturnConfetti";
 import { HandoverItems, initialResolutions, validResolutions } from "./HandoverItems";
 import { DamageChargeStep, needsDamageCharges } from "../loanCharges/DamageChargeStep";
 import { issueErrorMessage } from "../issueErrors";
+import { invalidateRequestQueues } from "../panels/QueuesInvalidation";
 import { isStaleLendingConflict } from "../lendingRefusals";
 
 const steps = () => [t`Scan container`, t`Check borrower card`, t`Check items`, t`Photo and confirmation`, t`Receipt`];
@@ -28,6 +29,7 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
   const [step, setStep] = useState(0);
   const [compact, setCompact] = useState(false);
   const [boxCode, setBoxCode] = useState("");
+  const [captureSource, setCaptureSource] = useState<"manual" | "camera">("manual");
   const [borrowerChecked, setBorrowerChecked] = useState(false);
   const [evidence, setEvidence] = useState<number | null>(null);
   const [remark, setRemark] = useState("");
@@ -54,7 +56,7 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
         setBoxAssigned(true);
         await staffRequest(`/admin/requests/${row.id}/issue`, { method: "POST", body: JSON.stringify({ evidence_id: evidence, remark: remark.trim(), asset_qr_payloads: assets, kit_checklist: kits.counts }) });
       } else {
-        await staffRequest(`/admin/requests/${row.id}/return`, { method: "POST", body: JSON.stringify({ evidence_id: evidence, box_code: boxCode, remark: remark.trim(), resolutions: finalResolutions, kit_checklist: kits.counts }) });
+        await staffRequest(`/admin/requests/${row.id}/return`, { method: "POST", body: JSON.stringify({ evidence_id: evidence, box_code: boxCode, capture_source: captureSource, remark: remark.trim(), resolutions: finalResolutions, kit_checklist: kits.counts }) });
       }
     },
     onSuccess: () => {
@@ -62,7 +64,8 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
       // Confetti only for a clean return on or before its due date (no due date counts as on time).
       setOnTimeReturn(mode === "return" && (!row.return_due_at || now.getTime() <= Date.parse(row.return_due_at))
         && finalResolutions.every(value => value.damaged + value.missing === 0));
-      setReceiptAt(formatDateTime(now)); setStep(4); void client.invalidateQueries();
+      setReceiptAt(formatDateTime(now)); setStep(4);
+      invalidateRequestQueues(client, makerspace.id, { inventory: true, needsFix: true, ledger: true }, row);
     },
     onError: () => { void client.invalidateQueries(); },
   });
@@ -107,7 +110,7 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
         : { label: mode === "issue" ? t`Retry issue` : t`Retry return`, disabled: saving || !ready, onClick: () => mutation.mutate() } } : undefined}
     work={<><button className="desk-button mb-4" type="button" disabled={saving} onClick={() => setCompact(!compact)}>{compact ? t`Guided view` : t`Compact view`}</button>
     <fieldset className="grid gap-3" disabled={mutation.isPending}><legend className="sr-only">{stepLabels[step]}</legend>
-      {(compact || step === 0) ? <HandoverBoxScan code={boxCode} onCode={setBoxCode} makerspaceId={makerspace.id} /> : null}
+      {(compact || step === 0) ? <HandoverBoxScan code={boxCode} onCode={(code, source) => { setBoxCode(code); setCaptureSource(source); }} makerspaceId={makerspace.id} /> : null}
       {(compact || step === 1) ? <><ListRow title={row.requester_display || row.requester_username} identity={{ kind: "avatar", name: row.requester_display || row.requester_username, seed: row.requester_username }} meta={t`Borrower · Request #${row.id}`} />{canScanCards ? <ScanCardBox makerspaceId={makerspace.id} /> : null}<label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={borrowerChecked} onChange={event => setBorrowerChecked(event.target.checked)} />{t`I checked the borrower against this request`}</label></> : null}
       {(compact || step === 2) ? <><HandoverItems row={row} mode={mode} resolutions={resolutions} onChange={setResolutions} />{mode === "issue" && requiredAssets > 0 ? <>
         <p>{t`Individual assets: ${assets.length} / ${requiredAssets}`}</p><button className="desk-button" type="button" onClick={() => setScanner(true)}>{t`Scan items continuously`}</button>

@@ -1,7 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { i18n } from "@lingui/core";
+import { generateMessageId } from "@lingui/message-utils/generateMessageId";
 import { expectNoA11yViolations } from "../../test/axe";
 import { InvitationRequestsSection, sortInvitationRequests } from "./InvitationRequestsSection";
 import type { InvitationRequest } from "./membershipPlansApi";
@@ -19,7 +21,10 @@ const rows: InvitationRequest[] = [
   { id: 3, name: "", email: "linus@example.com", phone: "", message: "", status: "pending", handled_by: null, handled_at: null, created_at: "2026-08-02T00:00:00Z" },
 ];
 
-const roles = [{ id: 10, name: "Member" }, { id: 11, name: "Volunteer" }];
+const roles = [
+  { id: 11, name: "Inventory Manager", slug: "inventory_manager" },
+  { id: 10, name: "Member", slug: "member" },
+];
 
 function renderSection() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -56,21 +61,39 @@ describe("InvitationRequestsSection", () => {
     await expectNoA11yViolations(container);
   });
 
-  it("invites with the chosen role and declines through their endpoints", async () => {
+  it("translates status pills with the active catalogue and shows a separate count", async () => {
+    const previous = i18n.locale;
+    i18n.loadAndActivate({ locale: "fr", messages: {
+      [generateMessageId("Invited")]: "Invité",
+      [generateMessageId("Pending")]: "En attente",
+    } });
+    try {
+      renderSection();
+      expect(await screen.findByText("Invité")).toBeVisible();
+      expect(screen.getAllByText("En attente")).toHaveLength(2);
+      expect(screen.getByText(/2 pending requests\./)).toBeVisible();
+    } finally { i18n.activate(previous); }
+  });
+
+  it("invites only as Member and confirms a decline before posting", async () => {
     const { invalidate } = renderSection();
     await screen.findByText("Ada Lovelace");
 
-    fireEvent.change(screen.getByRole("combobox", { name: "Role for Ada Lovelace" }), { target: { value: "11" } });
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Inventory Manager" })).not.toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("button", { name: "Invite" })[1]);
 
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith(
       "/admin/invitation-requests/2/invite",
-      { method: "POST", body: JSON.stringify({ role_id: 11 }) },
+      { method: "POST", body: JSON.stringify({ role_id: 10 }) },
     ));
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["invitation-requests", 7] }));
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["members", 7] });
 
     fireEvent.click(screen.getAllByRole("button", { name: "Decline" })[0]);
+    const dialog = await screen.findByRole("dialog", { name: /decline the request/i });
+    expect(staffRequest.mock.calls.filter(([path]) => path.endsWith("/decline"))).toHaveLength(0);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Decline request" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith(
       "/admin/invitation-requests/3/decline",
       { method: "POST" },

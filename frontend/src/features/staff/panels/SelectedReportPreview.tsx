@@ -31,7 +31,8 @@ export function SelectedReportPreview({ report, analyticsBase, scopeKey, start, 
   const visible = indexes.length ? { rows: rows.map((row) => indexes.map((index) => row[index])) } : result.data;
   const chartRows = result.data?.typed_rows ?? rows.slice(1).map((row) => Object.fromEntries((rows[0] ?? []).map((header, index) => [String(header), row[index]])));
   if (report.key === "channel-usage") return <Panel title={report.title} reportKey={report.key} generic>
-    <ChannelUsagePanel rows={chartRows} meta={result.data?.meta} loading={result.isLoading} error={result.error}
+    <ChannelUsagePanel rows={chartRows} scope={typeof scopeKey === "number" ? `space-${scopeKey}` : scopeKey}
+      period={{ start, end, grain: params.get("grain") ?? grain }} meta={result.data?.meta} loading={result.isLoading} error={result.error}
       onRetry={isRetryable(result.error) ? () => void result.refetch() : undefined} spaceName={id => id == null ? t`Unattributed` : t`Space #${id}`} />
   </Panel>;
   return <><Panel title={`${report.title} preview`} reportKey={report.key} generic>

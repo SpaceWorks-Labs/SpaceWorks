@@ -80,7 +80,7 @@ describe("personal notification channel entry points", () => {
   it("keeps the announcement primary and moves My notification channels to the overflow", () => {
     wrap(<NotificationInbox makerspace={{ ...space, enabled_features: ["membership.broadcasts"] }} canManageMembers />);
     expect(screen.getByRole("button", { name: "Send announcement" })).toBeInTheDocument();
-    expect(screen.getByText("overflow: My notification channels")).toBeInTheDocument();
+    expect(screen.getByText("overflow: Sent announcements,My notification channels")).toBeInTheDocument();
   });
 
   it("keeps personal channels available without the inbox module", () => {

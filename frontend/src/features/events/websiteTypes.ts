@@ -44,12 +44,26 @@ export function websiteSectionHeading(code: string): string {
     case "venue": return t`Venue`;
     case "faq": return t`FAQ`;
     case "resources": return t`Resources`;
+    case "editorial": return t`Editorial`;
     case "prizes": return t`Prizes`;
     case "judges": return t`Judges`;
     case "mentors": return t`Mentors`;
     case "project_gallery": return t`Project gallery`;
     case "results": return t`Results`;
     default: return code.replace(/_/g, " ");
+  }
+}
+export function sectionKindLabel(kind: WebsiteSection["kind"]): string {
+  switch (kind) {
+    case "intro": return t`Introduction`;
+    case "logo": return t`Logo`;
+    case "highlight": return t`Highlight`;
+    case "speaker": return t`Speaker`;
+    case "track": return t`Track`;
+    case "room": return t`Room`;
+    case "sponsor": return t`Sponsor`;
+    case "resource": return t`Resource`;
+    default: return websiteSectionHeading(kind);
   }
 }
 export const orderedGroups = (page: { section_order?: string[] }): WebsiteGroup[] => {

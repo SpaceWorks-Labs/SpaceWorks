@@ -12,12 +12,14 @@ import logging
 from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
 from apps.hardware_requests.models_loans import LoanReservationPolicy, LoanWaitlistEntry as Entry
 from apps.inventory import availability
+from apps.makerspaces.platform import feature_enabled
 
 logger = logging.getLogger(__name__)
 FEATURE = "loans.waitlist"
@@ -105,7 +107,6 @@ def offer_next(product_id):
     try:
         with transaction.atomic():
             product = InventoryProduct.objects.select_for_update().select_related("makerspace").get(pk=product_id)
-            from apps.makerspaces.platform import feature_enabled
             if not feature_enabled(product.makerspace, FEATURE):
                 return []
             from apps.tenant_migration.gate_runtime import assert_write_allowed
@@ -135,27 +136,32 @@ def offer_next(product_id):
 
 def lapse_due_offers(*, now=None, limit=200):
     from apps.accounts import rbac
+    from apps.operations.cloud_jobs import bounded
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
     now = now or timezone.now()
     counts, lapsed = {"skipped": 0}, 0
     from apps.makerspaces.scheduled_scope import live_space_ids
-    # A space with the waitlist switched off runs no waitlist work (#183B); its offers
-    # are kept and lapse on the first sweep after the switch comes back on.
-    due = rbac.scope_for_scheduled_work(Entry.objects.filter(
-        status=Entry.Status.OFFERED, offer_expires_at__lte=now,
-        makerspace_id__in=live_space_ids("loans.waitlist"))).order_by("offer_expires_at", "pk")[:limit]
-    for entry in due:
+    # Turning the waitlist off closes unclaimed offers and returns their held stock.
+    due = rbac.scope_for_scheduled_work(Entry.objects.filter(status=Entry.Status.OFFERED)).filter(
+        Q(offer_expires_at__lte=now) | ~Q(makerspace_id__in=live_space_ids(FEATURE)),
+    ).order_by("offer_expires_at", "pk")
+    for entry in bounded.page(due, "loan-waitlist-lapse"):
+        if lapsed >= limit:
+            break
         with fanout_tenant_write(entry.makerspace_id, operation="loan_waitlist_lapse", counts=counts) as go:
             if not go:
                 continue
             try:
                 with transaction.atomic():
                     entry = _locked(entry)
-                    if entry.status != Entry.Status.OFFERED or entry.offer_expires_at > now:
+                    if entry.status != Entry.Status.OFFERED:
+                        continue
+                    if feature_enabled(entry.makerspace, FEATURE) and (
+                            entry.offer_expires_at is None or entry.offer_expires_at > now):
                         continue
                     _release(entry, Entry.Status.LAPSED)
                     schedule_offers(entry.product_id)
-                    lapsed += 1
+                lapsed += 1
             except Exception:
                 logger.exception("Waitlist lapse failed for entry %s", entry.pk)
     return lapsed
@@ -199,6 +205,8 @@ def release_claim(request):
     return entry
 
 
-def someone_waiting(product_ids):
-    return Entry.objects.filter(product_id__in=list(product_ids),
-                                status__in=(Entry.Status.WAITING, Entry.Status.OFFERED)).exists()
+def someone_waiting(makerspace, product_ids):
+    return feature_enabled(makerspace, FEATURE) and Entry.objects.filter(
+        makerspace=makerspace, product_id__in=list(product_ids),
+        status__in=(Entry.Status.WAITING, Entry.Status.OFFERED),
+    ).exists()

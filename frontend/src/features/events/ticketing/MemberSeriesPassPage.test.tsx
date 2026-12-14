@@ -18,8 +18,8 @@ vi.mock("../../inventory/usePublicInventory", () => ({
 vi.mock("../../members/MemberAuthPanel", () => ({ MemberAuthPanel: () => <p>Sign in to buy a pass</p> }));
 
 const passes = [
-  { id: 4, name: "Season pass", amount: "40.00", capacity: 20, occurrence_refund_amount: "5.00", sales_end_at: null, is_active: true },
-  { id: 5, name: "Old pass", amount: "30.00", capacity: null, occurrence_refund_amount: "0", sales_end_at: null, is_active: false },
+  { id: 4, name: "Season pass", amount: "25.00", currency: "INR", capacity: 20, occurrence_refund_amount: "5.00", sales_end_at: null, is_active: true },
+  { id: 5, name: "Old pass", amount: "30.00", currency: "INR", capacity: null, occurrence_refund_amount: "0", sales_end_at: null, is_active: false },
 ];
 
 function show(path = "/m/lab/member/series/12/passes") {
@@ -45,11 +45,29 @@ describe("series pass page", () => {
       ? { order: { id: 44 }, checkout_url: "https://pay.example.com/c/9" } : passes));
     show();
     expect(await screen.findByText("Season pass")).toBeVisible();
+    expect(screen.getByText("₹25.00")).toBeVisible();
     expect(screen.queryByText("Old pass")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Buy this pass" }));
     await waitFor(() => expect(mocks.request).toHaveBeenCalledWith("/member/makerspaces/7/event-series/12/passes/",
-      expect.objectContaining({ method: "POST", body: JSON.stringify({ pass_type_id: 4 }) })));
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ pass_type_id: 4 }),
+        headers: expect.objectContaining({ "Idempotency-Key": expect.any(String) }) })));
     await waitFor(() => expect(mocks.assign).toHaveBeenCalledWith("https://pay.example.com/c/9"));
+  });
+
+  it("reuses the same operation key after a lost response", async () => {
+    const keys: string[] = [];
+    mocks.request.mockImplementation(async (_path: string, init?: RequestInit) => {
+      if (init?.method !== "POST") return passes;
+      keys.push((init.headers as Record<string, string>)["Idempotency-Key"]);
+      if (keys.length === 1) throw new Error("Response interrupted");
+      return { order: { id: 44 }, checkout_url: "" };
+    });
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Buy this pass" }));
+    await screen.findByText("Response interrupted");
+    fireEvent.click(screen.getByRole("button", { name: "Buy this pass" }));
+    await screen.findByText("Order page");
+    expect(keys).toEqual([expect.any(String), keys[0]]);
   });
 
   it("opens the order when there is nothing to pay online", async () => {

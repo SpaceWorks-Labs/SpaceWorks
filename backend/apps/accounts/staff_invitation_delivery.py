@@ -37,6 +37,8 @@ def _role_names(invitation):
 
 def deliver(invitation, raw):
     """After commit. Returns ``{"delivery_status": ...}`` (never the link)."""
+    if not raw:
+        return {"delivery_status": "already_created"}
     from apps.integrations.dispatch import dispatch_email
     from apps.integrations.invite_chat import dispatch_invite_chat
 

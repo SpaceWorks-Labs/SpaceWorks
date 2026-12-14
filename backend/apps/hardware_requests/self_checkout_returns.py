@@ -2,6 +2,7 @@
 
 from django.utils.translation import gettext
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.audit import services as audit
@@ -14,7 +15,7 @@ from apps.hardware_requests.models import PublicProblemReport, PublicToolLoan, R
 from apps.hardware_requests import kit_checklists as kits
 from apps.hardware_requests.return_helpers import remaining_quantity
 from apps.hardware_requests.return_helpers import finalize_return_status
-from apps.hardware_requests.self_checkout_evidence import _lock_unused_evidence, _public_evidence
+from apps.hardware_requests.self_checkout_evidence import _lock_unused_evidence, _public_evidence, replayed_handover
 from apps.hardware_requests.self_checkout_helpers import _locked_qr, _return_request_items
 from apps.hardware_requests.workflow_errors import InvalidTransition, RequestValidationError, RequesterBlocked
 from apps.inventory import availability
@@ -34,6 +35,7 @@ def return_tool(
     problem_note="",
     kit_checklist=None,
     contact=None,
+    fingerprint="",
 ):
     """Return a self-checked-out tool; ``contact`` is an account-less borrower (#91).
 
@@ -56,6 +58,9 @@ def return_tool(
         makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
         if not is_servable(makerspace):
             raise RequestValidationError(gettext("Makerspace is not available."))
+        prior = replayed_handover(makerspace, requester.pk, evidence_id, fingerprint, returning=True)
+        if prior is not None:
+            return prior
         _lock_unused_evidence(evidence, issue=False)
         charge_storage_once(evidence, finalized.size)
         mark_consumed(evidence)
@@ -63,10 +68,18 @@ def return_tool(
         loan = (
             PublicToolLoan.objects.select_for_update()
             .select_related("request", "requester")
-            .filter(qr_code=qr, status=PublicToolLoan.Status.CHECKED_OUT)
+            .filter(
+                makerspace=makerspace, qr_code=qr, status=PublicToolLoan.Status.CHECKED_OUT,
+                source=PublicToolLoan.Source.PUBLIC_SELF_CHECKOUT,
+            )
             .first()
         )
         if loan is None:
+            if contact is None and PublicToolLoan.objects.filter(
+                makerspace=makerspace, requester=requester, source=PublicToolLoan.Source.ADMIN_DIRECT,
+                status=PublicToolLoan.Status.CHECKED_OUT,
+            ).filter(Q(qr_code=qr) | Q(qr_ids__contains=[qr.pk])).exists():
+                raise RequestValidationError(gettext("Return a staff handout at the desk."))
             raise InvalidTransition(gettext("This QR code is not currently checked out."))
         if loan.requester_id != requester.id or (
             contact is not None and loan.request.anonymous_payload_fingerprint != contact.key
@@ -77,18 +90,22 @@ def return_tool(
                        for item in loan.request.items.all() if remaining_quantity(item) > 0]
         checklist = kits.record_return(requester, loan.request, evidence, resolutions, kit_checklist)
         remark = kits.checklist_remark(remark, checklist)
-        _return_request_items(loan.request)
+        _return_request_items(loan.request, quarantine=report_problem)
         ReturnEvent.objects.create(request=loan.request, makerspace=makerspace, box=loan.container,
                                    evidence=evidence, remark=remark, actor=requester, kit_checklist=checklist)
         if loan.asset_ids:
-            availability.return_loaned_assets(loan.asset_ids, makerspace.pk)
+            assets = availability.return_loaned_assets(loan.asset_ids, makerspace.pk, quarantined=report_problem)
+            if report_problem and len(assets) != len(loan.asset_ids):
+                raise InvalidTransition(gettext("The issued units could not all be quarantined."))
 
         loan.status = PublicToolLoan.Status.RETURNED
         loan.returned_at = timezone.now()
         loan.return_evidence = evidence
         loan.return_notes = remark
         loan.save(update_fields=["status", "returned_at", "return_evidence", "return_notes"])
-        finalize_return_status(loan.request, requester)
+        request_action = finalize_return_status(loan.request, requester)
+        audit.record(None if contact else requester, request_action, makerspace=makerspace,
+                     target=loan.request, meta={"loan_id": loan.pk, "evidence_id": evidence.pk})
         QrScanEvent.objects.create(
             makerspace=makerspace,
             qr_code=qr,
@@ -101,7 +118,8 @@ def return_tool(
             "public_tool.returned",
             makerspace=makerspace,
             target=loan.request,
-            meta={"qr_id": qr.id, "target": loan.target_label},
+            meta={"qr_id": qr.id, "target": loan.target_label,
+                  **({"handover_fingerprint": fingerprint} if fingerprint else {})},
         )
         if report_problem:
             report = PublicProblemReport.objects.create(
@@ -116,7 +134,9 @@ def return_tool(
                 "public_tool.problem_reported",
                 makerspace=makerspace,
                 target=report,
-                meta={"loan_id": loan.pk, "request_id": loan.request_id},
+                meta={"loan_id": loan.pk, "request_id": loan.request_id,
+                      "quarantined": list(loan.request.items.values("id", "product_id", "quarantined_quantity")),
+                      "asset_ids": loan.asset_ids},
             )
             from .notifications_p2_reports import notify_report
             notify_report(report)

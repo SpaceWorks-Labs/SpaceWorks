@@ -1,32 +1,51 @@
 import { t } from "@lingui/core/macro";
 import { useMutation } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { downloadStaffFile } from "../../../lib/api";
 import { ErrorBlock } from "../../../components/ui";
 import { ReportSchedules } from "./ReportSchedules";
-import { reportFormats, reportGrain, type ReportCatalog, type ReportKey } from "./operationsReportsConfig";
+import { exportFormats, reportGrain, type ReportCatalog, type ReportKey } from "./operationsReportsConfig";
+import { ReportExportDialog, type ExportSelection, type ReportExportFormat } from "./ReportExportDialog";
 
-type ReportEntry = ReportCatalog["results"][number];
+type ReportEntry = ReportCatalog["results"][number] & { export_estimate?: boolean };
+type ExportRequest = { report: string; format: ReportExportFormat };
 
 export function useOperationsReportExport({ reports, grain, filters = {}, reportsBase, dateSuffix, aggregate }: {
   reports: ReportEntry[]; grain: string; filters?: { months?: string; status?: string; subject_type?: string };
   reportsBase: string; dateSuffix: string; aggregate: boolean;
 }) {
-  return useMutation({
-    mutationFn: ({ report, format }: { report: string; format: "csv" | "xlsx" }) => {
-      const exportGrain = reportGrain(reports.find(definition => definition.key === report), grain);
-      const params = new URLSearchParams();
-      if (report === "member-retention" && filters.months) params.set("months", filters.months);
-      if (report === "payment-reconciliation") {
-        if (filters.status) params.set("status", filters.status);
-        if (filters.subject_type) params.set("subject_type", filters.subject_type);
-      }
-      return downloadStaffFile(
-        `${reportsBase}/${report}/export?format=${format}${dateSuffix}&grain=${encodeURIComponent(exportGrain)}${params.size ? `&${params}` : ""}`,
-        `${aggregate ? "all-makerspaces-" : ""}${report}.${format}`,
-      );
-    },
+  const [selection, setSelection] = useState<ExportSelection | null>(null);
+  const download = useMutation({
+    mutationFn: ({ path, query, filename }: ExportSelection) => downloadStaffFile(`${path}?${query}`, filename),
   });
+  function mutate({ report, format }: ExportRequest) {
+    const definition = reports.find(entry => entry.key === report);
+    const exportGrain = reportGrain(definition, grain);
+    const params = new URLSearchParams();
+    if (report === "member-retention" && filters.months) params.set("months", filters.months);
+    if (report === "payment-reconciliation") {
+      if (filters.status) params.set("status", filters.status);
+      if (filters.subject_type) params.set("subject_type", filters.subject_type);
+    }
+    const target = {
+      path: `${reportsBase}/${report}/export`,
+      query: `format=${format}${dateSuffix}&grain=${encodeURIComponent(exportGrain)}${params.size ? `&${params}` : ""}`,
+      filename: `${aggregate ? "all-makerspaces-" : ""}${report}.${format}`,
+      title: definition?.title ?? report,
+      format,
+    };
+    if (definition?.export_estimate) setSelection(target);
+    else download.mutate(target);
+  }
+  return {
+    isPending: download.isPending,
+    error: download.error,
+    retry: () => { if (download.variables) download.mutate(download.variables); },
+    mutate,
+    dialog: selection?.path.startsWith(`${reportsBase}/`)
+      ? <ReportExportDialog key={selection.path + selection.query} selection={selection} onClose={() => setSelection(null)} /> : null,
+  };
 }
 
 // Every exportable report with a button per format, so any report can be exported without
@@ -65,7 +84,7 @@ export function OperationsReportExports({
             <div key={definition.key} className={`rounded-md border p-3 ${selectedReport === definition.key ? "border-accent bg-accent-soft" : "border-line bg-bg"}`}>
               <h3 className="title-section">{definition.title}</h3>
               <div className="mt-3 flex flex-wrap gap-2">
-                {reportFormats(definition).map((format) => (
+                {exportFormats(definition).map((format) => (
                   <button key={format} className="desk-button" type="button" disabled={exportReport.isPending} onClick={() => { onSelect(definition.key); exportReport.mutate({ report: definition.key, format }); }}>
                     {format.toUpperCase()}
                   </button>
@@ -75,7 +94,8 @@ export function OperationsReportExports({
           ))}
         </div>
         <ErrorBlock className="mt-3" error={exportReport.error}
-          onRetry={() => { if (exportReport.variables) exportReport.mutate(exportReport.variables); }} />
+          onRetry={exportReport.retry} />
+        {exportReport.dialog}
       {/* Only schedulable definitions reach schedules: email/chat delivery of e.g. the
           audit trail would broaden custody of accountability data. */}
       {makerspaceId !== undefined && !aggregate && reportsEnabled ? (

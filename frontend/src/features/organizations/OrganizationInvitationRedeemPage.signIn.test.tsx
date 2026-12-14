@@ -43,6 +43,16 @@ it("signs a signed-out visitor in with the shared panel, then redeems once", asy
   expect(api.staffRequest).toHaveBeenCalledWith("/auth/organization-invitations/redeem/", expect.objectContaining({ method: "POST" }));
 });
 
+it("offers sign-in if the restored session cannot fetch the account", async () => {
+  api.refreshAccessToken.mockResolvedValue(true);
+  api.fetchMe.mockRejectedValueOnce(new Error("Profile lookup failed"));
+  mount();
+
+  expect(await screen.findByText(/Sign in to bind this single-use invitation/)).toBeVisible();
+  expect(api.fetchMe).toHaveBeenCalledTimes(1);
+  expect(api.staffRequest).not.toHaveBeenCalled();
+});
+
 it("continues to the two-step sign-in step instead of doing nothing", async () => {
   mount();
   await screen.findByText(/Sign in to bind this single-use invitation/);

@@ -5,12 +5,13 @@ import { Field } from "../../../components/ui";
 import type { NotificationDestination } from "../notificationDestinationTypes";
 import { reportFormats, type ReportCatalogItem } from "./operationsReportsConfig";
 import {
-  CADENCES,
+  cadences, comparisonOptions,
   MAX_RECIPIENT_EMAILS,
   parseRecipientEmails,
   type ReportSchedule,
   type ReportScheduleInput,
 } from "./reportSchedulesApi";
+import { reportFieldLabel } from "./reportFieldLabels";
 import { BoxArt } from "../../../components/BoxSpinner";
 
 export type ScheduleFormValues = {
@@ -63,14 +64,14 @@ export function scheduleToForm(schedule: ReportSchedule): ScheduleFormValues {
 
 /** A schedule needs a destination, an external email, or a live staff selector. */
 export function validateScheduleForm(form: ScheduleFormValues): string | null {
-  if (!form.report_key) return "Choose a report.";
+  if (!form.report_key) return t`Choose a report.`;
   const emails = parseRecipientEmails(form.recipients);
-  if (!form.destination && !emails.length && !form.role_slugs?.trim() && !form.actions?.trim()) return "Choose a chat destination or add at least one email address.";
-  if (emails.length > MAX_RECIPIENT_EMAILS) return `At most ${MAX_RECIPIENT_EMAILS} recipient emails are allowed.`;
-  if (emails.some((email) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return "One of the recipient emails is not valid.";
-  if (form.window_days.trim() && !/^\d+$/.test(form.window_days.trim())) return "Window days must be a whole number.";
-  if (form.metric && (!form.threshold?.trim() || !Number.isFinite(Number(form.threshold)))) return "Enter a numeric threshold.";
-  if (form.currency && !/^[a-z]{3}$/.test(form.currency)) return "Currency must be three lowercase letters.";
+  if (!form.destination && !emails.length && !form.role_slugs?.trim() && !form.actions?.trim()) return t`Choose a chat destination or add at least one email address.`;
+  if (emails.length > MAX_RECIPIENT_EMAILS) return t`At most ${MAX_RECIPIENT_EMAILS} recipient emails are allowed.`;
+  if (emails.some((email) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return t`One of the recipient emails is not valid.`;
+  if (form.window_days.trim() && !/^\d+$/.test(form.window_days.trim())) return t`Window days must be a whole number.`;
+  if (form.metric && (!form.threshold?.trim() || !Number.isFinite(Number(form.threshold)))) return t`Enter a numeric threshold.`;
+  if (form.currency && !/^[a-z]{3}$/.test(form.currency)) return t`Currency must be three lowercase letters.`;
   return null;
 }
 
@@ -160,7 +161,7 @@ export function ReportScheduleForm({
       </Field>
       <Field label={t`Grain`}>
         <select className="desk-input max-w-full" value={form.grain} onChange={(event) => set("grain", event.target.value)}>
-          {(grains.length ? grains : ["day"]).map((grain) => <option key={grain} value={grain}>{grain}</option>)}
+          {(grains.length ? grains : ["day"]).map((grain) => <option key={grain} value={grain}>{reportFieldLabel(grain)}</option>)}
         </select>
       </Field>
       <Field label={t`Format`}>
@@ -170,7 +171,7 @@ export function ReportScheduleForm({
       </Field>
       <Field label={t`Cadence`}>
         <select className="desk-input max-w-full" value={form.cadence} onChange={(event) => set("cadence", event.target.value as ReportSchedule["cadence"])}>
-          {CADENCES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          {cadences().map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </Field>
       <Field label={t`Chat destination`} hint={destinations.length ? undefined : t`No chat destinations configured; email only.`}>
@@ -196,11 +197,11 @@ export function ReportScheduleForm({
       <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={form.non_empty ?? false} onChange={(event) => set("non_empty", event.target.checked)} />{t`Send only when non-empty`}</label>
       <Field label={t`Threshold metric`} hint={t`Sum this column across the matching rows.`}>
         <select className="desk-input max-w-full" value={form.metric ?? ""} onChange={(event) => set("metric", event.target.value)}>
-          <option value="">{t`No threshold`}</option>{(selected?.condition_metrics ?? []).map((metric) => <option key={metric}>{metric}</option>)}
+          <option value="">{t`No threshold`}</option>{(selected?.condition_metrics ?? []).map((metric) => <option key={metric} value={metric}>{reportFieldLabel(metric)}</option>)}
         </select>
       </Field>
       <Field label={t`Comparison`}><select className="desk-input max-w-full" value={form.comparison ?? "gt"} onChange={(event) => set("comparison", event.target.value)}>
-        {[["gt", ">"], ["gte", ">="], ["lt", "<"], ["lte", "<="], ["eq", "="]].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        {comparisonOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></Field>
       <Field label={t`Threshold`}><input className="desk-input" inputMode="decimal" value={form.threshold ?? "0"} onChange={(event) => set("threshold", event.target.value)} /></Field>
       <Field label={t`Threshold currency`} hint={t`Choose one currency for a money report with several currencies.`}><input className="desk-input" maxLength={3} value={form.currency ?? ""} onChange={(event) => set("currency", event.target.value.toLowerCase())} /></Field>

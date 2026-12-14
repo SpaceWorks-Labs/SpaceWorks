@@ -2,6 +2,7 @@
 from django.utils.translation import gettext
 import re
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
 from apps.core.input_bounds import MaxItemsValidator
@@ -12,6 +13,7 @@ from apps.admin_api.serializers_membership_plan_rules import validate_plan_rules
 from apps.forms_schema.serializers import CustomFormSchemaField
 from apps.groupings.models import SmartGroup
 from apps.makerspaces.models import InvitationRequest, MembershipPlan, MembershipTerm
+from apps.makerspaces.membership_renewal_credit import may_resolve_review, review_candidates
 
 _CURRENCY = re.compile(r"^[A-Za-z]{3}$")
 
@@ -111,10 +113,46 @@ class MembershipPlanSerializer(serializers.ModelSerializer):
         return attrs
 
 
+class RenewalCreditCandidateSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    amount = MoneyField()
+    currency = serializers.CharField(allow_blank=True)
+    applied_at = serializers.DateTimeField()
+
+
+class RenewalCreditReviewSerializer(serializers.Serializer):
+    requested_at = serializers.DateTimeField()
+    candidates = RenewalCreditCandidateSerializer(many=True)
+    can_resolve = serializers.BooleanField()
+
+
+class ResolveRenewalCreditReviewSerializer(serializers.Serializer):
+    credit_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1, max_value=9223372036854775807),
+        help_text="The verified credits for this renewal. An empty list confirms that no credit is due.",
+    )
+    currency = serializers.RegexField(_CURRENCY, required=False, help_text="Required when restoring credits.")
+
+    def validate(self, attrs):
+        ids = attrs["credit_ids"]
+        if len(ids) != len(set(ids)):
+            raise serializers.ValidationError({"credit_ids": gettext("Select each credit only once.")})
+        currency = attrs.get("currency", "").lower()
+        if ids and not currency:
+            raise serializers.ValidationError({"currency": gettext("Enter the currency used for the renewal.")})
+        attrs["currency"] = currency if ids else ""
+        return attrs
+
+
+class MembershipTermCancelSerializer(serializers.Serializer):
+    credit_review = ResolveRenewalCreditReviewSerializer(required=False)
+
+
 class MembershipTermSerializer(serializers.ModelSerializer):
     plan_name = serializers.CharField(source="plan.name", read_only=True)
     standing = serializers.SerializerMethodField()
     is_lifetime = serializers.BooleanField(read_only=True)
+    renewal_credit_review = serializers.SerializerMethodField()
 
     class Meta:
         model = MembershipTerm
@@ -123,6 +161,7 @@ class MembershipTermSerializer(serializers.ModelSerializer):
             "renewal_payment", "created_by", "created_at",
             # Frozen at opening (X6) and the derived standing (X7).
             "kind", "price", "joining_fee", "currency", "plan_type", "standing", "is_lifetime",
+            "renewal_credit_review",
         ]
         read_only_fields = fields
 
@@ -131,6 +170,17 @@ class MembershipTermSerializer(serializers.ModelSerializer):
 
         from apps.makerspaces.membership_term_history import standing
         return standing(obj, timezone.now())
+
+    @extend_schema_field(RenewalCreditReviewSerializer(allow_null=True))
+    def get_renewal_credit_review(self, obj):
+        if not obj.renewal_credit_review_at:
+            return None
+        request = self.context.get("request")
+        return RenewalCreditReviewSerializer({
+            "requested_at": obj.renewal_credit_review_at,
+            "candidates": review_candidates(obj),
+            "can_resolve": request is not None and may_resolve_review(request.user, obj.membership.makerspace_id),
+        }).data
 
 
 class MembershipTermCreateSerializer(serializers.Serializer):

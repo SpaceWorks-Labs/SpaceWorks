@@ -150,7 +150,9 @@ describe("sponsor money: charges versus the online rail", () => {
   it("formats amounts per currency, including a zero-decimal one, and the prize-pool earmark as one sentence", async () => {
     routes["/sponsors/7/charges"] = [charge({}), charge({ id: 9, amount: "250.50", currency: "eur", payment_status: "paid_offline",
       event: 41, earmark: "prize_pool" })];
-    routes["/events"] = { count: 1, next: null, previous: null, results: [{ id: 41, title: "HackDay" }] };
+    routes["/sponsors/7/charges/event-options"] = {
+      count: 1, next: null, previous: null, results: [{ id: 41, title: "HackDay", starts_at: "2026-11-05T00:00:00Z" }],
+    };
     wrap(<SponsorCharges makerspaceId={2} sponsorId={7} canRecord />);
     expect(await screen.findByText("¥1,500")).toBeInTheDocument();
     expect(screen.getByText("€250.50")).toBeInTheDocument();

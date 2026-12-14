@@ -81,6 +81,7 @@ class MaintenanceLog(models.Model):
     cost = MoneyDecimalField(
         max_digits=13, decimal_places=3, null=True, blank=True,
     )
+    cost_currency = models.CharField(max_length=3, blank=True, default="")
     parts_note = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -102,6 +103,10 @@ class MaintenanceLog(models.Model):
     def save(self, *args, **kwargs):
         if not self._state.adding:
             raise MaintenanceLogImmutableError("MaintenanceLog rows are append-only.")
+        if self.cost is not None:
+            from .ledger import clean_currency
+
+            self.cost_currency = clean_currency(self.machine.makerspace, self.cost_currency)
         return super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
@@ -118,6 +123,8 @@ class MaintenanceLogDocument(models.Model):
         related_name="documents",
     )
     object_key = models.CharField(max_length=500, unique=True)
+    original_filename = models.CharField(max_length=255, blank=True)
+    content_type = models.CharField(max_length=100, blank=True)
     size_bytes = models.PositiveBigIntegerField()
     uploaded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True,

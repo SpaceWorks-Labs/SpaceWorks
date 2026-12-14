@@ -6,6 +6,34 @@ from .models import InventoryProduct
 from apps.integrations.notifications_research import safe_adapter
 
 
+STOCK_BUCKETS = (
+    "total_quantity", "available_quantity", "reserved_quantity", "issued_quantity",
+    "damaged_quantity", "lost_quantity", "needs_fix_quantity",
+)
+
+
+def stock_snapshot(product):
+    return {field: getattr(product, field) for field in STOCK_BUCKETS}
+
+
+def product_stock(makerspace_id, product_ids, *, lock=False):
+    products = InventoryProduct.objects.filter(
+        makerspace_id=makerspace_id, pk__in=product_ids,
+    ).order_by("pk")
+    if lock:
+        products = products.select_for_update()
+    return {product.pk: stock_snapshot(product) for product in products.only(*STOCK_BUCKETS)}
+
+
+def stock_changes(makerspace_id, before):
+    """Compare snapshots while the caller still holds the product locks."""
+    after = product_stock(makerspace_id, before)
+    return {
+        pk: {"product_id": pk, "before": before[pk], "after": buckets}
+        for pk, buckets in after.items() if buckets != before[pk]
+    }
+
+
 def save_stock_change(product, *, update_fields):
     point = product.reorder_point
     if "available_quantity" not in update_fields:

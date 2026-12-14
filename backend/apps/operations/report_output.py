@@ -37,6 +37,34 @@ def _warn(definition, unknown):
         })
 
 
+def iter_export_rows(definition, result):
+    """Project file rows incrementally, using the same declared column allowlist."""
+    allowed = set(definition.fields)
+    if isinstance(result, ReportResult):
+        header = result.field_order
+        fields = [field for field in header if field in allowed]
+        _warn(definition, set(header) - allowed)
+        yield fields
+        for row in result.records:
+            yield [row.get(field) for field in fields]
+        return
+    if isinstance(result, dict):
+        fields = [field for field in result if field in allowed]
+        _warn(definition, set(result) - allowed)
+        yield fields
+        yield [result[field] for field in fields]
+        return
+    source = iter(result)
+    header = next(source, None)
+    if header is None:
+        return
+    _warn(definition, set(header) - allowed)
+    indexes = [index for index, field in enumerate(header) if field in allowed]
+    yield [header[index] for index in indexes]
+    for row in source:
+        yield [row[index] for index in indexes]
+
+
 def project_report_output(definition, result):
     """Preserve builder column order, retaining only explicitly declared fields.
 

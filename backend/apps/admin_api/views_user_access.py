@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import User
 from apps.accounts.principal_guards import refuse_anonymous_requester_access_mutation
+from apps.accounts.staff_account_lifecycle import lock_standing, restore_standing
 from apps.admin_api.permissions import (
     IsActiveStaff,
     IsActiveSuperAdmin,
@@ -19,9 +20,8 @@ from apps.admin_api.serializers_users import (
 )
 from apps.admin_api.services_user_access import reset_user_password
 from apps.audit import services as audit
-from apps.makerspaces import limits
-from apps.makerspaces.models import MakerspaceMembership
 from apps.openapi import RESTRICT_USER_EXAMPLE
+from apps.openapi_errors import errors
 
 
 class RestrictUserView(APIView):
@@ -37,11 +37,12 @@ class RestrictUserView(APIView):
     )
     @transaction.atomic
     def post(self, request, pk, *args, **kwargs):
-        user = get_object_or_404(User, pk=pk)
+        user = get_object_or_404(User.objects.select_for_update(), pk=pk)
         require_user_access_mutation(request.user, user)
         refuse_anonymous_requester_access_mutation(user)
         serializer = RestrictUserSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        previous = {"from": user.access_status, "previous_reason": user.restriction_reason}
         user.access_status = serializer.validated_data["status"]
         user.restriction_reason = serializer.validated_data["reason"]
         user.save(update_fields=["access_status", "restriction_reason"])
@@ -49,7 +50,8 @@ class RestrictUserView(APIView):
             request.user,
             "user.access_restricted",
             target=user,
-            meta={"status": user.access_status, "reason": user.restriction_reason},
+            meta={**previous, "to": user.access_status, "status": user.access_status,
+                  "reason": user.restriction_reason},
         )
         from apps.card_designs.staff_card_hooks import after_user_access_changed  # O-B4: staff cards end with access
         after_user_access_changed(request.user, user)
@@ -84,23 +86,10 @@ class ResetUserPasswordView(APIView):
 class RestoreUserAccessView(APIView):
     permission_classes = [IsActiveSuperAdmin]
 
-    @extend_schema(tags=["Admin users"], summary="Restore user access", request=None, responses={200: UserSerializer})
+    @extend_schema(tags=["Admin users"], summary="Restore user access", request=None,
+                   responses={200: UserSerializer, **errors(400, 401, 403, 404, 409)})
     def post(self, request, pk, *args, **kwargs):
-        with transaction.atomic():
-            user = get_object_or_404(User.objects.select_for_update(), pk=pk)
+        with lock_standing(pk) as (user, community_spaces, staff_spaces):
             require_user_access_mutation(request.user, user)
-            refuse_anonymous_requester_access_mutation(user)
-            if user.access_status != User.AccessStatus.ACTIVE and user.is_active:
-                memberships = MakerspaceMembership.staff_tracks.filter(user=user).select_related(
-                    "makerspace"
-                ).order_by("makerspace_id")
-                for membership in memberships:
-                    # 527: a retained staff row (even revoked) already owns its seat.
-                    limits.check_quota(
-                        membership.makerspace, "staff", adding=0
-                    )
-            user.access_status = User.AccessStatus.ACTIVE
-            user.restriction_reason = ""
-            user.save(update_fields=["access_status", "restriction_reason"])
-            audit.record(request.user, "user.access_restored", target=user)
+            restore_standing(request.user, user, community_spaces, staff_spaces)
         return Response(UserSerializer(user, context={"request": request}).data)

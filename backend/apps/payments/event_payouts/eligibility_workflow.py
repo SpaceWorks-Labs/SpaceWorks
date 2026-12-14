@@ -113,6 +113,26 @@ def hold(*, request, obligation_id, data, release=False):
         return ctx.finish(hold_id=str(marker.pk))
 
 
+def release_lapsed_appeal_locked(obligation, *, actor, operation_id):
+    from uuid import uuid5
+
+    rows = active_holds(obligation, kind="eligibility").filter(reason_code="claim_appeal")
+    for prior in rows.select_for_update(of=("self",)).order_by("pk"):
+        marker = PayoutHold.objects.create(
+            obligation=obligation, eligibility_revision=obligation.eligibility_revision, kind="eligibility",
+            action="release", releases=prior, actor=actor, reason_code="claim_appeal_expired",
+            operation_id=uuid5(operation_id, str(prior.pk)),
+        )
+        record(actor, "finance.event_payout.hold_released", makerspace=obligation.makerspace, target=marker,
+               meta={"obligation_id": str(obligation.pk), "reason_code": "claim_appeal_expired"})
+    if obligation.hold_reason_code == "claim_appeal" and not active_holds(obligation, kind="eligibility").exists():
+        obligation.eligibility_status, obligation.hold_reason_code = "needs_acknowledgement", ""
+        obligation.version += 1
+        obligation.save(update_fields=["eligibility_status", "hold_reason_code", "version"])
+        from .notices import enqueue_locked
+        enqueue_locked(obligation, "hold_released")
+
+
 def hold_for_domain_review_locked(obligation, *, actor, operation_id, reason_code):
     """Domain review (appeal, cancellation, attendance or receipt change) pauses payment.
 
@@ -120,6 +140,8 @@ def hold_for_domain_review_locked(obligation, *, actor, operation_id, reason_cod
     operation; it appends an eligibility hold and bumps the obligation version so any
     readiness or export snapshot is stale. It never records or reverses a payout.
     """
+    if obligation.state == "settled":
+        return None
     require(actor is not None, "hold_actor_required")
     prior = PayoutHold.objects.filter(operation_id=operation_id).first()
     if prior is not None:

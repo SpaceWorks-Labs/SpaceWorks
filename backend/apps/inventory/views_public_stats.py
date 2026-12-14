@@ -23,7 +23,8 @@ from apps.openapi_errors import errors
         "Get public activity stats for a public makerspace: the sections, order, fixed period, headline "
         "numbers and TV refresh its Space Manager chose in Settings › Public stats. A section whose module "
         "is off is left out; 404 while the page is off or no section is left to show. Counts below 3 are "
-        "published as suppressed. Served from a short per-space cache."
+        "published as suppressed. Current loans and popular items require exact public counts. "
+        "Served from a short per-space cache."
     ),
     parameters=[
         *PUBLIC_API_AUTH_PARAMETERS,

@@ -7,6 +7,7 @@ import { expectNoA11yViolations } from "../../test/axe";
 import { PaymentRefundDialog } from "./PaymentRefundDialog";
 import { PaymentsPanel } from "./PaymentsPanel";
 import type { PaymentRow } from "./paymentsApi";
+import { StructuredApiError } from "../../lib/api/errors";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 vi.mock("../../lib/api", async () => {
@@ -45,12 +46,14 @@ describe("Offline refunds", () => {
 
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith(
       "/admin/makerspace/7/payments/41/refund-offline",
-      { method: "POST", body: JSON.stringify({ amount: "100.00", reason: "", receipt: {
+      { method: "POST", headers: { "Idempotency-Key": expect.any(String) }, body: JSON.stringify({ amount: "100.00", reason: "", receipt: {
         method: "upi", reference: "upi-123", refunded_at: new Date("2026-01-01T10:00").toISOString(),
       } }) },
     ));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["payments", 7] });
+    const submission = staffRequest.mock.calls.find(([path]) => String(path).endsWith("/refund-offline"));
+    expect(submission?.[1].headers["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["operations-report", "payment-reconciliation"] });
     await expectNoA11yViolations(container);
   });
@@ -61,6 +64,25 @@ describe("Offline refunds", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Refund / }));
     expect(screen.getByText(/without a future date/)).toBeVisible();
     expect(staffRequest).not.toHaveBeenCalled();
+  });
+  it("reuses the cash refund key for an identical retry and rotates it for an edited receipt", async () => {
+    const unavailable = new StructuredApiError(503, { code: "service_unavailable", detail: "Try again." });
+    staffRequest.mockRejectedValueOnce(unavailable).mockRejectedValueOnce(unavailable);
+    const { onClose } = mount();
+    const submit = () => fireEvent.click(screen.getByRole("button", { name: /^Refund / }));
+    submit();
+    await screen.findByRole("alert");
+    submit();
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledTimes(2));
+    await screen.findByRole("alert");
+    fireEvent.change(screen.getByRole("textbox", { name: "Refund reference (optional)" }), { target: { value: "cash-1" } });
+    submit();
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    const [first, retry, edited] = staffRequest.mock.calls.map(([, init]) => new Headers(init.headers).get("Idempotency-Key"));
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    expect(retry).toBe(first);
+    expect(edited).toMatch(/^[0-9a-f-]{36}$/);
+    expect(edited).not.toBe(first);
   });
 
   it("offers a refund action for a paid-offline loan deposit in the staff ledger", async () => {

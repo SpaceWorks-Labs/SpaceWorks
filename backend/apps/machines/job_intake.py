@@ -14,20 +14,21 @@ from django.utils.translation import gettext
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
+from apps.hardware_requests.submission_idempotency import IdempotencyKeyReused, SubmissionKey
 from apps.machines import event_use, job_policy
-from apps.machines.models import ServiceQueue
+from apps.machines.models import MachineServiceRequest, ServiceQueue
 
 ACKNOWLEDGEMENTS = ("pickup_policy", "failure_policy", "own_content")
 
 
-def require_member_job_gate(makerspace, user, machine_type):
+def require_member_job_gate(makerspace, user, machine_type, *, replay=False):
     from apps.machines.public_intake_access import require_guest_job
     from apps.machines.views_public_service import require_public_machine_requester
     active = require_public_machine_requester(user, makerspace)  # `machines.job_requests` first (feature_off 404)
     from apps.groupings.eligibility import require as require_eligible  # decision 977: Who can use machines (jobs too)
     require_eligible(user, makerspace, "machine", f"machine_type:{machine_type.pk}", {"purpose": "machine"})
     require_guest_job(active, user, makerspace, machine_type)  # decision 223 (d)
-    if not job_policy.accepts_jobs(makerspace, machine_type):
+    if not replay and not job_policy.accepts_jobs(makerspace, machine_type):
         raise ValidationError({"queue_id": gettext("This machine type is not taking job requests."), "code": "type_closed"})
 
 
@@ -46,23 +47,55 @@ def resolve_queue(makerspace, queue_id):
     return queue
 
 
-def submit_job(makerspace, member, data):
+def submission_key(request, data, *, surface):
+    return SubmissionKey.parse(
+        request.headers.get("Idempotency-Key"), actor=request.user, operation="machine_job_submit",
+        payload={"surface": surface, "data": data},
+    )
+
+
+def replay_submission(makerspace, member, key):
+    """Return a committed submission while the caller holds the makerspace lock."""
+    if key is None:
+        return None
+
+    row = MachineServiceRequest.objects.filter(
+        makerspace=makerspace, member=member, submission_key_fingerprint=key.key,
+    ).select_related("queue__machine_type", "bucket__machine__machine_type").first()
+    if row is not None:
+        machine_type = row.queue.machine_type if row.queue_id else row.bucket.machine.machine_type
+        require_member_job_gate(makerspace, member, machine_type, replay=True)
+        if row.submission_payload_fingerprint != key.payload:
+            raise IdempotencyKeyReused()
+    return row
+
+
+def record_submission(row, key):
+    if key is not None:
+        row.submission_key_fingerprint = key.key
+        row.submission_payload_fingerprint = key.payload
+        row.save(update_fields=["submission_key_fingerprint", "submission_payload_fingerprint"])
+
+
+def submit_job(makerspace, member, data, *, submission_key=None):
     from apps.machines import service_workflow
     from apps.machines.job_files import attach_job_file
     from apps.machines.job_rules import require_open_job_limit
     from apps.makerspaces.models import Makerspace
-    queue = resolve_queue(makerspace, data["queue_id"])
-    require_member_job_gate(makerspace, member, queue.machine_type)
-    acknowledged = data.get("acknowledgements") or {}
-    if not all(acknowledged.get(key) is True for key in ACKNOWLEDGEMENTS):
-        raise ValidationError({"acknowledgements": gettext("Confirm the pickup, failure and ownership terms.")})
-    file_ids = list(dict.fromkeys(data.get("file_ids") or ()))
-    if not file_ids:
-        raise ValidationError({"file_ids": gettext("Add at least one file for this job.")})
-    payload = _payload(queue, data)
     with transaction.atomic():
         # Same lock order as `submit`: the makerspace first, so the limit count is stable.
         makerspace = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
+        if (prior := replay_submission(makerspace, member, submission_key)) is not None:
+            return prior
+        queue = resolve_queue(makerspace, data["queue_id"])
+        require_member_job_gate(makerspace, member, queue.machine_type)
+        acknowledged = data.get("acknowledgements") or {}
+        if not all(acknowledged.get(key) is True for key in ACKNOWLEDGEMENTS):
+            raise ValidationError({"acknowledgements": gettext("Confirm the pickup, failure and ownership terms.")})
+        file_ids = list(dict.fromkeys(data.get("file_ids") or ()))
+        if not file_ids:
+            raise ValidationError({"file_ids": gettext("Add at least one file for this job.")})
+        payload = _payload(queue, data)
         require_member_job_gate(makerspace, member, queue.machine_type)
         event_use.require_named_event(makerspace, data.get("event_id"))
         require_open_job_limit(makerspace, member, queue.machine_type)
@@ -88,6 +121,7 @@ def submit_job(makerspace, member, data):
             attach_job_file(row, file_id=file_id, actor=member)
         if not row.files.exclude(kind="screenshot").exists():
             raise ValidationError({"file_ids": gettext("Add at least one design file, not only screenshots.")})
+        record_submission(row, submission_key)
         return row
 
 

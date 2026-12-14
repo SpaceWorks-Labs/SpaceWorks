@@ -5,6 +5,7 @@ import logging
 
 from rest_framework.exceptions import PermissionDenied
 
+from apps.audit import services as audit
 from apps.makerspaces import resource_grants_services as lifecycle
 from apps.makerspaces.guards import require_module_locked
 from apps.makerspaces.platform import feature_enabled
@@ -45,9 +46,14 @@ ADAPTER = lifecycle.GrantAdapter(
 )
 
 
-def create_invite(target, *, actor, permissions, email="", send_email=False):
+def create_invite(target, *, actor, permissions, email="", send_email=False, delivery=None):
+    def send(row, address, token):
+        accepted = _send_invite(row, address, token)
+        if delivery is not None:
+            delivery["email_sent"] = accepted
+
     return lifecycle.create_invite(ADAPTER, target, actor=actor, permissions=permissions,
-                                   email=email, send=_send_invite if send_email else None)
+                                   email=email, send=send if send_email else None)
 
 
 def update_permissions(grant, *, actor, permissions):
@@ -70,15 +76,29 @@ def _send_invite(row, email, token):
     from urllib.parse import quote
     from apps.integrations.dispatch_outbox import dispatch_email
     from apps.makerspaces.platform import member_area_url
+
+    dispatched = False
     try:
         base = member_area_url(row.makerspace).split("/m/", 1)[0].removesuffix("/member")
         link = f"{base.rstrip('/')}/staff/booking-invite#token={quote(token)}"
-        dispatch_email(to_email=email, subject=gettext("Booking resource staff invitation"),
+        log = dispatch_email(to_email=email, subject=gettext("Booking resource staff invitation"),
                        text_body=gettext('Accept your resource staff invitation: {link}').format(link=link),
                        makerspace=row.makerspace, persist_body=False, sync=True,
                        stream="bookings", event="booking_staff_invitation", audience="staff")
-        from apps.integrations.invite_chat import dispatch_invite_chat  # X37: chat beside email
-        dispatch_invite_chat(row.makerspace, feature="bookings", invite=row, email=email,
-                             label="You are invited to help run a bookable space", link=link)
+        from apps.integrations.transient_mail import accepted
+        email_accepted = accepted(log)
+        dispatched = True
     except Exception:
+        email_accepted = False
+    if not email_accepted:
         logger.error("booking_staff_invitation_email_failed", extra={"invite_id": row.pk})
+        audit.record(row.created_by, "booking.staff_grant_email_failed", makerspace=row.makerspace,
+                     target=row, meta={"invite_id": row.pk})
+    if dispatched:
+        try:
+            from apps.integrations.invite_chat import dispatch_invite_chat  # X37: chat beside email
+            dispatch_invite_chat(row.makerspace, feature="bookings", invite=row, email=email,
+                                 label="You are invited to help run a bookable space", link=link)
+        except Exception:
+            logger.error("booking_staff_invitation_chat_failed", extra={"invite_id": row.pk})
+    return email_accepted

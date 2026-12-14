@@ -13,8 +13,16 @@ class EmailRetryError(Exception):
     pass
 
 
+def audit_uncertain_claim(log, *, actor=None):
+    audit.record(
+        actor, "email.delivery_uncertain", makerspace=log.makerspace, target=log,
+        meta={"previous_status": log.status, "attempt": log.attempts + 1,
+              "previous_claim_at": log.updated_at.isoformat()},
+    )
+
+
 def retry_email_log(actor, log):
-    # Failed sends are always retriable. A SENDING row is normally an in-flight claim
+    # A SENDING row is normally an in-flight claim
     # (must NOT be retried — that would double-deliver), but a STALE claim means the
     # worker died after claiming and before committing the result, leaving it stuck
     # forever — surface that in the Retry path so it stays recoverable without a DB fix.
@@ -33,6 +41,9 @@ def retry_email_log(actor, log):
             assert_write_allowed(log.makerspace_id)
         assert_mapped_write_allowed(log.makerspace_id)
         locked = EmailLog.objects.select_for_update().get(pk=log.pk)
+        from .dispatch_admit import quota_refusal_is_terminal
+        if quota_refusal_is_terminal(locked):
+            raise EmailRetryError(gettext("Email quota or source admission refused."))
         from .mail_providers.outbox import claim_due
         from .mail_retry_policy import unresolved_acceptance, rearm_rejected_configuration
         if unresolved_acceptance(locked) or (not claim_due(locked) and not rearm_rejected_configuration(locked)):
@@ -43,6 +54,9 @@ def retry_email_log(actor, log):
             raise EmailRetryError(gettext("Only failed or stalled emails can be retried."))
         if not has_retry_content(locked):
             raise EmailRetryError(gettext("This email cannot be retried (no stored content)."))
+        previous_status, attempts = locked.status, locked.attempts
+        if previous_status == EmailLog.Status.SENDING:
+            audit_uncertain_claim(locked, actor=actor)
         try:
             retry(locked, actor)
         except ValidationError as exc:
@@ -57,7 +71,8 @@ def retry_email_log(actor, log):
             "email.retried",
             makerspace=locked.makerspace,
             target=locked,
-            meta={"email_log_id": locked.pk, "event": locked.event, "stream": locked.stream},
+            meta={"email_log_id": locked.pk, "event": locked.event, "stream": locked.stream,
+                  "previous_status": previous_status, "attempts": attempts},
         )
         transaction.on_commit(lambda: _enqueue(locked.pk))
         return locked

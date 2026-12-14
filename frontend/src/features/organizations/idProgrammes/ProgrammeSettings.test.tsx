@@ -104,6 +104,19 @@ describe("validity", () => {
     mount(programme({ validity_mode: "days", validity_days: 30 }));
     expect(screen.getByLabelText("Days from approval")).toHaveValue(30);
   });
+  it("refuses an out-of-range validity even when the form submit event is dispatched directly", async () => {
+    mount(programme({ validity_mode: "days", validity_days: 30 }));
+    const days = screen.getByRole("spinbutton", { name: "Days from approval" });
+    fireEvent.change(days, { target: { value: "5000" } });
+    const submit = screen.getByRole("button", { name: "Save settings" });
+    expect(submit).toBeDisabled();
+    expect(days).toHaveAccessibleDescription("Enter a whole number of days from 1 to 3,650.");
+    fireEvent.submit(submit.closest("form")!);
+    expect(request).not.toHaveBeenCalled();
+    fireEvent.change(days, { target: { value: "3650" } });
+    save();
+    await waitFor(() => expect(patches).toEqual([expect.objectContaining({ validity_days: 3650 })]));
+  });
 });
 
 describe("join-form questions", () => {
@@ -135,6 +148,8 @@ describe("join-form questions", () => {
     mount(programme({ form_schema: [question({ type: "choice", options: ["Red", "Blue"] })] }));
     const options = screen.getByLabelText("Options, one per line");
     expect(options).toHaveValue("Red\nBlue");
+    fireEvent.change(options, { target: { value: "Red\n" } });
+    expect(options).toHaveValue("Red\n");
     fireEvent.change(options, { target: { value: " Green \n\n Gold " } });
     save();
     await waitFor(() => expect(patches).toHaveLength(1));

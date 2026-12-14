@@ -2,9 +2,8 @@
 // (apps/card_designs/rendering_background.draw_watermark): text in Outfit at 700 (the bundled Outfit Bold), centred and
 // turned by its angle, sized from the card; an image contained in the middle 70 %.
 import type { Watermark } from "./cardTypes";
-import { PT_TO_MM } from "./cardGeometry";
 import { useAssetUrl } from "./CardLayerView";
-import { cssFamily } from "./fontLoader";
+import { cardFontStack } from "./fontLoader";
 
 function monoColour(hex: string) {
   const [r, g, b] = [1, 3, 5].map((offset) => {
@@ -29,11 +28,13 @@ export function WatermarkView({ watermark, widthMm, heightMm, px, mono, designId
       : null;
   }
   if (!watermark.text.trim()) return null;
-  const widthPt = widthMm / PT_TO_MM, heightPt = heightMm / PT_TO_MM;
-  const sizePt = Math.min((widthPt / Math.max(4, watermark.text.length)) * 1.6, heightPt * 0.4);
-  return <div aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center overflow-hidden">
-    <span className="whitespace-nowrap" style={{ fontFamily: `${cssFamily("Outfit")}, Outfit, sans-serif`, fontWeight: 700,
-      fontSize: sizePt * PT_TO_MM * px, lineHeight: 1, opacity, color: mono ? monoColour(watermark.colour) : watermark.colour,
-      transform: `rotate(${watermark.angle_deg}deg)` }}>{watermark.text}</span>
-  </div>;
+  const sizeMm = Math.min((widthMm / Math.max(4, [...watermark.text].length)) * 1.6, heightMm * 0.4);
+  return <svg aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden"
+    width={widthMm * px} height={heightMm * px} viewBox={`0 0 ${widthMm} ${heightMm}`}>
+    <g transform={`translate(${widthMm / 2} ${heightMm / 2}) rotate(${watermark.angle_deg})`}>
+      <text x={0} y={sizeMm / 3} textAnchor="middle" fontFamily={cardFontStack("Outfit", 700)} fontWeight={700}
+        fontSize={sizeMm} opacity={opacity} fill={mono ? monoColour(watermark.colour) : watermark.colour}
+        style={{ whiteSpace: "pre" }}>{watermark.text}</text>
+    </g>
+  </svg>;
 }

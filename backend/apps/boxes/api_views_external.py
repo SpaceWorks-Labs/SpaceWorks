@@ -47,7 +47,7 @@ class ExternalQrAssignView(APIView):
             201: ExternalQrAssignResultSerializer,
             200: ExternalQrAssignResultSerializer,
             409: OpenApiResponse(ExternalQrConflictSerializer, description="Code or item already linked."),
-            **errors(400, 401, 403, 404),
+            **errors(400, 401, 403, 404, 423, e400="Invalid input, including asset_retired for a retired unit."),
         },
     )
     def post(self, request, *args, **kwargs):

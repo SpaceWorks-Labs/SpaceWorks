@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # V side of the I/M bootstrap/migration contract. Values contain identity, no credentials.
 admit_privileged_target() {
-  local directory="$1" proof name oid identity
-  proof="$("${COMPOSE[@]}" exec -T "$APP_SERVICE" python -c \
-    "$(cat "$directory/restore-database-identity.py")" --active-proof)" || return
+  local directory="$1" proof name oid identity argument=--active-proof
+  [[ "$(deployment_value SPACEWORKS_DATABASE)" != external ]] || argument=--external-active-proof
+  local command=(exec -T "$APP_SERVICE" python)
+  [[ "${2:-}" != offline ]] || command=(run --rm --no-deps -T --entrypoint python "$APP_SERVICE")
+  proof="$("${COMPOSE[@]}" "${command[@]}" -c \
+    "$(cat "$directory/restore-database-identity.py")" "$argument")" || return
   proof="${proof//$'\r'/}"
   IFS='|' read -r name oid identity <<< "$proof"
   [[ "$name" =~ ^[A-Za-z_][A-Za-z0-9_$]{0,62}$ && "$oid" =~ ^[1-9][0-9]*$ \

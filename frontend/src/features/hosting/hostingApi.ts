@@ -67,6 +67,10 @@ export function useOpenHostingRequest() {
   return useMutation({ mutationFn: (token: string) => post<HostingRequestView>("/public/hosting/requests/open", { token }) });
 }
 
+export function useResendHostingConfirmation() {
+  return useMutation({ mutationFn: (token: string) => post<HostingAck>("/public/hosting/requests/resend-confirmation", { token }) });
+}
+
 export function useResubmitHostingRequest() {
   return useMutation({ mutationFn: (body: HostingResubmitBody & { token: string }) => post<HostingRequestView>("/public/hosting/requests/resubmit", body) });
 }

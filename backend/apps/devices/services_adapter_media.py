@@ -161,12 +161,28 @@ def start_for_job_owner(actor, request_id, record=False):
 def _open(actor, binding, reason, *, record, audio=False, talk=False, notice_ack=False):
     with transaction.atomic():
         makerspace = lock_tenant(binding.makerspace_id)
-        check_extra_quota(makerspace, "adapter_watch_streams")
+        binding = AdapterBinding.objects.select_for_update(of=("self",)).select_related("device").filter(
+            makerspace=makerspace, pk=binding.pk,
+        ).first()
+        if binding is None:
+            raise NotFound()
+        if not binding.enabled or not any(name in binding.capabilities for name in VIDEO_CAPABILITIES):
+            raise AdapterError("capability_missing", gettext("This binding has no available camera."), status_code=409)
+        if binding.device.status != "active":
+            raise AdapterError("adapter_unavailable", gettext("The adapter is not active."), status_code=409)
         if record:
             require_adapters(makerspace.pk, RECORDING_SWITCH)
         talk = _audio_gate(makerspace.pk, binding, audio=audio, talk=talk, record=record, notice_ack=notice_ack)
         audio = audio or talk
         now = timezone.now()
+        live = AdapterWatch.objects.filter(makerspace=makerspace, binding=binding, viewer=actor,
+                                           status=AdapterWatch.Status.ACTIVE, expires_at__gt=now).first()
+        if live is not None:
+            if (live.record, live.audio, live.talk) != (record, audio, talk):
+                raise AdapterError("watch_already_open", gettext("End the current watch before changing its options."),
+                                   status_code=409)
+            return live
+        check_extra_quota(makerspace, "adapter_watch_streams")
         watch = AdapterWatch.objects.create(
             makerspace=makerspace, binding=binding, viewer=actor, record=record, audio=audio, talk=talk,
             audio_notice_ack=notice_ack, expires_at=now + timedelta(seconds=WATCH_SECONDS))

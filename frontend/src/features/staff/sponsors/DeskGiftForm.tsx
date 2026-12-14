@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Field, Modal } from "../../../components/ui";
 import { fieldErrors } from "../../../lib/api/errors";
 import { SETTLEMENT_METHODS } from "../paymentsApi";
-import { donationStaffApi, type DeskGiftInput, type StaffCampaign } from "./staffDonationsApi";
+import { donationStaffApi, invalidateFundraising, type DeskGiftInput, type StaffCampaign } from "./staffDonationsApi";
 import { fundraisingError } from "./staffSponsorsApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 const now = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -20,7 +20,7 @@ export function DeskGiftForm({ makerspaceId, campaigns, taxOn, onClose }: {
   const save = useMutation({
     mutationFn: () => donationStaffApi.recordDesk(makerspaceId, {
       ...form, settlement: { ...form.settlement, received_at: new Date(form.settlement.received_at).toISOString() } }),
-    onSuccess: () => { void client.invalidateQueries({ queryKey: ["staff-donations", makerspaceId] }); onClose(); },
+    onSuccess: () => { invalidateFundraising(client, makerspaceId); onClose(); },
   });
   const set = (patch: Partial<DeskGiftInput>) => setForm(current => ({ ...current, ...patch }));
   const settle = (patch: Partial<DeskGiftInput["settlement"]>) => set({ settlement: { ...form.settlement, ...patch } });

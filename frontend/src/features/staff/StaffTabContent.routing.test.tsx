@@ -390,11 +390,14 @@ describe("operations tabs", () => {
     show("reports", { printingOnly: true, canViewAudit: false, canManageMachines: false });
     expect(await probeProps("OperationsReports")).toMatchObject({ printingOnly: true, canViewAudit: false, canManageMachines: false, canViewFinance: true });
   });
-  it("direct loans open for an actor who may issue a direct loan, and not otherwise", async () => {
-    const { unmount } = show("direct");
-    await screen.findByTestId("panel:DirectLoans");
-    unmount();
-    show("direct", { canIssueDirectLoan: false });
+  it("direct loans open for issue or return authority and keep issue disabled for return-only staff", async () => {
+    const issue = show("direct", staff(["issue_direct_loan"]));
+    expect(await probeProps("DirectLoans")).toMatchObject({ canIssueDirectLoan: true });
+    issue.unmount();
+    const returns = show("direct", staff(["return_request"], { canIssueDirectLoan: false }));
+    expect(await probeProps("DirectLoans")).toMatchObject({ canIssueDirectLoan: false });
+    returns.unmount();
+    show("direct", staff(["view_inventory"], { canIssueDirectLoan: false }));
     await screen.findByTestId("panel:AreaAllowances");
     absent("DirectLoans");
   });

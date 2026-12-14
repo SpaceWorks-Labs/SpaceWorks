@@ -33,7 +33,7 @@ it("normalizes a project draft and refreshes both project and profile queries", 
     method: "POST", body: JSON.stringify({ title: "Arm", subtitle: "Lab", description: "", tags: [],
       links: [{ label: "Docs", url: "https://example.test" }], public_visible: false, status: "in_progress", started_on: null, finished_on: null }),
   });
-  expect(invalidate.mock.calls).toEqual([[{ queryKey: myProjectsKey }], [{ queryKey: ownProfileKey }]]);
+  expect(invalidate.mock.calls).toEqual([[{ queryKey: myProjectsKey }], [{ queryKey: ownProfileKey }], [{ queryKey: ["member", "showcase"] }]]);
 });
 
 it("hides a project with its reason and restores it through staff, refreshing only that space", async () => {

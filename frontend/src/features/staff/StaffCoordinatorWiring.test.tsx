@@ -62,6 +62,13 @@ it.each([true, false])("renders one platform settings screen with platform hosti
   // #190 (48a7e674): the screen also learns which tombstoned apps hide their sections.
   expect(mocks.platform).toHaveBeenCalledWith({ platformHosting, unavailableApps: [] });
 });
+it("offers hosted payout settings with no makerspaces when the server exposes the capability", () => {
+  const input = props([], "platform", { isSuperadmin: true });
+  render(<MemoryRouter><PlatformConsoleContent activeTab="platform" makerspaces={[]}
+    currentUser={{ ...input.currentUser, platform_stripe_connect_available: true }}
+    onAuthRefresh={() => {}} /></MemoryRouter>);
+  expect(mocks.platform).toHaveBeenCalledWith({ platformHosting: true, unavailableApps: [] });
+});
 it("no longer renders platform settings from a space's platform tab content", () => {
   const input = props([], "platform", { isSuperadmin: true });
   render(<MemoryRouter><StaffPlatformTabContent activeTab="platform" activeMakerspace={input.activeMakerspace!} makerspaces={[]} isSuperadmin canManageMakerspace currentUser={input.currentUser} onAuthRefresh={() => {}} /></MemoryRouter>);

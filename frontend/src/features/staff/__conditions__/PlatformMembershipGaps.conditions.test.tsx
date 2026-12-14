@@ -65,6 +65,9 @@ describe("smart groups by list state", () => {
   it("archiving sends one POST and reloads the smart group list", async () => {
     const invalidate = groups([smartGroup()]);
     fireEvent.click(await screen.findByRole("button", { name: "Archive Locals" }));
+    const confirmation = await screen.findByRole("dialog", { name: "Archive Locals?" });
+    expect(writes()).toHaveLength(0);
+    fireEvent.click(within(confirmation).getByRole("button", { name: "Archive" }));
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0][0]).toBe("/admin/makerspaces/7/smart-groups/5/archive");
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["groupings", 7, "smart"] }));
@@ -72,6 +75,9 @@ describe("smart groups by list state", () => {
   it("a group a plan still renews by cannot be archived and the refusal says which step comes next", async () => {
     groups([smartGroup()], () => new StructuredApiError(409, { detail: "In use.", code: "smart_group_in_use", plan_ids: [1] }));
     fireEvent.click(await screen.findByRole("button", { name: "Archive Locals" }));
+    const confirmation = await screen.findByRole("dialog", { name: "Archive Locals?" });
+    expect(writes()).toHaveLength(0);
+    fireEvent.click(within(confirmation).getByRole("button", { name: "Archive" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Clear the group on that plan under Membership plans, then archive it.");
   });
   it("a failed list load is an alert", async () => {

@@ -12,6 +12,8 @@ import {
   machineKeys,
   uploadMachineDocument,
 } from "../../machinesApi";
+import { isMachineDocumentType, loadDocumentInWindow, machineDocumentAccept } from "../../machineDocumentsApi";
+import { machineRefusalText } from "../../machineRefusals";
 import { BoxArt } from "../../../../components/BoxSpinner";
 
 export function DocumentsTab({ machineId, canEdit }: { machineId: number; canEdit: boolean }) {
@@ -27,7 +29,7 @@ export function DocumentsTab({ machineId, canEdit }: { machineId: number; canEdi
   const upload = useMutation({
     mutationFn: () => {
       if (!file) throw new Error(t`Choose a document to upload`);
-      return uploadMachineDocument(machineId, file, docType.trim());
+      return uploadMachineDocument(machineId, file, docType);
     },
     onSuccess: async () => {
       setFile(null);
@@ -37,8 +39,8 @@ export function DocumentsTab({ machineId, canEdit }: { machineId: number; canEdi
     },
   });
   const view = useMutation({
-    mutationFn: (documentId: number) => getMachineDocumentUrl(documentId),
-    onSuccess: ({ url }) => window.open(url, "_blank", "noopener,noreferrer"),
+    mutationFn: ({ id, tab }: { id: number; tab: Window | null }) =>
+      loadDocumentInWindow(tab, () => getMachineDocumentUrl(id)),
   });
   const remove = useMutation({
     mutationFn: deleteMachineDocument,
@@ -52,8 +54,8 @@ export function DocumentsTab({ machineId, canEdit }: { machineId: number; canEdi
       <div className="grid gap-2">
         {items.map((document) => (
           <ListRow key={document.id} title={document.original_filename} identity={{ kind: "icon", icon: "Wrench", tone: "neutral" }}
-            meta={`${document.doc_type} · ${formatBytes(document.size_bytes)}`} right={<div className="flex flex-wrap gap-2">
-              <button className="desk-button" type="button" disabled={view.isPending} onClick={() => view.mutate(document.id)}>{t`View`}</button>
+            meta={`${document.doc_type === "sop" ? t`SOP` : t`Manual`} · ${formatBytes(document.size_bytes)}`} right={<div className="flex flex-wrap gap-2">
+              <button className="desk-button" type="button" disabled={view.isPending} onClick={() => view.mutate({ id: document.id, tab: window.open("", "_blank") })}>{t`View`}</button>
               {canEdit ? <OverflowMenu actions={[{ label: t`Delete`, tone: "danger", confirms: true, disabled: remove.isPending, disabledReason: t`Wait for the current change to finish.`,
                 confirm: { title: t`Delete ${document.original_filename}?`, message: t`The file is removed from this machine for good. Upload it again if you still need it.`, confirmLabel: t`Delete document` },
                 onClick: () => remove.mutate(document.id) }]} /> : null}
@@ -65,21 +67,24 @@ export function DocumentsTab({ machineId, canEdit }: { machineId: number; canEdi
         <form className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_10rem_auto] sm:items-end"
           onSubmit={(event) => { event.preventDefault(); upload.mutate(); }}>
           <label className="eyebrow grid gap-1">{t`File`}<input ref={fileInput} className="desk-input" type="file"
-              accept=".pdf,.jpg,.jpeg,.png,.webp,.stl,.3mf,.step,.stp,.obj,.amf,.ply,.gcode,.gco,.iges,.igs,.dxf"
+              accept={machineDocumentAccept}
               onChange={(event) => setFile(event.target.files?.[0] ?? null)} required />
           </label>
-          <label className="eyebrow grid gap-1">{t`Document type`}<input className="desk-input" maxLength={16} value={docType}
-              onChange={(event) => setDocType(event.target.value)} required />
+          <label className="eyebrow grid gap-1">{t`Document type`}<select className="desk-input" value={docType}
+              onChange={(event) => setDocType(event.target.value)}>
+              <option value="manual">{t`Manual`}</option>
+              <option value="sop">{t`SOP`}</option>
+            </select>
           </label>
           <button className="desk-button-primary" type="submit"
-            disabled={upload.isPending || !file || !docType.trim()}>
+            disabled={upload.isPending || !file || !isMachineDocumentType(docType)}>
             {upload.isPending ? <><BoxArt size={16} mono />{t`Uploading...`}</> : t`Upload`}
           </button>
         </form>
       ) : null}
-      {upload.error instanceof Error ? <p role="alert" className="mt-2 text-sm text-danger">{upload.error.message}</p> : null}
+      {upload.error instanceof Error ? <p role="alert" className="mt-2 text-sm text-danger">{machineRefusalText(upload.error)}</p> : null}
       {view.error instanceof Error ? <p role="alert" className="mt-2 text-sm text-danger">{view.error.message}</p> : null}
-      {remove.error instanceof Error ? <p role="alert" className="mt-2 text-sm text-danger">{remove.error.message}</p> : null}
+      {remove.error instanceof Error ? <p role="alert" className="mt-2 text-sm text-danger">{machineRefusalText(remove.error)}</p> : null}
     </section>
   );
 }

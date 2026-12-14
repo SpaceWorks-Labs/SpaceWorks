@@ -152,11 +152,11 @@ and outside storage (`"STORAGE": "2"` with the `S3_*` answers); see
 An answer that does not apply to your choices (or a misspelt key) is rejected before anything is
 installed. Rerunning `--non-interactive` on an existing install needs no answers file: it updates.
 
-### Forward-only versions
+### Release selection
 
 Upgrades only move forward. Over an existing install, `install.sh --version` with an
 older release, and `scripts/update.sh --version` with an older or conflicting release, are refused
-before anything is backed up or changed. Going back means restoring the pre-upgrade backup; see
+before anything is backed up or changed. Use `scripts/update.sh --rollback` to restore the previous release. See
 [Rolling back](#rolling-back).
 
 ```mermaid
@@ -168,7 +168,8 @@ flowchart TD
   pull --> ready{"Ready?"}
   ready -- yes --> rec["Record the new version"]
   ready -- no --> imgs["Application images roll back; database stays migrated"]
-  imgs -.-> want["Going back on purpose: restore the pre-update backup"]
+  imgs -.-> want["Run --rollback to restore the pre-update database and release"]
+  rec -.-> want
 ```
 
 ### Troubleshooting
@@ -181,7 +182,8 @@ flowchart TD
 | `Checksum mismatch` | The download was corrupted or altered. Nothing was installed; retry, and report it if it repeats. |
 | `No published release ... was found` | Check `--version` and `--repo`; a fork must run its **Continuous Release** workflow once. |
 | `Release X predates this installer` | `--version` named a release older than 1.0.0; pin a newer one or omit `--version`. |
-| `Refusing ...: ... is installed and upgrades are forward-only` | Choose a newer release, or restore a backup to go back ([Rolling back](#rolling-back)). |
+| `Refusing ...: ... is installed and upgrades are forward-only` | Choose a newer release or run `scripts/update.sh --rollback`. |
+| `rollback_backup_unverified` | Check that the verified backup and matching host snapshot from the latest update are present and intact. |
 | `TCP port N is already in use` | Stop the program holding it (`sudo ss -ltnp 'sport = :N'`), or choose the own-reverse-proxy HTTPS option (port 8080). |
 | `At least 10 GB of free disk is needed` / `Insufficient host capacity` | Free disk on the install directory and Docker's data root (`docker info --format '{{.DockerRootDir}}'`). |
 | `Warning: ... MiB RAM detected` | Add RAM or swap; the stack can be slow or restart under memory pressure. |
@@ -606,20 +608,31 @@ successful run-once containers. A failed deployment attempts to restore the prev
 Forward database migrations remain applied; the backup is never restored automatically and does not
 include uploaded files. See [recovery instructions](update-recovery.md).
 
+During a forward migration from an earlier 1.0 source build, the updater checks for known account-profile
+and machine-access drift and prints a summary of any committed repairs. See the
+[1.0.0 upgrade guide](upgrade-to-1.0.0.md#repair-for-earlier-10-source-builds).
+
 ### Rolling back
 
-Upgrades are **forward-only by policy**. The updater refuses any target release older
-than the installed `.spaceworks-version`, or the same version from a conflicting run, and `--force` does
-not override that: it fails with `Refusing release downgrade` before taking a backup or touching a
-container.
+Rerun the installer and select **8) Roll back to the previous release and restore the pre-update database**, or run this from the install directory as its owner:
 
-- **A failed update** rolls itself back: the updater restarts the application images that were running
-  when it began (`scripts/update-rollback.sh`). Forward database migrations stay applied, which is why
-  this is only safe for the release that was just running.
-- **Going back to an older version on purpose** means restoring the pre-upgrade backup the updater took
-  in `backups/` (plus the matching object storage state), then deploying the version that backup came
-  from on the restored database. Follow [Restore a pre-update SQL dump](update-recovery.md#restore-a-pre-update-sql-dump).
-  Never point an older release at a database a newer release has migrated.
+```bash
+bash scripts/update.sh --rollback
+```
+
+Pause automatic deploys and any outside database writers first. The command checks the recorded database
+backup and host snapshot from the latest update, stops local writers, restores the PostgreSQL snapshot,
+and starts the previous release on its pinned backend and website images. It keeps a separate database dump
+of the state just before the rollback in `backups/before-rollback-*.dump`. It records the result in
+`deployment.log` and updates `.spaceworks-version` after the previous release starts. Database changes
+made after the backup are lost. Keep a matching object-storage backup if you also need to recover uploaded files.
+
+Rollback uses the shared host operation lock. On Windows, run it inside WSL2. An outside PostgreSQL server
+requires a dedicated SpaceWorks database and its direct or session owner connection. If you have a dump from
+an older updater without a recorded snapshot, follow the [database recovery procedure](update-recovery.md#restore-a-pre-update-sql-dump).
+
+The failed-update fallback can restart the prior application images while leaving forward migrations applied.
+Use the explicit rollback command to restore the database. `--version` continues to refuse older targets.
 
 Explicit `MAKERSPACE_BACKEND_IMAGE` / `MAKERSPACE_FRONTEND_IMAGE` values override the repository-derived
 image names. Forks need their own published release, runner and `SPACEWORKS_DEPLOY=true` variable.

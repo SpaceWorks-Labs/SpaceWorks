@@ -1,4 +1,4 @@
-import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
+import { isRetryable, placeFieldErrors, StructuredApiError } from "../../../lib/api/errors";
 import { QueryErrors } from "../../../components/ui/QueryErrors";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { t } from "@lingui/core/macro";
@@ -47,7 +47,8 @@ function DependentCard({ makerspaceId, dependent, terms }: { makerspaceId: numbe
     onSuccess: () => { setConfirmWithdrawal(false); setKey(operationId()); return refresh(); },
   });
   const pending = sign.isPending || revoke.isPending;
-  const errors = placeFieldErrors(sign.error, ["signed_name"], sign.error ? guestErrorText(sign.error) : "");
+  const errors = placeFieldErrors(sign.error, ["signed_name"], sign.error instanceof StructuredApiError && sign.error.status === 409 && sign.error.code === "operation_id_reused"
+    ? t`This signature belongs to a different consent record. Review the consent before trying again.` : sign.error ? guestErrorText(sign.error) : "");
   const valid = dependent.consent_state === "valid";
   return <li className="grid gap-3 rounded-2xl border border-line p-4">
     <div className="flex flex-wrap items-center gap-2">

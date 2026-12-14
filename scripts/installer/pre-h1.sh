@@ -31,7 +31,7 @@ start_pre_h1_target() {
   # The new entrypoints prove the original database identity before granting access.
   SPACEWORKS_INITIALIZE_DATABASE_NAME="${identity%%|*}" SPACEWORKS_INITIALIZE_DATABASE_OID="${identity#*|}" \
     "${COMPOSE[@]}" up -d --remove-orphans || die "Pre-H1 startup failed. Retry with: $retry"
-  wait_for_backend || die "Pre-H1 readiness failed. Retry with: $retry"
+  verify_running_release "$version" || die "Pre-H1 revision or readiness verification failed. Retry with: $retry"
   source "$UPDATE_SCRIPT_DIR/setup-host-orchestration.sh"
   install_producer_capability || die "Could not install the producer proof. Retry with: $retry"
 }
@@ -119,7 +119,7 @@ transition_pre_h1() {
   COMPOSE=("${previous_compose[@]}")
   local db_user
   db_user="$(deployment_value POSTGRES_USER)"; db_user="${db_user:-makerspace}"
-  (umask 077; "${legacy[@]}" exec -T db pg_dump --format=custom --no-owner --no-acl \
+  (umask 077; "${legacy[@]}" exec -T db pg_dump --format=custom \
     -U "$db_user" "$active_name" > "$backup") || die 'Legacy backup failed; no transition was started.'
   [[ -s "$backup" ]] || die 'Empty legacy backup; no transition was started.'
   cp -p "$ROOT/.env" "$backup.env"; chmod 600 "$backup.env"
@@ -144,11 +144,16 @@ PY
     flock -n 8 || die 'Another host operation acquired the newly provisioned lock.'
     SPACEWORKS_OPERATION_LOCK_HELD=1
   fi
+  COMPOSE=("${legacy[@]}")
+  prepare_host_bundle_snapshot
+  save_release_rollback "$current" "$old_identity"
+  COMPOSE=("${previous_compose[@]}")
   "${legacy[@]}" stop backend live worker beat
   source "$UPDATE_SCRIPT_DIR/setup-question-input.sh"
   source "$UPDATE_SCRIPT_DIR/setup-write-environment.sh"
   source "$UPDATE_SCRIPT_DIR/installer/environment-continuity.sh"
   forward_installer_environment || die 'Could not preserve explicit deployment settings.'
+  [[ -z "$(deployment_value MAKERSPACE_IMAGE_TAG)" ]] || persist_release_image_tag ''
   grep -q '^SPACEWORKS_REPOSITORY=' "$ROOT/.env" || env_setting SPACEWORKS_REPOSITORY "$SPACEWORKS_REPOSITORY"
   for selector in SPACEWORKS_OPS_HOST_DIR SPACEWORKS_HOST_STATE_DIR; do
     grep -q "^$selector=" "$ROOT/.env" || env_setting "$selector" "${!selector}"

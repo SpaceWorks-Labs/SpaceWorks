@@ -5,7 +5,8 @@ import logging
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Exists, F, OuterRef, Q
+from django.db.models import CharField, Exists, F, OuterRef, Q
+from django.db.models.functions import Cast
 from django.utils import timezone
 
 from apps.accounts import rbac
@@ -36,7 +37,8 @@ def renewal_prepaid(term):
 
 
 def automatic(term):
-    return (term.plan.auto_renew and (term.plan.is_active or renewal_prepaid(term)) and
+    return (term.renewal_credit_review_at is None and term.plan.auto_renew and
+            (term.plan.is_active or renewal_prepaid(term)) and
             term.membership.renewal_cancelled_at is None and
             term.membership.status == "active" and
             feature_enabled(term.membership.makerspace, "membership.auto_renew"))
@@ -119,6 +121,9 @@ def _process(term_id, now, counts):
         ).select_for_update().get(pk=seed.membership_id)
         term = renewal_terms(membership.makerspace_id).select_for_update().get(pk=term_id)
         membership.user = lock_obligation_owner(membership.user)
+        if not membership.user.is_active:
+            counts["skipped"] += 1
+            return
         term.membership = membership
         auto = automatic(term)
         if membership.status != "active" or term.status == "cancelled":
@@ -137,7 +142,8 @@ def _process(term_id, now, counts):
             term.save(update_fields=["grace_until"])
             audit.record(None, "membership.grace_promised", makerspace=membership.makerspace,
                          target=term)
-        if (membership.renewal_cancelled_at is None and (term.plan.is_active or renewal_prepaid(term))
+        if (term.renewal_credit_review_at is None and membership.renewal_cancelled_at is None
+                and (term.plan.is_active or renewal_prepaid(term))
                 and term.plan.renews and days_left <= window):
             paid = bool(term.renewal_covered_at) or (term.renewal_payment and term.renewal_payment.status in (
                 Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE, Payment.Status.WAIVED,
@@ -190,9 +196,19 @@ def _run_one(term_id, now, counts):
         _process(term_id, now, counts)
     except AccountDeletionPending:
         counts["skipped"] += 1
+        _record_renewal_backoff(term_id, now)
     except Exception:
         counts["failed"] += 1
         logger.warning("membership_renewal_failed", extra={"term_id": term_id})
+        _record_renewal_backoff(term_id, now)
+
+
+def _record_renewal_backoff(term_id, now):
+    term = renewal_terms().select_related("membership__makerspace").filter(pk=term_id).first()
+    if term is not None:
+        audit.record(None, "membership.renewal_processing_deferred", makerspace=term.membership.makerspace,
+                     target=term, meta={"attempted_at": now.isoformat(), "retry_at": (now + timedelta(hours=6)).isoformat()})
+
 
 
 def run_membership_renewals(*, now=None, limit=200, makerspace_id=None):
@@ -202,10 +218,10 @@ def run_membership_renewals(*, now=None, limit=200, makerspace_id=None):
     # Read via RBAC's internal tenant boundary, including expired-in-grace candidates.
     rows = rbac.scope_for_scheduled_work(
         MembershipTerm.objects.filter(membership__status="active").filter(
-            Q(status="active") | Q(status="expired", next_term__isnull=True,
+            Q(status="active") | Q(status="expired", next_term__isnull=True, renewal_credit_review_at__isnull=True,
                                    membership__renewal_cancelled_at__isnull=True,
                                    renewal_payment__status__in=("paid_online", "paid_offline", "waived")) |
-            Q(status="expired", next_term__isnull=True,
+            Q(status="expired", next_term__isnull=True, renewal_credit_review_at__isnull=True,
               membership__renewal_cancelled_at__isnull=True, renewal_covered_at__isnull=False),
         ), makerspace_id=makerspace_id, field="membership__makerspace_id",
     ).filter(Q(ends_at__lte=now + timedelta(days=8)) |
@@ -215,7 +231,7 @@ def run_membership_renewals(*, now=None, limit=200, makerspace_id=None):
     rows = rows.annotate(staff_successor=Exists(successors)).filter(
         # A paid predecessor with a successor needs only its eventual expiry.
         # Keeping it in the bounded queue throughout grace starves other members.
-        Q(staff_successor=False, next_term__isnull=True)
+        Q(staff_successor=False, next_term__isnull=True, renewal_credit_review_at__isnull=True)
         | Q(status="active", grace_until__lte=now)
         | Q(status="active", grace_until__isnull=True, ends_at__lte=now),
     ).select_related("membership__makerspace").order_by("ends_at", "pk")
@@ -224,6 +240,18 @@ def run_membership_renewals(*, now=None, limit=200, makerspace_id=None):
     from apps.makerspaces.membership_freeze import FEATURE as FREEZE_FEATURE
     from apps.makerspaces.models_membership_freeze import MembershipFreeze
     from apps.makerspaces.scheduled_scope import live_space_ids
+    from apps.audit.models import AuditLog
+
+    backoff = AuditLog.objects.filter(
+        makerspace_id=OuterRef("membership__makerspace_id"), target_type="makerspaces.membershipterm",
+        target_id=Cast(OuterRef("pk"), CharField()), action="membership.renewal_processing_deferred",
+        created_at__gt=timezone.now() - timedelta(hours=6),
+    )
+    rows = rows.filter(membership__makerspace_id__in=live_space_ids("membership")).exclude(Exists(backoff))
+    wait_for_retry = Q(status="active", ends_at__gt=now, renewal_payment__isnull=True) & (
+        Q(renewal_retry_at__gt=now) | Q(renewal_attempts__gt=F("plan__renewal_retries"))
+    )
+    rows = rows.exclude(wait_for_retry)
     paused = MembershipFreeze.objects.filter(membership_id=OuterRef("membership_id"), status="active")
     live_freeze_spaces = live_space_ids(FREEZE_FEATURE)
     if live_freeze_spaces:

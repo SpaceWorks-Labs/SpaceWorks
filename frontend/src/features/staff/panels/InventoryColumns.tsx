@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { ImageThumbnail } from "../../../components/ui/ImageThumbnail";
 import { OverflowMenu, StatusBadge } from "../../../components/ui";
 import type { DataTableColumn } from "../../../components/ui";
+import { inventoryArchiveMessage } from "./inventoryRefusals";
 import { InventoryAvailability } from "./InventoryPanelParts";
 import { assetStatusLabel, type AdminProduct } from "./InventoryPanelShared";
 export function inventoryColumns({ openEdit, openFix, openToBuy, archive, unarchive, canUseToBuy, pending, stockTab = false, canEdit = true }: {
@@ -21,6 +22,8 @@ export function inventoryColumns({ openEdit, openFix, openToBuy, archive, unarch
  // On phones the table stacks into cards; the secondary counts drop out there (the item's Stock tab
  // still shows them) so each card stays short enough to scan with its action in view.
  ...([["issued_quantity", t`Issued`], ["damaged_quantity", t`Damaged`], ["lost_quantity", t`Lost`]] as const).map(([key, header]) => ({ key, header, sortable: true, className: "max-md:hidden tabular-nums md:text-right" })),
+ { key: "reserved_quantity", header: t`Reserved`, className: "max-md:hidden tabular-nums md:text-right" },
+ { key: "needs_fix_quantity", header: t`On repair shelf`, className: "max-md:hidden tabular-nums md:text-right" },
  { key: "actions", header: "", render: item => {
    // One context-aware frequent action stays visible; rare and destructive ones live in the overflow.
    const restoreVisible = item.is_archived;
@@ -33,7 +36,7 @@ export function inventoryColumns({ openEdit, openFix, openToBuy, archive, unarch
        ...(canEdit && !item.is_archived ? [{ label: t`Move to repair shelf`, confirms: true, disabled: item.tracking_mode === "individual" ? item.available_quantity + item.damaged_quantity <= 0 : item.available_quantity <= 0, disabledReason: t`No eligible units available.`, onClick: () => openFix(item) }] : []),
        ...(canUseToBuy && !toBuyVisible ? [{ label: t`Add to To buy`, confirms: true, onClick: () => openToBuy(item) }] : []),
        ...(canEdit && !item.is_archived ? [{ label: t`Archive`, disabled: pending, onClick: () => archive(item), confirms: true,
-         confirm: { title: t`Archive ${item.name}?`, message: t`It leaves the catalogue and can no longer be requested. You can bring it back from the Archived tab.` } }] : []),
+         confirm: { title: t`Archive ${item.name}?`, message: inventoryArchiveMessage(item) } }] : []),
      ]} />
    </div>;
  } },

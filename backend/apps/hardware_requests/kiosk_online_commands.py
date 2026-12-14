@@ -77,6 +77,8 @@ def _reviewed_issue(makerspace, user, data):
         user, _request(makerspace, data["request_id"], user, rbac.Action.ISSUE_REQUEST), data["evidence_id"], data["remark"],
         asset_qr_payloads=data["asset_qr_payloads"], rejects=data["rejects"],
         kit_checklist=data.get("kit_checklist", []),
+        issue_quantities=data.get("issue_quantities"), short_reason=data.get("short_reason", ""),
+        expected_box_id=data.get("expected_box_id"),
     )
     return AdminRequestSerializer(updated).data, {
         "request_id": updated.pk, "evidence_id": data["evidence_id"],

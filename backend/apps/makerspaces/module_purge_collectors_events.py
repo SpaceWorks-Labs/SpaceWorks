@@ -1,10 +1,12 @@
 """Event-owned purge; unrelated domain outboxes survive."""
 from .module_purge_collectors_single_model import _counts, _delete
+from .module_purge_operations import previewing
 
 
 def events_delete(makerspace, cursor):
     from .public_page_lifecycle import enqueue_tenant_pages
-    enqueue_tenant_pages(makerspace, events_only=True)
+    if not previewing():
+        enqueue_tenant_pages(makerspace, events_only=True)
     # Reimbursement and stage rows go first: the domain purge detaches core obligations
     # while their claims still exist, and stage history points at registrations.
     from .module_purge_collectors_reimbursements import events_reimbursement_and_stage_delete
@@ -14,7 +16,7 @@ def events_delete(makerspace, cursor):
     from apps.events.models_broadcasts import EventBroadcast
     from apps.integrations.models import EmailLog
     # Remove only this domain's source outboxes, including deferred digest inputs.
-    EmailLog.objects.filter(makerspace=makerspace, source_kind__in=["event_broadcast", "event_invitation"]).delete()
+    _delete(EmailLog.objects.filter(makerspace=makerspace, source_kind__in=["event_broadcast", "event_invitation"]))
     broadcasts, broadcast_labels = _delete(EventBroadcast.objects.filter(makerspace=makerspace))
     from apps.events.models_website import EventPage
     pages, page_labels = _delete(EventPage.objects.filter(makerspace=makerspace))
@@ -53,11 +55,13 @@ def events_delete(makerspace, cursor):
     # Clearing activity provenance is the point. Payment routing is left intact in both places
     # holding it (`Payment.via_makerspace`, and the registration's `payment_via_makerspace` for
     # a charge raised later at promotion), so a receipt stays visible and a pending charge payable.
-    provenance_cleared = EventRegistration.objects.filter(
-        registered_via_makerspace=makerspace,
-    ).exclude(event__makerspace=makerspace).update(registered_via_makerspace=None)
+    provenance_cleared = 0
+    if not previewing():
+        provenance_cleared = EventRegistration.objects.filter(
+            registered_via_makerspace=makerspace,
+        ).exclude(event__makerspace=makerspace).update(registered_via_makerspace=None)
     station_ids = list(
-        EventStationBinding.objects.select_for_update()
+        (EventStationBinding.objects.all() if previewing() else EventStationBinding.objects.select_for_update())
         .filter(event__makerspace=makerspace)
         .values_list("station_id", flat=True)
     )

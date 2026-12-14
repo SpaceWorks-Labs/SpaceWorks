@@ -25,7 +25,7 @@ export function WebsiteSectionCard({ row, image, links }: { row: WebsiteSection;
     <RestrictedMarkdown text={row.body ?? ""} mode={markdownMode(row.body_rendering)} />
     <div className="flex flex-wrap gap-x-4 empty:hidden">
       {safeLink(row.url) ? <a className={actionLink} href={row.url} rel="noopener noreferrer">{t`Visit ${row.title}`}</a> : null}
-      {row.kind === "speaker" ? ([['website_url', 'Website'], ['linkedin_url', 'LinkedIn'], ['x_url', 'X']] as const).map(([key, label]) => safeLink(row[key]) ? <a key={key} className={actionLink} href={row[key]} rel="noopener noreferrer">{label}</a> : null) : null}
+      {row.kind === "speaker" ? ([['website_url', t`Website`], ['linkedin_url', t`LinkedIn`], ['x_url', 'X']] as const).map(([key, label]) => safeLink(row[key]) ? <a key={key} className={actionLink} href={row[key]} rel="noopener noreferrer">{label}</a> : null) : null}
     </div>
   </article>;
 }
@@ -53,7 +53,7 @@ function Venue({ venue, cards }: { venue: NonNullable<EventWebsite["venue"]>; ca
       <div><h3 className="title-section break-words">{venue.name}</h3><p className="whitespace-pre-line text-sm text-muted">{[venue.address, venue.city, venue.country].filter(Boolean).join(", ")}</p></div>
       {venue.latitude != null && venue.longitude != null ? <p className="text-sm tabular-nums">{t`Coordinates: ${venue.latitude}, ${venue.longitude}`}</p> : null}
       {safeLink(venue.map_url) ? <a className={actionLink} href={venue.map_url} rel="noopener noreferrer">{t`View venue map`}</a> : null}
-      {([['directions', 'Directions'], ['parking', 'Parking'], ['public_transport', 'Public transport'], ['accessibility_notes', 'Accessibility']] as const).map(([key, label]) => venue[key] ? <section key={key}><h3 className="title-section">{label}</h3><RestrictedMarkdown text={venue[key]} /></section> : null)}
+      {([['directions', t`Directions`], ['parking', t`Parking`], ['public_transport', t`Public transport`], ['accessibility_notes', t`Accessibility`]] as const).map(([key, label]) => venue[key] ? <section key={key}><h3 className="title-section">{label}</h3><RestrictedMarkdown text={venue[key]} /></section> : null)}
     </div>{cards}</section>;
 }
 

@@ -50,3 +50,26 @@ it("rejects negative or fractional outcome buckets even when their sum resolves 
   fireEvent.change(screen.getByLabelText("Damaged"), { target: { value: "0" } });
   expect(screen.getByRole("button", { name: "Next" })).toBeEnabled();
 });
+
+it("submits an explicit partial return with the selected unit and a QR", async () => {
+  const submit = vi.fn();
+  const individual = { ...loan, return_items: [{ ...loan.return_items![0], tracking_mode: "individual",
+    assets: [{ asset_id: 1, asset_tag: "DRILL-1" }, { asset_id: 2, asset_tag: "DRILL-2" }] }] };
+  function PartialTask() {
+    const [qr, setQr] = useState("");
+    return <DirectLoanReturnModal loan={individual} makerspaceId={1} evidenceId={9} notes="First drill returned"
+      qrPayload={qr} pending={false} error="" onEvidenceUploaded={vi.fn()} onNotesChange={vi.fn()}
+      onQrPayloadChange={setQr} onCancel={vi.fn()} onSubmit={submit} />;
+  }
+  render(<PartialTask />);
+  fireEvent.click(screen.getByLabelText("Return only some items"));
+  fireEvent.change(screen.getByLabelText("DRILL-2"), { target: { value: "pending" } });
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Return QR scan"), { target: { value: "DRILL-1-QR" } });
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  fireEvent.click(screen.getByRole("button", { name: "Submit return" }));
+  expect(submit).toHaveBeenCalledWith([
+    { item_id: 4, returned: 1, damaged: 0, missing: 0, assets: [{ asset_id: 1, outcome: "returned" }] },
+  ], [], true);
+});

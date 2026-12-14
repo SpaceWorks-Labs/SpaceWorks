@@ -5,6 +5,9 @@ from django.conf import settings
 from django.db.models import Q
 from rest_framework.exceptions import ValidationError
 
+from apps.maker_formats import normalise_declared_mime
+from apps.maker_formats.legacy import extension_from_name
+
 
 def public_image_key_in_use(
     makerspace_id, object_key, *, product_id=None, machine_id=None, event_id=None,
@@ -101,11 +104,12 @@ def public_url(object_key):
 
 
 def ext_for(content_type, filename):
+    extension = extension_from_name(filename)
+    ext = ".jpg" if extension in {"jfif", "jpe"} else f".{extension}"
+    content_type = normalise_declared_mime(content_type, ext)
     allowed_exts = settings.PUBLIC_IMAGE_ALLOWED_MIME.get(content_type)
     if not allowed_exts:
         raise ValidationError({"content_type": gettext("Unsupported public image content type.")})
-    safe_name = (filename or "").replace("\\", "/").rsplit("/", 1)[-1]
-    ext = f".{safe_name.rsplit('.', 1)[-1].lower()}" if "." in safe_name else ""
     if ext not in allowed_exts:
         raise ValidationError(
             {"filename": gettext("Filename extension does not match the content type.")}

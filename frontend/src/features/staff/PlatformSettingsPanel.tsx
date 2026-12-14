@@ -16,6 +16,7 @@ import { InstallTimeSignIn } from "./platformParity/InstallTimeSignIn";
 import { sectionHref } from "./platformConsole/PlatformSectionPage";
 import { ModuleDefaultsSection } from "./platformConsole/PlatformDefaultsSections";
 import { SettingsSectionNav } from "./SettingsSectionNav";
+import { useManagedPlans } from "./platformSpaces/plansApi";
 import { platformSettingsGroups, platformSettingsLinks } from "./platformSettingsGroups";
 import { WalletCredentialsCard } from "../walletCredentials/WalletCredentialsCard";
 import { EraserProviderCard } from "../cardEraser/EraserProviderCard";
@@ -40,8 +41,9 @@ const MOVED: Record<string, string> = {
  * and Administration, with a search over every page's one-line help. Each page keeps its
  * `?section=` key, so existing links still open it.
  */
-export function PlatformSettingsPanel({ platformHosting }: Props) {
+export function PlatformSettingsPanel({ platformHosting, unavailableApps = [] }: Props) {
   const [search] = useSearchParams();
+  const managedPlans = useManagedPlans();
   const moved = MOVED[search.get("section") ?? ""];
   if (moved) return <Navigate replace to={consoleSessionHref(moved, "platform")} />;
   const sections: Section[] = [
@@ -50,7 +52,7 @@ export function PlatformSettingsPanel({ platformHosting }: Props) {
         <section aria-label={t`Sign-in methods`} className="grid gap-3 py-4"><h3 className="title-panel">{t`Sign-in methods`}</h3><Provider spec={LOGIN_METHODS()} /><InstallTimeSignIn /></section></> },
     { key: "sso", label: t`Single sign-on`, description: t`Let an organization's own identity provider sign its people in.`, rows: <SsoSection /> },
     { key: "feature-defaults", label: t`Feature defaults`, description: t`What a new space starts with and how many spaces use each feature.`, rows: <ModuleDefaultsSection /> },
-    ...(platformHosting ? [{ key: "stripe", label: t`Stripe Connect`, description: t`Let hosted spaces take card payments through the platform's Stripe account.`,
+    ...(platformHosting && !unavailableApps.some(app => app === "payments_rail" || app === "payments") ? [{ key: "stripe", label: t`Stripe Connect`, description: t`Let hosted spaces take card payments through the platform's Stripe account.`,
       rows: <PlatformStripeConnectPanel embedded /> }] : []),
     { key: "email", label: t`Email`, description: t`The server and address the platform sends email from, used by spaces without their own.`, rows: <PlatformEmailPanel embedded /> },
     { key: "providers", label: t`Messaging providers`, description: t`SMS, WhatsApp and app push accounts spaces can send through.`, rows: <ProvidersSection /> },
@@ -64,7 +66,7 @@ export function PlatformSettingsPanel({ platformHosting }: Props) {
   ];
   const active = sections.find(section => section.key === search.get("section")) ?? sections[0];
   const titles = Object.fromEntries(sections.map(section => [section.key, section.label]));
-  const links = platformSettingsLinks();
+  const links = platformSettingsLinks(Boolean(managedPlans));
   const help = { ...Object.fromEntries(sections.map(section => [section.key, section.description])),
     ...Object.fromEntries(Object.entries(links).map(([key, link]) => [key, link.help])) };
   return <SettingsLayout header={{ title: t`Platform settings`, subtitle: t`Sign-in, email and messaging, apps, payments and deployment for every space on this server.` }}

@@ -5,6 +5,7 @@ import hmac
 import json
 from django.conf import settings
 from apps.events import event_authority
+from apps.forms_schema.answers_v2 import answer_display
 from .admission_errors import fail
 
 IDENTIFYING = {"date_of_birth", "email", "phone", "url", "asset_reference", "emergency_contact"}
@@ -34,7 +35,11 @@ def reviewer_answers(snapshot, schema, *, blind):
         if "derivation_id" in entry:
             # Age/DOB never participate in admission review.
             continue
-        result.append({k: entry[k] for k in ("id", "label", "type", "value") if k in entry})
+        visible = {k: entry[k] for k in ("id", "label", "type", "value", "display_labels") if k in entry}
+        if ("display_labels" not in visible and snapshot.get("form_id") == schema.get("form_id")
+                and snapshot.get("form_revision") == schema.get("revision")):
+            visible.update(answer_display(question, entry.get("value")))
+        result.append(visible)
     return result
 
 

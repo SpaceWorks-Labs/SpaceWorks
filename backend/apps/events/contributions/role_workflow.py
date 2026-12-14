@@ -184,7 +184,9 @@ def transition(*, actor, event_id, assignment_id, payload, action):
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"],
         payload=payload, action=f"role.{action}", feature=_feature(row.role),
         permission=False if own else "manage_volunteers" if row.role == "volunteer" else "manage_team", authorize=authorize,
-        account_ids=(row.member_id, *affected_accounts), authority_ids=issuer_ids, mutate=mutate, capability_command="contributions.role_workflow.transition")
+        account_ids=(row.member_id, *affected_accounts), authority_ids=issuer_ids, mutate=mutate,
+        capability_command="contributions.role_workflow.transition",
+        audit_reason_code=payload.get("reason_code") if action == "withdraw" else None)
 
 
 def sync_entitlement_locked(*, assignment_id, locks, actor_id=None):

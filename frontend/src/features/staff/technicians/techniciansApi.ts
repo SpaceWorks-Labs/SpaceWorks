@@ -19,6 +19,7 @@ export const technicianKeys = { all: ["technicians"] as const, list: (msId: numb
 
 export function useTechnicians(msId: number, enabled = true) {
   return useQuery({ queryKey: technicianKeys.list(msId), enabled,
+    refetchInterval: query => query.state.data?.some(row => row.opt_in_pending) ? 10_000 : false,
     queryFn: () => staffRequest<Technician[]>(`/admin/makerspaces/${msId}/technicians`) });
 }
 
@@ -58,6 +59,6 @@ export function useWithdrawConsent() {
   return useMutation({
     mutationFn: ({ id, channel }: { id: number; channel: Exclude<Channel, "email"> }) =>
       staffRequest<Technician>(`/admin/technicians/${id}/consent`, { method: "POST", body: JSON.stringify({ channel }) }),
-    onSuccess: () => { void refresh(); },
+    onSuccess: refresh,
   });
 }

@@ -90,7 +90,7 @@ export function CertificateStudio({ document, onChange, disabled = false, values
   // The same keyboard as the card studio: undo/redo, copy/paste, group, arrange, nudge, zoom (decision 344(c)).
   useDesignerKeys(scope, { editing, selection: chosen, undo: history.undo, redo: history.redo, help: () => setShortcuts(true),
     zoom: (to) => setZoom((current) => stepZoom(current, to)) });
-  useCardFonts(0, useMemo(() => [document], [document]));
+  useCardFonts(0, useMemo(() => [document], [document]), shown, host?.eventId);
   const issues = useMemo(() => preflight(document, "event_card", assetColours).filter((issue) => issue.id !== "no-name"), [document, assetColours]);
   const primary = chosen.length === 1 ? side.layers.find((layer) => layer.id === chosen[0]) ?? null : null;
   const pick = (id: string, modifiers: PickModifiers) => setRaw(clickSelection(side.layers, modifiers.additive ? chosen : [], id, modifiers));

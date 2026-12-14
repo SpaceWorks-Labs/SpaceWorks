@@ -56,7 +56,7 @@ def recorded_actions(baseline, expected):
 
 def cycle(space, key, call, check, *, on=(200, None), off=(404, "module_disabled"),
           foreign=None, foreign_pair=(404, "not_found"), audit=(), refusal_key=None, off_check=None,
-          named_switch=True, foreign_native=False, extra_probes=()):
+          named_switch=True, foreign_native=False, extra_probes=(), available_off=False):
     """One independent switch per case; both successful calls must prove their effect.
 
     Browser staff makerspace paths use 481/494; scoped object paths use 520.
@@ -94,7 +94,11 @@ def cycle(space, key, call, check, *, on=(200, None), off=(404, "module_disabled
     before = snapshot()
     original = switch(space, key) if key else None
     concealed(disabled=bool(key))
-    if key:
+    if key and available_off:
+        with rolled_back():
+            success()
+        switch(space, key, original=original)
+    elif key:
         with no_domain_writes():
             response = call()
         assert response_pair(response) == off, getattr(response, "data", None)

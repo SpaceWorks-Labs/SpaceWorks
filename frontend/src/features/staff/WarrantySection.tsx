@@ -72,12 +72,20 @@ export function WarrantySection({ hostKind, hostId, disabled = false }: Warranty
   const upload = useMutation({
     mutationFn: async (files: File[]) => {
       if (!warranty.data) throw new Error(t`Save warranty details first to attach documents.`);
+      const attached: string[] = [];
       for (const file of files) {
-        await uploadWarrantyDocument(warranty.data.id, file);
+        try {
+          await uploadWarrantyDocument(warranty.data.id, file);
+          attached.push(file.name);
+        } catch (error) {
+          const detail = error instanceof Error ? error.message : t`Upload failed.`;
+          const completed = attached.length ? t`Already attached: ${attached.join(", ")}. Choose only the remaining files to retry.` : "";
+          throw new Error(t`Could not upload ${file.name}. ${detail}` + (completed ? ` ${completed}` : ""));
+        }
       }
     },
-    onSuccess: () => {
-      setDocumentError("");
+    onMutate: () => setDocumentError(""),
+    onSettled: () => {
       if (inputRef.current) inputRef.current.value = "";
       invalidate();
     },
@@ -194,7 +202,7 @@ export function WarrantySection({ hostKind, hostId, disabled = false }: Warranty
             <p className="mt-2 text-xs text-muted">{t`Save warranty details first to attach documents.`}</p>
           )
         ) : null}
-        {documentError ? <p className="mt-2 text-xs text-danger">{documentError}</p> : null}
+        {documentError ? <p className="mt-2 text-xs text-danger" role="alert">{documentError}</p> : null}
         {remove.error instanceof Error ? <p className="mt-2 text-xs text-danger">{remove.error.message}</p> : null}
       </div>
       <ConfirmDialog open={deleteId !== null} title={t`Remove warranty document?`} message={t`The file will no longer be attached to this warranty.`} confirmLabel={t`Remove`} tone="danger" pending={remove.isPending} onCancel={() => setDeleteId(null)} onConfirm={() => { if (deleteId !== null) remove.mutate(deleteId); }} />

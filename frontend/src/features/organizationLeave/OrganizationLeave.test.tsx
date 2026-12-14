@@ -23,15 +23,15 @@ describe("OrganizationLeaveCard", () => {
     fireEvent.click(screen.getByLabelText("I understand that my organization access will end"));
     expect(leave).toBeEnabled();
     fireEvent.click(leave);
-    expect(await screen.findByText("You have left Mill Club.")).toBeVisible();
+    await waitFor(() => expect(onLeft).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Leave organization" })).toBeNull());
     const [path, init] = api.memberRequest.mock.calls[0];
     expect(path).toBe("/member/organizations/5/leave/");
     expect(init.method).toBe("POST");
     const body = JSON.parse(init.body);
     expect(body.expected_version).toBe(7);
     expect(init.headers["Idempotency-Key"]).toBe(body.operation_id);
-    await waitFor(() => expect(onLeft).toHaveBeenCalledTimes(1));
-    expect(screen.queryByRole("button", { name: "Leave organization" })).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("shows the refusal and lets the member try again", async () => {

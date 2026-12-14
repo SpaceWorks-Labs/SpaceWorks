@@ -6,6 +6,7 @@ import { staffRequest, type StaffAuthUser } from "../../../lib/api";
 import { StructuredApiError, isSurfaceOff } from "../../../lib/api/errors";
 import { type Makerspace, type Product, useStaffGet } from "./shared";
 import { invalidateInventoryViews, invalidateQrViews } from "../queryInvalidation";
+import { inventoryRefusalText } from "./inventoryRefusals";
 import { rows, type BoxContents, type ListResponse, type Rebound, type Resolved, type ResolvedQr } from "./ScannerPanelTypes";
 
 // The staff scanner page existed as an orphan route with dead action badges. This wires
@@ -197,7 +198,9 @@ export function useStaffScanner({ makerspace, isSuperadmin, makerspaces }: {
   const resolveError = unknownValue && canLinkExternal ? undefined : resolve.error instanceof Error ? resolve.error.message : undefined;
   const revokeError = revoke.error instanceof Error ? revoke.error.message : undefined;
   const rebindError = rebind.error instanceof Error ? rebind.error.message : undefined;
-  const moveError = moveAsset.error instanceof Error ? moveAsset.error.message : undefined;
+  const moveError = moveAsset.error instanceof StructuredApiError && moveAsset.error.status === 409
+    ? inventoryRefusalText(moveAsset.error)
+    : moveAsset.error instanceof Error ? moveAsset.error.message : undefined;
   const productError = products.error instanceof Error ? products.error.message : undefined;
   const destinationProductError = destinationProducts.error instanceof Error ? destinationProducts.error.message : undefined;
   const rebindActions = currentUser.data?.makerspaces.find(

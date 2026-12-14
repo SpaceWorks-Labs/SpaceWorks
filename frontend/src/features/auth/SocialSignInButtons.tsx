@@ -25,12 +25,14 @@ export function SocialSignInButtons({
   email = "",
   makerspaceSlug = "",
   onMfaChallenge,
+  captureIntent,
 }: {
   surface: SocialSurface;
   onSuccess: (result: SocialLoginResult) => void;
   email?: string;
   makerspaceSlug?: string;
   onMfaChallenge?: (challenge: MfaChallenge) => void;
+  captureIntent?: () => () => boolean;
 }) {
   const [challenge, setChallenge] = useState<MfaChallenge>();
   const receive = (result: SocialLoginResult | MfaChallenge) => {
@@ -82,17 +84,22 @@ export function SocialSignInButtons({
   useEffect(() => {
     const host = googleHost.current;
     if (!host || !config?.google?.enabled) return;
+    let active = true;
+    const current = captureIntent?.();
+    const admitted = () => active && (current?.() ?? true);
     host.replaceChildren();
     void mountGoogleButton(
       host,
       config.google.web_client_id,
       surface,
-      (result) => receiveRef.current(result),
-      (nextError) => setError(nextError.message),
+      (result) => { if (admitted()) receiveRef.current(result); },
+      (nextError) => { if (admitted()) setError(nextError.message); },
+      admitted,
     ).catch((nextError: unknown) => {
-      setError(nextError instanceof Error ? nextError.message : t`Google sign-in failed.`);
+      if (admitted()) setError(nextError instanceof Error ? nextError.message : t`Google sign-in failed.`);
     });
-  }, [config, surface]);
+    return () => { active = false; };
+  }, [config, surface, captureIntent]);
 
   const oidcProviders = Object.entries(config ?? {}).filter(
         (entry): entry is [string, NonNullable<SocialConfig[`oidc:${string}`]>] =>
@@ -109,7 +116,7 @@ export function SocialSignInButtons({
   const showGithub = surface === "member" && memberAccounts && config?.github === true;
   if (challenge) return <MfaFlow challenge={challenge} onCancel={() => setChallenge(undefined)}
     onComplete={(result) => { setChallenge(undefined); onSuccessRef.current({ access: result.access, user: result.user as unknown as Record<string, unknown>, outcome: "existing" }); }} />;
-  if (!showGoogle && !showApple && !showGithub && oidcProviders.length === 0 && hosted.length === 0) return null;
+  if (!showGoogle && !showApple && !showGithub && oidcProviders.length === 0 && hosted.length === 0 && !error) return null;
   return (
     <section aria-label={t`Social sign in`}>
       <div className="flex flex-col items-center gap-3">

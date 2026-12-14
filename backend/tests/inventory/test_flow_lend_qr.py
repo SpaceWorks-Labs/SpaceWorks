@@ -20,6 +20,14 @@ def test_creating_a_unit_qr_is_idempotent_audited_once_and_never_moves_the_unit_
     url = reverse("asset-qr", args=[unit.pk])
     first = client.post(url, {}, format="json")
     again = client.post(url, {}, format="json")
+    if status == InventoryAsset.Status.RETIRED:
+        for response in (first, again):
+            assert (response.status_code, response.json()["code"]) == (400, "asset_retired")
+        assert not QrCode.objects.filter(target_type="asset", target_id=unit.pk).exists()
+        assert not AuditLog.objects.filter(action="qr.asset_created", makerspace=space).exists()
+        unit.refresh_from_db()
+        assert unit.status == status and buckets(product) == before
+        return
     assert (first.status_code, again.status_code) == (201, 201)
     assert first.data["id"] == again.data["id"]
     assert QrCode.objects.filter(target_type="asset", target_id=unit.pk, status="active").count() == 1

@@ -15,12 +15,13 @@ The Payment row itself is never touched: it is terminal and the database forbids
 from django.utils.translation import gettext
 import logging
 from decimal import Decimal, InvalidOperation
+from hashlib import sha256
 
 from django.db import transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
-from apps.payments.exceptions_refunds import RefundNotAllowed, RefundProviderFailure
+from apps.payments.exceptions_refunds import RefundCaseConflict, RefundNotAllowed, RefundProviderFailure
 from apps.payments.models import Payment, Refund
 from apps.payments.money import AmountNotCapturable, quantize_money, to_provider_minor_units
 from apps.payments.providers import PaymentsUnavailable, RefundRequest, get_provider
@@ -29,9 +30,13 @@ from apps.payments.resolution import source_for_payment
 logger = logging.getLogger(__name__)
 
 
-def refund_payment(payment, *, amount, reason, actor):
-    refund = _open_refund(payment, amount=amount, reason=reason, actor=actor)
-    refund, failed = dispatch_refund(refund, actor=actor)
+def refund_payment(payment, *, amount, reason, actor, idempotency_key=""):
+    refund, replay = _open_refund_attempt(payment, amount=amount, reason=reason, actor=actor,
+                                         idempotency_key=idempotency_key)
+    if not replay:
+        refund, failed = dispatch_refund(refund, actor=actor)
+    else:
+        failed = refund.status == Refund.Status.FAILED
     if failed:
         raise RefundProviderFailure(refund)
     return refund
@@ -58,7 +63,13 @@ def dispatch_refund(refund, *, actor):
     return refund, failed
 
 
-def _open_refund(payment, *, amount, reason, actor):
+def _open_refund(payment, *, amount, reason, actor, idempotency_key=""):
+    refund, _ = _open_refund_attempt(payment, amount=amount, reason=reason, actor=actor,
+                                     idempotency_key=idempotency_key)
+    return refund
+
+
+def _open_refund_attempt(payment, *, amount, reason, actor, idempotency_key):
     try:
         raw, amount = Decimal(amount), quantize_money(amount, payment.currency)
     except (InvalidOperation, TypeError, ValueError):
@@ -68,29 +79,41 @@ def _open_refund(payment, *, amount, reason, actor):
         raise RefundNotAllowed(gettext("Refund amount is invalid for this currency."), "refund_amount_invalid")
     if amount <= 0:
         raise RefundNotAllowed(gettext("Refund amount must be positive."), "refund_amount_invalid")
+    key = (idempotency_key or "").strip()
+    if len(key) > 64:
+        raise RefundNotAllowed(gettext("The Idempotency-Key is too long."), "idempotency_key_invalid")
+    key_hash = sha256(key.encode()).hexdigest() if key else ""
+    reason = (reason or "")[:255]
     with transaction.atomic():
         locked = Payment.objects.select_for_update(of=("self",)).select_related("makerspace").get(pk=payment.pk)
-        return open_refund_locked(locked, amount=amount, reason=reason, actor=actor)
+        if key_hash:
+            prior = locked.refunds.filter(request_key_hash=key_hash).first()
+            if prior is not None:
+                if (prior.amount, prior.reason, prior.created_by_id) != (amount, reason, actor.pk):
+                    raise RefundCaseConflict(gettext("That Idempotency-Key was used for a different refund."),
+                                             "idempotency_key_reused")
+                return prior, True
+        return open_refund_locked(locked, amount=amount, reason=reason, actor=actor, request_key_hash=key_hash), False
 
 
-def open_refund_locked(locked, *, amount, reason, actor):
+def open_refund_locked(locked, *, amount, reason, actor, capture=None, request_key_hash=""):
     """Step 1 for a caller that already holds the Payment row lock.
 
-    `amount` is a validated two-place Decimal. Shared by the direct staff refund and a
+    `amount` is a validated Decimal. Shared by the direct staff refund and a
     refund-case approval, so both apply the same status and balance rules.
     """
-    if locked.status != Payment.Status.PAID_ONLINE:
+    if capture is None and locked.status != Payment.Status.PAID_ONLINE:
         # Offline charges are refunded through the core manual receipt service;
         # a provider cannot send back money it did not collect.
         raise RefundNotAllowed(
             gettext("Only payments settled online can be refunded through the provider."),
             "refund_not_online",
         )
-    from apps.payments.refund_policy import precision_ok
+    from apps.payments.refund_policy import capture_payment_key, precision_ok, refundable_balance
     if not precision_ok(amount, locked.currency):
         # Audit 0.12.0 C-2: JPY 0.50 passed the two-place check and was sent as 1 yen.
         raise RefundNotAllowed(gettext("Refund amount is invalid for this currency."), "refund_amount_invalid")
-    if Refund.counted_total(locked) + amount > locked.amount:
+    if amount > refundable_balance(locked, capture=capture):
         raise RefundNotAllowed(
             gettext("Refund exceeds the refundable balance."), "refund_exceeds_balance"
         )
@@ -98,12 +121,15 @@ def open_refund_locked(locked, *, amount, reason, actor):
         payment=locked,
         amount=amount,
         currency=locked.currency,
-        provider=locked.provider,
+        provider=capture.provider if capture else locked.provider,
+        capture_payment_key=capture_payment_key(capture.provider_payment_id) if capture else "",
+        request_key_hash=request_key_hash,
         reason=(reason or "")[:255],
         created_by=actor,
     )
     from apps.payments.services_refund_cases import void_exhausted_cases
-    void_exhausted_cases(locked, actor=actor)
+    if capture is None:
+        void_exhausted_cases(locked, actor=actor)
     return refund
 
 
@@ -120,11 +146,14 @@ def _send_to_provider(refund):
         source = source_for_payment(payment)
         if source is None:
             raise PaymentsUnavailable("The payment's provider credentials are no longer configured.")
-        provider_payment_id = (
-            payment.stripe_payment_intent_id
-            if payment.provider == Payment.Provider.STRIPE
-            else payment.external_payment_id
-        )
+        from apps.payments.refund_policy import capture_for_refund, has_local_capture_rail, original_capture_id
+
+        provider_payment_id = original_capture_id(payment)
+        if refund.capture_payment_key:
+            capture = capture_for_refund(payment, refund.capture_payment_key)
+            if capture is None or not has_local_capture_rail(payment):
+                raise PaymentsUnavailable("The refund has no local provider capture.")
+            provider_payment_id = capture.provider_payment_id
         result = get_provider(payment.provider).create_refund(
             source,
             RefundRequest(
@@ -226,7 +255,8 @@ def settle_refund(refund, *, external_refund_id, status, actor):
         audit.record(
             actor, action,
             makerspace=locked.payment.makerspace, target=locked.payment,
-            meta={"payment_id": locked.payment_id, "refund_id": locked.pk, "amount": str(locked.amount)},
+            meta={"payment_id": locked.payment_id, "refund_id": locked.pk, "amount": str(locked.amount),
+                  "currency": locked.currency},
         )
         if status == Refund.Status.SUCCEEDED:
             from apps.payments.documents import issue_credit_note

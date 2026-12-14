@@ -1,12 +1,16 @@
 """Adapt provider-owned channel cleanup to the tenant purge result contract."""
 
 from .module_purge_collectors_single_model import _counts
+from .module_purge_operations import delete_rows, previewing
 
 
 def _delete_channel(makerspace, channel):
-    from apps.integrations.messaging.purge import purge_channel
+    from apps.integrations.messaging.purge import channel_purge_targets, purge_channel
 
-    counts = purge_channel(makerspace, channel)
+    if previewing():
+        counts = {key: delete_rows(rows)[0] for key, rows in channel_purge_targets(makerspace, channel).items()}
+    else:
+        counts = purge_channel(makerspace, channel)
     # MessagingConsent is portable inert history. Report its label even for an
     # empty queryset so an import's FK-free provenance is removed as well.
     labels = {

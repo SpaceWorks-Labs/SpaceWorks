@@ -58,14 +58,14 @@ def test_lane_d_dump_restores_stage_reimbursement_and_payout_rows(
 ):
     from apps.backup import cloud_database_tools
 
-    # The entire real client sequence shares a five-minute budget, rather than
-    # allowing every dump/restore subprocess its default one-hour timeout.
+    # Normal client work shares a five-minute budget. Cleanup is bounded separately.
     deadline, real_command = monotonic() + 300, cloud_database_tools.fixed_command
 
     def bounded_command(*args, **kwargs):
-        # Cleanup must still drop owned databases after an exhausted budget.
+        # Cleanup has its own budget so the server can finish dropping each owned
+        # scratch database even when the roundtrip budget has been exhausted.
         if Path(args[0][0]).name == "dropdb":
-            kwargs["timeout"] = 15
+            kwargs["timeout"] = 60
             return real_command(*args, **kwargs)
         remaining = deadline - monotonic()
         assert remaining > 0, "Lane D roundtrip exceeded its five-minute client budget"

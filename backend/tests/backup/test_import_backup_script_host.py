@@ -100,12 +100,14 @@ def test_failing_preflight_precedes_environment_and_service_mutation(tmp_path):
     copied_script.write_bytes(IMPORT_SCRIPT.read_bytes())
     copied_script.chmod(0o755)
     (scripts / "restore.sh").write_text("#!/usr/bin/env bash\nexit 99\n")
-    # import-backup.sh now sources the installer helpers. Stage them, and stub the root
-    # re-exec (this test runs unprivileged; the ordering under test comes after it).
+    # Stage the installer helpers. The temporary deployment stands in for a host
+    # that has already passed the root and helper-ownership checks.
     import shutil
     shutil.copytree(REPOSITORY_ROOT / "scripts" / "installer", scripts / "installer")
     shutil.copy(REPOSITORY_ROOT / "scripts" / "compose-deployment.sh", scripts / "compose-deployment.sh")
-    (scripts / "installer" / "restore-owner.sh").write_text("require_restore_root() { :; }" + chr(10))
+    (scripts / "installer" / "restore-owner.sh").write_text(
+        "require_restore_root() { :; }\nrequire_trusted_restore_helpers() { :; }\n"
+    )
     # Host capacity is measured through docker; this test stubs docker, so pass that gate too.
     (scripts / "installer" / "capacity.sh").write_text("require_operation_capacity() { :; }" + chr(10))
     compose = scripts / "spaceworks-compose.sh"

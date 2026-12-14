@@ -28,10 +28,10 @@ export function useSharing(scope: MemberScope, loadConsents = true, pageNumber =
   useClearOnAccessLoss(key, [consents.error, mutate.error]);
   return { consents, mutate, base, key };
 }
-export function useGalleryConsent(scope: MemberScope, teamId: number) {
+export function useGalleryConsent(scope: MemberScope, teamId: number, snapshotId?: number) {
   const sharing = useSharing(scope, false);
-  const query = useQuery({ queryKey: [...sharing.key, 'team', teamId], retry: false,
-    queryFn: async () => galleryConsent(await memberRequest(`${sharing.base}teams/${teamId}/gallery-consent/`)) });
+  const query = useQuery({ queryKey: [...sharing.key, 'team', teamId, snapshotId], retry: false,
+    queryFn: async () => galleryConsent(await memberRequest(`${sharing.base}teams/${teamId}/gallery-consent/${snapshotId ? `?snapshot_id=${snapshotId}` : ''}`)) });
   useClearOnAccessLoss(sharing.key, [query.error, sharing.mutate.error]);
   return { query, mutate: sharing.mutate };
 }

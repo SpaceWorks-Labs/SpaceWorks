@@ -71,11 +71,20 @@ def build_shop_sales(makerspace_id, *, limit=None, date_range=None, actor=None):
 
 def shop_summary(space, start=None, end=None):
     """The staff Shop reports view: totals, channels, methods, months and top items."""
-    from apps.payments.models import ManualSettlement, MakerspacePaymentSettings
+    orders, refunds = defaultdict(list), defaultdict(list)
+    for order in paid_orders(space, (start, end)):
+        orders[order.currency].append(order)
+    for refund in shop_refunds(space, (start, end)):
+        refunds[refund.currency].append(refund)
+    return {"by_currency": [
+        _currency_summary(space, currency, orders[currency], refunds[currency])
+        for currency in sorted(orders.keys() | refunds.keys())
+    ]}
 
-    bounds = (start, end)
-    orders = paid_orders(space, bounds)
-    refunds = shop_refunds(space, bounds)
+
+def _currency_summary(space, currency, orders, refunds):
+    from apps.payments.models import ManualSettlement
+
     by_channel, by_month, items = defaultdict(lambda: [0, ZERO]), defaultdict(lambda: [ZERO, ZERO]), {}
     for order in orders:
         by_channel[order.channel][0] += 1
@@ -102,7 +111,7 @@ def shop_summary(space, start=None, end=None):
     refunded = sum((refund.amount for refund in refunds), ZERO)
     top = sorted(items.items(), key=lambda pair: (-pair[1][1], pair[0]))[:10]
     return {
-        "currency": MakerspacePaymentSettings.for_makerspace(space).default_currency,
+        "currency": currency,
         "totals": {"orders": len(orders), "sales": sales, "refunds": refunded, "net": sales - refunded,
                    "tax": sum((order.tax_total for order in orders), ZERO)},
         "by_channel": [{"channel": key, "orders": value[0], "sales": value[1]} for key, value in sorted(by_channel.items())],

@@ -1,10 +1,11 @@
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import gate_local_action
 from apps.hardware_requests import workflow
+from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.hardware_requests.permissions import CanReviewRequest
 from apps.hardware_requests.serializers import (
     AcceptRequestSerializer,
@@ -26,7 +27,11 @@ class AcceptRequestView(APIView):
         tags=["Admin requests"],
         summary="Accept borrow request",
         request=AcceptRequestSerializer,
-        responses={200: AdminRequestSerializer, **ACTION_ERROR_RESPONSES},
+        responses={
+            200: AdminRequestSerializer, **ACTION_ERROR_RESPONSES,
+            400: OpenApiResponse(ErrorSerializer, description="Invalid quantities or product_archived."),
+            403: OpenApiResponse(ErrorSerializer, description="Permission denied or requester_blocked."),
+        },
     )
     def post(self, request, pk, *args, **kwargs):
         hardware_request = _scoped_request(request.user, pk, rbac.Action.ACCEPT_REQUEST)

@@ -20,6 +20,7 @@ LIVE = (*operations("apps.admin_api.views_assets"),
         *operations("apps.operations.views_qr_batches", classes=("AssetGenerateView", "AssetQrView")))
 CASES = {("admin-inventory-assets", "GET"): "list", ("admin-inventory-asset-detail", "PATCH"): "patch",
          ("admin-inventory-asset-fix-status", "POST"): "fix", ("admin-inventory-asset-qr-history", "GET"): "history",
+         ("admin-inventory-asset-retire", "POST"): "retire",
          ("asset-generate", "POST"): "generate", ("asset-qr", "POST"): "qr"}
 
 
@@ -47,6 +48,9 @@ def check(name, response, space, product, asset):
     elif name.endswith("fix-status"):
         assert (response.data["status"], stored.status) == ("maintenance", "maintenance")
         assert (product.available_quantity, product.needs_fix_quantity, product.total_quantity) == (0, 1, 1)
+    elif name.endswith("-retire"):
+        assert (response.data["status"], stored.status) == ("retired", "retired")
+        assert (product.available_quantity, product.total_quantity) == (0, 0)
     elif name.endswith("qr-history"):
         assert response.data == {"asset": asset.pk, "scans": []}
     else:
@@ -89,6 +93,7 @@ def test_every_unit_method_for_every_registered_role(native):
                 check(name, response, space, product, asset)
                 actions = {"admin-inventory-asset-detail": "inventory.asset_updated",
                            "admin-inventory-asset-fix-status": "inventory.asset_needs_fix_shelve",
+                           "admin-inventory-asset-retire": "inventory.asset_retired",
                            "asset-generate": "asset_units.generated", "asset-qr": "qr.asset_created"}
                 assert audit_delta(audits) == ([actions[name]] if name in actions else [])
                 if method == "GET":

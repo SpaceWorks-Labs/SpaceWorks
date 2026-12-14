@@ -8,7 +8,7 @@ import { staffRequest } from "../../../lib/api";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { ContainerSearchPicker } from "./SearchPickers";
 
-export function BoxCodeField({ value, onChange, makerspaceId, pending }: { value: string; onChange: (code: string) => void; makerspaceId: number; pending: boolean }) {
+export function BoxCodeField({ value, onChange, makerspaceId, pending }: { value: string; onChange: (code: string, source: "list" | "camera" | "manual") => void; makerspaceId: number; pending: boolean }) {
   // UX-PRO-FIX-2 R3: the "available container" choice is a server search of active containers.
   const [pickedId, setPickedId] = useState("");
   const [scanned, setScanned] = useState<{ code: string; label: string } | null>(null);
@@ -28,7 +28,7 @@ export function BoxCodeField({ value, onChange, makerspaceId, pending }: { value
         body: JSON.stringify({ payload: clean }),
       });
       if (res.target.type === "box" && res.target.code) {
-        onChange(res.target.code);
+        onChange(res.target.code, "camera");
         setScanned({ code: res.target.code, label: res.target.label ?? "" });
         setScanError("");
       } else {
@@ -54,12 +54,12 @@ export function BoxCodeField({ value, onChange, makerspaceId, pending }: { value
       <ContainerSearchPicker makerspaceId={makerspaceId} label={t`Available container`} activeOnly disabled={pending} exclude={(container) => !container.code}
         value={scanned && scanned.code === value ? pickedId : ""} onChange={(id, container) => {
           setPickedId(id);
-          if (container?.code) { onChange(container.code); setScanned({ code: container.code, label: container.label }); }
+          if (container?.code) { onChange(container.code, "list"); setScanned({ code: container.code, label: container.label }); }
         }} />
       <button className="desk-button-ghost justify-self-start" type="button" disabled={pending} onClick={() => setManualOpen((open) => !open)}>
         {manualOpen ? t`Hide manual code entry` : t`Enter code manually`}
       </button>
-      {manualOpen ? <Field label={t`Container code`}><input className="desk-input min-w-0" value={value} disabled={pending} onChange={(event) => onChange(event.target.value)} /></Field> : null}
+      {manualOpen ? <Field label={t`Container code`}><input className="desk-input min-w-0" value={value} disabled={pending} onChange={(event) => onChange(event.target.value, "manual")} /></Field> : null}
       {scanError ? <p className="text-xs text-danger">{scanError}</p> : null}
       {scanOpen ? <QrScanner onScan={handleScan} onClose={() => setScanOpen(false)} /> : null}
     </div>

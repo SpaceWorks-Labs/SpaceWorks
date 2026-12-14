@@ -60,21 +60,24 @@ def close_deposits_after_commit(event, actor, registration_ids):
         return
     rows = list(Payment.objects.filter(makerspace=event.makerspace, subject_type=SUBJECT,
                                        subject_id__in=registration_ids, status__in=("pending", *SETTLED))
-                .values_list("subject_id", flat=True))
+                .values_list("pk", "subject_id"))
     if rows:
         transaction.on_commit(lambda: _close(event.pk, actor, rows, "registration_cancelled"))
 
 
-def _close(event_id, actor, subject_ids, reason_code):
+def _close(event_id, actor, charges, reason_code):
     from apps.events.models import Event
     from apps.events.programme_charges import close_charge
     event = Event.objects.select_related("makerspace").get(pk=event_id)
-    for subject_id in subject_ids:
+    for payment_id, subject_id in charges:
         try:
             close_charge(event=event, subject_type=SUBJECT, subject_id=subject_id, actor=actor,
-                         reason_code=reason_code, audit_action="event.deposit.closed")
-        except Exception:  # one provider outage never strands the others; the refund sweep recovers it
+                         reason_code=reason_code, audit_action="event.deposit.closed", payment_id=payment_id)
+        except Exception:
             logger.exception("Deposit close failed", extra={"subject_id": subject_id})
+            record(actor, "event.deposit.close_failed", makerspace=event.makerspace, target=event,
+                   meta={"event_id": event_id, "registration_id": subject_id, "payment_id": payment_id,
+                         "reason_code": reason_code})
 
 
 def _came(event, require_submission):
@@ -93,13 +96,15 @@ def _came(event, require_submission):
 def plan(event):
     """What the batch would do, one row per deposit: return | void | keep | none (already decided)."""
     from apps.payments.models import Payment, RefundCase
+    from django.db.models import OuterRef, Subquery
     from .options import option
     came = _came(event, bool(option(event, "deposit_requires_submission")))
     from apps.events.models import EventRegistration
     members = dict(EventRegistration.objects.filter(event=event).values_list("pk", "member_id"))
     rows = []
-    for payment in Payment.objects.filter(makerspace=event.makerspace, subject_type=SUBJECT,
-                                          subject_id__in=list(members)).order_by("pk"):
+    payments = Payment.objects.filter(makerspace=event.makerspace, subject_type=SUBJECT, subject_id__in=members)
+    current = payments.filter(subject_id=OuterRef("subject_id")).order_by("-programme_generation", "-pk")
+    for payment in payments.filter(pk=Subquery(current.values("pk")[:1])).order_by("pk"):
         if payment.status not in ("pending", *SETTLED) or RefundCase.objects.filter(payment=payment).exists():
             outcome = "none"
         elif payment.subject_id in came:
@@ -126,14 +131,33 @@ def require_settler(actor, event):
 def summary(event, *, actor):
     from .options import option
     require_settler(actor, event)
+    settled_at = option(event, "deposits_settled_at")
+    rows = plan(event)
     return {"event_id": event.pk, "amount": option(event, "deposit_amount"),
             "requires_submission": bool(option(event, "deposit_requires_submission")),
-            "settled_at": option(event, "deposits_settled_at"), "event_ended": event.ends_at <= timezone.now(),
-            "rows": plan(event)}
+            "settled_at": settled_at, "event_ended": event.ends_at <= timezone.now(),
+            "rows": rows, "retry_count": len(_retry_charges(event, rows)) if settled_at else 0}
+
+
+def _retry_charges(event, rows):
+    from apps.audit.models import AuditLog
+    from apps.payments.models import RefundCase
+
+    audits = AuditLog.objects.filter(makerspace=event.makerspace, target_type="events.event",
+                                     target_id=str(event.pk))
+    log = audits.filter(action="event.deposit.settled").first()
+    approved = log.meta.get("closing_payment_ids") if log else None
+    if approved is None:
+        # Existing batches recorded forfeitures individually.
+        forfeited = set(audits.filter(action="event.deposit.forfeited").values_list("meta__payment_id", flat=True))
+        approved = {item["payment_id"] for item in rows if item["outcome"] in ("return", "void")} - forfeited
+    decided = set(RefundCase.objects.filter(payment_id__in=approved).values_list("payment_id", flat=True))
+    return [(item["payment_id"], item["registration_id"]) for item in rows if item["payment_id"] in approved
+            and item["payment_id"] not in decided and item["payment_status"] in ("pending", *SETTLED)]
 
 
 def settle(event_id, *, actor, data):
-    """Staff approve the batch once, after the event. Only then do refund cases open."""
+    """Staff approve the batch once, after the event, and can retry unfinished closures."""
     from .models_options import HackathonProgrammeOptions
     values = validated(CommandInput, data)
     with mutation(event_id, actor, owner=True, gate=lambda event: recorder_owner(event, actor, deposit=True),
@@ -146,11 +170,20 @@ def settle(event_id, *, actor, data):
                 raise Http404
             if row.version != values["expected_version"]:
                 raise ProgrammeError("stale_version", gettext("This item changed."), current_version=row.version)
-            if row.deposits_settled_at is not None:
-                raise ProgrammeError("already_settled", gettext("Deposits for this event were already settled."))
             if event.ends_at > timezone.now():
                 raise ProgrammeError("event_not_ended", gettext("Settle deposits after the event ends."))
             rows = plan(event)
+            to_close = {item["payment_id"]: item["registration_id"] for item in rows if item["outcome"] in ("return", "void")}
+            if row.deposits_settled_at is not None:
+                closing = _retry_charges(event, rows)
+                if not closing:
+                    raise ProgrammeError("already_settled", gettext("Deposits for this event were already settled."))
+                record(actor, "event.deposit.settlement_retried", makerspace=event.makerspace, target=event,
+                       meta={"event_id": event.pk, "payment_ids": [payment_id for payment_id, _ in closing]})
+                transaction.on_commit(lambda: _close(event.pk, actor, closing, "deposit_returned"))
+                return {"event_id": event.pk, "amount": row.deposit_amount, "requires_submission":
+                        row.deposit_requires_submission, "settled_at": row.deposits_settled_at, "event_ended": True,
+                        "rows": rows, "retry_count": len(closing)}
             for item in rows:
                 if item["outcome"] == "keep":
                     record(actor, "event.deposit.forfeited", makerspace=event.makerspace, target=event,
@@ -162,11 +195,11 @@ def settle(event_id, *, actor, data):
             counts = {kind: sum(1 for item in rows if item["outcome"] == kind) for kind in ("return", "void", "keep")}
             record(actor, "event.deposit.settled", makerspace=event.makerspace, target=event,
                    meta={"event_id": event.pk, "return": counts["return"], "void": counts["void"],
-                         "keep": counts["keep"]})
-            closing = [item["registration_id"] for item in rows if item["outcome"] in ("return", "void")]
+                         "keep": counts["keep"], "closing_payment_ids": list(to_close)})
+            closing = list(to_close.items())
             if closing:
                 transaction.on_commit(lambda: _close(event.pk, actor, closing, "deposit_returned"))
             return {"event_id": event.pk, "amount": row.deposit_amount, "requires_submission":
                     row.deposit_requires_submission, "settled_at": row.deposits_settled_at, "event_ended": True,
-                    "rows": rows}
+                    "rows": rows, "retry_count": len(closing)}
         return command(event, actor, values, path="deposits/settle", run=run)

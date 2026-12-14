@@ -169,7 +169,9 @@ class ReceiptUrlView(APIView):
         if entry.receipt_id is None:
             return Response({"detail": gettext("This entry has no receipt."), "code": "receipt_missing"}, status=404)
         try:
-            return Response({"url": presigned_get_url(entry.receipt.object_key)})
+            return Response({"url": presigned_get_url(
+                entry.receipt.object_key, filename=f"receipt-{entry.pk}", content_type=entry.receipt.content_type,
+            )})
         except StorageUnavailable:
             return Response({"detail": gettext("File storage is unavailable."), "code": "storage_unavailable"}, status=503)
 

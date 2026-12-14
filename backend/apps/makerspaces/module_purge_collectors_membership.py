@@ -84,11 +84,13 @@ def membership_delete(makerspace, cursor):
     # Cards go with the module: their QR codes are revoked so historic scans still resolve
     # as revoked, never as an unknown payload.
     from apps.boxes.models import QrCode
+    from .module_purge_operations import previewing
 
-    QrCode.objects.filter(
-        makerspace=makerspace, target_type=QrCode.TargetType.MEMBER_CARD,
-        status=QrCode.Status.ACTIVE,
-    ).update(status=QrCode.Status.REVOKED)
+    if not previewing():
+        QrCode.objects.filter(
+            makerspace=makerspace, target_type=QrCode.TargetType.MEMBER_CARD,
+            status=QrCode.Status.ACTIVE,
+        ).update(status=QrCode.Status.REVOKED)
     cards, card_labels = _delete(MemberCard.objects.filter(makerspace=makerspace))
     # Release 2 L3: member-card designs, their settings and the space-level approval switch.
     from apps.card_designs.models import CardApprovalSetting, CardDesign

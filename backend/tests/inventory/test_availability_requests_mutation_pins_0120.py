@@ -219,9 +219,9 @@ def test_the_needs_fix_shelf_moves_exactly_the_stock_it_holds(call, quantity, ex
 
 
 @pytest.mark.parametrize("call, name, bucket, held", [
-    (availability.repair_from_needs_fix, "repair", "on the shelf", 3),
+    (availability.repair_from_needs_fix, "repair", "unallocated units on the shelf", 3),
     (availability.move_available_to_needs_fix, "move", "available", 4),
-    (availability.scrap_from_needs_fix, "scrap", "on the shelf", 3),
+    (availability.scrap_from_needs_fix, "scrap", "unallocated units on the shelf", 3),
 ])
 def test_the_needs_fix_shelf_refuses_zero_negative_and_too_many(call, name, bucket, held):
     space = make_space(f"aqr-shelf-refuse-{name}")
@@ -250,7 +250,7 @@ def test_return_moves_issued_units_into_the_three_outcome_buckets_and_the_item_c
     request, (item, idle) = loan(space, (product, 9, 9, 9), (untouched, 5, 5, 5), status="issued")
     resolutions = [{"item": item, "returned": 3, "damaged": 2, "missing": 1},
                    {"item": idle, "returned": 0, "damaged": 0, "missing": 0}]
-    with patch(SAVE, wraps=save_stock_change) as saved:
+    with patch("apps.inventory.availability_returns.save_stock_change", wraps=save_stock_change) as saved:
         availability.return_items(request, resolutions)
     assert row(product) == (4, 0, 3, 2, 1, 0, 100)
     assert row(untouched) == (1, 0, 5, 0, 0, 0, 10)
@@ -279,6 +279,6 @@ def test_return_refuses_to_run_outside_a_transaction():
     space = make_space("aqr-return-atomic")
     product = make_product(space, total_quantity=10, available_quantity=0, issued_quantity=1)
     request, (item,) = loan(space, (product, 1, 1, 1), status="issued")
-    with patch(ATOMIC, SimpleNamespace(in_atomic_block=False)):
+    with patch("apps.inventory.availability_returns.connection", SimpleNamespace(in_atomic_block=False)):
         with pytest.raises(RuntimeError, match="return_items must be called inside transaction.atomic()."):
             availability.return_items(request, [{"item": item, "returned": 1, "damaged": 0, "missing": 0}])

@@ -12,8 +12,8 @@ from .models import PresencePreference
 from .policy import presets, require_account, require_enabled
 from .privacy import settings_for, update_preference
 from .serializers import (
-    PresenceCurrentSerializer, PresencePreferenceSerializer, PresenceProjectPageSerializer,
-    PresenceProjectSerializer, PresenceRenewSerializer, PresenceSessionSerializer, PresenceStartSerializer,
+    PersonalPresenceSessionSerializer, PresenceCurrentSerializer, PresencePreferenceSerializer, PresenceProjectPageSerializer,
+    PresenceProjectSerializer, PresenceRenewSerializer, PresenceStartSerializer,
 )
 
 from .schema import ERRORS
@@ -34,13 +34,26 @@ class MemberPresenceView(APIView):
 class PresenceStartView(MemberPresenceView):
     throttle_classes = [MemberPrincipalRateThrottle]
     throttle_scope = "presence_start"
-    @extend_schema(tags=["Presence"], request=PresenceStartSerializer, responses={201: PresenceSessionSerializer, **ERRORS})
+    @extend_schema(tags=["Presence"], request=PresenceStartSerializer, responses={201: PersonalPresenceSessionSerializer, **ERRORS})
     def post(self, request, makerspace_slug):
         space = public_space(request, makerspace_slug)
         serializer = PresenceStartSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         session = services.start_session(request.user, space, **serializer.validated_data)
-        return Response(PresenceSessionSerializer(session).data, status=201)
+        return Response(PersonalPresenceSessionSerializer(session).data, status=201)
+
+
+def _current_data(account, space, *, session=None):
+    policy = settings_for(space)
+    preference = PresencePreference.objects.filter(makerspace=space, account=account).first()
+    hidden_from_screens = bool(preference and preference.hidden_from_screens)
+    name_hidden = session.hide_on_display if session else bool(preference and preference.hide_on_display)
+    return {
+        "personal_opt_out_allowed": policy.allow_personal_opt_out,
+        "names_displayed": (policy.show_names and not hidden_from_screens
+                            and not (policy.allow_personal_opt_out and name_hidden)),
+        **({"hidden_from_screens": True} if hidden_from_screens else {}),
+    }
 
 
 class PresenceCurrentView(MemberPresenceView):
@@ -49,13 +62,10 @@ class PresenceCurrentView(MemberPresenceView):
         space = public_space(request, makerspace_slug)
         session = services.current_session(request.user, space)
         renewable = None if session else services.renewable_session(request.user, space)
-        policy = settings_for(space)
-        hidden = (session.hide_on_display if session else PresencePreference.objects.filter(
-            makerspace=space, account=request.user, hide_on_display=True).exists())
+        privacy = _current_data(request.user, space, session=session)
         return Response(PresenceCurrentSerializer({"active": bool(session), "session": session, "renewable": renewable,
-            "presets": presets(space),
-            "personal_opt_out_allowed": policy.allow_personal_opt_out,
-            "names_displayed": policy.show_names and not (policy.allow_personal_opt_out and hidden)}).data)
+            "presets": presets(space), **privacy},
+            context={"hidden_from_screens": privacy.get("hidden_from_screens", False)}).data)
 
 
 class PresenceEndView(MemberPresenceView):
@@ -63,22 +73,19 @@ class PresenceEndView(MemberPresenceView):
     def post(self, request, makerspace_slug):
         space = public_space(request, makerspace_slug)
         services.end_session(request.user, space)
-        policy = settings_for(space)
-        hidden = PresencePreference.objects.filter(makerspace=space, account=request.user, hide_on_display=True).exists()
-        return Response({"active": False, "session": None, "renewable": None, "personal_opt_out_allowed": policy.allow_personal_opt_out,
-                         "names_displayed": policy.show_names and not (policy.allow_personal_opt_out and hidden)})
+        return Response({"active": False, "session": None, "renewable": None, **_current_data(request.user, space)})
 
 
 class PresenceRenewView(MemberPresenceView):
     throttle_classes = [MemberPrincipalRateThrottle]
     throttle_scope = "presence_start"
-    @extend_schema(tags=["Presence"], request=PresenceRenewSerializer, responses={200: PresenceSessionSerializer, **ERRORS})
+    @extend_schema(tags=["Presence"], request=PresenceRenewSerializer, responses={200: PersonalPresenceSessionSerializer, **ERRORS})
     def post(self, request, makerspace_slug):
         space = public_space(request, makerspace_slug)
         serializer = PresenceRenewSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         row = services.renew_session(request.user, space, **serializer.validated_data)
-        return Response(PresenceSessionSerializer(row).data)
+        return Response(PersonalPresenceSessionSerializer(row).data)
 
 
 class PresenceProjectsView(MemberPresenceView):

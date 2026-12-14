@@ -3,7 +3,9 @@ import { decimalToMinor, formatMinorMoney, minorToDecimal } from "../../lib/mone
 import { t } from "@lingui/core/macro";
 import { EmptyState, ListRow, SegmentedControl, StatusPill } from "../../components/ui";
 import type { MemberPayment as GeneratedMemberPayment } from "../../generated/api";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { memberRequest, StructuredApiError } from "../../lib/api";
 import { DUE_OPTIONS, PaymentDueBadge } from "../staff/PaymentDueBadge";
 import { formatMoney, paymentStatusLabel, settlementMethodLabel } from "../staff/paymentsApi";
 import { PaymentDocuments } from "../payments/PaymentDocuments";
@@ -11,17 +13,38 @@ import { MemberRefundControl } from "./MemberRefundRequest";
 import { MemberPaymentOffline, type OfflineCollection } from "./MemberPaymentOffline";
 
 // Additive API field until the coordinator regenerates the OpenAPI client.
-export type MemberPayment = Omit<GeneratedMemberPayment, "refunded_amount" | "refunds" | "subject_type" | "refund_case" | "refund_requestable"> & {
+export type MemberPayment = Omit<GeneratedMemberPayment, "refunded_amount" | "refunds" | "subject_type" | "refund_case" | "refund_requestable" | "continue_in_app"> & {
   subject_type: GeneratedMemberPayment["subject_type"] | "membership_request" | "membership_term_start";
   // Optional so older fixtures and the archived read-only list need not carry them.
   refund_case?: GeneratedMemberPayment["refund_case"]; refund_requestable?: boolean;
   refunded_amount?: string | number; due_at?: string | null; due_date?: string | null; due_state?: string;
   // Lane L5: UPI QR and claim (with billing.offline_claims) and the provider's masked method label.
-  offline_collection?: OfflineCollection; method_label?: string;
+  offline_collection?: OfflineCollection; method_label?: string; continue_in_app?: boolean;
   refunds: Array<GeneratedMemberPayment["refunds"][number] & {
     method?: string; reference?: string; refunded_at?: string | null;
   }>;
 };
+
+export function useMemberCheckout(makerspaceId: number, slug: string) {
+  const client = useQueryClient();
+  const [blockedWebPayments, setBlockedWebPayments] = useState<ReadonlySet<number>>(() => new Set());
+  const checkout = useMutation({
+    mutationFn: (id: number) => memberRequest<{ checkout_url: string }>(
+      `/member/makerspaces/${makerspaceId}/payments/${id}/checkout`, { method: "POST" },
+    ),
+    onSuccess: ({ checkout_url }) => {
+      void client.invalidateQueries({ queryKey: ["member"] });
+      window.location.assign(checkout_url);
+    },
+    onError: (error, id) => {
+      if (error instanceof StructuredApiError && error.status === 409 && error.code === "payment_rail_conflict") {
+        setBlockedWebPayments(previous => new Set([...previous, id]));
+      }
+      void client.invalidateQueries({ queryKey: ["member", slug, "payments"] });
+    },
+  });
+  return { checkout, blockedWebPayments };
+}
 
 // An "I paid" note staff have not decided yet: paying online too would pay the debt twice.
 const claimOpen = (payment: MemberPayment) =>
@@ -100,7 +123,8 @@ export function MemberPaymentRows({
             <PaymentDueBadge payment={payment} />
             {/* No rail behind this charge: the space takes it in person. Offering a
                 payment link here called an endpoint that could not succeed. */}
-            {!payment.checkout_url && payment.status === "pending" && !payment.online_payment_available ? <span>{t`Pay at the space`}</span> : null}
+            {payment.continue_in_app ? <span>{t`Finish paying in the app.`}</span>
+              : !payment.checkout_url && payment.status === "pending" && !payment.online_payment_available ? <span>{t`Pay at the space`}</span> : null}
             {payment.settlement ? (
               <span>
                 {t`Received ${formatDate(payment.settlement.received_at)} by ${settlementMethodLabel(payment.settlement.method)}`}
@@ -121,7 +145,7 @@ export function MemberPaymentRows({
               </span>
             ))}
           </span>
-          {payment.checkout_url && payment.online_payment_available !== false ? (
+          {payment.continue_in_app ? null : payment.checkout_url && payment.online_payment_available !== false ? (
             <span className="mt-3 flex"><a className="desk-button-brand w-full sm:w-auto" href={payment.checkout_url}>{t`Pay now`}</a></span>
           ) : payment.status === "pending" && payment.online_payment_available && !claimOpen(payment) ? (
             <span className="mt-3 flex">

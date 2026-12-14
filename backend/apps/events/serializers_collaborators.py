@@ -8,7 +8,7 @@ from apps.events.capacity import (
     effective_registration_cutoff,
     registration_is_open,
 )
-from apps.events.models import Event, EventCollaborator
+from apps.events.models import Event, EventCollaborator, EventRegistration
 from apps.events.serializers_public import (
     EventOrganizerSummarySerializer,
     PublicEventRegistrationInputSerializer,
@@ -121,8 +121,13 @@ class CollaborativeEventSerializer(OrganizationAudienceFields, EventTicketingPub
     host_slug = serializers.SlugField(source="makerspace.slug", read_only=True)
     host_waiver = serializers.SerializerMethodField()
     consent_repair_required = serializers.SerializerMethodField()
+    my_registration_status = serializers.SerializerMethodField()
     organizers = EventOrganizerSummarySerializer(many=True, read_only=True)
     series = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.ChoiceField(choices=EventRegistration.Status.choices, allow_null=True))
+    def get_my_registration_status(self, obj):
+        return self.context.get("my_registration_statuses", {}).get(obj.pk)
 
     @extend_schema_field(serializers.BooleanField())
     def get_consent_repair_required(self, obj):

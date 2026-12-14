@@ -57,6 +57,7 @@ export function ProcurementMoveModal({ item, makerspace, onClose, onMoved }: {
       return staffRequest(`/procurement/to-buy/${item.id}/move-to-printing`, { method: "POST", body: JSON.stringify(printingPayload(printing)) });
     },
     onSuccess: () => {
+      invalidateInventoryViews(queryClient, makerspace.id, makerspace.slug);
       invalidatePrintingViews(queryClient);
       queryClient.invalidateQueries({ queryKey: ["procurement", makerspace.id] });
       onMoved();

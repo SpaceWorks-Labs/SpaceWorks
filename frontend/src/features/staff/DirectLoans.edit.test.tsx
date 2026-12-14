@@ -40,3 +40,24 @@ it("explains a refused return that is not stale without refreshing the list", as
   await waitFor(() => expect(result.current.error).toMatch(/photo hasn't finished uploading/));
   expect(invalidate).not.toHaveBeenCalled();
 });
+
+it("posts a partial return with its QR and refreshes lending data", async () => {
+  staffRequest.mockResolvedValue(loan);
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  const { result } = renderHook(() => useDirectLoanReturn(makerspace), { wrapper });
+  act(() => {
+    result.current.openReturnModal({ ...loan, return_scan_required: true });
+    result.current.setReturnEvidenceId(3);
+    result.current.setReturnNotes("First unit back");
+    result.current.setReturnQrPayload("DRILL-1", "camera");
+  });
+  act(() => result.current.submitReturn([{ item_id: 4, returned: 1, damaged: 0, missing: 0 }], [], true));
+  await waitFor(() => expect(result.current.returningLoan).toBeNull());
+  const [path, options] = staffRequest.mock.calls[0];
+  expect(path).toBe("/admin/direct-loans/8/return");
+  expect(options.headers["Idempotency-Key"]).toEqual(expect.any(String));
+  expect(JSON.parse(options.body)).toMatchObject({ allow_partial: true, qr_payload: "DRILL-1", capture_source: "camera",
+    resolutions: [{ item_id: 4, returned: 1, damaged: 0, missing: 0 }] });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["direct-loans", 7] });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["member", "borrowing-history", 7] });
+});

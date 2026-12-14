@@ -5,11 +5,12 @@ import { DeskPrintDialog } from "./DeskPrintDialog";
 import { deskStock, stockFamilies } from "./deskStocks";
 import { useDeskPrintQueue } from "./useDeskPrintQueue";
 
-const { staffRequestBlob, printNodes } = vi.hoisted(() => ({ staffRequestBlob: vi.fn(), printNodes: vi.fn() }));
-vi.mock("../../../lib/api", async () => ({ ...(await vi.importActual<object>("../../../lib/api")), staffRequestBlob }));
+const { staffRequest, staffRequestBlob, printNodes } = vi.hoisted(() => ({ staffRequest: vi.fn(), staffRequestBlob: vi.fn(), printNodes: vi.fn() }));
+vi.mock("../../../lib/api", async () => ({ ...(await vi.importActual<object>("../../../lib/api")), staffRequest, staffRequestBlob }));
 vi.mock("../../../components/card-print", () => ({ printNodes }));
 
 beforeEach(() => {
+  staffRequest.mockReset().mockResolvedValue(undefined);
   staffRequestBlob.mockReset(); printNodes.mockReset().mockResolvedValue("printed");
   URL.createObjectURL = vi.fn(() => "blob:face"); URL.revokeObjectURL = vi.fn();
 });
@@ -42,6 +43,7 @@ describe("desk print dialog", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Print again" }));
     await waitFor(() => expect(printNodes).toHaveBeenCalledTimes(2));
     expect(staffRequestBlob).toHaveBeenCalledTimes(1);
+    expect(staffRequest).toHaveBeenCalledTimes(1);
     const [nodes, stock] = printNodes.mock.calls[1];
     expect(nodes).toHaveLength(1);
     expect(stock).toEqual({ widthMm: 85.6, heightMm: 53.98 });
@@ -66,7 +68,7 @@ describe("desk print dialog", () => {
 });
 
 describe("desk print of several selected cards", () => {
-  it("fetches every card's face from the server (so prints are counted) and prints one page per card", async () => {
+  it("fetches every card face, records the batch once, and prints one page per card", async () => {
     staffRequestBlob.mockResolvedValue(new Blob(["png"]));
     const batch = { id: "batch", label: "2 member cards", facePaths: ["/admin/member-cards/5/print-face", "/admin/member-cards/6/print-face"] };
     function Batch() {
@@ -78,6 +80,15 @@ describe("desk print of several selected cards", () => {
     await waitFor(() => expect(printNodes).toHaveBeenCalledTimes(1));
     expect(staffRequestBlob).toHaveBeenCalledTimes(2);
     expect(staffRequestBlob).toHaveBeenCalledWith("/admin/member-cards/6/print-face?side=front&stock=cr80-landscape");
+    const [path, init] = staffRequest.mock.calls[0];
+    const { operation_id } = JSON.parse(init.body);
+    expect(operation_id).toMatch(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);
+    expect(staffRequest).toHaveBeenCalledExactlyOnceWith("/admin/member-cards/5/print-face", {
+      method: "POST", body: JSON.stringify({ operation_id, card_ids: [5, 6] }),
+    });
+    expect(path).toBe(batch.facePaths[0]);
+    expect(staffRequestBlob.mock.invocationCallOrder[1]).toBeLessThan(staffRequest.mock.invocationCallOrder[0]);
+    expect(staffRequest.mock.invocationCallOrder[0]).toBeLessThan(printNodes.mock.invocationCallOrder[0]);
     expect(printNodes.mock.calls[0][0]).toHaveLength(2);
     expect(printNodes.mock.calls[0][2]).toMatchObject({ layout: "per_card" });
   });

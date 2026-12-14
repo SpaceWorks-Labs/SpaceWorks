@@ -1,5 +1,4 @@
 import { t } from "@lingui/core/macro";
-import type React from "react";
 import { StatusPill as Pill } from "../../components/ui";
 
 import { StructuredApiError } from "../../lib/api";
@@ -20,8 +19,7 @@ export function migrationError(error: unknown, field?: string) {
   // Object.values(body). Boundary errors therefore have to be read from body[field].
   const fieldMessages = field ? flatten(error.body[field]) : [];
   const detail = typeof error.body.detail === "string" ? error.body.detail : error.detail;
-  const message = fieldMessages[0] ?? detail ?? flatten(error.body)[0] ?? t`The request failed.`;
-  return error.code ? `${message} (${error.code})` : message;
+  return fieldMessages[0] ?? detail ?? error.message;
 }
 
 export function ErrorText({ error, field }: { error: unknown; field?: string }) {
@@ -30,11 +28,18 @@ export function ErrorText({ error, field }: { error: unknown; field?: string }) 
 }
 
 export function StatusPill({ children, tone = "neutral" }: {
-  children: React.ReactNode;
+  children: string;
   tone?: "neutral" | "success" | "danger" | "warn";
 }) {
-  const text = typeof children === "string" ? children.replace(/_/g, " ").toLowerCase() : t`migration status`;
-  return <Pill tone={tone} label={text.charAt(0).toUpperCase() + text.slice(1)} />;
+  const labels: Record<string, string> = {
+    pending: t`Pending`, running: t`Running`, available: t`Available`, failed: t`Failed`,
+    uploading: t`Uploading`, staged: t`Staged`, verified: t`Verified`, ready: t`Ready`,
+    awaiting_identity: t`Awaiting identity decisions`, completed: t`Completed`, abandoned: t`Abandoned`,
+    importing: t`Importing`, materializing: t`Importing`, finalizing: t`Finalizing`,
+    active: t`Active`, aborted: t`Aborted`, migrated_out: t`Migrated out`,
+    quiesced: t`Quiesced`, detached: t`Detached`, expired: t`Expired`,
+  };
+  return <Pill tone={tone} label={labels[children.toLowerCase()] ?? t`Unknown status`} />;
 }
 
 export function parseReceipt(value: string): ReceiptEnvelope | null {

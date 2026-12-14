@@ -10,6 +10,7 @@ from apps.machines.service_errors import (
     ServiceConsumptionInvalid,
     ServiceInsufficientStock,
 )
+from apps.machines.services_consumables import lock_count_product
 
 
 def debit_consumptions(service_request, actor, consumptions, *, outcome):
@@ -30,7 +31,6 @@ def debit_consumptions(service_request, actor, consumptions, *, outcome):
 
     rows = list(
         MachineConsumable.objects.select_for_update(of=("self",))
-        .select_related("product")
         .filter(pk__in=ids, machine_id=service_request.assigned_machine_id)
         .order_by("id")
     )
@@ -47,17 +47,15 @@ def debit_consumptions(service_request, actor, consumptions, *, outcome):
     for row in rows:
         quantity = quantities[row.pk]
         if row.measurement == MachineConsumable.Measurement.COUNT:
-            if row.product_id is None:
-                raise ServiceConsumptionInvalid("Count consumable has no inventory product.")
-            _debit_count(service_request, actor, row, quantity)
+            product = _debit_count(service_request, actor, row, quantity)
             snapshot = ServiceRequestConsumption.objects.create(
                 service_request=service_request,
                 machine_consumable=row,
                 measurement=ServiceRequestConsumption.Measurement.COUNT,
-                product=row.product,
+                product=product,
                 # Snapshot the product name so the report's product_label (read from
                 # `label`) isn't blank for count-based consumption rows.
-                label=row.product.name,
+                label=product.name,
                 quantity=quantity,
                 created_by=actor,
                 outcome=outcome,
@@ -73,13 +71,11 @@ def debit_consumptions(service_request, actor, consumptions, *, outcome):
                 created_by=actor,
                 outcome=outcome,
             )
-        if row.product_id:
-            from apps.inventory.models import InventoryProduct
+        if row.measurement == MachineConsumable.Measurement.COUNT:
             from .consumable_costs import record_cost
-            priced_product = InventoryProduct.objects.select_for_update().get(pk=row.product_id)
             record_cost(makerspace=service_request.makerspace, source_kind="non_pool_consumption",
                         source_id=snapshot.pk, quantity=quantity, measurement_unit=snapshot.measurement,
-                        price_source=priced_product, actor=actor)
+                        price_source=product, actor=actor)
         created.append(snapshot)
 
     audit.record(
@@ -127,9 +123,10 @@ def _parse(value):
 def _debit_count(service_request, actor, row, quantity):
     if quantity != quantity.to_integral_value():
         raise ServiceConsumptionInvalid("Count consumption must be a whole number.")
+    product = lock_count_product(row.product_id, service_request.makerspace_id)
     try:
-        availability.consume_available(
-            row.product,
+        return availability.consume_available(
+            product,
             int(quantity),
             reason=f"Machine service request {service_request.pk} consumption",
             actor=actor,

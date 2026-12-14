@@ -8,7 +8,7 @@ from django.conf import settings
 from apps.accounts import rbac
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.queue_filters import RequestQueueFilter
-from apps.admin_api.permissions import gate_local_action
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action, gate_local_any_action
 from apps.hardware_requests.permissions import CanReviewRequest, CanViewHandoverQueue
 from apps.hardware_requests.serializers import AdminRequestSerializer
 from apps.hardware_requests.view_helpers import (
@@ -123,7 +123,7 @@ class AcceptedRequestsView(generics.ListAPIView):
 
 
 class ActiveLoansView(generics.ListAPIView):
-    permission_classes = [CanViewHandoverQueue]
+    permission_classes = [IsActiveStaff]
     serializer_class = AdminRequestSerializer
     filter_backends = [ListIdentityFilter, ScopedPiiSearchFilter, RequestQueueFilter, StableOrderingFilter]
     ordering_fields = ["created_at", "return_due_at", "status"]
@@ -132,13 +132,20 @@ class ActiveLoansView(generics.ListAPIView):
 
     def get_queryset(self):
         makerspace_id = self.kwargs["makerspace_id"]
-        makerspace = _require_action(
-            self.request.user, rbac.Action.ISSUE_REQUEST, makerspace_id, handover_surface_module(self.request))
-        require_module(makerspace, handover_surface_module(self.request))
+        user = self.request.user
+        actions = (rbac.Action.RETURN_REQUEST, rbac.Action.ISSUE_REQUEST)
+        module = handover_surface_module(self.request)
+        makerspace = gate_local_any_action(
+            user, actions, Makerspace.objects.all(), field="id", pk=makerspace_id,
+            before=lambda pk: require_module(pk, module),
+        )
+        require_module(makerspace, module)
+        action = next(action for action in actions if rbac.can(user, action, makerspace.pk))
         return (
-            rbac.scope_by_action(self.request.user, rbac.Action.ISSUE_REQUEST, request_queryset())
+            rbac.scope_by_action(user, action, request_queryset())
             .filter(
                 makerspace_id=makerspace_id,
+                public_tool_loan__isnull=True,
                 status__in=[
                     HardwareRequest.Status.ISSUED,
                     HardwareRequest.Status.PARTIALLY_RETURNED,
@@ -160,7 +167,7 @@ class RequestHistoryView(generics.ListAPIView):
     # Terminal requests (returned / rejected / closed_with_issue) had no staff surface -
     # once a loan was returned or a request rejected it vanished from every queue, hiding
     # the accountability-bearing closed_with_issue loans (damaged/missing units). Gated on
-    # ISSUE_REQUEST (the handover-queue viewers) to match the accepted/active loan views.
+    # ISSUE_REQUEST like the accepted-requests queue.
     permission_classes = [CanViewHandoverQueue]
     serializer_class = AdminRequestSerializer
     filter_backends = [ListIdentityFilter, ScopedPiiSearchFilter, RequestQueueFilter, StableOrderingFilter]

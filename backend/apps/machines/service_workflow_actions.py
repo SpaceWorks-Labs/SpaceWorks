@@ -1,15 +1,14 @@
 """The sole state-transition authority for machine service requests."""
 
-from apps.accounts.account_kind_guards import require_member_account
-
 from django.db import transaction
 from django.utils import timezone
+from apps.accounts.account_kind_guards import require_member_account
 from apps.accounts.account_obligations import lock_obligation_owner
-
 from apps.makerspaces import limits
-from apps.machines import role_scope
-from apps.machines.access_grants import require_type_access
-from apps.machines.models import Machine, MachineServiceRequest, ServiceBucket, ServiceQueue, get_or_create_default_bucket
+from apps.machines.access_grants import require_quiz_pass, require_type_access
+from apps.machines.metering import MeteringUnit
+from apps.machines.models import MachineServiceRequest, ServiceQueue, get_or_create_default_bucket
+from apps.machines.models_service_requests import accepts_queued_requests, prior_reprint
 from apps.machines.service_consumption import debit_consumptions
 from apps.machines.service_errors import ServiceConsumptionInvalid, ServiceInvalidTransition, ServiceMachineUnavailable
 from apps.machines.service_queue_notices import initiator_for, reevaluate_head, reserve_milestone
@@ -28,14 +27,12 @@ from apps.machines.service_workflow_helpers import (
     _percent,
     _release_hold,
     _release_queue_machine,
-    _require_available,
     _require_edge,
     _require_module,
-    _require_printer_start_inputs,
     _submission_makerspace_id,
     _validate_capability_payload,
 )
-
+from apps.tenant_migration.gate_runtime import assert_write_allowed
 
 def _check_printer_capacity(makerspace, machine_type):
     from apps.machines.printer_capabilities import is_printer_type
@@ -59,11 +56,11 @@ def submit(bucket_or_machine, requester, *, requester_name, contact_email, conta
         makerspace = target.makerspace
         machine_type = target.machine_type if isinstance(target, ServiceQueue) else target.machine_type
         _validate_capability_payload(machine_type, capability_payload or {}, makerspace)
-        # Machine access gating (decision 319). Only for a member-attributed submission: an anonymous or
-        # staff-entered request is somebody asking staff to run the machine, which is not
-        # the member operating it, so there is nothing to have been trained for.
-        if member is not None:  # decision 319: a machine access grant, never a certification
+        # Member-attributed submissions need machine access. Staff can still submit jobs they will operate.
+        if member is not None:
             require_type_access(member, makerspace, machine_type)
+            if not isinstance(target, ServiceQueue):
+                require_quiz_pass(member, target)
         owner = lock_obligation_owner(member if member is not None else requester)
         if member is not None:
             member = owner
@@ -79,7 +76,8 @@ def submit(bucket_or_machine, requester, *, requester_name, contact_email, conta
                 raise ServiceMachineUnavailable("Service queue is inactive.")
             bucket, queue, assigned = None, target, None
         else:
-            _require_available(target)
+            if not accepts_queued_requests(target):
+                raise ServiceMachineUnavailable("Machine is not available for service requests.")
             bucket = get_or_create_default_bucket(target, makerspace=makerspace)
             queue, assigned = None, target
         service_request = MachineServiceRequest.objects.create(
@@ -164,11 +162,14 @@ def complete(service_request, actor, *, actual_minutes, consumptions, actual_gra
                               actual_quantity=actual_quantity)
             locked.refresh_from_db()
             locked.actual_minutes = _minutes(actual_minutes, "actual_minutes")
+        else:
+            _measure_unpooled(locked, actual_quantity=actual_quantity, actual_grams=actual_grams)
         locked.status, locked.handled_by, locked.completed_at = MachineServiceRequest.Status.COMPLETED, actor, timezone.now()
         from apps.machines.job_pickup import new_pickup_code
         locked.pickup_code, locked.pickup_location = new_pickup_code(), str(pickup_location or "").strip()[:120]
         locked.save(update_fields=["status", "handled_by", "actual_minutes", "completed_at", "pickup_code",
-                                   "pickup_location", "updated_at"])
+                                   "pickup_location", "metering_unit", "actual_consumed_quantity",
+                                   "actual_consumed_grams", "updated_at"])
         from .consumable_costs import record_service_cost
         record_service_cost(locked, actor)
         _release_queue_machine(locked, actor)
@@ -187,6 +188,22 @@ def _record_profile(locked, actor, entries, *, enforce_required):
         consumable_usage.record_actuals(locked, actor, entries, source="staff")
     if enforce_required:
         consumable_usage.require_required(locked)
+
+
+def _measure_unpooled(job, *, actual_quantity, actual_grams):
+    if actual_quantity is None and actual_grams is None:
+        return
+    from apps.machines.service_metering import _quantity, _unit
+    job.metering_unit = _unit(job, job.assigned_machine)
+    if actual_quantity is not None:
+        job.actual_consumed_quantity = _quantity(actual_quantity, "actual_quantity")
+    if actual_grams is not None:
+        job.actual_consumed_grams = _quantity(actual_grams, "actual_grams")
+    if job.metering_unit == MeteringUnit.WEIGHT:
+        if actual_quantity is None:
+            job.actual_consumed_quantity = job.actual_consumed_grams
+        if actual_grams is None:
+            job.actual_consumed_grams = job.actual_consumed_quantity
 
 
 def fail(service_request, actor, *, reason, percent_complete, actual_minutes, consumptions, actual_grams=None, actual_quantity=None, code="", fault="", profile_consumptions=None):
@@ -217,11 +234,14 @@ def fail(service_request, actor, *, reason, percent_complete, actual_minutes, co
             locked.fail_percent_complete = _percent(percent_complete)
             locked.reason = str(reason).strip()
             locked.failed_at = timezone.now()
+        else:
+            _measure_unpooled(locked, actual_quantity=actual_quantity, actual_grams=actual_grams)
         from apps.machines.service_workflow_failure import after_fail, validate_failure
         locked.fail_code, locked.fail_fault = validate_failure(code, fault)
         locked.status, locked.handled_by = MachineServiceRequest.Status.FAILED, actor
         locked.save(update_fields=["status", "handled_by", "actual_minutes", "fail_percent_complete", "reason", "failed_at",
-                                   "fail_code", "fail_fault", "updated_at"])
+                                   "fail_code", "fail_fault", "metering_unit", "actual_consumed_quantity",
+                                   "actual_consumed_grams", "updated_at"])
         from .consumable_costs import record_service_cost
         record_service_cost(locked, actor)
         _release_queue_machine(locked, actor)
@@ -231,25 +251,28 @@ def fail(service_request, actor, *, reason, percent_complete, actual_minutes, co
         return locked
 
 
-def create_reprint(service_request, actor):
-    """Create an accepted child request that retains the original attachment root."""
+def create_reprint(service_request, actor, *, key=None):
     with transaction.atomic():
         _assert_request_write_allowed(service_request)
-        from apps.tenant_migration.gate_runtime import assert_write_allowed
         assert_write_allowed(service_request.makerspace_id)
         _require_module(service_request.makerspace_id, locked=True)
         original = _locked_request(service_request)
         lock_obligation_owner(original.member if original.member_id else original.requester)
         if original.status not in {MachineServiceRequest.Status.FAILED, MachineServiceRequest.Status.COMPLETED, MachineServiceRequest.Status.COLLECTED}:
             raise ServiceInvalidTransition("Only terminal service requests can be reprinted.")
+        root = original.reprint_of or original
+        if key is not None and (prior := prior_reprint(original, root, key)) is not None:
+            return prior
+        target = _lock_scope(original)
+        if not (target.is_active if original.queue_id else accepts_queued_requests(target)):
+            raise ServiceMachineUnavailable("The reprint queue or machine is no longer available.")
         limits.check_quota(original.makerspace, "machine_service_open", adding=1)
         limits.check_quota(original.makerspace, "machine_service_submit", adding=1)
         from apps.managed_hosting.extra_quotas import check_extra_quota
         check_extra_quota(original.makerspace, "machine_jobs_monthly")
-        machine_type = original.queue.machine_type if original.queue_id else original.bucket.machine.machine_type
-        _check_printer_capacity(original.makerspace, machine_type)
-        root = original.reprint_of or original
-        _lock_scope(original)
+        _check_printer_capacity(original.makerspace, target.machine_type)
+        if key is None and (prior := prior_reprint(original, root, None)) is not None:
+            return prior
         child = MachineServiceRequest.objects.create(
             bucket=original.bucket, queue=original.queue, makerspace=original.makerspace, requester=original.requester, member=original.member,
             requester_name=original.requester_name, contact_email=original.contact_email, contact_phone=original.contact_phone,
@@ -258,6 +281,7 @@ def create_reprint(service_request, actor):
             assigned_machine=original.assigned_machine if original.bucket_id else None, accepted_by=actor,
             accepted_at=timezone.now(), estimated_minutes=original.estimated_minutes, planned_grams=original.planned_grams,
             reprint_of=root,
+            submission_key_fingerprint=key.key if key else "", submission_payload_fingerprint=key.payload if key else "",
             # A re-run keeps the original's place (#142: reprints keep their place) and,
             # when prepaid, is covered by the original's charge.
             queued_at=original.queued_at or original.created_at, urgent=original.urgent, prepay=original.prepay,

@@ -52,6 +52,7 @@ def test_presign_only_staging_and_identical_create_keeps_one_reservation(stage_u
     replay = create_file(env, row, assignment, operation=operation)
     asset = StageFormAsset.objects.get(pk=first["asset_id"])
     assert first["asset_id"] == replay["asset_id"]
+    assert first["filename"] == replay["filename"] == "private-filename.png"
     assert signed[0].staging.key == asset.staging_key != asset.object_key
     assert signed[0].size_bytes == 128
     assert signed[0].not_after <= asset.created_at + timedelta(minutes=15)

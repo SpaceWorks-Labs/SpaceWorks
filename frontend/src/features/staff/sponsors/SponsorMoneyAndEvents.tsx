@@ -4,11 +4,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ConfirmDialog } from "../../../components/ui";
 import { formatMoney } from "../../../lib/money";
-import { useEvents } from "../eventsApi";
+import { eventKeys, type StaffEvent } from "../eventsApiTypes";
+import { eventOptions } from "../eventTicketingApi";
 import { SettlementDialog } from "../SettlementDialog";
 import type { Settlement } from "../paymentsApi";
-import { donationStaffApi } from "./staffDonationsApi";
-import { fundraisingError, sponsorApi, sponsorPaymentStatusLabel, sponsorKeys, type ChargeInput } from "./staffSponsorsApi";
+import { donationStaffApi, invalidateFundraising } from "./staffDonationsApi";
+import { fundraisingError, sponsorApi, sponsorPaymentStatusLabel, sponsorKeys, type Charge, type ChargeInput } from "./staffSponsorsApi";
 
 /** Hack-money G8: the body for "record as owed"; a prize-pool earmark always names its event. */
 export function chargeBody(amount: string, description: string, eventId: string, prizePool: boolean): ChargeInput {
@@ -24,24 +25,45 @@ export function SponsorCharges({ makerspaceId, sponsorId, canRecord, moneyOn = t
 }) {
   const client = useQueryClient();
   const key = sponsorKeys.charges(makerspaceId, sponsorId);
-  const charges = useQuery({ queryKey: key, queryFn: () => sponsorApi.charges(makerspaceId, sponsorId) });
+  const charges = useQuery({ queryKey: key, queryFn: (): Promise<(Charge & { event_title?: string | null })[]> =>
+    sponsorApi.charges(makerspaceId, sponsorId) });
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [eventId, setEventId] = useState("");
+  const [eventSearch, setEventSearch] = useState("");
   const [prizePool, setPrizePool] = useState(false);
   const [returning, setReturning] = useState<number | null>(null);
   const [settling, setSettling] = useState<number | null>(null);
+  const refresh = (event?: number | null) => {
+    void client.invalidateQueries({ queryKey: key });
+    invalidateFundraising(client, makerspaceId);
+    if (event) void client.invalidateQueries({ queryKey: ["hackathon-judging"] });
+  };
   const received = useMutation({
     mutationFn: ({ payment, settlement }: { payment: number; settlement: Settlement }) =>
       donationStaffApi.markReceived(makerspaceId, payment, settlement),
-    onSuccess: () => { setSettling(null); void client.invalidateQueries({ queryKey: key }); },
+    onSuccess: (_data, { payment }) => { setSettling(null); refresh(charges.data?.find(charge => charge.payment_id === payment)?.event); },
   });
-  const events = useEvents(makerspaceId);
-  const titles = new Map((events.data?.results ?? []).map(row => [row.id, row.title]));
+  const events = useQuery({ queryKey: [...eventKeys.list(makerspaceId), "sponsor-options", sponsorId],
+    enabled: (canRecord && moneyOn) || Boolean(charges.data?.some(charge => charge.event && !charge.event_title)),
+    queryFn: async () => {
+      type EventOption = Pick<StaffEvent, "id" | "title" | "starts_at">;
+      return eventOptions<EventOption>(`/admin/makerspace/${makerspaceId}/sponsors/${sponsorId}/charges/event-options`);
+    } });
+  const now = Date.now();
+  const titles = new Map((events.data ?? []).map(row => [row.id, row.title]));
+  const search = eventSearch.trim().toLocaleLowerCase();
+  const options = (events.data ?? []).filter(row => String(row.id) === eventId || row.title.toLocaleLowerCase().includes(search))
+    .sort((a, b) => {
+      const first = Date.parse(a.starts_at), second = Date.parse(b.starts_at);
+      const pastA = first < now, pastB = second < now;
+      if (pastA !== pastB) return pastA ? 1 : -1;
+      return pastA ? second - first : first - second;
+    });
   const raise = useMutation({ mutationFn: () => sponsorApi.raiseCharge(makerspaceId, sponsorId, chargeBody(amount, description, eventId, prizePool)),
-    onSuccess: () => { setAmount(""); setDescription(""); setEventId(""); setPrizePool(false); void client.invalidateQueries({ queryKey: key }); } });
+    onSuccess: charge => { setAmount(""); setDescription(""); setEventId(""); setPrizePool(false); refresh(charge.event ?? Number(eventId)); } });
   const back = useMutation({ mutationFn: (charge: number) => sponsorApi.returnCharge(makerspaceId, charge),
-    onSuccess: () => void client.invalidateQueries({ queryKey: key }) });
+    onSuccess: (_data, id) => refresh(charges.data?.find(charge => charge.id === id)?.event) });
   return <section className="grid gap-3" aria-label={t`Sponsorship money`}>
     <h3 className="title-section">{t`Sponsorship money`}</h3>
     <p className="text-sm text-muted">{t`What the sponsor agreed to pay. Each amount is recorded as owed, then settled with a receipt.`}</p>
@@ -52,7 +74,8 @@ export function SponsorCharges({ makerspaceId, sponsorId, canRecord, moneyOn = t
       <span className="font-semibold tabular-nums text-ink">{formatMoney(charge.amount, charge.currency)}</span>
       <span className="text-muted">{charge.description}</span>
       {charge.event ? <span className="text-xs">{charge.earmark === "prize_pool"
-        ? t`${titles.get(charge.event) ?? t`Event #${charge.event}`} · prize pool` : titles.get(charge.event) ?? t`Event #${charge.event}`}</span> : null}
+        ? t`${charge.event_title || titles.get(charge.event) || t`Event #${charge.event}`} · prize pool`
+        : charge.event_title || titles.get(charge.event) || t`Event #${charge.event}`}</span> : null}
       <span className="ml-auto text-xs">{sponsorPaymentStatusLabel(charge.payment_status)}</span>
       {canRecord && charge.payment_status === "pending" && charge.payment_id ? <button type="button"
         className="desk-button" onClick={() => { received.reset(); setSettling(charge.payment_id); }}>
@@ -74,10 +97,14 @@ export function SponsorCharges({ makerspaceId, sponsorId, canRecord, moneyOn = t
         required pattern="[0-9]+(\.[0-9]{1,2})?" value={amount} onChange={event => setAmount(event.target.value)} /></label>
       <label className="grid flex-1 gap-1 text-sm font-semibold text-ink">{t`For`}<input className="desk-input" maxLength={200}
         value={description} onChange={event => setDescription(event.target.value)} /></label>
-      <label className="grid gap-1 text-sm font-semibold text-ink">{t`Event (optional)`}<select className="desk-input" value={eventId}
+      <label className="grid gap-1 text-sm font-semibold text-ink">{t`Search events`}
+        <input type="search" className="desk-input" value={eventSearch} onChange={event => setEventSearch(event.target.value)} />
+      </label>
+      {events.error ? <p role="alert" className="text-sm text-danger">{fundraisingError(events.error)}</p> : null}
+      <label className="grid gap-1 text-sm font-semibold text-ink">{t`Event (optional)`}<select className="desk-input" value={eventId} aria-busy={events.isFetching}
         onChange={event => { setEventId(event.target.value); if (!event.target.value) setPrizePool(false); }}>
         <option value="">{t`No particular event`}</option>
-        {(events.data?.results ?? []).map(row => <option key={row.id} value={row.id}>{row.title}</option>)}
+        {options.map(row => <option key={row.id} value={row.id}>{row.title}</option>)}
       </select></label>
       <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" disabled={!eventId} checked={prizePool}
         onChange={event => setPrizePool(event.target.checked)} />{t`Earmark for this event's prize pool`}</label>

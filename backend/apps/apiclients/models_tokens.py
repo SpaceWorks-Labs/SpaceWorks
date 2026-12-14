@@ -6,17 +6,27 @@ value, compared in constant time). OAuth tokens, codes and client secrets are
 django-oauth-toolkit's own models; this module adds who registered an app for which
 space, and each person's consent, which carries the MFA proof captured at consent.
 """
-from django.utils.translation import gettext_lazy
+from django.utils.translation import gettext, gettext_lazy
 import hashlib
 import secrets
 from datetime import timedelta
 
 from django.conf import settings
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
+from rest_framework.exceptions import APIException
 
 PAT_PREFIX = "swpat_"
 DEFAULT_TTL_DAYS, MAX_TTL_DAYS = 90, 365
+MAX_ACTIVE_TOKENS = 50
+
+
+class TokenLimitReached(APIException):
+    status_code = 409
+
+    def __init__(self):
+        self.detail = {"code": "token_limit_reached",
+                       "detail": gettext("Revoke an active access token before creating another.")}
 
 
 def digest(raw):
@@ -44,12 +54,19 @@ class PersonalAccessToken(models.Model):
         ordering = ["-created_at"]
 
     @classmethod
+    @transaction.atomic
     def issue(cls, *, user, name, scopes, makerspace, days, mfa_claims):
+        from apps.accounts.models import User
+
+        User.objects.select_for_update(no_key=True).get(pk=user.pk)
+        now = timezone.now()
+        if cls.objects.filter(user=user, revoked_at__isnull=True, expires_at__gt=now).count() >= MAX_ACTIVE_TOKENS:
+            raise TokenLimitReached()
         lookup = secrets.token_hex(8)
         raw = f"{PAT_PREFIX}{lookup}_{secrets.token_urlsafe(32)}"
         row = cls.objects.create(user=user, name=name, scopes=list(scopes), makerspace=makerspace,
                                  lookup=lookup, token_digest=digest(raw), mfa_claims=dict(mfa_claims),
-                                 expires_at=timezone.now() + timedelta(days=days))
+                                 expires_at=now + timedelta(days=days))
         return row, raw
 
     @property

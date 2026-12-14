@@ -1,4 +1,6 @@
 import { t } from "@lingui/core/macro";
+import type { QueryClient } from "@tanstack/react-query";
+import { invalidateRefundViews } from "../refunds/refundsApi";
 import { downloadStaffFile, staffRequest } from "../../../lib/api";
 
 // Hand-written mirrors of `apps/payments/donations/serializers_staff.py` and `serializers_sponsors.py`
@@ -51,6 +53,13 @@ export const donationStaffKeys = {
   pledges: (id: number) => ["staff-donation-pledges", id] as const,
   donors: (id: number) => ["staff-donation-donors", id] as const,
 };
+
+export function invalidateFundraising(client: QueryClient, id: number) {
+  invalidateRefundViews(client, id);
+  for (const queryKey of [["staff-donations", id], donationStaffKeys.campaigns(id), donationStaffKeys.donors(id), donationStaffKeys.pledges(id)]) {
+    void client.invalidateQueries({ queryKey });
+  }
+}
 
 const base = (id: number) => `/admin/makerspace/${id}/donations`;
 const json = (method: string, body?: unknown): RequestInit => ({ method, body: body === undefined ? undefined : JSON.stringify(body) });

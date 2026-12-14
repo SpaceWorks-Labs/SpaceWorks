@@ -103,20 +103,35 @@ def waive(payment, actor):
 
 
 @transaction.atomic
-def cancel_pending(*, makerspace, subject_type, subject_id, actor):
-    """Cancel a subject's pending charge without affecting its domain workflow."""
-    payment = (
-        Payment.objects.select_for_update()
-        .filter(
-            makerspace=makerspace,
-            subject_type=subject_type,
-            subject_id=subject_id,
-        )
-        .first()
+def cancel_pending(*, makerspace, subject_type, subject_id, actor, pending_only=False, payment_id=None,
+                   may_cancel=None, require_checkout_closed=False):
+    """Cancel a pending charge. Strict callers can retry if the rail cannot confirm closure."""
+    charges = Payment.objects.select_for_update().filter(
+        makerspace=makerspace, subject_type=subject_type, subject_id=subject_id,
     )
+    if payment_id is not None:
+        charges = charges.filter(pk=payment_id)
+    if pending_only or subject_type == Payment.SubjectType.MAKERSPACE_MEMBERSHIP:
+        charges = charges.filter(status=Payment.Status.PENDING)
+    if subject_type in (Payment.SubjectType.TEAM_REGISTRATION, Payment.SubjectType.EVENT_DEPOSIT):
+        charges = charges.order_by("-programme_generation", "-pk")
+    payment = charges.first()
+    if payment is not None and may_cancel is not None and not may_cancel():
+        return None
     if payment is None or payment.status != Payment.Status.PENDING:
+        if payment is not None and payment.status == Payment.Status.CANCELED:
+            _restore_membership_credit(payment, actor)
         return payment
-    _expire_checkout_best_effort(payment)
+    closed = (_expire_checkout_best_effort(payment, require_remote_close=True)
+              if require_checkout_closed else _expire_checkout_best_effort(payment))
+    if require_checkout_closed and closed is not True:
+        return None
+    if closed is False and subject_type in (Payment.SubjectType.EVENT_REGISTRATION, Payment.SubjectType.BOOKING):
+        from apps.payments.refund_cancellation import record_release_failure
+
+        # Keep the local void even if the provider cannot close its page. Its handle
+        # stays attached so a capture that still arrives follows the late-capture path.
+        record_release_failure(payment, actor)
     payment.status = Payment.Status.CANCELED
     payment.save(
         update_fields=[
@@ -125,13 +140,16 @@ def cancel_pending(*, makerspace, subject_type, subject_id, actor):
             "updated_at",
         ]
     )
-    audit.record(
-        actor,
-        "payment.canceled",
-        makerspace=makerspace,
-        target=payment,
-    )
+    audit.record(actor, "payment.canceled", makerspace=makerspace, target=payment)
+    _restore_membership_credit(payment, actor)
     return payment
+
+
+def _restore_membership_credit(payment, actor):
+    if payment.subject_type in (Payment.SubjectType.MEMBERSHIP_TERM, Payment.SubjectType.MEMBERSHIP_TERM_START):
+        from apps.makerspaces.volunteer_credit import restore_applied
+
+        restore_applied(payment.makerspace, actor=actor, payment=payment)
 
 
 def _compat_reconcile(*, payment, actor, target_status, settlement=None):
@@ -217,6 +235,8 @@ def apply_reconciliation(payment, actor, target_status, settlement=None, *, reco
         from apps.payments.documents import issue_receipt
         issue_receipt(payment, actor=actor, settlement=receipt)
         meta = {"method": receipt.method, "settlement_id": receipt.pk}
+    if payment.subject_type in Payment.EVENT_SUBJECT_TYPES:
+        meta = {**(meta or {}), "amount": str(payment.amount), "currency": payment.currency, "proposed": False}
     audit.record(actor, action, makerspace=payment.makerspace, target=payment, meta=meta)
     from apps.payments.settlement_supersede import supersede_open_settlements
     supersede_open_settlements(payment, actor=actor)

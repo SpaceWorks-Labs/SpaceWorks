@@ -52,7 +52,7 @@ BATCH_CASES = {
 PUBLIC_CASES = {
     ("public-inventory", "GET"), ("public-inventory-detail", "GET"),
     ("public-inventory-categories", "GET"),
-    ("public-inventory-watch", "POST"), ("public-inventory-watch", "DELETE"),
+    ("public-inventory-watch", "GET"), ("public-inventory-watch", "POST"), ("public-inventory-watch", "DELETE"),
 }
 
 

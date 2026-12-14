@@ -10,6 +10,7 @@ from django.utils import timezone
 from apps.maintenance.models import MaintenanceLog, MaintenanceSchedule
 from .reports_common import apply_range, period_expression
 from .reports_machine_common import machines, result, spaces
+from .reports_maintenance import with_cost_currency
 
 FIELDS = (
     "period", "machine_id", "machine_name", "machine_type", "is_active", "log_count",
@@ -57,7 +58,8 @@ def build_maintenance_activity(makerspace_id, *, limit=None, date_range=None, gr
         )}
         groups = defaultdict(list)
         logs = apply_range(MaintenanceLog.objects.filter(machine_id__in=catalog), "performed_at", date_range)
-        for log in logs.annotate(period=period_expression("performed_at", grain, makerspace=space)).order_by("performed_at", "id").values("machine_id", "period", "performed_at", "cost"):
+        logs = with_cost_currency(logs).annotate(period=period_expression("performed_at", grain, makerspace=space))
+        for log in logs.order_by("performed_at", "id").values("machine_id", "period", "performed_at", "cost", "currency"):
             groups[(log["machine_id"], log["period"].date().isoformat())].append(log)
         # A null period is the current schedule snapshot; never repeat snapshots
         # in each historic bucket where a chart would accidentally sum them.
@@ -68,14 +70,28 @@ def build_maintenance_activity(makerspace_id, *, limit=None, date_range=None, gr
                          "active_schedules": schedule.get("active", 0), "overdue_schedules": schedule.get("overdue", 0)})
         for (machine_id, period), logs in sorted(groups.items()):
             machine = catalog[machine_id]
-            costs = [log["cost"] for log in logs if log["cost"] is not None]
-            total = sum(costs, Decimal(0))
-            gaps = len(logs) - 1
-            days = Decimal(str((logs[-1]["performed_at"] - logs[0]["performed_at"]).total_seconds())) / 86400
-            rows.append({"makerspace_id": machine.makerspace_id, "period": period, "machine_id": machine_id,
-                         "machine_name": machine.name, "machine_type": machine.machine_type.name, "is_active": machine.is_active,
-                         "log_count": len(logs), "costed_log_count": len(costs), "total_cost": total,
-                         "average_cost": total / len(costs) if costs else None,
-                         "last_performed_at": logs[-1]["performed_at"], "average_interval_days": float(days / gaps) if gaps else None,
-                         "currency": "unknown", "_interval_total_days": days, "_interval_gap_count": gaps})
-    return result(FIELDS, rows, makerspace_id, limit, limitations="MaintenanceLog has no currency. Costs are legacy unspecified-currency values confined to each machine; no cross-machine or cross-tenant monetary total is offered. Null period contains current schedule counts.")
+            rows.extend(_cost_rows(machine, period, logs))
+    return result(FIELDS, rows, makerspace_id, limit, limitations="Costs are grouped by machine, period and currency. Null period contains current schedule counts.")
+
+
+def _cost_rows(machine, period, logs):
+    currencies = {log["currency"] for log in logs if log["cost"] is not None}
+    uncosted_currency = next(iter(currencies)) if len(currencies) == 1 else ""
+    by_currency = defaultdict(list)
+    for log in logs:
+        currency = log["currency"] if log["cost"] is not None else uncosted_currency
+        by_currency[currency].append(log)
+    for currency, logs in sorted(by_currency.items()):
+        costs = [log["cost"] for log in logs if log["cost"] is not None]
+        total = sum(costs, Decimal(0)) if costs and currency != "unknown" else None
+        gaps = len(logs) - 1
+        days = Decimal(str((logs[-1]["performed_at"] - logs[0]["performed_at"]).total_seconds())) / 86400
+        yield {
+            "makerspace_id": machine.makerspace_id, "period": period, "machine_id": machine.pk,
+            "machine_name": machine.name, "machine_type": machine.machine_type.name, "is_active": machine.is_active,
+            "log_count": len(logs), "costed_log_count": len(costs), "total_cost": total,
+            "average_cost": total / len(costs) if total is not None else None,
+            "last_performed_at": logs[-1]["performed_at"],
+            "average_interval_days": float(days / gaps) if gaps else None,
+            "currency": currency or None, "_interval_total_days": days, "_interval_gap_count": gaps,
+        }

@@ -34,7 +34,7 @@ class MachineSetStatusView(APIView):
         responses={
             403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."),
             200: MachineSerializer,
-            400: OpenApiResponse(description='Invalid machine status.'),
+            400: OpenApiResponse(description='Invalid machine status or machine_job_in_progress.'),
         },
     )
     def post(self, request, pk, *args, **kwargs):
@@ -60,7 +60,7 @@ class MachineRetireView(APIView):
         tags=['Admin machines'],
         summary='Retire a machine',
         request=None,
-        responses={409: OpenApiResponse(description="machine_has_live_work: upcoming bookings or accepted jobs depend on this machine; booking_ids and service_request_ids name them (decision 1124)."), 403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."), 200: MachineSerializer},
+        responses={409: OpenApiResponse(description="machine_has_live_work: upcoming bookings, accepted jobs or running jobs depend on this machine; booking_ids and service_request_ids name them."), 403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."), 200: MachineSerializer},
     )
     def post(self, request, pk, *args, **kwargs):
         machine = _resolved_machine(request.user, pk)

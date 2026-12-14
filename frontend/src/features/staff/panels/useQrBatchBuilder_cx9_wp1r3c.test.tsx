@@ -26,6 +26,7 @@ const cases = {
   reprintAsset: [["/admin/assets/5/qr", { method: "POST", body: "{}" }],
     ["/admin/qr-print-batches/3/items", { method: "POST", body: '{"qr_code_id":9,"label_text":"Unit Ω"}' }]],
   generateAssets: [["/admin/products/2/assets/generate", { method: "POST",
+    headers: { "Idempotency-Key": expect.stringMatching(/^[a-f\d-]{36}$/i) },
     body: '{"count":50,"name_prefix":"Unit parent","print_batch_id":3}' }]],
   downloadZip: [["/admin/qr-print-batches/3/download", "qr-batch-3.zip"]],
 } as const;
@@ -33,6 +34,40 @@ type Operation = keyof typeof cases;
 const discovered = [...source.matchAll(/const\s+(\w+)\s*=\s*useMutation\(/g)].map(match => match[1]);
 
 beforeEach(() => { mocks.request.mockReset(); mocks.download.mockReset(); });
+
+it("reuses the key and exact add-units body after a lost response", async () => {
+  const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => <MemoryRouter initialEntries={["/?batch=3"]}>
+    <QueryClientProvider client={client}>{children}</QueryClientProvider></MemoryRouter>;
+  const { result, unmount } = renderHook(() => useQrBatchBuilder({
+    makerspace: { id: 7, enabled_modules: ["asset_units", "qr_print_batches"] } as Makerspace,
+  }), { wrapper });
+  act(() => {
+    result.current.setLabelMode("add-units");
+    result.current.selectProduct("2");
+    result.current.setAssetCount("2");
+  });
+  mocks.request.mockRejectedValueOnce(new Error("Connection lost")).mockResolvedValue({ id: 9 });
+  act(() => result.current.generateAssets.mutate());
+  await waitFor(() => expect(result.current.generateAssets.isError).toBe(true));
+  act(() => result.current.generateAssets.mutate());
+  await waitFor(() => expect(result.current.generateAssets.isSuccess).toBe(true));
+
+  expect(mocks.request.mock.calls).toHaveLength(2);
+  expect(mocks.request.mock.calls[1]).toEqual(mocks.request.mock.calls[0]);
+  const [url, options] = mocks.request.mock.calls[0];
+  expect(url).toBe("/admin/products/2/assets/generate");
+  expect(JSON.parse(options.body)).toEqual({
+    count: 2, name_prefix: "Unit parent", print_batch_id: 3, add_units: true,
+  });
+  const firstKey = options.headers["Idempotency-Key"];
+  expect(firstKey).toMatch(/^[a-f\d-]{36}$/i);
+  act(() => result.current.generateAssets.mutate());
+  await waitFor(() => expect(mocks.request.mock.calls).toHaveLength(3));
+  expect(mocks.request.mock.calls[2][1].headers["Idempotency-Key"]).not.toBe(firstKey);
+  unmount();
+  client.clear();
+});
 
 it("has a state and transport case for every mutation declared by the real hook", () => {
   expect([...discovered].sort()).toEqual(Object.keys(cases).sort());

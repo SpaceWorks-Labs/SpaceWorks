@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectNoA11yViolations } from '../../../test/axe';
-import type { MyPrizeRead, PublicPrizeRead } from '../../../generated/api';
+import type { PublicPrizeRead } from '../../../generated/api';
+import type { MyPrize } from './api';
 import { MyPrizes } from './MyPrizes';
 import { PublicPrizes } from './PublicPrizes';
 
@@ -17,12 +18,13 @@ vi.mock('./api', async original => ({
 
 const template = { country: 'IN', method: 'upi', template_key: 'in_upi', template_version: 1, routing_document_required: false,
   fields: [{ key: 'holder_name', required: true, label: 'Account holder name', help: '' }, { key: 'upi_id', required: true, label: 'UPI ID', help: '' }] };
-const prize = (patch: Partial<MyPrizeRead> = {}): MyPrizeRead => ({
+const prize = (patch: Partial<MyPrize> = {}): MyPrize => ({
   award_id: 5, event_id: 42, event_title: 'Build Weekend', prize_name: 'Best build', rank: 1, kind: 'cash', value_text: '', currency: 'INR',
   status: 'owed', my_share: null, my_payout: null, claim: null, claim_deadline: null, is_leader: true,
   allowed_actions: ['propose_split', 'claim'], tax_id_requested: false, payee_templates: [template], ...patch,
 });
 const scope = { makerspaceId: 9, actorId: 17 };
+beforeEach(() => mutate.mockClear());
 
 describe('My prizes', () => {
   it('lets the leader claim with the space template and never asks for a PAN when tax is off', async () => {
@@ -35,6 +37,7 @@ describe('My prizes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save payee details' }));
     expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({ eventId: 42, suffix: 'prize-awards/5/claim/', version: 0,
       fields: { country: 'IN', method: 'upi', details: { holder_name: 'Ada Lovelace', upi_id: 'ada@upi' } } }), expect.anything());
+    expect(screen.getByLabelText('UPI ID')).toHaveValue('ada@upi');
     await expectNoA11yViolations(container);
   });
 
@@ -62,6 +65,20 @@ describe('My prizes', () => {
       fields: { shares: [{ member_id: 17, amount: '100' }, { member_id: 18, amount: '150.50' }] } }), expect.anything());
   });
 
+  it('shows and confirms the unallocated amount on an under-split', () => {
+    prizes.rows = [prize({ total: '100.00' })];
+    render(<MyPrizes scope={scope} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Split with my team' }));
+    fireEvent.change(screen.getByLabelText('Ada'), { target: { value: '60' } });
+    expect(screen.getByText('Total ₹60.00 of ₹100.00')).toBeVisible();
+    expect(screen.getByText(/₹40.00 unallocated/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Propose split' }));
+    expect(mutate).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('dialog', { name: 'Leave part of the prize unallocated?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Propose split' }));
+    expect(mutate).toHaveBeenCalledOnce();
+  });
+
   it('confirms a proposed share with its version and shows a paid payout as gross, tax and net', () => {
     prizes.rows = [prize({ is_leader: false, allowed_actions: ['confirm_share', 'decline_share'],
       my_share: { id: 8, award_id: 5, member_id: 17, amount: '100.00', state: 'proposed', version: 3, confirmed_at: null } }),
@@ -72,6 +89,12 @@ describe('My prizes', () => {
     expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({ suffix: 'prize-shares/8/confirm/', version: 3 }), expect.anything());
     expect(screen.getByText('₹4,500.00')).toBeInTheDocument();
     expect(screen.getByText('₹10,500.00')).toBeInTheDocument();
+    mutate.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Decline my share' }));
+    expect(screen.getByText('Your share goes back to the team leader to split again.')).toBeVisible();
+    expect(mutate).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Decline your prize share?' })).getByRole('button', { name: 'Decline my share' }));
+    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ suffix: 'prize-shares/8/decline/' }), expect.anything());
   });
 
   it('shows only masked claim details', () => {
@@ -80,6 +103,8 @@ describe('My prizes', () => {
     render(<MyPrizes scope={scope} />);
     expect(screen.getByText(/PAN ••••••234F/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Remove my payee details' }));
+    expect(mutate).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Remove your payee details?' })).getByRole('button', { name: 'Remove my payee details' }));
     expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({ suffix: 'prize-awards/5/claim/remove/' }), expect.anything());
   });
 });

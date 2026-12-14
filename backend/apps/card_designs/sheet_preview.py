@@ -13,7 +13,7 @@ from apps.accounts.pii_presentation import require_pii_access
 from apps.audit import services as audit
 
 from . import batch_cards
-from .cards import context_for, document_for
+from .cards import context_for, document_with_artwork_scope
 from .render_memo import render_scope
 from .layout import sides
 from .raster import pdf_page_to_png
@@ -39,14 +39,15 @@ def preview(actor, makerspace, kind, card_ids, params, *, scope):
     if not cards:
         return result
     batch_cards.prepare(kind, cards)
-    rendered = [(document_for(kind, card), card) for card in cards]
-    document = rendered[0][0]
+    rendered = [(document_with_artwork_scope(kind, card), card) for card in cards]
+    document = rendered[0][0][0]
     size = (document["front"]["page_width_mm"], document["front"]["page_height_mm"])
-    same = [(doc, card) for doc, card in rendered
+    same = [(doc, space_id, card) for (doc, space_id), card in rendered
             if (doc["front"]["page_width_mm"], doc["front"]["page_height_mm"]) == size]
     columns, rows, _left, _top = grid(paper, *size)
     per_page = columns * rows
-    page = [(doc, context_for(kind, card, doc)) for doc, card in same[:per_page]]
+    page = [(doc, context_for(kind, card, doc, artwork_space_id=space_id))
+            for doc, space_id, card in same[:per_page]]
     pdf = render_sheets(page, paper=paper, order=order, crop_marks=params.get("crop_marks", True),
                         title="Sheet preview")
     result.update(per_page=per_page, sheets=ceil(len(ids) / per_page), mixed_sizes=len(same) != len(rendered),

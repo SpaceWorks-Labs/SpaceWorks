@@ -183,9 +183,13 @@ def require_effective_for_asset(*, event_id, member_id, sponsor_id, asset_id, pu
 
 def project_owner(*, event_id, member_id):
     """Only invoke after the caller proved this exact owner; never an organizer vault read."""
-    rows = ParticipantSponsorResumeConsent.objects.filter(event_id=event_id, member_id=member_id).order_by("pk")
+    from apps.events.submissions.models_assets import HackathonParticipantAsset
+    rows = list(ParticipantSponsorResumeConsent.objects.filter(event_id=event_id, member_id=member_id).order_by("pk"))
+    filenames = dict(HackathonParticipantAsset.objects.filter(event_id=event_id, member_id=member_id, purpose="resume",
+        pk__in=[row.participant_asset_id for row in rows]).values_list("pk", "original_filename"))
     return {"consents": [{"id": r.pk, "sponsor_id": r.sponsor_id, "sponsor_name": runtime().sponsor(r.sponsor_id).name,
-             "asset_id": r.participant_asset_id, "purpose": r.purpose, "state": r.state,
+             "asset_id": r.participant_asset_id, "filename": filenames.get(r.participant_asset_id, ""),
+             "purpose": r.purpose, "state": r.state,
              "version": r.version, "consented_at": r.consented_at, "expires_at": r.expires_at} for r in rows],
             "sponsors": [{"id": s.id, "name": s.name, "disclosure_revision": s.disclosure_revision}
                          for s in runtime().sponsors(event_id) if s.event_id == event_id and s.active]}

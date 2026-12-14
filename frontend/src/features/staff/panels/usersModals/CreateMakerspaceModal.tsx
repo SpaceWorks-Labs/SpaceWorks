@@ -12,13 +12,14 @@ import { placeFieldErrors } from "../../../../lib/api/errors";
 // UX-B: the identity fields a 400 can name; the organization ones are shown by OrganizationPicker.
 const IDENTITY_FIELDS = ["name", "public_code", "slug", "location"];
 
-const steps = ["Identity", "Profile and hours", "Modules and pack", "First staff", "Review"];
+
 export function CreateMakerspaceModal({ open, form, pending, error, onChange, onClose, onSubmit, identityExtra }: {
   open: boolean; form: MakerspaceForm; pending: boolean; error: unknown;
   onChange: (form: MakerspaceForm) => void; onClose: () => void; onSubmit: () => void;
   /** Extra fields on the Identity step (the platform console adds the hosting type, decision 236). */
   identityExtra?: ReactNode;
 }) {
+  const steps = [t`Identity`, t`Profile and hours`, t`Modules and pack`, t`First staff`, t`Review`];
   const [step, setStep] = useState(0);
   const organization = form.kind === "organization";
   const nounTitle = spaceNounTitle(form.kind ?? "makerspace");
@@ -35,13 +36,13 @@ export function CreateMakerspaceModal({ open, form, pending, error, onChange, on
     if (errors.organization_id || errors.organization_name || IDENTITY_FIELDS.some(key => identity.on(key))) setStep(0);
   }, [error]);
   const validate = () => {
-    if (!form.name.trim() || !/^[A-Z0-9]{4}$/.test(form.public_code) || !/^[-a-zA-Z0-9_]+$/.test(form.slug)) return "Enter a name, a four-character public code and a valid slug.";
-    if (!organizationChosen) return "Choose an organization or enter a new organization name.";
+    if (!form.name.trim() || !/^[A-Z0-9]{4}$/.test(form.public_code) || !/^[-a-zA-Z0-9_]+$/.test(form.slug)) return t`Enter a name, a four-character public code and a valid slug.`;
+    if (!organizationChosen) return t`Choose an organization or enter a new organization name.`;
     if (form.profile) {
       if (form.profile.timezone !== undefined) {
-        try { new Intl.DateTimeFormat("en", { timeZone: form.profile.timezone }); } catch { return "Choose a valid timezone."; }
+        try { new Intl.DateTimeFormat("en", { timeZone: form.profile.timezone }); } catch { return t`Choose a valid timezone.`; }
       }
-      if (form.profile.default_currency !== undefined && !/^[a-z]{3}$/.test(form.profile.default_currency)) return "Enter a three-letter currency code.";
+      if (form.profile.default_currency !== undefined && !/^[a-z]{3}$/.test(form.profile.default_currency)) return t`Enter a three-letter currency code.`;
       const hoursError = form.profile.opening_hours === undefined ? null : validateHours(hoursDraft(form.profile.opening_hours));
       if (hoursError) return hoursError;
     }

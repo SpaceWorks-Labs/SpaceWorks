@@ -54,7 +54,7 @@ def registration_snapshot(registration):
 
 from apps.payments.availability import charge_tracking_enabled, online_payments_enabled
 from apps.payments.models import MakerspacePaymentSettings, Payment
-from apps.payments.refund_cancellation import cancel_or_hold
+from apps.payments.refund_cancellation import cancel_or_hold, record_pending_release_failure
 from apps.payments.services import create_checkout, create_payment
 
 
@@ -145,4 +145,8 @@ def cancel_for_registration(registration, actor, reason_code="registration_cance
         )
     except Exception:
         logger.error("Event charge operation failed", extra={"registration_id": registration.pk})
+        record_pending_release_failure(
+            makerspace=registration.event.makerspace, subject_type=Payment.SubjectType.EVENT_REGISTRATION,
+            subject_id=registration.pk, actor=actor,
+        )
         return None

@@ -107,6 +107,8 @@ class EventOrder(models.Model):
                                    name="event_order_one_owner"),
             models.CheckConstraint(condition=Q(subtotal__gte=0, discount_total__gte=0, fee_total__gte=0, total__gte=0),
                                    name="event_order_amounts_nonnegative"),
+            models.UniqueConstraint(fields=("series", "buyer"), condition=Q(kind="pass", status="pending"),
+                                    name="event_one_pending_series_pass"),
         ]
 
     def save(self, *args, **kwargs):

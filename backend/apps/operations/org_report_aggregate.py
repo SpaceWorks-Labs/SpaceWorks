@@ -117,14 +117,20 @@ def _booking_total(rows):
 
 
 def _maintenance_total(rows):
+    from .reports_maintenance import combine_costs
+
     if not rows:
         return []
     fields = (
-        "log_count", "costed_log_count", "total_cost", "active_schedules",
+        "log_count", "costed_log_count", "active_schedules",
         "overdue_schedules",
     )
     total = _summed(rows, fields)
-    total["average_cost"] = _decimal_average(total["total_cost"], total["costed_log_count"])
+    costs = combine_costs(row.get("costs_by_currency", {}) for row in rows)
+    total["costs_by_currency"] = costs
+    total["total_cost"] = next(iter(costs.values())) if len(costs) == 1 and "unknown" not in costs else None
+    total["average_cost"] = (_decimal_average(total["total_cost"], total["costed_log_count"])
+                             if total["total_cost"] is not None else None)
     timestamps = [row.get("last_performed_at") for row in rows if row.get("last_performed_at")]
     total["last_performed_at"] = max(timestamps) if timestamps else None
     gaps = _sum(rows, "_interval_gap_count")
@@ -134,6 +140,8 @@ def _maintenance_total(rows):
 
 
 def _health_total(rows):
+    from .reports_maintenance import combine_costs, cost_summary
+
     if not rows:
         return []
     total = {}
@@ -147,11 +155,12 @@ def _health_total(rows):
         "events_in_period", "events_registrations", "events_attended",
         "bookings_active_spaces", "bookings_non_cancelled", "bookings_reserved_hours",
         "bookings_upcoming", "bookings_no_shows", "machines_active",
-        "machines_usage_hours", "maintenance_logs", "maintenance_total_cost",
+        "machines_usage_hours", "maintenance_logs",
         "maintenance_overdue_schedules",
     )
     for field in additive:
         total[field] = _available_sum(rows, field)
+    total["maintenance_total_cost"] = cost_summary(combine_costs(row.get("_maintenance_costs", {}) for row in rows))
     event_denominator = _sum(rows, "_events_completed_confirmed")
     total["events_completed_attendance_rate_percent"] = _percent(
         _sum(rows, "_events_completed_attended"), event_denominator

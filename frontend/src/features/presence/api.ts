@@ -12,7 +12,7 @@ export type PresenceSession = {
 /** `personal_opt_out_allowed` / `names_displayed` at the top level are a requested contract
  * addition (so the sheet knows the rule before the first check-in); read them when present. */
 export type PresenceCurrent = { active: boolean; session: PresenceSession | null; renewable?: PresenceSession | null; presets?: number[];
-  personal_opt_out_allowed?: boolean; names_displayed?: boolean };
+  personal_opt_out_allowed?: boolean; names_displayed?: boolean; hidden_from_screens?: boolean };
 export type PresenceProject = { id: number; title: string; public_visible: boolean };
 export type Page<T> = { count: number; next: string | null; previous: string | null; results: T[] };
 export type PresenceStartInput = { duration_minutes: number; status?: "working" | "visiting" | "guest";

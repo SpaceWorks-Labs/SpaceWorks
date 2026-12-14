@@ -9,6 +9,7 @@ A native ceremony's RP ID and origin come from `native.ceremony_scope`, never a 
 """
 
 from django.utils.translation import gettext
+from django.utils.crypto import salted_hmac
 import uuid
 
 from django.db import transaction
@@ -81,6 +82,12 @@ def _changed(user, mfa, request):
     blacklist_outstanding_tokens(user, keep_grant=getattr(request, "device_grant", None))
 
 
+def _credential_audit(row):
+    return {"credential_hash": salted_hmac("passkey.credential", row.credential_id, algorithm="sha256").hexdigest(),
+            "name": row.name,
+            "aaguid": row.aaguid, "rp_id": row.rp_id}
+
+
 def finish_registration(request, ceremony_id, credential, name=""):
     from apps.accounts.mfa_crypto import recovery_codes
     from apps.accounts.mfa_grace import close_grace
@@ -111,7 +118,7 @@ def finish_registration(request, ceremony_id, credential, name=""):
         if not mfa.recovery_digests:
             codes, mfa.recovery_digests = recovery_codes()
         _changed(user, mfa, request)
-        audit.record(user, "auth.passkey_registered", target=user)
+        audit.record(user, "auth.passkey_registered", target=user, meta=_credential_audit(row))
         close_grace(user)
         security_signals.send_mfa_changed(user, security_signals.PASSKEY_ADDED)
         stamp(user, mfa, MFA_METHOD_PASSKEY)
@@ -125,9 +132,11 @@ def rename(request, pk, name):
         row = WebAuthnCredential.objects.select_for_update().filter(pk=pk, user=user).first()
         if row is None:
             raise NotFound(gettext("Passkey not found."))
+        previous = row.name
         row.name = (str(name or "").strip() or "Passkey")[:64]
         row.save(update_fields=["name"])
-        audit.record(user, "auth.passkey_renamed", target=user)
+        audit.record(user, "auth.passkey_renamed", target=user,
+                     meta={**_credential_audit(row), "from": previous, "to": row.name})
     return row
 
 
@@ -171,7 +180,7 @@ def remove(request, pk):
         if not others and not totp_enabled(user, mfa):
             mfa.recovery_digests = []
         _changed(user, mfa, request)
-        audit.record(user, "auth.passkey_removed", target=user)
+        audit.record(user, "auth.passkey_removed", target=user, meta=_credential_audit(row))
         security_signals.send_mfa_changed(user, security_signals.PASSKEY_REMOVED)
         session = _reissue(user, request, mfa, method)
         if session is None and getattr(request, "device_grant", None) is not None:

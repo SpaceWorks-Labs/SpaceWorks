@@ -214,6 +214,23 @@ from .classification_e_b8 import OMITTED_MODELS as E_B8_OMITTED  # noqa: E402  (
 OMITTED_MODELS.update(E_B8_OMITTED)
 from .classification_booking_decision import FIELDS as BOOKING_DECISION_FIELDS
 EXPORTED_MODEL_FIELDS.update(BOOKING_DECISION_FIELDS)
+# Retained operational and financial history from the fork parity integration.
+for _label, _fields in {
+    "bookings.BookableSpace": "clone_key_fingerprint clone_payload_fingerprint",
+    "card_designs.CardDesign": "event_reconcile_due_at",
+    "devices.ShelfCheck": "submission_key",
+    "events.EventVenueFee": "charge_attempts last_charge_error charge_retry_blocked",
+    "machines.Machine": "required_quiz",
+    "machines.MachineUsageEntry": "price",
+    "maintenance.MaintenanceLogDocument": "original_filename content_type",
+    "payments.LedgerEntry": "event_id_snapshot",
+    "payments.Payment": "event_id_snapshot programme_generation",
+    "payments.Refund": "request_key_hash",
+    "procurement.ToBuyItem": "estimated_currency actual_currency",
+    "procurement.ToBuyReceipt": "size_bytes",
+    "event_reimbursements.ReimbursementProgramme": "clock_paused_at",
+}.items():
+    EXPORTED_MODEL_FIELDS[_label] += " " + _fields
 EXPORTED_MODELS = frozenset(EXPORTED_MODEL_FIELDS)
 
 NOT_TENANT_MODELS = {

@@ -150,14 +150,22 @@ def test_a_native_member_grant_cannot_use_staff_lending_routes(settings, monkeyp
     assert HardwareRequest.objects.get(pk=request.pk).status == HardwareRequest.Status.ACCEPTED
 
 
-def test_a_restricted_account_is_stopped_at_the_door_for_loans_with_a_typed_401(settings, monkeypatch):
+def test_a_restricted_account_can_read_current_loans_but_other_loan_routes_refuse(settings, monkeypatch):
     home = make_space("mod1b-nat-restricted")
     member = make_user("mod1b-nat-restricted-u", access_status="active", password=PASSWORD)
     login, _ = attested_login(APIClient(), member, settings, monkeypatch)
     phone = bearer(login.data["access"])
     from apps.accounts.models import User
+    loan = HardwareRequest.objects.create(makerspace=home, requester=member, status=HardwareRequest.Status.ISSUED)
     User.objects.filter(pk=member.pk).update(access_status=User.AccessStatus.RESTRICTED)
+    history = f"/api/v1/member/makerspaces/{home.pk}/borrowing-history"
+    current = phone.get(f"{history}?period=current")
+    assert current.status_code == 200 and "code" not in current.data, current.data
+    assert [row["id"] for row in current.data["results"]] == [loan.pk]
     for path in (f"/api/v1/member/makerspaces/{home.pk}/loans/1/renew", f"/api/v1/member/makerspaces/{home.pk}/waitlist",
                  f"/api/v1/member/makerspaces/{home.pk}/borrowing-history"):
         reply = phone.get(path) if path.endswith(("waitlist", "history")) else phone.post(path, {}, format="json")
         assert reply.status_code == 401 and reply.data["code"] == "account_restricted", (path, reply.data)
+    User.objects.filter(pk=member.pk).update(access_status=User.AccessStatus.SUSPENDED)
+    reply = phone.get(f"{history}?period=current")
+    assert reply.status_code == 401 and reply.data["code"] == "account_suspended"

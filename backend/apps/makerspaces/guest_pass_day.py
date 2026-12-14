@@ -64,7 +64,7 @@ def archive_product(actor, product):
 
 def _check_caps(makerspace, product, day, policy):
     sold = GuestPass.objects.filter(makerspace=makerspace, kind=GuestPass.Kind.DAY, pass_date=day).exclude(
-        status=GuestPass.Status.REVOKED)
+        status__in=(GuestPass.Status.REVOKED, GuestPass.Status.EXPIRED))
     # m19: walk-in / staff free passes carry no product and never count toward the day-pass cap.
     if policy.day_pass_daily_cap and sold.filter(product__isnull=False).count() >= policy.day_pass_daily_cap:
         raise GuestPassError("day_pass_sold_out", gettext("Day passes are sold out for that day."))
@@ -100,6 +100,9 @@ def sell_day_pass(actor, makerspace, holder, product, *, day=None, operation_id=
         start, end, pass_day = day_window(makerspace, day, now)
         policy = policy_for(makerspace)
         check_holder(holder, makerspace)
+        from apps.makerspaces.guest_pass_lifecycle import expire_due_passes
+
+        expire_due_passes(makerspace, now, pass_date=pass_day)
         _check_caps(makerspace, product, pass_day, policy)
         row, created = create_pass(makerspace, holder, GuestPass.Kind.DAY, start, end, pass_day, issuer=actor,
                                    product=product, operation_id=operation_id, policy=policy,

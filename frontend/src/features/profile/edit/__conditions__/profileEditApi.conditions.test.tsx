@@ -31,7 +31,7 @@ it("patches the exact profile fields and publishes the owner payload before inva
   await act(async () => { await result.current.mutateAsync(changes); });
   expect(request.mock.calls).toEqual([[root, { method: "PATCH", body: JSON.stringify(changes) }]]);
   expect(client.getQueryData(ownProfileKey)).toEqual(payload);
-  expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ownProfileKey });
+  expect(invalidate.mock.calls).toEqual([[{ queryKey: ownProfileKey }], [{ queryKey: ["public-profile"] }]]);
 });
 
 it("guards a visibility write while pending and shows a personal-account refusal", async () => {
@@ -62,7 +62,10 @@ it("posts a handle claim and removes it through the same owner route", async () 
   expect(request.mock.calls).toEqual([
     [root + "/handle", { method: "POST", body: '{"handle":"maker"}' }], [root + "/handle", { method: "DELETE" }],
   ]);
-  expect(invalidate.mock.calls).toEqual([[{ queryKey: ownProfileKey }], [{ queryKey: ownProfileKey }], [{ queryKey: ["public-profile"] }]]);
+  expect(invalidate.mock.calls).toEqual(Array.from({ length: 2 }, () => [
+    [{ queryKey: ownProfileKey }], [{ queryKey: ["public-profile"] }],
+    [{ queryKey: ["auth", "handle-required"] }], [{ queryKey: ["member", "account", "me"] }],
+  ]).flat());
 });
 
 it("creates, edits and deletes a timeline entry and refreshes both dependent views", async () => {
@@ -78,7 +81,7 @@ it("creates, edits and deletes a timeline entry and refreshes both dependent vie
     [root + "/timeline/9", { method: "DELETE" }],
   ]);
   expect(invalidate.mock.calls).toEqual(Array.from({ length: 3 }, () => [
-    [{ queryKey: timelineKey }], [{ queryKey: ownProfileKey }],
+    [{ queryKey: timelineKey }], [{ queryKey: ownProfileKey }], [{ queryKey: ["public-profile"] }],
   ]).flat());
 });
 

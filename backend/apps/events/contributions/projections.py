@@ -80,7 +80,8 @@ def signup(row, *, owner=True):
             actions.append("check-in")
         if attendance.state == "checked_in":
             actions.append("check-out")
-    data = {**envelope(row, actions), "shift_id": row.shift_id,
+    data = {**envelope(row, actions), "shift_id": row.shift_id, "shift_task": row.shift.task,
+        "shift_starts_at": row.shift.starts_at, "shift_ends_at": row.shift.ends_at,
         "attendance": attendance.state if attendance else None,
         "verified_minutes": hours.minutes if hours else None}
     if not owner:

@@ -1,20 +1,24 @@
-"""Settled-restore rollback expiry under the deployment operation exclusion."""
+"""Cleanup of rollback bytes after a restore has reached a terminal stage."""
 
 import logging
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
+from apps.audit import services as audit
+from apps.operations.cloud_jobs import bounded
+from apps.operations.models_cloud_jobs import CloudTaskState
+from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
+from apps.tenant_migration.gate_locks import SOURCE_GATE_LOCK_NAMESPACE
+from apps.tenant_migration.gate_runtime import assert_write_allowed
+
 from .models import DeploymentRecoveryState, RestoreOperation, RestoreRollbackObject
-from .operation_lock import deployment_operation_lock, OperationLockUnavailable
+from .operation_lock import OperationLockUnavailable, deployment_operation_lock
 
 logger = logging.getLogger(__name__)
-
 TERMINAL = (RestoreOperation.Stage.COMPLETED, RestoreOperation.Stage.RESTORED_QUARANTINED)
-# Settled restores own no in-flight work. Expired copies of failed/aborted restores
-# are removed exactly as before; only a successful restore lets the retained
-# original source version go too.
 SETTLED = (*TERMINAL, RestoreOperation.Stage.FAILED, RestoreOperation.Stage.ABORTED)
+HOST_CURSOR_KEY = "backup.rollback_cleanup.host"
 
 
 def cleanup_expired_rollback_objects(limit=100):
@@ -22,13 +26,24 @@ def cleanup_expired_rollback_objects(limit=100):
         raise ValueError("Rollback cleanup limit is outside supported bounds.")
     acquired = False
     try:
-        with deployment_operation_lock() as guard:
+        with deployment_operation_lock(blocking=False) as guard:
             acquired = True
-            return _clean(limit, guard)
+            candidates = RestoreRollbackObject.objects.filter(
+                expires_at__lte=timezone.now(), restore__stage__in=SETTLED,
+            )
+            if bounded.active():
+                return _clean(candidates, limit=limit, guard=guard, scheduled=True)
+            return _clean_host_page(candidates, limit=limit, guard=guard)
     except OperationLockUnavailable:
         if acquired:
-            raise  # Losing an acquired guard is failure, never a quiet no-work pass.
+            raise
         return 0
+
+
+def cleanup_rollback_objects(restore):
+    """Host entry point. The supervisor already owns the deployment operation lock."""
+    return _clean(RestoreRollbackObject.objects.filter(restore_id=restore.pk),
+                  limit=None, guard=None, scheduled=False)
 
 
 def _check(guard):
@@ -36,50 +51,100 @@ def _check(guard):
         guard.assert_valid()
 
 
-def _clean(limit, guard):
+def _clean_host_page(candidates, *, limit, guard):
+    """Bound attempts under the deployment lock, including unavailable rows."""
+    _check(guard)
+    if not DeploymentRecoveryState.objects.filter(pk=1, mode=DeploymentRecoveryState.Mode.NORMAL).exists():
+        return 0
+    state, _ = CloudTaskState.objects.get_or_create(key=HOST_CURSOR_KEY)
+    after = state.checkpoint.get("after_pk", 0)
+    rows = list(candidates.filter(pk__gt=after).order_by("pk").values_list("pk", "makerspace_id")[:limit])
+    cleaned = 0
+    for index, (object_id, makerspace_id) in enumerate(rows):
+        # A blocked row retains its locator and quota. Visit it again after wrapping.
+        checkpoint = ({} if index == len(rows) - 1 and len(rows) < limit else {"after_pk": object_id})
+        with transaction.atomic():
+            _check(guard)
+            cleaned += _clean_row(object_id, makerspace_id, guard=guard, scheduled=True)
+            _check(guard)
+            state.checkpoint = checkpoint
+            state.save(update_fields=["checkpoint"])
+    if not rows and after:
+        _check(guard)
+        state.checkpoint = {}
+        state.save(update_fields=["checkpoint"])
+    return cleaned
+
+
+def _clean(candidates, *, limit, guard, scheduled):
+    cleaned = 0
+    candidates = candidates.order_by("pk").only("id", "makerspace")
+    rows = (bounded.page(candidates, "rollback-objects") if bounded.active()
+            else candidates.iterator(chunk_size=limit or 100))
+    for row in rows:
+        _check(guard)
+        if _clean_row(row.pk, row.makerspace_id, guard=guard, scheduled=scheduled):
+            cleaned += 1
+            if cleaned == limit:
+                break
+    return cleaned
+
+
+@transaction.atomic
+def _clean_row(object_id, makerspace_id, *, guard, scheduled):
     from . import object_restore, storage
-    from .object_restore import _bucket
     from apps.makerspaces import limits
 
-    cleaned = 0
-    ids = list(RestoreRollbackObject.objects.filter(
-        expires_at__lte=timezone.now(), restore__stage__in=SETTLED,
-    ).order_by("pk").values_list("pk", flat=True)[:limit])
-    for pk in ids:
-        _check(guard)
-        with transaction.atomic():
-            row = RestoreRollbackObject.objects.select_for_update().filter(
-                pk=pk, expires_at__lte=timezone.now()).first()
-            if row is None:
-                continue
-            restore = RestoreOperation.objects.select_for_update().get(pk=row.restore_id)
-            recovery = DeploymentRecoveryState.objects.select_for_update().filter(pk=1).first()
-            # Never touch recovery material while any restore is still in flight.
-            if (restore.stage not in SETTLED
-                    or recovery is None or recovery.active_restore_id is not None
-                    or recovery.mode != DeploymentRecoveryState.Mode.NORMAL
-                    or RestoreOperation.objects.exclude(stage__in=SETTLED).exists()):
-                continue
-            _check(guard)
-            client = None
-            try:
-                if row.copy_key:
-                    client = storage.client()
-                    object_restore.delete_all_versions(client, bucket=_bucket(row.bucket_kind), key=row.copy_key)
-                elif row.source_version_id and restore.stage in TERMINAL:
-                    client = storage.client()
-                    client.delete_object(Bucket=_bucket(row.bucket_kind), Key=row.source_key,
-                                         VersionId=row.source_version_id)
-            except Exception:
-                logger.warning("rollback_object_cleanup_failed",
-                               extra={"error_code": "storage_unavailable", "rollback_object_id": pk})
-                continue
-            finally:
-                if client is not None and hasattr(client, "close"):
-                    client.close()
-            _check(guard)
-            if row.makerspace_id and row.size_bytes:
-                limits.free_storage(row.makerspace, row.size_bytes)
-            row.delete()
-            cleaned += 1
-    return cleaned
+    if makerspace_id is not None:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_try_advisory_xact_lock_shared(%s, %s)",
+                           [SOURCE_GATE_LOCK_NAMESPACE, makerspace_id])
+            if not cursor.fetchone()[0]:
+                return False
+        try:
+            assert_write_allowed(makerspace_id)
+        except SourceMigrationGateClosed:
+            return False
+    row = RestoreRollbackObject.objects.select_for_update().filter(
+        pk=object_id, makerspace_id=makerspace_id,
+    ).first()
+    if row is None or (scheduled and row.expires_at > timezone.now()):
+        return False
+    restore = RestoreOperation.objects.select_for_update().get(pk=row.restore_id)
+    recovery = DeploymentRecoveryState.objects.select_for_update().filter(pk=1).first()
+    if restore.stage not in SETTLED or recovery is None:
+        return False
+    if recovery.mode != DeploymentRecoveryState.Mode.NORMAL and not (
+        not scheduled and recovery.mode == DeploymentRecoveryState.Mode.QUARANTINED
+        and recovery.active_restore_id == restore.pk and restore.stage == RestoreOperation.Stage.RESTORED_QUARANTINED
+    ):
+        return False
+    if RestoreOperation.objects.exclude(stage__in=SETTLED).exists():
+        return False
+
+    _check(guard)
+    client = None
+    try:
+        if row.copy_key:
+            client = storage.client()
+            object_restore.delete_all_versions(client, bucket=object_restore._bucket(row.bucket_kind), key=row.copy_key)
+        elif row.source_version_id and restore.stage in TERMINAL:
+            client = storage.client()
+            client.delete_object(Bucket=object_restore._bucket(row.bucket_kind), Key=row.source_key,
+                                 VersionId=row.source_version_id)
+    except Exception:
+        logger.warning("rollback_object_cleanup_failed",
+                       extra={"error_code": "storage_unavailable", "rollback_object_id": object_id})
+        if not scheduled:
+            raise
+        return False
+    finally:
+        if client is not None and hasattr(client, "close"):
+            client.close()
+    _check(guard)
+    if row.makerspace_id and row.size_bytes:
+        limits.free_storage(row.makerspace, row.size_bytes)
+    audit.record(None, "backup.rollback_object_pruned", makerspace=row.makerspace, target=row,
+                 meta={"restore_id": str(restore.pk), "size_bytes": row.size_bytes})
+    row.delete()
+    return True

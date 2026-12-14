@@ -13,6 +13,7 @@ from apps.events.checkin_tokens import STATION_COOKIE_SALT, sign_station_cookie
 from apps.events.models import Event, EventStationBinding
 from apps.makerspaces.guards import require_feature, require_feature_locked
 from apps.makerspaces.models import Station, StationCredential
+from apps.makerspaces.models_station_leases import StationSessionRevocation
 from apps.makerspaces.station_credentials import (
     PasswordStepUpUnavailable,
     disable as disable_credential,
@@ -223,12 +224,21 @@ def start_session(public_token, *, pin):
 
 
 def resolve_session(public_token, cookie_value):
-    station, credential, session_id = resolve_shared_session(
+    event, credential, session_id, _expires_at = _resolve_event_session(public_token, cookie_value)
+    return event, credential, session_id
+
+
+def _resolve_event_session(public_token, cookie_value, *, for_logout=False):
+    station, credential, session_id, expires_at = resolve_shared_session(
         public_token,
         cookie_value,
         salt=STATION_COOKIE_SALT,
-        refusal="Invalid station session.",
+        refusal=STATION_REFUSAL,
+        expiry_policy=(lambda _expiry: False) if for_logout else None,
+        with_expiry=True,
     )
+    if not for_logout and StationSessionRevocation.objects.filter(station=station, session_id=session_id).exists():
+        raise PermissionDenied(STATION_REFUSAL)
     binding = EventStationBinding.objects.select_related("event__makerspace").filter(
         station=station
     ).first()
@@ -239,7 +249,29 @@ def resolve_session(public_token, cookie_value):
     except ValidationError:
         raise PermissionDenied(gettext("Invalid station session.")) from None
     require_feature(binding.event.makerspace, "events.offline_checkin")
-    return binding.event, credential, session_id
+    return binding.event, credential, session_id, expires_at
+
+
+@transaction.atomic
+def end_session(event, *, public_token, cookie_value):
+    from apps.tenant_migration.gate_runtime import assert_write_allowed
+    from . import services
+
+    assert_write_allowed(event.makerspace_id)
+    # Serialize revocation with roster issuance and attendance for this event.
+    locked = Event.objects.select_for_update().get(pk=event.pk)
+    locked.makerspace = require_feature_locked(locked.makerspace_id, "events.offline_checkin")
+    resolved, credential, session_id, expires_at = _resolve_event_session(public_token, cookie_value, for_logout=True)
+    if resolved.pk != locked.pk:
+        raise PermissionDenied(STATION_REFUSAL)
+    if timezone.now() > expires_at:
+        return
+    _, created = StationSessionRevocation.objects.get_or_create(
+        session_id=session_id, defaults={"station_id": credential.station_id, "expires_at": expires_at},
+    )
+    if created:
+        services._audit(locked, None, "event.station_session_ended", locked,
+                        {"session_id": str(session_id), "station_version": credential.version})
 
 
 def _validate_event_binding(binding):

@@ -21,6 +21,7 @@ class AuditReference:
     disposition: AuditReferenceDisposition
     target_model_label: str | None
     kind: str = ""
+    accepts_legacy_source_id: bool = False
 
 
 def normalize_audit_target_type(model_label: str) -> str:

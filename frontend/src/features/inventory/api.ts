@@ -90,11 +90,13 @@ export async function submitPublicRequest(
     pickup_until?: string;
     waitlist_entry_id?: number;
   },
+  idempotencyKey?: string,
 ): Promise<RequestSubmitResponse> {
   return tenantPublicRequest<RequestSubmitResponse>(
     slug,
     `/public/${slug}/requests`,
-    { method: "POST", body: JSON.stringify(payload) },
+    { method: "POST", body: JSON.stringify(payload),
+      ...(idempotencyKey ? { headers: { "Idempotency-Key": idempotencyKey } } : {}) },
   );
 }
 

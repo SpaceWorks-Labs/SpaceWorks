@@ -2,6 +2,7 @@
 
 from django.utils.translation import gettext
 from django.db import transaction
+from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.accounts import rbac
@@ -37,7 +38,7 @@ def retry_delivery(actor, log, *, expected_generation=None):
         if locked.status != "failed":
             raise ValidationError({"status": gettext("Only failed deliveries may be retried.")})
         from apps.integrations.dispatch import email_module_blocks
-        from apps.integrations.dispatch_channels import channel_module_blocks
+        from apps.integrations.dispatch_channels import channel_module_blocks, configuration_blocks
 
         blocked = email_module_blocks(locked.makerspace, locked.stream, locked.event) if isinstance(
             locked, EmailLog,
@@ -52,10 +53,22 @@ def retry_delivery(actor, log, *, expected_generation=None):
             if unresolved_acceptance(locked) or (not claim_due(locked) and not rearm_rejected_configuration(locked)):
                 raise ValidationError({"detail": gettext("Delivery is deferred or requires acceptance reconciliation.")})
             retry(locked, actor)
+        fields = ["status", "error", "retry_generation", "updated_at"]
+        if isinstance(locked, NotificationDeliveryLog):
+            from apps.makerspaces import limits
+            if configuration_blocks(locked.makerspace, locked.channel):
+                raise ValidationError({"code": "notification_channel_configuration_disabled",
+                                       "detail": gettext("Room sending is disabled for this channel.")})
+            if locked.quota_reserved_at is None:
+                if not limits.reserve_notification_quota(locked.makerspace, locked.channel):
+                    raise ValidationError({"code": "notification_quota_exceeded",
+                                           "detail": gettext("The notification quota for this channel is exhausted.")})
+                locked.quota_reserved_at = timezone.now()
+                fields.append("quota_reserved_at")
         locked.status = "pending"
         locked.error = ""
         locked.retry_generation += 1
-        locked.save(update_fields=["status", "error", "retry_generation", "updated_at"])
+        locked.save(update_fields=fields)
         if isinstance(log, EmailLog):
             audit.record(actor, "email.retried", makerspace=locked.makerspace, target=locked,
                          meta={"email_log_id": locked.pk, "event": locked.event, "stream": locked.stream})

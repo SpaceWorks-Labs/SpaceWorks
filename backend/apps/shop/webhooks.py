@@ -56,6 +56,9 @@ def order_webhook(order, event):
                              payload={"shop_order_id": order.pk, "occurred_at": timezone.now().isoformat()})
         return True
     except Exception as exc:
+        from apps.audit.services import record
+        record(None, "shop.webhook_failed", makerspace=space, target=order,
+               meta={"event": event, "failure_type": type(exc).__name__})
         logger.warning("shop_webhook_failed", extra={"makerspace_id": space.pk, "event": event,
                                                      "failure_type": type(exc).__name__})
         return False

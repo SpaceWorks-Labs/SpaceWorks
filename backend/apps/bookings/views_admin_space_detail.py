@@ -160,6 +160,21 @@ class BookableSpaceDeactivateView(APIView):
         return Response(BookableSpaceAdminSerializer(space, context={"actor": request.user}).data)
 
 
+class BookableSpaceReactivateView(APIView):
+    permission_classes = [IsActiveStaff]
+
+    @extend_schema(
+        tags=["Admin bookings"], summary="Reactivate a bookable space",
+        request=EmptyActionSerializer,
+        responses={200: BookableSpaceAdminSerializer, **VALIDATED_ERROR_RESPONSES, 409: ERROR_409},
+    )
+    def post(self, request, pk, *args, **kwargs):
+        space = manageable_space(request.user, pk)
+        EmptyActionSerializer(data=request.data).is_valid(raise_exception=True)
+        space = services.reactivate_space(space, actor=request.user)
+        return Response(BookableSpaceAdminSerializer(space, context={"actor": request.user}).data)
+
+
 class BookableSpaceImagePresignView(APIView):
     permission_classes = [IsActiveStaff]
 

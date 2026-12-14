@@ -1,6 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TechniciansPanel } from "./TechniciansPanel";
+import type { Makerspace } from "../panels/shared";
 import { TechnicianForm } from "./TechnicianForm";
 import type { Technician } from "./techniciansApi";
 
@@ -146,15 +148,28 @@ describe("editing an existing technician", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(writes[0]).toMatchObject({ path: "/admin/technicians/4", method: "PATCH" });
-    expect(writes[0].body).toMatchObject({ notes: "Weekends too", channels: ["email", "telegram"] });
+    expect(writes[0].body).toEqual({ notes: "Weekends too" });
   });
   it("an in-house technician's coverage is read-only text without the permission, and the PATCH omits it", async () => {
     mount({ technician: tech({ kind: "in_house", person_id: 11 }), canSetCoverage: false });
     expect(screen.getByText("Only the Space Manager sets what an in-house technician covers.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "Updated" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0].body).not.toHaveProperty("coverage");
   });
+});
+
+it("never submits contact masks when changing a technician's notes", async () => {
+  mount({ technician: tech({ pii_masked: true, email: "••••••", phone: "••••••", telegram_handle: "••••••" }) });
+  for (const name of ["Email", "Phone (for WhatsApp or SMS)", "Telegram handle (optional)"]) {
+    expect(screen.getByRole("textbox", { name })).toBeDisabled();
+  }
+  fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "Updated" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(writes).toEqual([
+    { path: "/admin/technicians/4", method: "PATCH", body: { notes: "Updated" } },
+  ]));
 });
 
 describe("technician extras", () => {
@@ -172,9 +187,34 @@ describe("technician extras", () => {
     expect(screen.getByRole("button", { name: "Stop SMS" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Stop WhatsApp" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Stop SMS" }));
+    const dialog = await screen.findByRole("dialog", { name: "Stop SMS notifications?" });
+    expect(writes).toHaveLength(0);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Stop notifications" }));
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0]).toMatchObject({ path: "/admin/technicians/4/consent", method: "POST", body: { channel: "sms" } });
   });
+  it("updates the open technician's consent after withdrawal", async () => {
+    let current = tech();
+    const baseline = request.getMockImplementation()!;
+    request.mockImplementation(async (path, init) => {
+      if (path === "/admin/makerspaces/3/technicians") return [current];
+      if (path === "/admin/technicians/4/consent" && init?.method === "POST") {
+        current = { ...current, consent: { ...current.consent, telegram: false } };
+        return current;
+      }
+      return baseline(path, init);
+    });
+    render(<QueryClientProvider client={new QueryClient()}>
+      <TechniciansPanel makerspace={{ id: 3 } as Makerspace} canSetCoverage />
+    </QueryClientProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: /Ravi Repairs/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Stop Telegram" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Stop Telegram notifications?" }))
+      .getByRole("button", { name: "Stop notifications" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Stop Telegram" })).toBeNull());
+    expect(screen.getByText(/Telegram \(needs opt-in\)/)).toBeVisible();
+  });
+
   it("archives and closes, but offers no archive for an already archived technician", async () => {
     const { onClose } = mount({ technician: tech() });
     fireEvent.click(screen.getByRole("button", { name: "Archive" }));

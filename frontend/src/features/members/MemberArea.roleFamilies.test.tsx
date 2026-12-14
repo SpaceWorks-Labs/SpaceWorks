@@ -2,8 +2,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
+import type { MemberActivity } from "../../generated/api";
 import { bootstrapTenant, getAccessToken, memberRequest, refreshAccessToken } from "../../lib/api";
 import { ACTION_FAMILIES, familyRole, type ActionFamily } from "../../test/rbacActionFamilies";
+import { TenantProvider } from "../../lib/tenant";
 import { MemberArea } from "./MemberArea";
 
 // Decision 1094 (condition A), lane UX-A: a person holding a custom role granted ONLY one area family (derived
@@ -16,18 +18,25 @@ vi.mock("./MemberActivity", () => ({ MemberActivityPanel: () => null }));
 vi.mock("./PartnerEvents", () => ({ PartnerEvents: () => null }));
 vi.mock("./MemberCardPanel", () => ({ MemberCardPanel: () => null }));
 
-const MODULES = ["membership", "request_workflow", "events", "bookings", "shop", "payments"];
+const MODULES = ["member_accounts", "membership", "request_workflow", "events", "bookings", "shop", "payments"];
+const activity: MemberActivity = {
+  active_hardware_loans: [],
+  recent_presence_sessions: [],
+  currently_checked_in: false,
+  accountability: { membership_active: true, waiver_acceptance_required: false, restriction_code: null },
+};
 
 async function portalTabsFor(role: string, actions: readonly string[]) {
   vi.mocked(getAccessToken).mockReturnValue("");
   vi.mocked(refreshAccessToken).mockResolvedValue(false);
-  vi.mocked(bootstrapTenant).mockResolvedValue({ makerspace: { id: 3, slug: "workshop", name: "Workshop", membership_policy: "request", geofence_enabled: false }, modules: MODULES } as Awaited<ReturnType<typeof bootstrapTenant>>);
+  vi.mocked(bootstrapTenant).mockResolvedValue({ makerspace: { id: 3, slug: "workshop", name: "Workshop", membership_policy: "request", geofence_enabled: false }, modules: MODULES, features: ["loans.enabled"] } as Awaited<ReturnType<typeof bootstrapTenant>>);
   vi.mocked(memberRequest).mockImplementation((path) => Promise.resolve(
     path === "/memberships/me" ? { memberships: [{ makerspace: { id: 3, slug: "workshop", name: "Workshop" }, membership_status: "active", role, actions, waiver_acceptance_required: false, can_verify: false, can_refer: false, referrals_enabled: false }], requests: [] }
       : path === "/memberships/invitations" ? { invitations: [] }
+      : path === "/member/makerspaces/3/activity" ? activity
       : path === "/auth/me" ? { email_verified: true, actions } : [],
   ) as ReturnType<typeof memberRequest>);
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={["/m/workshop/member"]}><Routes><Route path="/m/:slug/member/*" element={<MemberArea />} /></Routes></MemoryRouter></QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={["/m/workshop/member"]}><TenantProvider><Routes><Route path="/m/:slug/member/*" element={<MemberArea />} /></Routes></TenantProvider></MemoryRouter></QueryClientProvider>);
   await screen.findByRole("heading", { name: "Membership" });
   const nav = screen.getByRole("navigation", { name: "Member portal" });
   const tabs = within(nav).getAllByRole("link").map((link) => `${link.textContent}|${link.getAttribute("href")}`);

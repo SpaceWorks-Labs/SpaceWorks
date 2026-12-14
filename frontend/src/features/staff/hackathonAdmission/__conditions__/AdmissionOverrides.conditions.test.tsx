@@ -81,6 +81,7 @@ describe("private decision batch", () => {
     fireEvent.click(screen.getByRole("button", { name: "Stage private decisions" }));
     expect(await screen.findByText("Private draft")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Release this batch" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Release decisions" }));
     await waitFor(() => expect(onReleased).toHaveBeenCalledTimes(1));
     expect(JSON.parse(api.staffRequest.mock.calls[1][1].body)).toMatchObject({ batch_id: 21, expected_version: 1 });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["staff-event-admission", 4] });
@@ -90,7 +91,9 @@ describe("private decision batch", () => {
     const { onReleased } = batch();
     fireEvent.click(screen.getByRole("button", { name: "Stage private decisions" }));
     fireEvent.click(await screen.findByRole("button", { name: "Release this batch" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Release decisions" }));
     expect(await screen.findByText("The assignment plan changed since the preview. Preview it again.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByRole("button", { name: "Cancel private draft" })).toBeVisible();
     expect(onReleased).not.toHaveBeenCalled();
   });

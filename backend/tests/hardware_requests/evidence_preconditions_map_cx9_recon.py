@@ -85,6 +85,7 @@ ENTRYPOINTS = {
     "devices.services_adapter_kiosk::issue": ("hardware_requests.self_checkout_issue::checkout_tool", "device"),
     "hardware_requests.self_checkout_views::PublicToolReturnView.post": ("hardware_requests.self_checkout_returns::return_tool", "http"),
     "devices.services_adapter_kiosk::return_": ("hardware_requests.self_checkout_returns::return_tool", "device"),
+    "operations.views_problem_reports::ProblemReportResolveView.post": ("hardware_requests.problem_report_workflow::triage_problem_report", "http"),
     "operations.views_problem_reports::ProblemReportTriageView.post": ("hardware_requests.problem_report_workflow::triage_problem_report", "http"),
 }
 # Barrels that re-export consumers; a call through them reaches the consumer.

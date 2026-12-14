@@ -174,15 +174,9 @@ EXEMPTIONS = {
     'apps/events/orders_settlement.py::settle_locked::save#1': (
         '77804bfb26244ac19980b08bb1c0a9c51694014d255cd796fdb52916d2c14602',
         'the function takes select_for_update (order = EventOrder.objects.select_for_update().get(pk=order.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/events/orders_type_change.py::change_type::create#1': (
-        'cce8af8e56d75b2bdc7fa5f60867819694bc1ef533b5a74fcc50c11fdc738f97',
-        'the function takes select_for_update (row = EventRegistration.objects.select_for_update().select_related("event__makerspace").ge) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/events/orders_type_change.py::change_type::create#2': (
-        'cce8af8e56d75b2bdc7fa5f60867819694bc1ef533b5a74fcc50c11fdc738f97',
-        'the function takes select_for_update (row = EventRegistration.objects.select_for_update().select_related("event__makerspace").ge) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/events/orders_type_change.py::settle_type_change::save#1': (
-        '9b830c6f7bd4547bf38a763cd4fac4e2df336c97042011e24f6a6f57ebe9df5c',
-        'only caller is orders_settlement.settle_locked (line 90), which loads the EventOrder select_for_update at orders_settlement.py:80 and passes that locked order in'),
+    'apps/events/orders_type_change.py::change_type::create#1': ('402c68481d2a5d0347f0f40380ef209aa49bdd9d4f5dba0ddc00a6273bc81463', 'Event write boundary locks the event and owned registration through the pending-order lookup and new order insert.'),
+    'apps/events/orders_type_change.py::change_type::create#2': ('402c68481d2a5d0347f0f40380ef209aa49bdd9d4f5dba0ddc00a6273bc81463', 'The ticket change creates its hold in the same event-locked transaction as the authorized order and capacity check.'),
+    'apps/events/orders_type_change.py::settle_type_change::save#1': ('b6d1dcf37e5041750da36ba04f1171b67b794fee6c44bbc47f408f0cce23a422', 'Settlement passes the locked order and locks the registration before rechecking ownership, status and ticket capacity.'),
     'apps/events/passes.py::save_pass_type::save#1': (
         'dc9ed01c9abdd5acd9e79d04db0948007cbd602a34c5914edc084eea7e529892',
         'EventSeries row is locked select_for_update at passes.py:48 before the save; save_pass_type is the only writer of EventPassType (views_ticketing_money.py:127,142), so every pass-type write serialises on the series lock'),
@@ -248,7 +242,7 @@ EXEMPTIONS = {
         '248c70ec11eccff2beb192fe3a1504a60839fca94e7eb6ec434f073a5d0d3e7d',
         'call-chain proof: every caller path ends inside a lock-taking context (events/services_clone.py:_duplicate_event [with fences]); that context takes the programme fences/event row locks (write_boundary, command or locked_asset) before any write, so the mutation is serialised per event'),
     'apps/events/services_event_details.py::create_event::save#1': (
-        'd4f891c1c9a719101bacdce73b5ab5148f06e896dfe4b089874604da19f276c8',
+        '19ece7921f597fc7d08378c8e13a2a9c7e663611b15fa6aa3e4af7b97a801361',
         'the function takes select_for_update (locked_spaces = list(Makerspace.objects.select_for_update().filter(pk__in={makerspace.pk, ) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/services_event_details.py::update_event::save#1': (
         '29b18eb9b4e52768004fec7e6e458d4da6e4413c1e54fb346010d6a67c2ef76a',

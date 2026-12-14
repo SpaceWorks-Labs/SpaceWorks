@@ -74,7 +74,7 @@ CALLERS = (
     ('apps/events/broadcast_channels.py::event_broadcast_channels', 'fcb02cc8b65eb5ed23038958bfb0a590ccfe99faeaa3207e0446ea5b60367f78'),
     ('apps/events/certificates/lifecycle.py::_notify_owner', '1729e2f90e5f15bb20eca00127636661f381770c94487ac7c4795cdb236e7bc0'),
     ('apps/events/certificates/signatory_commands.py::request_approvals', 'd8a38f4616df5b498fff20a0dea7f6332455395074a46493833c51b07465a1b3'),
-    ('apps/events/contributions/commands.py::run', '34fce132ea23feb2d169d59db5bb37d20407050b927ceb6c16816e7981e0b1e3'),
+    ('apps/events/contributions/commands.py::run', '7eb089b6209e1dc3e566ea45cf20d5aa4f293a3e43f3a5f76562153a598163ec'),
     ('apps/events/contributions/role_policy.py::approve_locked', '742efda681be5bcd5913c31b30f3961d9b3c6d2a8446bb5a9d057e2cb033fbd2'),
     ('apps/events/contributions/role_workflow.py::cancel_event_locked', '00002cfabec74dd53f812ab4253724cbd31307e31b6651c7e9484ff8eb0cecc2'),
     ('apps/events/contributions/runtime.py::ContributorPorts.deliver_contribution', '8e8b83f340df1fa5b5653a0f0aea9069b1e3944a71c5910fbc12eacd7c2c4dd4'),
@@ -105,7 +105,7 @@ CALLERS = (
     ('apps/events/orders_refunds.py::pass_occurrence_cancelled', '17f5822e557ce5b542876d56e875aea145da4fa4695e09a1b2fbcee2007ab06d'),
     ('apps/events/orders_settlement.py::seat_people', 'de86461ca2141e6e455c23dee40d4b9a16078336d1922de44f1d8951a9b4ba0c'),
     ('apps/events/orders_settlement.py::settle_locked', '77804bfb26244ac19980b08bb1c0a9c51694014d255cd796fdb52916d2c14602'),
-    ('apps/events/orders_type_change.py::settle_type_change', '9b830c6f7bd4547bf38a763cd4fac4e2df336c97042011e24f6a6f57ebe9df5c'),
+    ('apps/events/orders_type_change.py::settle_type_change', 'b6d1dcf37e5041750da36ba04f1171b67b794fee6c44bbc47f408f0cce23a422'),
     ('apps/events/pay_window.py::_expire', '7877621b7ef22c4c41ba42f2df1f4104c56553fba5af1425fc02728ada281a40'),
     ('apps/events/pay_window.py::open_for', 'da23bb487887e5ecae44d6c570af791604107aae76f519299643673dc272476d'),
     ('apps/events/reminders_payments.py::_expire_locked', 'a116f0ec47cc51c4e26a7e96200168c0ab6f2afdec646c0d70398a14f12ef6b8'),
@@ -148,22 +148,15 @@ CALLERS = (
     ('apps/hardware_requests/notifications_p2_requests.py::notify_request', 'f4e557c9be03c39d0cb5775dc1311159cd21c98acfdc72cc447332a752af0ad2'),
     ('apps/hardware_requests/notifications_p2_requests.py::notify_waiver', 'd6dd83d1d681d12f8ce0ded5882fb27e8f5a86e30bcb7e958cf3e396e75f4e90'),
     ('apps/hardware_requests/pickup_reminders.py::notify_pickup_expiring', '31f56a989c389c2f3353f0d563735f343247684ff2f547040e9895434fe6f952'),
-    ('apps/hardware_requests/request_workflow.py::submit_request', '6362e5582aaac481e803d31c51f675f55c6006fb84b20528461dfe4d9c92f410'),
-    ('apps/hardware_requests/self_checkout_views.py::PublicToolReturnView.post', 'd2b91a3d50a7de6b86346ab349e74b1fd33f4a90050ce81cb71e1a0a96da3f97'),
+    ('apps/hardware_requests/request_workflow.py::submit_request', '214f8dbffbd07c38e9ea1128a9811e983ab7458d51e0c109cf1062c2120f5532'),
+    ('apps/hardware_requests/self_checkout_views.py::PublicToolReturnView.post', '507227411129e2c0db0bc093aa1e3e9ffa9cd5afb412f6bfde78cab51b7d4a64'),
     ('apps/hardware_requests/services_return_reminders.py::run_return_reminders', '7bf8e18f69cdace9bd135d8ee0a9c9b6b6b95c886ee37117f23bdfebad3c3422'),
-    # 1290 sweep: localizes review mail per recipient; its reviewed guard still holds at backend/apps/hosting_requests/notifications.py:93 (recipient selection still requires an active superuser and schedule_new defers delivery until commit at line 86)
     ('apps/hosting_requests/notifications.py::_send_new', 'a4b83a0cda479e621c15b59a09adb476a78617eb49fa6ea8d19aa5a90b1dce27'),
-    # 1290 sweep: renders acceptance mail in the platform locale; its reviewed guard still holds at backend/apps/hosting_requests/notifications.py:117 (the applicant send remains deferred until commit)
     ('apps/hosting_requests/notifications.py::schedule_accepted', '6153ccb82ad34e89a8e6f8036b1fdfaaa9d96dad3c976e4ac8025374af65b986'),
-    # 1290 sweep: localizes the changes-requested email; its reviewed guard still holds at backend/apps/hosting_requests/notifications.py:169 (the applicant send with the status link remains deferred until commit)
     ('apps/hosting_requests/notifications.py::schedule_changes_requested', '4d5356de523fd95cebd1dae55d476a8f7c4006cfd56f472073cb09c19ae247d3'),
-    # 1290 sweep: renders workspace-ready mail in the platform locale; its reviewed guard still holds at backend/apps/hosting_requests/notifications.py:140 (the applicant send remains deferred until commit)
     ('apps/hosting_requests/notifications.py::schedule_created', '066dd8dae8e6b509ef2fd7114923b745ffafeb58fb4a284328b218fb421f386b'),
-    # 1290 sweep: renders rejection mail in the platform locale; its reviewed guard still holds at backend/apps/hosting_requests/notifications.py:155 (the applicant send remains deferred until commit)
     ('apps/hosting_requests/notifications.py::schedule_rejected', 'cfa5a1eaca1e51224e2650aa28183c5eaa5533088ef9570527ad9ac162e2341e'),
-    # 1290 sweep: localizes the verification email; its reviewed guard still holds at backend/apps/hosting_requests/notifications.py:78 (the generic body interpolates only the confirmation link at line 77 and the send remains deferred until commit)
     ('apps/hosting_requests/notifications.py::schedule_verify', 'aeac13833a6274c4c8210cc31f7aef81270d965b7e3be6185a60991b8cd5f8d1'),
-    # 1290 sweep: localizes invitation copy and the expiry date; its reviewed guard still holds at backend/apps/hosting_requests/notifications.py:191 (the send still targets the applicant, with bearer-link body persistence disabled at line 54)
     ('apps/hosting_requests/notifications.py::send_invitation', '77a6cfec6e07401dce0292332deb8da9d87fb15e6125f4c959e00374c429bf9b'),
     ('apps/hosting_requests/provision.py::_invite_governor', '3f14df2cfd6add76384c43f2c467750b3522187521a59a2323208dd49aaaa07a'),
     ('apps/id_programmes/invites.py::_send_invite', 'b259f6ce0ee587285fdfec4cc11d0157e2bad72ab0656d6bae413a28e30c0996'),

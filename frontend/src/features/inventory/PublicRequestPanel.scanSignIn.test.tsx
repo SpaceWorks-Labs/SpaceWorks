@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { memberRequest } from "../../lib/api";
 import { PublicRequestPanel } from "./PublicRequestPanel";
 
 const mock = vi.hoisted(() => ({ owner: "1" as string | null, scanProps: vi.fn() }));
@@ -18,7 +19,7 @@ function setup(props: Partial<Parameters<typeof PublicRequestPanel>[0]>) {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <PublicRequestPanel items={items} makerspaceSlug="forge" onClear={vi.fn()} {...props} /></QueryClientProvider>);
 }
-beforeEach(() => { mock.owner = "1"; mock.scanProps.mockReset(); });
+beforeEach(() => { mock.owner = "1"; mock.scanProps.mockReset(); vi.mocked(memberRequest).mockResolvedValue({ id: 1 }); });
 
 // UIUX-AUDIT-1.0.0 (UX-A): with member accounts, a signed-out visitor could photograph a tool in the scan tab
 // and only then hit the server's refusal. The tab now asks them to sign in first.
@@ -39,4 +40,14 @@ it("keeps the scan panel open to a signed-out visitor on the contact path", () =
   mock.owner = null;
   setup({ requestAccess: "contact", features: ["inventory.self_checkout", "inventory.contact_self_checkout"], activeTab: "scan" });
   expect(screen.getByText("Scan panel")).toBeVisible();
+});
+
+it("offers an outstanding borrower the return panel when checkout is disabled", async () => {
+  vi.mocked(memberRequest).mockImplementation(path => Promise.resolve(path === "/auth/me" ? { id: 1 } : {
+    results: [{ id: 9, status: "issued", source: "public_self_checkout" }], count: 1, next: null,
+  }) as ReturnType<typeof memberRequest>);
+  setup({ makerspaceId: 7, modules: ["request_workflow"], features: ["loans.enabled"], activeTab: "scan" });
+  expect(await screen.findByText("Scan panel")).toBeVisible();
+  expect(mock.scanProps).toHaveBeenLastCalledWith(expect.objectContaining({ borrowOff: true }));
+  expect(memberRequest).toHaveBeenCalledWith("/member/makerspaces/7/borrowing-history?period=current&page=1");
 });

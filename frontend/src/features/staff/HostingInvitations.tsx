@@ -78,6 +78,8 @@ export function HostingInvitations({ scope }: { scope: HostingScope }) {
   const [page, setPage] = useState(1);
   const [form, setForm] = useState(EMPTY);
   const [created, setCreated] = useState<HostingInvitationCreated | null>(null);
+  const [alreadyInvited, setAlreadyInvited] = useState(false);
+  const submitting = useRef(false);
   const invitations = useHostingInvitations(scope, page, available);
   const create = useCreateHostingInvitation(scope);
   const cancel = useCancelHostingInvitation(scope);
@@ -85,12 +87,21 @@ export function HostingInvitations({ scope }: { scope: HostingScope }) {
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (create.isPending) return;
+    if (submitting.current) return;
+    submitting.current = true;
+    setAlreadyInvited(false);
     create.mutate({
       invitee_email: form.invitee_email.trim(),
       ...(form.space_name.trim() ? { space_name: form.space_name.trim() } : {}),
       ...(form.note.trim() ? { note: form.note.trim() } : {}),
-    }, { onSuccess: (invitation) => { setCreated(invitation); setForm(EMPTY); } });
+    }, {
+      onSuccess: (invitation) => {
+        setAlreadyInvited(invitation.delivery_status === "already_created");
+        setCreated(invitation.invite_url ? invitation : null);
+        setForm(EMPTY);
+      },
+      onSettled: () => { submitting.current = false; },
+    });
   }
   const set = (key: keyof typeof EMPTY, value: string) => setForm((current) => ({ ...current, [key]: value }));
   const data = invitations.data;
@@ -115,6 +126,7 @@ export function HostingInvitations({ scope }: { scope: HostingScope }) {
         {create.error ? <p className="text-sm text-danger" role="alert">{create.error.message}</p> : null}
       </form>
       {created ? <CreatedInvitation key={created.id} invitation={created} onDone={() => setCreated(null)} /> : null}
+      {alreadyInvited ? <p className="mt-3 text-sm text-muted" role="status">{t`This invitation is already open.`}</p> : null}
 
       {invitations.isLoading ? <LogoLoader size={48} className="min-h-24 py-3" /> : null}
       {invitations.isError ? <ErrorText resource={t`hosting invitations`} onRetry={isRetryable(invitations.error) ? () => { void invitations.refetch(); } : undefined} /> : null}

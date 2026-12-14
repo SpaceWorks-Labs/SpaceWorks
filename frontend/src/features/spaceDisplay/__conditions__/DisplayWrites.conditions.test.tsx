@@ -73,7 +73,41 @@ it("provisions a link without posting a pairing code and reveals only the newly 
   fireEvent.click(makeLink);
   expect(await screen.findByRole("textbox", { name: "Screen address" })).toHaveValue(issued);
   expect(screen.queryByDisplayValue(row.url)).not.toBeInTheDocument();
-  expect(writes()).toEqual([[path + "/link", { method: "POST", body: JSON.stringify(config) }]]);
+  expect(writes()).toEqual([[path + "/link", { method: "POST", headers: { "Idempotency-Key": expect.any(String) }, body: JSON.stringify(config) }]]);
+});
+
+it("clears an old Anthias assignment on a code-paired screen without offering new assignments", async () => {
+  const onChanged = vi.fn();
+  staffRequest.mockResolvedValue(row);
+  mount(<ul><DisplayRow makerspaceId={5} spaceName="Lab" row={{ ...row, has_link: false, player_ids: [player.id] }}
+    players={[player]} onChanged={onChanged} /></ul>);
+  expect(screen.getByText(/Anthias needs a screen link/)).toBeVisible();
+  expect(screen.queryByRole("checkbox", { name: player.name })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Remove Anthias assignments" }));
+  await waitFor(() => expect(onChanged).toHaveBeenCalledOnce());
+  expect(writes()).toEqual([[path + "/3/players", { method: "PUT", body: '{"player_ids":[]}' }]]);
+});
+
+it("reuses the provision key when a link request returns an outage", async () => {
+  staffRequest.mockImplementation(async (url, init) => {
+    if (url.endsWith("/link") && init?.method === "POST") {
+      if (writes().length === 1) throw apiError(503, { code: "unavailable", detail: "Screen links are unavailable." });
+      return { ...row, url: issued };
+    }
+    if (url.endsWith("/anthias-players")) return { players: [], enabled: false };
+    if (url.endsWith("/presence-now-config")) return now;
+    return { displays: [], enabled: true };
+  });
+  const { client } = mount(<DisplaysSettings makerspaceId={5} />);
+  const makeLink = screen.getByRole("button", { name: "Make a screen link" });
+  await waitFor(() => expect(makeLink).toBeEnabled());
+  fireEvent.click(makeLink);
+  expect(await screen.findByText("Screen links are unavailable.")).toBeVisible();
+  expect(client.getMutationCache().getAll()[0]?.state.error).toMatchObject({ status: 503, code: "unavailable" });
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  await waitFor(() => expect(writes()).toHaveLength(2));
+  expect(writes()[0][1].headers["Idempotency-Key"]).toEqual(expect.any(String));
+  expect(writes()[1]).toEqual(writes()[0]);
 });
 
 it.each([
@@ -130,7 +164,7 @@ it("uses the visible slide label as the input’s accessible name", async () => 
   staffRequest.mockResolvedValue(now);
   mount(<ul><DisplayRow makerspaceId={5} spaceName="Lab" row={row} players={[]} onChanged={vi.fn()} /></ul>);
   const slides = within(screen.getByRole("group", { name: "Seconds per slide" }));
-  expect(slides.getByRole("textbox", { name: "Here now" })).toHaveAccessibleName("Here now");
+  expect(slides.getByRole("spinbutton", { name: "Here now" })).toHaveAccessibleName("Here now");
 });
 
 it("updates a screen and its players with separate requests", async () => {

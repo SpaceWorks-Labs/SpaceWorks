@@ -3,27 +3,19 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { FlowLayout } from "../../../components/layouts";
-import { Field, KeyValueCard, SegmentedControl } from "../../../components/ui";
+import { Field, KeyValueCard } from "../../../components/ui";
 import { formatMoney } from "../paymentsApi";
 import { validateRefundAmount } from "../PaymentRefundDialog";
 import { RefundReceiptFields, useRefundReceipt } from "../RefundReceiptFields";
 import {
-  EVENT_TICKET_SUBJECTS, REASON_LABELS, approveRefundCase, caseErrorMessage, declineRefundCase, invalidateRefundViews, type RefundCase,
+  EVENT_TICKET_SUBJECTS, REASON_LABELS, approveRefundCase, caseErrorMessage, declineRefundCase, invalidateRefundViews, refundCaseCurrency, type RefundCase,
 } from "./refundsApi";
 import { PolicySnapshotLine } from "./RefundCaseRow";
 import { MembershipRefundExtras } from "./MembershipRefundExtras";
 
 type Mode = "approve" | "decline";
 
-/** The amount staff start from: what the policy owes, else everything still refundable. */
-export function suggestedAmount(row: Pick<RefundCase, "due_amount" | "refundable_balance">) {
-  // Hand back the server's own string so a KWD fils (12.345) is never rounded to two places.
-  const balance = Number(row.refundable_balance);
-  const due = Number(row.due_amount);
-  return due > 0 && due < balance ? row.due_amount : row.refundable_balance;
-}
-
-/** Mount with `key={case.id}` so each case starts from its own suggestion. */
+/** Mount with `key={case.id}` so each case starts with a blank decision. */
 export function RefundDecisionDialog({ makerspaceId, refundCase, onClose, cancelTicketsAvailable = false }: {
   makerspaceId: number; refundCase: RefundCase; onClose: () => void;
   /** The space's `events.refund_cancels_tickets` switch; the tick shows only on an event ticket charge. */
@@ -32,8 +24,8 @@ export function RefundDecisionDialog({ makerspaceId, refundCase, onClose, cancel
   const queryClient = useQueryClient();
   const offline = refundCase.payment.status === "paid_offline";
   const balance = Number(refundCase.refundable_balance);
-  const [mode, setMode] = useState<Mode>("approve");
-  const [amount, setAmount] = useState(() => suggestedAmount(refundCase));
+  const [mode, setMode] = useState<Mode | "">("");
+  const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [keepMembership, setKeepMembership] = useState(false);
   const [cancelTickets, setCancelTickets] = useState(false);
@@ -42,7 +34,9 @@ export function RefundDecisionDialog({ makerspaceId, refundCase, onClose, cancel
   const membership = refundCase.area === "membership" && refundCase.reason_code !== "price_drop";
   const receipt = useRefundReceipt();
   const [problem, setProblem] = useState<string | null>(null);
-  const money = (value: string) => formatMoney(value, refundCase.payment.currency);
+  const currency = refundCaseCurrency(refundCase);
+  const money = (value: string) => formatMoney(value, currency);
+  const paid = formatMoney(refundCase.payment.amount, refundCase.payment.currency);
   const mutation = useMutation({
     mutationFn: () => mode === "decline"
       ? declineRefundCase(makerspaceId, refundCase.id, note.trim())
@@ -55,14 +49,15 @@ export function RefundDecisionDialog({ makerspaceId, refundCase, onClose, cancel
     onError: () => invalidateRefundViews(queryClient, makerspaceId),
   });
   const submit = () => {
+    if (!mode) return;
     const found = mode === "decline"
       ? (note.trim() ? null : t`Tell the member why. They will see this note.`)
-      : validateRefundAmount(amount, balance) ?? (offline ? receipt.dateProblem() : null);
+      : validateRefundAmount(amount, balance, currency) ?? (offline ? receipt.dateProblem() : null);
     setProblem(found);
     if (!found) mutation.mutate();
   };
   const total = money(amount || "0");
-  const label = mode === "decline" ? t`Decline refund`
+  const label = !mode ? t`Save decision` : mode === "decline" ? t`Decline refund`
     : offline ? t`Record ${total} returned` : t`Refund ${total}`;
   const error = problem ?? (mutation.error ? caseErrorMessage(mutation.error) : null);
 
@@ -70,10 +65,10 @@ export function RefundDecisionDialog({ makerspaceId, refundCase, onClose, cancel
     state={{ status: "ready" }} title={refundCase.payment.member_name ? t`Refund for ${refundCase.payment.member_name}` : t`Refund for a member`}
     steps={[{ key: "decide", label: t`Decision`, state: "current" }]} current="decide"
     footer={{ next: { label, pending: mutation.isPending, pendingLabel: t`Saving decision…`, onClick: submit,
-      disabled: mode === "approve" && balance <= 0 } }}
+      disabled: !mode || (mode === "approve" && (!amount.trim() || balance <= 0)) } }}
     work={<div className="grid gap-4">
       <KeyValueCard title={refundCase.payment.subject_label} items={[
-        { label: t`Paid`, value: offline ? t`${money(refundCase.payment.amount)} · in person` : t`${money(refundCase.payment.amount)} · online` },
+        { label: t`Paid`, value: offline ? t`${paid} · in person` : t`${paid} · online` },
         { label: t`Policy says`, value: money(refundCase.due_amount) },
         { label: t`Left to refund`, value: money(refundCase.refundable_balance) },
         { label: t`Why`, value: REASON_LABELS[refundCase.reason_code] },
@@ -82,8 +77,17 @@ export function RefundDecisionDialog({ makerspaceId, refundCase, onClose, cancel
       {refundCase.needs_finance_approval ? <p className="text-sm text-muted">{t`A price difference: only the Space Manager or a finance admin (view finance and record payments) can approve or decline it.`}</p> : null}
       {refundCase.member_reason ? <blockquote className="border-l-2 border-line pl-3 text-sm text-ink">
         “{refundCase.member_reason}”</blockquote> : null}
-      <SegmentedControl label={t`Decision`} value={mode} fullWidth onChange={(value) => { setMode(value as Mode); setProblem(null); }}
-        options={[{ value: "approve", label: t`Approve` }, { value: "decline", label: t`Decline` }]} />
+      <fieldset className="flex flex-wrap gap-4" disabled={mutation.isPending}>
+        <legend className="font-semibold">{t`Decision`}</legend>
+        <label className="flex min-h-11 items-center gap-2">
+          <input type="radio" name="refund-decision" checked={mode === "approve"}
+            onChange={() => { setMode("approve"); setProblem(null); }} />{t`Approve`}
+        </label>
+        <label className="flex min-h-11 items-center gap-2">
+          <input type="radio" name="refund-decision" checked={mode === "decline"}
+            onChange={() => { setMode("decline"); setProblem(null); }} />{t`Decline`}
+        </label>
+      </fieldset>
       {mode === "approve" ? <>
         <Field label={t`Amount to refund`}>
           <input className="desk-input" inputMode="decimal" value={amount}

@@ -3,8 +3,9 @@ from apps.operations.durable_dispatch import dispatch
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import status
+from rest_framework import serializers
 from rest_framework.exceptions import NotFound
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -65,6 +66,11 @@ class DataExportListCreateView(APIView):
             400: OpenApiResponse(description="Invalid fidelity or quota/module policy failure."),
             403: OpenApiResponse(description="MANAGE_MAKERSPACE is required."),
             429: OpenApiResponse(description="Export creation rate limit exceeded."),
+            503: inline_serializer(
+                name="ExportDispatchUnavailable",
+                fields={"detail": serializers.CharField(), "code": serializers.CharField(),
+                        "job_id": serializers.UUIDField()},
+            ),
         },
     )
     def post(self, request, makerspace_id):
@@ -72,7 +78,15 @@ class DataExportListCreateView(APIView):
         serializer = DataExportCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         job = services.create_export_job(request.user, makerspace)
-        dispatch(run_data_export_task, str(job.pk))
+        try:
+            dispatch(run_data_export_task, str(job.pk))
+        except Exception:
+            detail = gettext("The export worker is unavailable.")
+            services._fail_job(job, DataExportJob.FailureCode.INTERNAL_ERROR, detail)
+            return Response(
+                {"detail": detail, "code": "export_dispatch_unavailable", "job_id": str(job.pk)},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
         job.refresh_from_db()
         return Response(DataExportJobSerializer(job).data, status=status.HTTP_201_CREATED)
 
@@ -150,19 +164,18 @@ class DataExportDownloadView(APIView):
             (200, "application/zip"): bytes,
             (200, "application/octet-stream"): bytes,
             404: OpenApiResponse(description="Download link is invalid, expired, or used."),
+            423: OpenApiResponse(description="The source tenant is frozen."),
             503: OpenApiResponse(description="Archive storage is unavailable."),
         },
     )
     def get(self, request, job_id, token):
         try:
-            job = services.consume_download_token(job_id, token)
+            job, body = services.open_download(job_id, token)
         except services.DownloadTokenError as exc:
             raise NotFound(str(exc)) from exc
-        try:
-            body = storage.open_archive(job.object_key)
         except storage.ExportStorageError:
             return Response(
-                {"detail": gettext("The export archive is temporarily unavailable.")},
+                {"detail": gettext("The export archive is temporarily unavailable."), "code": "storage_unavailable"},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
         portable = job.fidelity == "PORTABLE"

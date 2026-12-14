@@ -32,7 +32,8 @@ export function PlatformChannelUsage({ period, spaces = [] }: { period: Analytic
         <option value="">{t`Every space`}</option>
         {present.map(id => <option key={id} value={id}>{spaceName(id)}</option>)}
       </select></label> : null}
-    <ChannelUsagePanel rows={rows} meta={analyticsMeta(source.data) as { definition?: string; limitations?: string } | undefined}
+    <ChannelUsagePanel rows={rows} period={period}
+      scope={selected ? spaces.find(space => space.id === Number(selected))?.slug ?? `space-${selected}` : "platform"} meta={analyticsMeta(source.data) as { definition?: string; limitations?: string } | undefined}
       loading={source.isLoading} error={source.error} onRetry={isRetryable(source.error) ? () => void source.refetch() : undefined} spaceName={selected ? undefined : spaceName} />
   </section>;
 }

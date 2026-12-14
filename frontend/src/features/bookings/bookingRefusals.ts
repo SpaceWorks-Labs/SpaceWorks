@@ -7,7 +7,10 @@ import { StructuredApiError } from "../../lib/api/errors";
  * a refusal with no code is still the generic `invalid_transition` and keeps its own handling.
  */
 export function bookingRefusalText(error: unknown): string | undefined {
-  if (!(error instanceof StructuredApiError) || error.status !== 409) return undefined;
+  if (!(error instanceof StructuredApiError)) return undefined;
+  if (error.status === 403 && error.code === "machine_access_expired") return t`The booker's machine access has ended. A space manager can renew it in Machines, under Machine access.`;
+  if (error.status === 403 && error.code === "no_machine_access") return t`The booker needs machine access before this booking can be approved.`;
+  if (error.status !== 409) return undefined;
   switch (error.code) {
     case "booking_status_conflict": return t`This booking was just changed by someone else. It has been refreshed; check its current status.`;
     case "booking_ended": return t`This booking has already ended, so it can't be approved.`;
@@ -20,6 +23,10 @@ export function bookingRefusalText(error: unknown): string | undefined {
     case "replacement_status_ineligible": return t`Only a rejected or cancelled booking can be replaced.`;
     case "space_inactive": return t`This space is switched off, so it can't take bookings or be changed.`;
     case "space_already_inactive": return t`This space is already switched off. The page has been refreshed.`;
+    case "machine_under_repair": return t`This machine is out of service for repair at that time. Choose another space or check with the front desk.`;
+    case "machine_tagged_out": return t`This machine is tagged out for safety. It must be cleared before the booking can be approved.`;
+    case "booking_quota_reached":
+    case "quota_reached": return t`This makerspace has reached its booking allowance. Contact the space for help.`;
     case "machine_retired": return t`The machine behind this space is retired, so it can't be booked.`;
     case "arrival_recorded": return t`The booker has already checked in. Reverse the arrival first.`;
     case "arrival_window_closed": return t`Arrival can be recorded from 30 minutes before the start until the booking ends.`;

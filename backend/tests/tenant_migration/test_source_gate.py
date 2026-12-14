@@ -53,6 +53,8 @@ def test_scoped_refusal_never_becomes_a_deployment_wide_423(settings):
     outsider = user("gate-outsider")
     make_membership(local, frozen)
     make_membership(outsider, unrelated)
+    manager = make_member("gate-standing-manager", frozen)
+    inventory_manager = make_member("gate-inventory-manager", frozen, membership_role="inventory_manager")
     _closed(frozen, actor)
 
     def request_membership(client, slug):
@@ -60,8 +62,15 @@ def test_scoped_refusal_never_becomes_a_deployment_wide_423(settings):
 
     local_client = bearer_client(local)
     outsider_client = bearer_client(outsider)
-    frozen_response = request_membership(local_client, frozen.slug)
-    assert (frozen_response.status_code, frozen_response.json()["code"]) == (423, "tenant_migration_quiesced")
+    for client in (local_client, bearer_client(inventory_manager)):
+        frozen_response = request_membership(client, frozen.slug)
+        local_missing = request_membership(client, "unknown-source-gate-space")
+        assert (local_missing.status_code, local_missing.json()["code"]) == (404, "not_found")
+        assert (frozen_response.status_code, frozen_response.json()["code"]) == (404, "not_found")
+        assert frozen_response.content == local_missing.content
+    manager_client = bearer_client(manager, recent=True)
+    notice = request_membership(manager_client, frozen.slug)
+    assert (notice.status_code, notice.json()["code"]) == (423, "tenant_migration_quiesced")
     missing = request_membership(outsider_client, "unknown-source-gate-space")
     concealed = request_membership(outsider_client, frozen.slug)
     assert (missing.status_code, missing.json()["code"]) == (404, "not_found")

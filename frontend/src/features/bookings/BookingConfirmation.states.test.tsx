@@ -26,6 +26,8 @@ it("shows the status and time, and offers the calendar download but no QR or pas
 it("a booking with a QR can replace it, and reloads the confirmation", async () => {
   show({ ...detail, qr_value: "q1" });
   fireEvent.click(await screen.findByRole("button", { name: "Replace private QR" }));
+  expect(request).not.toHaveBeenCalledWith("/public/lab/my-bookings/tok/rotate-checkin/", { method: "POST", body: "{}" });
+  fireEvent.click(screen.getByRole("button", { name: "Replace QR" }));
   await waitFor(() => expect(request).toHaveBeenCalledWith("/public/lab/my-bookings/tok/rotate-checkin/", { method: "POST", body: "{}" }));
   await waitFor(() => expect(request.mock.calls.filter(call => !call[1]).length).toBeGreaterThan(1));
 });

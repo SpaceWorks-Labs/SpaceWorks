@@ -136,11 +136,11 @@ def render_combined_calendar(space, user):
     from .services_calendar import _calendar, _event_component
 
     calendar = _calendar(f"{space.name} - My calendar")
+    since = timezone.now() - timedelta(days=90)
     bookings = _bookings(space, user)
     if bookings is not None:
         from apps.bookings.busy_overlay_ics import busy_components
 
-        since = timezone.now() - timedelta(days=90)
         for booking in bookings.filter(ends_at__gte=since).order_by("starts_at", "pk")[:LIMIT]:
             calendar.add_component(_booking_component(booking))
         for component in busy_components(bookings):
@@ -150,7 +150,8 @@ def render_combined_calendar(space, user):
     for component in (*_loan_due_components(space, user), *_term_end_components(space, user)):
         calendar.add_component(component)
     if module_enabled(space, "events"):
-        rows = registrations_for_space(space, user).select_related("event").order_by("event__starts_at", "pk")
+        rows = registrations_for_space(space, user).filter(event__ends_at__gte=since).select_related(
+            "event").order_by("event__starts_at", "pk")
         for registration in rows[:LIMIT]:
             component = _event_component(registration.event, registration=registration)
             if (registration.status == EventRegistration.Status.REGISTERED

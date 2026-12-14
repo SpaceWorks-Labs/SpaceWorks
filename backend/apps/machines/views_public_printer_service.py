@@ -10,6 +10,8 @@ from rest_framework.views import APIView
 
 from apps.apiclients.throttling import ClientTierRateThrottle
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER
+from apps.machines import job_intake
 from apps.machines.models import MachineServiceRequest
 from apps.machines.public_printer_service import public_pools, public_queues, public_status, stage_upload, submit_request
 from apps.machines.public_printer_service_serializers import PublicPrinterPoolSerializer, PublicPrinterQueueSerializer, PublicPrinterStatusSerializer, PublicPrinterSubmitResponseSerializer, PublicPrinterSubmitSerializer, PublicPrinterUploadSerializer
@@ -91,10 +93,11 @@ class PublicPrinterRequestView(APIView):
     throttle_classes = [ClientTierRateThrottle]
     throttle_scope = "print_request_submit"
 
-    @extend_schema(tags=["Public machine service"], request=PublicPrinterSubmitSerializer,
+    @extend_schema(tags=["Public machine service"], request=PublicPrinterSubmitSerializer, parameters=[IDEMPOTENCY_HEADER],
                    responses={201: PublicPrinterSubmitResponseSerializer, 400: OpenApiResponse(description="Invalid request."),
                               403: OpenApiResponse(ErrorSerializer),
-                              404: OpenApiResponse(ErrorSerializer, description="Public machine intake unavailable or module off.")})
+                              404: OpenApiResponse(ErrorSerializer, description="Public machine intake unavailable or module off."),
+                              409: OpenApiResponse(ErrorSerializer, description="Submission conflict, including idempotency_key_reused.")})
     def post(self, request, makerspace_slug):
         makerspace = get_public_makerspace(makerspace_slug)
         _require_printer_module(makerspace)
@@ -105,7 +108,9 @@ class PublicPrinterRequestView(APIView):
         require_public_machine_requester(request.user, makerspace)
         serializer = PublicPrinterSubmitSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        row = submit_request(makerspace, serializer.validated_data, request.user)
+        data = serializer.validated_data
+        key = job_intake.submission_key(request, data, surface="printer")
+        row = submit_request(makerspace, data, request.user, submission_key=key)
         return Response(PublicPrinterSubmitResponseSerializer(row).data, status=status.HTTP_201_CREATED)
 
 

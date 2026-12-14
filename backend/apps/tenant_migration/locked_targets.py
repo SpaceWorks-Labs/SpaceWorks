@@ -21,8 +21,9 @@ from apps.makerspaces.origin_scope_routes import (
 
 
 REPORT_ROUTES = {"problem-report-resolve", "problem-report-triage"}
-ROUTE_REFUSALS = REPORT_ROUTES | {"admin-inventory-image", "member-pledge", "public-inventory-watch", "qr-scan"}
+ROUTE_REFUSALS = REPORT_ROUTES | {"member-pledge", "public-inventory-watch", "qr-scan"}
 ENROLLMENT_ROUTES = {"devices:device-enrollment-challenge", "devices:device-enrollment-complete"}
+QR_CREATION_ROUTES = {"qr-boxes", "qr-containers", "qr-tools", "qr-external-assign"}
 
 
 def _absent_capture(value, candidate):
@@ -37,13 +38,23 @@ def _absent_capture(value, candidate):
 
 
 def missing_target(raw_request, match, original):
+    from .http_tenant_resolution import declaration_for
+
     captured = match.captured_kwargs or {}
+    declaration = declaration_for(match, raw_request.method)
     tenant_keys = (
         MAKERSPACE_KWARG_ROUTES.get(match.url_name), "makerspace_id", "makerspace_pk",
         "makerspace_slug", "public_code", "pk", "product_pk",
     )
     key = next((name for name in tenant_keys if name in captured), next(iter(captured), None))
-    original_data = original._full_data if original is not None else Empty
+    if declaration is not None:
+        if declaration.resolver == "object":
+            key = declaration.selector[0]
+        elif declaration.resolver == "holder":
+            key = "card_id"
+        elif declaration.resolver == "bulk":
+            key = None  # `decision` is a command, never an address.
+    original_data = original._full_data if original is not None else getattr(raw_request, "_source_gate_body", Empty)
     data = original_data
     body_key = _body_target_key(match.url_name, data)
     if key is None and body_key is None:
@@ -68,13 +79,16 @@ def missing_target(raw_request, match, original):
             if body_key is not None:
                 # QueryDict.copy() deep-copies values, including open upload files.
                 data = copy(original_data)
-                data[body_key] = f"missing-{candidate}" if body_key == "payload" else candidate
-                saved_data = original._full_data
-                original._full_data = data
-                try:
-                    targets, _recognized = authoritative_route_resolution(original)
-                finally:
-                    original._full_data = saved_data
+                text_key = body_key in {"payload", "makerspace_slug"} or match.url_name == "device-staff-grant"
+                data[body_key] = f"missing-{candidate}" if text_key else candidate
+                targets = set()
+                if original is not None:
+                    saved_data = original._full_data
+                    original._full_data = data
+                    try:
+                        targets, _recognized = authoritative_route_resolution(original)
+                    finally:
+                        original._full_data = saved_data
             else:
                 targets, _recognized = authoritative_route_resolution(raw_request)
             tenant = Q(pk=candidate)
@@ -91,13 +105,16 @@ def missing_target(raw_request, match, original):
 
 
 def _body_target_key(name, data):
+    from .http_tenant_objects import BODY_OBJECT_TARGETS, BODY_TARGETS
+
     if not hasattr(data, "get"):
         return None
     if name in BODY_SCOPED_ROUTES or (name in QR_PAYLOAD_ROUTES and data.get("makerspace_id")):
         return "makerspace_id"
     if name in QR_PAYLOAD_ROUTES:
         return "payload"
-    return None
+    keys = BODY_TARGETS.get(name, ()) or BODY_OBJECT_TARGETS.get(name, ())[:1]
+    return next((key for key in keys if data.get(key)), None)
 
 
 def validate_watch_input(view):
@@ -105,6 +122,21 @@ def validate_watch_input(view):
 
     if view.request.method == "POST":
         WatchInputSerializer(data=view.request.data).is_valid(raise_exception=True)
+
+
+def validate_qr_input(view, name):
+    from apps.boxes.serializers import CreateBoxQrSerializer, CreateToolQrSerializer
+    from apps.boxes.serializers_external import ExternalQrAssignSerializer
+
+    serializer_class = {
+        "qr-boxes": CreateBoxQrSerializer,
+        "qr-containers": CreateBoxQrSerializer,
+        "qr-tools": CreateToolQrSerializer,
+        "qr-external-assign": ExternalQrAssignSerializer,
+    }[name]
+    serializer = serializer_class(data=view.request.data, context={"request": view.request})
+    serializer.is_valid(raise_exception=True)
+    return serializer.validated_data
 
 
 def check_route_refusal(view, name):
@@ -154,11 +186,11 @@ def check_route_refusal(view, name):
     elif name == "public-inventory-watch":
         validate_watch_input(view)
         view.product(view.kwargs["makerspace_slug"], view.kwargs["pk"])
-    elif name == "admin-inventory-image":
-        view._product(request, view.kwargs["pk"])
 
 
 def refuse_missing_target(view, name):
+    if name in QR_CREATION_ROUTES:
+        validate_qr_input(view, name)
     if view.request.resolver_match.view_name in ENROLLMENT_ROUTES:
         from apps.tenant_migration.locked_device import refuse_missing_enrollment
 
@@ -172,4 +204,19 @@ def refuse_missing_target(view, name):
 
         validate_watch_input(view)
         get_public_makerspace(view.kwargs["makerspace_slug"])
+    if name == "public-technician-opt-in":
+        from apps.maintenance.repairs.optin import contact_for_token
+        from apps.maintenance.repairs.serializers_contacts import TechnicianOptInAcceptSerializer
+
+        TechnicianOptInAcceptSerializer(data=view.request.data).is_valid(raise_exception=True)
+        contact_for_token(None)
+    if name == "auth-claim-redeem":
+        from apps.accounts.serializers_claim import ClaimRedemptionSerializer
+
+        ClaimRedemptionSerializer(data=view.request.data).is_valid(raise_exception=True)
+    from .http_tenant_protocols import missing_protocol_response
+
+    response = missing_protocol_response(view, name)
+    if response is not None:
+        return response
     raise NotFound()

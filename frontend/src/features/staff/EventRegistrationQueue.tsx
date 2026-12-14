@@ -8,7 +8,8 @@ import { staffRequest } from "../../lib/api";
 import { consoleSessionHref } from "../../lib/api/sessionContext";
 import { formatDateTime } from "../../lib/format";
 import type { Paginated } from "../../lib/usePaginatedQuery";
-import { eventKeys } from "./eventsApiTypes";
+import { invalidateRegistrationViews, registrationQueueKey } from "./eventsRegistrationApi";
+export { registrationQueueKey } from "./eventsRegistrationApi";
 import { opsQueryState, opsStatusLabel } from "./opsPresentation";
 
 export type QueueRow = {
@@ -18,7 +19,7 @@ export type QueueRow = {
 export type RegistrationQueueFilter = "all" | QueueRow["status"];
 type Decision = "approve" | "promote" | "reject";
 
-export const registrationQueueKey = (makerspaceId: number) => ["event-registration-queue", makerspaceId] as const;
+
 
 /**
  * Registrations waiting on staff across the upcoming events this person may manage registrations for
@@ -43,13 +44,7 @@ export function useRegistrationDecision(makerspaceId: number) {
   return useMutation({
     mutationFn: ({ row, decision }: { row: QueueRow; decision: Decision }) =>
       staffRequest(`/admin/event-registrations/${row.id}/${decision}/`, { method: "POST", body: JSON.stringify({}) }),
-    onSuccess: (_data, { row }) => Promise.all([
-      client.invalidateQueries({ queryKey: registrationQueueKey(makerspaceId) }),
-      client.invalidateQueries({ queryKey: eventKeys.registrations(row.event.id) }),
-      client.invalidateQueries({ queryKey: eventKeys.detail(row.event.id) }),
-      client.invalidateQueries({ queryKey: eventKeys.list(makerspaceId) }),
-      client.invalidateQueries({ queryKey: ["dashboard", makerspaceId] }),
-    ]),
+    onSuccess: (_data, { row }) => invalidateRegistrationViews(client, makerspaceId, row.event.id),
   });
 }
 

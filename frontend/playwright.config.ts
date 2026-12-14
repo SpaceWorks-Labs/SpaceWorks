@@ -6,6 +6,10 @@ import { defineConfig, devices } from "@playwright/test";
 // Locally and in CI: scripts/dev.sh up --build, then scripts/dev.sh e2e.
 declare const process: { env: Record<string, string | undefined> };
 
+const utility = process.env.E2E_OVERLAP_UTILITY === "1";
+const managed = process.env.E2E_OVERLAP_MANAGED === "1";
+const chartsOrigin = "http://localhost:5175";
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: false,
@@ -19,5 +23,16 @@ export default defineConfig({
     trace: "retain-on-failure",
     video: "off",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  webServer: utility ? {
+    command: "node ./node_modules/vite/bin/vite.js --mode chart-test --host localhost --port 5175 --strictPort",
+    url: chartsOrigin,
+    reuseExistingServer: false,
+  } : undefined,
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: "**/utility.spec.ts", grepInvert: /@managed-overlap/ },
+    ...(managed ? [{ name: "managed-overlap", testMatch: "**/ui-overlap/overlap.spec.ts",
+      grep: /@managed-overlap/, use: { ...devices["Desktop Chrome"] } }] : []),
+    ...(utility ? [{ name: "utility-overlap", testMatch: "**/ui-overlap/utility.spec.ts",
+      use: { ...devices["Desktop Chrome"], baseURL: chartsOrigin, trace: "off" as const } }] : []),
+  ],
 });

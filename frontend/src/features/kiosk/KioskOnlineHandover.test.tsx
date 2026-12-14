@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { StructuredApiError } from "../../lib/api/errors";
 import { KioskOnlineHandover } from "./KioskOnlineHandover";
 import * as api from "./kioskApi";
 
-vi.mock("./kioskApi", () => ({ loadWorkPackage: vi.fn(), prepareEvidence: vi.fn(), runOnlineCommand: vi.fn() }));
+vi.mock("./kioskApi", async original => ({ ...await original<typeof import("./kioskApi")>(), loadWorkPackage: vi.fn(), prepareEvidence: vi.fn(), runOnlineCommand: vi.fn() }));
 vi.mock("../staff/panels/EvidenceUpload", () => ({ EvidenceUpload: ({ onUploaded }: { onUploaded: (id: number) => void }) =>
   <button type="button" onClick={() => onUploaded(7)}>Upload photo</button> }));
 
@@ -27,6 +28,24 @@ describe("kiosk kit capture", () => {
     fireEvent.click(screen.getByRole("button", { name: "Issue items" }));
     await waitFor(() => expect(api.runOnlineCommand).toHaveBeenCalledWith("desk", "lease", "reviewed_issue",
       expect.objectContaining({ request_id: 4, evidence_id: 7, kit_checklist: [{ key: "bits", present: 11 }] })));
+  });
+
+  it.each([
+    [409, "lease_expired", "Unlock the station again to continue."],
+    [400, "box_validation_error", "Check that the box belongs to this request and is available."],
+    [409, "invalid_transition", "The request changed. Load it again before continuing."],
+  ])("shows the recovery action for %s %s", async (status, code, message) => {
+    vi.mocked(api.loadWorkPackage).mockResolvedValue({ kind: "reviewed_request", id: 4, status: "accepted",
+      display_label: "Request #4", person_display: "Member", box: null, lines: [], return_resolutions: [],
+      expires_at: "2999-01-01T00:00:00Z", command_age_limit_seconds: 3600, evidence_max_bytes: 10000 });
+    vi.mocked(api.runOnlineCommand).mockRejectedValueOnce(new StructuredApiError(status, { code, detail: "Command refused." }));
+    render(<KioskOnlineHandover token="desk" makerspaceId={1} lease={{ lease_token: "lease", lease_id: "id",
+      expires_at: "2999-01-01T00:00:00Z", allowed_actions: [], permitted_operations: ["assign_box"] }} />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Request number" }), { target: { value: "4" } });
+    fireEvent.click(screen.getByRole("button", { name: "Load request" }));
+    fireEvent.change(await screen.findByRole("textbox", { name: "Box code" }), { target: { value: "BOX9" } });
+    fireEvent.click(screen.getByRole("button", { name: "Assign box" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
   });
 
   it("keeps cancellation blocked while a new work package is loading", async () => {

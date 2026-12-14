@@ -49,6 +49,7 @@ VIEWS = (
              Col("status", "c.status", "Case state."),
              Col("due_amount", "c.due_amount", "Amount the policy says is due."),
              Col("approved_amount", "c.approved_amount", "Amount staff approved."),
+             Col("currency", "coalesce(c.policy_snapshot->>'capture_currency', p.currency)", "Currency of the case amounts."),
              Col("created_at", "c.created_at", "Opened."),
              Col("decided_at", "c.decided_at", "Decided."),
          )),

@@ -1,6 +1,8 @@
 from django.contrib import admin
+from django.db import transaction
 from unfold.admin import ModelAdmin
 
+from apps.audit import services as audit
 from apps.procurement.models import ToBuyItem, ToBuyReceipt
 from apps.separability.tombstones import app_is_tombstoned
 from config.admin_access import SuperuserOnlyModelAdmin
@@ -21,7 +23,7 @@ class ToBuyItemAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
     )
     list_filter = ("kind", "status", "machine_type", "makerspace")
     search_fields = ("name", "link", "vendor_name", "makerspace__name", "makerspace__slug")
-    readonly_fields = ("created_by", "purchaser", "ordered_at", "received_at", "created_at", "updated_at")
+    readonly_fields = ("created_by", "purchaser", "status", "ordered_at", "received_at", "created_at", "updated_at")
     fields = (
         "makerspace",
         "kind",
@@ -40,6 +42,23 @@ class ToBuyItemAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
         "created_at",
         "updated_at",
     )
+
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        return (*fields, "makerspace", "kind", "machine_type") if obj is not None else fields
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @transaction.atomic
+    def save_model(self, request, obj, form, change):
+        if form.changed_data:
+            obj.save(update_fields=[*form.changed_data, "updated_at"])
+            audit.record(request.user, "procurement.item_updated", makerspace=obj.makerspace, target=obj)
 
 
 class ToBuyReceiptAdmin(SuperuserOnlyModelAdmin, ModelAdmin):

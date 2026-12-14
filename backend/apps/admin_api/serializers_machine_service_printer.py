@@ -4,6 +4,7 @@ from decimal import Decimal
 from rest_framework import serializers
 
 from apps.machines.models import MachineConsumablePool, MachineUsageEntry
+from apps.payments.money_fields import MoneyField
 
 
 class PrinterPoolSerializer(serializers.ModelSerializer):
@@ -68,15 +69,17 @@ class TypedManualUsageSerializer(serializers.Serializer):
     grams = serializers.DecimalField(required=False, max_digits=12, decimal_places=2, min_value=Decimal("0"), default=Decimal("0"))
     quantity = serializers.DecimalField(required=False, max_digits=12, decimal_places=2, min_value=Decimal("0"))
     metering_unit = serializers.ChoiceField(choices=("minutes", "weight", "volume", "length", "count"), required=False)
+    price = MoneyField(required=False, allow_null=True, min_value=Decimal("0"))
     note = serializers.CharField(required=False, allow_blank=True, max_length=255)
 
 
 class TypedManualUsageResponseSerializer(serializers.ModelSerializer):
+    price = MoneyField(read_only=True, allow_null=True)
     machine_id = serializers.IntegerField(read_only=True)
     consumable_pool_id = serializers.IntegerField(read_only=True, allow_null=True)
     service_request_id = serializers.IntegerField(read_only=True, allow_null=True)
 
     class Meta:
         model = MachineUsageEntry
-        fields = ("id", "machine_id", "consumable_pool_id", "service_request_id", "duration_minutes", "outcome", "percent_complete", "reason", "consumed_grams", "metering_unit", "consumed_quantity", "hours", "note", "member", "started_at", "created_at")
+        fields = ("id", "machine_id", "consumable_pool_id", "service_request_id", "duration_minutes", "outcome", "percent_complete", "reason", "consumed_grams", "metering_unit", "consumed_quantity", "hours", "price", "note", "member", "started_at", "created_at")
         read_only_fields = fields

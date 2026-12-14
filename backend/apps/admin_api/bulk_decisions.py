@@ -61,6 +61,10 @@ class BulkResultSerializer(serializers.Serializer):
     ids = serializers.ListField(child=serializers.IntegerField())
 
 
+class RefundBulkIds(BulkIds):
+    keep_membership = serializers.BooleanField(required=False)
+
+
 @contextmanager
 def _bulk_row(pk):
     """Use the same row-attributed refusal during preparation and decision."""
@@ -235,16 +239,27 @@ class RefundCaseBulkDecideView(_BulkView):
 
     @extend_schema(tags=["Payments"], summary="Approve or decline many refund cases (all or nothing)",
                    description=("`decision` in the path: approve | decline (decline needs `reason`, the note shown to "
-                                "the member). Approve takes each case's due amount; an offline-paid case needs its own "
-                                "receipt, so it fails the batch and is decided singly."),
-                   request=BulkIds, responses={200: BulkResultSerializer, **ERRORS})
+                                "the member). Approve takes each case's due amount and requires `keep_membership` "
+                                "for membership cases (400 `keep_membership_required`). Offline-paid cases need "
+                                "individual receipts and fail the batch."),
+                   request=RefundBulkIds, responses={200: BulkResultSerializer, **ERRORS})
     def post(self, request, makerspace_id, decision):
         if decision not in ("approve", "decline"):
             raise serializers.ValidationError({"decision": gettext("Use approve or decline.")})
         self.makerspace_id = makerspace_id
         from apps.payments.refund_case_access import require_queue
         require_queue(request.user, makerspace_id)  # 782: request-level 404/403 ahead of any per-row 409
-        return super().post(request, decision)
+        payload = RefundBulkIds(data=request.data)
+        payload.is_valid(raise_exception=True)
+        # DRF's HTML BooleanField treats an omitted checkbox as false. This choice must be sent explicitly.
+        self.keep_membership = payload.validated_data.get("keep_membership") if "keep_membership" in request.data else None
+        try:
+            return super().post(request, decision)
+        except BulkFailed as exc:
+            cause = exc.detail["cause"]
+            if isinstance(cause, dict) and cause.get("code") == "keep_membership_required":
+                raise exc.__cause__ from None
+            raise
 
     def decide(self, actor, pk, decision, reason):
         from apps.payments.refund_case_access import get_visible_case, require_queue
@@ -253,6 +268,6 @@ class RefundCaseBulkDecideView(_BulkView):
         require_queue(actor, self.makerspace_id)
         case = get_visible_case(actor, self.makerspace_id, pk)
         if decision == "approve":
-            approve_case(case, actor=actor)
+            approve_case(case, actor=actor, keep_membership=self.keep_membership)
         else:
             decline_case(case, actor=actor, note=reason)

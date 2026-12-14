@@ -19,7 +19,9 @@ beforeEach(() => {
 });
 
 it("books a space for an organization through its contact member", async () => {
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  render(<QueryClientProvider client={client}>
     <StaffOrganizationBookingForm makerspaceId={2} space={space} /></QueryClientProvider>);
   const submit = screen.getByRole("button", { name: "Create organization booking" });
   fireEvent.change(await screen.findByRole("combobox", { name: "Organization" }), { target: { value: "5" } });
@@ -33,4 +35,6 @@ it("books a space for an organization through its contact member", async () => {
       starts_at: new Date("2030-01-01T10:00").toISOString(), ends_at: new Date("2030-01-01T12:00").toISOString(), note: "" }),
   }));
   expect(await screen.findByText("Booking created.")).toBeInTheDocument();
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["organization-hours"] });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["payments", 2] });
 });

@@ -61,7 +61,8 @@ def replace_organizers(event, *, actor, organization_ids):
 
     old_ids = sorted(link.organization_id for link in existing)
     if old_ids != sorted(requested):
-        EventOrganizer.objects.filter(pk__in=[link.pk for link in existing]).delete()
+        removed = existing_ids - set(requested)
+        EventOrganizer.objects.filter(event=locked_event, organization_id__in=removed).delete()
         EventOrganizer.objects.bulk_create(
             [
                 EventOrganizer(
@@ -69,7 +70,7 @@ def replace_organizers(event, *, actor, organization_ids):
                     organization=organization,
                     created_by=actor,
                 )
-                for organization in organizations
+                for organization in organizations if organization.pk in newly_assigned
             ]
         )
         audit.record(

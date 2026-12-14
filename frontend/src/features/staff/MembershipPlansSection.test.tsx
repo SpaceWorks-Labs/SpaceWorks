@@ -97,6 +97,35 @@ describe("MembershipPlansSection", () => {
 });
 
 describe("MemberTermsDialog", () => {
+  it("lists candidate credits and submits the staff selection after confirmation", async () => {
+    let waiting = true;
+    staffRequest.mockImplementation((path: string, options?: RequestInit) => {
+      if (path.endsWith("/cancel")) {
+        waiting = false;
+        return Promise.resolve({ ...terms[0], renewal_credit_review: null });
+      }
+      if (path.endsWith("/terms")) return Promise.resolve([{ ...terms[0], renewal_credit_review: waiting ? {
+        requested_at: "2026-08-01T00:00:00Z", can_resolve: true,
+        candidates: [{ id: 13, amount: "7.50", currency: "usd", applied_at: "2026-08-01T00:00:00Z" }],
+      } : null }]);
+      return route(path, options);
+    });
+    wrap(<MemberTermsDialog makerspaceId={7} membershipId={11} memberName="Ada Lovelace" onClose={vi.fn()} />);
+
+    const credit = await screen.findByRole("checkbox", { name: /Credit 13/ });
+    expect(screen.getByText("Renewal cancellation needs credit review")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Restore verified credits" })).toBeDisabled();
+    fireEvent.click(credit);
+    fireEvent.click(screen.getByRole("button", { name: "Restore verified credits" }));
+    const confirmation = screen.getByRole("dialog", { name: "Restore the selected credits?" });
+    fireEvent.click(within(confirmation).getByRole("button", { name: "Restore credits" }));
+
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/membership-terms/5/cancel", {
+      method: "POST", body: JSON.stringify({ credit_review: { credit_ids: [13], currency: "usd" } }),
+    }));
+    await waitFor(() => expect(screen.queryByText("Renewal cancellation needs credit review")).not.toBeInTheDocument());
+  });
+
   it("shows the member's terms, starts a new one on the chosen plan and cancels the active one", async () => {
     const onClose = vi.fn();
     const { container } = wrap(
@@ -109,6 +138,8 @@ describe("MemberTermsDialog", () => {
     // Only the active plan is offered; the inactive Summer pass is not.
     expect(screen.getByRole("combobox", { name: "Plan" })).not.toHaveTextContent("Summer pass");
 
+    expect(screen.getByRole("button", { name: "Start term" })).toBeDisabled();
+    fireEvent.change(screen.getByRole("combobox", { name: "Plan" }), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Start term" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith(
       "/admin/memberships/11/terms",

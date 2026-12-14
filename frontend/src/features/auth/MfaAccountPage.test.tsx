@@ -18,6 +18,7 @@ it("regenerates, copies and acknowledges existing recovery codes without another
   expect(await screen.findByText("Authenticator on")).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Confirm your current password"), { target: { value: "current-password" } });
   fireEvent.click(screen.getByRole("button", { name: "Regenerate recovery codes" }));
+  fireEvent.click(screen.getByRole("button", { name: "Regenerate codes" }));
   expect(await screen.findByRole("heading", { name: "Save your recovery codes" })).toBeInTheDocument();
   expect(request).toHaveBeenCalledWith("/auth/mfa/recovery", { method: "POST", body: JSON.stringify({ password: "current-password" }) });
   expect(clear).toHaveBeenCalledTimes(1);

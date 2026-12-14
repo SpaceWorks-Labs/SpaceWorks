@@ -63,8 +63,10 @@ class RefundCaseListView(APIView):
         pager = StaffListPagination()
         page = pager.paginate_queryset(rows.order_by("-created_at", "-pk"), request, view=self)
         labels = resolve_subject_labels([case.payment for case in page])
-        return pager.get_paginated_response(
+        response = pager.get_paginated_response(
             RefundCaseSerializer(page, many=True, context={"payment_subject_labels": labels}).data)
+        response.data["bulk_keep_membership"] = True
+        return response
 
 
 class RefundCaseDetailView(APIView):
@@ -85,7 +87,8 @@ class RefundCaseApproveView(APIView):
         description=(
             "Requires subject authority for the charge (view_finance alone is read-only). `amount` "
             "defaults to the due amount, re-clamped to the refundable balance. An online charge raises "
-            "a provider refund after commit; if the provider refuses it the case becomes "
+            "a provider refund after commit; a late or duplicate capture uses its own provider payment "
+            "and refundable balance. If the provider refuses the refund the case becomes "
             "`approval_failed` (retry or decline). An offline charge requires record_payment and a "
             "`receipt` (method, reference, refunded_at) and is recorded as a manual refund. Audited. "
             "`cancel_tickets` (behind `events.refund_cancels_tickets`, event charges only) also cancels the "

@@ -106,7 +106,7 @@ class WarrantyDocumentUrlView(APIView):
         document = resolve_document(request.user, pk)
         enforce(request.user, document.warranty)
         try:
-            url = storage.presigned_get_url(document.object_key)
+            url = storage.presigned_get_url(document.object_key, filename=document.original_filename or f"warranty-{document.pk}")
         except StorageUnavailable:
             return storage_unavailable_response()
         return Response({"url": url})

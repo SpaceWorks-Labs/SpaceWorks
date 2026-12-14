@@ -1,7 +1,7 @@
 """Membership identity and outcome helpers shared by admission and legacy paths."""
 from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
-from apps.makerspaces.models import MakerspaceRole
+from apps.makerspaces.models import MakerspaceMembership, MakerspaceRole
 
 
 class MembershipOutcome(dict):
@@ -30,6 +30,18 @@ def _eligible_user(user):
 
 def _approvable_user(user):
     return bool(user and user.is_active and user.email)
+
+
+def was_revoked_by_staff(membership):
+    return bool(membership and membership.status == "revoked" and membership.revoked_by_id != membership.user_id)
+
+
+def staff_revoked(makerspace, user_id):
+    """Read under the makerspace lock that serializes admission and revocation."""
+    membership = MakerspaceMembership.objects.filter(
+        makerspace=makerspace, user_id=user_id, status="revoked",
+    ).only("status", "user_id", "revoked_by_id").first()
+    return was_revoked_by_staff(membership)
 
 
 def _is_community_invitation(role):

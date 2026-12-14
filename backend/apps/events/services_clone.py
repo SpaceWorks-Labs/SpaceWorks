@@ -19,8 +19,9 @@ from apps.makerspaces.resource_clone import (
 )
 from apps.makerspaces.event_asset_transaction import event_asset_transaction
 
-TICKET_FIELDS = ("name", "amount", "audience", "capacity", "sales_start_at", "sales_end_at", "is_active",
-                 "purpose", "contributor_capacity_policy")
+from .ticketing import TICKET_FIELDS
+
+
 SURVEY_FIELDS = ("title", "thank_you_text", "questions")
 
 

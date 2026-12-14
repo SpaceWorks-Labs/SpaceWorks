@@ -8,6 +8,7 @@ export type AnthiasPlayer = { id: number; name: string; host_url: string; userna
 export type AnthiasPlayerList = { enabled: boolean; allow_private_hosts: boolean; players: AnthiasPlayer[] };
 export type AnthiasPlayerInput = Partial<{ name: string; host_url: string; username: string; password: string }>;
 export type AnthiasTest = { ok: boolean; reason: string; api_version: string; anthias_version: string };
+type AnthiasRemoval = { cleanup_failed_count: number };
 
 export type NowSection = "here_now" | "machines" | "events" | "public_stats" | "opening_hours";
 export const NOW_SECTIONS: NowSection[] = ["here_now", "machines", "events", "public_stats", "opening_hours"];
@@ -23,7 +24,7 @@ export const anthiasApi = {
     staffRequest<AnthiasPlayer>(`${base(id)}/anthias-players`, { method: "POST", body: JSON.stringify(input) }),
   update: (id: number, playerId: number, input: AnthiasPlayerInput) =>
     staffRequest<AnthiasPlayer>(`${base(id)}/anthias-players/${playerId}`, { method: "PATCH", body: JSON.stringify(input) }),
-  remove: (id: number, playerId: number) => staffRequest<void>(`${base(id)}/anthias-players/${playerId}`, { method: "DELETE" }),
+  remove: (id: number, playerId: number) => staffRequest<AnthiasRemoval | undefined>(`${base(id)}/anthias-players/${playerId}`, { method: "DELETE" }),
   test: (id: number, playerId: number) => staffRequest<AnthiasTest>(`${base(id)}/anthias-players/${playerId}/test`, { method: "POST" }),
   sync: (id: number, playerId: number) => staffRequest<AnthiasPlayer>(`${base(id)}/anthias-players/${playerId}/sync`, { method: "POST" }),
   setPlayers: (id: number, displayId: number, playerIds: number[]) =>

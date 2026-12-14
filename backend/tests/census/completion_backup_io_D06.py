@@ -13,7 +13,7 @@ OWNERS = {
     "apps/backup/storage_promotion.py": ("stream_verify", "create_final_from_staging", "object_exists"),
     "apps/backup/management/commands/fetch_offsite_archive.py": ("Command._list",),
     "apps/backup/object_restore.py": ("_head", "_prepare_rollback", "_upload_replacement",
-                                   "rollback_objects", "cleanup_rollback_objects"),
+                                   "rollback_objects"),
     "apps/backup/object_restore_versions.py": ("delete_versions_newer_than_marker",),
     "apps/backup/managed/staging.py": ("_download",),
 }
@@ -90,8 +90,9 @@ def _restore(module, site, fault, tmp_path):
     if site.owner == "_upload_replacement":
         path = tmp_path / "replacement"
         path.write_bytes(b"test")
-        return (lambda: module._upload_replacement({"bucket_kind": "private", "key": key}, path),
-                type(fault.error), lambda: None)
+        item = {"bucket_kind": "private", "key": key, "size": len(fault.data),
+                "sha256": sha256(fault.data).hexdigest()}
+        return lambda: module._upload_replacement(item, path), type(fault.error), lambda: None
     restore, space = restore_fixture()
     if site.owner == "_prepare_rollback":
         call = lambda: module._prepare_rollback(restore, {"key": key, "bucket_kind": "private",
@@ -103,9 +104,7 @@ def _restore(module, site, fault, tmp_path):
         return call, module.ObjectRestoreError, check
     row = RestoreRollbackObject.objects.create(restore=restore, bucket_kind="private", source_key=key,
         source_was_absent=False, copy_key="", expires_at=restore.requested_at)
-    if site.owner == "cleanup_rollback_objects":
-        row.source_version_id = "v1"
-    elif site.callee.endswith("copy_object"):
+    if site.callee.endswith("copy_object"):
         row.copy_key = "rollback/" + key
     elif site.ordinal == 2:
         row.source_version_id = "v1"

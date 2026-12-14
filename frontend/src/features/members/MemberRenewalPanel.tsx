@@ -20,6 +20,7 @@ export function MemberRenewalPanel({ makerspaceId }: { makerspaceId: number }) {
   const [answers, setAnswers] = useState<CustomAnswers>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [photo, setPhoto] = useState<File | null>(null);
+  const [photoError, setPhotoError] = useState("");
   const [consent, setConsent] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const send = useMutation({
@@ -61,7 +62,12 @@ export function MemberRenewalPanel({ makerspaceId }: { makerspaceId: number }) {
       {data.asks_answers && data.application_schema ? <CustomFormFields schema={data.application_schema} answers={answers} onChange={setAnswers}
         disabled={send.isPending} errors={{ ...errors, ...answerErrors }} /> : null}
       {data.asks_photo ? <div className="grid gap-2">
-        <Field label={t`Current photo`} error={fields.on("photo") ?? fields.on("content_type") ?? fields.on("size")}><input type="file" accept="image/*" onChange={(event) => setPhoto(event.target.files?.[0] ?? null)} /></Field>
+        <Field label={t`Current photo`} error={photoError || fields.on("photo") || fields.on("content_type") || fields.on("size")}><input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => {
+          const file = event.target.files?.[0];
+          const invalid = Boolean(file && !["image/jpeg", "image/png", "image/webp"].includes(file.type));
+          setPhoto(invalid ? null : file ?? null); setPhotoError(invalid ? t`Choose a JPEG, PNG or WebP photo.` : "");
+          if (invalid) event.target.value = "";
+        }} /></Field>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />{t`I agree to this photo being stored for my membership.`}</label>
       </div> : null}
       {problem ? <p role="alert" className="text-sm text-danger">{problem}</p> : null}

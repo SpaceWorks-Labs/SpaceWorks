@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { staffRequest } from "../../lib/api";
@@ -6,12 +6,14 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { ConfirmDialog, ErrorBlock, ErrorText, Field } from "../../components/ui";
 import { fieldErrors, isRetryable, placeFieldErrors } from "../../lib/api/errors";
+import { formatNumber } from "../../lib/format";
 
 const FORM_FIELDS = ["title", "body", "plan_id", "status", "machine_type_id"];
 
 type Choice = { id: number; name: string };
 type Options = { plans: Choice[]; machine_types: Choice[] };
 type Result = { recipients: number; broadcast: { id: number }; replayed: boolean };
+type Preview = { recipients: number; limit: number };
 
 export function BroadcastComposer({ makerspaceId }: { makerspaceId: number }) {
   const [title, setTitle] = useState("");
@@ -23,23 +25,43 @@ export function BroadcastComposer({ makerspaceId }: { makerspaceId: number }) {
   const client = useQueryClient();
   const path = `/notifications/broadcasts/${makerspaceId}`;
   const options = useQuery({ queryKey: ["broadcast-options", makerspaceId], queryFn: () => staffRequest<Options>(path) });
+  const audience = {
+    ...(plan ? { plan_id: Number(plan) } : {}), ...(status ? { status } : {}),
+    ...(machineType ? { machine_type_id: Number(machineType) } : {}),
+  };
+  const search = new URLSearchParams(Object.entries(audience).map(([key, value]) => [key, String(value)]));
+  const preview = useQuery({
+    queryKey: ["broadcast-recipient-preview", makerspaceId, audience],
+    queryFn: () => staffRequest<Preview>(`${path}/recipient-preview${search.size ? `?${search}` : ""}`),
+    enabled: options.isSuccess,
+    retry: false,
+  });
   const send = useMutation({ mutationFn: () => staffRequest<Result>(path, {
-    method: "POST", body: JSON.stringify({ title, body,
-      ...(plan ? { plan_id: Number(plan) } : {}), ...(status ? { status } : {}),
-      ...(machineType ? { machine_type_id: Number(machineType) } : {}),
-    }),
+    method: "POST", body: JSON.stringify({ title, body, ...audience }),
   }), onError: error => {
     const fields = fieldErrors(error);
     if (FORM_FIELDS.some(field => fields[field])) setConfirm(false);
   }, onSuccess: async () => {
     setConfirm(false); setTitle(""); setBody("");
-    await client.invalidateQueries({ queryKey: ["notifications-inbox", makerspaceId] });
+    await Promise.all([
+      client.invalidateQueries({ queryKey: ["notifications-inbox", makerspaceId] }),
+      client.invalidateQueries({ queryKey: ["broadcast-history", makerspaceId] }),
+    ]);
   } });
   const blocked = send.isPending || options.isLoading || options.isError;
-  const errors = placeFieldErrors(send.error, FORM_FIELDS);
+  const overLimit = preview.data !== undefined && preview.data.recipients > preview.data.limit;
+  const canSend = !blocked && preview.isSuccess && !overLimit;
+  const previewCopy = preview.data
+    ? plural(preview.data.recipients, {
+      one: "Estimated recipients: # eligible member.",
+      other: "Estimated recipients: # eligible members.",
+    }) : "";
+  const errors = placeFieldErrors(send.error ?? preview.error, FORM_FIELDS);
+  const previewFields = fieldErrors(preview.error);
+  const previewFieldError = FORM_FIELDS.some(field => previewFields[field]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!blocked && title.trim() && body.trim()) setConfirm(true);
+    if (canSend && title.trim() && body.trim()) setConfirm(true);
   };
   const planName = options.data?.plans.find(row => row.id === Number(plan))?.name;
   const machineName = options.data?.machine_types?.find(row => row.id === Number(machineType))?.name;
@@ -49,6 +71,7 @@ export function BroadcastComposer({ makerspaceId }: { makerspaceId: number }) {
     ...(machineName ? [t`with access to ${machineName}`] : []),
   ];
   const segment = conditions.reduce((joined, condition) => joined ? t`${joined} and ${condition}` : condition, "");
+  const audienceCopy = conditions.length ? t`This will go to eligible members ${segment}.` : t`This will go to all eligible members in this space.`;
   return <><form onSubmit={submit} className="desk-panel mb-4 grid gap-3 p-5" aria-label={t`Member broadcast`}>
     <h2 className="title-panel">{t`Send a member announcement`}</h2>
     <p className="text-sm text-muted">{t`All selected conditions must match. Personal opt-outs and makerspace channel settings apply. Only active, unrestricted accounts receive announcements.`}</p>
@@ -61,16 +84,21 @@ export function BroadcastComposer({ makerspaceId }: { makerspaceId: number }) {
     </fieldset>
     {options.isLoading ? <LogoLoader label={t`Loading segments…`} size={48} className="min-h-16 py-3" /> : null}
     {options.error ? <ErrorBlock error={options.error} onRetry={isRetryable(options.error) ? () => { void options.refetch(); } : undefined} /> : null}
-    {!confirm && errors.general ? <ErrorText message={errors.general} /> : null}
-    <button type="submit" className="desk-button-primary w-fit" disabled={blocked || confirm || !title.trim() || !body.trim()}>{send.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send announcement`}</button>
+    {preview.isLoading ? <LogoLoader label={t`Counting recipients…`} size={48} className="min-h-16 py-3" /> : null}
+    {preview.error && !previewFieldError ? <ErrorBlock error={preview.error} onRetry={() => { void preview.refetch(); }} /> : null}
+    {previewCopy ? <p role="status" className="text-sm">{previewCopy}</p> : null}
+    {overLimit && preview.data ? <ErrorText message={t`Choose a segment of at most ${formatNumber(preview.data.limit)} members.`} /> : null}
+    {!confirm && send.error && errors.general ? <ErrorText message={errors.general} /> : null}
+    <button type="submit" className="desk-button-primary w-fit" disabled={!canSend || confirm || !title.trim() || !body.trim()}>{send.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send announcement`}</button>
     {send.data ? <p role="status" className="text-sm">{send.data.replayed
-      ? t`This announcement was already queued for ${send.data.recipients} eligible members.`
-      : t`Announcement queued for ${send.data.recipients} eligible members. Delivery follows their channel preferences.`}</p> : null}
+      ? t`This announcement was already queued for ${formatNumber(send.data.recipients)} eligible members.`
+      : t`Announcement queued for ${formatNumber(send.data.recipients)} eligible members. Delivery follows their channel preferences.`}</p> : null}
   </form>
     <ConfirmDialog open={confirm} title={t`Send this announcement?`}
-      message={conditions.length ? t`This will go to eligible members ${segment}.` : t`This will go to all eligible members in this space.`}
+      message={`${audienceCopy} ${previewCopy}`.trim()}
       confirmLabel={send.isPending ? t`Sending…` : send.error && isRetryable(send.error) ? t`Retry` : t`Send announcement`}
+      confirmDisabled={!canSend}
       pending={send.isPending} error={send.error}
-      onCancel={() => { send.reset(); setConfirm(false); }} onConfirm={() => { if (!blocked) send.mutate(); }} />
+      onCancel={() => { send.reset(); setConfirm(false); }} onConfirm={() => { if (canSend) send.mutate(); }} />
   </>;
 }

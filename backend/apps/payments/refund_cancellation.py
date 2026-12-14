@@ -8,6 +8,8 @@ back here -- a staff approval does that.
 
 from django.db import transaction
 
+from apps.audit import services as audit
+
 from apps.payments.models import Payment
 from apps.payments.reconciliation import cancel_pending
 
@@ -20,6 +22,25 @@ def cancel_or_hold(*, makerspace, subject_type, subject_id, actor, reason_code, 
     from apps.payments.services_refund_cases import open_due_case
     open_due_case(payment, reason_code=reason_code, actor=actor, cancelled_at=cancelled_at)
     return payment
+
+
+@transaction.atomic
+def record_pending_release_failure(*, makerspace, subject_type, subject_id, actor):
+    payment = Payment.objects.select_for_update().filter(
+        makerspace=makerspace, subject_type=subject_type, subject_id=subject_id,
+        status=Payment.Status.PENDING,
+    ).first()
+    if payment is None:
+        return False
+    record_release_failure(payment, actor)
+    return True
+
+
+def record_release_failure(payment, actor):
+    audit.record(actor, "payment.release_failed", makerspace=payment.makerspace, target=payment, meta={
+        "payment_id": payment.pk, "subject_type": payment.subject_type, "subject_id": payment.subject_id,
+        "amount": str(payment.amount), "currency": payment.currency,
+    })
 
 
 @transaction.atomic

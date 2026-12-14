@@ -37,6 +37,7 @@ EXPLICIT_AUTHORITY_FIELDS = {
     ("makerspaces.Makerspace", "lifecycle_state"): (
         "Scheduled-work visibility is target-owned; Lane D resets lifecycle state."
     ),
+    ("machines.Machine", "required_quiz"): "The imported quiz is remapped and still gates machine admission.",
     ("makerspaces.MakerspaceMembership", "makerspace"): "Tenant boundary for membership authority.",
     ("makerspaces.MakerspaceMembership", "user"): "Identity receiving the membership grant.",
     ("makerspaces.MakerspaceMembership", "role"): "Legacy fallback authority is reduced to Member/CUSTOM.",

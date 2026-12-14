@@ -1,5 +1,7 @@
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from django.utils.translation import gettext
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -75,14 +77,27 @@ class EventListCreateView(APIView):
             'transaction as the event; any refusal creates nothing.'
         ),
         request=EventCreateSerializer,
+        parameters=[OpenApiParameter(
+            "Idempotency-Key", {"type": "string", "maxLength": 64}, OpenApiParameter.HEADER,
+            description="Optional. Replays the original draft for the same actor, host and payload.",
+        )],
         responses={
             201: EventAdminSerializer,
             400: EVENT_ERROR_400,
             **{code: ErrorSerializer for code in (401, 403, 404)},
+            409: OpenApiResponse(
+                ErrorSerializer, description="idempotency_key_reused or idempotent_draft_unavailable.",
+            ),
         },
     )
     def post(self, request, makerspace_id, *args, **kwargs):
         makerspace = _visible_makerspace(request.user, makerspace_id)
+        key = request.headers.get("Idempotency-Key", "")
+        if len(key) > 64 or any(not 33 <= ord(char) <= 126 for char in key):
+            raise ValidationError({
+                "code": "invalid_idempotency_key",
+                "detail": gettext("Idempotency-Key must contain up to 64 visible ASCII characters."),
+            })
         serializer = EventCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         values = dict(serializer.validated_data)
@@ -95,6 +110,7 @@ class EventListCreateView(APIView):
         event = services.create_event(
             makerspace=makerspace,
             actor=request.user,
+            draft_intent=(key, dict(request.data)) if key else None,
             **values,
         )
         return Response(

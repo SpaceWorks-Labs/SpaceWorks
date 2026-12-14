@@ -1,5 +1,5 @@
 import { formatDateTime } from "../../lib/format";
-import { fireEvent, render as rtlRender, screen } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 // Screens now read query-backed switches (help-centre bootstrap, #184 charge flags), so every render needs a client.
 function render(ui: Parameters<typeof rtlRender>[0], options?: Parameters<typeof rtlRender>[1]) {
@@ -10,10 +10,14 @@ function render(ui: Parameters<typeof rtlRender>[0], options?: Parameters<typeof
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { query, occurrences, update } = vi.hoisted(() => ({ query: vi.fn(), occurrences: vi.fn(), update: vi.fn() }));
+const { query, occurrences, update, preview } = vi.hoisted(() => ({
+  query: vi.fn(), occurrences: vi.fn(), update: vi.fn(), preview: vi.fn(),
+}));
 vi.mock("./eventSeriesApi", async (importOriginal) => ({ ...await importOriginal<typeof import("./eventSeriesApi")>(),
   useEventSeries: query, useEventSeriesOccurrences: occurrences,
-  useUpdateEventSeries: () => ({ mutate: update }), useEventSeriesAction: () => ({ mutate: vi.fn() }) }));
+  useUpdateEventSeries: () => ({ mutate: update, reset: vi.fn() }),
+  usePreviewEventSeries: () => ({ mutate: preview, reset: vi.fn() }),
+  useEventSeriesAction: () => ({ mutate: vi.fn() }) }));
 vi.mock("../../components/ui", async (importOriginal) => ({ ...await importOriginal<typeof import("../../components/ui")>(), ConfirmDialog: () => null }));
 vi.mock("./ImageUploader", () => ({ ImageUploader: () => <p>Series image editor</p> }));
 vi.mock("./EventSeriesCollaborators", () => ({ EventSeriesCollaborators: () => <p>Series collaborators</p> }));
@@ -25,6 +29,9 @@ import { EventSeriesDrawer } from "./EventSeriesDrawer";
 describe("series grant boundaries", () => {
   beforeEach(() => {
     update.mockReset();
+    preview.mockReset().mockImplementation((_payload, options) => options.onSuccess({
+      added_dates: [], cancelled_dates: [], live_registration_count: 0,
+    }));
     occurrences.mockReturnValue({ data: { count: 1, results: [{ id: 31, starts_at: "2026-10-15T10:00:00Z", status: "published" }] } });
     query.mockReturnValue({ data: { id: 12, title: "Series", status: "draft", description: "", location: "",
       recurrence_rule: "FREQ=WEEKLY;INTERVAL=1", recurrence_timezone: "UTC", dtstart_local_date: "2026-10-15", dtstart_local_time: "10:00", duration_minutes: 60,
@@ -47,7 +54,8 @@ describe("series grant boundaries", () => {
     expect(screen.queryByText("Series staff management")).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Duration (minutes)"), { target: { value: "90" } });
     fireEvent.click(screen.getByRole("button", { name: "Save future occurrences" }));
-    expect(update).toHaveBeenCalledWith({ duration_minutes: 90 });
+    expect(preview).toHaveBeenCalledWith({ duration_minutes: 90, effective_from: expect.any(String) }, expect.anything());
+    expect(update).toHaveBeenCalledWith(preview.mock.calls[0][0]);
   });
   it("lets detail grants edit descriptions without rescheduling", () => {
     mount(["edit_details"]);
@@ -55,6 +63,30 @@ describe("series grant boundaries", () => {
     expect(screen.getByLabelText("First local date")).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Publish series" })).not.toBeInTheDocument();
     expect(screen.getByLabelText("Price per occurrence")).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Description"), { target: { value: "An updated description" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save future occurrences" }));
+    expect(update).toHaveBeenCalledWith({ description: "An updated description" });
+    expect(preview).not.toHaveBeenCalled();
+  });
+  it("requires confirmation for the exact dates returned by preview", () => {
+    const cancelledDates = ["2026-10-15T10:00:00Z", "2026-10-22T10:00:00Z"];
+    preview.mockImplementation((_payload, options) => options.onSuccess({
+      added_dates: ["2026-10-15T11:00:00Z"], cancelled_dates: cancelledDates, live_registration_count: 1,
+    }));
+    query.mockReturnValue({ data: { ...query().data, status: "published", recurrence_rule: "FREQ=WEEKLY;COUNT=2" } });
+    mount(["publish_schedule"]);
+    fireEvent.change(screen.getByLabelText("Every"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save future occurrences" }));
+    expect(update).not.toHaveBeenCalled();
+    const dialog = within(screen.getByRole("dialog", { name: "Confirm schedule change" }));
+    expect(dialog.getByText(/2 occurrences will be cancelled.*1 active registration is affected/)).toBeVisible();
+    expect(dialog.getAllByRole("listitem").map(item => item.textContent)).toEqual(cancelledDates.map(date =>
+      formatDateTime(date, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })));
+    fireEvent.click(dialog.getByRole("button", { name: "Save schedule change" }));
+    expect(update).toHaveBeenCalledWith({
+      recurrence_rule: "FREQ=WEEKLY;COUNT=2;INTERVAL=2", effective_from: expect.any(String),
+    }, expect.anything());
+    expect(update.mock.calls[0][0]).toEqual(preview.mock.calls[0][0]);
   });
   it("keeps attendance grants on occurrence navigation", () => {
     const onSelectOccurrence = mount(["check_in"], "occurrences");

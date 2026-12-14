@@ -2,6 +2,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.ascii_int import ascii_int
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.admin_api.serializers_lending_history import (
     LendingHistoryResponseSerializer,
@@ -22,8 +23,11 @@ def _actor_payload(actor):
 
 def _page(params):
     def number(key, default, high):
-        value = params.get(key, "")
-        return min(int(value), high) if str(value).isdigit() else default
+        raw = str(params.get(key, ""))
+        if raw and not raw.strip("0"):
+            return 0
+        value = ascii_int(raw)
+        return min(value, high) if value is not None else default
 
     return max(number("limit", 3, 50), 1), number("offset", 0, 100000)
 

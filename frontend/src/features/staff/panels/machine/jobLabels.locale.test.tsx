@@ -11,6 +11,11 @@ import { JobActionFields } from "./JobActionFields";
 import { JobBoardCard } from "./JobBoardCard";
 import { actionErrorHelp, atRiskLabels, changeCodes, failCodes } from "./jobLabels";
 import type { StaffJob } from "./machineJobsApi";
+import { jobErrorMessage } from "../../../machine-jobs/api";
+import { StructuredApiError } from "../../../../lib/api/errors";
+import { KIND_LABELS } from "../../../incidents/api";
+import { STATUS_LABELS } from "./workOrders/workOrdersApi";
+import { jobStatusLabel } from "./ServiceConsoleSections";
 import { machineStatusLabel } from "./machineStatusLabel";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
@@ -27,6 +32,17 @@ const withClient = (ui: ReactNode) => <QueryClientProvider client={new QueryClie
 </QueryClientProvider>;
 
 describe("machine job labels follow the active locale (UX-B P2, module-scope t)", () => {
+  it("reads incident, work-order and queue labels after the locale changes", () => {
+    const presence = "Check in at the space first, then send your request.";
+    restore = activatePseudoLocale(["Near miss", "On hold", "Ready", presence]);
+    expect(KIND_LABELS.near_miss).toBe(pseudo("Near miss"));
+    expect(STATUS_LABELS.on_hold).toBe(pseudo("On hold"));
+    expect(jobStatusLabel("completed")).toBe(pseudo("Ready"));
+    const error = new StructuredApiError(403, { code: "presence_required", detail: "Check in first." });
+    expect(error).toMatchObject({ status: 403, code: "presence_required" });
+    expect(jobErrorMessage(error)).toBe(pseudo(presence));
+  });
+
   it("reads reason codes, at-risk wording, refusal help and status words on each call", () => {
     restore = activatePseudoLocale(["Problem with the file", "Bed adhesion", "Past its needed-by date",
       "This machine is locked out until its overdue maintenance is done.", "Quote sent", "Choose a machine."]);
@@ -67,7 +83,7 @@ describe("machine job labels follow the active locale (UX-B P2, module-scope t)"
 
 describe("job card money and dates go through the shared formatters (UX-B P2)", () => {
   it("shows the quote as money and the needed-by day as that calendar day", () => {
-    render(withClient(<ul><JobBoardCard job={job({ status: "quoted", needed_by: "2026-12-01",
+    render(withClient(<ul><JobBoardCard makerspaceId={7} job={job({ status: "quoted", needed_by: "2026-12-01",
       quote_snapshot: { total: "1200.5", currency: "usd" } })} {...handlers} /></ul>));
     // formatMoney: "$1,200.50", not the old "1200.5 USD"; formatCalendarDate: 1 December, never 30 November west of UTC.
     expect(screen.getByText("Quote $1,200.50")).toBeInTheDocument();

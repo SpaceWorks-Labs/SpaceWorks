@@ -25,10 +25,18 @@ type Props = { reached?: number; onReach?: (reached: number) => void };
 export function HandoverStory({ reached: controlled, onReach }: Props) {
   const all = handoverSteps();
   const [own, setOwn] = useState(2);
+  const [announcement, setAnnouncement] = useState("");
   const reached = controlled ?? own;
-  const go = (next: number) => { if (controlled === undefined) setOwn(next); onReach?.(next); };
+  const statuses = [t`Waiting for review`, t`Ready for pickup`, t`On loan`, t`Returned`];
+  const go = (next: number) => {
+    if (controlled === undefined) setOwn(next);
+    const label = all[next - 1].label;
+    const nextStatus = statuses[next - 1];
+    setAnnouncement(label === nextStatus ? nextStatus : `${label} · ${nextStatus}`);
+    onReach?.(next);
+  };
   const done = reached >= all.length;
-  const status = [t`Waiting for review`, t`Ready for pickup`, t`On loan`, t`Returned`][reached - 1];
+  const status = statuses[reached - 1];
   return <section aria-labelledby="handover-story-title" className="sw-hub-story">
     <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
       <div className="min-w-0">
@@ -38,7 +46,8 @@ export function HandoverStory({ reached: controlled, onReach }: Props) {
       <span className={`inline-flex min-h-7 shrink-0 items-center rounded-full px-3 text-xs font-semibold ${done ? "bg-success text-on-success" : "bg-warn text-on-warn"}`}>
         {status}</span>
     </div>
-    <ol className="grid" aria-live="polite">
+    <p role="status" className="sr-only">{announcement}</p>
+    <ol className="grid">
       {all.map((step, index) => {
         const Icon = step.icon;
         const open = index < reached;

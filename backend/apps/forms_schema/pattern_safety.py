@@ -5,7 +5,8 @@ The allowed subset is decided on the parsed pattern (Python's own regex parser),
 
 * no backreferences, lookarounds or conditionals;
 * a repeat that can match more than once (`+`, `*`, `{2,}`) may not contain another such repeat or an alternation,
-  directly or through nested groups - this catches `(a+)+`, `(a|aa)+`, `(a|a?)+`, `(x|xx|xxx)+y` and friends.
+  directly or through nested groups;
+* adjacent unbounded repeats must consume disjoint characters, including across optional separators.
 
 Plain character classes, optional groups and a single level of quantifiers stay legal. Evaluation additionally caps
 the input length and uses the `regex` module's match timeout when it is installed.
@@ -33,7 +34,71 @@ def _children(op, av):
     return []
 
 
-def _unsafe(items, repeating):
+def _character_atoms(items):
+    if len(items) != 1:
+        return None
+    op, av = items[0]
+    if op == _c.SUBPATTERN:
+        return None if av[1] or av[2] else _character_atoms(av[-1])
+    atoms = av if op == _c.IN else [(op, av)]
+    ranges = []
+    for kind, value in atoms:
+        if kind == _c.LITERAL:
+            ranges.append((value, value))
+        elif kind == _c.RANGE:
+            ranges.append(value)
+        elif kind == _c.CATEGORY and value in (_c.CATEGORY_DIGIT, _c.CATEGORY_SPACE, _c.CATEGORY_WORD):
+            ranges.append(value)
+        else:
+            return None
+    return ranges
+
+
+def _overlap(left, right):
+    if isinstance(left, tuple) and isinstance(right, tuple):
+        return left[0] <= right[1] and right[0] <= left[1]
+    if isinstance(left, tuple) or isinstance(right, tuple):
+        interval, category = (left, right) if isinstance(left, tuple) else (right, left)
+        if interval[1] > 127:
+            return True
+        for point in range(interval[0], interval[1] + 1):
+            char = chr(point)
+            if (category == _c.CATEGORY_DIGIT and char.isdecimal()
+                    or category == _c.CATEGORY_SPACE and char.isspace()
+                    or category == _c.CATEGORY_WORD and (char.isalnum() or char == "_")):
+                return True
+        return False
+    return left == right or {left, right} == {_c.CATEGORY_DIGIT, _c.CATEGORY_WORD}
+
+
+def _flat_sequence(items):
+    for op, av in items:
+        if op == _c.SUBPATTERN and not (av[1] or av[2]):
+            yield from _flat_sequence(av[-1])
+        else:
+            yield op, av
+
+
+def _sequential(items, *, ignore_case):
+    previous = []
+    for op, av in _flat_sequence(items):
+        if op in _REPEATS and av[1] == _c.MAXREPEAT:
+            current = None if ignore_case else _character_atoms(av[2])
+            if any(current is None or earlier is None or any(
+                _overlap(left, right) for left in current for right in earlier
+            ) for earlier in previous):
+                return True
+            if av[0]:
+                previous.clear()
+            previous.append(current)
+        elif _p.SubPattern(items.state, [(op, av)]).getwidth()[0] > 0:
+            previous.clear()
+    return False
+
+
+def _unsafe(items, repeating, ignore_case):
+    if _sequential(items, ignore_case=ignore_case):
+        return True
     for op, av in items:
         if op in _BANNED:
             return True
@@ -44,7 +109,11 @@ def _unsafe(items, repeating):
             if repeating:
                 return True
             inside = True
-        if any(_unsafe(child, inside) for child in _children(op, av)):
+        child_ignore_case = ignore_case
+        if op == _c.SUBPATTERN:
+            child_ignore_case = bool((ignore_case or av[1] & _c.SRE_FLAG_IGNORECASE)
+                                     and not av[2] & _c.SRE_FLAG_IGNORECASE)
+        if any(_unsafe(child, inside, child_ignore_case) for child in _children(op, av)):
             return True
     return False
 
@@ -55,7 +124,7 @@ def is_safe_pattern(pattern):
         parsed = _p.parse(pattern)
     except (_c.error, RecursionError, OverflowError):
         return False
-    return not _unsafe(parsed, False)
+    return not _unsafe(parsed, False, bool(parsed.state.flags & _c.SRE_FLAG_IGNORECASE))
 
 
 def safe_fullmatch(pattern, value):

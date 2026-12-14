@@ -53,13 +53,15 @@ def confirmed_identity(makerspace, data):
 
 def issue_upload(makerspace, data, *, uploader, actor, contact_email=None):
     """Create the evidence row and its presigned upload URL (both paths share this)."""
-    if data["content_type"] not in settings.EVIDENCE_ALLOWED_MIME:
+    from apps.maker_formats import normalise_declared_mime
+    content_type = normalise_declared_mime(data["content_type"])
+    if content_type not in settings.EVIDENCE_ALLOWED_MIME:
         raise ValidationError({"content_type": gettext("Unsupported evidence content type.")})
     from apps.evidence.services_upload import issue_upload as reserve_upload
     try:
         photo, response = reserve_upload(
             makerspace, actor=uploader, audit_actor=actor,
-            evidence_type=data["evidence_type"], content_type=data["content_type"],
+            evidence_type=data["evidence_type"], content_type=content_type,
             size_bytes=data.get("size", data.get("size_bytes")), presigner=presigned_upload,
             audit_meta={"surface": "public_self_checkout", "type": data["evidence_type"]},
             consumption_state=EvidencePhoto.ConsumptionState.UNCONSUMED,

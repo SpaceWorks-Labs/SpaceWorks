@@ -46,18 +46,20 @@ class ToBuyItem(models.Model):
         default=Status.REQUESTED,
     )
     estimated_unit_cost = MoneyDecimalField(
-        max_digits=11,
+        max_digits=13,
         decimal_places=3,
         null=True,
         blank=True,
     )
+    estimated_currency = models.CharField(max_length=3, blank=True, default="")
     vendor_name = models.CharField(max_length=200, blank=True)
     actual_unit_cost = MoneyDecimalField(
-        max_digits=11,
+        max_digits=13,
         decimal_places=3,
         null=True,
         blank=True,
     )
+    actual_currency = models.CharField(max_length=3, blank=True, default="")
     purchaser = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
@@ -145,6 +147,8 @@ class ToBuyReceipt(models.Model):
         related_name="receipts",
     )
     object_key = models.CharField(max_length=512, unique=True)
+    # Legacy receipts had no stored size. Resolve it from the final object on deletion.
+    size_bytes = models.PositiveBigIntegerField(null=True, blank=True)
     uploaded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,

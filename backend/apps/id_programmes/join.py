@@ -13,6 +13,7 @@ from django.db import transaction
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.card_designs.images import ALLOWED, MAX_UPLOAD_BYTES
+from apps.organizations.models import Organization
 
 from .cards import add
 from .models import IdProgramme, IdProgrammeCard
@@ -20,8 +21,11 @@ from .models import IdProgramme, IdProgrammeCard
 
 def open_programmes(organization_slug):
     from apps.card_designs.switches import programmes_on
-    rows = IdProgramme.objects.filter(organization__slug=organization_slug, organization__is_active=True,
-                                      status="active").select_related("organization", "makerspace")
+    rows = IdProgramme.objects.filter(
+        organization__slug=organization_slug, organization__is_active=True,
+        organization__review_status=Organization.ReviewStatus.APPROVED, organization__public_profile_enabled=True,
+        status="active", archived_at__isnull=True,
+    ).select_related("organization", "makerspace")
     return [row for row in rows if programmes_on(row.makerspace)]
 
 
@@ -54,8 +58,18 @@ def presign_photo(programme, content_type, size=None):
 @transaction.atomic
 def join(user, programme, *, answers, photo_object_key="", photo_consent=False):
     from apps.card_designs.photos import finalize
+    from apps.card_designs.switches import programmes_on
     require_joiner(user)
-    if not programme.registration_open:
+    organization = Organization.objects.select_for_update(no_key=True).filter(
+        pk=programme.organization_id, is_active=True, public_profile_enabled=True,
+        review_status=Organization.ReviewStatus.APPROVED,
+    ).first()
+    if organization is None:
+        raise NotFound()
+    programme = IdProgramme.objects.select_for_update().filter(pk=programme.pk, organization=organization).first()
+    if programme is None or not programmes_on(programme.makerspace):
+        raise NotFound()
+    if programme.archived_at or programme.status != IdProgramme.Status.ACTIVE or not programme.registration_open:
         raise ValidationError({"detail": gettext("This programme is not taking requests right now.")})
     if IdProgrammeCard.objects.filter(programme=programme, user=user).exists():
         raise ValidationError({"detail": gettext("You already asked to join this programme.")})

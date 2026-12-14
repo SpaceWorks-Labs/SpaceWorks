@@ -129,7 +129,7 @@ class AccountProject(models.Model):
     position = models.PositiveSmallIntegerField(default=0)
     # Decisions 978-982: `public_visible` above reads as "published" (False = draft, only the owner and
     # teammates see it). `status` is the project's progress; the dates are the member's own claim.
-    status = models.CharField(max_length=12, choices=PROJECT_STATUS_CHOICES, default="in_progress")
+    status = models.CharField(max_length=12, choices=PROJECT_STATUS_CHOICES, default="in_progress", db_default="in_progress")
     started_on = models.DateField(null=True, blank=True)
     finished_on = models.DateField(null=True, blank=True)
     # Decision 302d: the hackathon submission this project was imported from. A stored id,

@@ -8,6 +8,7 @@ import { useCrossLink } from "../../crossLinks/staffHref";
 import { useStaffGet } from "../shared";
 import { jobStatusLabel } from "./ServiceConsoleSections";
 import { LogoLoader } from "../../../../components/LogoLoader";
+import { JobSubmissionDetails } from "./JobSubmissionDetails";
 
 type JobRow = Partial<MachineServiceRequest> & { id: number; title: string; status: string };
 
@@ -33,6 +34,7 @@ export function JobFacts({ job }: { job: JobRow }) {
   return <div className="grid gap-4">
     <KeyValueCard title={t`Job`} items={items} />
     {job.description ? <p className="whitespace-pre-wrap break-words text-sm">{job.description}</p> : null}
+    <JobSubmissionDetails payload={job.capability_payload} description={job.description} />
     {job.reason ? <p className="text-sm text-muted">{t`Note from staff: ${job.reason}`}</p> : null}
   </div>;
 }

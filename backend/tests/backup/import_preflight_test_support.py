@@ -56,7 +56,7 @@ class ImportFixture:
                 archive.addfile(info, io.BytesIO(payload))
 
 
-def make_import_fixture(tmp_path):
+def make_import_fixture(tmp_path, *, restore_facts=None):
     root = tmp_path / "import-fixture"
     root.mkdir()
     encrypted = root / "archive.tar.age"
@@ -68,6 +68,12 @@ def make_import_fixture(tmp_path):
     artifact_id = uuid.uuid4()
     capture_id = uuid.uuid4()
     (root / "database.dump").write_bytes(database)
+    secrets = {name: __import__("base64").urlsafe_b64encode(bytes([index + 1]) * 32).decode()
+               for index, name in enumerate(CONTINUITY_KEYS)}
+    secrets_bytes = json.dumps(secrets, sort_keys=True).encode()
+    members = {"database.dump": database}
+    if restore_facts is not None:
+        members["restore-facts.json"] = json.dumps(restore_facts, sort_keys=True).encode()
     capture = SimpleNamespace(
         capture_id=capture_id,
         population_ids=(7,),
@@ -87,15 +93,10 @@ def make_import_fixture(tmp_path):
             "supported_source_majors": list(SUPPORTED_SOURCE_MAJORS),
         },
         "recipient_fingerprints": [],
-        "storage": {"objects": []},
+        "storage": {"objects": (restore_facts or {}).get("objects", [])},
         "contents": [
-            {
-                "path": "database.dump", "size": len(database),
-                "sha256": hashlib.sha256(database).hexdigest(),
-            },
-            {
-                "path": "keys/env.json", "size": 1, "sha256": "d" * 64,
-            },
+            {"path": path, "size": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+            for path, raw in sorted({**members, "keys/env.json": secrets_bytes}.items())
         ],
     }
     manifest = outer_manifest.build_outer_manifest(
@@ -111,10 +112,8 @@ def make_import_fixture(tmp_path):
         manifest_file=manifest_file,
         secrets_file=secrets_file,
         manifest=manifest,
-        secrets={name: __import__("base64").urlsafe_b64encode(bytes([index + 1]) * 32).decode() for index, name in enumerate(CONTINUITY_KEYS)},
-        members={
-            "database.dump": database,
-        },
+        secrets=secrets,
+        members=members,
     )
     fixture.write()
     return fixture

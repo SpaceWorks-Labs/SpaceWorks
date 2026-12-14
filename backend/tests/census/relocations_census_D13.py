@@ -5,5 +5,5 @@ These pairs provide provenance, not coverage credit or a stale-site exemption.
 """
 ROUND4_RELOCATIONS = (
     (('apps/event_reimbursements/tasks.py', 'sweep_one', 40, 'events'),
-     ('apps/event_reimbursements/tasks.py', 'sweep_admitted', 73, 'events')),
+     ('apps/event_reimbursements/tasks.py', 'sweep_admitted', 74, 'events')),
 )

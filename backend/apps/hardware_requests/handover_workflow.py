@@ -11,10 +11,13 @@ from apps.evidence.consumption import mark_consumed
 from apps.evidence.finalization import charge_storage_once, lock_evidence_for_attachment
 from apps.evidence.models import EvidencePhoto
 from apps.hardware_requests import guest_lending, loan_payments, notifications
-from apps.hardware_requests.handover_issue_helpers import (
-    issue_individual_assets,
-    validate_broken_rejects,
+from apps.hardware_requests.handover_boxes import (
+    active_public_container_loan_exists,
+    check_box_label,
+    lock_issue_box,
+    require_reviewed_box_free,
 )
+from apps.hardware_requests.handover_issue_helpers import prepare_issue, record_issue_assets
 from apps.hardware_requests.due_policy import effective_due
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.self_checkout_models import PublicToolLoan
@@ -25,7 +28,7 @@ from apps.hardware_requests.workflow_errors import (
     InvalidTransition,
     RequestValidationError,
 )
-from apps.hardware_requests.workflow_utils import constraint_name, locked_request
+from apps.hardware_requests.workflow_utils import constraint_name, lock_active_borrower, locked_request
 from apps.inventory import availability
 from apps.makerspaces.local_time import add_local_days
 from apps.makerspaces.loan_policy import loan_days
@@ -41,7 +44,7 @@ def assign_box(actor, request, box_code):
         if locked.status != HardwareRequest.Status.ACCEPTED:
             raise InvalidTransition(
                 gettext("Cannot assign box for hardware request with status {status}.").format(
-                    status=gettext(locked.get_status_display()).lower())
+                    status=gettext(locked.get_status_display()).lower()), replay_code="request_state_changed",
             )
 
         box = Box.objects.select_for_update().filter(
@@ -52,14 +55,9 @@ def assign_box(actor, request, box_code):
         if box is None:
             raise BoxValidationError(gettext("Unknown or inactive box."))
 
-        occupied = HardwareRequest.objects.filter(
-            assigned_box=box,
-            status__in=[
-                HardwareRequest.Status.ISSUED,
-                HardwareRequest.Status.PARTIALLY_RETURNED,
-            ],
-        ).exclude(pk=locked.pk)
-        if occupied.exists() or _active_public_container_loan_exists(box):
+        check_box_label(box)
+        require_reviewed_box_free(box, excluding=locked.pk)
+        if active_public_container_loan_exists(box):
             raise BoxUnavailable(gettext("Box is already out on another loan."))
 
         locked.assigned_box = box
@@ -88,18 +86,10 @@ def assign_box(actor, request, box_code):
         return locked
 
 
-def issue_request(actor, request, evidence_id, remark="", asset_qr_payloads=None, rejects=None, kit_checklist=None):
-    asset_qr_payloads = list(asset_qr_payloads or [])
-    # rejects: [{"item_id", "broken", "disposition"}] - units rejected as broken at
-    # handover, either sent to the needs-fix shelf or scrapped out of inventory.
-    rejects_by_item = {
-        int(entry["item_id"]): (
-            max(0, int(entry.get("broken", 0))),
-            entry.get("disposition", availability.REJECT_NEEDS_FIX),
-        )
-        for entry in (rejects or [])
-        if int(entry.get("broken", 0)) > 0
-    }
+def issue_request(
+    actor, request, evidence_id, remark="", asset_qr_payloads=None, rejects=None, kit_checklist=None,
+    *, issue_quantities=None, short_reason="", expected_box_id=None,
+):
     # Payment gate FIRST, then the QR/evidence Hard Rules: an unpaid blocking deposit is
     # reported before a missing photo, so staff are not asked for evidence of a handover
     # that cannot happen yet. It never refuses unless the makerspace opted into blocking.
@@ -111,11 +101,11 @@ def issue_request(actor, request, evidence_id, remark="", asset_qr_payloads=None
         evidence_type=EvidencePhoto.EvidenceType.ISSUE,
     ).first()
     if evidence is None:
-        raise RequestValidationError(gettext("Invalid issue evidence."))
+        raise RequestValidationError(gettext("Invalid issue evidence."), replay_code="evidence_invalid")
     if request.status != HardwareRequest.Status.ACCEPTED:
         raise InvalidTransition(
             gettext("Cannot issue hardware request with status {status}.").format(
-                status=gettext(request.get_status_display()).lower())
+                status=gettext(request.get_status_display()).lower()), replay_code="request_state_changed",
         )
 
     try:
@@ -124,7 +114,7 @@ def issue_request(actor, request, evidence_id, remark="", asset_qr_payloads=None
         if exc.code == "missing":
             raise EvidenceNotUploaded(gettext("Issue evidence has not been uploaded.")) from exc
         raise RequestValidationError(
-            gettext("Issue evidence is invalid or exceeds the size limit.")
+            gettext("Issue evidence is invalid or exceeds the size limit."), replay_code="evidence_invalid",
         ) from exc
     if finalized is None:
         raise EvidenceNotUploaded(gettext("Issue evidence has not been uploaded."))
@@ -135,35 +125,40 @@ def issue_request(actor, request, evidence_id, remark="", asset_qr_payloads=None
         if locked.status != HardwareRequest.Status.ACCEPTED:
             raise InvalidTransition(
                 gettext("Cannot issue hardware request with status {status}.").format(
-                    status=gettext(locked.get_status_display()).lower())
+                    status=gettext(locked.get_status_display()).lower()), replay_code="request_state_changed",
             )
+        lock_active_borrower(locked.makerspace, locked.requester)
+        assigned_box = lock_issue_box(locked, expected_box_id)
         if not lock_evidence_for_attachment(evidence.pk):
-            raise RequestValidationError(gettext("Evidence has expired under the retention policy."))
+            raise RequestValidationError(gettext("Evidence has expired under the retention policy."),
+                                         replay_code="evidence_invalid")
         # Promotion and byte validation happen before this domain transaction so its
         # request/evidence row locks never span S3 I/O. Quota remains charged at the
         # consuming workflow boundary and only for PUT-backed managed storage.
         charge_storage_once(evidence, finalized.size)
         mark_consumed(evidence)
-        if not locked.assigned_box_id or not BoxScan.objects.filter(
-            request=locked,
-            box_id=locked.assigned_box_id,
-            context=BoxScan.Context.ISSUE,
-        ).exists():
-            raise RequestValidationError(gettext("Box scan required before issue."))
-        assigned_box = Box.objects.select_for_update().get(pk=locked.assigned_box_id)
-        if _active_public_container_loan_exists(assigned_box):
-            raise BoxUnavailable(gettext("Box is already out on another loan."))
-
-        if rejects_by_item:
-            validate_broken_rejects(locked, rejects_by_item)
-
-        # Lock QR -> asset -> product, matching the self-checkout/direct-loan order
-        # (those lock the QrCode first, then the product). Acquiring the asset/QR
-        # locks before availability.issue_items() takes the InventoryProduct lock
-        # avoids a lock-order inversion / deadlock across the handout flows.
-        issue_individual_assets(actor, locked, asset_qr_payloads)
-        availability.enforce_request_borrow_limits(locked, rejects_by_item)
-        availability.issue_items(locked, rejects_by_item)
+        # Lock unit QR rows and assets before availability takes product locks.
+        lines, rejections, reject_summary, assets = prepare_issue(
+            locked, rejects or [], issue_quantities or {}, list(asset_qr_payloads or []),
+        )
+        if not any(line["issued"] for line in lines):
+            raise RequestValidationError(
+                gettext("Issue at least one unit or cancel the request instead."),
+                code="nothing_to_issue",
+            )
+        short = any(line["released"] for line in lines)
+        short_reason = short_reason.strip()
+        if short and not 1 <= len(short_reason) <= 500:
+            raise RequestValidationError(
+                gettext("Provide a short-issue reason of up to 500 characters."),
+                code="short_reason_required",
+            )
+        availability.enforce_request_borrow_limits(locked, lines=lines)
+        availability.issue_items(
+            locked, lines=lines, rejections=rejections,
+            asset_moves=[(asset, status) for _item, _qr, asset, status in assets],
+        )
+        record_issue_assets(actor, locked, assets)
         checklist = kits.record_issue(actor, locked, assigned_box, kit_checklist)
         locked.issue_evidence = evidence
         locked.issue_remark = kits.checklist_remark(remark, checklist)
@@ -202,12 +197,19 @@ def issue_request(actor, request, evidence_id, remark="", asset_qr_payloads=None
             target=evidence,
             meta={"request_id": locked.pk},
         )
+        for reject in reject_summary:
+            audit.record(
+                actor, "request.item_rejected_at_handover", makerspace=locked.makerspace,
+                target=locked, meta=reject,
+            )
+        if short:
+            audit.record(
+                actor, "request.issued_short", makerspace=locked.makerspace, target=locked,
+                meta={"short_reason": short_reason, "items": lines},
+            )
         audit.record(
-            actor,
-            "request.issued",
-            makerspace=locked.makerspace,
-            target=locked,
-            meta={"box_id": locked.assigned_box_id, "evidence_id": evidence.pk},
+            actor, "request.issued", makerspace=locked.makerspace, target=locked,
+            meta={"box_id": locked.assigned_box_id, "evidence_id": evidence.pk, "rejects": reject_summary},
         )
         notifications.notify_request_issued(locked)
         request_id = locked.pk
@@ -252,18 +254,10 @@ def set_return_due(actor, request, return_due_at):
         return locked
 
 
-def _active_public_container_loan_exists(box):
-    return PublicToolLoan.objects.filter(
-        makerspace=box.makerspace,
-        container=box,
-        status=PublicToolLoan.Status.CHECKED_OUT,
-    ).exists()
-
-
 def _raise_issue_conflict(exc):
     constraint = constraint_name(exc)
     if constraint == "uniq_active_loan_per_box":
         raise BoxUnavailable(gettext("Box is already out on another loan.")) from exc
     if constraint and "issue_evidence" in constraint:
-        raise RequestValidationError(gettext("Evidence already used.")) from exc
+        raise RequestValidationError(gettext("Evidence already used."), replay_code="evidence_invalid") from exc
     raise InvalidTransition(gettext("Could not issue request due to a conflict.")) from exc

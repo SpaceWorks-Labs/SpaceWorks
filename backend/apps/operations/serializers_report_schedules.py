@@ -79,7 +79,7 @@ class ReportDeliverySerializer(serializers.ModelSerializer):
         if request is not None and definition is not None and is_payout_report(definition) and not full_session(request):
             return None  # 224(c): no presigned payout file for a token or OAuth client
         try:
-            return signed_download_url(delivery.object_key)
+            return signed_download_url(delivery.object_key, delivery.created_at.date())
         except StorageUnavailable:
             return None
 

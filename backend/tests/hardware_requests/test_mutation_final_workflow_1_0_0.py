@@ -13,7 +13,7 @@ from apps.audit.models import AuditLog
 from apps.boxes.models import BoxScan, QrScanEvent
 from apps.evidence import storage
 from apps.hardware_requests import handover_workflow, workflow
-from apps.hardware_requests.handover_issue_helpers import validate_broken_rejects
+from apps.hardware_requests.handover_issue_helpers import prepare_issue, validate_broken_rejects
 from apps.hardware_requests.models import HardwareRequest, HardwareRequestItemAsset, ReturnEvent
 from apps.hardware_requests.workflow_errors import InvalidTransition, RequestValidationError
 from apps.inventory import availability
@@ -81,15 +81,16 @@ def test_broken_rejects_enforce_quantity_boundary_and_tracking_mode():
     assert type(over_accepted.value) is RequestValidationError
     assert str(over_accepted.value) == "Cannot reject more units as broken than were accepted."
 
-    with pytest.raises(RequestValidationError) as serialized:
-        validate_broken_rejects(individual_request, {
-            individual_item.pk: (individual_item.accepted_quantity, "needs_fix"),
-        })
-    assert type(serialized.value) is RequestValidationError
-    assert str(serialized.value) == (
-        "Individual-tracked items can't be rejected as broken at handover; "
-        "issue them and mark the specific unit damaged at return."
+    asset = make_asset(space, individual)
+    qr = make_asset_qr(space, asset)
+    lines, rejected, meta, transitions = prepare_issue(
+        individual_request, [{"asset_qr_payload": qr.payload, "disposition": "damaged"}], {},
     )
+    assert lines[0]["issued"] == 1
+    assert rejected[individual_item.pk] == {"damaged": 1}
+    assert meta == [{"item_id": individual_item.pk, "asset_id": asset.pk, "qr_id": qr.pk,
+                     "quantity": 1, "disposition": "damaged"}]
+    assert transitions == [(individual_item, qr, asset, InventoryAsset.Status.DAMAGED)]
 
 
 def test_issue_refuses_the_same_asset_qr_twice_without_changing_assets(stored_photo):
@@ -148,7 +149,10 @@ def test_issue_passes_only_positive_broken_rejects_to_availability(stored_photo,
     with patch.object(handover_workflow.availability, "issue_items", wraps=availability.issue_items) as issue:
         issued = workflow.issue_request(staff, request, evidence.pk, rejects=entries)
 
-    issue.assert_called_once_with(issued, {item.pk: expected})
+    # fx-b moved issue_items to explicit lines; the pin stays: only the positive reject reaches availability.
+    (call,) = issue.call_args_list
+    assert call.args == (issued,)
+    assert {key: dict(value) for key, value in call.kwargs["rejections"].items()} == {item.pk: {expected[1]: expected[0]}}
     assert type(issued) is HardwareRequest
     assert (issued.pk, issued.status) == (request.pk, HardwareRequest.Status.ISSUED)
     item.refresh_from_db()
@@ -186,7 +190,7 @@ def test_issue_request_locks_request_makerspace(stored_photo):
     assert (issued.pk, issued.status) == (request.pk, HardwareRequest.Status.ISSUED)
     request.refresh_from_db()
     assert (request.status, request.issue_evidence_id) == (HardwareRequest.Status.ISSUED, evidence.pk)
-    assert_audit_row("request.issued", space, request, staff, {"box_id": box.pk, "evidence_id": evidence.pk})
+    assert_audit_row("request.issued", space, request, staff, {"box_id": box.pk, "evidence_id": evidence.pk, "rejects": []})
     assert_audit_row("evidence.attached", space, evidence, staff, {"request_id": request.pk})
 
 
@@ -232,7 +236,9 @@ def test_set_return_due_unchanged_returns_request_and_preserves_reminder():
 def test_return_items_locks_request_makerspace_and_stores_empty_checklist(stored_photo):
     space = make_space("mf-return-lock")
     staff = make_member("mf-return-lock-sm", space)
-    request = make_issued_request(space, staff, [(make_product(space), 1)])
+    product = make_product(space)
+    request = make_issued_request(space, staff, [(product, 1)])
+    item = request.items.get()
     evidence = make_return_evidence(space, staff)
 
     with CaptureQueriesContext(connection) as captured:
@@ -244,8 +250,16 @@ def test_return_items_locks_request_makerspace_and_stores_empty_checklist(stored
     event = ReturnEvent.objects.get(request=request)
     assert (event.makerspace_id, event.actor_id, event.evidence_id) == (space.pk, staff.pk, evidence.pk)
     assert event.kit_checklist == []
+    scan = BoxScan.objects.get(request=request, context=BoxScan.Context.RETURN)  # fx-a: return scan provenance
     assert_audit_row("request.returned", space, request, staff, {
-        "box_id": request.assigned_box_id, "evidence_id": evidence.pk,
+        "box_id": request.assigned_box_id, "evidence_id": evidence.pk, "scan_id": scan.pk, "capture_source": "",
+        "return_event_id": event.pk,
+        "items": [{"item_id": item.pk, "product_id": product.pk, "returned": 1, "damaged": 0, "missing": 0}],
+        "stock": [{"product_id": product.pk,
+                   "before": {"total_quantity": 10, "available_quantity": 9, "reserved_quantity": 0,
+                              "issued_quantity": 1, "damaged_quantity": 0, "lost_quantity": 0, "needs_fix_quantity": 0},
+                   "after": {"total_quantity": 10, "available_quantity": 10, "reserved_quantity": 0,
+                             "issued_quantity": 0, "damaged_quantity": 0, "lost_quantity": 0, "needs_fix_quantity": 0}}],
     })
 
 

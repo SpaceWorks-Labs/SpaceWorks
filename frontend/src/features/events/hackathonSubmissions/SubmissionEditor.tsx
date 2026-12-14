@@ -1,6 +1,6 @@
 import { formatDateTime } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { FormPageLayout } from "../../../components/layouts";
 import { ActionControl, Callout, Field } from "../../../components/ui";
 import { useSubmission, useSubmissionCommand } from "./api";
@@ -11,7 +11,8 @@ import { ProjectFormFields } from "./ProjectFormFields";
 import { AssetList } from "./AssetList";
 import { StageAnswerFields, StageChecklist, StageTracker } from "./StageTracker";
 import { parts, submissionErrorMessage } from "./stageRules";
-import type { Project, SubmissionScope, UploadSpec } from "./types";
+import type { Project, SubmissionScope } from "./types";
+import type { UploadGroup } from "./UploadEditor";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
 
@@ -22,7 +23,7 @@ const blank: Project = { title: "", tagline: "", problem: "", description: "", c
 /** G mounts this inside AppShell. Server state stays in TanStack Query; local
  * fields are a draft and never overwrite a newer server version implicitly. */
 export function SubmissionEditor({ scope, uploadOrigins, formats, tracks = [], prizes = [], formFields }: {
-  scope: SubmissionScope; uploadOrigins: readonly string[]; formats: readonly (UploadSpec & { label: string })[];
+  scope: SubmissionScope; uploadOrigins: readonly string[]; formats: readonly UploadGroup[];
   tracks?: readonly { id: number; label: string }[]; prizes?: readonly { id: number; label: string }[];
   formFields?: (answers: Record<string, unknown>, change: (answers: Record<string, unknown>) => void) => ReactNode;
 }) {
@@ -31,6 +32,9 @@ export function SubmissionEditor({ scope, uploadOrigins, formats, tracks = [], p
   const [dirty, setDirty] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [filesReady, setFilesReady] = useState(false);
+  const [fileIssue, setFileIssue] = useState("");
+  const [tagDraft, setTagDraft] = useState<string>();
+  const reportFiles = useCallback((ready: boolean, issue: string) => { setFilesReady(ready); setFileIssue(issue); }, []);
   const version = useRef<number | null>(null);
   const operation = useRef(crypto.randomUUID());
   useEffect(() => {
@@ -46,8 +50,10 @@ export function SubmissionEditor({ scope, uploadOrigins, formats, tracks = [], p
     if (version.current === null) return;
     try {
       const result = await mutation.mutateAsync({ action, version: version.current, stageId: active?.id,
-        project: action === "save" ? Object.fromEntries(Object.entries(project).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(query.data?.project[key as keyof Project]))) : undefined, operationId: operation.current });
-      version.current = result.version; operation.current = crypto.randomUUID(); setDirty(false);
+        project: action === "save" ? Object.fromEntries(Object.entries(tagDraft === undefined ? project
+          : { ...project, tech_tags: tagDraft.split(",").map(tag => tag.trim()).filter(Boolean) })
+          .filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(query.data?.project[key as keyof Project]))) : undefined, operationId: operation.current });
+      version.current = result.version; operation.current = crypto.randomUUID(); setDirty(false); setTagDraft(undefined);
     } catch { /* Mutation error stays visible and the operation ID survives retry. */ }
   }
   if (query.isLoading) return <LogoLoader label={t`Loading project…`} size={48} className="min-h-16 py-3" />;
@@ -67,15 +73,15 @@ export function SubmissionEditor({ scope, uploadOrigins, formats, tracks = [], p
     {query.data?.id ? <ProgrammeCharges scope={scope} isLeader={Boolean(query.data.allowed_actions.includes("submit"))} /> : null}
     {dirty ? <p role="status" className="text-sm font-semibold text-ink">{t`You have unsaved changes.`}</p> : null}
     {mutation.isError ? <Callout size="panel" tone="danger" lead={t`Your changes were not saved.`}
-      body={submissionErrorMessage(mutation.error, active)} action={{ label: t`Reload server version`, onClick: () => { setDirty(false); void query.refetch(); } }} /> : null}
+      body={submissionErrorMessage(mutation.error, active)} action={{ label: t`Reload server version`, onClick: () => { setDirty(false); setTagDraft(undefined); void query.refetch(); } }} /> : null}
     <fieldset disabled={locked || mutation.isPending} className="grid gap-4">
       <Field label={t`Project title`}><input className="desk-input min-h-11" maxLength={200} value={project.title} onChange={e => change({ title: e.target.value })} /></Field>
       <Field label={t`Tagline`}><input className="desk-input min-h-11" maxLength={300} value={project.tagline} onChange={e => change({ tagline: e.target.value })} /></Field>
       {(["problem", "description", "challenges"] as const).map(field => <Field key={field} label={field === "problem" ? t`Problem you are solving` : field === "description" ? t`How it works` : t`Challenges and learning`}>
         <textarea className="desk-input min-h-32" maxLength={field === "description" ? 30000 : 10000} value={project[field]} onChange={e => change({ [field]: e.target.value })} /></Field>)}
-      <Field label={t`Technologies`} hint={t`Separate up to 30 tags with commas.`}><input className="desk-input min-h-11" value={project.tech_tags.join(", ")}
-        onChange={e => change({ tech_tags: e.target.value.split(",").map(v => v.trim()).filter(Boolean) })} /></Field>
-      {([["track_ids", availableTracks, "Tracks"], ["prize_ids", availablePrizes, "Prizes"]] as const).map(([field, choices, label]) => choices.length ?
+      <Field label={t`Technologies`} hint={t`Separate up to 30 tags with commas.`}><input className="desk-input min-h-11" value={tagDraft ?? project.tech_tags.join(", ")}
+        onChange={e => { setTagDraft(e.target.value); setDirty(true); operation.current = crypto.randomUUID(); }} /></Field>
+      {([["track_ids", availableTracks, t`Tracks`], ["prize_ids", availablePrizes, t`Prizes`]] as const).map(([field, choices, label]) => choices.length ?
         <fieldset key={field} className="grid gap-2"><legend className="font-semibold text-ink">{label}</legend>
           {choices.map(choice => <label key={choice.id} className="flex min-h-11 items-center gap-3 text-sm">
             <input type="checkbox" checked={project[field].includes(choice.id)} onChange={event => change({
@@ -97,12 +103,13 @@ export function SubmissionEditor({ scope, uploadOrigins, formats, tracks = [], p
     {show.files ? <UploadEditor scope={scope} allowedOrigins={uploadOrigins} options={formats} onPendingChange={setUploading} disabled={locked || mutation.isPending || !query.data?.id}
       onUploaded={asset => change({ asset_ids: [...new Set([...project.asset_ids, asset.asset_id])] })} /> : null}
     {!query.data?.id ? <p className="text-sm text-muted">{t`Save your project draft to start uploading files.`}</p> : null}
-    <AssetList scope={scope} assetIds={project.asset_ids} publicIds={project.public_asset_ids} onReadinessChange={setFilesReady} disabled={locked || mutation.isPending || uploading}
+    <AssetList scope={scope} assetIds={project.asset_ids} publicIds={project.public_asset_ids} onReadinessChange={reportFiles} disabled={locked || mutation.isPending || uploading}
       onRemove={id => change({ asset_ids: project.asset_ids.filter(v => v !== id), public_asset_ids: project.public_asset_ids.filter(v => v !== id) })}
       onConsent={(id, checked) => change({ public_asset_ids: checked ? [...new Set([...project.public_asset_ids, id])] : project.public_asset_ids.filter(v => v !== id) })} />
     {active ? <StageChecklist stage={active} project={project} /> : null}
+    {project.asset_ids.length && fileIssue ? <p className="text-sm text-danger" role="status">{fileIssue}</p> : null}
     <div className="flex flex-wrap gap-3"><ActionControl action={{ label: active ? t`Submit ${active.name}` : t`Submit project`, disabled: dirty || locked || Boolean(active?.blocked) || uploading || (project.asset_ids.length > 0 && !filesReady) || !project.title.trim() || !query.data?.allowed_actions.includes("submit"),
-      disabledReason: uploading ? t`Wait for the upload to finish.` : !filesReady && project.asset_ids.length ? t`Wait for every file to pass validation.` : dirty ? t`Save your draft before submitting.` : undefined, pending: mutation.isPending, onClick: () => void command("submit"),
+      disabledReason: uploading ? t`Wait for the upload to finish.` : !filesReady && project.asset_ids.length ? (fileIssue || t`Wait for every file to pass validation.`) : dirty ? t`Save your draft before submitting.` : undefined, pending: mutation.isPending, onClick: () => void command("submit"),
       confirm: { title: t`Submit this version?`, message: t`This captures your current project, team and ready files for judging.` } }} />
       <ActionControl action={{ label: t`Withdraw submission`, tone: "danger", disabled: uploading || !query.data?.allowed_actions.includes("withdraw"), pending: mutation.isPending,
         onClick: () => void command("withdraw"), confirm: { title: t`Withdraw this submission?`, message: t`Your project will no longer be eligible for judging or public display.` } }} /></div>

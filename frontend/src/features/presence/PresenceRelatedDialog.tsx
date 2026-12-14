@@ -7,7 +7,7 @@ import { formatDate } from "../../lib/format";
 import { presenceApi, presenceKeys } from "./api";
 import { clockTime, presenceErrorText } from "./presenceCopy";
 
-const words = (value: string) => value.replace(/_/g, " ");
+import { registrationStatusLabel } from "../members/registrationLabels";
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return <section className="grid gap-1 rounded-lg border border-line p-3">
@@ -31,7 +31,7 @@ export function PresenceRelatedDialog({ makerspaceId, accountId, name, onClose }
       {related.isError ? <p role="alert" className="text-sm text-danger">{presenceErrorText(related.error).text}</p> : null}
       {data?.event ? <Part title={t`Event`}>
         <p className="text-sm">{data.event.title}</p>
-        <p className="text-sm text-muted">{formatDate(data.event.starts_at)} · {clockTime(data.event.starts_at)}–{clockTime(data.event.ends_at)} · {words(data.event.registration_status)}</p>
+        <p className="text-sm text-muted">{formatDate(data.event.starts_at)} · {clockTime(data.event.starts_at)}–{clockTime(data.event.ends_at)} · {registrationStatusLabel(data.event.registration_status)}</p>
       </Part> : null}
       {data?.booking ? <Part title={t`Booking`}>
         <p className="text-sm">{data.booking.space_name}</p>

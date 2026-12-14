@@ -1,7 +1,7 @@
 import { QueryErrors } from "../../../components/ui/QueryErrors";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ConfirmDialog, ErrorText, Field, StatusPill } from "../../../components/ui";
@@ -21,7 +21,7 @@ export function BringAGuest({ makerspaceId }: { makerspaceId: number }) {
   const client = useQueryClient();
   const [withdrawing, setWithdrawing] = useState<number | null>(null);
   const [email, setEmail] = useState("");
-  const [key, setKey] = useState(operationId);
+  const keys = useRef(new Map<string, string>());
   const guests = useQuery({ queryKey: guestKeys.sponsored(makerspaceId), queryFn: () => guestMemberApi.sponsored(makerspaceId), retry: false });
   // #234 addendum 3(a): how many more guests this member may bring right now (the per-sponsor limit).
   const allowanceQuery = useMemberAllowances(makerspaceId);
@@ -32,8 +32,13 @@ export function BringAGuest({ makerspaceId }: { makerspaceId: number }) {
     return client.invalidateQueries({ queryKey: guestKeys.sponsored(makerspaceId) });
   };
   const invite = useMutation({
-    mutationFn: () => guestMemberApi.sponsor(makerspaceId, email.trim(), key),
-    onSuccess: () => { setEmail(""); setKey(operationId()); void refresh(); },
+    mutationFn: (address: string) => {
+      const scopedAddress = `${makerspaceId}:${address.toLowerCase()}`;
+      const key = keys.current.get(scopedAddress) ?? operationId();
+      keys.current.set(scopedAddress, key);
+      return guestMemberApi.sponsor(makerspaceId, address, key);
+    },
+    onSuccess: (_result, address) => { keys.current.delete(`${makerspaceId}:${address.toLowerCase()}`); setEmail(""); void refresh(); },
   });
   const withdraw = useMutation({ mutationFn: (passId: number) => guestMemberApi.revokeSponsored(makerspaceId, passId, ""),
     onSuccess: () => { setWithdrawing(null); return refresh(); } });
@@ -46,7 +51,7 @@ export function BringAGuest({ makerspaceId }: { makerspaceId: number }) {
     <div><h2 id="bring-guest-title" className="title-panel">{t`Bring a guest`}</h2>
       <p className="mt-1 text-sm text-muted">{t`Your guest needs an account here. They get a pass for today and see what it allows on their phone.`}</p>
       {allowance?.limit != null ? <p className="mt-1 text-sm text-ink">{t`You can bring ${allowance.remaining ?? 0} more of ${allowance.limit} guests right now.`}</p> : null}</div>
-    <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); if (mayInvite) invite.mutate(); }}>
+    <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); if (mayInvite) invite.mutate(email.trim()); }}>
       <Field label={t`Guest's e-mail`} error={errors.on("email")} className="min-w-0 flex-1 basis-56">
         <input className="desk-input" type="email" autoComplete="off" value={email} disabled={invite.isPending} onChange={(event) => { setEmail(event.target.value); invite.reset(); }} />
       </Field>
@@ -56,7 +61,7 @@ export function BringAGuest({ makerspaceId }: { makerspaceId: number }) {
     {noneLeft ? <p role="status" className="text-sm text-muted">{t`You already have the most guests allowed at once. Withdraw a pass or wait until one ends.`}</p> : null}
     {invite.data ? <p role="status" className="text-sm text-success-ink">{invite.data.detail}</p> : null}
     {errors.general ? <ErrorText message={errors.general}
-      onRetry={invite.error && isRetryable(invite.error) && mayInvite ? () => invite.mutate() : undefined} /> : null}
+      onRetry={invite.error && isRetryable(invite.error) && mayInvite ? () => invite.mutate(email.trim()) : undefined} /> : null}
     {guests.isLoading ? <LogoLoader label={t`Loading your guests…`} size={48} className="min-h-16 py-3" /> : null}
     {rows.length ? <ul className="grid gap-2" aria-label={t`Your guests`}>
       {rows.map((row) => <li key={row.id} className="flex flex-wrap items-center gap-2 rounded-control border border-line p-3 text-sm">

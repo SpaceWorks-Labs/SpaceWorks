@@ -151,18 +151,19 @@ describe("bulk actions on the register (RegisterBulkBar)", () => {
 describe("joining switches (JoinRegisterSwitches)", () => {
   const space = { id: 7, enabled_modules: ["membership"], enabled_features: ["membership.hold_requests"] };
   it("turning a switch on keeps the others and is guarded while it saves", async () => {
-    request.mockReturnValue(never());
+    request.mockResolvedValueOnce({ features_version: "v1" }).mockReturnValueOnce(never());
     wrap(<JoinRegisterSwitches space={space} />);
     fireEvent.click(screen.getByRole("checkbox", { name: "Let reviewers send an application back" }));
-    await waitFor(() => expect(screen.getByRole("checkbox", { name: "Let reviewers hold an application" })).toBeDisabled());
-    expect(JSON.parse(String(writes("PATCH")[0][1]?.body))).toEqual({ enabled_features: ["membership.hold_requests", "membership.ask_changes"] });
+    await waitFor(() => expect(writes("PATCH")).toHaveLength(1));
+    expect(screen.getByRole("checkbox", { name: "Let reviewers hold an application" })).toBeDisabled();
+    expect(JSON.parse(String(writes("PATCH")[0][1]?.body))).toEqual({ expected_features_version: "v1", enabled_features_add: ["membership.ask_changes"], enabled_features_remove: [] });
   });
   it("turning one off removes only that key, and a refusal shows the sentence", async () => {
-    request.mockRejectedValue(apiError(409, { detail: "Held applications must be released first." }));
+    request.mockResolvedValueOnce({ features_version: "v1" }).mockRejectedValueOnce(apiError(409, { detail: "Held applications must be released first." }));
     wrap(<JoinRegisterSwitches space={space} />);
     fireEvent.click(screen.getByRole("checkbox", { name: "Let reviewers hold an application" }));
     expect(await screen.findByText("Held applications must be released first.")).toBeVisible();
-    expect(JSON.parse(String(writes("PATCH")[0][1]?.body))).toEqual({ enabled_features: [] });
+    expect(JSON.parse(String(writes("PATCH")[0][1]?.body))).toEqual({ expected_features_version: "v1", enabled_features_add: [], enabled_features_remove: ["membership.hold_requests"] });
   });
   it("bulk actions without the register switch carry a plain warning", () => {
     wrap(<JoinRegisterSwitches space={{ ...space, enabled_features: ["membership.register_bulk"] }} />);

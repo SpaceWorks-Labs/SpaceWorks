@@ -92,10 +92,14 @@ describe("one refund decision (RefundDecisionDialog)", () => {
     status: "open", approved_amount: null, decision_note: "", refund: null, refundable_balance: "30.00", needs_finance_approval: false, created_at: "2026-11-01T10:00:00Z", decided_at: null,
     payment: { id: 5, subject_type: "event_order", subject_label: "Robot night", status: "paid_online", amount: "30.00", currency: "usd", member_name: "Ravi" } };
   const show = (onClose = vi.fn()) => wrap(<RefundDecisionDialog makerspaceId={7} refundCase={refundCase} onClose={onClose} />);
+  const approve = (amount = "30.00") => {
+    fireEvent.click(screen.getByRole("radio", { name: "Approve" }));
+    fireEvent.change(screen.getByLabelText("Amount to refund"), { target: { value: amount } });
+  };
   it("an amount above the balance is refused before sending, with the sentence on the dialog", () => {
     staffRequest.mockResolvedValue({});
     show();
-    fireEvent.change(screen.getByLabelText("Amount to refund"), { target: { value: "99" } });
+    approve("99");
     fireEvent.click(screen.getByRole("button", { name: /Refund/ }));
     expect(screen.getByRole("alert")).toHaveTextContent("Refund amount cannot exceed the remaining balance.");
     expect(writes()).toHaveLength(0);
@@ -116,6 +120,7 @@ describe("one refund decision (RefundDecisionDialog)", () => {
     staffRequest.mockImplementation(async () => { throw apiError(409, { code: "refund_case_closed" }); });
     const onClose = vi.fn();
     show(onClose);
+    approve();
     fireEvent.click(screen.getByRole("button", { name: /Refund/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Someone already decided this refund. The list has been refreshed.");
     expect(onClose).not.toHaveBeenCalled();
@@ -123,6 +128,7 @@ describe("one refund decision (RefundDecisionDialog)", () => {
   it("a decision in flight shows Saving decision and cannot be sent twice", async () => {
     staffRequest.mockReturnValue(never());
     show();
+    approve();
     fireEvent.click(screen.getByRole("button", { name: /Refund/ }));
     await waitFor(() => expect(screen.getByRole("button", { name: /Saving decision/ })).toBeDisabled());
     expect(writes()).toHaveLength(1);

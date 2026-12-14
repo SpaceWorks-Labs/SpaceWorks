@@ -33,7 +33,7 @@ describe("report a problem from a machine session (decision 220(d)2)", () => {
     fireEvent.change(screen.getByLabelText("What's wrong"), { target: { value: "Bed not level" } });
     fireEvent.change(screen.getByLabelText("Details"), { target: { value: "It drifted." } });
     fireEvent.click(screen.getByRole("button", { name: "Send report" }));
-    await waitFor(() => expect(memberRequest).toHaveBeenCalledWith("/member/issues", { method: "POST", body: JSON.stringify({
+    await waitFor(() => expect(memberRequest).toHaveBeenCalledWith("/member/issues", { method: "POST", headers: { "Idempotency-Key": expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) }, body: JSON.stringify({
       makerspace_id: 1, machine_session_id: 5, title: "Bed not level", description: "It drifted.", photos: [] }) }));
   });
 

@@ -18,6 +18,7 @@ from apps.integrations.models import EmailLog
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.operations import reports
 from apps.operations.models_report_schedules import ReportDelivery, ReportSchedule, advance_next_run
+from apps.operations.report_delivery_retention import queue_report_file, sweep_report_files
 from apps.operations.report_delivery_storage import (
     delete_report_object,
     report_object_key,
@@ -42,27 +43,28 @@ PAYMENT_FILTER_KEYS = ("status", "subject_type")
 
 
 def run_report_schedules(*, now=None, limit=50):
-    limit = bounded.limit(limit)
+    limit = max(int(limit), 1)
     now = now or timezone.now()
     # Archived and reports-disabled makerspaces never run: the same
     # eligibility the aggregate reports use, applied before any row is claimed.
-    due = list(
-        rbac.scope_for_scheduled_work(ReportSchedule.objects.all()).filter(
-            is_active=True, next_run_at__lte=now, makerspace_id__in=eligible_makerspace_ids(),
-        ).order_by("next_run_at", "id").values_list("id", "makerspace_id")[: max(int(limit), 1)]
-    )
+    due = rbac.scope_for_scheduled_work(ReportSchedule.objects.all()).filter(
+        is_active=True, next_run_at__lte=now, makerspace_id__in=eligible_makerspace_ids(),
+    ).order_by("next_run_at", "pk").only("pk", "makerspace_id")
     counts = {"delivered": 0, "failed": 0, "skipped": 0}
-    for schedule_id, makerspace_id in bounded.items(due):
+    for schedule in bounded.page(due, "report-schedules"):
         with fanout_tenant_write(
-            makerspace_id, operation="report_schedule", counts=counts
+            schedule.makerspace_id, operation="report_schedule", counts=counts
         ) as should_process:
             if not should_process:
                 continue
             try:
-                run_schedule(schedule_id, now=now, counts=counts)
+                run_schedule(schedule.pk, now=now, counts=counts)
             except Exception as exc:  # noqa: BLE001 - one schedule must never stop the sweep
-                logger.error("report_schedule_run_failed", extra={"schedule_id": schedule_id, "error_type": type(exc).__name__})
+                logger.error("report_schedule_run_failed", extra={"schedule_id": schedule.pk, "error_type": type(exc).__name__})
                 counts["failed"] += 1
+        if not bounded.active() and counts["delivered"] + counts["failed"] >= limit:
+            break
+    sweep_report_files(now, delete_object=delete_report_object)
     return counts
 
 
@@ -70,10 +72,9 @@ def run_schedule(schedule_id, *, now=None, counts=None, force=False, actor=None)
     """Claim and run one schedule. `force` runs it now regardless of `next_run_at`."""
     now = now or timezone.now()
     counts = counts if counts is not None else {"delivered": 0, "failed": 0, "skipped": 0}
-    schedule = _claim(schedule_id, now, force, counts)
+    schedule = _claim(schedule_id, now, force, counts, actor=actor)
     if schedule is None:
         return None
-    _sweep_expired(schedule, now)
     definition = REPORT_REGISTRY.get(schedule.report_key)
     reason = _skip_reason(schedule, definition)
     if reason:
@@ -91,9 +92,9 @@ def run_schedule(schedule_id, *, now=None, counts=None, force=False, actor=None)
     return delivery
 
 
-def _claim(schedule_id, now, force, counts):
+def _claim(schedule_id, now, force, counts, *, actor=None):
     with transaction.atomic():
-        # Lock only the schedule; check live configuration before any coordinating write.
+        # Lock the schedule so a skipped occurrence advances exactly once.
         queryset = (
             rbac.scope_for_scheduled_work(ReportSchedule.objects.all())
             .select_for_update(skip_locked=True, of=("self",))
@@ -105,16 +106,19 @@ def _claim(schedule_id, now, force, counts):
         if schedule is None:
             return None
         definition = REPORT_REGISTRY.get(schedule.report_key)
-        if (not module_enabled(schedule.makerspace, "reports")
-                or definition is not None and (
-                    definition.required_feature and not feature_enabled(schedule.makerspace, definition.required_feature)
-                    or any(not source_enabled(schedule.makerspace, key) for key in definition.required_modules))
-                or schedule.makerspace_id not in eligible_makerspace_ids()):
+        reason = _source_skip_reason(schedule, definition)
+        if reason and force:
             counts["skipped"] += 1
             return None
         if schedule.next_run_at <= now:
             schedule.next_run_at = advance_next_run(
                 schedule.next_run_at, schedule.cadence, now, makerspace=schedule.makerspace)
+        if reason:
+            schedule.save(update_fields=["next_run_at", "updated_at"])
+            audit.record(actor, "report_schedule.skipped", makerspace=schedule.makerspace, target=schedule,
+                         meta={"schedule_id": schedule.pk, "reason": reason})
+            counts["skipped"] += 1
+            return None
         schedule.last_run_at = now
         schedule.save(update_fields=["next_run_at", "last_run_at", "updated_at"])
     return schedule
@@ -127,20 +131,26 @@ def _skip_reason(schedule, definition):
         return "report_unavailable"
     if schedule.format not in definition.allowed_formats:
         return "format_not_allowed"
-    if not module_enabled(schedule.makerspace, "reports"):
-        return "module_disabled:reports"
-    # A capability-gated report stops running while its switch is off (#95).
-    if definition.required_feature and not feature_enabled(schedule.makerspace, definition.required_feature):
-        return f"feature_disabled:{definition.required_feature}"
-    for module in definition.required_modules:
-        if not source_enabled(schedule.makerspace, module):
-            return f"module_disabled:{module}"
-    if schedule.makerspace_id not in eligible_makerspace_ids():
-        return "makerspace_not_report_eligible"
+    if reason := _source_skip_reason(schedule, definition):
+        return reason
     creator = schedule.created_by
     from apps.admin_api.permissions import active_user
     if creator is None or not active_user(creator) or not rbac.can(creator, definition.required_action, schedule.makerspace_id):
         return "creator_lacks_action"
+    return ""
+
+
+def _source_skip_reason(schedule, definition):
+    if not module_enabled(schedule.makerspace, "reports"):
+        return "module_disabled:reports"
+    # A capability-gated report stops running while its switch is off (#95).
+    if definition and definition.required_feature and not feature_enabled(schedule.makerspace, definition.required_feature):
+        return f"feature_disabled:{definition.required_feature}"
+    for module in definition.required_modules if definition else ():
+        if not source_enabled(schedule.makerspace, module):
+            return f"module_disabled:{module}"
+    if schedule.makerspace_id not in eligible_makerspace_ids():
+        return "makerspace_not_report_eligible"
     return ""
 
 
@@ -199,13 +209,18 @@ def _build_and_deliver(schedule, definition, now, actor):
         key = report_object_key(makerspace.id, definition.key, schedule.format)
         store_report_object(key, payload, schedule.format)
         object_key = key
-        url = signed_download_url(key)
+        url = signed_download_url(key, now.date())
         built = True
     except Exception as exc:  # noqa: BLE001 - recorded on the delivery row instead
         logger.error("report_schedule_build_failed", extra={"schedule_id": schedule.pk, "error_type": type(exc).__name__})
         errors.append(f"build:{type(exc).__name__}")
     delivered = not errors
     with transaction.atomic():
+        if not ReportSchedule.objects.select_for_update().filter(pk=schedule.pk, makerspace=makerspace).exists():
+            _, created = queue_report_file(makerspace, object_key, now)
+            if created:
+                audit.record(actor, "report_schedule.file_cleanup_queued", makerspace=makerspace, target=schedule)
+            return None
         delivery = ReportDelivery.objects.create(
             schedule=schedule, object_key=object_key,
             status=ReportDelivery.Status.SENT if delivered else ReportDelivery.Status.FAILED,
@@ -282,15 +297,3 @@ def _send(schedule, definition, url, delivery=None):
     if not schedule.destination_id and not emails and not personal:
         errors.append("no_recipients")
     return errors
-
-
-def _sweep_expired(schedule, now):
-    """Delete this schedule's expired objects; the row keeps the delivery history."""
-    deliveries = rbac.scope_for_scheduled_work(schedule.deliveries.all(),
-        makerspace_id=schedule.makerspace_id, field="schedule__makerspace_id")
-    for delivery in bounded.page(deliveries.filter(expires_at__lt=now).exclude(object_key=""), f"report-delivery:{schedule.pk}"):
-        if delete_report_object(delivery.object_key) is False:
-            logger.warning("report_schedule_cleanup_failed", extra={"schedule_id": schedule.pk, "delivery_id": delivery.pk})
-            continue
-        delivery.object_key = ""
-        delivery.save(update_fields=["object_key"])

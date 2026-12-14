@@ -33,22 +33,39 @@ def purge_channel(makerspace, channel):
     advisory_lock("messaging-settings")
     from apps.integrations.notification_privacy import prepare_channel_purge
     prepare_channel_purge(makerspace, channel)
+    targets = channel_purge_targets(makerspace, channel)
+    templates = targets.pop("template_bindings", None)
     counts = {}
     with consent_purge():
-        counts["messaging_consents"] = MessagingConsent.objects.filter(makerspace=makerspace, channel=channel).delete()[0]
-    from apps.integrations.models_contract import NotificationDelivery
-    from apps.integrations.models_endpoints import ChannelConfiguration
-    counts["canonical_deliveries"] = NotificationDelivery.objects.filter(makerspace=makerspace, channel=channel).delete()[0]
-    counts["channel_configurations"] = ChannelConfiguration.objects.filter(makerspace=makerspace, channel=channel).delete()[0]
-    counts["messaging_deliveries"] = MessagingDelivery.objects.filter(makerspace=makerspace, channel=channel).delete()[0]
-    MessagingWebhookEvent.objects.filter(makerspace=makerspace, channel=channel).delete()
+        counts["messaging_consents"] = targets.pop("messaging_consents").delete()[0]
+    for name, rows in targets.items():
+        deleted, _ = rows.delete()
+        if name in ("canonical_deliveries", "channel_configurations", "messaging_deliveries"):
+            counts[name] = deleted
     values = ({"sms_account_sid": "", "sms_auth_token": "", "sms_from_number": "", "sms_sender_key": None}
               if channel == "sms" else {"whatsapp_phone_number_id": "", "whatsapp_business_account_id": "",
               "whatsapp_access_token": "", "whatsapp_app_secret": "", "whatsapp_webhook_verify_token": "", "whatsapp_sender_key": None})
     MakerspaceMessagingSettings.objects.filter(makerspace=makerspace).update(**values)
-    if channel == "whatsapp":
-        WhatsAppTemplateBinding.objects.filter(makerspace=makerspace).delete()
+    if templates is not None:
+        templates.delete()
     return counts
+
+
+def channel_purge_targets(makerspace, channel):
+    from apps.integrations.models_contract import NotificationDelivery
+    from apps.integrations.models_endpoints import ChannelConfiguration
+
+    scope = {"makerspace": makerspace, "channel": channel}
+    targets = {
+        "messaging_consents": MessagingConsent.objects.filter(**scope),
+        "canonical_deliveries": NotificationDelivery.objects.filter(**scope),
+        "channel_configurations": ChannelConfiguration.objects.filter(**scope),
+        "messaging_deliveries": MessagingDelivery.objects.filter(**scope),
+        "webhook_events": MessagingWebhookEvent.objects.filter(**scope),
+    }
+    if channel == "whatsapp":
+        targets["template_bindings"] = WhatsAppTemplateBinding.objects.filter(makerspace=makerspace)
+    return targets
 
 
 def sms_delete(makerspace, cursor):

@@ -10,8 +10,8 @@ import {
   revokeDisclosure,
   tenantMigrationKeys,
 } from "./tenantMigrationApi";
-import { ActionControl } from "../../components/ui";
-import { ErrorText, StatusPill } from "./tenantMigrationUi";
+import { ActionControl, StatusPill } from "../../components/ui";
+import { ErrorText } from "./tenantMigrationUi";
 import { BoxArt } from "../../components/BoxSpinner";
 
 export function TenantMigrationDisclosure({ makerspaceId, active = true }: { makerspaceId: number; active?: boolean }) {
@@ -59,7 +59,7 @@ export function TenantMigrationDisclosure({ makerspaceId, active = true }: { mak
           <p className="eyebrow">{t`Safety gate`}</p>
           <h3 className="title-section" id="migration-disclosure-title">{t`Disclosure closure review`}</h3>
         </div>
-        {activeApproval ? <StatusPill tone="success">{t`APPROVED`}</StatusPill> : <StatusPill tone="warn">{t`REVIEW REQUIRED`}</StatusPill>}
+        {activeApproval ? <StatusPill tone="success" label={t`Approved`} /> : <StatusPill tone="warn" label={t`Review required`} />}
       </div>
       <p className="mt-2 text-sm text-ink">
         {t`The selected people’s email, name, and phone will be disclosed to the target deployment. Review every identity and decide whether it may travel in this exact export closure.`}</p>

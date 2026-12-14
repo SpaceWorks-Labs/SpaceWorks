@@ -9,7 +9,9 @@ from rest_framework.exceptions import NotFound, ValidationError
 from apps.devices.errors_printers import PrinterConflict
 from apps.devices.models import Device, PrinterJob
 from apps.devices.principal import DevicePrincipal
-from apps.devices.printer_access import auto_applies, authorize_staff, live_target, locked_device, owned_job, scope_printers
+from apps.devices.printer_access import (
+    auto_applies, authorize_staff, live_target, lock_printer_tenant, locked_device, owned_job, scope_printers,
+)
 from apps.devices.services_printer_events import record
 from apps.devices.services_printer_reports import claim_result, fingerprint, validate_measurements
 from apps.machines import service_workflow_actions as workflow
@@ -22,10 +24,20 @@ class WorkflowApplicationFailed(Exception):
     pass
 
 
+def _application_device(principal, actor):
+    if actor is None:
+        return locked_device(principal)
+    makerspace = lock_printer_tenant(principal.makerspace_id)
+    device = Device.objects.select_for_update().filter(pk=principal.device_id, makerspace=makerspace).first()
+    if device is None:
+        raise NotFound()
+    return makerspace, device
+
+
 def _apply(principal, job_id, *, actor=None):
     with transaction.atomic():
-        makerspace, device = locked_device(principal)
-        job, command = owned_job(device, job_id)
+        makerspace, device = _application_device(principal, actor)
+        job, command = owned_job(device, job_id, staff_review=actor is not None)
         if actor is not None:
             authorize_staff(actor, makerspace.pk, job.machine)
             if not scope_printers(actor, PrinterJob.objects.all()).filter(pk=job.pk).exists():
@@ -82,8 +94,12 @@ def apply_report(principal, job_id, *, actor=None):
         })
         # This transaction cannot roll back the committed claim; no traceback/report is logged.
         with transaction.atomic():
-            makerspace, device = locked_device(principal)
-            job, command = owned_job(device, job_id)
+            makerspace, device = _application_device(principal, actor)
+            job, command = owned_job(device, job_id, staff_review=actor is not None)
+            if actor is not None:
+                authorize_staff(actor, makerspace.pk, job.machine)
+                if not scope_printers(actor, PrinterJob.objects.all()).filter(pk=job.pk).exists():
+                    raise NotFound()
             if job.state == "applied":
                 return job
             job.state = "needs_review"

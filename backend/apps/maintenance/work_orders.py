@@ -88,6 +88,9 @@ def create_work_order(actor, makerspace, *, subject_type, subject, title, descri
                       schedule=schedule, created_by=actor)
     field = {WorkOrder.Subject.MACHINE: "machine", WorkOrder.Subject.PRODUCT: "product",
              WorkOrder.Subject.ASSET: "asset", WorkOrder.Subject.SPACE: "space"}[subject_type]
+    if subject_type == WorkOrder.Subject.ASSET and subject is not None:
+        from apps.maintenance.asset_moves import locked_asset_subject
+        subject = locked_asset_subject(makerspace.pk, subject.pk)
     if getattr(subject, "makerspace_id", None) != makerspace.pk:
         raise ValidationError({"subject": gettext("The subject must belong to this makerspace.")})
     setattr(order, field, subject)

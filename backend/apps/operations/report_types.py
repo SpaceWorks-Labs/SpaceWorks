@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import Callable
+from typing import Callable, Iterable
 from django.utils.translation import gettext
 from django.utils.module_loading import import_string
 from rest_framework.exceptions import APIException
@@ -10,7 +10,7 @@ from apps.accounts import rbac
 @dataclass(frozen=True)
 class ReportResult:
     field_order: tuple[str, ...]
-    records: list[dict[str, object]]
+    records: Iterable[dict[str, object]]
     meta: dict[str, object] = field(default_factory=dict)
 
 

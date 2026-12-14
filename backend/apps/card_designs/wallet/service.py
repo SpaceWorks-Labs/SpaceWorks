@@ -11,6 +11,7 @@ import secrets
 
 from django.db import transaction
 from django.db.models import F, Q
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
@@ -134,33 +135,39 @@ def update_allowed(kind, card, row, content):
 
 def refresh(kind, card):
     """Push current content to every pass of this card; voided passes get a final update."""
-    changed = 0
-    for row in WalletPass.objects.filter(**{kind: card}):
-        content = pass_content(kind, card)
-        if not update_allowed(kind, card, row, content):
-            continue  # switched off: no content change; the sweep sends it if the switch comes back
-        try:
-            if row.platform == "apple":
-                from .apple_push import notify
-                notify(row)
-            else:
-                from .google import push_update
-                if not push_update(row, content):
-                    logger.warning("wallet_pass_update_failed", extra={"pass_id": row.pk})
-                    continue
-        except Exception:
+    content = pass_content(kind, card)
+    return sum(_refresh_pass(kind, card, row, content) for row in WalletPass.objects.filter(**{kind: card}))
+
+
+def _refresh_pass(kind, card, row, content):
+    if not update_allowed(kind, card, row, content):
+        return False
+    try:
+        if row.platform == "apple":
+            from .apple_push import notify
+            delivered = notify(row) is not False
+        else:
+            from .google import push_update
+            delivered = push_update(row, content)
+    except Exception:
+        delivered = False
+    with transaction.atomic():
+        rows = WalletPass.objects.filter(pk=row.pk)
+        if not delivered:
             logger.warning("wallet_pass_update_failed", extra={"pass_id": row.pk})
-            continue
-        WalletPass.objects.filter(pk=row.pk).update(generation=F("generation") + 1, last_updated_at=timezone.now(),
-                                                    content_digest=content_digest(content))
+            rows.update(last_push_failed_at=timezone.now())
+            audit.record(None, "wallet_pass.push_failed", makerspace=row.makerspace, target=row,
+                         meta={"pass_id": row.pk, "platform": row.platform})
+            return False
+        rows.update(generation=F("generation") + 1, last_updated_at=timezone.now(),
+                    content_digest=content_digest(content), last_push_failed_at=None)
         if row.voided_at:
             audit.record(None, "wallet_pass.voided", makerspace=row.makerspace, target=row,
                          meta={"pass_id": row.pk, "platform": row.platform})
         else:
             audit.record(None, "wallet_pass.updated", makerspace=row.makerspace, target=row,
                          meta={"pass_id": row.pk, "platform": row.platform})
-        changed += 1
-    return changed
+    return True
 
 
 def enqueue_update(kind, card_id):
@@ -182,7 +189,7 @@ def sweep_changed(*, limit=100):
     # ending (revoked/expired) reaches it (decision 329).
     pending_void = Q(last_updated_at__lt=F("voided_at"))
     rows = WalletPass.objects.filter(live_holder_q(), Q(voided_at__isnull=True) | pending_void).order_by(
-        "last_updated_at")[:limit]
+        Coalesce("last_push_failed_at", "last_updated_at"), "pk")[:limit]
     refreshed = 0
     for row in rows:
         kind = row.holder_kind
@@ -190,11 +197,11 @@ def sweep_changed(*, limit=100):
         content = pass_content(kind, card)
         current = content_digest(content)
         if row.voided_at:
-            refreshed += refresh(kind, card)
+            refreshed += _refresh_pass(kind, card, row, content)
         elif not update_allowed(kind, card, row, content):
             WalletPass.objects.filter(pk=row.pk).update(last_updated_at=timezone.now())  # rotate the bounded batch
-        elif row.content_digest and row.content_digest != current:
-            refreshed += refresh(kind, card)
+        elif row.last_push_failed_at or (row.content_digest and row.content_digest != current):
+            refreshed += _refresh_pass(kind, card, row, content)
         elif not row.content_digest:
             WalletPass.objects.filter(pk=row.pk).update(content_digest=current, last_updated_at=timezone.now())
         else:

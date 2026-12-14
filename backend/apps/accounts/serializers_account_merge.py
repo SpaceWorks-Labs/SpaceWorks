@@ -85,6 +85,12 @@ class _Source(serializers.Serializer):
     display_name = serializers.CharField()
 
 
+class _PendingChargeCancellation(serializers.Serializer):
+    id = serializers.CharField()
+    amount = serializers.CharField()
+    currency = serializers.CharField()
+
+
 class MergePreviewSerializer(serializers.Serializer):
     source = _Source()
     privilege_diff = _PrivilegeDiff()
@@ -92,6 +98,7 @@ class MergePreviewSerializer(serializers.Serializer):
                                                      "3-day grace to enrol starts at confirm (#128 C-1).")
     moves = _Moves()
     conflicts = _Conflict(many=True)
+    pending_charge_cancellations = _PendingChargeCancellation(many=True)
     preview_sha256 = serializers.CharField(help_text="Send back to confirm exactly what you reviewed.")
     expires_at = serializers.DateTimeField()
 

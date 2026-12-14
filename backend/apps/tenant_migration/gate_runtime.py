@@ -1,5 +1,5 @@
 import logging
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, nullcontext
 from contextvars import ContextVar
 
 from django.db import DatabaseError, transaction
@@ -13,6 +13,7 @@ from apps.tenant_migration.models_source_gate import SourceMigrationGate
 
 _archive_authority = ContextVar("source_migration_archive_authority", default=None)
 _boundary_shared_locks = ContextVar("source_gate_boundary_shared_locks", default=())
+_body_gate_refusal = ContextVar("source_gate_body_refusal", default=None)
 logger = logging.getLogger(__name__)
 
 
@@ -64,13 +65,16 @@ def _assert_source_gate_state(makerspace_id):
 
 @contextmanager
 def boundary_tenant_write(makerspace_id):
-    """Validate under a dedicated lock transaction without transacting dispatch."""
+    """Hold admission through the outer write transaction or untransacted dispatch."""
     makerspace_id = int(makerspace_id)
     if makerspace_id in _boundary_shared_locks.get():
         assert_write_allowed(makerspace_id)
         yield
         return
-    with shared_boundary(makerspace_id):
+    in_atomic = transaction.get_connection().in_atomic_block
+    if in_atomic:
+        acquire_shared(makerspace_id)
+    with nullcontext() if in_atomic else shared_boundary(makerspace_id):
         token = _boundary_shared_locks.set(
             _boundary_shared_locks.get() + (makerspace_id,)
         )
@@ -79,6 +83,12 @@ def boundary_tenant_write(makerspace_id):
             yield
         finally:
             _boundary_shared_locks.reset(token)
+
+
+def require_held_tenant_boundary(makerspace_id):
+    """Require the caller's tenant boundary to remain held through the write."""
+    if int(makerspace_id) not in _boundary_shared_locks.get():
+        raise SourceMigrationGateUnavailable(gettext("The source migration write gate is unavailable."))
 
 
 @contextmanager
@@ -117,22 +127,40 @@ def has_tenant_lock_key(makerspace_id):
 
 @contextmanager
 def late_http_admission(request):
-    """Undo authentication-only writes when body resolution discovers a closed gate."""
+    """Acquire a body route's advisory lock before opening the auth transaction."""
     from rest_framework.exceptions import APIException
-    from apps.makerspaces.origin_scope_routes import BODY_SCOPED_ROUTES, QR_PAYLOAD_ROUTES
+    from apps.makerspaces.origin_scope_routes import (
+        BODY_SCOPED_ROUTES, QR_PAYLOAD_ROUTES, authoritative_route_resolution,
+    )
 
     name = getattr(getattr(request, "resolver_match", None), "url_name", None)
     if request.method in {"GET", "HEAD", "OPTIONS", "TRACE"} or name not in BODY_SCOPED_ROUTES | QR_PAYLOAD_ROUTES:
         yield
         return
+    # Let DRF render parser failures before the non-raising resolver can consume them.
+    _ = request.data
+    targets, _recognized = authoritative_route_resolution(request)
     failure = None
-    with transaction.atomic():
-        try:
-            yield
-        except APIException as exc:
-            # Preserve the ordinary account/scope refusal and its auth activity.
-            # Source-gate failures escape this transaction and roll back the probe.
-            failure = exc
+    with ExitStack() as locks:
+        if len(targets) == 1:
+            makerspace_id, = targets
+            try:
+                if makerspace_id not in _boundary_shared_locks.get() and has_tenant_lock_key(makerspace_id):
+                    _refuse_published_freeze(makerspace_id)
+                    locks.enter_context(shared_boundary(makerspace_id))
+                    token = _boundary_shared_locks.set(_boundary_shared_locks.get() + (makerspace_id,))
+                    locks.callback(_boundary_shared_locks.reset, token)
+            except (SourceMigrationGateClosed, SourceMigrationGateUnavailable) as exc:
+                # Keep the normal credential refusal ahead of a gate refusal. The
+                # authenticated check below raises this inside the auth transaction.
+                token = _body_gate_refusal.set(exc)
+                locks.callback(_body_gate_refusal.reset, token)
+        with transaction.atomic():
+            try:
+                yield
+            except APIException as exc:
+                # Ordinary account refusals still commit any auth-only writes.
+                failure = exc
     if failure is not None:
         raise failure
 
@@ -175,7 +203,13 @@ def assert_request_write_allowed(request, user=None):
     match = getattr(request, "resolver_match", None)
     if getattr(match, "view_name", None) in HTTP_EXEMPTIONS:
         return
-    targets, route_recognized = authoritative_route_resolution(request)
+    if (refusal := _body_gate_refusal.get()) is not None:
+        raise refusal
+    targets = getattr(request, "source_gate_tenant_targets", None)
+    if targets is None:
+        targets, route_recognized = authoritative_route_resolution(request)
+    else:
+        route_recognized = True
     if targets:
         # URL/model ownership is authoritative. Client hints are intentionally not
         # consulted here: a conflicting hint remains the view's validation error, but
@@ -184,8 +218,8 @@ def assert_request_write_allowed(request, user=None):
         for makerspace_id in lockable:
             if makerspace_id not in _boundary_shared_locks.get():
                 _refuse_published_freeze(makerspace_id)
-        # The unscoped HTTP lock covers dispatch. Use the dedicated connection
-        # for this check even inside the authentication rollback transaction.
+        # The unscoped HTTP lock covers dispatch. Body routes already hold their
+        # dedicated tenant lock for the duration of the authentication transaction.
         with ExitStack() as stack:
             for makerspace_id in lockable:
                 stack.enter_context(boundary_tenant_write(makerspace_id))
@@ -199,6 +233,8 @@ def assert_request_write_allowed(request, user=None):
     except Exception:
         return
     if has_tenant_lock_key(makerspace_id):
+        if makerspace_id not in _boundary_shared_locks.get():
+            _refuse_published_freeze(makerspace_id)
         with boundary_tenant_write(makerspace_id):
             pass
 

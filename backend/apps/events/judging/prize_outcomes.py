@@ -132,7 +132,7 @@ def forfeit(event_id, award_id, *, actor, data):
         return command(event, actor, values, path=f"prize-awards/{award_id}/forfeit", run=run)
 
 
-def open_recoveries_locked(*, event, project, actor):
+def open_recoveries_locked(*, event, project, actor, reason="disqualified"):
     """G16, inside the disqualifying transaction: every standing payout to this project's winning
     snapshots opens one recovery (amount owed back). It never charges the member."""
     from django.db.models import Q
@@ -148,8 +148,8 @@ def open_recoveries_locked(*, event, project, actor):
     for payout in payouts.order_by("pk"):
         if HackathonPrizeOutcome.objects.filter(payout=payout, kind="recovery_opened").exists():
             continue
-        opened.append(open_recovery_row(event=event, payout=payout, actor=actor, note="Disqualified after payout",
-                                        reason="disqualified"))
+        note = gettext("Withdrawn after payout") if reason == "withdrawn" else gettext("Disqualified after payout")
+        opened.append(open_recovery_row(event=event, payout=payout, actor=actor, note=note, reason=reason))
     return opened
 
 

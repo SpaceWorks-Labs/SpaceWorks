@@ -48,7 +48,7 @@ describe("MemberArea for a signed-out visitor", () => {
     memberRequest.mockImplementation((path: string) => path === "/memberships/me"
       ? Promise.resolve({ memberships: [{ makerspace: { id: 3, slug: "workshop", name: "Workshop" }, membership_status: "active", role: "member" }], requests: [] })
       : path === "/memberships/invitations" ? Promise.resolve({ invitations: [] })
-      : path.endsWith("/payments") ? Promise.reject(new StructuredApiError(503, { detail: "Payments are briefly unavailable." }))
+      : path.endsWith("/payments?page=1") ? Promise.reject(new StructuredApiError(503, { detail: "Payments are briefly unavailable." }))
       : Promise.resolve([]));
     renderArea("/member/payments");
     expect(await screen.findByText("Payments are briefly unavailable.")).toBeVisible();

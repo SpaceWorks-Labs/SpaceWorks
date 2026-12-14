@@ -248,3 +248,22 @@ def deactivate_space(space, *, actor, audit_service):
     )
     locked.refresh_from_db()
     return locked
+
+
+@transaction.atomic
+def reactivate_space(space, *, actor, audit_service):
+    from .booking_authority import require
+    from .services_bookings import _locked_space
+    from apps.managed_hosting.extra_quotas import check_extra_quota
+
+    locked = _locked_space(space.pk)
+    require(actor, locked, None)
+    if locked.is_active:
+        raise BookingInvalidTransition(gettext("Space is already active."), code="space_already_active")
+    check_extra_quota(locked.makerspace, "bookable_spaces")
+    _machine(locked.makerspace, locked.machine_id, locked.pk)
+    locked.is_active = True
+    locked.save(update_fields=["is_active", "updated_at"])
+    _audit(locked, actor, "booking.space_reactivated", locked, audit_service,
+           {"old_status": "inactive", "new_status": "active"})
+    return locked

@@ -1,7 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { activatePseudoLocale, pseudo } from "../../test/pseudoLocale";
+import { SpaceBackupSection } from "./SpaceBackupSection";
+import { SpaceRestoreFlow } from "./SpaceRestoreFlow";
 import { BackupRestorePanel } from "./BackupRestorePanel";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
@@ -68,8 +71,49 @@ describe("one-space backup and restore", () => {
     mount();
     await screen.findByRole("option", { name: "One space: Lab" });
     fireEvent.change(screen.getByLabelText(/scope/i), { target: { value: "7" } });
-    fireEvent.click(await screen.findByRole("button", { name: "Back up now" }));
+    const backUp = await screen.findByRole("button", { name: "Back up now" });
+    await waitFor(() => expect(backUp).toBeEnabled());
+    fireEvent.click(backUp);
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspace/7/backups", { method: "POST", body: "{}" }));
+  });
+
+  it("polls an in-progress backup while disabling another start", async () => {
+    const running = { ...POINT, status: "running", restorable_in_app: false, completed_at: null };
+    let complete = false;
+    staffRequest.mockImplementation(async (path: string) =>
+      path.endsWith("/backups") ? [complete ? POINT : running] : []);
+    render(<QueryClientProvider client={new QueryClient()}><SpaceBackupSection makerspaceId={7} /></QueryClientProvider>);
+    expect(await screen.findByText("Backup in progress.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Back up now" })).toBeDisabled();
+    complete = true;
+    expect(await screen.findByRole("button", { name: "Restore…" }, { timeout: 3500 })).toBeEnabled();
+  });
+
+  it("refreshes space queries and the safety-backup list when restore polling completes", async () => {
+    const client = new QueryClient();
+    const scopedKey = ["inventory", 7];
+    const otherKey = ["inventory", 8];
+    client.setQueryData(scopedKey, []);
+    client.setQueryData(otherKey, []);
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    staffRequest.mockResolvedValue({ ...RESTORE, stage: "applying" });
+    render(<QueryClientProvider client={client}><SpaceRestoreFlow restoreId="r-1" onClose={vi.fn()} /></QueryClientProvider>);
+    await screen.findByText(/Restoring ·/);
+    act(() => client.setQueryData(["space-restore", "r-1"], { ...RESTORE, stage: "completed" }));
+    await waitFor(() => expect(client.getQueryState(scopedKey)?.isInvalidated).toBe(true));
+    expect(client.getQueryState(otherKey)?.isInvalidated).toBe(false);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["space-backups", 7] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["staff", "makerspaces"] });
+  });
+
+  it("uses the translated stage label in restore history", async () => {
+    const restore = activatePseudoLocale(["Failed"]);
+    try {
+      staffRequest.mockImplementation(async (path: string) =>
+        path.endsWith("/restores") ? [{ ...RESTORE, stage: "failed" }] : []);
+      render(<QueryClientProvider client={new QueryClient()}><SpaceBackupSection makerspaceId={7} /></QueryClientProvider>);
+      expect(await screen.findByText(`Restore ${pseudo("Failed")}`)).toBeVisible();
+    } finally { restore(); }
   });
 
   it("keeps the space backup controls from a Space Manager", async () => {

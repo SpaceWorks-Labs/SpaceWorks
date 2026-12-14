@@ -1,4 +1,5 @@
 from django.utils.translation import gettext
+from apps.core.ascii_int import ascii_int
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import generics
@@ -41,12 +42,13 @@ class ApiKeyRequestListCreateView(RecentReauthenticationMixin, generics.ListCrea
             .filter(requester=self.request.user)
             .order_by("-created_at")
         )
-        makerspace_id = self.request.query_params.get("makerspace")
-        if makerspace_id:
+        raw_makerspace = self.request.query_params.get("makerspace")
+        if raw_makerspace:
+            makerspace_id = ascii_int(raw_makerspace)
             # A non-integer value used to reach the ORM and 500 on the int coercion.
-            if not makerspace_id.isdigit():
+            if makerspace_id is None:
                 raise ValidationError({"makerspace": gettext("Must be a makerspace id.")})
-            queryset = queryset.filter(makerspace_id=int(makerspace_id))
+            queryset = queryset.filter(makerspace_id=makerspace_id)
         return queryset
 
     def perform_create(self, serializer):

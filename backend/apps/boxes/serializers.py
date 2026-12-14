@@ -10,7 +10,19 @@ from apps.accounts import concealed_fields, rbac
 from apps.boxes.models import Box, QrCode, QrScanEvent
 from apps.inventory.models import InventoryAsset, InventoryProduct
 from apps.inventory.kit_serializers import KitDefinitionField
+from apps.managed_hosting.extra_quotas import check_extra_quota
 from apps.makerspaces.guards import require_feature, require_module_locked
+
+
+def validate_label_in_makerspace(space, label, *, excluding=None):
+    rows = Box.objects.filter(makerspace=space, label=label)
+    if excluding is not None:
+        rows = rows.exclude(pk=excluding)
+    if rows.exists():
+        raise serializers.ValidationError({
+            "label": [gettext("This makerspace already has a container with this label.")],
+            "code": "duplicate_container_label",
+        }, code="duplicate_container_label")
 
 
 class BoxSerializer(serializers.ModelSerializer):
@@ -49,6 +61,10 @@ class BoxSerializer(serializers.ModelSerializer):
         instance = Box.objects.select_for_update().get(pk=instance.pk, makerspace=space)
         if "kit_components" in validated_data:
             require_feature(space, "loans.kit_checklist")
+        if "label" in validated_data:
+            validate_label_in_makerspace(space, validated_data["label"], excluding=instance.pk)
+        if not instance.is_active and validated_data.get("is_active"):
+            check_extra_quota(space, "boxes")
         for field, value in validated_data.items():
             setattr(instance, field, value)
         try:
@@ -202,6 +218,7 @@ def qr_target_payload(qr):
             "id": asset.id,
             "asset_tag": asset.asset_tag,
             "product": asset.product.name,
+            "product_id": asset.product_id,
             "status": asset.status,
         }
     product = get_object_or_404(InventoryProduct, pk=qr.target_id, makerspace_id=qr.makerspace_id)

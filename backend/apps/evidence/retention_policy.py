@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import BigIntegerField, Sum, Value
+from django.db.models import BigIntegerField, Exists, F, OuterRef, Q, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
@@ -107,20 +107,71 @@ def update_policy(makerspace, actor, changes):
     return policy_payload(locked)
 
 
-def object_candidates(makerspace, *, as_of=None):
+def object_candidates(makerspace, *, as_of=None, pk_cursor=False, object_retention_days=None):
     as_of = as_of or timezone.now()
-    days = effective_retention_days(makerspace.pk)
+    days = object_retention_days if object_retention_days is not None else effective_retention_days(makerspace.pk)
     cutoff = as_of - timedelta(days=days)
-    return (
-        EvidencePhoto.objects.filter(makerspace=makerspace, created_at__lte=cutoff)
+    candidates = (
+        eligible_objects(makerspace.pk, cutoff)
         .exclude(
             object_retention_state__status__in=(
                 EvidenceObjectRetentionState.Status.EXPIRED,
                 EvidenceObjectRetentionState.Status.CLEANING,
             )
         )
-        .order_by("created_at", "pk")
-    ), days, cutoff
+    )
+    if pk_cursor:
+        # The free profile resumes by primary key. Back off failures for two runs
+        # so a fresh page can reach other candidates without changing cursor order.
+        candidates = candidates.exclude(
+            Q(object_retention_state__updated_at__gt=timezone.now() - timedelta(hours=12))
+            & ~Q(object_retention_state__last_error=""),
+        ).order_by("pk")
+    else:
+        candidates = candidates.order_by(F("object_retention_state__updated_at").asc(nulls_first=True), "created_at", "pk")
+    return candidates, days, cutoff
+
+
+def lock_eligible_object(evidence_id, *, now):
+    """Lock in tenant-then-photo order inside the expiry claim transaction."""
+    makerspace_id = EvidencePhoto.objects.filter(pk=evidence_id).values_list("makerspace_id", flat=True).first()
+    if makerspace_id is None:
+        return None
+    # Policy changes take the same tenant lock, even when no override exists yet.
+    Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace_id)
+    photo = EvidencePhoto.objects.select_for_update().filter(pk=evidence_id, makerspace_id=makerspace_id).first()
+    days = effective_retention_days(makerspace_id)
+    cutoff = now - timedelta(days=days)
+    if photo is None or not eligible_objects(makerspace_id, cutoff).filter(pk=photo.pk).exists():
+        return None
+    return photo, days, cutoff
+
+
+def eligible_objects(makerspace_id, cutoff):
+    """Give each linked loan the full retention window from closure."""
+    from apps.hardware_requests.models import (
+        HardwareRequest, PublicToolLoan, RequesterAccountability, ReturnEvent,
+    )
+
+    held_requests = HardwareRequest.objects.filter(makerspace_id=makerspace_id).filter(
+        Q(status__in=(HardwareRequest.Status.ISSUED, HardwareRequest.Status.PARTIALLY_RETURNED))
+        | Q(closed_at__gt=cutoff)
+    )
+    held_loans = PublicToolLoan.objects.filter(makerspace_id=makerspace_id).filter(
+        Q(status=PublicToolLoan.Status.CHECKED_OUT) | Q(returned_at__gt=cutoff)
+    )
+    photo_id = OuterRef("pk")
+    return EvidencePhoto.objects.filter(makerspace_id=makerspace_id, created_at__lte=cutoff).filter(
+        ~Exists(held_requests.filter(issue_evidence_id=photo_id)),
+        ~Exists(ReturnEvent.objects.filter(
+            makerspace_id=makerspace_id, evidence_id=photo_id, request__in=held_requests,
+        )),
+        ~Exists(RequesterAccountability.objects.filter(
+            makerspace_id=makerspace_id, evidence_photo_id=photo_id, request__in=held_requests,
+        )),
+        ~Exists(held_loans.filter(request__issue_evidence_id=photo_id)),
+        ~Exists(held_loans.filter(return_evidence_id=photo_id)),
+    )
 
 
 def _candidate_bytes(queryset):
@@ -160,9 +211,11 @@ def preview_abandoned_uploads(makerspace, *, limit, as_of=None):
     }
 
 
-def preview_object_expiry(makerspace, *, limit, as_of=None):
+def preview_object_expiry(makerspace, *, limit, as_of=None, object_retention_days=None):
     as_of = as_of or timezone.now()
-    queryset, days, cutoff = object_candidates(makerspace, as_of=as_of)
+    queryset, days, cutoff = object_candidates(
+        makerspace, as_of=as_of, object_retention_days=object_retention_days,
+    )
     count = queryset.count()
     return {
         "as_of": as_of,

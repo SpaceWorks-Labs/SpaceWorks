@@ -9,6 +9,11 @@ from apps.events.registration_access import has_active_event_membership
 from apps.makerspaces.platform import feature_enabled
 
 
+TICKET_FIELDS = ("name", "amount", "audience", "capacity", "sales_start_at", "sales_end_at", "is_active",
+                 "purpose", "contributor_capacity_policy", "tier_group", "tier_rank", "pricing_mode", "min_amount",
+                 "seats_per_ticket", "is_hidden", "min_quantity", "per_order_limit")
+
+
 def available_ticket_types(event, user=None, *, contributor=False, unlocked=()):
     """On sale now, for this buyer. Hidden types need an access code (`unlocked` ids, L6)."""
     if not feature_enabled(event.makerspace, "events.ticket_types"):
@@ -84,12 +89,9 @@ def create_series_ticket_templates(series, templates, actor):
 def copy_series_tickets(series, event, *, actor):
     from .services import _audit
 
-    fields = ("name", "amount", "audience", "capacity", "sales_start_at", "sales_end_at", "is_active",
-              "purpose", "contributor_capacity_policy", "tier_group", "tier_rank", "pricing_mode", "min_amount",
-              "seats_per_ticket", "is_hidden", "min_quantity", "per_order_limit")
     for template in series.ticket_types.all():
         ticket = EventTicketType.objects.create(
             makerspace=event.makerspace, event=event,
-            **{field: getattr(template, field) for field in fields},
+            **{field: getattr(template, field) for field in TICKET_FIELDS},
         )
         _audit(event, actor, "event.ticket_created", ticket)

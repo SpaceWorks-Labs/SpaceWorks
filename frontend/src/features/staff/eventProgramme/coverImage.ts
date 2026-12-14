@@ -1,14 +1,14 @@
 import { t } from "@lingui/core/macro";
+import { imageUploadMime, isPublicImageMime } from "../../../components/ui/galleryUpload";
 import { applyFilterOps, cssFilter, filterOps, placement, type CoverEdits } from "./coverMath";
 
 export { DEFAULT_COVER_EDITS, type CoverEdits } from "./coverMath";
 
-export const COVER_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_INPUT_BYTES = 10 * 1024 * 1024;
 
 /** A friendly reason a picked file cannot be edited, or null when it is fine. */
-export function coverFileProblem(file: { type: string; size: number }) {
-  if (!file.size || file.size > MAX_INPUT_BYTES || !COVER_TYPES.includes(file.type)) return t`Choose a PNG, JPEG or WebP image up to 10 MiB.`;
+export function coverFileProblem(file: { type: string; size: number; name?: string }) {
+  if (!file.size || file.size > MAX_INPUT_BYTES || !isPublicImageMime(imageUploadMime(file))) return t`Choose a PNG, JPEG or WebP image up to 10 MiB.`;
   return null;
 }
 

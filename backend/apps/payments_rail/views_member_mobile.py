@@ -13,6 +13,7 @@ from apps.makerspaces.guards import require_module
 from apps.makerspaces.origin_scope_own_charges import require_native_charge_selection
 from apps.payments import stripe_client
 from apps.payments.availability import online_payments_enabled_for
+from apps.payments.checkout_subject import PaymentSubjectCancelled, require_payable_subject
 from apps.payments.member_scope import member_payment_queryset
 from apps.payments.models import Payment
 from apps.payments.providers import PaymentsUnavailable as ProviderPaymentsUnavailable
@@ -35,6 +36,7 @@ class MemberMobilePaymentIntentView(APIView):
             'selected makerspace. Returns vendor=stripe PaymentSheet parameters or '
             'vendor=razorpay native Order parameters. An existing hosted checkout '
             'returns payment_rail_conflict (409); a disabled payments module returns 404 module_disabled; '
+            'a cancelled registration, event or booking returns payment_subject_cancelled (409); '
             'an enabled but unavailable payment provider returns 503.'
         ),
         request=None,
@@ -60,6 +62,7 @@ class MemberMobilePaymentIntentView(APIView):
         if payment is None:
             raise NotFound()
         require_module(payment.makerspace, "payments")
+        require_payable_subject(payment)
         # Same rule as the web checkout: a debt with no live rail behind it is settled at
         # the desk, not by minting a native intent the space cannot capture.
         if not online_payments_enabled_for(payment):
@@ -76,6 +79,8 @@ class MemberMobilePaymentIntentView(APIView):
             payload = create_mobile_intent(payment.pk, actor=request.user)
         except Payment.DoesNotExist as exc:
             raise NotFound() from exc
+        except PaymentSubjectCancelled:
+            raise
         except PaymentSettlementPending:
             return Response(
                 {

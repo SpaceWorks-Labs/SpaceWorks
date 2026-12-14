@@ -27,7 +27,7 @@ export function PublicStatsTvPage() {
   const { slug } = useParams();
   const tenant = useTenant();
   const makerspaceSlug = tenant.mode === "single" ? tenant.slug : slug ?? "";
-  const [refresh, setRefresh] = useState<number>();
+  const [refresh, setRefresh] = useState<number | undefined>(60);
   const query = usePublicStats(makerspaceSlug, refresh);
   const bootstrapQuery = useTenantBootstrap(makerspaceSlug, tenant.mode === "central");
   const bootstrap = tenant.mode === "single" ? tenant.bootstrap : bootstrapQuery.data;
@@ -35,7 +35,7 @@ export function PublicStatsTvPage() {
   const name = bootstrap?.branding.display_name || bootstrap?.makerspace.name || formatSlug(makerspaceSlug) || "Makerspace";
   const logo = bootstrap?.branding.logo_url || bootstrap?.makerspace.logo_url;
   const stats = query.data;
-  useEffect(() => { setRefresh(stats?.tv.enabled ? stats.tv.refresh_seconds : undefined); }, [stats]);
+  useEffect(() => { setRefresh(stats ? (stats.tv.enabled ? stats.tv.refresh_seconds : undefined) : 60); }, [stats]);
 
   return <div style={brandStyle} className="min-h-dvh bg-bg text-ink">
     <PageMetadata title={t`${name} in numbers`} description={t`Live public stats for ${name}.`} path={window.location.pathname} siteName={name} noindex />

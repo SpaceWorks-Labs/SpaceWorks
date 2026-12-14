@@ -16,6 +16,8 @@ class FileValidationError(ValueError):
 def inspect_file(data, *, declared_mime, expected_bytes):
     if not isinstance(data, bytes) or not 0 < len(data) == expected_bytes <= MAX_BYTES:
         raise FileValidationError("stage_file_size_mismatch")
+    if declared_mime == "image/heif":
+        declared_mime = "image/heic"
     if declared_mime not in MIMES:
         raise FileValidationError("stage_file_type_unsupported")
     if declared_mime == "application/pdf":
@@ -45,10 +47,10 @@ def inspect_file(data, *, declared_mime, expected_bytes):
                 warnings.simplefilter("error", Image.DecompressionBombWarning)
                 with Image.open(BytesIO(data)) as image:
                     width, height = image.size
-                    expected = {"image/jpeg": {"JPEG"}, "image/png": {"PNG"}, "image/heic": {"HEIF", "HEIC"}}
+                    expected = {"image/jpeg": {"JPEG", "MPO"}, "image/png": {"PNG"}, "image/heic": {"HEIF", "HEIC"}}
                     if (image.format not in expected[declared_mime] or not 0 < width <= 16000
                             or not 0 < height <= 16000 or width * height > 40_000_000
-                            or getattr(image, "n_frames", 1) != 1):
+                            or (image.format != "MPO" and getattr(image, "n_frames", 1) != 1)):
                         raise FileValidationError("stage_file_invalid")
                     image.load()
         except ImportError as exc:

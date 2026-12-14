@@ -7,8 +7,9 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.hardware_requests.contact_verification import issue_code
+from apps.hardware_requests.contact_verification import email_key, issue_code
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.hardware_requests.models import PublicToolLoan
 from apps.hardware_requests.serializers import ContactCodeRequestSerializer
 from apps.hardware_requests.throttles import (
     AnonymousRequestEmailThrottle,
@@ -17,6 +18,7 @@ from apps.hardware_requests.throttles import (
 )
 from apps.makerspaces.guards import require_feature
 from apps.makerspaces.lookup import get_public_makerspace
+from apps.makerspaces.platform import feature_enabled
 from apps.makerspaces.request_access import contact_requests_allowed
 from apps.openapi import PUBLIC_API_AUTH_PARAMETERS
 
@@ -34,14 +36,14 @@ class RequestContactCodeView(APIView):
 
     @extend_schema(
         tags=["Public requests"],
-        summary="Send a borrow-request email code",
+        summary="Send a borrowing or return email code",
         auth=[{"jwtAuth": []}, {}],
         parameters=PUBLIC_API_AUTH_PARAMETERS,
         request=ContactCodeRequestSerializer,
         responses={
             202: OpenApiResponse(description="Code sent if delivery is possible; expires in 10 minutes."),
-            400: OpenApiResponse(ErrorSerializer, description="Invalid email or loans disabled."),
-            404: OpenApiResponse(description="Makerspace not found, or it uses member accounts."),
+            400: OpenApiResponse(ErrorSerializer, description="Invalid email."),
+            404: OpenApiResponse(description="Makerspace not found, uses member accounts, or has lending off with no outstanding contact returns."),
             429: OpenApiResponse(description="Too many codes for this address or client."),
         },
     )
@@ -49,7 +51,14 @@ class RequestContactCodeView(APIView):
         makerspace = get_public_makerspace(makerspace_slug)
         if not contact_requests_allowed(makerspace):
             raise Http404()
-        require_feature(makerspace, "loans.enabled")
+        lending = feature_enabled(makerspace, "loans.enabled")
+        if not lending:
+            open_returns = PublicToolLoan.objects.filter(
+                makerspace=makerspace, requester_id=makerspace.anonymous_requester_id,
+                source=PublicToolLoan.Source.PUBLIC_SELF_CHECKOUT, status=PublicToolLoan.Status.CHECKED_OUT,
+            )
+            if not open_returns.exists():
+                require_feature(makerspace, "loans.enabled")
         serializer = ContactCodeRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         if str(serializer.validated_data.get("website", "")).strip():
@@ -58,5 +67,8 @@ class RequestContactCodeView(APIView):
         throttle = AnonymousRequestEmailThrottle()
         if not throttle.allow_request(request, self):
             self.throttled(request, throttle.wait())
-        issue_code(makerspace, serializer.validated_data["email"])
+        if lending or open_returns.filter(
+            request__anonymous_payload_fingerprint=email_key(makerspace, request.anonymous_contact_email),
+        ).exists():
+            issue_code(makerspace, request.anonymous_contact_email)
         return Response(status=status.HTTP_202_ACCEPTED)

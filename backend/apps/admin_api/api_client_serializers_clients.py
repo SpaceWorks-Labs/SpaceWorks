@@ -1,5 +1,9 @@
+import hashlib
+
 from django.utils.translation import gettext
+from drf_spectacular.utils import OpenApiParameter
 from rest_framework import serializers
+from rest_framework.exceptions import APIException, NotFound
 
 from apps.apiclients.models import ApiClient, ApiKeyRequest
 from apps.apiclients.origin_validation import validate_exact_origins
@@ -10,8 +14,22 @@ from apps.apiclients.scope_grants import (
     validate_grantable_scopes,
 )
 from apps.apiclients.scope_registry import BROWSER_SCOPES
+from apps.makerspaces.models import Makerspace
 
 TENANT_CLIENT_TYPES = frozenset({"server", "peer"})
+ETAG_RESPONSE_HEADER = OpenApiParameter("ETag", str, OpenApiParameter.HEADER, response=[200])
+IF_MATCH_HEADER = OpenApiParameter("If-Match", str, OpenApiParameter.HEADER)
+
+
+def client_etag(client):
+    digest = hashlib.sha256(bytes(client.secret_encrypted))
+    digest.update(client.updated_at.isoformat().encode("ascii"))
+    return f'"{digest.hexdigest()}"'
+
+
+class ApiClientChanged(APIException):
+    status_code = 412
+    default_code = "api_client_changed"
 
 
 class ApiClientSerializer(serializers.ModelSerializer):
@@ -22,6 +40,7 @@ class ApiClientSerializer(serializers.ModelSerializer):
         child=serializers.CharField(max_length=255), allow_empty=False, max_length=20
     )
     backend_base_url = serializers.SerializerMethodField()
+    rotation_etag = serializers.SerializerMethodField()
     public_api_base_url = serializers.SerializerMethodField()
     public_makerspace_code = serializers.CharField(
         source="makerspace.public_code",
@@ -34,7 +53,7 @@ class ApiClientSerializer(serializers.ModelSerializer):
             "id", "label", "client_id", "client_type", "scopes",
             "rate_limit_tier", "makerspace", "public_makerspace_code",
             "allowed_origins", "backend_base_url", "public_api_base_url",
-            "is_active", "last_seen_at", "last_seen_ip", "created_at", "updated_at",
+            "is_active", "last_seen_at", "last_seen_ip", "created_at", "updated_at", "rotation_etag",
         ]
         read_only_fields = [
             "id", "client_id", "makerspace", "public_makerspace_code",
@@ -91,6 +110,9 @@ class ApiClientSerializer(serializers.ModelSerializer):
                 attrs.pop("client_type", None)
         return self.validate_client_type_scope_ceiling(attrs)
 
+    def get_rotation_etag(self, obj) -> str:
+        return client_etag(obj)
+
     def get_backend_base_url(self, _obj) -> str:
         request = self.context.get("request")
         return request.build_absolute_uri("/").rstrip("/") if request else ""
@@ -131,7 +153,7 @@ class ApiClientCreateResponseSerializer(ApiClientSerializer):
             "id", "label", "client_id", "client_secret", "client_type", "scopes",
             "rate_limit_tier", "makerspace", "public_makerspace_code",
             "allowed_origins", "backend_base_url", "public_api_base_url",
-            "is_active", "last_seen_at", "last_seen_ip", "created_at", "updated_at",
+            "is_active", "last_seen_at", "last_seen_ip", "created_at", "updated_at", "rotation_etag",
         ]
         read_only_fields = [
             *ApiClientSerializer.Meta.read_only_fields,
@@ -140,6 +162,9 @@ class ApiClientCreateResponseSerializer(ApiClientSerializer):
 
 
 class ApiKeyRequestSerializer(serializers.ModelSerializer):
+    makerspace = serializers.PrimaryKeyRelatedField(
+        queryset=Makerspace.objects.all(), error_messages={"does_not_exist": NotFound.default_detail},
+    )
     # Required explicitly so the model's blank/default=list cannot bypass validation.
     allowed_origins = serializers.ListField(
         child=serializers.CharField(max_length=255), allow_empty=False, max_length=20

@@ -21,6 +21,7 @@ from apps.bookings.serializers_public import (
     PublicSpaceAvailabilitySerializer,
 )
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER, SubmissionKey
 from apps.makerspaces.guards import require_module_for_servable
 from apps.makerspaces.lookup import get_public_makerspace
 from apps.bookings.access import require_booking_account
@@ -143,6 +144,7 @@ class PublicBookingSubmissionView(APIView):
     @extend_schema(
         tags=['Public bookings'],
         request=PublicBookingInputSerializer,
+        parameters=[IDEMPOTENCY_HEADER],
         responses={
             201: BOOKING_SUBMISSION_RESPONSE,
             **PUBLIC_BOOKING_SUBMISSION_ERRORS,
@@ -174,19 +176,28 @@ class PublicBookingSubmissionView(APIView):
         serializer = PublicBookingInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         from apps.payments.pricing.submit_guard import check_submitted_digest  # L15 (A8): 409 price_changed
-        check_submitted_digest(request, makerspace, "bookings", space, {
-            "starts_at": serializer.validated_data.get("starts_at"), "ends_at": serializer.validated_data.get("ends_at")})
         values = dict(serializer.validated_data)
+        submission = SubmissionKey.parse(request.headers.get("Idempotency-Key"), actor=request.user,
+                                         operation="booking.public", payload={
+                                             **values, "quote_digest": str(request.data.get("quote_digest") or ""),
+                                         })
         event_id = values.pop('event_id', None)
+
+        def check_price(locked):
+            check_submitted_digest(request, locked.makerspace, "bookings", locked, {
+                "starts_at": values["starts_at"], "ends_at": values["ends_at"],
+            })
+
         with transaction.atomic():
             booking = services_bookings.create_booking(
                 space,
                 member=request.user,
-                actor=request.user,
+                actor=request.user, submission=submission, event_id=event_id, check_price=check_price,
                 **values,
             )
-            from apps.machines import event_use
-            event_use.attach(booking, event_id, actor=request.user)  # decision 342: optional, strict when given
+            if not getattr(booking, "_submission_replayed", False):
+                from apps.machines import event_use
+                event_use.attach(booking, event_id, actor=request.user)
         return Response(
             PublicBookingResponseSerializer(booking).data,
             status=status.HTTP_201_CREATED,

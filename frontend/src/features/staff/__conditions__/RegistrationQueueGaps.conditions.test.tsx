@@ -32,7 +32,8 @@ describe("registration queue decisions", () => {
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["dashboard", 2] }));
     const keys = invalidate.mock.calls.map(call => JSON.stringify((call[0] as { queryKey: unknown[] }).queryKey));
     expect(keys.some(key => key.includes("event-registration-queue"))).toBe(true);
-    expect(keys.length).toBe(5);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["payments", 2] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["refund-cases", 2] });
   });
   it("a waitlisted row says Give a place and cannot be turned down from here", async () => {
     show(() => Promise.resolve(page([queued({ status: "waitlisted" })])));

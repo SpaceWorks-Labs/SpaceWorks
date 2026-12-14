@@ -8,6 +8,7 @@ from django.db import connection
 from django.urls import reverse
 from rest_framework.exceptions import PermissionDenied
 
+from apps.hardware_requests.models import PublicToolLoan
 from apps.hardware_requests.self_checkout_contact import contact_mode
 from apps.makerspaces.models import Station
 from tests.hardware_requests.loan_policy_helpers import setup_loan
@@ -22,11 +23,16 @@ pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_lending,
 @pytest.mark.parametrize("native", [False, True], ids=["browser", "native"])
 @pytest.mark.parametrize("key", ["inventory.self_checkout", "loans.enabled"])
 def test_self_checkout_switch_keeps_existing_direct_handout(native, key):
-    space, _, _, product, loan, _, _ = setup_loan("p1-self-checkout")
+    space, _, _, product, request, _, _ = setup_loan("p1-self-checkout")
+    loan = PublicToolLoan.objects.get(request=request)
     actor = make_member("p1-self-checkout-manager", space)
     path = reverse("hardware_requests:direct-loans", kwargs={"makerspace_id": space.pk})
+
+    def check(response):
+        assert [(row["id"], row["request_id"]) for row in response.data["results"]] == [(loan.pk, loan.request_id)]
+
     prove_route(space, client_for(actor, space, native), {"loan": loan, "product": product},
-                key, lambda c: c.get(path), refusal_key="inventory.self_checkout")
+                key, lambda c: c.get(path), off=(200, None), check=check)
 
 
 @pytest.mark.parametrize("native", [False, True], ids=["browser", "native"])

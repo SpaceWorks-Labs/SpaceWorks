@@ -1,34 +1,43 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { useBookingResourceReports } from "./bookingReportsApi";
+import { BookingResourceAnalytics } from "./BookingResourceAnalytics";
 
-const { request, blob } = vi.hoisted(() => ({ request: vi.fn(), blob: vi.fn() }));
-vi.mock("../../lib/api", () => ({ staffRequest: request, staffRequestBlob: blob }));
+const { request } = vi.hoisted(() => ({ request: vi.fn() }));
+vi.mock("../../lib/api", () => ({ staffRequest: request }));
 
-beforeEach(() => { request.mockReset(); blob.mockReset(); request.mockResolvedValue({ rows: [["Room", 2]] }); });
+beforeEach(() => { request.mockReset(); request.mockResolvedValue({ rows: [["Room", 2]] }); });
 function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>{children}</QueryClientProvider>;
 }
 
-it("exports a CSV for the resource and period without loading the report", async () => {
-  blob.mockResolvedValue(new Blob(["a,b"]));
-  const { result } = renderHook(() => useBookingResourceReports(3, 9, "2030-01-01", "2030-01-31", false), { wrapper });
-  await act(() => result.current.download.mutateAsync({ key: "booking-reservations", format: "csv" }));
-  const url = blob.mock.calls[0][0] as string;
-  expect(url).toContain("/admin/makerspace/3/reports/booking-reservations/export?");
-  expect(url).toContain("subject_id=9");
-  expect(url).toContain("start=2030-01-01");
-  expect(url).toContain("format=csv");
-  expect(request).not.toHaveBeenCalled();
+it("estimates and queues the PDF for the resource and period without loading analytics", async () => {
+  request.mockImplementation(async (url, options) => {
+    if (url.includes("/estimate?")) return { row_count: 1, at_least: false, background_available: true };
+    return options?.method === "POST"
+      ? { id: "pdf-job", status: "ready", expires_at: "2030-02-01T00:00:00Z" }
+      : { results: [] };
+  });
+  render(<BookingResourceAnalytics makerspaceId={3} spaceId={9} features={["pdf"]} />, { wrapper });
+  fireEvent.change(screen.getByLabelText("Start date"), { target: { value: "2030-01-01" } });
+  fireEvent.change(screen.getByLabelText("End date (inclusive)"), { target: { value: "2030-01-31" } });
+  fireEvent.click(screen.getByRole("button", { name: "Utilization PDF" }));
+  expect(await screen.findByText("1 estimated row.")).toBeVisible();
+  fireEvent.click(await screen.findByRole("button", { name: "Prepare PDF in background" }));
+  const path = "/admin/makerspace/3/reports/booking-resource-utilization-pdf/export";
+  const query = "subject_kind=bookable_space&subject_id=9&start=2030-01-01&end=2030-01-31&format=pdf";
+  await waitFor(() => expect(request).toHaveBeenCalledWith(`${path}/jobs?${query}`, { method: "POST" }));
+  expect(request.mock.calls.some(([url]) => url.includes("/analytics/"))).toBe(false);
 });
 
 it("shows the refusal when the export is refused", async () => {
-  blob.mockRejectedValue(new Error("Reports are switched off"));
-  const { result } = renderHook(() => useBookingResourceReports(3, 9, "", "", false), { wrapper });
-  await act(async () => { await result.current.download.mutateAsync({ key: "booking-answers", format: "pdf" }).catch(() => undefined); });
-  await waitFor(() => expect(result.current.download.error?.message).toBe("Reports are switched off"));
+  request.mockRejectedValue(new Error("Reports are switched off"));
+  render(<BookingResourceAnalytics makerspaceId={3} spaceId={9} features={["exports"]} />, { wrapper });
+  fireEvent.click(screen.getByRole("button", { name: "Custom answers CSV" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Reports are switched off");
+  expect(request).toHaveBeenCalledWith("/admin/makerspace/3/reports/booking-answers/export/estimate?subject_kind=bookable_space&subject_id=9&format=csv");
 });
 
 it("does not load the report for an inverted period and says the period is invalid", async () => {

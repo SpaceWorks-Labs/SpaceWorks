@@ -276,6 +276,9 @@ def dynamic_keys(path, function, kind, expression, line=None):
     if (path, function, kind, expression) == ('apps/hardware_requests/queue_views.py', '_require_action', 'module', 'module'):
         from tests.census.r_final_dynamic_census_D13 import require_action_modules
         return require_action_modules()
+    if (path, function, kind, expression) == ('apps/hardware_requests/queue_views.py', 'ActiveLoansView.get_queryset', 'module', 'module'):
+        from tests.census.r_final_dynamic_census_D13 import active_loan_modules
+        return active_loan_modules()
     entry = CLOSURES.get((path, function, kind, expression))
     if entry:
         return forwarded_callers(*entry)

@@ -17,6 +17,12 @@ PURPOSES = {"reimbursement_receipt": ReadPurpose.FINANCE_REIMBURSEMENT_RECEIPT,
             "reimbursement_payee_document": ReadPurpose.FINANCE_PAYEE_DOCUMENT}
 MIMES = {"application/pdf", "image/jpeg", "image/png"}
 MAX_BYTES = 10 * 1024 ** 2
+MIME_EXTENSIONS = {"application/pdf": ".pdf", "image/jpeg": ".jpg", "image/png": ".png", "image/heic": ".heic"}
+MIME_ALIASES = {"application/x-pdf": "application/pdf", "image/jpg": "image/jpeg", "image/pjpeg": "image/jpeg",
+                "image/x-png": "image/png", "image/heif": "image/heic"}
+EXTENSION_MIMES = {ext: mime for mime, ext in MIME_EXTENSIONS.items()} | {
+    ".jpeg": "image/jpeg", ".jpe": "image/jpeg", ".jfif": "image/jpeg", ".heif": "image/heic",
+}
 
 
 def validate_upload(data, *, purpose):
@@ -26,13 +32,21 @@ def validate_upload(data, *, purpose):
     require(type(cap) is int and 0 < cap <= MAX_BYTES, "finance_storage_policy_invalid", status=503)
     require(type(data["bytes"]) is int and 0 < data["bytes"] <= cap, "file_too_large", status=413)
     mimes = MIMES | ({"image/heic"} if purpose == "reimbursement_receipt" else set())
-    require(data["mime"] in mimes, "file_type_unsupported", status=400)
     name = data["filename"]
     require(isinstance(name, str) and 0 < len(name.strip()) <= 255
         and not any(ord(char) < 32 or ord(char) == 127 for char in name), "invalid_filename", status=400)
     import re
     require(isinstance(data["question_id"], str) and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", data["question_id"]),
             "invalid_question_id", status=400)
+    from pathlib import PurePath
+
+    require(isinstance(data["mime"], str), "file_type_unsupported", status=400)
+    mime = data["mime"].strip().lower()
+    if mime in ("", "application/octet-stream"):
+        mime = EXTENSION_MIMES.get(PurePath(name).suffix.lower(), "")
+    mime = MIME_ALIASES.get(mime, mime)
+    require(mime in mimes, "file_type_unsupported", status=400)
+    return mime
 
 
 def reserve_locked(*, makerspace_id, event_id, owner_id, binding_uuid, question_id, size):

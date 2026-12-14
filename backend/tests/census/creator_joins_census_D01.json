@@ -41,6 +41,7 @@
   "[\"bookings/services_spaces.py::create_space\",\"bookable_spaces\",\"admin_api.views_space_packs::SpacePackView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"bookings/services_spaces.py::create_space\",\"bookable_spaces\",\"bookings.views_admin_space_list::BookableSpaceListCreateView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"bookings/services_spaces.py::create_space\",\"bookable_spaces\",\"operations.management.commands.seed_showcase::Command.handle\",\"command\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"bookings/services_spaces.py::reactivate_space\",\"bookable_spaces\",\"bookings.views_admin_space_detail::BookableSpaceReactivateView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"bookings/storage.py::presigned_upload\",\"storage\",\"bookings.views_admin_space_detail::BookableSpaceImagePresignView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"bookings/storage.py::presigned_upload\",\"storage\",\"bookings.views_gallery::SpacePhotoPresignView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"bookings/views_admin_space_detail.py::BookableSpaceImagePresignView.post\",\"storage\",\"bookings.views_admin_space_detail::BookableSpaceImagePresignView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -184,6 +185,7 @@
   "[\"evidence/finalization.py::charge_storage_once\",\"storage_evidence_bytes\",\"maintenance.repairs.views_maintenance::SubjectScheduleRunView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"evidence/finalization.py::charge_storage_once\",\"storage_evidence_bytes\",\"maintenance.work_orders::move\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"evidence/finalization.py::charge_storage_once\",\"storage_evidence_bytes\",\"operations.management.commands.seed_showcase::Command.handle\",\"command\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"evidence/finalization.py::charge_storage_once\",\"storage_evidence_bytes\",\"operations.views_problem_reports::ProblemReportResolveView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"evidence/finalization.py::charge_storage_once\",\"storage_evidence_bytes\",\"operations.views_problem_reports::ProblemReportTriageView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"evidence/finalization.py::charge_storage_once\",\"storage_evidence_bytes\",\"payments.views_collection_sheet::CashHandoverView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"evidence/finalization.py::charge_storage_once\",\"storage_evidence_bytes\",\"procurement.views_vendors::ToBuyMarkBoughtView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -400,19 +402,20 @@
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"integrations.reminders_deferred::dispatch\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_assets::move_asset_status\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_assets::restore_quantity_tracking\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_assets::retire_individual_asset\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_quantities::consume_available\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_quantities::issue_available\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_quantities::move_available_to_triage_bucket\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_quantities::return_to_available\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_quarantine::settle_report_quantity\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_requests::issue_items\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_requests::move_available_to_needs_fix\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_requests::repair_from_needs_fix\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_requests::reserve_for_request\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_requests::return_items\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_requests::scrap_from_needs_fix\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_reservations::hold_for_waitlist\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_reservations::release_request_reservation\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_reservations::release_waitlist_hold\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_returns::return_items\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_returns::return_self_checkout_items\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_shop::_after_drop.fell\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_shop::return_to_stock\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_shop::sell\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -488,6 +491,7 @@
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"operations.stocktake_discipline::dispatch\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"operations.tasks_admissions::sweep_membership_admissions_task\",\"worker\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"operations.tasks_report_schedules::run_report_schedules_task\",\"worker\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"operations.views_problem_reports::ProblemReportResolveView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"operations.views_problem_reports::ProblemReportTriageView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"operations.views_report_schedules::ReportScheduleRunNowView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"payments.admission_settlement::resume_admission_after_settlement.resume\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -766,6 +770,7 @@
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"operations.report_schedule_services::run_report_schedules\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"operations.services_stocktake_workflow::complete_stocktake\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"operations.stocktake_discipline::dispatch\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"operations.views_problem_reports::ProblemReportResolveView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"operations.views_problem_reports::ProblemReportTriageView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"operations.views_report_schedules::ReportScheduleRunNowView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"payments.bill_sweeper::issue_missing_bills\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -842,7 +847,7 @@
   "[\"inventory/public_image_storage.py::presigned_upload\",\"storage\",\"shop.views_staff_images::ShopProductImageView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"inventory/tracking_conversion.py::add_units\",\"assets\",\"admin_api.bulk_import_apply::apply_import\",\"import_restore\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"inventory/tracking_conversion.py::add_units\",\"assets\",\"admin_api.serializers_inventory_products::InventoryProductAdminCreateSerializer.create\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"inventory/tracking_conversion.py::add_units\",\"assets\",\"inventory.tracking_conversion::_to_individual\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"inventory/tracking_conversion.py::add_units\",\"assets\",\"admin_api.views_inventory_conversion::InventoryConvertTrackingView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"inventory/tracking_conversion.py::add_units\",\"assets\",\"procurement.views_move::ToBuyMoveToInventoryView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"inventory/tracking_conversion.py::add_units\",\"assets\",\"procurement.views_vendors::ToBuyMarkBoughtView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"machines/job_intake.py::submit_job\",\"print\",\"machines.views_jobs::PublicJobSubmitView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -1047,6 +1052,7 @@
   "[\"operations/report_download.py::_export_response\",\"report_exports_monthly\",\"operations.views_reports::ReportExportView.get\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"operations/saved_view_events.py::check_quota\",\"saved_views\",\"operations.views_saved_views::SavedViewListCreateView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"operations/services_qr_assets.py::generate_assets_with_qr\",\"assets\",\"operations.management.commands.seed_showcase::Command.handle\",\"command\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"operations/services_qr_assets.py::generate_assets_with_qr\",\"assets\",\"operations.views_qr_batches::AssetGenerateView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"operations/services_stocktake_workflow.py::create_stocktake\",\"stocktake_sessions_monthly\",\"operations.services_stocktake_workflow::create_stocktake\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"operations/services_transfer_splits.py::_create_destination_product\",\"products\",\"operations.services_transfers::apply_stock_transfer\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"operations/services_transfers.py::_apply_cross_makerspace_line\",\"products\",\"operations.services_transfers::apply_stock_transfer\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -1516,6 +1522,15 @@
    "root": "operations.management.commands.seed_showcase::Command.handle",
    "site": "bookings/services_spaces.py::create_space",
    "transport": "command"
+  },
+  "[\"bookings/services_spaces.py::reactivate_space\",\"bookable_spaces\",\"bookings.views_admin_space_detail::BookableSpaceReactivateView.post\",\"http\"]": {
+   "admitted": [],
+   "key": "bookable_spaces",
+   "last_slot": [],
+   "refused": [],
+   "root": "bookings.views_admin_space_detail::BookableSpaceReactivateView.post",
+   "site": "bookings/services_spaces.py::reactivate_space",
+   "transport": "http"
   },
   "[\"bookings/storage.py::presigned_upload\",\"storage\",\"bookings.views_admin_space_detail::BookableSpaceImagePresignView.post\",\"http\"]": {
    "admitted": [],
@@ -2803,6 +2818,15 @@
    "root": "operations.management.commands.seed_showcase::Command.handle",
    "site": "evidence/finalization.py::charge_storage_once",
    "transport": "command"
+  },
+  "[\"evidence/finalization.py::charge_storage_once\",\"storage_evidence_bytes\",\"operations.views_problem_reports::ProblemReportResolveView.post\",\"http\"]": {
+   "admitted": [],
+   "key": "storage_evidence_bytes",
+   "last_slot": [],
+   "refused": [],
+   "root": "operations.views_problem_reports::ProblemReportResolveView.post",
+   "site": "evidence/finalization.py::charge_storage_once",
+   "transport": "http"
   },
   "[\"evidence/finalization.py::charge_storage_once\",\"storage_evidence_bytes\",\"operations.views_problem_reports::ProblemReportTriageView.post\",\"http\"]": {
    "admitted": [],
@@ -4748,6 +4772,15 @@
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "internal"
   },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_assets::retire_individual_asset\",\"internal\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "inventory.availability_assets::retire_individual_asset",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "internal"
+  },
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_quantities::consume_available\",\"internal\"]": {
    "admitted": [],
    "key": "<dynamic>",
@@ -4766,21 +4799,12 @@
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "internal"
   },
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_quantities::move_available_to_triage_bucket\",\"internal\"]": {
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_quarantine::settle_report_quantity\",\"internal\"]": {
    "admitted": [],
    "key": "<dynamic>",
    "last_slot": [],
    "refused": [],
-   "root": "inventory.availability_quantities::move_available_to_triage_bucket",
-   "site": "integrations/dispatch_channels.py::dispatch_channel",
-   "transport": "internal"
-  },
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_quantities::return_to_available\",\"internal\"]": {
-   "admitted": [],
-   "key": "<dynamic>",
-   "last_slot": [],
-   "refused": [],
-   "root": "inventory.availability_quantities::return_to_available",
+   "root": "inventory.availability_quarantine::settle_report_quantity",
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "internal"
   },
@@ -4820,15 +4844,6 @@
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "internal"
   },
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_requests::return_items\",\"internal\"]": {
-   "admitted": [],
-   "key": "<dynamic>",
-   "last_slot": [],
-   "refused": [],
-   "root": "inventory.availability_requests::return_items",
-   "site": "integrations/dispatch_channels.py::dispatch_channel",
-   "transport": "internal"
-  },
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_requests::scrap_from_needs_fix\",\"internal\"]": {
    "admitted": [],
    "key": "<dynamic>",
@@ -4862,6 +4877,24 @@
    "last_slot": [],
    "refused": [],
    "root": "inventory.availability_reservations::release_waitlist_hold",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "internal"
+  },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_returns::return_items\",\"internal\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "inventory.availability_returns::return_items",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "internal"
+  },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"inventory.availability_returns::return_self_checkout_items\",\"internal\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "inventory.availability_returns::return_self_checkout_items",
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "internal"
   },
@@ -5539,6 +5572,15 @@
    "root": "operations.tasks_report_schedules::run_report_schedules_task",
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "worker"
+  },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"operations.views_problem_reports::ProblemReportResolveView.post\",\"http\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "operations.views_problem_reports::ProblemReportResolveView.post",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "http"
   },
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"operations.views_problem_reports::ProblemReportTriageView.post\",\"http\"]": {
    "admitted": [],
@@ -8042,6 +8084,15 @@
    "site": "integrations/push.py::_reserve_staff_attempt",
    "transport": "internal"
   },
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"operations.views_problem_reports::ProblemReportResolveView.post\",\"http\"]": {
+   "admitted": [],
+   "key": "native_push",
+   "last_slot": [],
+   "refused": [],
+   "root": "operations.views_problem_reports::ProblemReportResolveView.post",
+   "site": "integrations/push.py::_reserve_staff_attempt",
+   "transport": "http"
+  },
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"operations.views_problem_reports::ProblemReportTriageView.post\",\"http\"]": {
    "admitted": [],
    "key": "native_push",
@@ -8726,14 +8777,14 @@
    "site": "inventory/tracking_conversion.py::add_units",
    "transport": "internal"
   },
-  "[\"inventory/tracking_conversion.py::add_units\",\"assets\",\"inventory.tracking_conversion::_to_individual\",\"internal\"]": {
+  "[\"inventory/tracking_conversion.py::add_units\",\"assets\",\"admin_api.views_inventory_conversion::InventoryConvertTrackingView.post\",\"http\"]": {
    "admitted": [],
    "key": "assets",
    "last_slot": [],
    "refused": [],
-   "root": "inventory.tracking_conversion::_to_individual",
+   "root": "admin_api.views_inventory_conversion::InventoryConvertTrackingView.post",
    "site": "inventory/tracking_conversion.py::add_units",
-   "transport": "internal"
+   "transport": "http"
   },
   "[\"inventory/tracking_conversion.py::add_units\",\"assets\",\"procurement.views_move::ToBuyMoveToInventoryView.post\",\"http\"]": {
    "admitted": [],
@@ -10571,6 +10622,15 @@
    "site": "operations/services_qr_assets.py::generate_assets_with_qr",
    "transport": "command"
   },
+  "[\"operations/services_qr_assets.py::generate_assets_with_qr\",\"assets\",\"operations.views_qr_batches::AssetGenerateView.post\",\"http\"]": {
+   "admitted": [],
+   "key": "assets",
+   "last_slot": [],
+   "refused": [],
+   "root": "operations.views_qr_batches::AssetGenerateView.post",
+   "site": "operations/services_qr_assets.py::generate_assets_with_qr",
+   "transport": "http"
+  },
   "[\"operations/services_stocktake_workflow.py::create_stocktake\",\"stocktake_sessions_monthly\",\"operations.services_stocktake_workflow::create_stocktake\",\"internal\"]": {
    "admitted": [],
    "key": "stocktake_sessions_monthly",
@@ -11709,6 +11769,14 @@
     "operations.management.commands.seed_showcase::Command.handle"
    ]
   },
+  "bookings/services_spaces.py::reactivate_space": {
+   "keys": [
+    "bookable_spaces"
+   ],
+   "roots": [
+    "bookings.views_admin_space_detail::BookableSpaceReactivateView.post"
+   ]
+  },
   "bookings/storage.py::presigned_upload": {
    "keys": [
     "storage"
@@ -12219,6 +12287,7 @@
     "maintenance.repairs.views_maintenance::SubjectScheduleRunView.post",
     "maintenance.work_orders::move",
     "operations.management.commands.seed_showcase::Command.handle",
+    "operations.views_problem_reports::ProblemReportResolveView.post",
     "operations.views_problem_reports::ProblemReportTriageView.post",
     "payments.views_collection_sheet::CashHandoverView.post",
     "procurement.views_vendors::ToBuyMarkBoughtView.post"
@@ -12484,19 +12553,20 @@
     "integrations.reminders_deferred::dispatch",
     "inventory.availability_assets::move_asset_status",
     "inventory.availability_assets::restore_quantity_tracking",
+    "inventory.availability_assets::retire_individual_asset",
     "inventory.availability_quantities::consume_available",
     "inventory.availability_quantities::issue_available",
-    "inventory.availability_quantities::move_available_to_triage_bucket",
-    "inventory.availability_quantities::return_to_available",
+    "inventory.availability_quarantine::settle_report_quantity",
     "inventory.availability_requests::issue_items",
     "inventory.availability_requests::move_available_to_needs_fix",
     "inventory.availability_requests::repair_from_needs_fix",
     "inventory.availability_requests::reserve_for_request",
-    "inventory.availability_requests::return_items",
     "inventory.availability_requests::scrap_from_needs_fix",
     "inventory.availability_reservations::hold_for_waitlist",
     "inventory.availability_reservations::release_request_reservation",
     "inventory.availability_reservations::release_waitlist_hold",
+    "inventory.availability_returns::return_items",
+    "inventory.availability_returns::return_self_checkout_items",
     "inventory.availability_shop::_after_drop.fell",
     "inventory.availability_shop::return_to_stock",
     "inventory.availability_shop::sell",
@@ -12572,6 +12642,7 @@
     "operations.stocktake_discipline::dispatch",
     "operations.tasks_admissions::sweep_membership_admissions_task",
     "operations.tasks_report_schedules::run_report_schedules_task",
+    "operations.views_problem_reports::ProblemReportResolveView.post",
     "operations.views_problem_reports::ProblemReportTriageView.post",
     "operations.views_report_schedules::ReportScheduleRunNowView.post",
     "payments.admission_settlement::resume_admission_after_settlement.resume",
@@ -12892,6 +12963,7 @@
     "operations.report_schedule_services::run_report_schedules",
     "operations.services_stocktake_workflow::complete_stocktake",
     "operations.stocktake_discipline::dispatch",
+    "operations.views_problem_reports::ProblemReportResolveView.post",
     "operations.views_problem_reports::ProblemReportTriageView.post",
     "operations.views_report_schedules::ReportScheduleRunNowView.post",
     "payments.bill_sweeper::issue_missing_bills",
@@ -12996,7 +13068,7 @@
    "roots": [
     "admin_api.bulk_import_apply::apply_import",
     "admin_api.serializers_inventory_products::InventoryProductAdminCreateSerializer.create",
-    "inventory.tracking_conversion::_to_individual",
+    "admin_api.views_inventory_conversion::InventoryConvertTrackingView.post",
     "procurement.views_move::ToBuyMoveToInventoryView.post",
     "procurement.views_vendors::ToBuyMarkBoughtView.post"
    ]
@@ -13533,7 +13605,8 @@
     "assets"
    ],
    "roots": [
-    "operations.management.commands.seed_showcase::Command.handle"
+    "operations.management.commands.seed_showcase::Command.handle",
+    "operations.views_qr_batches::AssetGenerateView.post"
    ]
   },
   "operations/services_stocktake_workflow.py::create_stocktake": {

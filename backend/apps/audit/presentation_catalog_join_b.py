@@ -11,4 +11,5 @@ ENTRIES = (
       ("quiz_id", "number", "revision", "status", "points", "max_points")),
     P("quiz.attempt_graded", gettext_noop("Test attempt graded by staff"),
       ("quiz_id", "attempt_id", "status", "points", "graded_questions")),
+    P("quiz.attempts_exported", gettext_noop("Test attempts exported"), ("row_count", "status")),
 )

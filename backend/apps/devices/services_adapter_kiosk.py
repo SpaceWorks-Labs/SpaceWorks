@@ -196,14 +196,16 @@ def evidence(principal, sid, body):
     from apps.hardware_requests import guest_lending
     from apps.hardware_requests import self_checkout_contact as contact_flow
     device, member, makerspace = _session(principal, sid)
-    if body["content_type"] not in settings.EVIDENCE_ALLOWED_MIME:  # a typed 400, like artifacts (errors.md)
+    from apps.maker_formats import normalise_declared_mime
+    content_type = normalise_declared_mime(body["content_type"])
+    if content_type not in settings.EVIDENCE_ALLOWED_MIME:  # a typed 400, like artifacts (errors.md)
         raise AdapterError("content_type_not_allowed", "That content type is not allowed for evidence photos.")
     cap = settings.EVIDENCE_MAX_BYTES  # the presign's own content-length range; refuse early, not at the PUT
     if body.get("size_bytes", 0) > cap:
         raise AdapterError("artifact_too_large", "The photo is larger than this deployment allows.", status_code=413,
                            max_bytes=cap)
     guest_lending.admit_self_checkout(makerspace, member, taking=body["evidence_type"] == "issue")
-    response = contact_flow.issue_upload(makerspace, body, uploader=member, actor=member)
+    response = contact_flow.issue_upload(makerspace, {**body, "content_type": content_type}, uploader=member, actor=member)
     if response.status_code != 201:
         raise AdapterError("storage_unavailable", "Evidence storage is unavailable; retry.", status_code=503)
     return dict(response.data)

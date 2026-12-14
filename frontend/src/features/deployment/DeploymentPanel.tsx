@@ -23,6 +23,10 @@ export function DeploymentPanel({ data }: { data: DeploymentSummary | TenantDepl
       <SettingsRow label={t`Storage guarantees`}>{data.storage.length ? <ul className="grid gap-2">{data.storage.map((store, index) => <li key={index}>
         {storeGuarantees(store)}</li>)}</ul> : <p>{t`No storage guarantees have been verified.`}</p>}</SettingsRow>
       <SettingsRow label={t`Scanner policy`}>{data.scanner === "clamav" ? t`ClamAV (fails closed on scan failure)` : t`None`}</SettingsRow>
+      <SettingsRow label={t`Worker heartbeat`}>
+        <p>{workerStatus(data.worker_heartbeat?.state)}</p>
+        {data.worker_heartbeat?.last_seen_at ? <p>{t`Last seen ${dateLabel(data.worker_heartbeat.last_seen_at)}`}</p> : null}
+      </SettingsRow>
       <SettingsRow label={t`Last successful work`}>
         {data.last_worker_success_at ? <p>{t`Worker: ${dateLabel(data.last_worker_success_at)}.`}</p> : null}
         <p>{t`Scheduler: ${dateLabel(data.last_scheduler_success_at)}.`}</p>
@@ -46,6 +50,16 @@ export function DeploymentPanel({ data }: { data: DeploymentSummary | TenantDepl
 }
 
 const WEB_VERSION = __SPACEWORKS_VERSION__;
+
+function workerStatus(state?: NonNullable<DeploymentSummary["worker_heartbeat"]>["state"]) {
+  switch (state) {
+    case "live": return t`Worker recently seen`;
+    case "stale": return t`Worker heartbeat is overdue`;
+    case "never": return t`No worker heartbeat recorded`;
+    case "unconfigured": return t`No separate worker configured`;
+    default: return t`Worker heartbeat unavailable`;
+  }
+}
 
 /** Plain words for the deployment's launch mode and profile (they were shown as raw codes). */
 function modeLabel(mode: string) {

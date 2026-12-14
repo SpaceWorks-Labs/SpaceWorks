@@ -1,6 +1,5 @@
 """Copied tenant-dump download bearers must not survive any database restore seam."""
 
-import json
 import uuid
 from copy import deepcopy
 from datetime import timedelta
@@ -18,14 +17,13 @@ from apps.backup.main_projection_registry import (
 )
 from apps.backup.models import RestoreOperation
 from apps.backup.raw_projection import fixture_payload, raw_records
-from apps.backup.restore_control_records import rehydrate_control_record
 from apps.makerspaces.models import Makerspace
 from apps.tenant_migration.models import TenantDumpCapture
 from apps.tenant_migration.restore_hooks import (
     invalidate_download_tokens_after_restore,
     strip_download_bearer,
 )
-from tests.backup.test_archive_expiry import _mid_build_archive
+from tests.backup.test_archive_expiry import _mid_build_archive, rehydrate_fixture
 
 pytestmark = pytest.mark.django_db
 
@@ -74,17 +72,7 @@ def test_classic_restore_clears_tenant_dump_bearer(kind, tmp_path):
     capture = _capture()
     before = _non_bearer(capture)
     restored = _mid_build_archive()
-    control = tmp_path / "control.json"
-    manifest = tmp_path / "manifest.json"
-    control.write_text(json.dumps({"decision": "proceed"}), encoding="utf-8")
-    manifest.write_text(json.dumps({"archive_id": str(restored.pk)}), encoding="utf-8")
-
-    rehydrate_control_record(uuid.uuid4(), {
-        "archive_id": str(restored.pk),
-        "kind": kind,
-        "control_record": str(control),
-        "manifest": str(manifest),
-    })
+    rehydrate_fixture(restored, kind, tmp_path)
 
     assert _bearer(capture) == CLEARED_BEARER
     assert _non_bearer(capture) == before

@@ -17,7 +17,7 @@ import { PauseForm } from "./PauseForm";
 export function StaffMemberPause({ makerspaceId, membershipId, features }: { makerspaceId: number; membershipId: number; features: readonly string[] }) {
   const on = features.includes("membership.freeze");
   const client = useQueryClient();
-  const list = useQuery({ queryKey: pauseKeys.staff(makerspaceId), queryFn: () => pauseStaffApi.list(makerspaceId), enabled: on });
+  const list = useQuery({ queryKey: pauseKeys.activeFor(makerspaceId, membershipId), queryFn: () => pauseStaffApi.activeFor(makerspaceId, membershipId), enabled: on });
   const refresh = () => {
     void client.invalidateQueries({ queryKey: pauseKeys.staff(makerspaceId).slice(0, 3) });
     void client.invalidateQueries({ queryKey: ["members", makerspaceId] });

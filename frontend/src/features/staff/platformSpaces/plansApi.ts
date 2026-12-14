@@ -116,8 +116,17 @@ export function useInvoices(status: string, page: number) {
 export function useInvoiceAction() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ path, body }: { path: string; body: unknown }) => post<HostingInvoice>(`${P}/hosting-invoices${path ? `/${path}` : ""}`, body),
-    onSuccess: () => client.invalidateQueries({ queryKey: invoicesKey }),
+    mutationFn: ({ path, body, operationKey }: { path: string; body: unknown; operationKey?: string }) => {
+      const url = `${P}/hosting-invoices${path ? `/${path}` : ""}`;
+      return operationKey ? staffRequest<HostingInvoice>(url, {
+        method: "POST", body: JSON.stringify(body), headers: { "Idempotency-Key": operationKey },
+      }, "platform") : post<HostingInvoice>(url, body);
+    },
+    onSuccess: () => Promise.all([
+      client.invalidateQueries({ queryKey: invoicesKey }),
+      client.invalidateQueries({ queryKey: healthKey }),
+      client.invalidateQueries({ queryKey: ["staff", "makerspaces"] }),
+    ]),
   });
 }
 
@@ -129,6 +138,15 @@ export function useSaveBillingSettings() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: Record<string, unknown>) => staffRequest<BillingSettings>(`${P}/hosting-billing-settings`, { method: "PATCH", body: JSON.stringify(body) }, "platform"),
-    onSuccess: (data) => client.setQueryData(billingKey, data),
+    onSuccess: (data, body) => {
+      client.setQueryData(billingKey, data);
+      if ("auto_enforce_enabled" in body || "grace_days" in body) {
+        return Promise.all([
+          client.invalidateQueries({ queryKey: invoicesKey }),
+          client.invalidateQueries({ queryKey: healthKey }),
+          client.invalidateQueries({ queryKey: ["staff", "makerspaces"] }),
+        ]);
+      }
+    },
   });
 }

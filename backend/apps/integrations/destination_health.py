@@ -24,8 +24,12 @@ WINDOW = 5
 def dead(destination):
     from .models_notifications import NotificationDeliveryLog
     statuses = list(NotificationDeliveryLog.objects.filter(
-        destination=destination, created_at__gt=destination.updated_at,
-    ).exclude(status__in=("pending", "sending", "skipped")).order_by("-created_at", "-pk")
+        destination=destination, created_at__gt=destination.updated_at, attempts__gt=0,
+    ).exclude(status__in=("pending", "sending", "skipped")).exclude(error__in=(
+        "notification_quota_exceeded", "notification_channel_not_configured",
+        "notification_channel_configuration_disabled", "notification_enqueue_failed",
+    )).exclude(error__startswith="Daily ", error__endswith=" notification limit reached for this space.")
+        .order_by("-created_at", "-pk")
         .values_list("status", flat=True)[:WINDOW])
     return len(statuses) == WINDOW and all(status == "failed" for status in statuses)
 

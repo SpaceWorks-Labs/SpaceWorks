@@ -88,6 +88,9 @@ def command(*, actor, event_id, signup_id, payload, action, staff=False):
             commands.new_row(EventContributionHoursEntry, event, hours=hours, actor=actor,
                 previous_version=hours.version, minutes=minutes, kind=kind, reason=payload.get("reason", ""))
             commands.changed(hours, minutes=minutes, state=kind)
+            if action == "adjust_hours":
+                from apps.events.volunteer_hours_adapter import reconcile_imported_hours
+                reconcile_imported_hours(actor, hours)
             from apps.events.certificates.contribution_proof import invalidate_role_locked
             invalidate_role_locked(event=event, assignment_id=signup.assignment_id, actor=actor)
         else:

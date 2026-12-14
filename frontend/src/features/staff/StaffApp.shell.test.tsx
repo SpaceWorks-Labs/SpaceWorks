@@ -23,12 +23,13 @@ describe("StaffApp gate order", () => {
   it("S1 restoring wins before all other gates and shows no shell", () => { setup({ restoring: true }); expect(screen.getByText("Restoring session...")).toBeInTheDocument(); noShell(); });
   it("S2 MFA renders alone before login", () => { setup({ user: null, mfaChallenge: { challenge: "c" } }); expect(screen.getByText("MFA challenge")).toBeInTheDocument(); noShell(); });
   it("S3 the signed-out platform console gets Username/Password without shell", () => { setup({ user: null, platform: true }); expect(screen.getByLabelText("Username")).toBeInTheDocument(); expect(screen.getByLabelText("Password")).toBeInTheDocument(); noShell(); });
-  it("S4 password-change gate invalidates protected makerspaces and clears must-change flag", () => {
-    const client = queryClient(); const invalidation = vi.spyOn(client, "invalidateQueries");
-    const state = setup({ queryClient: client, user: user({ must_change_password: true }) });
+  it("S4 password-change gate ends the old session so staff have to sign in again", () => {
+    const signOut = vi.fn().mockResolvedValue(undefined);
+    const state = setup({ signOut, user: user({ must_change_password: true }) });
     noShell(); fireEvent.click(screen.getByText("Change password gate"));
-    expect(invalidation).toHaveBeenCalledWith({ queryKey: ["staff", "makerspaces"] });
-    expect(state.setUser).toHaveBeenCalledWith(expect.objectContaining({ must_change_password: false }));
+    expect(signOut).toHaveBeenCalledOnce();
+    expect(state.setUser).not.toHaveBeenCalled();
+    noShell();
   });
   it("S5 superadmin quarantine wins before workspace loading", () => { setup({ recovery: { data: { mode: "quarantined" } }, makerspaces: { isLoading: true } }); expect(screen.getByText("Recovery quarantine")).toBeInTheDocument(); noShell(); });
   it("S6 single-tenant loading checks access before entering shell", () => { setup({ singleTenantLocked: true, makerspaces: { isLoading: true } }); expect(screen.getByText("Checking makerspace access...")).toBeInTheDocument(); noShell(); });

@@ -18,19 +18,21 @@ SETTLED = ("paid_online", "paid_offline")
 
 
 def after_settlement(payment):
-    payment_id, subject_type, subject_id, status = payment.pk, payment.subject_type, payment.subject_id, payment.status
+    transaction.on_commit(lambda: resume_settlement(payment))
 
-    def resume():
-        try:
-            if subject_type == "donation":
-                mark_gift(subject_id, status)
-            else:
-                mark_sponsorship(payment_id, subject_id, status)
-        except Exception as exc:
-            logger.warning("donation_settlement_failed", extra={
-                "payment_id": payment_id, "failure_type": type(exc).__name__})
 
-    transaction.on_commit(resume)
+def resume_settlement(payment):
+    try:
+        if payment.subject_type == "donation":
+            return mark_gift(payment.subject_id, payment.status)
+        return mark_sponsorship(payment.pk, payment.subject_id, payment.status)
+    except Exception as exc:
+        audit.record(None, "donation.settlement_failed", makerspace=payment.makerspace, target=payment,
+                     meta={"subject_type": payment.subject_type, "subject_id": payment.subject_id,
+                           "failure_type": type(exc).__name__})
+        logger.warning("donation_settlement_failed", extra={
+            "payment_id": payment.pk, "failure_type": type(exc).__name__})
+        return None
 
 
 def mark_gift(donation_id, status):
@@ -65,8 +67,17 @@ def mark_gift(donation_id, status):
 def mark_sponsorship(payment_id, charge_id, status):
     from .models import SponsorshipCharge
 
+    from apps.audit.models import AuditLog
+
     charge = SponsorshipCharge.objects.select_related("makerspace").filter(pk=charge_id).first()
     if charge is not None and status in SETTLED:
         require_fundraising_locked(charge.makerspace_id, key=None)
+        charge = SponsorshipCharge.objects.select_for_update().filter(pk=charge_id, makerspace_id=charge.makerspace_id).first()
+        if charge is None or AuditLog.objects.filter(
+            makerspace_id=charge.makerspace_id, target_type=charge._meta.label_lower, target_id=str(charge_id),
+            action="sponsor.charge_paid", meta__payment_id=payment_id,
+        ).exists():
+            return charge
         audit.record(None, "sponsor.charge_paid", makerspace=charge.makerspace, target=charge, meta={
             "sponsor_id": charge.sponsor_id, "charge_id": charge.pk, "payment_id": payment_id, "status": status})
+    return charge

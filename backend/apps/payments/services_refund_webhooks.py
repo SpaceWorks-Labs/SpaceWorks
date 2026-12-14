@@ -10,9 +10,11 @@ to notice through the provider, never invented locally.
 import logging
 
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 
 from apps.payments.models import Payment, ProcessedStripeEvent, Refund
 from apps.payments.money import to_minor_units
+from apps.payments.refund_policy import capture_payment_key, original_capture_id
 from apps.payments.services_refunds import settle_refund
 
 logger = logging.getLogger(__name__)
@@ -72,14 +74,13 @@ def apply_stripe_refund_event(makerspace, event, *, provider, connected_account_
             makerspace=makerspace,
             provider=Payment.Provider.STRIPE,
             stripe_provider=provider,
-            stripe_payment_intent_id=intent_id,
-        )
+        ).filter(Q(stripe_payment_intent_id=intent_id) | _capture_match(Payment.Provider.STRIPE, intent_id))
         if connected_account_id is not None:
             payments = payments.filter(stripe_connected_account_id=connected_account_id)
         payment = payments.first()
         if payment is None or not _record_once(makerspace, event_id):
             return None
-        return _settle_entries(payment, entries)
+        return _settle_entries(payment, entries, capture_id=intent_id)
 
 
 def apply_razorpay_refund_event(makerspace, event):
@@ -92,8 +93,8 @@ def apply_razorpay_refund_event(makerspace, event):
             .filter(
                 makerspace=makerspace,
                 provider=Payment.Provider.RAZORPAY,
-                external_payment_id=event.payment_id,
             )
+            .filter(Q(external_payment_id=event.payment_id) | _capture_match(Payment.Provider.RAZORPAY, event.payment_id))
             .first()
         )
         if payment is None or not claim_razorpay_event(makerspace, event):
@@ -103,7 +104,7 @@ def apply_razorpay_refund_event(makerspace, event):
             "failed": Refund.Status.FAILED,
         }.get(event.refund_status, Refund.Status.PENDING)
         return _settle_entries(
-            payment, [(event.refund_id, status, event.refund_amount_minor)]
+            payment, [(event.refund_id, status, event.refund_amount_minor)], capture_id=event.payment_id,
         )
 
 
@@ -125,10 +126,16 @@ def _stripe_refund_entries(event_type, obj):
     return entries
 
 
-def _settle_entries(payment, entries):
+def _capture_match(provider, capture_id):
+    return Q(pk__in=Refund.objects.filter(
+        provider=provider, capture_payment_key=capture_payment_key(capture_id),
+    ).values("payment_id"))
+
+
+def _settle_entries(payment, entries, *, capture_id):
     settled = []
     for external_id, status, amount_minor in entries:
-        row = _match_refund(payment, external_id, amount_minor)
+        row = _match_refund(payment, external_id, amount_minor, capture_id=capture_id)
         if row is None:
             logger.warning(
                 "payment_refund_unmatched",
@@ -141,10 +148,15 @@ def _settle_entries(payment, entries):
     return settled or None
 
 
-def _match_refund(payment, external_id, amount_minor):
+def _match_refund(payment, external_id, amount_minor, *, capture_id=None):
     """Our row for the provider's refund: by bound id first, else the oldest unbound
     PENDING refund of the same amount, which the settlement then binds."""
     rows = Refund.objects.select_for_update().filter(payment=payment, provider=payment.provider)
+    if capture_id:
+        anchors = [capture_payment_key(capture_id)]
+        if capture_id == original_capture_id(payment):
+            anchors.append("")
+        rows = rows.filter(capture_payment_key__in=anchors)
     bound = rows.filter(external_refund_id=external_id).first()
     if bound is not None:
         return bound

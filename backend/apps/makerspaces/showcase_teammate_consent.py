@@ -17,7 +17,9 @@ from django.utils.translation import gettext
 from rest_framework.exceptions import Throttled, ValidationError
 
 from apps.audit import services as audit
+from apps.audit.models import AuditLog
 
+from .models_account_profile import AccountProject
 from .models_showcase import ProjectInvite, ProjectTeammate, TeammateBlock
 
 ADDS_PER_HOUR = 20
@@ -31,8 +33,10 @@ def refuse_add(owner, person):
 
 def enforce_rate_limit(owner):
     since = timezone.now() - timedelta(hours=1)
-    recent = (ProjectTeammate.objects.filter(added_by=owner, added_at__gte=since).count()
-              + ProjectInvite.objects.filter(invited_by=owner, created_at__gte=since).count())
+    recent = AuditLog.objects.filter(
+        actor=owner, created_at__gte=since,
+        action__in=("member.project_teammate_added", "member.project_invite_sent"),
+    ).count()
     if recent >= ADDS_PER_HOUR:
         raise Throttled(detail=gettext("You are adding people too quickly; try again later."))
 
@@ -47,6 +51,32 @@ def invite_minor(owner, project, person):
     _row, created = ProjectInvite.objects.get_or_create(project=project, user=person, defaults={"invited_by": owner})
     if created:
         audit.record(owner, "member.project_invite_sent", target=person, meta={"project_id": project.pk})
+
+
+def owner_invites(owner, project_id):
+    owned = AccountProject.objects.filter(pk=project_id, profile__user=owner)
+    if not owned.exists():
+        raise Http404
+    return ProjectInvite.objects.filter(project__in=owned)
+
+
+def pending_invites(owner, project_id):
+    from .account_profile import public_display_name_for_user
+
+    return [
+        {"id": row.pk, "account_id": row.user_id,
+         "display_name": public_display_name_for_user(row.user, None), "created_at": row.created_at}
+        for row in owner_invites(owner, project_id).select_related("user")
+    ]
+
+
+@transaction.atomic
+def cancel_invite(owner, project_id, invite_id):
+    row = owner_invites(owner, project_id).select_for_update().filter(pk=invite_id).first()
+    if row is None:
+        raise Http404
+    row.delete()
+    audit.record(owner, "member.project_invite_cancelled", target=owner, meta={"project_id": project_id})
 
 
 def block_owner(owner_id, person):
@@ -72,7 +102,8 @@ def accept_invite(user, project_id):
 
 @transaction.atomic
 def decline_invite(user, project_id):
-    invite = ProjectInvite.objects.select_related("project__profile").filter(project_id=project_id, user=user).first()
+    invite = ProjectInvite.objects.select_for_update(of=("self",)).select_related("project__profile").filter(
+        project_id=project_id, user=user).first()
     if invite is None:
         raise Http404
     block_owner(invite.project.profile.user_id, user)

@@ -9,5 +9,6 @@ export function machineAccessText(error: unknown): string | null {
   if (!(error instanceof StructuredApiError)) return null;
   if (error.code === "machine_access_expired") return t`The booker or the event organizer's access to this machine has ended. A space manager can renew it in Machines, under Machine access.`;
   if (error.code === "no_machine_access") return t`The booker or the event organizer has not been given access to this machine. A space manager can give it in Machines, under Machine access.`;
+  if (error.code === "machine_quiz_required") return t`The booker or event organizer must pass the required test before using this machine.`;
   return null;
 }

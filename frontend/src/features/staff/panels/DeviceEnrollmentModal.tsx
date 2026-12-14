@@ -14,8 +14,8 @@ export function DeviceEnrollmentModal({ grant, onClose }: { grant: EnrollmentGra
     <label>{t`Enrollment identifier`}<input className="desk-input block w-full" readOnly value={grant.enrollment_id} /></label>
     <label>{t`Enrollment token`}<textarea className="desk-input block min-h-32 w-full bg-ink text-panel tabular-nums slashed-zero tracking-wide" readOnly value={grant.token} /></label>
     <button className="desk-button mt-3" onClick={async () => {
-      try { await navigator.clipboard.writeText(JSON.stringify(grant)); setCopyState("Enrollment copied. Clear your clipboard after use."); }
-      catch { setCopyState("Copy unavailable. Select and copy the identifier and token manually."); }
+      try { await navigator.clipboard.writeText(JSON.stringify(grant)); setCopyState(t`Enrollment copied. Clear your clipboard after use.`); }
+      catch { setCopyState(t`Copy unavailable. Select and copy the identifier and token manually.`); }
     }}>{t`Copy enrollment`}</button>
     <p role="status">{copyState}</p>
   </div>} />;

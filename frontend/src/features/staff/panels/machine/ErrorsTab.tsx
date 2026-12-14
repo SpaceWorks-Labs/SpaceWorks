@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { machineRefusalText } from "../../machineRefusals";
 import { machineStatusLabel } from "./machineStatusLabel";
 import { ListRow, RelativeTime, StatusPill } from "../../../../components/ui";
 import { MachineTabContent } from "./MachineTabContent";
@@ -55,7 +56,7 @@ export function ErrorsTab({ machineId, canOperate }: { machineId: number; canOpe
           </button>
         </form>
       ) : null}
-      {add.error instanceof Error ? <p role="alert" className="mt-2 text-sm text-danger">{add.error.message}</p> : null}
+      {add.error instanceof Error ? <p role="alert" className="mt-2 text-sm text-danger">{machineRefusalText(add.error)}</p> : null}
     </section>
   );
 }

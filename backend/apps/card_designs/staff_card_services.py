@@ -14,7 +14,7 @@ from rest_framework.exceptions import ValidationError
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.makerspaces.guards import require_module_locked
-from apps.makerspaces.models import MakerspaceMembership
+from apps.makerspaces.models import Makerspace, MakerspaceMembership
 
 from . import staff_card_numbering
 from .lifecycle import on_issue, on_reissue, on_revoke
@@ -50,7 +50,7 @@ def _next_card_number(makerspace_id):
 
 
 def _lock(membership):
-    return MakerspaceMembership.staff_tracks.select_for_update().select_related("makerspace", "user").get(
+    return MakerspaceMembership.staff_tracks.select_for_update(of=("self",)).select_related("makerspace", "user").get(
         pk=membership.pk)
 
 
@@ -70,8 +70,9 @@ def _create(actor, membership, *, automatic):
 def issue(actor, membership):
     """Manual issue. Typed errors: 409 quota (ExtraQuotaReached), 409 number exhausted, 400 not eligible."""
     require_manage(actor, membership.makerspace_id)
+    space = require_module_locked(membership.makerspace_id, "membership")
     membership = _lock(membership)
-    require_module_locked(membership.makerspace_id, "membership")
+    membership.makerspace = space
     if not staff_cards_on(membership.makerspace):
         raise ValidationError({"detail": gettext("Staff ID cards are switched off for this space.")})
     if not eligible(membership):
@@ -88,12 +89,16 @@ def auto_issue(membership):
     """System issue when a staff role is granted and `membership.staff_cards_auto_issue` is on; idempotent."""
     from apps.managed_hosting.extra_quotas import ExtraQuotaReached, check_extra_quota
     from .numbering import CardNumberExhausted
+
+    space = Makerspace.objects.select_for_update(no_key=True).get(pk=membership.makerspace_id)
     membership = _lock(membership)
+    membership.makerspace = space
     if not (staff_cards_on(membership.makerspace) and eligible(membership)) or live_card(membership) is not None:
         return None
     try:
         check_extra_quota(membership.makerspace, QUOTA)
-        return _create(None, membership, automatic=True)
+        with transaction.atomic():
+            return _create(None, membership, automatic=True)
     except (ExtraQuotaReached, CardNumberExhausted) as exc:
         audit.record(None, "staff_card.auto_issue_skipped", makerspace=membership.makerspace, target=membership,
                      meta={"membership_id": membership.pk, "reason": getattr(exc, "default_code", None) or "quota"})
@@ -139,14 +144,16 @@ def revoke(actor, card, *, reason="revoked"):
 
 
 @transaction.atomic
-def record_print(actor, card):
+def record_print(actor, card, *, desk_print_operation=None):
     # Reload under the row lock: two concurrent prints each add one, and each audit row carries its own count.
     card = StaffCard.objects.select_for_update().get(pk=card.pk)
     card.print_count += 1
     card.last_printed_at = timezone.now()
     card.save(update_fields=["print_count", "last_printed_at", "updated_at"])
-    audit.record(actor, "staff_card.printed", makerspace=card.makerspace, target=card,
-                 meta={"card_id": card.pk, "card_number": card.card_number, "count": card.print_count})
+    meta = {"card_id": card.pk, "card_number": card.card_number, "count": card.print_count}
+    if desk_print_operation:
+        meta["desk_print_operation"] = desk_print_operation
+    audit.record(actor, "staff_card.printed", makerspace=card.makerspace, target=card, meta=meta)
 
 
 def bulk_issue(actor, makerspace_id, membership_ids):

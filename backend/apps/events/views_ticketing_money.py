@@ -95,6 +95,8 @@ class EventVenueFeeView(APIView):
         return Response(VenueFeeSerializer(fee, context={"request": request}).data)
 
     @extend_schema(tags=["Admin events"], summary="Set who pays the venue fee and how much",
+                   description="The payer must have standing in the event's makerspace. An organization must be "
+                               "linked to that makerspace. Missing and out-of-scope IDs return 404.",
                    request=VenueFeeInputSerializer, responses={200: VenueFeeSerializer, **ERRORS})
     def put(self, request, pk):
         from apps.accounts.models import User
@@ -105,10 +107,10 @@ class EventVenueFeeView(APIView):
         body = VenueFeeInputSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         values = body.validated_data
-        payer = get_object_or_404(User.objects.filter(is_active=True), pk=values["payer_id"])
-        room = (get_object_or_404(BookableSpace, pk=values["room_id"], makerspace=event.makerspace)
+        payer = get_or_bare_404(User.objects.filter(is_active=True), pk=values["payer_id"])
+        room = (get_or_bare_404(BookableSpace, pk=values["room_id"], makerspace=event.makerspace)
                 if values.get("room_id") else None)
-        organization = (get_object_or_404(Organization, pk=values["organization_id"])
+        organization = (get_or_bare_404(Organization, pk=values["organization_id"], makerspace_links__makerspace=event.makerspace)
                         if values.get("organization_id") else None)
         fee = configure(event, actor=request.user, payer=payer, organization=organization, room=room,
                         mode=values["mode"], basis=values["basis"], amount=values.get("amount"))

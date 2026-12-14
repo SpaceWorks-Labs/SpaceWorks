@@ -6,13 +6,14 @@ ticket order, no payment of any kind. The public cover image is released after c
 storage allowance is freed. The audit row is written first and carries ids only.
 """
 from django.db.models import ProtectedError
+from django.db.models import Q
 
 from apps.audit import services as audit
 from apps.inventory import public_image_storage
 from apps.payments.models import Payment
 
 from .exceptions import EventInvalidTransition
-from .models import Event, EventRegistration
+from .models import Event, EventRegistration, EventVenueFee, HackathonSubmission, HackathonTeam
 from .models_orders import EventOrder
 from .services_write_boundary import event_write
 
@@ -32,9 +33,15 @@ def blockers(event):
     registration_ids = EventRegistration.objects.filter(event=event).values("pk")
     order_ids = EventOrder.objects.filter(event=event).values("pk")
     owed = Payment.objects.filter(makerspace=event.makerspace).filter(
-        subject_type=Payment.SubjectType.EVENT_REGISTRATION, subject_id__in=registration_ids,
-    ) | Payment.objects.filter(
-        makerspace=event.makerspace, subject_type=Payment.SubjectType.EVENT_ORDER, subject_id__in=order_ids,
+        Q(subject_type__in=(Payment.SubjectType.EVENT_REGISTRATION, Payment.SubjectType.EVENT_DEPOSIT),
+          subject_id__in=registration_ids)
+        | Q(subject_type=Payment.SubjectType.EVENT_ORDER, subject_id__in=order_ids)
+        | Q(subject_type=Payment.SubjectType.EVENT_VENUE_FEE,
+            subject_id__in=EventVenueFee.objects.filter(event=event).values("pk"))
+        | Q(subject_type=Payment.SubjectType.SUBMISSION_FEE,
+            subject_id__in=HackathonSubmission.objects.filter(event=event).values("pk"))
+        | Q(subject_type=Payment.SubjectType.TEAM_REGISTRATION,
+            subject_id__in=HackathonTeam.objects.filter(event=event).values("pk"))
     )
     if owed.exists():
         found.append("charges")

@@ -38,7 +38,8 @@ beforeEach(() => {
 
 describe("member ticket: change ticket type (B3)", () => {
   it("offers every other open type but never the one the member holds", async () => {
-    mocks.request.mockImplementation((path: string) => Promise.resolve(path === "/auth/me" ? { id: 19 } : path.endsWith("/ticket/") ? ticket : []));
+    mocks.request.mockImplementation((path: string) => Promise.resolve(path === "/auth/me" ? { id: 19 }
+      : path.endsWith("/ticket/") ? ticket : path.endsWith("/change-type/") ? { status: "available" } : []));
     show();
     const select = await screen.findByLabelText("New ticket type") as HTMLSelectElement;
     const labels = Array.from(select.options).map(option => option.textContent ?? "");
@@ -48,7 +49,8 @@ describe("member ticket: change ticket type (B3)", () => {
 
   it("hides the card when the held type is the only one on sale", async () => {
     mocks.tenant.mockResolvedValue({ ...shop, ticket_types: [type(1, "General")] });
-    mocks.request.mockImplementation((path: string) => Promise.resolve(path === "/auth/me" ? { id: 19 } : path.endsWith("/ticket/") ? ticket : []));
+    mocks.request.mockImplementation((path: string) => Promise.resolve(path === "/auth/me" ? { id: 19 }
+      : path.endsWith("/ticket/") ? ticket : path.endsWith("/change-type/") ? { status: "available" } : []));
     show();
     expect(await screen.findByRole("heading", { name: "Workshop" })).toBeVisible();
     expect(await screen.findByRole("heading", { name: "Transfer this ticket" })).toBeVisible();

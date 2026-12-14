@@ -42,8 +42,14 @@ def member_card_targets(space, values, *, actor=None):
 
 
 def job_params(values):
-    return {"paper": values.get("paper", "a4"), "order": values.get("order", "duplex"),
-            "crop_marks": values.get("crop_marks", True)}
+    if values.get("kind") == "email":
+        params = {"explicit": False}
+    else:
+        params = {"paper": values.get("paper", "a4"), "order": values.get("order", "duplex"),
+                  "crop_marks": values.get("crop_marks", True)}
+    if values.get("status") == "all" and not values.get("filter"):
+        params["include_revoked"] = True
+    return params
 
 
 class MemberCardJobListView(APIView):
@@ -66,7 +72,7 @@ class MemberCardJobListView(APIView):
         data = CardJobCreateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         values = data.validated_data
-        params = {"explicit": False} if values["kind"] == "email" else job_params(values)
+        params = job_params(values)
         design_revision = space.card_designs.filter(domain="member_cards").values_list("published_revision", flat=True)
         job, created = jobs.enqueue(request.user, space, values["kind"], scope="member_cards",
                                     targets=(job_targets_filter.resolve(request.user, space, values["filter"])

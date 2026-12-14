@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { memberRequest, StructuredApiError } from "../../../lib/api";
+import { usernameKeys } from "../username/usernameApi";
 import type { AccountProfile, ProfilePatch, TimelineRow } from "../accountProfileTypes";
 
 export type TimelineEntry = TimelineRow;
@@ -33,7 +34,9 @@ export function usePatchProfile() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: ProfilePatch) => memberRequest<AccountProfile>(ROOT, { method: "PATCH", body: JSON.stringify(body) }),
-    onSuccess: data => { client.setQueryData(ownProfileKey, data); return client.invalidateQueries({ queryKey: ownProfileKey }); },
+    onSuccess: data => { client.setQueryData(ownProfileKey, data); return Promise.all([
+      client.invalidateQueries({ queryKey: ownProfileKey }), client.invalidateQueries({ queryKey: ["public-profile"] }),
+    ]); },
   });
 }
 
@@ -42,7 +45,10 @@ export function useClaimHandle() {
   return useMutation({
     mutationFn: (handle: string) => memberRequest<{ handle: string; claimed_at: string; changed_at: string }>(
       `${ROOT}/handle`, { method: "POST", body: JSON.stringify({ handle }) }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ownProfileKey }),
+    onSuccess: () => Promise.all([
+      client.invalidateQueries({ queryKey: ownProfileKey }), client.invalidateQueries({ queryKey: ["public-profile"] }),
+      client.invalidateQueries({ queryKey: usernameKeys.required }), client.invalidateQueries({ queryKey: ["member", "account", "me"] }),
+    ]),
   });
 }
 
@@ -54,6 +60,7 @@ export function useReleaseHandle() {
     onSuccess: () => Promise.all([
       client.invalidateQueries({ queryKey: ownProfileKey }),
       client.invalidateQueries({ queryKey: ["public-profile"] }),
+      client.invalidateQueries({ queryKey: usernameKeys.required }), client.invalidateQueries({ queryKey: ["member", "account", "me"] }),
     ]),
   });
 }
@@ -77,7 +84,7 @@ export function useTimeline() {
 
 export function useTimelineMutations() {
   const client = useQueryClient();
-  const refresh = () => Promise.all([client.invalidateQueries({ queryKey: timelineKey }), client.invalidateQueries({ queryKey: ownProfileKey })]);
+  const refresh = () => Promise.all([client.invalidateQueries({ queryKey: timelineKey }), client.invalidateQueries({ queryKey: ownProfileKey }), client.invalidateQueries({ queryKey: ["public-profile"] })]);
   const save = useMutation({
     mutationFn: ({ id, draft }: { id?: number; draft: TimelineDraft }) => memberRequest<TimelineEntry>(
       id ? `${ROOT}/timeline/${id}` : `${ROOT}/timeline`, { method: id ? "PATCH" : "POST", body: JSON.stringify(draft) }),

@@ -178,6 +178,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("version").add_argument("release")
+    commands.add_parser("revision").add_argument("release")
     serve = commands.add_parser("serve")
     serve.add_argument("--cert", required=True)
     serve.add_argument("--key", required=True)
@@ -185,8 +186,9 @@ def main():
     serve.add_argument("--release", action="append", required=True)
     serve.add_argument("--port", type=int, default=443)
     args = parser.parse_args()
-    if args.command == "version":
-        print(Release(args.release, build_archive=False).version)
+    if args.command in {"version", "revision"}:
+        release = Release(args.release, build_archive=False)
+        print(release.version if args.command == "version" else release.commit)
         return
     releases = [Release(spec) for spec in args.release]
     for release in releases:

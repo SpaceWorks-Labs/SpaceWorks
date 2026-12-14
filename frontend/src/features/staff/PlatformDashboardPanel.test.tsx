@@ -72,36 +72,26 @@ it("keeps picker dashboard and exports on platform routes", async () => {
     if (url.pathname.endsWith("/makerspaces")) return picker;
     if (url.pathname.endsWith("/catalog")) return { results: [reportItem("machine-usage", { exportable: true, allowed_formats: ["csv"] })] };
     if (url.pathname.endsWith("/dashboard")) return { pending_requests: 3, widgets: [] };
-    if (url.pathname.endsWith("/export")) return new Response("machine,hours\nDrill,2", { headers: { "Content-Type": "text/csv" } });
+    if (url.pathname.endsWith("/estimate")) return { row_count: 1, at_least: false, background_available: true };
+    if (url.pathname.endsWith("/jobs")) return { results: [] };
     return { typed_rows: [{ period: "2026-10-01", count: 5 }], rows: [] };
   });
-  const create = vi.fn(() => "blob:fg-export");
-  const revoke = vi.fn();
-  vi.stubGlobal("URL", class extends URL {
-    static createObjectURL = create;
-    static revokeObjectURL = revoke;
-  });
-  const clicked = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-  try {
-    renderAnalytics(<PlatformAnalyticsPicker period={{ start: "2026-10-01", end: "2026-10-18", grain: "day" }} />);
-    await screen.findByRole("option", { name: "Workshop" });
-    fireEvent.change(screen.getByLabelText("Picker report scope"), { target: { value: "machine-usage" } });
-    await screen.findByRole("option", { name: "Workshop" });
-    fireEvent.change(screen.getByLabelText("Makerspace"), { target: { value: "11" } });
-    fireEvent.click(await screen.findByRole("button", { name: "Open Workshop dashboard" }));
-    const dashboard = await screen.findByRole("region", { name: "Workshop dashboard" });
-    await waitFor(() => expect(dashboard).toHaveTextContent("Pending requests3"));
-    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
-    await waitFor(() => expect(create).toHaveBeenCalledOnce());
-    expect(clicked).toHaveBeenCalledOnce();
-    const paths = fetcher.mock.calls.map(([url]) => new URL(String(url), "http://localhost"));
-    expect(paths.some(url => url.pathname.endsWith("/admin/platform/analytics/makerspaces/11/dashboard"))).toBe(true);
-    const exported = paths.find(url => url.pathname.endsWith("/reports/machine-usage/export"))!;
-    expect(exported.pathname).toContain("/admin/platform/analytics/makerspaces/11/");
-    expect(Object.fromEntries(exported.searchParams)).toEqual({ start: "2026-10-01", end: "2026-10-18", grain: "day", format: "csv" });
-    expect(paths.some(url => url.pathname.includes("/admin/makerspace/"))).toBe(false);
-    await waitFor(() => expect(revoke).toHaveBeenCalledWith("blob:fg-export"), { timeout: 2000 });
-  } finally { clicked.mockRestore(); }
+  renderAnalytics(<PlatformAnalyticsPicker period={{ start: "2026-10-01", end: "2026-10-18", grain: "day" }} />);
+  await screen.findByRole("option", { name: "Workshop" });
+  fireEvent.change(screen.getByLabelText("Picker report scope"), { target: { value: "machine-usage" } });
+  await screen.findByRole("option", { name: "Workshop" });
+  fireEvent.change(screen.getByLabelText("Makerspace"), { target: { value: "11" } });
+  fireEvent.click(await screen.findByRole("button", { name: "Open Workshop dashboard" }));
+  const dashboard = await screen.findByRole("region", { name: "Workshop dashboard" });
+  await waitFor(() => expect(dashboard).toHaveTextContent("Pending requests3"));
+  fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+  expect(await screen.findByRole("button", { name: "Prepare CSV in background" })).toBeEnabled();
+  const paths = fetcher.mock.calls.map(([url]) => new URL(String(url), "http://localhost"));
+  expect(paths.some(url => url.pathname.endsWith("/admin/platform/analytics/makerspaces/11/dashboard"))).toBe(true);
+  const estimated = paths.find(url => url.pathname.endsWith("/reports/machine-usage/export/estimate"))!;
+  expect(estimated.pathname).toContain("/admin/platform/analytics/makerspaces/11/");
+  expect(Object.fromEntries(estimated.searchParams)).toEqual({ start: "2026-10-01", end: "2026-10-18", grain: "day", format: "csv" });
+  expect(paths.some(url => url.pathname.includes("/admin/makerspace/"))).toBe(false);
 });
 
 it("shows independent service failures and empty usage", async () => {

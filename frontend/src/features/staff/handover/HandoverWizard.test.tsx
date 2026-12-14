@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
+import { visibleRequestTabs } from "../panels/requestTabs";
 import { HandoverWizard } from "./HandoverWizard";
 import type { HardwareRequest } from "../panels/Queues";
 import { expectNoA11yViolations } from "../../../test/axe";
@@ -42,6 +43,24 @@ it("cannot return without both a photo and remark", async () => {
   fireEvent.click(screen.getByText("Confirm return")); await screen.findByText("Return recorded");
   expect(JSON.parse(request.mock.calls[1][1].body)).toMatchObject({ evidence_id: 4, remark: "All tools checked", resolutions: [{ item_id: 1, returned: 1 }] });
 });
+it("exposes active loans to a return-only operator and records the camera source", async () => {
+  expect(visibleRequestTabs(false, ["return_request", "upload_evidence"])).toEqual(["active", "overdue"]);
+  mount("return", { ...row, status: "issued" });
+  fireEvent.click(screen.getByRole("button", { name: "Scan box QR" }));
+  fireEvent.click(screen.getByRole("button", { name: "Read asset" }));
+  await screen.findByText("Verified box: BX01");
+  fireEvent.click(screen.getByText("Next"));
+  fireEvent.click(screen.getByLabelText("I checked the borrower against this request"));
+  fireEvent.click(screen.getByText("Next"));
+  fireEvent.click(screen.getByText("Next"));
+  fireEvent.click(screen.getByText("Upload photo"));
+  fireEvent.change(screen.getByLabelText("Return remark (required)"), { target: { value: "Tool returned" } });
+  fireEvent.click(screen.getByText("Confirm return"));
+  await screen.findByText("Return recorded");
+  expect(request.mock.calls.map(([path]) => path)).toEqual(["/admin/qr/resolve", "/admin/requests/7/return"]);
+  expect(JSON.parse(request.mock.calls[1][1].body)).toMatchObject({ box_code: "BX01", capture_source: "camera" });
+});
+
 it("shows partial assignment failure without a receipt and allows retry", async () => {
   request.mockImplementation((path: string) => path.endsWith("/issue") ? Promise.reject(new Error("Evidence missing in storage")) : Promise.resolve(path === "/admin/qr/resolve" ? { qr: { makerspace: 1 }, target: { type: "box", code: "BX01" } } : {}));
   mount("issue"); await advanceToPhoto(); fireEvent.click(screen.getByText("Upload photo")); fireEvent.click(screen.getByText("Confirm issue"));

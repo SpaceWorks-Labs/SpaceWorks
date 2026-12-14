@@ -109,6 +109,7 @@ class PresencePreference(models.Model):
     makerspace = models.ForeignKey(Makerspace, on_delete=models.CASCADE)
     account = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     hide_on_display = models.BooleanField(default=False)
+    hidden_from_screens = models.BooleanField(default=False)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["makerspace", "account"],

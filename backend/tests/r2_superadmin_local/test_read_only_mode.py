@@ -57,9 +57,16 @@ def write_url(world, name):
 @pytest.mark.parametrize("method, name, body", WRITES)
 def test_writes_are_refused_for_staff(world, method, name, body):
     url = write_url(world, name)
-    for client in (bearer_client(world.boss, recent=True), api(world.boss), api(member(world.lab, f"{name}-member"))):
+    for client in (bearer_client(world.boss, recent=True), api(world.boss)):
         response = getattr(client, method)(url, body, format="json")
         assert (response.status_code, response.json()["code"]) == (423, "space_read_only"), (name, response.content)
+
+    person = api(world.person)
+    missing = getattr(person, method)(url.replace(f"/{world.lab.pk}/", "/987654321/", 1), body, format="json")
+    concealed = getattr(person, method)(url, body, format="json")
+    expected = (missing.status_code, missing.json()["code"], missing.content)
+    assert expected[:2] == (404, "not_found")
+    assert (concealed.status_code, concealed.json()["code"], concealed.content) == expected
 
 
 @pytest.mark.parametrize("method, name, body", WRITES)

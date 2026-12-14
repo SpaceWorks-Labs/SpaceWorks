@@ -12,6 +12,7 @@ import json
 import os
 import secrets
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from types import SimpleNamespace
 
 from django.conf import settings
@@ -47,6 +48,7 @@ class Command(BaseCommand):
         parser.add_argument("--password", default=os.environ.get("E2E_PASSWORD", DEFAULT_PASSWORD))
         parser.add_argument("--write-json", default=None, help="Write the seeded identifiers here.")
         parser.add_argument("--reset", action="store_true", help="Accepted for symmetry; every run is fresh.")
+        parser.add_argument("--overlap", action="store_true", help="Seed disposable accounts for the overlap sweep.")
 
     def handle(self, *args, **options):
         if not settings.DEBUG and os.environ.get("E2E_SEED_ALLOWED") != "1":
@@ -57,16 +59,95 @@ class Command(BaseCommand):
         token = secrets.token_hex(3)
         slug = options["slug"] or f"e2e-{token}"
         password = options["password"]
+        if options["overlap"] and not options["write_json"]:
+            raise CommandError("--overlap requires --write-json.")
         with transaction.atomic():
             seeded = self._seed(slug, token, password)
+            if options["overlap"]:
+                seeded["overlap"] = self._overlap_accounts(token)
+                if not settings.PUBLIC_APP_BASE_URL.startswith("https://"):
+                    seeded["overlap"]["unsubscribe"] = self._capture_unsubscribe(seeded)
         # Decision 308: a personal account without a username handle is blocked from every write (403
         # `handle_required`), so a fresh seed gives each account one (see operations/seed_handles.py).
         claim_seeded_handles()
         payload = json.dumps(seeded, indent=2)
         if options["write_json"]:
-            Path(options["write_json"]).write_text(payload + "\n")
-        # Station PIN and public bearer token belong only in the ignored seed file.
-        self.stdout.write(json.dumps({key: value for key, value in seeded.items() if key != "kiosk"}, indent=2))
+            self._write_seed(Path(options["write_json"]), payload)
+        # The kiosk and overlap credentials belong only in the ignored seed file.
+        self.stdout.write(json.dumps({key: value for key, value in seeded.items() if key not in {"kiosk", "overlap"}}, indent=2))
+
+    @staticmethod
+    def _write_seed(path, payload):
+        with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as output:
+            temporary = Path(output.name)
+            try:
+                output.write(payload + "\n")
+            except OSError:
+                output.close()
+                temporary.unlink(missing_ok=True)
+                raise
+        try:
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+    @staticmethod
+    def _capture_unsubscribe(seeded):
+        from io import StringIO
+        from urllib.parse import urlsplit
+
+        from django.core.mail import EmailMessage
+        from django.core.mail.backends.console import EmailBackend
+        from django.test.utils import override_settings
+
+        from apps.integrations.email_preferences import unsubscribe_headers, with_unsubscribe_footer
+
+        # RFC 8058 mail omits the footer on HTTP installs. Render one synthetic
+        # message with the real signer and console backend in this seed process.
+        # The running dev stack keeps its public origin and delivery policy.
+        space = Makerspace.objects.get(pk=seeded["makerspace_id"])
+        space.enabled_features = sorted(set(space.enabled_features) | {"notifications.member_preferences"})
+        member = User.objects.get(username=seeded["member"]["username"])
+        log = SimpleNamespace(makerspace_id=space.pk, makerspace=space, recipient_id=member.pk,
+                              feature="members", stream="membership", event="broadcast")
+        console = StringIO()
+        with override_settings(PUBLIC_APP_BASE_URL="https://overlap.e2e.local"):
+            text, _ = with_unsubscribe_footer(log, "The overlap workshop is ready.", "")
+            EmailMessage(subject="Overlap workshop notice", body=text, to=[member.email],
+                         connection=EmailBackend(stream=console), headers=unsubscribe_headers(log)).send()
+        configured = urlsplit(settings.PUBLIC_APP_BASE_URL)
+        return {"mail": console.getvalue(),
+                "landing_status": 302 if configured.scheme in {"http", "https"} and configured.netloc else 200}
+
+    def _overlap_accounts(self, token):
+        from apps.accounts.mfa_crypto import new_secret, recovery_codes
+        from apps.accounts.models_mfa import UserMFA
+        from apps.accounts.tokens import SpaceWorksRefreshToken
+        from apps.makerspaces.secrets import encrypt_value
+        from django.utils import timezone
+
+        platform_password = secrets.token_urlsafe(24)
+        platform = self._user(f"e2e_platform_{token}", User.Role.SUPERADMIN, platform_password,
+                              is_staff=True, is_superuser=True)
+        control_password = secrets.token_urlsafe(24)
+        control = self._user(f"e2e_control_{token}", User.Role.SUPERADMIN, control_password,
+                             is_staff=True, is_superuser=True)
+        secret = new_secret()
+        codes, digests = recovery_codes()
+        UserMFA.objects.create(user=control, secret=encrypt_value(secret), enabled_at=timezone.now(),
+                               recovery_digests=digests)
+        # This person represents an existing social-only account. Mint a real
+        # refresh session so the browser can exercise the normal email-proof API
+        # without requiring a live identity provider to sign in.
+        person = self._user(f"e2e_enroll_{token}", User.Role.REQUESTER, None, email_verified_at=timezone.now())
+        # One refresh per viewport and possible Playwright retry. Refresh
+        # rotates, so workers must not reuse a cookie from a failed test.
+        refresh = [str(SpaceWorksRefreshToken.for_user(person)) for _ in range(8)]
+        return {
+            "platform": {"username": platform.username, "password": platform_password},
+            "control": {"username": control.username, "password": control_password, "recovery_codes": codes},
+            "enrollment": {"email": person.email, "refresh": refresh},
+        }
 
     def _user(self, username, role, password, **flags):
         user = User.objects.create_user(

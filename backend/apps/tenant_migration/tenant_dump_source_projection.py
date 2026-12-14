@@ -18,6 +18,8 @@ from apps.data_export.types import Fidelity
 
 from .tenant_dump_catalog import validate_catalog, validate_unowned_tables
 from .tenant_dump_cross_tenant import inspect_cross_tenant_source
+from .preflight import SourcePreflightError, check_pending_provider_refunds
+from .tenant_dump_errors import TenantDumpDispositionRefused
 from .tenant_dump_model_catalog import FIRST_PARTY_MODEL_RULES
 from .tenant_dump_types import ModelDisposition
 from .tenant_dump_user_closure import build_user_closure
@@ -48,6 +50,11 @@ def project_makerspace_source(makerspace_id, *, using="default", capture_id=None
     validate_catalog()
     from .cloud_portable import application_table_names
     validate_unowned_tables(application_table_names(using))
+    if capture_id is not None:
+        try:
+            check_pending_provider_refunds(makerspace_id, using=using)
+        except SourcePreflightError as exc:
+            raise TenantDumpDispositionRefused(str(exc), reason_code=exc.check) from exc
     projected = {}
     with no_decrypt_guard():
         cross_tenant = inspect_cross_tenant_source(makerspace_id, using=using)

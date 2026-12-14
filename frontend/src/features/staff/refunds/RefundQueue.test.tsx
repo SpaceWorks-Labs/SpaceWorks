@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StructuredApiError } from "../../../lib/api";
 import { RefundQueue } from "./RefundQueue";
-import { suggestedAmount } from "./RefundDecisionDialog";
+
 import { policySentence } from "./RefundCaseRow";
 import { caseErrorMessage, formatWindow, type RefundCase } from "./refundsApi";
 
@@ -43,6 +43,8 @@ describe("RefundQueue", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Asha Rao · Laser basics/ }));
     expect(screen.getByText(/full amount is owed/)).toBeInTheDocument();
     expect(screen.getByText(/“Moving away”/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Approve" }));
+    fireEvent.change(screen.getByLabelText("Amount to refund"), { target: { value: "20.00" } });
     fireEvent.change(screen.getByLabelText("Refund reference (optional)"), { target: { value: "slip-9" } });
     fireEvent.click(screen.getByRole("button", { name: /Record \$20\.00 returned/ }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspace/7/refund-cases/12/approve",
@@ -69,9 +71,55 @@ describe("RefundQueue", () => {
     expect(screen.queryByRole("button", { name: /Asha Rao/ })).not.toBeInTheDocument();
   });
 
+  it("starts with a blank decision and a blank amount for a member's request", async () => {
+    staffRequest.mockResolvedValue({ count: 1, results: [{ ...sampleCase, kind: "request", due_amount: "0.00" }] });
+    renderQueue();
+    fireEvent.click(await screen.findByRole("button", { name: /Asha Rao · Laser basics/ }));
+    expect(screen.getByRole("radio", { name: "Approve" })).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: "Decline" })).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Save decision" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("radio", { name: "Approve" }));
+    expect(screen.getByLabelText("Amount to refund")).toHaveValue("");
+    expect(screen.getByRole("button", { name: /Record .* returned/ })).toBeDisabled();
+  });
+
+  it("shows counts and totals per currency before approving a bulk refund", async () => {
+    const first = { ...sampleCase, payment: { ...sampleCase.payment, status: "paid_online" } };
+    const second = { ...first, id: 13, due_amount: "15.00", payment: { ...first.payment, currency: "inr" } };
+    staffRequest.mockImplementation(async (path: string) => path.endsWith("/bulk/approve")
+      ? { decided: 2, ids: [12, 13] } : { count: 2, results: [first, second] });
+    renderQueue();
+    fireEvent.click(await screen.findByRole("button", { name: "Decide several at once" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all 2" }));
+    fireEvent.click(screen.getByRole("button", { name: /Approve refunds…/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/Approve 2 refunds totaling up to USD .*20.*INR .*15/)).toBeVisible();
+    expect(staffRequest.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Approve refunds (2)" }));
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/7/refund-cases/bulk/approve",
+      { method: "POST", body: JSON.stringify({ ids: [12, 13], reason: "" }) }));
+  });
+
+  it("requires an explicit membership choice when the server supports it", async () => {
+    const memberCase = { ...sampleCase, area: "membership", payment: { ...sampleCase.payment, status: "paid_online" } };
+    staffRequest.mockImplementation(async (path: string) => path.endsWith("/bulk/approve")
+      ? { decided: 2, ids: [12, 13] } : { count: 2, bulk_keep_membership: true, results: [memberCase, { ...memberCase, id: 13 }] });
+    renderQueue();
+    fireEvent.click(await screen.findByRole("button", { name: "Decide several at once" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all 2" }));
+    fireEvent.click(screen.getByRole("button", { name: /Approve refunds…/ }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const confirm = dialog.getByRole("button", { name: "Approve refunds" });
+    expect(confirm).toBeDisabled();
+    expect(dialog.getByRole("radio", { name: "End the membership terms" })).not.toBeChecked();
+    fireEvent.click(dialog.getByRole("radio", { name: "Keep the memberships" }));
+    fireEvent.click(confirm);
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/7/refund-cases/bulk/approve",
+      { method: "POST", body: JSON.stringify({ ids: [12, 13], reason: "", keep_membership: true }) }));
+  });
+
   it("explains figures and errors in plain words", () => {
-    expect(suggestedAmount({ due_amount: "0.00", refundable_balance: "15.50" })).toBe("15.50");
-    expect(suggestedAmount({ due_amount: "30.00", refundable_balance: "15.50" })).toBe("15.50");
+
     expect(policySentence({ rule: "policy", band: "partial", partial_percent: 50, minutes_before_start: 1500,
       fee_applied: "2.00" })).toBe("Cancelled 25 hours before the start: the policy refunds 50%, minus a 2.00 cancellation fee.");
     expect(policySentence({ rule: "policy", area: "membership", band: "pro_rata", fee_applied: "0.00" }))

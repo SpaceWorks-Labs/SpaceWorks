@@ -8,7 +8,7 @@ from django.utils.translation import gettext
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
@@ -21,6 +21,7 @@ from apps.admin_api.request_parsing import require_object
 from apps.openapi_errors import errors
 from apps.card_designs.serializers import CardJobCreateSerializer, CardJobSerializer
 from apps.card_designs.serializers_openapi import CardDesignPairSerializer, ReasonSerializer
+from apps.hardware_requests.exceptions import ErrorSerializer
 
 from .id_cards_openapi import (
     CardRoleRequestSerializer, CardScanRequestSerializer, CardScanResultSerializer, IssueResultSerializer,
@@ -73,16 +74,22 @@ class EventCardDesignsView(APIView):
 
     @extend_schema(tags=TAGS, summary="This event's card and ticket designs, or one ticket type's ticket design (created from Event pass on first use)",
                    request=None, parameters=[OpenApiParameter("ticket_type", int)],
-                   responses={200: CardDesignPairSerializer, **errors(401, 403, 404)})
+                   responses={200: CardDesignPairSerializer, **errors(401, 403, 404),
+                              400: OpenApiResponse(ErrorSerializer, description="invalid_ticket_type: use an integer.")})
     def get(self, request, pk):
         from apps.card_designs.resolution import get_or_create
         from apps.card_designs.serializers import CardDesignSerializer
         from apps.card_designs.switches import domain_on
         event = organiser_event(request.user, pk)
         ticket_type = None
-        if request.query_params.get("ticket_type"):
+        if "ticket_type" in request.query_params:
+            from .contributions.errors import ProgrammeError
             from .models import EventTicketType
-            ticket_type = get_object_or_404(EventTicketType, pk=request.query_params["ticket_type"], event=event)
+            try:
+                ticket_id = int(request.query_params["ticket_type"])
+            except ValueError:
+                raise ProgrammeError("invalid_ticket_type", gettext("Use a ticket type ID."), status=400) from None
+            ticket_type = get_object_or_404(EventTicketType, pk=ticket_id, event=event)
         result = {}
         # A ticket-type request asks for that type's TICKET design only; it must not also mint an event-card row for the type.
         for domain in (("event_ticket",) if ticket_type is not None else ("event_card", "event_ticket")):
@@ -108,6 +115,7 @@ class EventIdCardListView(APIView):
                    responses={200: IssueResultSerializer, **errors(401, 403, 404)})
     def post(self, request, pk):
         event = organiser_event(request.user, pk)
+        id_cards.require_live_output(event)
         if not id_cards.has_published_design(event):
             raise ValidationError({"detail": gettext("Publish the event card design first.")})
         issued, revoked = id_cards.reconcile_event(event.pk, actor=request.user)
@@ -152,6 +160,7 @@ class EventIdCardDownloadView(APIView):
         from apps.card_designs.cards import render
         from apps.card_designs.downloads import record_download
         card = organiser_card(request.user, pk)
+        id_cards.require_live_output(card.event)
         require_pii_access(request.user, card.makerspace_id)
         fmt, side = request.query_params.get("format", "pdf"), request.query_params.get("side", "front")
         data, content_type, filename = render("event_card", card, fmt=fmt, side=side)
@@ -171,27 +180,23 @@ class EventCardJobView(APIView):
         return Response(my_jobs(request.user, "event", organiser_event(request.user, pk).pk))
 
     @extend_schema(tags=TAGS, summary="Queue a bulk job for this event's active cards", request=CardJobCreateSerializer,
-                   responses={201: CardJobSerializer, 200: CardJobSerializer, **errors(400, 401, 403, 404)})
+                   responses={201: CardJobSerializer, 200: CardJobSerializer, **errors(400, 401, 403, 404),
+                              409: OpenApiResponse(ErrorSerializer, description="event_badge_prints_monthly_quota_reached.")})
     def post(self, request, pk):
         from apps.card_designs.jobs import enqueue
         from apps.card_designs.serializers import CardJobCreateSerializer, CardJobSerializer
         from apps.card_designs.views_jobs import job_params
         event = organiser_event(request.user, pk)
+        id_cards.require_live_output(event)
         data = CardJobCreateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         values = data.validated_data
-        from . import badge_prints
         from .id_cards_preview import event_card_ids
         params = {"explicit": False} if values["kind"] == "email" else job_params(values)
         targets = event_card_ids(event, values)
-        prints = values["kind"] != "email"
-        if prints:  # E-B2: a bulk job is a print start; the monthly limit refuses it (409), never a reprint view
-            badge_prints.check_print_start(event, adding=len(targets))
         job, created = enqueue(request.user, event.makerspace, values["kind"], scope="event", scope_id=event.pk,
                                targets=targets, params=params,
                                revision=list(event.card_designs.values_list("published_revision", flat=True)))
-        if prints and created:
-            badge_prints.record_bulk(event, request.user, targets)
         return Response(CardJobSerializer(job).data, status=201 if created else 200)
 
 

@@ -5,7 +5,7 @@ import { PT_TO_MM } from "./cardGeometry";
 import type { Layer } from "./cardTypes";
 import { luminance, rgb } from "./contrast";
 import { nameParts } from "./dataFields";
-import { canonicalFamily, cssFamily } from "./fontLoader";
+import { cardFontStack } from "./fontLoader";
 import { useFittedText } from "./layerExtras";
 import { useFontEpoch } from "./studioMeasure";
 import { canvasMeasure, cardTextBaselines } from "./textFit";
@@ -114,10 +114,10 @@ export function sealPoints(style: "star" | "scallop", cx: number, cy: number, ra
 function SealRingText({ text, radius, cx, cy, family, weight, colour }: {
   text: string; radius: number; cx: number; cy: number; family: string; weight: number; colour: string;
 }) {
-  useFontEpoch();
+  const epoch = useFontEpoch();
   const pathId = `seal-ring-${useId().replace(/[^a-zA-Z0-9-]/g, "")}`;
   const g = SEAL_GEOMETRY;
-  const measure = canvasMeasure({ family: `SW Card ${canonicalFamily(family)}`, weight, trackingPt: 0 });
+  const measure = canvasMeasure({ family, weight, trackingPt: 0 }, epoch);
   const glyphs = [...text], maxSpan = g.ring_text_max_degrees * Math.PI / 180;
   let size = Math.max(g.min_ring_text_pt, radius / PT_TO_MM * g.ring_text_size_of_ring_radius);
   const spanFor = () => glyphs.reduce((sum, glyph) => sum + (measure?.(glyph, size) ?? size * 0.55) * PT_TO_MM / radius, 0);
@@ -134,7 +134,7 @@ function SealRingText({ text, radius, cx, cy, family, weight, colour }: {
     const sign = index % 2 === 0 ? -1 : 1;
     return `A ${radius} ${radius} 0 0 1 ${cx + sign * dx} ${cy + sign * dy}`;
   });
-  return <g fill={colour} fontFamily={`${cssFamily(family)}, "${family}", sans-serif`} fontWeight={weight}
+  return <g fill={colour} fontFamily={cardFontStack(family, weight)} fontWeight={weight}
     fontSize={sizeMm} style={{ whiteSpace: "pre", fontKerning: "none", fontVariantLigatures: "none" }}>
     <defs><path id={pathId} d={`M ${cx + dx} ${cy + dy} ${arcs.join(" ")}`} /></defs>
     <text dy={sizeMm * g.ring_baseline_shift} textLength={span > 0 ? span * radius : undefined} lengthAdjust="spacingAndGlyphs">
@@ -151,7 +151,7 @@ export function sealLabelStyle(layer: Layer) {
 }
 
 /** The certificate context uses the ordinary merge rules, including withholding sensitive card fields. */
-function mergeSealText(text: string, values: Record<string, string>) {
+export function mergeSealText(text: string, values: Record<string, string>) {
   const fields: Record<string, string> = { ...nameParts(values.name), ...values };
   return text.replace(/{{\s*([^{}]*?)\s*}}/g, (_match, tag: string) =>
     tag === "blood_group" || tag === "emergency_contact" || !Object.prototype.hasOwnProperty.call(fields, tag) ? "" : fields[tag] ?? "");

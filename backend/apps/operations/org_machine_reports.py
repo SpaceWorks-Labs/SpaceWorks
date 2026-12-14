@@ -15,9 +15,12 @@ def combine(rows_by_space, *, limit, groups, additive, rates=()):
                 target[field] += row.get(field) or 0
     for target in totals.values():
         target.pop("makerspace_id", None)
+        if "total_cost" in additive and target.get("currency") in (None, "unknown"):
+            target["total_cost"] = None
         for field, numerator, denominator, factor in rates:
             bottom = sum(target.get(key) or 0 for key in denominator)
-            target[field] = round(float((target.get(numerator) or 0) / bottom * factor), 2) if bottom else None
+            top = target.get(numerator)
+            target[field] = round(float(top / bottom * factor), 2) if bottom and top is not None else None
     ordered = sorted(totals.values(), key=lambda row: tuple(str(row.get(field) or "") for field in groups))
     return ordered if limit is None else ordered[:limit]
 
@@ -35,7 +38,7 @@ COMBINERS = {
     "machine-downtime": partial(combine, groups=("period", "machine_id", "status"), additive=("status_hours",)),
     "machine-service": partial(combine, groups=SERVICE_GROUPS, additive=SERVICE_ADDITIVE,
                                rates=(("failure_rate", "failed_count", ("completed_count", "failed_count"), 100),)),
-    "maintenance-activity": partial(combine, groups=("period", "machine_id"),
+    "maintenance-activity": partial(combine, groups=("period", "machine_id", "currency"),
                                     additive=("log_count", "costed_log_count", "total_cost", "active_schedules", "overdue_schedules", "_interval_total_days", "_interval_gap_count"),
                                     rates=(("average_cost", "total_cost", ("costed_log_count",), 1),
                                            ("average_interval_days", "_interval_total_days", ("_interval_gap_count",), 1))),

@@ -105,11 +105,15 @@ class DonationPledge(ScopedPiiModelMixin, models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
     last_reminded_on = models.DateField(null=True, blank=True)
+    idempotency_key = models.CharField(max_length=64, blank=True, default="", editable=False)
+    request_fingerprint = models.CharField(max_length=64, blank=True, default="", editable=False)
 
     class Meta:
         ordering = ["-created_at", "-pk"]
         indexes = [models.Index(fields=["status", "next_due_on"], name="donation_pledge_due_idx")]
         constraints = [
+            models.UniqueConstraint(fields=["makerspace", "idempotency_key"], condition=~Q(idempotency_key=""),
+                                    name="donation_pledge_idempotency_once"),
             models.CheckConstraint(condition=Q(amount__gt=0), name="donation_pledge_amount_positive"),
             models.CheckConstraint(condition=Q(ends_on__isnull=True) | Q(ends_on__gte=F("starts_on")),
                                    name="donation_pledge_window"),

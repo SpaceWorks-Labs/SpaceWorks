@@ -207,8 +207,8 @@ def test_locked_space_checks_live_oauth_connection(change):
 
 
 @pytest.mark.parametrize("kind", ["pat", "oauth"])
-@pytest.mark.parametrize("state,code", [*LOCKS, ("suspended", "not_found"), ("suspended_frozen", "not_found")])
-def test_community_member_delegated_write_respects_lock_type(kind, state, code):
+@pytest.mark.parametrize("state", ["read_only", "frozen", "suspended", "suspended_frozen"])
+def test_community_member_delegated_write_conceals_each_lock(kind, state):
     space = world("delegated-community", {"membership"}, {"membership.volunteer_credit"})
     actor = make_user("delegated-community-actor", access_status=User.AccessStatus.ACTIVE)
     make_membership(actor, space)
@@ -223,10 +223,7 @@ def test_community_member_delegated_write_respects_lock_type(kind, state, code):
         _lock(space, state)
 
     refused = _member_post(client, space.pk)
-    if state.startswith("suspended"):
-        _assert_same_refusal(refused, _member_post(client, MISSING), 404, code)
-    else:
-        assert (refused.status_code, refused.json()["code"]) == (423, code), refused.content
+    _assert_same_refusal(refused, _member_post(client, MISSING), 404, "not_found")
     assert VolunteerHourEntry.objects.filter(makerspace=space, member=actor).count() == 1
 
 

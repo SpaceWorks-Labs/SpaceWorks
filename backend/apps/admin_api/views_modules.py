@@ -12,7 +12,7 @@ the only module writer.
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils.translation import gettext
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import serializers, status
 from rest_framework.exceptions import APIException, PermissionDenied
 from rest_framework.response import Response
@@ -24,12 +24,14 @@ from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.admin_api.serializers_modules import (
     ModuleGroupListSerializer, ModuleInstallResultSerializer, ModuleUninstallResultSerializer,
 )
+from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.module_switch_authority import limit_gated, may_install, may_uninstall
 from apps.makerspaces.module_groups import deployment_app_status, grouped_module_status
 from apps.makerspaces.module_install import (
     ModuleInstallError,
     install_module,
     uninstall_module,
+    uninstall_precheck,
 )
 from apps.makerspaces.module_profiles import PROFILES
 from apps.makerspaces.servability import servable_queryset
@@ -43,6 +45,11 @@ class ModuleActionSerializer(serializers.Serializer):
     """
 
     key = serializers.CharField(max_length=64)
+
+
+class ModuleUninstallPrecheckSerializer(serializers.Serializer):
+    installed = serializers.BooleanField()
+    features_removed = serializers.ListField(child=serializers.CharField())
 
 
 _ERRORS = {
@@ -173,7 +180,9 @@ class ModuleInstallView(APIView):
         responses={
             200: OpenApiResponse(ModuleInstallResultSerializer, description="Keys newly installed."),
             400: OpenApiResponse(description="Unknown module, or not shipped by this deployment."),
-            **errors(409, e409="Switch-off blocked by a live safety tag-out or membership pause (`tagout_open`, `pauses_active`)."),
+            409: OpenApiResponse(ErrorSerializer, description=(
+                "Switch-off blocked by `tagout_open`, `pauses_active`, or `machine_sessions_open`."
+            )),
             **_ERRORS,
         },
     )
@@ -198,18 +207,39 @@ class ModuleUninstallView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(
+        tags=["Platform"], summary="Check whether a module can be uninstalled and list the switches it would clear",
+        parameters=[OpenApiParameter("key", str, required=True)],
+        responses={200: ModuleUninstallPrecheckSerializer,
+                   **errors(400, 401, 403, 404, 409, e409="Active tag-out, session, or membership pause.")},
+    )
+    def get(self, request, makerspace_id):
+        makerspace = _makerspace(request.user, makerspace_id)
+        if not may_uninstall(request.user, makerspace):
+            raise PermissionDenied()
+        serializer = ModuleActionSerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        try:
+            preview = _apply_module_change(uninstall_precheck, makerspace, serializer.validated_data["key"], request.user)
+        except (ModuleInstallError, ValidationError) as exc:
+            detail = "; ".join(exc.messages) if isinstance(exc, ValidationError) else str(exc)
+            return Response({"detail": detail, "code": "module_uninstall_refused"}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(preview)
+
+    @extend_schema(
         tags=["Platform"],
         summary="Uninstall a module, keeping its data",
         description=(
             "Clears the capability key only. Rows, uploads and history are retained and "
             "reinstalling restores every surface. Destroying the data is a separate, "
-            "irreversible step (`purge_module_data`) that is deliberately CLI-only."
+            "irreversible step available to a platform superadmin through the module purge surface."
         ),
         request=ModuleActionSerializer,
         responses={
             200: OpenApiResponse(ModuleUninstallResultSerializer, description="Keys uninstalled."),
             400: OpenApiResponse(description="Core module, or required by an installed module."),
-            **errors(409, e409="Switch-off blocked by a live safety tag-out or membership pause (`tagout_open`, `pauses_active`)."),
+            409: OpenApiResponse(ErrorSerializer, description=(
+                "Switch-off blocked by `tagout_open`, `pauses_active`, or `machine_sessions_open`."
+            )),
             **_ERRORS,
         },
     )

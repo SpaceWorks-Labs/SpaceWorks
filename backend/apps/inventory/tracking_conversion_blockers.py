@@ -29,7 +29,7 @@ def _blocker(code, detail, count):
 
 def conversion_blockers(product, target):
     """Blockers for converting ``product`` (a locked, fresh row) to ``target``; empty means allowed."""
-    from apps.hardware_requests.models import HardwareRequestItem, LoanWaitlistEntry
+    from apps.hardware_requests.models import HardwareRequestItem, LoanWaitlistEntry, PublicProblemReport
     from apps.operations.models import StocktakeLine
     from apps.shop.models import ShopVariant
 
@@ -54,6 +54,14 @@ def conversion_blockers(product, target):
         product_id=product.pk, request__status__in=OPEN_REQUEST_STATUSES).values("request_id").distinct().count()
     if requests:
         found.append(_blocker("open_request", ngettext("{n} open request includes this item.", "{n} open requests include this item.", requests).format(n=requests), requests))
+
+    reports = PublicProblemReport.objects.filter(
+        makerspace_id=product.makerspace_id, resolved_at__isnull=True, request__items__product_id=product.pk,
+    ).distinct().count()
+    if reports:
+        found.append(_blocker("open_problem_report", ngettext(
+            "{n} open problem report includes this item.",
+            "{n} open problem reports include this item.", reports).format(n=reports), reports))
 
     waitlist = LoanWaitlistEntry.objects.filter(product_id=product.pk, status__in=LoanWaitlistEntry.ACTIVE).count()
     if waitlist:

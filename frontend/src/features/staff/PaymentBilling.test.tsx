@@ -64,7 +64,7 @@ describe("Billing due dates and refunds", () => {
     mount(<PaymentRefundDialog makerspaceId={7} payment={{ ...row, status: "paid_offline" }} releaseDeposit onClose={vi.fn()} />);
     fireEvent.change(screen.getByLabelText("Returned at"), { target: { value: "2026-01-01T10:00" } });
     fireEvent.click(screen.getByRole("button", { name: "Record deposit release" }));
-    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspace/7/payments/41/release-deposit", expect.objectContaining({ method: "POST" })));
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspace/7/payments/41/release-deposit", expect.objectContaining({ method: "POST", headers: { "Idempotency-Key": expect.any(String) } })));
   });
 
   it("corrects a refund receipt without sending a second amount", async () => {

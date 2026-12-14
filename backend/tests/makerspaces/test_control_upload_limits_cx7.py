@@ -126,7 +126,7 @@ def test_space_model_save_preserves_the_new_storage_charge(monkeypatch):
     assert space.cover_image_key != ""
 
 
-def test_replaced_image_releases_its_original_tenant_only(monkeypatch, django_capture_on_commit_callbacks):
+def test_replaced_image_ignores_a_reposted_makerspace(monkeypatch, django_capture_on_commit_callbacks):
     source = make_space("cx7-image-source")
     target = make_space("cx7-image-target")
     source.storage_bytes_used = 5
@@ -147,6 +147,6 @@ def test_replaced_image_releases_its_original_tenant_only(monkeypatch, django_ca
     source.refresh_from_db()
     target.refresh_from_db()
     row.refresh_from_db()
-    assert source.storage_bytes_used == 0
-    assert target.storage_bytes_used == 10
-    assert row.makerspace_id == target.pk
+    assert (source.storage_bytes_used, target.storage_bytes_used) == (10, 0)
+    assert row.makerspace_id == source.pk
+    assert row.image_key != "items/source/old.png"

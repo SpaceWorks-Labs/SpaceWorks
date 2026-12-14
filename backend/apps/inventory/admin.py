@@ -22,7 +22,7 @@ from apps.makerspaces.guards import SurfaceOff
 from apps.inventory import admin_assets  # noqa: F401
 from apps.inventory.admin_bulk_import import bulk_import_view
 from apps.inventory.admin_forms import (  # noqa: F401  (re-exported for existing importers)
-    InventoryProductAdminForm,
+    InventoryProductAdminForm, InventoryProductAdminGuards,
     InventoryQuantityAdjustmentForm,
     NeedsFixQuantityForm,
 )
@@ -44,9 +44,13 @@ class CategoryAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
     autocomplete_fields = ("makerspace",)
     ordering = ("display_order", "name")
 
+    def get_readonly_fields(self, request, obj=None):
+        return ("makerspace",) if obj is not None else ()
+
 
 @admin.register(InventoryProduct)
-class InventoryProductAdmin(CapacityAdminMixin, PublicImageAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
+class InventoryProductAdmin(InventoryProductAdminGuards, CapacityAdminMixin, PublicImageAdminMixin,
+                            SuperuserOnlyModelAdmin, ModelAdmin):
     quota_key = "products"
     form = InventoryProductAdminForm
     image_field = "image_key"
@@ -88,10 +92,6 @@ class InventoryProductAdmin(CapacityAdminMixin, PublicImageAdminMixin, Superuser
     list_filter_submit = True
     list_per_page = 50
     readonly_fields = ("image_preview",)
-
-    def get_readonly_fields(self, request, obj=None):
-        # Decision 1091: an existing item changes tracking mode only through the audited convert-tracking action.
-        return (*super().get_readonly_fields(request, obj), *(("tracking_mode",) if obj else ()))
 
     def get_urls(self):
         return [

@@ -23,6 +23,7 @@ from apps.makerspaces.platform import feature_enabled
 from apps.makerspaces.secrets import encrypt_value
 from apps.tenant_migration.gate_runtime import tenant_write
 from .display_config import clean_display_settings, clean_panels
+from .display_provision import provision  # noqa: F401
 from .models_display import DEFAULT_ROTATION, MAX_ROTATION, MIN_ROTATION, DisplayScreen
 from .policy import PresenceError, require_enabled, require_staff
 
@@ -213,33 +214,6 @@ def update(actor, space, pk, values):
         return row
 
 
-def provision(actor, space, values):
-    """A screen created by staff with its link already issued (no code): `(row, secret)`.
-
-    This is the Anthias path: the player's browser cannot type a pairing code, so the URL itself carries
-    the screen's secret. Its digest authenticates polls; an encrypted copy is kept only so the Anthias sync
-    can push the address to players. The staff API returns the address on provision and rotate only
-    (L-D3); a lost address is replaced with "New address", never read back.
-    """
-    from apps.managed_hosting.extra_quotas import check_extra_quota
-    with tenant_write(space.pk):
-        require_staff(actor, space, settings=True)
-        space = Makerspace.objects.select_for_update(no_key=True).get(pk=space.pk)
-        require_display(space)
-        config = clean_config(values)
-        secret = secrets.token_urlsafe(32)
-        with transaction.atomic():
-            check_extra_quota(space, LIMIT_KEY)
-            row = DisplayScreen(makerspace=space, token_digest=digest(secret), code_expires_at=timezone.now(),
-                                claimed_at=timezone.now(), link_secret_enc=encrypt_value(secret), panels=config.pop("panels", None) or ["here_now", "calendar", "machines"])
-            for key, value in config.items():
-                setattr(row, key, value)
-            row.save()
-            audit.record(actor, "presence.display_provisioned", makerspace=space, target=row,
-                         meta={"panels": row.panels})
-        return row, secret
-
-
 def rotate_link(actor, space, pk):
     """Issue a new secret for a screen: the old URL stops working at once. Returns `(row, secret)`."""
     with tenant_write(space.pk):
@@ -248,10 +222,14 @@ def rotate_link(actor, space, pk):
         secret = secrets.token_urlsafe(32)
         with transaction.atomic():
             row = _owned(space, pk)
-            row.token_digest, row.link_secret_enc = digest(secret), encrypt_value(secret)
-            row.save(update_fields=["token_digest", "link_secret_enc"])
-            audit.record(actor, "presence.display_link_rotated", makerspace=space, target=row)
+            rotate_locked_link(actor, row, secret)
         return row, secret
+
+
+def rotate_locked_link(actor, row, secret):
+    row.token_digest, row.link_secret_enc = digest(secret), encrypt_value(secret)
+    row.save(update_fields=["token_digest", "link_secret_enc"])
+    audit.record(actor, "presence.display_link_rotated", makerspace=row.makerspace, target=row)
 
 
 def unpair(actor, space, pk):
@@ -270,6 +248,7 @@ def unpair(actor, space, pk):
 
 def set_players(actor, space, pk, player_ids):
     """Choose which Anthias players show this screen; the sync queued after commit makes the assets match."""
+    from .anthias_sync import display_url
     from .models_anthias import AnthiasPlayer
     with tenant_write(space.pk):
         require_staff(actor, space, settings=True)
@@ -279,6 +258,8 @@ def set_players(actor, space, pk, player_ids):
             if len(players) != len(set(player_ids)):
                 raise NotFound()
             before = set(row.players.values_list("pk", flat=True))
+            if set(player_ids) - before and not display_url(row):
+                raise PresenceError("no_link", gettext("Give this screen an address before assigning it to a player."))
             row.players.set(players)
             affected = before | {p.pk for p in players}
             if affected != (before & {p.pk for p in players}):

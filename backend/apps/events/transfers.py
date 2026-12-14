@@ -132,13 +132,32 @@ def _accept(registration, *, member, actor, transfer_id, transfer_token_digest):
         raise OrderRefused("already_registered", gettext("You already have a place at this event."))
     require_registration_access(event, member)
     require_recipient(transfer, actor)
+    _revoke_transferred_pass(event, row)
     _move(row, member)
     rotate_credentials(event, row, actor=actor)
+    from .guest_pass_adapter import schedule_event_pass
+    schedule_event_pass(row.pk)
     transfer.status, transfer.accepted_by, transfer.decided_at = "accepted", member, timezone.now()
     transfer.save(update_fields=["status", "accepted_by", "decided_at"])
     record(actor, "event.ticket_transferred", makerspace=event.makerspace, target=row,
            meta={"registration_id": row.pk, "transfer_id": transfer.pk, "from_member_id": transfer.from_member_id})
     return row
+
+
+def _revoke_transferred_pass(event, registration):
+    from django.db.models import Q
+    from apps.makerspaces.guest_pass_lifecycle import revoke_pass
+    from apps.makerspaces.models import GuestPass
+    from .guest_pass_adapter import TRANSFER_REASON, operation_id
+
+    base = operation_id(event.pk, registration.pk)
+    rows = GuestPass.objects.select_for_update().filter(
+        Q(operation_id=base) | Q(operation_id__startswith=f"{base}-g"),
+        makerspace_id=event.makerspace_id, holder_id=registration.member_id,
+        kind=GuestPass.Kind.EVENT, status__in=GuestPass.LIVE_STATUSES,
+    ).order_by("pk")
+    for guest_pass in rows:
+        revoke_pass(None, guest_pass, reason=TRANSFER_REASON)
 
 
 def _move(row, member):

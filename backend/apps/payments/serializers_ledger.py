@@ -4,6 +4,8 @@ from django.utils.translation import gettext
 from decimal import Decimal
 
 from rest_framework import serializers
+
+from apps.evidence.serializers import NormalisedMimeChoiceField
 from apps.payments.money import exponent_ok
 from apps.payments.money_fields import MoneyField
 
@@ -67,7 +69,7 @@ class VoidSerializer(serializers.Serializer):
 
 class ReceiptUploadRequestSerializer(serializers.Serializer):
     # Images and, for receipts only, PDF (#155). The presign binds the chosen type.
-    content_type = serializers.ChoiceField(choices=["image/jpeg", "image/png", "image/webp", "application/pdf"])
+    content_type = NormalisedMimeChoiceField(choices=["image/jpeg", "image/png", "image/webp", "application/pdf"])
     size_bytes = serializers.IntegerField(min_value=1, required=False)
 
 

@@ -3,10 +3,12 @@ from django.db import IntegrityError, transaction
 from django.core.exceptions import ObjectDoesNotExist
 from apps.accounts import rbac
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.audit import services as audit
+from apps.inventory.availability_types import MAX_STOCK_QUANTITY
 from apps.inventory.models import InventoryAsset, InventoryProduct
+from apps.makerspaces.guards import require_module_locked
 from apps.notifications.emit import emit_notification
 from apps.operations.models import (
     StocktakeLine,
@@ -14,6 +16,7 @@ from apps.operations.models import (
 )
 from apps.boxes.models import Box
 from apps.operations.services_stocktake_helpers import (
+    StocktakeLineSkipped,
     _apply_ledger_entries,
     _asset_bucket,
     _ledger_entries_for_line,
@@ -46,12 +49,14 @@ def _container(actor, pk, makerspace):
 
 
 def _locked_stocktake(actor, stocktake):
+    space = require_module_locked(stocktake.makerspace_id, "stocktake")
     return rbac.scope_by_action(actor, rbac.Action.EDIT_INVENTORY,
-                               StocktakeSession.objects.select_for_update()).get(pk=stocktake.pk)
+                               StocktakeSession.objects.select_for_update()).get(pk=stocktake.pk, makerspace=space)
 
 
 @transaction.atomic
 def create_stocktake(actor, makerspace, data):
+    makerspace = require_module_locked(makerspace, "stocktake")
     from apps.managed_hosting.extra_quotas import check_extra_quota_locked
     check_extra_quota_locked(makerspace, "stocktake_sessions_monthly")  # decision 328a: refuses only a NEW session
     try:
@@ -100,6 +105,9 @@ def add_stocktake_line(actor, stocktake, data):
         locked = _locked_stocktake(actor, stocktake)
         if locked.status not in {StocktakeSession.Status.DRAFT, StocktakeSession.Status.COUNTING}:
             raise OperationsInvalidTransition(gettext("Cannot add count lines after stocktake is completed."))
+        counted = data["counted_quantity"]
+        if not 0 <= counted <= MAX_STOCK_QUANTITY:
+            raise ValidationError({"detail": gettext("Stocktake count is out of range."), "code": "quantity_out_of_range"})
         product = None
         asset = None
         expected = 0
@@ -120,7 +128,6 @@ def add_stocktake_line(actor, stocktake, data):
             _validate_item_container(locked, container, product=product)
             expected = _product_expected(product, condition)
         _reject_duplicate_line(locked, product, asset, condition, container)
-        counted = data["counted_quantity"]
         try:
             line = StocktakeLine.objects.create(
                 stocktake=locked,
@@ -170,15 +177,15 @@ def approve_stocktake(actor, stocktake):
         locked = _locked_stocktake(actor, stocktake)
         if locked.status != StocktakeSession.Status.COMPLETED:
             raise OperationsInvalidTransition(gettext("Only completed stocktakes can be approved."))
-        if locked.variance_threshold is not None and not rbac.can(actor, rbac.Action.MANAGE_MAKERSPACE, locked.makerspace_id):
-            from rest_framework.exceptions import PermissionDenied
+        if not rbac.can(actor, rbac.Action.MANAGE_MAKERSPACE, locked.makerspace_id):
             raise PermissionDenied()
-        from apps.audit.models import AuditLog
-        counted = rbac.scope_by_action(actor, rbac.Action.EDIT_INVENTORY, AuditLog.objects.all()).filter(
-            makerspace=locked.makerspace, actor=actor, action="stocktake.line_counted",
-            target_type=locked._meta.label_lower, target_id=str(locked.pk)).exists()
-        if locked.variance_threshold is not None and (locked.started_by_id == actor.pk or counted):
-            raise ValidationError(gettext("A different approver must review a variance above the threshold."))
+        if locked.variance_threshold is not None:
+            from apps.audit.models import AuditLog
+            counted = rbac.scope_by_action(actor, rbac.Action.EDIT_INVENTORY, AuditLog.objects.all()).filter(
+                makerspace=locked.makerspace, actor=actor, action="stocktake.line_counted",
+                target_type=locked._meta.label_lower, target_id=str(locked.pk)).exists()
+            if locked.started_by_id == actor.pk or counted:
+                raise ValidationError(gettext("A different approver must review a variance above the threshold."))
         locked.status = StocktakeSession.Status.APPROVED
         locked.approved_by = actor
         locked.approved_at = timezone.now()
@@ -192,16 +199,36 @@ def apply_stocktake_adjustments(actor, stocktake):
         locked = _locked_stocktake(actor, stocktake)
         if locked.status != StocktakeSession.Status.APPROVED:
             raise OperationsInvalidTransition(gettext("Only approved stocktakes can be applied."))
-        if locked.approval_required and locked.variance_threshold is not None and not rbac.can(actor, rbac.Action.MANAGE_MAKERSPACE, locked.makerspace_id):
-            from rest_framework.exceptions import PermissionDenied
+        if locked.approval_required and not rbac.can(actor, rbac.Action.MANAGE_MAKERSPACE, locked.makerspace_id):
             raise PermissionDenied()
-        for line in locked.lines.select_related("product", "asset", "container"):
-            _validate_line_scope(locked, line)
-            _validate_line_fresh(line)
-            entries = _ledger_entries_for_line(actor, locked, line)
-            _apply_ledger_entries(entries)
-            _record_adjustment(actor, locked, line, entries)
+        skipped_lines = []
+        for line in locked.lines.select_related("container").order_by("pk"):
+            try:
+                with transaction.atomic():
+                    if line.asset_id:
+                        line.asset = InventoryAsset.objects.select_for_update().filter(
+                            pk=line.asset_id, makerspace_id=locked.makerspace_id,
+                        ).first()
+                        if line.asset is None:
+                            raise ValidationError(gettext("Stocktake line asset belongs to another makerspace."))
+                    if line.product_id:
+                        line.product = InventoryProduct.objects.select_for_update().filter(
+                            pk=line.product_id, makerspace_id=locked.makerspace_id,
+                        ).first()
+                        if line.product is None:
+                            raise ValidationError(gettext("Stocktake line product belongs to another makerspace."))
+                    _validate_line_scope(locked, line)
+                    _validate_line_fresh(line)
+                    entries = _ledger_entries_for_line(actor, locked, line)
+                    _apply_ledger_entries(entries)
+                    _record_adjustment(actor, locked, line, entries)
+            except StocktakeLineSkipped as exc:
+                skipped_lines.append({"line_id": line.pk, "code": exc.code, "reason": str(exc)})
         locked.status = StocktakeSession.Status.APPLIED
         locked.save(update_fields=["status"])
-        audit.record(actor, "stocktake.adjustments_applied", makerspace=locked.makerspace, target=locked)
+        audit.record(
+            actor, "stocktake.adjustments_applied", makerspace=locked.makerspace, target=locked,
+            meta={"skipped_lines": skipped_lines} if skipped_lines else None,
+        )
+        locked.skipped_lines = skipped_lines
         return locked

@@ -114,6 +114,8 @@ def cancel(event, *, actor, notify=True):
     locked.status = Event.Status.CANCELLED
     locked.version += 1
     locked.save(update_fields=["status", "version", "updated_at"])
+    from .id_cards import revoke_for_cancellation_locked
+    revoke_for_cancellation_locked(locked, actor=actor)
     from .hackathons.admission_lifecycle import cancel_event_locked
     cancel_event_locked(event_id=locked.pk, actor=actor, locks=current_locks(locked.pk))
     from .contributions.admission_adapter import cancel_event_locked as cancel_contributions
@@ -122,6 +124,9 @@ def cancel(event, *, actor, notify=True):
     from .models import EventRegistration
     for registration in EventRegistration.objects.select_for_update().filter(event=locked).order_by("pk"):
         revoke_locked(registration, actor=actor, reason="event_cancelled")
+    windows_cleared = EventRegistration.objects.filter(event=locked, pay_by__isnull=False).update(pay_by=None)
+    if windows_cleared:
+        services._audit(locked, actor, "event.pay_windows_cleared", locked, {"count": windows_cleared})
     survey = EventFeedbackSurvey.objects.select_for_update().filter(event=locked).first()
     certificates = list(EventAttendanceCertificate.objects.select_for_update().filter(
         event=locked, status=EventAttendanceCertificate.Status.ACTIVE,
@@ -238,6 +243,11 @@ def complete(event, *, actor):
     close_event_locked(event=event, actor=actor, locks=current_locks(event.pk))
     from .contributions.admission_adapter import close_event_locked as close_contributions
     close_contributions(event=event, actor=actor, locks=current_locks(event.pk))
-    return _transition(
+    completed = _transition(
         event, actor, Event.Status.PUBLISHED, Event.Status.COMPLETED, "event.completed"
     )
+    from .models import EventRegistration
+    windows_cleared = EventRegistration.objects.filter(event=completed, pay_by__isnull=False).update(pay_by=None)
+    if windows_cleared:
+        _boundary()._audit(completed, actor, "event.pay_windows_cleared", completed, {"count": windows_cleared})
+    return completed

@@ -21,7 +21,8 @@ from .admin_pii_masking import PiiMaskingAdminMixin
 from rest_framework.exceptions import APIException
 
 from apps.accounts.models import User
-from apps.accounts.staff_identity import is_shell, person_q
+from apps.accounts.staff_identity import is_person, is_shell, person_q
+from apps.accounts.staff_account_lifecycle import lock_standing, restore_standing
 from apps.accounts.principal_guards import (
     refuse_anonymous_requester_access_mutation,
     refuse_anonymous_requester_credential,
@@ -32,8 +33,6 @@ from apps.accounts.transition_services import (
 )
 from apps.admin_api.services_user_access import reset_user_password
 from apps.audit import services as audit
-from apps.makerspaces import limits
-from apps.makerspaces.models import MakerspaceMembership
 from config.admin_access import SuperuserOnlyModelAdmin
 from django.utils.translation import gettext_lazy
 
@@ -93,13 +92,16 @@ class UserAdmin(PersonPiiRevealAdminMixin, PiiMaskingAdminMixin, StaffLifecycleA
 
     def user_change_password(self, request, id, form_url=""):
         """S-B: a password set here sends the person the ``password_changed`` alert."""
-        before = User.objects.filter(pk=id).values_list("password", flat=True).first()
-        response = self._user_change_password(request, id, form_url)
-        target = User.objects.filter(pk=id).first() if request.method == "POST" else None
-        if target is not None and target.password != before:
-            from apps.accounts import security_alerts
-            security_alerts.password_changed(target)
-        return response
+        if request.method != "POST":
+            return self._user_change_password(request, id, form_url)
+        with transaction.atomic():
+            before = User.objects.select_for_update().filter(pk=id).values_list("password", flat=True).first()
+            response = self._user_change_password(request, id, form_url)
+            target = User.objects.filter(pk=id).first()
+            if target is not None and target.password != before:
+                from apps.accounts import security_alerts
+                security_alerts.password_changed(target)
+            return response
 
     def _user_change_password(self, request, id, form_url=""):
         """Make the inherited password form an explicit account transition."""
@@ -212,30 +214,28 @@ class UserAdmin(PersonPiiRevealAdminMixin, PiiMaskingAdminMixin, StaffLifecycleA
         success_count = 0
         status = form.cleaned_data["status"]
         reason = form.cleaned_data["reason"]
+        from apps.card_designs.staff_card_hooks import after_user_access_changed
         for user in queryset:
             try:
-                refuse_anonymous_requester_access_mutation(user)
+                with transaction.atomic():
+                    locked = User.objects.select_for_update().get(pk=user.pk)
+                    if not is_person(locked):
+                        from django.core.exceptions import PermissionDenied
+                        raise PermissionDenied()
+                    refuse_anonymous_requester_access_mutation(locked)
+                    previous = {"from": locked.access_status, "previous_reason": locked.restriction_reason}
+                    locked.access_status, locked.restriction_reason = status, reason
+                    locked.save(update_fields=["access_status", "restriction_reason"])
+                    audit.record(request.user, "user.access_restricted", target=locked,
+                                 meta={**previous, "to": status, "status": status, "reason": reason})
+                    after_user_access_changed(request.user, locked)
+                    success_count += 1
             except APIException as exc:
                 self.message_user(
                     request,
                     f"{user.username}: {_api_exception_message(exc)}",
                     level=messages.ERROR,
                 )
-            else:
-                user.access_status = status
-                user.restriction_reason = reason
-                user.save(update_fields=["access_status", "restriction_reason"])
-                audit.record(
-                    request.user,
-                    "user.access_restricted",
-                    target=user,
-                    meta={
-                        "status": user.access_status,
-                        "reason": user.restriction_reason,
-                    },
-                )
-                __import__("apps.card_designs.staff_card_hooks", fromlist=["x"]).after_user_access_changed(request.user, user)
-                success_count += 1
 
         self.message_user(
             request,
@@ -250,22 +250,11 @@ class UserAdmin(PersonPiiRevealAdminMixin, PiiMaskingAdminMixin, StaffLifecycleA
         success_count = 0
         for user in queryset:
             try:
-                with transaction.atomic():
-                    locked = User.objects.select_for_update().get(pk=user.pk)
-                    refuse_anonymous_requester_access_mutation(locked)
-                    if locked.access_status != User.AccessStatus.ACTIVE and locked.is_active:
-                        # Restoring a person re-counts their staff-track rows against quota.
-                        memberships = MakerspaceMembership.staff_tracks.select_related(
-                            "makerspace"
-                        ).filter(user=locked).order_by("makerspace_id")
-                        for membership in memberships:
-                            limits.check_quota(
-                                membership.makerspace, "staff", adding=1
-                            )
-                    locked.access_status = User.AccessStatus.ACTIVE
-                    locked.restriction_reason = ""
-                    locked.save(update_fields=["access_status", "restriction_reason"])
-                    audit.record(request.user, "user.access_restored", target=locked)
+                with lock_standing(user.pk) as (locked, community_spaces, staff_spaces):
+                    if not is_person(locked):
+                        from django.core.exceptions import PermissionDenied
+                        raise PermissionDenied()
+                    restore_standing(request.user, locked, community_spaces, staff_spaces)
             except APIException as exc:
                 self.message_user(
                     request,

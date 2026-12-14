@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { invalidateInventoryViews } from "../queryInvalidation";
 import { InventoryPublicPreview } from "./InventoryPublicPreview";
 import type { ReactNode } from "react";
 import { useState } from "react";
@@ -90,9 +91,7 @@ export function IndividualAssets({ productId, makerspaceId, refreshInventory, ca
         body: JSON.stringify({ action }),
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["inventory-assets", productId] });
-      queryClient.invalidateQueries({ queryKey: ["needs-fix-shelf", makerspaceId] });
-      refreshInventory();
+      void invalidateInventoryViews(queryClient, makerspaceId);
     },
   });
   const rows = assets.data?.results ?? [];

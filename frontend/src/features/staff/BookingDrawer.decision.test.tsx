@@ -15,6 +15,7 @@ vi.mock("./bookingsApi", () => ({
     starts_at: "2099-11-01T10:00:00Z", ends_at: "2099-11-01T11:00:00Z", status: "confirmed", email: "ada@example.test", phone: "1", custom_answers: null, payment: null }] } }),
   useUpdateBookableSpace: () => update,
   useDeactivateBookableSpace: () => ({ error: null, isPending: false, mutate: vi.fn() }),
+  useReactivateBookableSpace: () => ({ error: null, isPending: false, mutate: vi.fn() }),
   useBookingAction: () => action,
 }));
 vi.mock("./PaymentReconcileActions", () => ({ PaymentReconcileActions: () => null }));

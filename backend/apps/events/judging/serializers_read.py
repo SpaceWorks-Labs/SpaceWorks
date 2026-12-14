@@ -97,6 +97,7 @@ class ConsentRead(ClosedSerializer):
     sponsor_id = serializers.IntegerField()
     sponsor_name = serializers.CharField()
     asset_id = serializers.IntegerField()
+    filename = serializers.CharField(allow_blank=True)
     purpose = serializers.ChoiceField(choices=("recruiting",))
     state = serializers.ChoiceField(choices=("granted", "revoked"))
     version = serializers.IntegerField()

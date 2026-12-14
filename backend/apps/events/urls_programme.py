@@ -4,8 +4,12 @@ Views/services retain their tenant module, capability and authority checks.
 One pattern serves every method for a resource; no duplicate method aliases.
 """
 from django.urls import include, path
+from .contributions.views_sponsor_management import SponsorDetailView, SponsorListView
 
 urlpatterns = [
+    path("admin/events/<int:pk>/sponsors/", SponsorListView.as_view(), name="events-programme-admin-sponsors-list"),
+    path("admin/events/<int:pk>/sponsors/<int:sponsor_id>/", SponsorDetailView.as_view(),
+         name="events-programme-admin-sponsors-detail"),
     path("member/", include("apps.events.hackathons.urls_member")),
     path("admin/", include("apps.events.hackathons.urls_admin")),
     path("public/", include("apps.events.hackathons.urls_public")),

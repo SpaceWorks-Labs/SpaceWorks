@@ -33,16 +33,20 @@ def test_rejoin_dues_rule_records_a_fresh_subject_without_double_charging(rule, 
     member = MakerspaceMembership.objects.get(makerspace=space, user=applicant)
     membership_services.revoke_membership(actor, member)
     second = membership_services.request_membership(applicant, space)
-    returning = MembershipRequest.objects.filter(makerspace=space, user=applicant).first()
+    assert second["outcome"] == "requested"
+    returning = MembershipRequest.objects.get(pk=second["request_id"], makerspace=space, user=applicant)
     assert returning.pk != original.pk and returning.rejoining
+    assert returning.admission_payment_id is None
+    membership_services.approve_request(actor, returning, member_role(space))
+    returning.refresh_from_db()
     if rule == "once":
-        assert second["outcome"] == "joined" and returning.admission_payment_id is None
+        assert returning.state == "active" and returning.admission_payment_id is None
         assert Payment.objects.filter(makerspace=space).count() == 1
     else:
         charge = Payment.objects.get(pk=returning.admission_payment_id)
         assert charge.subject_id == returning.pk and charge.amount == Decimal("5.00")
         if timing == "before_activation":
-            assert second["state"] == "awaiting_payment"
+            assert returning.state == "awaiting_payment"
             own = client(applicant).get(f"/api/v1/member/makerspaces/{space.pk}/admission")
             assert own.status_code == 200 and own.data["id"] == returning.pk
         mark_offline(charge, actor, settlement=settlement_details())

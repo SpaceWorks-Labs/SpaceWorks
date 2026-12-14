@@ -23,16 +23,19 @@ from apps.maintenance.services_shared import (
 
 
 def _append_log(machine, actor, values, ledger=None):
+    ledger = ledger or {}
     log = MaintenanceLog.objects.create(
         machine=machine,
         performed_by=actor,
+        cost_currency=ledger.get("currency") or "",
         **values,
     )
     from .ledger import post_machine_log
-    post_machine_log(actor, log, **(ledger or {}))  # its own `ledger.expense_recorded` audit
+    post_machine_log(actor, log, method=ledger.get("method"), currency=log.cost_currency)
     metadata = {"machine_id": machine.pk}
     if values["cost"] is not None:
         metadata["cost"] = str(values["cost"])
+        metadata["cost_currency"] = log.cost_currency
     record(
         actor,
         "maintenance.logged",

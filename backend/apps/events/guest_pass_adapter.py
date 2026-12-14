@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 FEATURE = "events.guest_passes"
 ACTIVE_REGISTRATION = ("registered", "attended")
 CANCEL_REASON = "event_registration_cancelled"
+TRANSFER_REASON = "event_registration_transferred"
 
 
 def operation_id(event_id, registration_id):
@@ -38,9 +39,9 @@ def current_operation_id(space, event_id, registration_id):
     key = base
     for generation in range(2, 50):
         row = GuestPass.objects.filter(makerspace=space, operation_id=key).first()
-        cancelled = (row is not None and row.status == GuestPass.Status.REVOKED
-                     and row.revoked_by_id is None and row.revoked_reason == CANCEL_REASON)
-        if not cancelled:
+        spent = (row is not None and row.status == GuestPass.Status.REVOKED and row.revoked_by_id is None
+                 and row.revoked_reason in (TRANSFER_REASON, CANCEL_REASON))
+        if not spent:
             return key
         key = f"{base}-g{generation}"
     return key

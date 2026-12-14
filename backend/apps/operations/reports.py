@@ -16,7 +16,7 @@ from apps.operations.reports_inventory import (
     _top_borrowers,
 )
 from apps.operations.reports_typed import typed_report_rows, typed_result_rows
-from apps.operations.report_output import project_report_output
+from apps.operations.report_output import iter_export_rows, project_report_output
 from apps.operations.report_definitions_finance_l5 import L5_ACTOR_REPORT_KEYS
 from apps.operations.report_definitions_repairs import REPAIRS_ACTOR_REPORT_KEYS
 from apps.operations.report_definitions_loan_context import LOAN_CONTEXT_REPORT_KEYS
@@ -99,7 +99,7 @@ def report_data(
 
 def report_rows(
     report_key, makerspace_id=None, *, limit=None, date_range=None,
-    report_filters=None, grain="day", actor=None, platform_context=None,
+    report_filters=None, grain="day", actor=None, platform_context=None, stream=False,
 ):
     definition = report_definition(report_key, for_export=True, platform_context=platform_context)
     if makerspace_id is None and not definition.deployment_aggregate:
@@ -110,6 +110,8 @@ def report_rows(
         kwargs["actor"] = actor
     if report_key in AUDIT_VIEWER_REPORT_KEYS:
         kwargs["viewer"] = actor
+    if report_key == "audit-trail" and stream:
+        kwargs["stream"] = True
     if report_key == "booking-top-members":
         kwargs["actor"] = actor
     if report_key == "event-attendance-pdf":
@@ -127,7 +129,10 @@ def report_rows(
         kwargs["platform_context"] = platform_context
     if report_key == "organization-membership" and makerspace_id is None:
         kwargs["platform_context"] = platform_context
-    result = project_report_output(definition, definition.builder()(makerspace_id, **kwargs))
+    result = definition.builder()(makerspace_id, **kwargs)
+    if stream:
+        return iter_export_rows(definition, result)
+    result = project_report_output(definition, result)
     if isinstance(result, ReportResult):
         return _export_matrix(result, grain)
     return result

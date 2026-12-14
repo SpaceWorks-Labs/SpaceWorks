@@ -7,11 +7,15 @@ their source row recorded, so one shift can never be counted twice. Approval con
 credits under the space's policy (`volunteer_credit.convert_available_minutes`); it never touches a price.
 """
 from django.db import transaction
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
+from apps.audit.models import AuditLog
+from apps.hardware_requests.submission_idempotency import IdempotencyKeyReused
 from apps.makerspaces.community_policy import CommunityError, volunteer_on
+from apps.makerspaces.membership_features import require_membership_feature_locked
 from apps.makerspaces.models import MakerspaceMembership, VolunteerHourEntry
 from django.utils.translation import gettext
 
@@ -30,7 +34,26 @@ def _check(minutes, worked_on, makerspace=None):
         raise ValidationError({"worked_on": gettext("Hours cannot be logged for a future day.")})
 
 
-def log_hours(actor, makerspace, member, *, minutes, worked_on, description="", by_staff=False):
+@transaction.atomic
+def log_staff_hours(actor, makerspace, member, *, key=None, **values):
+    from apps.tenant_migration.gate_runtime import assert_write_allowed
+
+    assert_write_allowed(makerspace.pk)
+    makerspace = require_membership_feature_locked(makerspace, "volunteer_credit")
+    _require_member(makerspace, member)
+    if key is not None:
+        prior = AuditLog.objects.filter(
+            makerspace=makerspace, actor=actor, action="membership.volunteer_hours_logged",
+            meta__idempotency_key_fingerprint=key.key,
+        ).first()
+        if prior is not None:
+            if prior.meta["idempotency_payload_fingerprint"] != key.payload:
+                raise IdempotencyKeyReused()
+            return get_object_or_404(VolunteerHourEntry, pk=prior.target_id, makerspace=makerspace, member=member), True
+    return log_hours(actor, makerspace, member, by_staff=True, key=key, **values), False
+
+
+def log_hours(actor, makerspace, member, *, minutes, worked_on, description="", by_staff=False, key=None):
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     _check(minutes, worked_on, makerspace)
     _require_member(makerspace, member)
@@ -42,8 +65,10 @@ def log_hours(actor, makerspace, member, *, minutes, worked_on, description="", 
             description=(description or "").strip()[:200], submitted_by=actor,
             status=(VolunteerHourEntry.Status.APPROVED if by_staff else VolunteerHourEntry.Status.PENDING),
             reviewed_by=actor if by_staff else None, reviewed_at=now if by_staff else None)
-        audit.record(actor, "membership.volunteer_hours_logged", makerspace=makerspace, target=entry,
-                     meta={"minutes": minutes, "by_staff": bool(by_staff)})
+        meta = {"minutes": minutes, "by_staff": bool(by_staff)}
+        if key is not None:
+            meta.update(idempotency_key_fingerprint=key.key, idempotency_payload_fingerprint=key.payload)
+        audit.record(actor, "membership.volunteer_hours_logged", makerspace=makerspace, target=entry, meta=meta)
         if by_staff:
             _convert(actor, makerspace, member)
     return entry

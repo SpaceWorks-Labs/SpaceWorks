@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { ErrorBlock, SettingsRow } from "../../../components/ui";
-import { staffRequest } from "../../../lib/api";
+import { changeFeatures } from "../modules/useModuleSwitches";
 
 export const UNITS_SWITCH = "membership.units";
 export const UNIT_SCOPED_STAFF_SWITCH = "membership.unit_scoped_staff";
@@ -21,8 +21,8 @@ export function UnitSwitchesSettings({ space }: { space: Space }) {
   const scopedOn = features.includes(UNIT_SCOPED_STAFF_SWITCH);
   const update = useMutation({
     mutationFn: ({ key, on }: { key: string; on: boolean }) => {
-      const without = features.filter(feature => feature !== key && (key !== UNITS_SWITCH || on || feature !== UNIT_SCOPED_STAFF_SWITCH));
-      return staffRequest(`/admin/makerspaces/${space.id}`, { method: "PATCH", body: JSON.stringify({ enabled_features: on ? [...without, key] : without }) });
+      const remove = key === UNITS_SWITCH ? [key, UNIT_SCOPED_STAFF_SWITCH] : [key];
+      return changeFeatures(space.id, on ? { add: [key] } : { remove });
     },
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["makerspace-settings", space.id] });

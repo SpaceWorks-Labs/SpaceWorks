@@ -72,6 +72,12 @@ class Box(models.Model):
                 node = node.parent
 
 
+class ScanCaptureSource(models.TextChoices):
+    CAMERA = "camera", gettext_noop("Camera")
+    MANUAL = "manual", gettext_noop("Manual")
+    LIST = "list", gettext_noop("List")
+
+
 class BoxScan(models.Model):
     """Immutable record of a physical box QR scan."""
 
@@ -105,6 +111,7 @@ class BoxScan(models.Model):
         related_name="+",
     )
     context = models.CharField(max_length=20, choices=Context.choices)
+    capture_source = models.CharField(max_length=8, choices=ScanCaptureSource.choices, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
     def save(self, *args, **kwargs):
@@ -223,6 +230,7 @@ class QrScanEvent(models.Model):
         related_name="+",
     )
     context = models.CharField(max_length=32, choices=Context.choices)
+    capture_source = models.CharField(max_length=8, choices=ScanCaptureSource.choices, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

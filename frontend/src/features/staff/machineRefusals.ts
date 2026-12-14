@@ -17,11 +17,11 @@ export function machineRefusalText(error: unknown): string {
         const jobs = count(body.service_request_ids);
         const parts = [
           bookings ? plural(bookings, { one: "# upcoming booking", other: "# upcoming bookings" }) : "",
-          jobs ? plural(jobs, { one: "# accepted job", other: "# accepted jobs" }) : "",
+          jobs ? plural(jobs, { one: "# active job", other: "# active jobs" }) : "",
         ].filter(Boolean).join(t` and `);
         return parts
-          ? t`This machine can't be retired yet. Still waiting on it: ${parts}. Cancel or move them, then retire it.`
-          : t`This machine can't be retired yet: upcoming bookings or accepted jobs still need it. Cancel or move them, then retire it.`;
+          ? t`This machine can't be retired yet. Still waiting on it: ${parts}. Resolve them first, then retire it.`
+          : t`This machine can't be retired yet. Resolve its upcoming bookings or active jobs first.`;
       }
       case "machine_retired": return t`This machine is retired, so it can't be changed. Reactivate it first.`;
       case "space_has_live_bookings": {

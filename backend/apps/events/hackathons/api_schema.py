@@ -49,6 +49,7 @@ class ApplicationSerializer(AggregateSerializer):
     save_intent = SaveIntentSerializer(allow_null=True)
     rsvp_due_at = serializers.DateTimeField(allow_null=True, required=False)
     rsvp_accepted_at = serializers.DateTimeField(allow_null=True, required=False)
+    cohort_size = serializers.IntegerField(min_value=1, required=False)
     coc = CocSerializer(allow_null=True, required=False)
     optional_consent_purposes = serializers.ListField(child=serializers.CharField(), required=False)
     optional_consents = serializers.DictField(child=OptionalConsentSerializer(), required=False)

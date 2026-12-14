@@ -16,24 +16,24 @@ class Migration(migrations.Migration):
             name="kind",
             field=models.CharField(
                 choices=[("oidc", "OpenID Connect"), ("supabase", "Supabase Auth"), ("firebase", "Firebase Auth")],
-                default="oidc", max_length=16,
+                default="oidc", db_default="oidc", max_length=16,
             ),
         ),
         migrations.AddField(
             model_name="oidcprovider", name="hosted_project",
-            field=models.CharField(blank=True, default="", max_length=255),
+            field=models.CharField(blank=True, default="", db_default="", max_length=255),
         ),
         migrations.AddField(
             model_name="oidcprovider", name="firebase_api_key",
-            field=models.CharField(blank=True, default="", max_length=128),
+            field=models.CharField(blank=True, default="", db_default="", max_length=128),
         ),
         migrations.AddField(
             model_name="oidcprovider", name="firebase_auth_domain",
-            field=models.CharField(blank=True, default="", max_length=255),
+            field=models.CharField(blank=True, default="", db_default="", max_length=255),
         ),
         migrations.AddField(
             model_name="oidcprovider", name="upstream_providers",
-            field=models.JSONField(blank=True, default=list),
+            field=models.JSONField(blank=True, default=list, db_default=[]),
         ),
         migrations.CreateModel(
             name="HostedIdpConsumedToken",

@@ -31,7 +31,7 @@ describe("member event ticket", () => {
     mocks.request.mockImplementation((path) => Promise.resolve(path === "/auth/me" ? { id: 19 } : { ...ticket, status })); show();
     fireEvent.click(await screen.findByRole("button", { name: "Download ticket PNG" }));
     await waitFor(() => expect(mocks.blob).toHaveBeenCalledWith("/member/makerspaces/7/event-registrations/4/ticket.png"));
-    expect(mocks.save).toHaveBeenCalledWith(expect.any(Blob), "Workshop");
+    expect(mocks.save).toHaveBeenCalledWith(expect.any(Blob), "Workshop", undefined);
     const link = screen.getByRole("link", { name: "Add to Google Calendar" });
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
     const url = new URL(link.getAttribute("href")!);
@@ -49,13 +49,15 @@ describe("member event ticket", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Ticket not found.");
     expect(screen.queryByRole("button", { name: "Download ticket PNG" })).toBeNull();
   });
-  it.each(["registered", "attended"])("withholds Google Calendar for a cancelled event with a %s registration", async (status) => {
+  it.each(["registered", "attended"])("withholds downloads and Google Calendar for a cancelled event with a %s registration", async (status) => {
     mocks.request.mockImplementation((path) => Promise.resolve(path === "/auth/me" ? { id: 19 } : {
-      ...ticket, status, ticket_png_available: false, event: { ...ticket.event, status: "cancelled" },
+      ...ticket, status, event: { ...ticket.event, status: "cancelled" },
     })); show();
     await screen.findByRole("heading", { name: "Workshop" });
     expect(screen.queryByRole("link", { name: "Add to Google Calendar" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Download ticket PNG" })).toBeNull();
+    expect(screen.getByText("This event was cancelled.")).toBeVisible();
+    expect(screen.queryByText("Ready for event check-in")).toBeNull();
   });
   it("keeps Google Calendar available for an attended completed event", async () => {
     mocks.request.mockImplementation((path) => Promise.resolve(path === "/auth/me" ? { id: 19 } : {

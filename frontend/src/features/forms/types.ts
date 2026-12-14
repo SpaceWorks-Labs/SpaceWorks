@@ -6,7 +6,7 @@ export type FormContext = "stage" | "claim" | "payee" | "application";
 export type FilePurpose = "stage_form_file" | "reimbursement_receipt" | "reimbursement_payee_document" | "application_form_file";
 export const FILE_PURPOSES: Record<FormContext, FilePurpose> = { stage: "stage_form_file", claim: "reimbursement_receipt", payee: "reimbursement_payee_document", application: "application_form_file" };
 export type MoneyValue = { amount_minor: number; currency: string };
-export type FileReference = { asset_id: number; generation: number; sha256: string };
+export type FileReference = { asset_id: number; generation: number; sha256: string; filename?: string };
 export const TRAVEL_MODES = ["rail", "air", "bus", "car", "other"] as const;
 export type ItineraryValue = { mode: typeof TRAVEL_MODES[number]; origin?: string | null; destination?: string | null; depart_at?: string | null; arrive_at?: string | null };
 export type CompoundInputProps = { question: Question; value: unknown; onChange: (value: unknown) => void; invalid?: boolean; describedBy?: string };

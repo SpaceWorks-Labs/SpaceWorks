@@ -66,7 +66,7 @@ describe("application form file questions (decision 989)", () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     render(<Harness onAnswers={vi.fn()} />);
     fireEvent.change(screen.getByLabelText("ID document files"), { target: { files: [new File(["x"], "a.png", { type: "image/png" })] } });
-    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open File 1" }));
     await waitFor(() => expect(click).toHaveBeenCalled());
     expect(memberRequest).toHaveBeenLastCalledWith("/member/makerspaces/7/admission/files/9/link", { cache: "no-store" });
   });
@@ -83,7 +83,7 @@ describe("application form file questions (decision 989)", () => {
     expect(staffRequest).toHaveBeenNthCalledWith(1, "/admin/makerspaces/7/walk-in-files", expect.objectContaining({ method: "POST" }));
     expect(staffRequest).toHaveBeenNthCalledWith(2, "/admin/makerspaces/7/walk-in-files/complete", expect.objectContaining({ method: "POST" }));
     expect(memberRequest).not.toHaveBeenCalled();
-    expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Open / })).toBeNull();
   });
 
   it("says upload is unavailable when there is no space to upload to", () => {

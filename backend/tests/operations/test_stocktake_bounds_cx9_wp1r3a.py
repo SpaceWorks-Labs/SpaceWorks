@@ -4,6 +4,7 @@ from django.db import connection
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.inventory.availability_types import MAX_STOCK_QUANTITY
 from apps.operations.models import StocktakeLine, StocktakePolicy, StocktakeSchedule
 from apps.operations.serializers_stocktake import StocktakeLineInputSerializer, StocktakeScanInputSerializer
 from apps.operations.views_stocktake_discipline import PolicySerializer, ScheduleSerializer
@@ -18,6 +19,12 @@ BOUNDS = {"counted_quantity": (StocktakeLine, StocktakeLineInputSerializer),
           "variance_threshold": (StocktakePolicy, PolicySerializer)}
 
 
+def maximum_allowed(model, field):
+    if field == "counted_quantity":
+        return MAX_STOCK_QUANTITY
+    return connection.ops.integer_field_range(model._meta.get_field(field).get_internal_type())[1]
+
+
 def test_every_stocktake_count_or_schedule_integer_has_a_physical_bound_case():
     from rest_framework import serializers
     real = {name for kind in (StocktakeLineInputSerializer, ScheduleSerializer, PolicySerializer)
@@ -28,10 +35,10 @@ def test_every_stocktake_count_or_schedule_integer_has_a_physical_bound_case():
 
 @pytest.mark.parametrize("native", [False, True], ids=["web", "native"])
 @pytest.mark.parametrize("field", tuple(BOUNDS))
-def test_last_representable_count_or_schedule_integer_is_accepted(native, field):
+def test_maximum_allowed_count_or_schedule_integer_is_accepted(native, field):
     space, client, objects = object_world(native)
     model, _serializer = BOUNDS[field]
-    _minimum, maximum = connection.ops.integer_field_range(model._meta.get_field(field).get_internal_type())
+    maximum = maximum_allowed(model, field)
     product = make_product(space)
     if field == "counted_quantity":
         name, pk = "stocktake-count-lines", objects["stocktake"].pk
@@ -54,10 +61,10 @@ def test_last_representable_count_or_schedule_integer_is_accepted(native, field)
     "interval_days",
     "variance_threshold",
 ])
-def test_first_unrepresentable_integer_is_an_exact_field_refusal_without_writes(native, field):
+def test_first_out_of_range_integer_is_an_exact_field_refusal_without_writes(native, field):
     space, client, objects = object_world(native)
     model, _serializer = BOUNDS[field]
-    _minimum, maximum = connection.ops.integer_field_range(model._meta.get_field(field).get_internal_type())
+    maximum = maximum_allowed(model, field)
     product = make_product(space)
     if field == "counted_quantity":
         name, pk = "stocktake-count-lines", objects["stocktake"].pk

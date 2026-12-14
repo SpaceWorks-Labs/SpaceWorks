@@ -4,9 +4,10 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 
 import { DashboardLayout } from "../../../components/layouts";
+import { EmptyState, StatCard } from "../../../components/ui";
 import { shopMoney } from "../../shop/shopApi";
 import { staffShopError, staffShopKeys } from "./staffShopApi";
-import { CHANNEL_LABELS, fetchReport, METHOD_LABELS } from "./staffShopOrdersApi";
+import { CHANNEL_LABELS, fetchReport, METHOD_LABELS, type ShopCurrencyReport } from "./staffShopOrdersApi";
 import { isRetryable } from "../../../lib/api/errors";
 
 const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -25,6 +26,34 @@ function Table({ caption, head, rows }: { caption: string; head: string[]; rows:
   </table></div>;
 }
 
+function CurrencyReport({ report }: { report: ShopCurrencyReport }) {
+  const money = (value: string) => shopMoney(value, report.currency);
+  const { totals } = report;
+  const breakdowns = [
+    { title: t`By channel`, head: [t`Channel`, t`Orders`, t`Sales`],
+      rows: report.by_channel.map(row => [CHANNEL_LABELS()[row.channel] ?? row.channel, row.orders, money(row.sales)]) },
+    { title: t`By payment method`, head: [t`Method`, t`Amount`],
+      rows: report.by_method.map(row => [METHOD_LABELS[row.method] ?? row.method, money(row.amount)]) },
+    { title: t`By month`, head: [t`Month`, t`Sales`, t`Refunds`],
+      rows: report.by_month.map(row => [monthName(row.month), money(row.sales), money(row.refunds)]) },
+    { title: t`Best sellers`, head: [t`Item`, t`Quantity`, t`Sales`],
+      rows: report.top_items.map(row => [row.label, row.quantity, money(row.sales)]) },
+  ];
+  return <div className="grid gap-5">
+    <div className="sw-stats">
+      <StatCard label={t`Orders`} value={totals.orders} />
+      <StatCard label={t`Sales`} value={money(totals.sales)} />
+      <StatCard label={t`Refunds`} value={money(totals.refunds)} tone={Number(totals.refunds) > 0 ? "attention" : "neutral"} />
+      <StatCard label={t`Net`} value={money(totals.net)} />
+      {Number(totals.tax) > 0 ? <StatCard label={t`Tax included`} value={money(totals.tax)} /> : null}
+    </div>
+    {breakdowns.map(({ title, head, rows }) => <div key={title} className="grid gap-2">
+      <h3 className="title-section">{title}</h3>
+      {rows.length ? <Table caption={title} head={head} rows={rows} /> : <EmptyState message={t`Nothing in this period.`} />}
+    </div>)}
+  </div>;
+}
+
 /** Shop takings for a date range: sales, refunds and tax, by channel, payment method and month, and the best sellers. */
 export function ShopReports({ makerspaceId }: { makerspaceId: number }) {
   const today = new Date();
@@ -33,35 +62,23 @@ export function ShopReports({ makerspaceId }: { makerspaceId: number }) {
   const valid = Boolean(from && to && from <= to);
   const query = useQuery({ queryKey: staffShopKeys.report(makerspaceId, from, to), queryFn: () => fetchReport(makerspaceId, from, to),
     enabled: valid, placeholderData: keepPreviousData });
-  const report = query.data;
-  const money = (value: string) => shopMoney(value, report?.currency ?? "inr");
+  const reports = valid && !query.error ? query.data?.by_currency : undefined;
+  const legacyReport = valid && !query.error && query.data && !reports;
   const empty = { message: t`Nothing in this period.` };
   // The date range stays usable whatever the query does, so a failed or empty range can always be changed.
   return <DashboardLayout header={{ eyebrow: t`Shop`, title: t`Shop reports`, subtitle: t`Online orders and desk sales in the chosen period.` }}
     state={valid && query.isPending ? { status: "loading" } : { status: "ready" }}
     callout={!valid ? { size: "inline", tone: "warn", lead: t`Choose a start date on or before the end date.` }
-      : query.error ? { size: "inline", tone: "danger", lead: staffShopError(query.error), action: isRetryable(query.error) ? { label: t`Try again`, onClick: () => { void query.refetch(); } } : undefined } : undefined}
+      : query.error ? { size: "inline", tone: "danger", lead: staffShopError(query.error), action: isRetryable(query.error) ? { label: t`Try again`, onClick: () => { void query.refetch(); } } : undefined }
+      : legacyReport ? { size: "inline", tone: "warn", lead: t`Shop totals by currency are unavailable.` } : undefined}
     progress={<div className="flex flex-wrap items-end gap-3">
       <label className="grid gap-1 text-sm font-semibold">{t`From`}<input className="desk-input min-h-11 font-normal" type="date" value={from}
         onChange={event => setFrom(event.target.value)} /></label>
       <label className="grid gap-1 text-sm font-semibold">{t`To`}<input className="desk-input min-h-11 font-normal" type="date" value={to}
         onChange={event => setTo(event.target.value)} /></label>
-      {query.isFetching && report ? <span role="status" className="min-h-11 py-3 text-sm text-muted">{t`Updating…`}</span> : null}
+      {query.isFetching && reports ? <span role="status" className="min-h-11 py-3 text-sm text-muted">{t`Updating…`}</span> : null}
+      {reports?.length === 0 ? <EmptyState {...empty} /> : null}
     </div>}
-    stats={report ? [
-      { label: t`Orders`, value: report.totals.orders }, { label: t`Sales`, value: money(report.totals.sales) },
-      { label: t`Refunds`, value: money(report.totals.refunds), tone: Number(report.totals.refunds) > 0 ? "attention" : "neutral" },
-      { label: t`Net`, value: money(report.totals.net) },
-      ...(Number(report.totals.tax) > 0 ? [{ label: t`Tax included`, value: money(report.totals.tax) }] : []),
-    ] : []}
-    main={report ? [
-      { title: t`By channel`, empty, isEmpty: !report.by_channel.length, content: <Table caption={t`By channel`} head={["Channel", "Orders", "Sales"]}
-        rows={report.by_channel.map(row => [CHANNEL_LABELS()[row.channel] ?? row.channel, row.orders, money(row.sales)])} /> },
-      { title: t`By payment method`, empty, isEmpty: !report.by_method.length, content: <Table caption={t`By payment method`} head={["Method", "Amount"]}
-        rows={report.by_method.map(row => [METHOD_LABELS[row.method] ?? row.method, money(row.amount)])} /> },
-      { title: t`By month`, empty, isEmpty: !report.by_month.length, content: <Table caption={t`By month`} head={["Month", "Sales", "Refunds"]}
-        rows={report.by_month.map(row => [monthName(row.month), money(row.sales), money(row.refunds)])} /> },
-      { title: t`Best sellers`, empty, isEmpty: !report.top_items.length, content: <Table caption={t`Best sellers`} head={["Item", "Quantity", "Sales"]}
-        rows={report.top_items.map(row => [row.label, row.quantity, money(row.sales)])} /> },
-    ] : []} />;
+    stats={[]}
+    main={(reports ?? []).map(report => ({ title: report.currency.toUpperCase(), empty, content: <CurrencyReport report={report} /> }))} />;
 }

@@ -108,6 +108,21 @@ OMITTED_FIELD_RECONSTRUCTIONS = {
     ),
     **_rules(
         EMPTY_STRING,
+        ("bookings.BookableSpace", "clone_key_fingerprint"),
+        ("bookings.BookableSpace", "clone_payload_fingerprint"),
+        ("devices.ShelfCheck", "submission_key"),
+        ("payments.Refund", "request_key_hash"),
+        ("operations.StockTransfer", "idempotency_key_hash"),
+        ("operations.StockTransfer", "request_fingerprint"),
+        ("payments.DonationPledge", "idempotency_key"),
+        ("payments.DonationPledge", "request_fingerprint"),
+        ("hardware_requests.HardwareRequest", "submission_key_fingerprint"),
+        ("hardware_requests.HardwareRequest", "submission_payload_fingerprint"),
+        ("hardware_requests.ReturnEvent", "direct_operation_key"),
+        ("hardware_requests.ReturnEvent", "direct_operation_digest"),
+        ("forms_quiz.QuizAttempt", "operation_digest"),
+        ("machines.MachineServiceRequest", "submission_key_fingerprint"),
+        ("machines.MachineServiceRequest", "submission_payload_fingerprint"),
         ("machines.Machine", "camera_feed_url"),
         ("makerspaces.Makerspace", "telegram_bot_token"),
         ("makerspaces.Makerspace", "smtp_password"),
@@ -126,6 +141,9 @@ OMITTED_FIELD_RECONSTRUCTIONS = {
     ),
     **_rules(
         NULL,
+        ("forms_quiz.QuizAttempt", "operation_id"),
+        ("card_designs.CardDesign", "event_reconcile_due_at"),
+        ("hardware_requests.HardwareRequest", "return_reminder_retry_at"),
         # A device key is proven per deployment; the imported device arrives pending
         # and re-enrolls (target_projection_devices), so no key travels.
         ("devices.Device", "public_key"),

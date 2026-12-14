@@ -85,7 +85,7 @@ def rehydrate_archive(archive_id, destination_id, actor=None):
                 )
             storage.upload_staging(staging, path)
             storage.stream_verify(staging, **expected)
-            storage.create_final_from_staging(staging, archive.object_key)
+            storage.create_final_from_staging(staging, archive.object_key, **expected)
             storage.stream_verify(archive.object_key, **expected)
         except (offsite_client.OffsiteDestinationError, storage.BackupStorageError) as exc:
             code = getattr(exc, "code", type(exc).__name__)

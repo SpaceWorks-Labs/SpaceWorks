@@ -1,5 +1,6 @@
 from celery import Task
 from django.apps import apps
+from django.db import DatabaseError
 
 from apps.tenant_migration.gate_locks import unscoped_writer_shared_boundary
 from apps.tenant_migration.gate_policy import (
@@ -11,12 +12,28 @@ from apps.tenant_migration.gate_runtime import boundary_tenant_write
 from apps.backup.capture_managers import every_row
 
 
+class DeploymentRecoveryTaskBlocked(RuntimeError):
+    """A task invocation refused before it can resolve any target rows."""
+
+
+def _require_normal_recovery_mode():
+    from apps.backup.models import DeploymentRecoveryState
+
+    try:
+        mode = DeploymentRecoveryState.objects.filter(pk=1).values_list("mode", flat=True).first()
+    except DatabaseError:
+        raise DeploymentRecoveryTaskBlocked("Deployment recovery state is unreadable.") from None
+    if mode != DeploymentRecoveryState.Mode.NORMAL:
+        raise DeploymentRecoveryTaskBlocked("Deployment recovery mode blocks background work.")
+
+
 class TenantGateTask(Task):
     """Default Celery boundary: drain before closure and refuse after closure."""
 
     abstract = True
 
     def __call__(self, *args, **kwargs):
+        _require_normal_recovery_mode()
         from apps.integrations.notification_cutover import boundary
         from apps.makerspaces.servability import admit_superadmin, request_scope
         from apps.space_controls.superadmin_bypass import for_task, scope

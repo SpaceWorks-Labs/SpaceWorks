@@ -87,7 +87,7 @@ def require_borrowing(guest_pass, *, take_home=False):
     return ent
 
 
-def require_member_or_guest(user, makerspace, *, presence=True, borrow=False, planning=False):
+def require_member_or_guest(user, makerspace, *, presence=True, borrow=False, planning=False, return_only=False):
     """Admit a member (existing guards) or a pass holder; returns `ActiveMemberPresence`.
 
     For a pass holder `.membership` is None and `.guest_pass` is the pass. Raises the original
@@ -98,7 +98,7 @@ def require_member_or_guest(user, makerspace, *, presence=True, borrow=False, pl
         require_minor_clearance(user, makerspace, "borrow")
     member_guard = require_active_member_presence if presence and not planning else require_active_member
     try:
-        return member_guard(user, makerspace)
+        return member_guard(user, makerspace, return_only=True) if return_only else member_guard(user, makerspace)
     except MemberPresenceRequired:
         guest_pass = planning_pass_for(user, makerspace) if planning else active_pass_for(user, makerspace)
         if guest_pass is None:

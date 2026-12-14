@@ -19,6 +19,7 @@ from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.admin_api.views_roles import ERRORS
 from apps.admin_api.serializers_membership_plans import (
     MembershipPlanSerializer,
+    MembershipTermCancelSerializer,
     MembershipTermCreateSerializer,
     MembershipTermSerializer,
 )
@@ -27,6 +28,7 @@ from apps.audit import services as audit
 from apps.makerspaces.guards import require_module, require_module_locked
 from apps.makerspaces.membership_plan_policy import sync_plan_features
 from apps.makerspaces.membership_plan_services import cancel_term, create_term
+from apps.makerspaces.membership_renewal_credit import resolve_review
 from apps.makerspaces.models import MakerspaceMembership, MembershipPlan, MembershipTerm
 from apps.payments.price_drop.preview import PREVIEW_PARAMETER, previewable
 
@@ -156,8 +158,8 @@ class MembershipTermListCreateView(APIView):
     )
     def get(self, request, pk):
         membership, _ = self._membership(request.user, pk)
-        rows = membership.terms.select_related("plan").order_by("-starts_at", "-pk")
-        return Response(MembershipTermSerializer(rows, many=True).data)
+        rows = membership.terms.select_related("plan", "membership__makerspace").order_by("-starts_at", "-pk")
+        return Response(MembershipTermSerializer(rows, many=True, context={"request": request}).data)
 
     @extend_schema(
         tags=["Admin memberships"], description="Requires manage_members in this makerspace. Staff role administration and membership plan definitions require manage_makerspace.",
@@ -188,9 +190,16 @@ class MembershipTermCancelView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(
-        tags=["Admin memberships"], description="Requires manage_members in this makerspace. Staff role administration and membership plan definitions require manage_makerspace.",
-        summary="Cancel an active term",
-        request=None,
+        tags=["Admin memberships"],
+        description="Requires manage_members in this makerspace. Without a body, cancels the active term. "
+                    "Ambiguous credit-only renewal cancellations return a pending `renewal_credit_review`. "
+                    "Send `credit_review` to resolve a pending review, with the verified credit IDs and "
+                    "their currency. Review resolution also requires manage_makerspace and record_payment "
+                    "(`renewal_credit_review_forbidden`, 403). Review conflicts return 409 with "
+                    "`renewal_credit_review_not_pending`, `renewal_credit_candidates_changed`, "
+                    "`renewal_credit_batch_mismatch` or `renewal_credit_currency_mismatch`.",
+        summary="Cancel an active term or resolve its renewal credit review",
+        request=MembershipTermCancelSerializer,
         responses={200: MembershipTermSerializer, 400: INVALID, **ERRORS},
     )
     def post(self, request, pk):
@@ -207,6 +216,11 @@ class MembershipTermCancelView(APIView):
         )
         _gated_makerspace(request.user, term.membership.makerspace_id)
         _require_in_scope(request.user, term.membership)
-        term = cancel_term(request.user, term)
-        term = MembershipTerm.objects.select_related("plan").get(pk=term.pk)
-        return Response(MembershipTermSerializer(term).data)
+        data = MembershipTermCancelSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        review = data.validated_data.get("credit_review")
+        if review is not None:
+            term = resolve_review(request.user, term, **review)
+        else:
+            term = cancel_term(request.user, term)
+        return Response(MembershipTermSerializer(term, context={"request": request}).data)

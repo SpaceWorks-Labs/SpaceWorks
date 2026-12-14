@@ -20,7 +20,7 @@ export function useAchievements() {
 
 export function useAchievementMutations() {
   const client = useQueryClient();
-  const refresh = () => Promise.all([client.invalidateQueries({ queryKey: achievementsKey }), client.invalidateQueries({ queryKey: ownProfileKey })]);
+  const refresh = () => Promise.all([client.invalidateQueries({ queryKey: achievementsKey }), client.invalidateQueries({ queryKey: ownProfileKey }), client.invalidateQueries({ queryKey: ["public-profile"] })]);
   const save = useMutation({
     mutationFn: ({ id, draft }: { id?: number; draft: AchievementDraft }) => memberRequest<SelfReportedAchievement>(
       id ? `${ROOT}/achievements/${id}` : `${ROOT}/achievements`, { method: id ? "PATCH" : "POST", body: JSON.stringify(draft) }),
@@ -43,6 +43,6 @@ export function useImportSubmission() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (submissionId: number) => memberRequest<{ id: number; title: string }>(`${ROOT}/project-import`, { method: "POST", body: JSON.stringify({ submission_id: submissionId }) }),
-    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: importableKey }), client.invalidateQueries({ queryKey: ownProfileKey })]),
+    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: importableKey }), client.invalidateQueries({ queryKey: ownProfileKey }), client.invalidateQueries({ queryKey: ["public-profile"] })]),
   });
 }

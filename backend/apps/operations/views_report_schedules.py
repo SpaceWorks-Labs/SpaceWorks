@@ -13,7 +13,7 @@ from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.audit import services as audit
 from apps.makerspaces.guards import require_module
 from apps.operations.models_report_schedules import ReportSchedule
-from apps.operations.report_delivery_storage import delete_report_object
+from apps.operations.report_delivery_retention import delete_schedule
 from apps.operations.report_registry import REPORT_DEFINITIONS, REPORT_REGISTRY
 from apps.operations.report_schedule_reach import manageable
 from apps.operations.report_schedule_services import run_schedule
@@ -148,18 +148,12 @@ class ReportScheduleDetailView(APIView):
 
     @extend_schema(
         tags=["Reports"], summary="Delete report schedule", request=None,
+        description="Removes the schedule and queues its files for private storage cleanup.",
         responses={204: None, **ERROR_RESPONSES},
     )
     def delete(self, request, pk, *args, **kwargs):
         schedule = _scoped_schedule(request.user, pk)
-        keys = list(schedule.deliveries.exclude(object_key="").values_list("object_key", flat=True))
-        audit.record(
-            request.user, "report_schedule.deleted", makerspace=schedule.makerspace, target=schedule,
-            meta={"schedule_id": schedule.pk, "report_key": schedule.report_key},
-        )
-        schedule.delete()
-        for key in keys:
-            delete_report_object(key)
+        delete_schedule(request.user, schedule)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

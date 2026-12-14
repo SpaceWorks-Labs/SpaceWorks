@@ -17,6 +17,7 @@ from rest_framework.exceptions import ValidationError
 from apps.accounts.models_profile_photo import AccountProfilePhoto
 from apps.audit import services as audit
 from apps.evidence import storage
+from apps.maker_formats import normalise_declared_mime
 
 CONSENT_VERSION = "2026-11"
 MAX_EDGE = 1024
@@ -32,6 +33,7 @@ def max_bytes():
 
 
 def presign(user, content_type, size=None):
+    content_type = normalise_declared_mime(content_type)
     if content_type not in settings.EVIDENCE_ALLOWED_MIME:
         raise ValidationError({"content_type": gettext("Unsupported image type.")})
     final_key = f"{key_prefix(user)}{uuid.uuid4().hex}"
@@ -67,6 +69,12 @@ def finalize(user, *, object_key, consent, crop=None):
     if not consent:
         raise ValidationError({"consent": gettext("A photo needs your consent to be stored.")})
     box = _clean_crop(crop)
+    from apps.accounts.account_obligations import lock_obligation_owner
+
+    user = lock_obligation_owner(user)
+    existing = AccountProfilePhoto.objects.select_for_update().filter(user=user).first()
+    if existing is not None and existing.object_key == object_key:
+        return existing
     staging = storage.staging_key(object_key)
     size = storage.object_size(staging)
     if not size:
@@ -81,9 +89,8 @@ def finalize(user, *, object_key, consent, crop=None):
         raise ValidationError({"object_key": gettext("Upload not found; upload the photo first.")})
     png, width, height, _mean = normalise(data, max_edge=MAX_EDGE, keep_alpha=False)
     _write(object_key, png)
-    storage.delete_object(staging)
+    transaction.on_commit(lambda: storage.delete_object(staging), robust=True)
     now = timezone.now()
-    existing = AccountProfilePhoto.objects.select_for_update().filter(user=user).first()
     old_key = existing.object_key if existing else ""
     fields = {
         "object_key": object_key, "content_type": "image/png", "size_bytes": len(png),
@@ -99,7 +106,7 @@ def finalize(user, *, object_key, consent, crop=None):
         existing.save()
         photo = existing
     if old_key:
-        transaction.on_commit(lambda: storage.delete_object(old_key))
+        transaction.on_commit(lambda: _delete_detached_photo(user.pk, old_key), robust=True)
     audit.record(user, "account.profile_photo_updated", target=user, meta={"replaced": bool(old_key)})
     return photo
 
@@ -111,10 +118,19 @@ def remove(user, *, audit_removal=True):
         return False
     key = photo.object_key
     photo.delete()
-    transaction.on_commit(lambda: storage.delete_object(key))
+    transaction.on_commit(lambda: _delete_detached_photo(user.pk, key), robust=True)
     if audit_removal:
         audit.record(user, "account.profile_photo_removed", target=user, meta={})
     return True
+
+
+@transaction.atomic
+def _delete_detached_photo(user_id, key):
+    from apps.accounts.models import User
+
+    User.objects.select_for_update(no_key=True).filter(pk=user_id).exists()
+    if not AccountProfilePhoto.objects.filter(user_id=user_id, object_key=key).exists():
+        storage.delete_object(key)
 
 
 def photo_for(user):

@@ -6,8 +6,14 @@ Members and payments are never touched.
 
 
 def _delete(space, cursor):
+    from django.core.exceptions import ValidationError
+    from django.utils.translation import gettext
+
     from apps.forms_quiz.models import FormVersion, Quiz
+    from apps.machines.models import Machine
     from .module_purge_collectors_single_model import _counts, _delete as delete
+    if Machine.objects.filter(makerspace=space, required_quiz__isnull=False).exists():
+        raise ValidationError(gettext("Remove the machine test requirements before purging tests."))
     versions, v_labels = delete(FormVersion.objects.filter(makerspace=space, form_key__startswith="quiz:"))
     quizzes, q_labels = delete(Quiz.objects.filter(makerspace=space))
     return _counts(model_labels=v_labels | q_labels, form_versions=versions, quizzes=quizzes)

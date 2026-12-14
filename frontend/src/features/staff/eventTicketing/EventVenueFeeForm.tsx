@@ -18,9 +18,9 @@ const relationLabel = (relation: string) => relation === "member" ? t`Member` : 
 /** #128 C-20: what an outside organiser pays to host this event. Charged once, when the event is published.
  * Open items B9: the payer and the room are picked by name, never typed as raw ids. */
 export function EventVenueFeeForm({ eventId, disabled = false }: { eventId: number; disabled?: boolean }) {
-  const { fee, save, charge } = useVenueFee(eventId);
   const event = useEvent(eventId);
   const makerspaceId = event.data?.makerspace_id ?? 0;
+  const { fee, save, charge } = useVenueFee(eventId, makerspaceId);
   const rooms = useEventRoomChoices(makerspaceId, Boolean(makerspaceId));
   const [values, setValues] = useState(blank);
   const [payer, setPayer] = useState<PickerOption | null>(null);
@@ -47,7 +47,11 @@ export function EventVenueFeeForm({ eventId, disabled = false }: { eventId: numb
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="title-section">{t`Venue fee for hosting`}</h3>
       <ScreenHelp screen="events.venue-fees" className="" /></div>
     {fee.isLoading ? <LogoLoader label={t`Loading the venue fee…`} size={48} className="min-h-16 py-3" /> : null}
-    {fee.data ? <p className="text-sm text-muted">{fee.data.status === "charged" ? t`${fee.data.payer_name} pays ${fee.data.quote_total} · charged.`
+    {fee.data?.last_charge_error ? <p role="status" className="text-sm text-danger">{
+      fee.data.last_charge_error === "venue_room_already_booked" ? t`The venue fee could not be charged because the room is already booked. Review the room before charging again.`
+        : fee.data.charge_retry_blocked ? t`The venue fee could not be charged. Review the fee before charging again.`
+        : t`The venue fee could not be charged. The system will retry.`}</p>
+    : fee.data ? <p className="text-sm text-muted">{fee.data.status === "charged" ? t`${fee.data.payer_name} pays ${fee.data.quote_total} · charged.`
       : fee.data.status === "free" ? t`${fee.data.payer_name} pays ${fee.data.quote_total} · nothing to charge.`
       : t`${fee.data.payer_name} pays ${fee.data.quote_total} · charged when the event is published.`}</p> : null}
     <AsyncSearchPicker label={t`Who pays`} helper={t`Search this space's members, event staff and people registered for this event. Type at least two characters.`}

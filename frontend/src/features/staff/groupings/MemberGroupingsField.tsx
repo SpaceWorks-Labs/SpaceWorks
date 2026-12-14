@@ -40,12 +40,14 @@ export function MemberGroupingsField({ makerspaceId, membershipId }: { makerspac
   const dirty = Object.keys(draft).length > 0;
   return <div className="grid gap-3">
     {live.map(dimension => {
-      const options = dimension.values.filter(value => !value.archived || value.id === current.data.values[String(dimension.id)]?.id);
+      const assigned = current.data.values[String(dimension.id)];
+      const options = dimension.values.filter(value => !value.archived || value.id === assigned?.id);
+      if (assigned && !options.some(value => value.id === assigned.id)) options.push(assigned);
       return <label key={dimension.id} className="grid gap-1 text-sm font-semibold text-ink">{dimension.name}
         <select className="desk-input max-w-full font-normal" value={shown(dimension.id) ?? ""} disabled={save.isPending}
           onChange={event => { save.reset(); setDraft(prev => ({ ...prev, [String(dimension.id)]: event.target.value ? Number(event.target.value) : null })); }}>
           <option value="">{t`Not set`}</option>
-          {options.map(value => <option key={value.id} value={value.id}>{INDENT.repeat(Math.max(0, value.path.split("/").length - 3))}{value.name}</option>)}
+          {options.map(value => <option key={value.id} value={value.id} disabled={value.archived}>{INDENT.repeat(Math.max(0, value.path.split("/").length - 3))}{value.name}</option>)}
         </select></label>;
     })}
     <div className="flex flex-wrap items-center gap-2">

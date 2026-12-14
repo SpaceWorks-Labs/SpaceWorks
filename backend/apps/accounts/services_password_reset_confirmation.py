@@ -4,6 +4,7 @@ import hmac
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy
 from rest_framework import serializers
 from apps.accounts import audit_events
 from apps.accounts.models import PasswordResetEnvelope, PasswordResetEnvelopeStatus
@@ -15,7 +16,7 @@ from apps.accounts.password_reset_crypto import (credential_fingerprint, fixed_d
     new_dummy_digest, normalize_email, otp_digest)
 
 MAX_ATTEMPTS = 5
-GENERIC_CONFIRM_ERROR = "Invalid or expired verification code."
+GENERIC_CONFIRM_ERROR = gettext_lazy("Invalid or expired verification code.")
 
 def confirm_password_reset(email, code, new_password, *, context="member", makerspace=None, origin="", now=None):
     """Consume a live OTP and rotate the bound account credential.
@@ -45,9 +46,6 @@ def confirm_password_reset(email, code, new_password, *, context="member", maker
             stored_digest, otp_digest(str(code), normalized)
         )
         attempts_before = envelope.attempts if envelope is not None else MAX_ATTEMPTS
-        if envelope is not None:
-            envelope.attempts = min(envelope.attempts + 1, MAX_ATTEMPTS)
-            envelope.save(update_fields=["attempts"])
         audit_events.record_auth_event(
             None,
             "auth.password_reset_confirm_attempted",
@@ -72,8 +70,7 @@ def confirm_password_reset(email, code, new_password, *, context="member", maker
                 try:
                     validate_recovery_password(new_password, user)
                 except DjangoValidationError as exc:
-                    from apps.accounts.password_breach import error_body
-                    password_failure = error_body("new_password", exc)
+                    password_failure = recovery_password_error(exc)
                 else:
                     user.set_password(new_password)
                     user.must_change_password = False
@@ -102,6 +99,10 @@ def confirm_password_reset(email, code, new_password, *, context="member", maker
                     alert_reset(user)
                     confirmed_user = user
 
+        if envelope is not None and password_failure is None and attempts_before < MAX_ATTEMPTS:
+            envelope.attempts = attempts_before + 1
+            envelope.save(update_fields=["attempts"])
+
     if password_failure is not None:
         raise serializers.ValidationError(password_failure)
     if confirmed_user is None:
@@ -124,8 +125,17 @@ def _credential_state_matches(user, envelope, normalized, *, makerspace=None, or
 def validate_recovery_password(new_password, user):
     """Run candidate-password checks only after the caller has proved possession."""
     if not new_password:
-        raise DjangoValidationError("This password may not be blank.")
+        raise DjangoValidationError(gettext("This password may not be blank."))
     validate_password(new_password, user=user)
+
+
+def recovery_password_error(exc):
+    """Identify policy failures emitted only after verifying the recovery proof."""
+    from apps.accounts.password_breach import error_body
+
+    body = error_body("new_password", exc)
+    body.setdefault("code", "password_policy")
+    return body
 
 
 def _discard_locked(envelope, now, *, superseded=False):

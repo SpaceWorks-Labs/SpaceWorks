@@ -1,8 +1,8 @@
 import { t } from "@lingui/core/macro";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 
 import type { BookingResourceUtilizationReport } from "../../generated/api";
-import { staffRequest, staffRequestBlob } from "../../lib/api";
+import { staffRequest } from "../../lib/api";
 import type { ReportCell } from "./panels/OperationsReportsParts";
 import { bookingKeys } from "./bookingsApi";
 
@@ -36,9 +36,5 @@ export function useBookingResourceReports(tenant: number, resource: number, star
       return { ...result, rows };
     },
   });
-  const download = useMutation({
-    mutationFn: ({ key, format }: { key: BookingReportKey; format: "csv" | "pdf" }) =>
-      staffRequestBlob(`${base}/reports/${key}/export?${filters}&format=${format}`),
-  });
-  return { query, download, validPeriod };
+  return { query, filters, validPeriod };
 }

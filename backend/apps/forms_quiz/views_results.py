@@ -2,28 +2,40 @@
 the actor's member-unit scope (`allowed_member_ids`): a unit-scoped actor never sees an out-of-scope member's attempt.
 """
 from collections import Counter
+import csv
+from io import TextIOWrapper
+from tempfile import SpooledTemporaryFile
 
-from django.http import Http404
+from django.db.models import Q
+from django.http import FileResponse, Http404
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.accounts.pii_presentation import require_pii_access
 from apps.admin_api.permissions import IsActiveStaff
+from apps.audit.services import record
 from apps.makerspaces.member_unit_scope import allowed_member_ids
 from apps.openapi_errors import errors
+from apps.operations.report_exports import _export_cell
+from apps.tenant_migration.gate_runtime import tenant_write
 from . import services_attempts as attempts
 from .models import QuizAttempt
-from .serializers import (QuizAttemptDetailSerializer, QuizAttemptListSerializer, QuizAttemptStaffSerializer,
-                          QuizGradeInputSerializer, QuizResultsSerializer)
-from .views_staff import LIST_CAP, NO_STORE, TAG, quiz_row, quiz_space
+from .serializers import (QuizAttemptDetailSerializer, QuizAttemptFilterSerializer, QuizAttemptListSerializer,
+                          QuizAttemptStaffSerializer, QuizGradeInputSerializer, QuizResultsSerializer, person)
+from .views_staff import NO_STORE, TAG, quiz_row, quiz_space
 
+LIST_CAP = 24
 RESULT_CAP = 2000
 CHOICE_KINDS = {"single_choice", "dropdown", "multi_choice", "yes_no"}
 
 
 def scoped_attempts(request, space, quiz=None):
-    rows = QuizAttempt.objects.filter(makerspace=space).select_related("membership__user", "quiz")
+    rows = QuizAttempt.objects.filter(makerspace=space, membership__makerspace=space, quiz__makerspace=space)
+    rows = rows.select_related("membership__user", "quiz")
     if quiz is not None:
         rows = rows.filter(quiz=quiz)
     allowed = allowed_member_ids(request.user, space.pk, rbac.Action.MANAGE_MEMBERS)
@@ -87,16 +99,78 @@ class QuizAttemptsView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=[TAG], summary="Attempts of a test",
-                   parameters=[OpenApiParameter("status", str, required=False)],
-                   responses={200: QuizAttemptListSerializer, **errors(401, 403, 404)})
+                   parameters=[QuizAttemptFilterSerializer, OpenApiParameter("page", int)],
+                   responses={200: QuizAttemptListSerializer, **errors(400, 401, 403, 404)})
     def get(self, request, makerspace_id, pk):
         space = quiz_space(request, makerspace_id)
-        rows = scoped_attempts(request, space, quiz_row(space, pk)).order_by("-submitted_at", "-pk")
-        if request.query_params.get("status") in {s.value for s in QuizAttempt.Status}:
-            rows = rows.filter(status=request.query_params["status"])
-        count = rows.count()
-        data = QuizAttemptStaffSerializer(rows[:LIST_CAP], many=True).data
-        return Response({"count": count, "truncated": count > len(data), "results": data}, headers=NO_STORE)
+        rows = _filtered_attempts(request, space, quiz_row(space, pk))
+        paginator = PageNumberPagination()
+        paginator.page_size = LIST_CAP
+        page = paginator.paginate_queryset(rows, request, view=self)
+        response = paginator.get_paginated_response(QuizAttemptStaffSerializer(page, many=True).data)
+        response.data["truncated"] = response.data["next"] is not None
+        response.headers.update(NO_STORE)
+        return response
+
+
+def _filtered_attempts(request, space, quiz):
+    filters = QuizAttemptFilterSerializer(data=request.query_params)
+    filters.is_valid(raise_exception=True)
+    rows = scoped_attempts(request, space, quiz).order_by("-submitted_at", "-pk")
+    if status := filters.validated_data.get("status"):
+        rows = rows.filter(status=status)
+    terms = filters.validated_data.get("search", "").split()
+    if terms:
+        require_pii_access(request.user, space.pk)
+    for term in terms:
+        rows = rows.filter(Q(membership__user__first_name__icontains=term)
+                           | Q(membership__user__last_name__icontains=term)
+                           | Q(membership__user__email__icontains=term))
+    return rows
+
+
+class QuizAttemptExportView(APIView):
+    permission_classes = [IsActiveStaff]
+
+    @extend_schema(tags=[TAG], summary="Download matching test attempts as CSV",
+                   description="Exports attempt outcomes and scores without answers or the answer key.",
+                   parameters=[QuizAttemptFilterSerializer],
+                   responses={(200, "text/csv"): OpenApiTypes.BINARY, **errors(400, 401, 403, 404, 423)})
+    def get(self, request, makerspace_id, pk):
+        space = quiz_space(request, makerspace_id)
+        quiz = quiz_row(space, pk)
+        require_pii_access(request.user, space.pk)
+        rows = _filtered_attempts(request, space, quiz)
+        # Materialize under request scoping. The response iterator only reads the spool.
+        spool = SpooledTemporaryFile(max_size=1024 * 1024)
+        try:
+            with tenant_write(space.pk):
+                count = _write_csv(spool, rows)
+                record(request.user, "quiz.attempts_exported", makerspace=space, target=quiz,
+                       meta={"row_count": count, "status": request.query_params.get("status", "")})
+            spool.seek(0)
+            return FileResponse(spool, as_attachment=True, filename=f"quiz-{pk}-attempts.csv",
+                                content_type="text/csv; charset=utf-8", headers=NO_STORE)
+        except BaseException:
+            spool.close()
+            raise
+
+
+def _write_csv(spool, rows):
+    stream = TextIOWrapper(spool, encoding="utf-8", newline="")
+    writer = csv.writer(stream)
+    count = 0
+    try:
+        writer.writerow(["attempt_id", "membership_id", "member_name", "attempt_number", "quiz_revision",
+                         "status", "points", "max_points", "percent", "submitted_at", "graded_at"])
+        for count, row in enumerate(rows.defer("answers").iterator(chunk_size=1000), 1):
+            writer.writerow([row.pk, row.membership_id, _export_cell(person(row.membership.user)), row.number,
+                             row.quiz_revision, row.status, row.result.get("points"), row.result.get("max_points"),
+                             row.result.get("percent"), row.submitted_at.isoformat(),
+                             row.graded_at.isoformat() if row.graded_at else ""])
+    finally:
+        stream.detach()
+    return count
 
 
 class AttemptDetailView(APIView):
@@ -115,7 +189,7 @@ class AttemptGradeView(APIView):
 
     @extend_schema(tags=[TAG], summary="Grade open answers", request=QuizGradeInputSerializer,
                    description="Awards points to open questions awaiting review. Once none are left the attempt "
-                               "becomes passed or failed against the pass mark. A pass grants nothing else.",
+                               "becomes passed or failed against the pass mark.",
                    responses={200: QuizAttemptStaffSerializer, **errors(400, 401, 403, 404)})
     def post(self, request, makerspace_id, pk):
         attempt = _attempt(request, makerspace_id, pk)

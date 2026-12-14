@@ -28,7 +28,7 @@ def test_blocked_final_readback_prevents_promotion_from_reaching_lock_primitive(
         artifact_protocol.storage, "upload_staging", lambda *_args: None
     )
     monkeypatch.setattr(
-        artifact_protocol.storage, "create_final_from_staging", lambda *_args: None
+        artifact_protocol.storage, "create_final_from_staging", lambda *_args, **_expected: None
     )
     monkeypatch.setattr(
         artifact_protocol.storage, "delete_archive", lambda *_args: True

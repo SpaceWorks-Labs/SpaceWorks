@@ -114,10 +114,14 @@ class VenueFeeSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer)
     class Meta:
         model = EventVenueFee
         fields = ("id", "payer", "payer_name", "organization", "room", "mode", "basis", "amount", "status",
-                  "charged_at", "quote_total", "payment_id")
+                  "charged_at", "quote_total", "payment_id",
+                  "charge_attempts", "last_charge_error", "charge_retry_blocked")
         read_only_fields = fields
 
     def get_payer_name(self, obj) -> str:
+        from .venue_fees import payer_has_standing
+        if not payer_has_standing(obj.event, obj.payer):
+            return ""
         return obj.payer.display_name or obj.payer.get_full_name() or obj.payer.username
 
     def get_quote_total(self, obj) -> str:

@@ -44,11 +44,11 @@ def refill_consumable(actor, item, amount):
         pk=locked.source_consumable_id)
     if row.machine.makerspace_id != locked.makerspace_id or row.measurement != MachineConsumable.Measurement.GRAMS:
         raise ValidationError({"detail": gettext("The source consumable cannot be refilled.")})
+    if not machine_access.can_manage_machine(actor, row.machine):
+        raise PermissionDenied()
     if not row.machine.is_active:
         from apps.machines.service_errors import MachineRetired
         raise MachineRetired()  # decision 1136
-    if not machine_access.can_manage_machine(actor, row.machine):
-        raise PermissionDenied()
     amount = _amount(amount)
     row.remaining += amount
     row.save(update_fields=["remaining"])

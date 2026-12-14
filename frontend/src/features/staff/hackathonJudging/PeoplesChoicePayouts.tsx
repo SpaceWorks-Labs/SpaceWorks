@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { localDateIn } from "../../../lib/format";
 import { useState } from 'react';
 import { ErrorBlock, Field } from '../../../components/ui';
 import { proposedTds, usePrizePool } from './hackmoneyApi';
@@ -15,7 +16,7 @@ export function PeoplesChoicePayouts({ scope }: { scope: Scope }) {
   const currency = usePrizePool(scope, true).data?.currency ?? '';
   const [standing, setStanding] = useState(0); const [amount, setAmount] = useState(''); const [method, setMethod] = useState('bank_transfer');
   const [tds, setTds] = useState<string | null>(null);
-  const [reference, setReference] = useState(''); const [paidOn, setPaidOn] = useState(new Date().toISOString().slice(0, 10));
+  const [reference, setReference] = useState(''); const [paidOn, setPaidOn] = useState(() => localDateIn());
   const picked = rows.find(row => row.id === standing);
   const proposal = picked?.tax_proposal ?? rows[0]?.tax_proposal;
   const tax = tds ?? proposedTds(amount.trim() || picked?.amount_per_winner || '', proposal, currency);

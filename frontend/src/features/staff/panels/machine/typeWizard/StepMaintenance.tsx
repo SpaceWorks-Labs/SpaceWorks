@@ -5,7 +5,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { staffRequest } from "../../../../../lib/api";
 import { getMachines, machineKeys } from "../../../machinesApi";
-import type { ScheduleInput } from "../maintenanceApi";
+import { collectPublicPages } from "../../../../../lib/collectPublicPages";
+import type { PaginatedResponse } from "../../../../../types/inventory";
+import type { MaintenanceSchedule, ScheduleInput } from "../maintenanceApi";
 import type { MaintenanceSpec } from "./templatesApi";
 import type { StepProps } from "./wizardTypes";
 
@@ -24,14 +26,30 @@ export function StepMaintenance({ ctx }: StepProps) {
   const type = ctx.machineType!;
   const client = useQueryClient();
   const machines = useQuery({ queryKey: machineKeys.list(ctx.makerspaceId), queryFn: () => getMachines(ctx.makerspaceId) });
-  const mine = (machines.data?.results ?? []).filter(machine => machine.machine_type.id === type.id);
+  const mine = (machines.data?.results ?? []).filter(machine => machine.machine_type.id === type.id && machine.is_active);
   const items = ctx.prefill?.maintenance ?? ctx.spec?.maintenance ?? [];
   const [done, setDone] = useState<string[]>([]);
   const create = useMutation({ mutationFn: async (item: MaintenanceSpec) => {
-    await Promise.all(mine.map(machine => staffRequest(`/admin/makerspaces/${ctx.makerspaceId}/machines/${machine.id}/maintenance/schedules/`,
-      { method: "POST", body: JSON.stringify(scheduleBody(item)) })));
+    const body = scheduleBody(item);
+    const results = await Promise.allSettled(mine.map(async machine => {
+      const path = `/admin/makerspaces/${ctx.makerspaceId}/machines/${machine.id}/maintenance/schedules/`;
+      const schedules = await collectPublicPages(page => staffRequest<PaginatedResponse<MaintenanceSchedule>>(
+        page === 1 ? path : `${path}?page=${page}`,
+      ));
+      // The recurring trigger and interval identify the schedule. The next due date advances with work.
+      if (schedules.some(row => row.is_active && row.description === body.description
+        && row.interval_days === body.interval_days && (row.anchor ?? "completion") === body.anchor
+        && (row.trigger ?? "days") === body.trigger && Number(row.usage_hours ?? 0) === Number(body.usage_hours ?? 0)
+        && (row.job_count ?? null) === (body.job_count ?? null))) return;
+      await staffRequest(path, { method: "POST", body: JSON.stringify(body) });
+    }));
+    await client.invalidateQueries({ queryKey: ["maintenance"] });
+    const failed = results.flatMap((result, index) => result.status === "rejected" ? [
+      result.reason instanceof Error ? `${mine[index].name} · ${result.reason.message}` : mine[index].name,
+    ] : []);
+    if (failed.length) throw new Error(t`Schedules could not be saved for ${failed.join(", ")}`);
     return item.title;
-  }, onSuccess: async title => { setDone(current => [...current, title]); await client.invalidateQueries({ queryKey: ["maintenance"] }); } });
+  }, onSuccess: title => setDone(current => [...current, title]) });
   return <div className="grid gap-3">
     <p className="text-sm text-muted">{t`Schedules belong to single machines. Create a checklist item here to add it to every machine of this type that exists now; add machines first, or come back after.`}</p>
     {!items.length ? <p className="text-sm text-muted">{t`The template has no maintenance checklist. Add schedules on each machine's Maintenance tab.`}</p> : null}

@@ -88,7 +88,8 @@ class ExtendRsvpView(AdminView):
 class StaffRsvpView(AdminView):
     throttle_classes = [ProgrammeCommandThrottle]
 
-    @extend_schema(tags=["Event programme review"], request=StaffRsvpInput, responses={200: AggregateSerializer, **ERRORS})
+    @extend_schema(tags=["Event programme review"], request=StaffRsvpInput, responses={200: AggregateSerializer, **ERRORS},
+                   description="Accepting can return 409 stage_incomplete or stage_policy_invalid.")
     def post(self, request, pk, application_id):
         self.admin_target(request, pk)
         return Response(staff_application(admission_rsvp.rsvp(event_id=pk, application_id=application_id,

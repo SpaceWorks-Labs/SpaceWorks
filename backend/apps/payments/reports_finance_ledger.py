@@ -115,7 +115,7 @@ def event_finance(space, date_range=None, actor=None, event_id=None):
     budgets = effective_budgets(space.pk, None if event_id is None else [event_id])
     for budget_event, currency in budgets:
         groups.setdefault((budget_event, currency), dict.fromkeys(COLUMNS, ZERO))
-    titles = dict(Event.objects.filter(pk__in={key[0] for key in groups}).values_list("pk", "title"))
+    titles = dict(Event.objects.filter(makerspace=space, pk__in={key[0] for key in groups}).values_list("pk", "title"))
     rows = []
     for (event, currency), values in sorted(groups.items()):
         budget = budgets.get((event, currency))

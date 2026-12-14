@@ -76,7 +76,7 @@ export function MemberEventFeedback({ makerspaceId, makerspaceSlug, registration
     {open && form.isLoading ? <LogoLoader label={t`Loading feedback form…`} size={48} className="min-h-16 py-3" /> : null}
     {open && !form.error && form.data ? <form className="mt-2 grid gap-4 rounded-lg border border-line p-3" onSubmit={(event) => { event.preventDefault(); submitFeedback(); }}>
       <h3 className="title-section">{form.data.survey.title}</h3>
-      <EventFeedbackFields schema={form.data.survey.questions} answers={answers} onChange={setAnswers} errors={{ ...errors, ...answerErrors }} yesNoAsCheckbox />
+      <EventFeedbackFields schema={form.data.survey.questions} answers={answers} onChange={setAnswers} errors={{ ...errors, ...answerErrors }} />
       {form.data.requires_auth ? <Field label={t`Registration email`} error={fields.on("email")}><input className="desk-input" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></Field> : null}
       <button className="desk-button-primary" type="submit" disabled={submit.isPending}>{submit.isPending ? <><BoxArt size={16} mono />{t`Submitting…`}</> : t`Submit feedback`}</button>
       {submit.isSuccess ? <p className="text-sm text-success-ink">{t`Feedback recorded.`}</p> : null}

@@ -24,10 +24,10 @@ export function KnownDevicesList() {
     void invalidateAccountSecurity(client);
   }, onError: () => setForgetting(undefined) });
   if (query.isLoading) return <LogoLoader label={t`Loading devices…`} size={48} className="min-h-16 py-3" />;
-  if (query.error) return <ErrorText message={authErrorMessage(query.error, "Couldn't load your devices. Try again.")} onRetry={isRetryable(query.error) ? () => void query.refetch() : undefined} />;
+  if (query.error) return <ErrorText message={authErrorMessage(query.error, t`Couldn't load your devices. Try again.`)} onRetry={isRetryable(query.error) ? () => void query.refetch() : undefined} />;
   const devices = query.data?.devices ?? [];
   const days = query.data?.remembered_days;
-  const label = (device: KnownDevice) => device.label || "Unknown device";
+  const label = (device: KnownDevice) => device.label || t`Unknown device`;
   return <div className="grid gap-4">
     <p className="text-sm text-muted">{days ? plural(days, { one: "After a sign-in passes the extra check, we remember that browser so it isn't asked every time (for # day after its last sign-in). A remembered device never skips two-step sign-in. Forget any you don't recognise.", other: "After a sign-in passes the extra check, we remember that browser so it isn't asked every time (for # days after its last sign-in). A remembered device never skips two-step sign-in. Forget any you don't recognise." })
       : t`After a sign-in passes the extra check, we remember that browser so it isn't asked every time. A remembered device never skips two-step sign-in. Forget any you don't recognise.`}</p>
@@ -41,7 +41,7 @@ export function KnownDevicesList() {
       </div>} /></li>)}</ul>
       : <EmptyState message={t`No remembered devices yet.`} />}
     <p role="status" className="text-sm text-ink empty:hidden">{notice}</p>
-    {forget.error ? <ErrorText message={authErrorMessage(forget.error, "Couldn't forget that device. Try again.")} /> : null}
+    {forget.error ? <ErrorText message={authErrorMessage(forget.error, t`Couldn't forget that device. Try again.`)} /> : null}
     <ConfirmDialog open={Boolean(forgetting)} title={t`Forget this device?`} confirmLabel={t`Forget device`} pending={forget.isPending}
       message={forgetting ? t`${label(forgetting)} will need the extra check at its next sign-in. It stays signed in until then.` : t`This device will need the extra check at its next sign-in. It stays signed in until then.`}
       onCancel={() => setForgetting(undefined)} onConfirm={() => { if (forgetting) forget.mutate(forgetting.id); }} />

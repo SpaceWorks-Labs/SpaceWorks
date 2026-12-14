@@ -27,6 +27,13 @@ class DesignConflict(ValidationError):
     default_code = "card_design_conflict"
 
 
+def _locked_editable(design):
+    row = CardDesign.objects.select_for_update().get(pk=design.pk)
+    if row.archived_at is not None:
+        raise DesignConflict({"detail": gettext("This design has been archived.")})
+    return row
+
+
 def asset_colours(makerspace_id, document):
     ids = asset_ids(document)
     rows = CardDesignAsset.objects.filter(makerspace_id=makerspace_id, asset_id__in=ids, ready=True)
@@ -52,7 +59,7 @@ def validated(makerspace_id, document, *, check_contrast=True, domain=None):
 
 @transaction.atomic
 def save(actor, design, document, *, expected_revision, acted_for=None, unlock=False, name=None):
-    design = CardDesign.objects.select_for_update().get(pk=design.pk)
+    design = _locked_editable(design)
     if expected_revision != design.revision:
         raise DesignConflict({"revision": gettext("Someone else saved this design. Reload to see their changes.")})
     from .badge_source import ensure_unlocked
@@ -95,7 +102,10 @@ def _publish(actor, design, revision_document, *, acted_for=None):
     design.published_revision = design.revision
     design.published_at = timezone.now()
     design.status = CardDesign.Status.PUBLISHED
-    design.save(update_fields=["published_document", "published_revision", "published_at", "status", "updated_at"])
+    if design.domain == CardDesign.Domain.EVENT_CARD and design.event_id:
+        design.event_reconcile_due_at = design.published_at
+    design.save(update_fields=["published_document", "published_revision", "published_at", "status", "updated_at",
+                               "event_reconcile_due_at"])
     audit.record(actor, "card_design.published", makerspace=design.makerspace, target=design,
                  meta={"design_id": design.pk, "domain": design.domain, "revision": design.revision, "event_id": design.event_id, "programme_id": design.programme_id, "acted_for_organization_id": acted_for})
     from .numbering_publish import publish_for
@@ -106,17 +116,20 @@ def _publish(actor, design, revision_document, *, acted_for=None):
 
 @transaction.atomic
 def publish(actor, design, *, acted_for=None):
-    design = CardDesign.objects.select_for_update().get(pk=design.pk)
+    design = _locked_editable(design)
     if approval.needs_approval(actor, design):
         raise PermissionDenied(gettext("This design needs approval. Submit it for approval instead."))
-    _publish(actor, design, validated(design.makerspace_id, design.document, domain=design.domain),
-             acted_for=acted_for)
+    document = validated(design.makerspace_id, design.document, domain=design.domain)
+    design.approvals.filter(decision=CardDesignApproval.Decision.PENDING).update(
+        decision=CardDesignApproval.Decision.WITHDRAWN, decided_at=timezone.now(), decided_by=actor)
+    if design.revision != design.published_revision or design.status != CardDesign.Status.PUBLISHED:
+        _publish(actor, design, document, acted_for=acted_for)
     return design
 
 
 @transaction.atomic
 def submit(actor, design):
-    design = CardDesign.objects.select_for_update().get(pk=design.pk)
+    design = _locked_editable(design)
     if not approval.needs_approval(actor, design):
         raise ValidationError({"detail": gettext("You can publish this design directly.")})
     if design.approvals.filter(decision=CardDesignApproval.Decision.PENDING).exists():
@@ -134,7 +147,7 @@ def submit(actor, design):
 
 @transaction.atomic
 def decide(actor, design, *, approve, note=""):
-    design = CardDesign.objects.select_for_update().get(pk=design.pk)
+    design = _locked_editable(design)
     if not approval.can_approve(actor, design):
         raise PermissionDenied(gettext("Only an approver in this space can decide."))
     row = design.approvals.select_for_update().filter(decision=CardDesignApproval.Decision.PENDING).first()

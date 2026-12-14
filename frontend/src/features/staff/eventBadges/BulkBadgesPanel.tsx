@@ -3,12 +3,13 @@
 // badge per page at the stock size. The status sets are the server's (apps/events/id_cards_preview.py).
 import { t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { enqueueReceipt, newReceipt, PX_PER_MM, printNodes, type PrintReceipt } from "../../../components/card-print";
 import { CardJobList, useStartCardJob } from "../../cards/cardJobs";
 import { deskSize } from "./DeskBadgeFace";
 import { DeskBadgeFaces } from "./DeskBadgeFaces";
-import { designFor, fetchDesk, sendDeskReceipts, STATUS_SETS, type BadgeReceipt, type DeskResponse, type StatusSet } from "./deskBadgeApi";
+import { designFor, fetchDesk, sendDeskReceipts, STATUS_SETS, type BadgeReceipt, type DeskBadge, type DeskResponse, type StatusSet } from "./deskBadgeApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 
 export function statusSetLabels(): Record<StatusSet, string> {
@@ -18,6 +19,8 @@ export function statusSetLabels(): Record<StatusSet, string> {
   };
 }
 
+type PrintJob = { size: ReturnType<typeof deskSize>; faces: HTMLElement[]; badges: DeskBadge[] };
+
 export function BulkBadgesPanel({ eventId, canPrint }: { eventId: number; canPrint: boolean }) {
   const jobsPath = `/admin/events/${eventId}/card-jobs`;
   const start = useStartCardJob(jobsPath);
@@ -26,13 +29,14 @@ export function BulkBadgesPanel({ eventId, canPrint }: { eventId: number; canPri
   const [batch, setBatch] = useState<DeskResponse | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [remaining, setRemaining] = useState<PrintJob[]>([]);
   const pages = useRef<HTMLDivElement>(null);
   const labels = statusSetLabels();
   if (!canPrint) return null;
 
   // One receipt per badge (method bulk), sent in batches of 200; what cannot be sent waits in the persistent queue.
-  async function reportPrints(data: DeskResponse) {
-    const receipts = (data.badges ?? []).map((badge) => newReceipt({ registration_id: badge.registration_id, method: "bulk" as const,
+  async function reportPrints(data: DeskResponse, badges: DeskBadge[]) {
+    const receipts = badges.map((badge) => newReceipt({ registration_id: badge.registration_id, method: "bulk" as const,
       role: badge.role, stock: designFor(data, badge.role)?.design.stock ?? "" }));
     for (let start = 0; start < receipts.length; start += 200) {
       const batch = receipts.slice(start, start + 200);
@@ -41,22 +45,42 @@ export function BulkBadgesPanel({ eventId, canPrint }: { eventId: number; canPri
     }
   }
 
+  async function printJobs(data: DeskResponse, jobs: PrintJob[]) {
+    for (const [index, job] of jobs.entries()) {
+      const result = await printNodes(job.faces, job.size, { title: t`Event badges` });
+      if (result === "blocked") {
+        setRemaining(jobs.slice(index));
+        setMessage(t`Your browser blocked a print window. Try printing the remaining sizes.`);
+        return;
+      }
+      setRemaining(jobs.slice(index + 1));
+      await reportPrints(data, job.badges);
+    }
+  }
+
   async function printHere() {
-    setBusy(true); setMessage(null);
+    setBusy(true); setMessage(null); setRemaining([]);
     try {
       const data = await fetchDesk(eventId, undefined, statusSet);
       if (!data.badges?.length) { setMessage(t`Nobody matches that set.`); return; }
-      setBatch(data);
+      flushSync(() => setBatch(data));
       // Let the faces and their QR codes draw, then hand them to the shared print shell.
       const wanted = data.badges.filter((badge) => badge.checkin_payload).length;
       const until = Date.now() + 8000;
       while (Date.now() < until && (pages.current?.querySelectorAll("img[src^='blob:']").length ?? 0) < wanted) await new Promise((done) => window.setTimeout(done, 100));
-      const first = designFor(data, data.badges[0].role);
-      const faces = Array.from(pages.current?.children ?? []) as HTMLElement[];
-      if (!first || !faces.length) return;
-      const result = await printNodes(faces, deskSize(first.design), { title: t`Event badges` });
-      if (result === "blocked") { setMessage(t`Your browser blocked the print window. Allow pop-ups for this site, then print again.`); return; }
-      await reportPrints(data);
+      const jobs = new Map<string, PrintJob>();
+      for (const badge of data.badges) {
+        const chosen = designFor(data, badge.role);
+        const container = pages.current?.querySelector(`[data-registration="${badge.registration_id}"]`);
+        if (!chosen || !container?.children.length) continue;
+        const size = deskSize(chosen.design);
+        const key = `${size.widthMm}×${size.heightMm}`;
+        const job = jobs.get(key) ?? { size, faces: [], badges: [] };
+        job.faces.push(...Array.from(container.children) as HTMLElement[]);
+        job.badges.push(badge);
+        jobs.set(key, job);
+      }
+      await printJobs(data, [...jobs.values()]);
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : t`Could not prepare the badges.`);
     } finally { setBusy(false); }
@@ -79,12 +103,21 @@ export function BulkBadgesPanel({ eventId, canPrint }: { eventId: number; canPri
         onClick={() => start.mutate({ kind: "bulk_sheet", status_set: statusSet, paper })}>{t`Download PDF`}</button>
       <button type="button" className="desk-button min-h-11" disabled={busy} onClick={() => void printHere()}>{busy ? <><BoxArt size={16} mono />{t`Preparing…`}</> : t`Print from this browser`}</button>
     </div>
+    {remaining.length && batch ? <button type="button" className="desk-button justify-self-start" disabled={busy}
+      onClick={() => {
+        setBusy(true); setMessage(null);
+        void printJobs(batch, remaining).catch(cause => {
+          setMessage(cause instanceof Error ? cause.message : t`Could not prepare the badges.`);
+        }).finally(() => setBusy(false));
+      }}>{t`Print remaining sizes`}</button> : null}
     {message || start.error ? <p role="alert" className="text-sm text-danger">{message ?? start.error?.message}</p> : null}
     <CardJobList listPath={jobsPath} />
     <div ref={pages} aria-hidden="true" className="pointer-events-none fixed -left-[10000px] top-0">
       {batch?.badges?.map((badge) => {
         const chosen = designFor(batch, badge.role);
-        return chosen ? <DeskBadgeFaces key={badge.registration_id} badge={badge} design={chosen.design} logos={batch.logos} pxPerMm={PX_PER_MM} /> : null;
+        return chosen ? <div key={badge.registration_id} data-registration={badge.registration_id}>
+          <DeskBadgeFaces badge={badge} design={chosen.design} logos={batch.logos} pxPerMm={PX_PER_MM} />
+        </div> : null;
       })}
     </div>
   </section>;

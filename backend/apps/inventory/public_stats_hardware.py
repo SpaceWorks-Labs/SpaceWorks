@@ -37,7 +37,7 @@ def hardware_stats(makerspace, *, include_loan_history=True):
     products = _public_products(makerspace)
     exact_count_products = _public_exact_count_products(products)
     return {
-        'most_popular': _most_popular(makerspace) if include_loan_history else [],
+        'most_popular': _most_popular(makerspace, exact_count_products) if include_loan_history else [],
         'tools_out': [
             {'name': product.name, 'quantity_out': product.issued_quantity}
             for product in exact_count_products.filter(issued_quantity__gt=0).order_by(
@@ -49,12 +49,11 @@ def hardware_stats(makerspace, *, include_loan_history=True):
     }
 
 
-def _most_popular(makerspace):
+def _most_popular(makerspace, exact_count_products):
     rows = (
         HardwareRequestItem.objects.filter(
             request__makerspace=makerspace,
-            product__is_public=True,
-            product__is_archived=False,
+            product__in=exact_count_products,
             issued_quantity__gt=0,
         )
         .values('product_id', 'product__name')
@@ -108,10 +107,8 @@ def current_loans(makerspace):
         .filter(
             request__makerspace=makerspace,
             request__status__in=ACTIVE_LOAN_STATUSES,
-            product__is_public=True,
-            product__is_archived=False,
+            product__in=_public_exact_count_products(_public_products(makerspace)),
         )
-        .exclude(product__public_availability_mode=PublicAvailabilityMode.HIDDEN)
         .annotate(
             outstanding=(
                 F('issued_quantity')

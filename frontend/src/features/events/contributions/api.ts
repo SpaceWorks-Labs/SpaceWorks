@@ -15,6 +15,9 @@ export function basePath(scope: EventScope, surface: Surface) {
 }
 export function requestFor(surface: Surface) { return surface === 'member' ? memberRequest : staffRequest }
 export function errorText(error: unknown) {
+  if (error instanceof StructuredApiError && error.status === 409 && error.code === 'event_help_unavailable') {
+    return t`Mentor help is available while the event is open. Your draft is still here.`
+  }
   if (error instanceof StructuredApiError && ['stale_version', 'lease_lost'].includes(error.code ?? '')) {
     return t`This changed in another session. Refresh, review the current state, and try again. Your text is still here.`
   }
@@ -59,7 +62,7 @@ export function useProgrammeDetail<T extends Aggregate>(scope: EventScope, surfa
   return { ...query, data: denied ? undefined : query.data }
 }
 
-export interface CommandInput { path: string; version: number; fields?: Record<string, unknown>; method?: 'POST' | 'PATCH' }
+export interface CommandInput { path: string; version: number; fields?: Record<string, unknown>; method?: 'POST' | 'PATCH' | 'DELETE' }
 export function useProgrammeCommand(scope: EventScope, surface: Surface) {
   const cache = useQueryClient()
   const last = useRef<{ identity: string; operation: string } | null>(null)
@@ -70,7 +73,7 @@ export function useProgrammeCommand(scope: EventScope, surface: Surface) {
       const operation = last.current.operation
       return requestFor(surface)<Aggregate>(`${basePath(scope, surface)}${path}`, {
         method, headers: { 'Idempotency-Key': operation },
-        body: JSON.stringify({ ...fields, operation_id: operation, expected_version: version }),
+        body: method === 'DELETE' ? undefined : JSON.stringify({ ...fields, operation_id: operation, expected_version: version }),
       })
     },
     onSuccess: async () => {

@@ -55,6 +55,9 @@ export const SCREEN_COPY: { screen: string; phase: Phase; source: string; text: 
 const hidden404 = new Set(["PublicOrganizationDirectory", "PublicOrganizationPage", "PublicEventCodePage",
   "ProfileByAccountPage", "PublicHandlePage"]);
 export function screenCopyFor(row: RouteCase, phase: Phase) {
+  if (row.screen === "EventAddonPage" && /\/stage-forms\/:stageFormId$/.test(row.pattern) && phase !== "loading") {
+    return ["This form could not be opened."];
+  }
   const text = SCREEN_COPY.filter(item => item.screen === row.screen && item.phase === phase).map(item => item.text);
   if ((phase === "empty" || phase === "module") && hidden404.has(row.screen)) text.push("We couldn't find that page");
   if (["permission", "module"].includes(phase) || phase === "empty" && row.screen === "UseMachinePage") {

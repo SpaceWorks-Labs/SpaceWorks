@@ -1,9 +1,4 @@
-"""Online payment of a hosting invoice through the PLATFORM's own Stripe or Razorpay account (#187A), behind
-``MANAGED_BILLING_ONLINE_ENABLED`` (off) and its own keys. The Space Manager opens a checkout (the payer acts); nothing
-is ever charged without them. The provider's signed callback settles the invoice exactly once (the receipt's
-``(method, reference)`` is unique for online methods). A callback for an amount or currency other than the invoice's is
-refused, never partially applied.
-"""
+"""Payer-opened Stripe and Razorpay checkout for hosting invoices, with signed settlement."""
 
 from django.utils.translation import gettext
 import hashlib
@@ -83,45 +78,46 @@ def start_checkout(makerspace_id, invoice_id, *, actor=None):
         raise ProviderUnavailable()
     invoice, handle, marker, stale = _claim(makerspace_id, invoice_id, provider)
     if stale:
-        # REVIEW-960 F10: never open a second checkout while the old one is paid but not yet settled.
         try:
             (_stripe_live if stale[0] == "stripe" else _razorpay_live)(settings_row, stale[1], invoice)
         except SpaceControlConflict as exc:
-            # Decision 966: paid-unsettled OR unverifiable (provider unreachable) both refuse; only a session
-            # verified expired/unpaid is replaced. The old handle stays so a late webhook still settles it.
-            HostingInvoice.objects.filter(pk=invoice.pk, provider_session_id=marker).update(provider_session_id=stale[1])
+            # Keep the old handle when its payment is unsettled or its state is unknown.
+            restored = HostingInvoice.objects.filter(pk=invoice.pk, provider_session_id=marker,
+                status=HostingInvoice.Status.OPEN).update(provider_session_id=stale[1])
+            if not restored and not HostingInvoice.objects.filter(pk=invoice.pk, status=HostingInvoice.Status.OPEN).exists():
+                from .billing import close_checkout
+                close_checkout(invoice, *stale, actor, settings_row=settings_row)
             logger.warning("hosting_checkout_switch_refused", extra={
                 "invoice_id": invoice.pk, "provider": stale[0], "error_class": type(exc).__name__})
             raise
-        # The provider was switched while the other one's session is live: close it with ITS provider so the old
-        # link cannot still be paid (a second payment would be ignored by settle()). Best-effort, invoice unlocked.
         (_stripe_close if stale[0] == "stripe" else _razorpay_close)(settings_row, stale[1])
     if handle:
         url = live(settings_row, handle, invoice)
         if url:
             return url
         invoice, _, marker, _stale = _claim(makerspace_id, invoice_id, provider, replacing=handle)
-        # Superseded: close it at the provider (invoice unlocked) so an old link cannot still be paid.
         (_stripe_close if provider == "stripe" else _razorpay_close)(settings_row, handle)
     try:
-        # The plan and its invoices live on the "Usage & limits" tab (TenantUsagePanel).
         back = f"{public_base_url()}/m/{invoice.makerspace.slug}/admin/usage?invoice={invoice.pk}"
         session_id, url = create(settings_row, invoice, back)
     except Exception:
         _release(invoice.pk, marker)
         raise
-    with transaction.atomic():
-        # The provider call ran unlocked, so a webhook may have settled or voided the invoice meanwhile;
-        # re-lock and never stamp a session onto an invoice that is no longer open.
-        current = HostingInvoice.objects.select_for_update().get(pk=invoice.pk)
-        if current.status != HostingInvoice.Status.OPEN:
-            HostingInvoice.objects.filter(pk=invoice.pk, provider_session_id=marker).update(provider_session_id="")
-            raise SpaceControlConflict("invoice_not_open", gettext("This invoice is not open."))
-        if current.provider_session_id != marker:  # our marker expired and another starter took over
-            raise SpaceControlConflict("checkout_in_progress", gettext("A checkout for this invoice is already starting."))
-        HostingInvoice.objects.filter(pk=invoice.pk).update(provider=provider, provider_session_id=session_id)
-        audit.record(actor, "managed_hosting.invoice_checkout_started", makerspace=invoice.makerspace, target=invoice,
-                     meta={"provider": provider})
+    try:
+        with transaction.atomic():
+            current = HostingInvoice.objects.select_for_update().get(pk=invoice.pk)
+            if current.status != HostingInvoice.Status.OPEN:
+                raise SpaceControlConflict("invoice_not_open", gettext("This invoice is not open."))
+            if current.provider_session_id != marker:
+                raise SpaceControlConflict("checkout_in_progress", gettext("A checkout for this invoice is already starting."))
+            HostingInvoice.objects.filter(pk=invoice.pk).update(provider=provider, provider_session_id=session_id)
+            audit.record(actor, "managed_hosting.invoice_checkout_started", makerspace=invoice.makerspace, target=invoice,
+                         meta={"provider": provider})
+    except (SpaceControlConflict, HostingInvoice.DoesNotExist):
+        from .billing import close_checkout
+        _release(invoice.pk, marker)
+        close_checkout(invoice, provider, session_id, actor, settings_row=settings_row)
+        raise
     return url
 
 
@@ -169,12 +165,13 @@ def _razorpay_live(settings_row, handle, invoice):
 
 def _stripe_close(settings_row, handle):
     """Best-effort: expire a superseded Checkout Session. A failure is logged and never blocks the new one."""
-    import stripe
-
     try:
+        import stripe
         stripe.checkout.Session.expire(handle, api_key=settings_row.secret("stripe_secret_key"))
     except Exception as exc:
         logger.warning("hosting_checkout_close_failed", extra={"provider": "stripe", "error_class": type(exc).__name__})
+        return False
+    return True
 
 
 def _razorpay_close(settings_row, handle):
@@ -184,6 +181,8 @@ def _razorpay_close(settings_row, handle):
                       auth=(settings_row.razorpay_key_id, settings_row.secret("razorpay_key_secret"))).raise_for_status()
     except Exception as exc:
         logger.warning("hosting_checkout_close_failed", extra={"provider": "razorpay", "error_class": type(exc).__name__})
+        return False
+    return True
 
 
 def _stripe_session(settings_row, invoice, back):

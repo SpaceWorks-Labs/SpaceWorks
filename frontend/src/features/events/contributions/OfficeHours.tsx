@@ -33,7 +33,9 @@ export function OfficeHours({ scope, teamId }: { scope: EventScope; teamId?: num
           disabledReason: row.available === 0 ? t`This slot is full.` : undefined,
           onClick: () => command.mutate({ path: `/office-hours/${row.id}/bookings/`, version: row.version, fields: teamId ? { team_id: teamId } : {} }) }} />
       </div></Card>) : bookings.data?.results.map(row => <Card key={row.id}><div className="flex flex-wrap justify-between gap-4"><div>
-        <h2 className="title-section">{t`Office hours · Slot ${row.slot_id}`}</h2><p className="text-sm text-muted">{officeHoursBookingStateLabel(row.state)}</p></div>
+        <h2 className="title-section">{row.slot_task || t`Office hours`}</h2>
+        {row.slot_starts_at && row.slot_ends_at ? <p className="text-sm text-muted">{formatDateTime(row.slot_starts_at)} – {formatTime(row.slot_ends_at)}</p> : null}
+        <p className="text-sm text-muted">{officeHoursBookingStateLabel(row.state)}</p></div>
         {row.allowed_actions.includes('cancel') ? <ActionControl action={{ label: who === 'team' ? t`Cancel team booking` : t`Cancel booking`, pending: command.isPending,
           confirm: { title: who === 'team' ? t`Cancel your team’s booking?` : t`Cancel your booking?`, message: t`The place will be available to others.` },
           onClick: () => command.mutate({ path: `/office-hours/bookings/${row.id}/cancel/`, version: row.version }) }} /> : null}

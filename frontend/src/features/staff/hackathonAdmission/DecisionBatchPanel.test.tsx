@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { staffRequest } from '../../../lib/api'
@@ -32,6 +32,10 @@ describe('private batch release', () => {
     expect(request.mock.calls[0][0]).toBe('/admin/events/42/application-decisions/stage/')
     expect(onReleased).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Release this batch' }))
+    const confirm = await screen.findByRole('dialog', { name: 'Release 1 decision?' })
+    expect(within(confirm).getByText(/notified immediately/)).toBeVisible()
+    expect(request).toHaveBeenCalledTimes(1)
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Release decisions' }))
     await waitFor(() => expect(onReleased).toHaveBeenCalledOnce())
     const command = JSON.parse(request.mock.calls[1][1]!.body as string)
     expect(command).toMatchObject({ batch_id: 8, expected_version: 1 })

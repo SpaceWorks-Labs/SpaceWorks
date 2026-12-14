@@ -86,7 +86,7 @@ def test_issue_locks_the_space_attaches_the_evidence_and_audits_exact_meta(store
     attached = AuditLog.objects.get(action="evidence.attached", target_id=str(evidence.pk))
     assert attached.meta == {"request_id": request.pk}
     audit_issued = AuditLog.objects.get(action="request.issued", target_id=str(request.pk))
-    assert audit_issued.meta == {"box_id": box.pk, "evidence_id": evidence.pk}
+    assert audit_issued.meta == {"box_id": box.pk, "evidence_id": evidence.pk, "rejects": []}
     product = InventoryProduct.objects.get(pk=product.pk)
     assert (product.available_quantity, product.reserved_quantity, product.issued_quantity) == (8, 0, 2)
 

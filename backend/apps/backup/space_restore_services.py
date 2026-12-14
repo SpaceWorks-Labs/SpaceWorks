@@ -30,16 +30,18 @@ def request_restore(actor, makerspace, archive):
     _require_superadmin(actor)
     try:
         require_server_identity()
-        require_restorable(archive, makerspace)
-    except SpaceRestoreError as exc:
-        raise ValidationError({"detail": str(exc), "code": exc.code}) from None
-    try:
         with transaction.atomic():
+            archive = BackupArchive.objects.select_for_update().filter(pk=archive.pk).first()
+            if archive is None:
+                raise SpaceRestoreError("archive_unavailable", "This restore point is not available.")
+            require_restorable(archive, makerspace)
             snapshot_at = parse_datetime(str(archive.manifest.get("snapshot_at") or "")) or archive.completed_at
             op = Op.objects.create(makerspace=makerspace, archive=archive, requested_by=actor,
                                    snapshot_at=snapshot_at)
             audit.record(actor, "backup.space_restore_requested", makerspace=makerspace, target=op,
                          meta={"restore_id": str(op.pk), "archive_id": str(archive.pk), "source": op.source})
+    except SpaceRestoreError as exc:
+        raise ValidationError({"detail": str(exc), "code": exc.code}) from None
     except IntegrityError:
         raise ValidationError({"detail": gettext("This makerspace already has a restore in progress."),
                                "code": "restore_in_progress"}) from None

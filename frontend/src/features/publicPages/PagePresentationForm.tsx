@@ -6,11 +6,13 @@ import type { PaletteChoices } from "../../generated/api";
 export const paletteSeeds: Record<Exclude<AccentChoice, "inherit">, string> = {
   maker_teal: "#006E63", workshop_orange: "#FF7447", citron: "#DFFF8F", sky_blue: "#B5CDFF", warm_yellow: "#FFD447",
 };
-const labels: Record<AccentChoice, string> = { inherit: "Inherit", maker_teal: "Maker Teal", workshop_orange: "Workshop Orange", citron: "Citron", sky_blue: "Sky Blue", warm_yellow: "Warm Yellow" };
+const paletteLabels = (): Record<AccentChoice, string> => ({ inherit: t`Inherit`, maker_teal: t`Maker Teal`,
+  workshop_orange: t`Workshop Orange`, citron: t`Citron`, sky_blue: t`Sky Blue`, warm_yellow: t`Warm Yellow` });
 export const pagePaletteChoices: PaletteChoices = { inherit: null, ...paletteSeeds };
 export function PagePresentationForm({ document, assets, choices, disabled, onChange }: {
   document: PageDocument; assets: Pick<PageAsset, "id" | "alt_text">[]; choices: PaletteChoices; disabled: boolean; onChange: (document: PageDocument) => void;
 }) {
+  const labels = paletteLabels();
   return <fieldset disabled={disabled} className="grid gap-4 rounded-xl border border-line p-4">
     <legend className="px-1 font-semibold">{t`Cover and colours`}</legend>
     <label className={pageLabel}>{t`Cover`}<select className={pageInput} value={document.cover_mode} onChange={e => onChange({ ...document,

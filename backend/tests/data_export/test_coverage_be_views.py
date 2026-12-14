@@ -102,5 +102,7 @@ def test_download_returns_503_when_the_archive_store_is_unavailable(world, monke
         raise storage.ExportStorageError("minio down")
     monkeypatch.setattr(storage, "open_archive", down)
     response = APIClient().get(reverse("data-export-download", kwargs={"job_id": redacted.pk, "token": token}))
-    assert response.status_code == 503
+    assert (response.status_code, response.json()["code"]) == (503, "storage_unavailable")
     assert response.json()["detail"] == "The export archive is temporarily unavailable."
+    redacted.refresh_from_db()
+    assert redacted.download_token_consumed_at is None

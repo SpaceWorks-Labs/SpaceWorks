@@ -2,7 +2,7 @@ import { LogoLoader } from "../../../components/LogoLoader";
 import { plural, t } from "@lingui/core/macro";
 import { useState } from 'react';
 import { Heart } from 'lucide-react';
-import { EmptyState, ErrorBlock, Field, StatusPill } from '../../../components/ui';
+import { ConfirmDialog, EmptyState, ErrorBlock, Field, StatusPill } from '../../../components/ui';
 import { useDefinitions } from './api';
 import { PeoplesChoiceBallots } from './PeoplesChoiceBallots';
 import { PeoplesChoicePayouts } from './PeoplesChoicePayouts';
@@ -24,6 +24,7 @@ export const fromLocalInput = (value: string) => (value ? new Date(value).toISOS
 /** People's choice (#181): an extra award voted on the public gallery. It never changes judging. */
 export function PeoplesChoicePanel({ scope, payouts }: { scope: Scope; payouts: boolean }) {
   const { settings, standings, save, publish } = usePeoplesChoice(scope);
+  const [confirm, setConfirm] = useState(false);
   const row = settings.data;
   if (settings.isLoading) return <LogoLoader label={t`Loading People’s choice…`} />;
   if (!row) return <ErrorBlock error={settings.error} onRetry={isRetryable(settings.error) ? () => void settings.refetch() : undefined} />;
@@ -32,7 +33,7 @@ export function PeoplesChoicePanel({ scope, payouts }: { scope: Scope; payouts: 
     <div className="flex items-start gap-3"><Heart className="mt-1 text-accent-ink" aria-hidden="true" /><div className="grid gap-1">
       <div className="flex flex-wrap items-center gap-2"><h3 className="title-section">{t`People’s choice`}</h3><StatusPill label={STATE_LABEL[row.state]} tone={row.state === 'open' ? 'success' : 'neutral'} /></div>
       <p className="text-sm text-muted">{t`Signed-in members vote once for their favourite public gallery project. It is an extra award beside judging, which it never changes. Nobody but staff sees a count until you publish.`}</p></div></div>
-    <ErrorBlock error={save.error || publish.error} />
+    <ErrorBlock error={save.error || (!confirm && publish.error)} />
     {final ? <p className="text-sm text-muted" role="status">{t`Published. The settings and ballots are final.`}</p>
       : <SettingsForm key={row.version} row={row} scope={scope} pending={save.isPending} onSave={fields => save.mutate({ version: row.version, fields })} />}
     {row.enabled || final ? <p className="text-sm">{plural(row.ballots, { one: "# ballot counted.", other: "# ballots counted." })}</p> : null}
@@ -40,8 +41,16 @@ export function PeoplesChoicePanel({ scope, payouts }: { scope: Scope; payouts: 
     {row.allowed_actions.includes('publish') ? <div className="grid gap-2 rounded-xl border border-line p-4">
       <p className="text-sm">{t`Publishing freezes this count once, names the winners (joint on a tie) and shows the award on the gallery and the event page.`}</p>
       <button type="button" className="desk-button-primary min-h-11 justify-self-start" disabled={publish.isPending}
-        onClick={() => publish.mutate(row.version)}>{t`Publish People’s choice`}</button></div>
+        onClick={() => { publish.reset(); setConfirm(true); }}>{t`Publish People’s choice`}</button></div>
       : row.state === 'open' || row.state === 'scheduled' ? <p className="text-sm text-muted">{t`Close voting (set the closing time to now or earlier) to publish.`}</p> : null}
+    <ConfirmDialog open={confirm && row.allowed_actions.includes("publish")} pending={publish.isPending}
+      title={t`Publish People’s choice?`} confirmLabel={t`Publish award`}
+      message={plural(row.ballots, {
+        one: "Publishing makes the result public on the gallery and event page, names the winners, and freezes # ballot. This cannot be undone.",
+        other: "Publishing makes the result public on the gallery and event page, names the winners, and freezes # ballots. This cannot be undone.",
+      })}
+      error={publish.error} onCancel={() => { setConfirm(false); publish.reset(); }}
+      onConfirm={() => publish.mutate(row.version, { onSuccess: () => setConfirm(false) })} />
     {row.enabled || final ? <PeoplesChoiceBallots scope={scope} /> : null}
     {final && payouts && row.prize_id ? <PeoplesChoicePayouts scope={scope} /> : null}
   </section>;

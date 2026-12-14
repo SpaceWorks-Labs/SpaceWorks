@@ -1,5 +1,10 @@
 from django.urls import path
 from apps.operations.views_report_views import SavedReportViewDetailView, SavedReportViewListCreateView
+from apps.operations.views_report_export_jobs import (
+    AggregateReportEstimateView, AggregateReportExportJobCreateView, AggregateReportExportJobDetailView,
+    AggregateReportExportJobDownloadView, AggregateReportExportJobTicketView, ReportEstimateView,
+    ReportExportJobCreateView, ReportExportJobDetailView, ReportExportJobDownloadView, ReportExportJobTicketView,
+)
 
 from apps.operations import views
 from apps.operations.views_attention import AttentionView
@@ -10,6 +15,8 @@ from apps.operations.views_platform_overview import PlatformOverviewExportView, 
 from apps.operations.views_platform_tenant_reports import (
     PlatformTenantAnalyticsView, PlatformTenantCatalogView,
     PlatformTenantDashboardView, PlatformTenantExportView,
+    PlatformTenantReportDownloadView, PlatformTenantReportEstimateView, PlatformTenantReportJobDetailView,
+    PlatformTenantReportJobView, PlatformTenantReportTicketView,
 )
 from apps.admin_api.search import StaffSearchView
 from apps.operations.views_saved_views import SavedViewDetailView, SavedViewListCreateView
@@ -37,6 +44,11 @@ urlpatterns = [
     path("admin/platform/analytics/makerspaces/<int:makerspace_id>/analytics/<slug:report_key>", PlatformTenantAnalyticsView.as_view(), name="platform-tenant-analytics"),
     path("admin/platform/analytics/makerspaces/<int:makerspace_id>/dashboard", PlatformTenantDashboardView.as_view(), name="platform-tenant-dashboard"),
     path("admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export", PlatformTenantExportView.as_view(), name="platform-tenant-report-export"),
+    path("admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/estimate", PlatformTenantReportEstimateView.as_view(), name="platform-tenant-report-estimate"),
+    path("admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/jobs", PlatformTenantReportJobView.as_view(), name="platform-tenant-report-job"),
+    path("admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>", PlatformTenantReportJobDetailView.as_view(), name="platform-tenant-report-job-detail"),
+    path("admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download", PlatformTenantReportDownloadView.as_view(), name="platform-tenant-report-download"),
+    path("admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download-ticket", PlatformTenantReportTicketView.as_view(), name="platform-tenant-report-ticket"),
     path("admin/platform/analytics/makerspaces", PlatformAnalyticsMakerspacesView.as_view(), name="platform-analytics-makerspaces"),
     path("admin/platform/analytics/<slug:report_key>", PlatformAnalyticsView.as_view(), name="platform-analytics"),
     path("admin/makerspace/<int:makerspace_id>/stocktake-policy", StocktakePolicyView.as_view(), name="stocktake-policy"),
@@ -80,6 +92,11 @@ urlpatterns = [
     path("admin/reports/catalog", views.AggregateReportCatalogView.as_view(), name="report-catalog-aggregate"),
     path("admin/organizations/<int:organization_id>/analytics/<slug:report_key>", views.OrganizationAnalyticsView.as_view(), name="organization-analytics"),
     path("admin/reports/<slug:report_key>/export", views.AggregateReportExportView.as_view(), name="report-export-aggregate"),
+    path("admin/reports/<slug:report_key>/export/estimate", AggregateReportEstimateView.as_view(), name="report-export-estimate-aggregate"),
+    path("admin/reports/<slug:report_key>/export/jobs", AggregateReportExportJobCreateView.as_view(), name="report-export-job-aggregate"),
+    path("admin/reports/<slug:report_key>/export/jobs/<uuid:job_id>", AggregateReportExportJobDetailView.as_view(), name="report-export-job-detail-aggregate"),
+    path("admin/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download", AggregateReportExportJobDownloadView.as_view(), name="report-export-job-download-aggregate"),
+    path("admin/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download-ticket", AggregateReportExportJobTicketView.as_view(), name="report-export-job-ticket-aggregate"),
     path("admin/makerspace/<int:makerspace_id>/ledger/export", views.LedgerExportView.as_view(), name="ledger-export"),
     path("admin/makerspace/<int:makerspace_id>/ledger", views.LedgerView.as_view(), name="ledger"),
     path("admin/makerspace/<int:makerspace_id>/accountability", views.AccountabilityReportView.as_view(), name="accountability-dashboard"),
@@ -106,6 +123,11 @@ urlpatterns = [
     path("admin/makerspace/<int:makerspace_id>/analytics/payment-reconciliation", views.AnalyticsView.as_view(), {"report_key": "payment-reconciliation"}, name="analytics-payment-reconciliation"),
     path("admin/makerspace/<int:makerspace_id>/analytics/<slug:report_key>", views.AnalyticsView.as_view(), name="analytics-generic"),
     path("admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export", views.ReportExportView.as_view(), name="report-export"),
+    path("admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/estimate", ReportEstimateView.as_view(), name="report-export-estimate"),
+    path("admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/jobs", ReportExportJobCreateView.as_view(), name="report-export-job"),
+    path("admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>", ReportExportJobDetailView.as_view(), name="report-export-job-detail"),
+    path("admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download", ReportExportJobDownloadView.as_view(), name="report-export-job-download"),
+    path("admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download-ticket", ReportExportJobTicketView.as_view(), name="report-export-job-ticket"),
     path("admin/makerspace/<int:makerspace_id>/qr-print-batches", views.QrPrintBatchListCreateView.as_view(), name="qr-print-batches"),
     path("admin/qr-print-batches/<int:pk>", views.QrPrintBatchDetailView.as_view(), name="qr-print-batch-detail"),
     path("admin/qr-print-batches/<int:pk>/items", views.QrPrintBatchItemView.as_view(), name="qr-print-batch-items"),

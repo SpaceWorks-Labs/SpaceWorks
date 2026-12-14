@@ -44,7 +44,7 @@ export function JobBoard({ makerspaceId, machineType, machines, pools, batchEnab
   const poolsFor = (machineId: string) => usablePools(pools, poolUnit, machineId, machines, makerspaceId);
   const handlers: CardHandlers = {
     onDialog: (job, action) => setDialog({ job, action }),
-    onDirect: (job, action, body) => direct.mutate({ id: job.id, action, body }),
+    onDirect: (job, action, body) => direct.mutate({ id: job.id, action, body, machineId: job.assigned_machine?.id }),
     onUncollected: setUncollected,
     onFiles: setFilesOf,
     onConsumables: setConsumablesOf,
@@ -55,7 +55,7 @@ export function JobBoard({ makerspaceId, machineType, machines, pools, batchEnab
   if (!data) return null;
   const overdue = new Set(data.overdue_pickup_ids);
   const noShows = new Set(data.no_show_member_ids);
-  const card = (job: StaffJob, column?: StaffJob[]) => <JobBoardCard key={job.id} job={job} {...handlers} pending={direct.isPending}
+  const card = (job: StaffJob, column?: StaffJob[]) => <JobBoardCard key={job.id} job={job} makerspaceId={makerspaceId} {...handlers} pending={direct.isPending}
     overdue={overdue.has(job.id)} noShow={!!job.requester?.id && noShows.has(job.requester.id)}
     move={column ? { up: reorderPosition(job, "up", column, data), down: reorderPosition(job, "down", column, data) } : undefined}
     drag={column && !direct.isPending ? drag.dragFor(job, column) : undefined}
@@ -99,7 +99,7 @@ export function JobBoard({ makerspaceId, machineType, machines, pools, batchEnab
     {completing ? <BatchCompleteDialog batchId={completing.batchId} jobs={completing.jobs} makerspaceId={makerspaceId} typeId={machineType.id}
       unitLabel={unitLabel} hasPool={!!poolUnit} onClose={() => setCompleting(null)} /> : null}
     {filesJob ? <JobFilesDialog title={filesJob.title} files={filesJob.files ?? []} onClose={() => setFilesOf(null)}
-      upload={{ requestId: filesJob.id, onUploaded: () => { void refresh(); } }} /> : null}
+      upload={{ requestId: filesJob.id, extensions: filesJob.accepted_extensions, onUploaded: () => { void refresh([filesJob]); } }} /> : null}
     <ConfirmDialog open={uncollected !== null} title={t`Mark not collected?`} tone="danger" confirmLabel={t`Mark not collected`} pending={direct.isPending} error={direct.error}
       message={t`The member did not pick this job up within 14 days. It leaves the pickup shelf and the member is told.`}
       onCancel={() => setUncollected(null)} onConfirm={() => { if (uncollected) direct.mutate({ id: uncollected.id, action: "uncollected" }, { onSuccess: () => setUncollected(null) }); }} />

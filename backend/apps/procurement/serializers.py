@@ -3,6 +3,7 @@ from django.utils.translation import gettext
 from rest_framework import serializers
 
 from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
+from apps.inventory.availability_types import MAX_STOCK_QUANTITY
 from apps.machines.models import MachineType
 from apps.procurement.models import ToBuyItem, ToBuyReceipt
 
@@ -73,7 +74,8 @@ class ToBuyItemSerializer(serializers.ModelSerializer):
     )
     # Declared explicitly with min_value=1 so the OpenAPI schema advertises
     # minimum: 1 - matching the server rule that quantity must be >= 1.
-    quantity = serializers.IntegerField(min_value=1, default=1)
+    quantity = serializers.IntegerField(min_value=1, max_value=MAX_STOCK_QUANTITY, default=1)
+    purchase_recorded = serializers.SerializerMethodField()
 
     class Meta:
         model = ToBuyItem
@@ -88,8 +90,11 @@ class ToBuyItemSerializer(serializers.ModelSerializer):
             "link",
             "status",
             "estimated_unit_cost",
+            "estimated_currency",
             "vendor_name",
             "actual_unit_cost",
+            "actual_currency",
+            "purchase_recorded",
             "purchaser",
             "purchaser_username",
             "ordered_at",
@@ -101,6 +106,7 @@ class ToBuyItemSerializer(serializers.ModelSerializer):
             "source_pool",
             "source_product",
             "source_consumable",
+            "source_shop_variant",
             "vendor",
             "receipts",
             "created_by",
@@ -124,6 +130,9 @@ class ToBuyItemSerializer(serializers.ModelSerializer):
             "source_pool",
             "source_product",
             "source_consumable",
+            "source_shop_variant",
+            "estimated_currency",
+            "actual_currency",
             "vendor",
             "receipts",
             "created_by",
@@ -131,6 +140,12 @@ class ToBuyItemSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+
+    def get_purchase_recorded(self, item) -> bool:
+        from apps.procurement.services_bought import purchase_recorded
+
+        cached = getattr(item, "_purchase_recorded", None)
+        return purchase_recorded(item) if cached is None else cached
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -166,7 +181,7 @@ class ToBuyItemSerializer(serializers.ModelSerializer):
 class MoveToInventoryRequestSerializer(serializers.Serializer):
     mode = serializers.ChoiceField(choices=["create", "topup"])
     product_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
-    quantity = serializers.IntegerField(min_value=1)
+    quantity = serializers.IntegerField(min_value=1, max_value=MAX_STOCK_QUANTITY)
     box = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     category = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     tracking_mode = serializers.ChoiceField(
@@ -227,7 +242,7 @@ class ToBuyReceiptPresignSerializer(serializers.Serializer):
     """Declare size in bytes; PUT-only storage requires it (400 upload_size_required)."""
     size = serializers.IntegerField(required=False, min_value=1)
     filename = serializers.CharField(allow_blank=False, max_length=255)
-    content_type = serializers.CharField(allow_blank=False, max_length=100)
+    content_type = serializers.CharField(allow_blank=True, max_length=100)
 
 
 class ToBuyReceiptFinalizeSerializer(serializers.Serializer):

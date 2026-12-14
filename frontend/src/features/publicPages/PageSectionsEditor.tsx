@@ -19,7 +19,8 @@ export function PageSectionsEditor({ document, assets, allowed, required, maxSec
     const section = sections[index];
     [sections[index], sections[index + offset]] = [sections[index + offset], sections[index]];
     onChange({ ...document, sections }); focus(section.id);
-    announce(`${sectionLabels[section.type] ?? "Section"} moved to position ${index + offset + 1} of ${sections.length}.`);
+    const label = sectionLabels[section.type] ?? t`Section`;
+    announce(t`${label} moved to position ${index + offset + 1} of ${sections.length}.`);
   }
   return <section aria-label={t`Page sections`} className="grid min-w-0 gap-4">
     <h3 className="title-section">{t`Sections`}</h3>
@@ -36,7 +37,7 @@ export function PageSectionsEditor({ document, assets, allowed, required, maxSec
           <button className="desk-button" type="button" disabled={disabled || index === document.sections.length - 1} aria-label={sectionLabels[section.type] ? t`Move ${sectionLabels[section.type]} down` : t`Move section down`} onClick={() => move(index, 1)}><ArrowDown size={20} aria-hidden="true" />{t`Down`}</button>
           <button className="desk-button-danger-outline" type="button" disabled={disabled || mandatory || !supported} aria-label={sectionLabels[section.type] ? t`Remove ${sectionLabels[section.type]}` : t`Remove section`} onClick={() => {
             const next = document.sections.filter(row => row.id !== section.id); onChange({ ...document, sections: next }); focus(next[Math.min(index, next.length - 1)]?.id);
-            announce(`${sectionLabels[section.type]} removed. ${next.length} sections remain.`);
+            announce(t`${sectionLabels[section.type]} removed. ${next.length} sections remain.`);
           }}><Trash2 size={20} aria-hidden="true" />{t`Remove`}</button>
         </div>
         {supported ? <fieldset className="min-w-0" disabled={disabled}><legend className="sr-only">{t`Edit ${sectionLabels[section.type]}`}</legend>
@@ -49,7 +50,7 @@ export function PageSectionsEditor({ document, assets, allowed, required, maxSec
         {allowed.filter(type => sectionLabels[type] && document.sections.filter(row => row.type === type).length < (type === "about" || type === "image_text" ? 2 : 1)).map(type => <option key={type} value={type}>{sectionLabels[type]}</option>)}
       </select></label>
       <button ref={addRef} className="desk-button" type="button" disabled={disabled || !adding || document.sections.length >= Math.min(20, maxSections)} onClick={() => {
-        if (!adding) return; const section = newSection(adding); onChange({ ...document, sections: [...document.sections, section] }); setAdding(""); focus(section.id); announce(`${sectionLabels[section.type]} added at position ${document.sections.length + 1}.`);
+        if (!adding) return; const section = newSection(adding); onChange({ ...document, sections: [...document.sections, section] }); setAdding(""); focus(section.id); announce(t`${sectionLabels[section.type]} added at position ${document.sections.length + 1}.`);
       }}>{t`Add section`}</button>
     </div>
   </section>;

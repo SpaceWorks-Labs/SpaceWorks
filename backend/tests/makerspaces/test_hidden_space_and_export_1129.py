@@ -48,7 +48,7 @@ LOCK_CODES = {
 
 
 @pytest.mark.parametrize("state", LOCK_CODES)
-def test_a_locked_space_tells_its_own_member_and_staff_and_conceals_itself_from_everyone_else(state):
+def test_a_locked_space_notifies_its_tenant_admin_and_conceals_itself_from_other_callers(state):
     space, other = make_space(f"lock-{state}"), make_space(f"lock-other-{state}")
     features_on(space, "volunteer_credit")
     _, member = active_member_client(space, f"lock-member-{state}")
@@ -56,11 +56,12 @@ def test_a_locked_space_tells_its_own_member_and_staff_and_conceals_itself_from_
     _, outsider = active_member_client(other, f"lock-outsider-{state}")
     _lock(space, state)
 
-    for client, send in ((member, _post), (staff, _staff_post)):
-        answer = send(client, space.pk)
-        assert (answer.status_code, answer.json()["code"]) == (423, LOCK_CODES[state]), answer.content
+    answer = _staff_post(staff, space.pk)
+    assert (answer.status_code, answer.json()["code"]) == (423, LOCK_CODES[state]), answer.content
 
-    for client, expected in ((outsider, (404, "not_found")), (APIClient(), (401, "not_authenticated"))):
+    authenticated_miss = (404, "not_found")
+    for client, expected in ((member, authenticated_miss), (outsider, authenticated_miss),
+                             (APIClient(), (401, "not_authenticated"))):
         for send in (_post, _staff_post):
             missing = send(client, MISSING)
             answer = send(client, space.pk)

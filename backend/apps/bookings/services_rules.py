@@ -32,7 +32,7 @@ MAX_LEAD_MINUTES = 60 * 24 * 365  # 1 year
 MAX_ADVANCE_DAYS = 3650  # 10 years
 
 
-def enforce_booking_rules(space, starts_at, ends_at, now):
+def enforce_booking_rules(space, starts_at, ends_at, now, *, check_request_window=True):
     from apps.bookings.services_schedule import enforce_opening_hours
 
     duration = ends_at - starts_at
@@ -48,13 +48,13 @@ def enforce_booking_rules(space, starts_at, ends_at, now):
                 gettext('Booking cannot exceed {max_booking_duration_minutes} minutes.').format(max_booking_duration_minutes=space.max_booking_duration_minutes)
             )
         })
-    if starts_at < now + timedelta(minutes=space.booking_lead_time_minutes):
+    if check_request_window and starts_at < now + timedelta(minutes=space.booking_lead_time_minutes):
         raise serializers.ValidationError({
             'starts_at': (
                 gettext('Booking must start at least {booking_lead_time_minutes} minutes from now.').format(booking_lead_time_minutes=space.booking_lead_time_minutes)
             )
         })
-    if starts_at > add_local_days(space.makerspace, now, space.max_booking_advance_days):
+    if check_request_window and starts_at > add_local_days(space.makerspace, now, space.max_booking_advance_days):
         raise serializers.ValidationError({
             'starts_at': (
                 gettext('Booking cannot start more than {max_booking_advance_days} days from now.').format(max_booking_advance_days=space.max_booking_advance_days)

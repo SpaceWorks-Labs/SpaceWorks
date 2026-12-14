@@ -146,6 +146,8 @@ MEMBER_CLAIM_ROUTES = {
     **_options("member-refund-withdraw"),
     ("member-referrals", "POST"): Refused(gettext_noop("walk-ins cannot delegate membership eligibility")),
     **_options("member-referrals"),
+    ("member-verification", "GET"): Refused(gettext_noop("claim sessions cannot verify other members")),
+    ("member-verification", "HEAD"): Refused(gettext_noop("claim sessions cannot verify other members")),
     ("member-verification", "POST"): Refused(gettext_noop("claim sessions cannot verify other members")),
     **_options("member-verification"),
     # Profile payloads include event activity. D5 applies the claim-local event filter;

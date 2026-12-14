@@ -75,6 +75,11 @@ class DeploymentNoticeSerializer(serializers.Serializer):
     media_validation_available = serializers.BooleanField()
 
 
+class WorkerHeartbeatSerializer(serializers.Serializer):
+    state = serializers.ChoiceField(choices=["live", "stale", "never", "unknown", "unconfigured"])
+    last_seen_at = serializers.DateTimeField(allow_null=True)
+
+
 class DeploymentSummarySerializer(DeploymentNoticeSerializer):
     scope = serializers.ChoiceField(choices=["deployment"])
     topology = serializers.CharField()
@@ -82,6 +87,7 @@ class DeploymentSummarySerializer(DeploymentNoticeSerializer):
     database_major = serializers.IntegerField()
     storage = StorageGuaranteeSerializer(many=True)
     last_worker_success_at = serializers.DateTimeField(allow_null=True)
+    worker_heartbeat = WorkerHeartbeatSerializer()
     last_scheduler_success_at = serializers.DateTimeField(allow_null=True)
     portable_dump_available = serializers.BooleanField()
     portable_dump_reason = serializers.CharField(required=False)

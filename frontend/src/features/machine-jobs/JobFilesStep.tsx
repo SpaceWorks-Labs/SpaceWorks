@@ -1,8 +1,12 @@
 import { t } from "@lingui/core/macro";
-import type { ChangeEvent } from "react";
+import { useState, type ChangeEvent } from "react";
 
 import { EmptyState, Field, ListRow } from "../../components/ui";
 import { fileKey, type FileErrors } from "./jobUploads";
+
+export const screenshotExtensions = [".png", ".jpg", ".jpeg", ".webp", ".pdf"];
+export const screenshotFormatError = (file: File) => screenshotExtensions.some(ext => file.name.toLowerCase().endsWith(ext))
+  ? "" : t`Choose a PNG, JPEG, WebP or PDF screenshot.`;
 
 /** Client-side format check, so an obviously wrong file is flagged before anything is uploaded. */
 export function formatError(file: File, accepted: string[]) {
@@ -26,8 +30,13 @@ export function JobFilesStep({ accepted, models, screenshots, errors, onChange, 
   accepted: string[]; models: File[]; screenshots: File[]; errors: FileErrors; typeName: string; disabled?: boolean; optional?: boolean;
   onChange: (next: { models?: File[]; screenshots?: File[] }) => void;
 }) {
+  const [screenshotError, setScreenshotError] = useState("");
   const add = (kind: "models" | "screenshots") => (event: ChangeEvent<HTMLInputElement>) => {
-    const picked = Array.from(event.target.files ?? []);
+    let picked = Array.from(event.target.files ?? []);
+    if (kind === "screenshots") {
+      setScreenshotError(picked.map(screenshotFormatError).find(Boolean) ?? "");
+      picked = picked.filter(file => !screenshotFormatError(file));
+    }
     const current = kind === "models" ? models : screenshots;
     const known = new Set(current.map(fileKey));
     onChange({ [kind]: [...current, ...picked.filter(file => !known.has(fileKey(file)))] });
@@ -46,8 +55,9 @@ export function JobFilesStep({ accepted, models, screenshots, errors, onChange, 
     </div>
     <div className="grid gap-3">
       <Field label={t`Screenshots (optional)`} hint={t`For example your slicer's time estimate, or a picture of what you want.`}>
-        <input className="desk-input w-full" type="file" multiple accept="image/*,application/pdf" onChange={add("screenshots")} />
+        <input className="desk-input w-full" type="file" multiple accept={screenshotExtensions.join(",")} onChange={add("screenshots")} />
       </Field>
+      {screenshotError ? <p role="alert" className="text-sm text-danger">{screenshotError}</p> : null}
       <FileList label={t`Screenshots`} files={screenshots} errors={errors} onRemove={file => onChange({ screenshots: screenshots.filter(row => row !== file) })} />
     </div>
   </fieldset>;

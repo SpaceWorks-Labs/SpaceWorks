@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import source from "./useStaffScanner.ts?raw";
+import { StructuredApiError } from "../../../lib/api/errors";
 import { useStaffScanner } from "./useStaffScanner";
 import type { Makerspace } from "./shared";
 
@@ -65,7 +66,9 @@ for (const operation of discovered as Operation[]) {
       await waitFor(() => expect(result.current[operation].isPending).toBe(true));
       expect(request.mock.calls).toEqual([expected[operation]]);
       expect(invalidated).not.toHaveBeenCalled();
-      const refusal = new Error("This command is not permitted.");
+      const refusal = operation === "moveAsset"
+        ? new StructuredApiError(409, { code: "asset_has_open_maintenance", detail: "Move blocked." })
+        : new Error("This command is not permitted.");
       await act(async () => {
         if (outcome === "refusal") reject(refusal);
         else if (operation === "revoke") resolve({ ...resolved.qr, status: "revoked" });
@@ -74,6 +77,10 @@ for (const operation of discovered as Operation[]) {
       await waitFor(() => expect(result.current[operation].status).toBe(outcome === "success" ? "success" : "error"));
       if (outcome === "refusal") {
         expect(result.current[operation].error).toBe(refusal);
+        if (operation === "moveAsset") {
+          expect(result.current.moveAsset.error).toMatchObject({ status: 409, code: "asset_has_open_maintenance" });
+          expect(result.current.moveError).toBe("Close the unit’s open work orders and repair issues before moving it to another space.");
+        }
         expect(invalidated).not.toHaveBeenCalled();
         expect(result.current.resolved?.qr.id).toBe(9);
         expect(request.mock.calls).toEqual([expected[operation]]);

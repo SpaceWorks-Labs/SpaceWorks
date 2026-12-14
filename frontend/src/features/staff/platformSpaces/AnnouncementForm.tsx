@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { ConfirmDialog, Field } from "../../../components/ui";
 import { placeFieldErrors } from "../../../lib/api/errors";
 import { toast } from "../../../components/ui/toastStore";
@@ -19,6 +19,7 @@ function iso(local: string) {
 /** Compose an announcement; with no start time it goes live now. */
 export function AnnouncementForm() {
   const create = useCreateAnnouncement();
+  const publishing = useRef(false);
   const [form, setForm] = useState(EMPTY);
   const [spaces, setSpaces] = useState<PickedSpaces>({});
   const set = <K extends keyof typeof EMPTY>(key: K, value: (typeof EMPTY)[K]) => setForm(current => ({ ...current, [key]: value }));
@@ -35,10 +36,13 @@ export function AnnouncementForm() {
     if (form.email) setConfirmEmail(true); else publish();
   };
   const publish = () => {
+    if (!valid || publishing.current) return;
+    publishing.current = true;
     create.mutate({ title: form.title.trim(), body: form.body.trim(), severity: form.severity, audience: form.audience,
-      makerspace_ids: form.audience === "selected_spaces" ? selectedIds : [], starts_at: iso(form.starts) ?? new Date().toISOString(),
+      makerspace_ids: form.audience === "selected_spaces" ? selectedIds : [], starts_at: iso(form.starts),
       ends_at: form.ends ? iso(form.ends) : null, send_email: form.email, show_to_members: form.members },
-    { onSuccess: () => { setConfirmEmail(false); toast(t`Announcement created.`); setForm(EMPTY); setSpaces({}); } });
+    { onSuccess: () => { setConfirmEmail(false); toast(t`Announcement created.`); setForm(EMPTY); setSpaces({}); },
+      onSettled: () => { publishing.current = false; } });
   };
   return <form className="grid gap-4" aria-label={t`New announcement`} onSubmit={submit} noValidate>
     <Field label={t`Title`} error={errors.on("title")}><input className="desk-input" value={form.title} maxLength={120} onChange={event => set("title", event.target.value)} /></Field>

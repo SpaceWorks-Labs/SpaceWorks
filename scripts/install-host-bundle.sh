@@ -65,8 +65,11 @@ host_bundle_files() {
     scripts/installer/state.py
     scripts/installer/uninstall-admission.py
     scripts/installer/uninstall-files.py
-    scripts/installer/update-backup.sh
+    scripts/installer/update-backup.sh scripts/installer/update-rollback-record.py
+    scripts/installer/update-restore-db.sh scripts/installer/update-restore-release.sh scripts/installer/update-options.sh
+    scripts/installer/update-restore-external.py scripts/installer/update-restore-reset.sql scripts/installer/update-restore-check.sql
     docker-compose.prod.yml docker-compose.cloud.yml docker-compose.free.yml deploy/cloud/free.env.example
+    scripts/minio-public-policy.sh
     docker/compose.build.yml docker/compose.tls.yml docker/compose.saas.yml
     docker/compose.api-only.yml docker/compose.api-only-edge.yml docker/compose.external-storage.yml
     docker/compose.external-db.yml docker/compose.external-redis.yml docker/compose.no-redis.yml
@@ -92,18 +95,19 @@ host_bundle_files() {
 }
 
 validate_host_bundle() {
-  local source_root="$1" relative
+  local source_root="$1" relative target canonical_root
+  canonical_root="$(realpath -e -- "$source_root")" || die "The pinned archive directory is unavailable."
   host_bundle_files
   # Refuse incomplete archives before replacing any file.
   for relative in "${HOST_BUNDLE_FILES[@]}"; do
-    [[ -f "$source_root/$relative" ]] || die "The pinned archive lacks $relative."
+    target="$canonical_root/$relative"
+    [[ -f "$target" && ! -L "$target" && "$(realpath -e -- "$target")" == "$target" &&
+      "$(stat -c %h -- "$target")" == 1 ]] || die "The pinned archive lacks a regular standalone $relative."
   done
 }
 
-install_staged_host_bundle() {
-  local source_root="$1"
-  [[ "$source_root" != "$ROOT" ]] || die "Release tooling must be staged outside the existing install."
-  validate_host_bundle "$source_root"
+prepare_host_bundle_snapshot() {
+  host_bundle_files
   source "$(dirname "${BASH_SOURCE[0]}")/installer/bundle-transaction.sh"
   RETIRED_HOST_FILES=(scripts/install-auto-update.sh scripts/install-auto-update.ps1
     scripts/update-rollback-host.sh scripts/filter-main-releases.py docker/compose.single.yml)
@@ -112,6 +116,13 @@ install_staged_host_bundle() {
   mkdir -p "$ROOT/backups" || return
   chmod 700 "$ROOT/backups" || return
   snapshot_host_configuration || die 'Cannot snapshot the previous host configuration; no bundle was applied.'
+}
+
+install_staged_host_bundle() {
+  local source_root="$1"
+  [[ "$source_root" != "$ROOT" ]] || die "Release tooling must be staged outside the existing install."
+  validate_host_bundle "$source_root"
+  [[ "${HOST_CONFIG_SNAPSHOT_READY:-0}" == 1 ]] || prepare_host_bundle_snapshot
   if ! apply_host_bundle "$source_root"; then
     rollback_host_configuration || die 'Host-file rollback failed; keep writers stopped and recover the private host-config snapshot.'
     die 'Host bundle apply failed; the previous files and records were restored.'

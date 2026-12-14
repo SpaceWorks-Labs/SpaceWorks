@@ -36,7 +36,7 @@ describe("applicant member dashboard", () => {
     vi.mocked(memberRequest).mockImplementation((path) => Promise.resolve(
       path === "/memberships/me" ? { memberships: [], requests: [{ ...admission, kind: "join", makerspace: { id: 7, slug: "workshop", name: "Workshop" } }] }
         : path.endsWith("/admission") ? admission
-        : path.endsWith("/payments") ? [{ id: 8, status: "pending", amount: "25.00", currency: "usd", subject_label: "Admission", online_payment_available: false }]
+        : path.endsWith("/payments?page=1") ? [{ id: 8, status: "pending", amount: "25.00", currency: "usd", subject_label: "Admission", online_payment_available: false }]
         : path === "/memberships/invitations" ? { invitations: [] }
         : path === "/auth/me" ? { email_verified: true } : [],
     ) as ReturnType<typeof memberRequest>);

@@ -15,6 +15,7 @@ from .deployment_keys import public_deployment_identity
 from .models import TenantDumpCapture
 from .models_source_gate import SourceMigrationGate
 from .object_export import capture_tenant_objects
+from .preflight import SourcePreflightError, check_pending_provider_refunds
 from .source_gate import quiesced_snapshot
 from .source_gate_release import release_after_copy_capture
 from .tenant_dump_capture_database import capture_database_image
@@ -103,6 +104,7 @@ def _capture_tenant_dump_source(capture_id, *, sleep=None, storage_modes=None):
             capture.requested_by,
             **gate_kwargs,
         ) as lease:
+            check_pending_provider_refunds(capture.makerspace_id)
             with connection.cursor() as cursor:
                 cursor.execute(
                     "SELECT transaction_timestamp(), current_setting('server_version_num')"
@@ -156,6 +158,8 @@ def _claim_capture(capture_id):
     capture = TenantDumpCapture.objects.select_for_update().get(pk=capture_id)
     if capture.status != TenantDumpCapture.Status.REQUESTED:
         raise TenantDumpBuildError("The Lane D capture is not awaiting capture.")
+    if capture.catalog_digest != CATALOG_SCHEMA_SHA256:
+        raise TenantDumpBuildError("Pending captures must finish on the release that started them.")
     capture.status = TenantDumpCapture.Status.CAPTURING
     capture.refusal_code = ""
     capture.refusal_detail = ""
@@ -212,7 +216,7 @@ def _fail_capture(capture_id, exc):
         status=TenantDumpCapture.Status.CAPTURED
     ).update(
         status=TenantDumpCapture.Status.FAILED,
-        refusal_code="capture_failed",
+        refusal_code=exc.check if isinstance(exc, SourcePreflightError) else "capture_failed",
         refusal_detail=detail,
         updated_at=timezone.now(),
     )

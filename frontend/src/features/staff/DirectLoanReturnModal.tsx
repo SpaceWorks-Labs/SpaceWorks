@@ -9,6 +9,11 @@ import type { DirectLoan, DirectLoanReturnItem } from "./DirectLoanList";
 import { KitChecklistCapture, useKitChecklist, type KitCount } from "../inventory/KitChecklist";
 
 type AssetOutcome = "returned" | "damaged" | "missing";
+type PendingOutcome = AssetOutcome | "pending";
+
+function disposition(outcome: PendingOutcome = "returned", allowPartial: boolean): PendingOutcome {
+  return !allowPartial && outcome === "pending" ? "returned" : outcome;
+}
 type QuantityResolution = { item_id: number; returned: number; damaged: number; missing: number };
 type AssetResolution = QuantityResolution & { assets: { asset_id: number; outcome: AssetOutcome }[] };
 export type DirectLoanResolution = QuantityResolution | AssetResolution;
@@ -23,15 +28,15 @@ type DirectLoanReturnModalProps = {
   error: string;
   onEvidenceUploaded: (evidenceId: number | null) => void;
   onNotesChange: (notes: string) => void;
-  onQrPayloadChange: (payload: string) => void;
+  onQrPayloadChange: (payload: string, source: "manual" | "camera") => void;
   onCancel: () => void;
-  onSubmit: (resolutions: DirectLoanResolution[], kitChecklist?: KitCount[]) => void;
+  onSubmit: (resolutions: DirectLoanResolution[], kitChecklist?: KitCount[], allowPartial?: boolean) => void;
 };
 
 // Quantity buckets per item (non-individual): default everything to "returned".
 type QtyState = Record<number, { returned: number; damaged: number; missing: number }>;
 // Per-asset outcome for individual-tracked items.
-type AssetState = Record<number, Record<number, AssetOutcome>>;
+type AssetState = Record<number, Record<number, PendingOutcome>>;
 
 export function DirectLoanReturnModal({
   loan,
@@ -52,11 +57,11 @@ export function DirectLoanReturnModal({
   const [qtyState, setQtyState] = useState<QtyState>({});
   const [assetState, setAssetState] = useState<AssetState>({});
   const returnItems: DirectLoanReturnItem[] = loan?.return_items ?? [];
-  const kits = useKitChecklist(`/admin/makerspace/${makerspaceId}/kit-checklist-preview`,
-    { loan_id: loan?.id, phase: "return" }, Boolean(loan?.has_kit_checklist));
+  const [allowPartial, setAllowPartial] = useState(false);
 
   useEffect(() => {
     setStep(0);
+    setAllowPartial(false);
     if (!loan) return;
     const items = loan.return_items ?? [];
     // Default a clean return: quantity items pre-fill returned = remaining; individual
@@ -85,10 +90,10 @@ export function DirectLoanReturnModal({
     returnItems.map((item) => {
       if (item.tracking_mode === "individual") {
         const outcomes = assetState[item.item_id] ?? {};
-        const assets = item.assets.map((asset) => ({
-          asset_id: asset.asset_id,
-          outcome: outcomes[asset.asset_id] ?? ("returned" as AssetOutcome),
-        }));
+        const assets = item.assets.flatMap(({ asset_id }) => {
+          const outcome = disposition(outcomes[asset_id], allowPartial);
+          return outcome === "pending" ? [] : [{ asset_id, outcome }];
+        });
         return {
           item_id: item.item_id,
           returned: assets.filter((a) => a.outcome === "returned").length,
@@ -101,17 +106,22 @@ export function DirectLoanReturnModal({
       return { item_id: item.item_id, ...buckets };
     });
 
-  // Every outstanding unit must be resolved (direct loans have no partial state).
-  const fullyResolved = returnItems.every((item) => {
-    const r = buildResolutions().find((res) => res.item_id === item.item_id);
-    return r ? [r.returned, r.damaged, r.missing].every(value => Number.isInteger(value) && value >= 0 && value <= item.remaining_quantity)
-      && r.returned + r.damaged + r.missing === item.remaining_quantity : false;
+  const resolutions = buildResolutions();
+  const itemsValid = returnItems.every((item, index) => {
+    const { returned, damaged, missing } = resolutions[index];
+    const total = returned + damaged + missing;
+    return [returned, damaged, missing].every(value => Number.isInteger(value) && value >= 0)
+      && (allowPartial ? total <= item.remaining_quantity : total === item.remaining_quantity);
   });
+  const submitted = resolutions.filter(row => row.returned + row.damaged + row.missing > 0);
+  const canResolve = itemsValid && (!returnItems.length || submitted.length > 0);
+  const kits = useKitChecklist(`/admin/makerspace/${makerspaceId}/kit-checklist-preview`,
+    { loan_id: loan?.id, phase: "return", resolutions: submitted }, Boolean(loan?.has_kit_checklist && canResolve));
   const canSubmit =
     evidenceId !== null &&
     notes.trim().length > 0 &&
     (!scanRequired || qrPayload.trim().length > 0) &&
-    fullyResolved &&
+    canResolve &&
     kits.ready &&
     !pending;
 
@@ -121,7 +131,7 @@ export function DirectLoanReturnModal({
       [itemId]: { ...(current[itemId] ?? { returned: 0, damaged: 0, missing: 0 }), [key]: Number(value) || 0 },
     }));
   };
-  const updateAsset = (itemId: number, assetId: number, outcome: AssetOutcome) => {
+  const updateAsset = (itemId: number, assetId: number, outcome: PendingOutcome) => {
     setAssetState((current) => ({ ...current, [itemId]: { ...(current[itemId] ?? {}), [assetId]: outcome } }));
   };
 
@@ -133,8 +143,8 @@ export function DirectLoanReturnModal({
     current={["items", "evidence", "notes"][step]}
     onCancel={() => { if (!pending) onCancel(); }}
     footer={{ back: step > 0 ? { label: t`Back`, disabled: pending, onClick: () => setStep(step - 1) } : undefined,
-      next: step < 2 ? { label: t`Next`, disabled: pending || (step === 0 ? !fullyResolved || !kits.ready : evidenceId === null || (scanRequired && !qrPayload.trim())), onClick: () => setStep(step + 1) }
-        : { label: t`Submit return`, disabled: !canSubmit, pending, pendingLabel: t`Returning…`, onClick: () => { if (canSubmit) onSubmit(buildResolutions(), kits.counts); } } }}
+      next: step < 2 ? { label: t`Next`, disabled: pending || (step === 0 ? !canResolve || !kits.ready : evidenceId === null || (scanRequired && !qrPayload.trim())), onClick: () => setStep(step + 1) }
+        : { label: t`Submit return`, disabled: !canSubmit, pending, pendingLabel: t`Returning…`, onClick: () => { if (canSubmit) { if (allowPartial) onSubmit(submitted, kits.counts, true); else onSubmit(submitted, kits.counts); } } } }}
     error={error ? { size: "inline", tone: "danger", lead: error } : undefined}
     work={<div className="@container grid gap-4">
       <div hidden={step !== 1}>
@@ -150,6 +160,10 @@ export function DirectLoanReturnModal({
         </div>
       </div>
       <div hidden={step !== 0}>
+        {returnItems.reduce((total, item) => total + item.remaining_quantity, 0) > 1 ? <label className="flex items-center gap-2">
+          <input type="checkbox" checked={allowPartial} disabled={pending} onChange={event => setAllowPartial(event.target.checked)} />
+          {t`Return only some items`}
+        </label> : null}
         <KitChecklistCapture checklist={kits} />
         {returnItems.length ? (
           <div className="grid gap-2">
@@ -167,13 +181,14 @@ export function DirectLoanReturnModal({
                         <span className="font-medium text-ink [overflow-wrap:anywhere]">{asset.asset_tag}</span>
                         <select
                           className="desk-input"
-                          value={(assetState[item.item_id] ?? {})[asset.asset_id] ?? "returned"}
+                          value={disposition(assetState[item.item_id]?.[asset.asset_id], allowPartial)}
                           disabled={pending}
-                          onChange={(event) => updateAsset(item.item_id, asset.asset_id, event.target.value as AssetOutcome)}
+                          onChange={(event) => updateAsset(item.item_id, asset.asset_id, event.target.value as PendingOutcome)}
                         >
                           <option value="returned">{t`Returned`}</option>
                           <option value="damaged">{t`Damaged`}</option>
                           <option value="missing">{t`Missing`}</option>
+                          {allowPartial ? <option value="pending">{t`Not returned now`}</option> : null}
                         </select>
                       </label>
                     ))}
@@ -201,8 +216,8 @@ export function DirectLoanReturnModal({
                 </div>
               ),
             )}
-            {!fullyResolved ? (
-              <p className="text-xs text-warn-ink">{t`Resolve every outstanding unit before submitting.`}</p>
+            {!canResolve ? (
+              <p className="text-xs text-warn-ink">{allowPartial ? t`Resolve at least one unit within the quantities still on loan.` : t`Resolve every outstanding unit before submitting.`}</p>
             ) : null}
           </div>
         ) : null}
@@ -217,7 +232,7 @@ export function DirectLoanReturnModal({
               aria-label={t`Return QR scan`}
               value={qrPayload}
               disabled={pending}
-              onChange={(event) => onQrPayloadChange(event.target.value)}
+              onChange={(event) => onQrPayloadChange(event.target.value, "manual")}
             />
             <button className="desk-button" type="button" disabled={pending} onClick={() => setShowScanner(true)}>
               {t`Scan QR`}</button>
@@ -238,7 +253,7 @@ export function DirectLoanReturnModal({
         {showScanner ? (
           <QrScanner
             onScan={(payload) => {
-              onQrPayloadChange(payload.trim());
+              onQrPayloadChange(payload.trim(), "camera");
               setShowScanner(false);
             }}
             onClose={() => setShowScanner(false)}

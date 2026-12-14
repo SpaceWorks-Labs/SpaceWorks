@@ -17,6 +17,20 @@ function show() {
   render(<QueryClientProvider client={client}><PartnerEvents makerspaceId={2} slug="partner" /></QueryClientProvider>);
 }
 describe("collaborative ticket registration", () => {
+  it.each([
+    ["registered", "Confirmed"], ["waitlisted", "Waitlisted"], ["rejected", "Not approved"],
+  ])("shows the member's %s status without offering registration", async (status, label) => {
+    staffRequest.mockResolvedValue([{ ...event, my_registration_status: status }]);
+    show();
+    expect(await screen.findByText(label)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Register/ })).not.toBeInTheDocument();
+  });
+
+  it("offers registration when there is no current registration", async () => {
+    staffRequest.mockResolvedValue([{ ...event, my_registration_status: null }]);
+    show();
+    expect(await screen.findByRole("button", { name: /^Register/ })).toBeEnabled();
+  });
   it("allows an email-bound invite to resolve without a code", async () => {
     staffRequest.mockImplementation((_path, options) => Promise.resolve(options?.method === "POST" ? { status: "registered" } : [event]));
     show();

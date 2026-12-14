@@ -39,15 +39,18 @@ services:
     image: pgsty/silo:RELEASE.2026-09-16T00-00-00Z  # bundles mc for bucket setup
     container_name: spaceworks-minio-createbuckets
     depends_on: {minio: {condition: service_healthy}}
+    volumes:
+      - ./scripts/minio-public-policy.sh:/minio-public-policy.sh:ro
     entrypoint: |
       /bin/sh -c '
+      set -e;
       until mc alias set local http://minio:9000 minioadmin minioadmin; do sleep 1; done;
       mc mb --ignore-existing local/evidence;
       mc version enable local/evidence;
       mc anonymous set none local/evidence;
       mc mb --ignore-existing local/public-images;
       mc version enable local/public-images;
-      mc anonymous set download local/public-images;
+      /bin/sh /minio-public-policy.sh public-images;
       '
   redis:
     image: redis:${REDIS_IMAGE_TAG:-7.4.11-alpine}

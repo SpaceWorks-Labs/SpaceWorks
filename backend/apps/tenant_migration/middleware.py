@@ -20,31 +20,55 @@ from apps.tenant_migration.gate_policy import HTTP_EXEMPTIONS, PROVIDER_INGRESS_
 from apps.tenant_migration.gate_policy_http import SELF_LOCKING_HTTP_ROUTES
 from apps.tenant_migration.gate_runtime import has_tenant_lock_key
 from apps.tenant_migration.gate_runtime import http_boundary_tenant_write as boundary_tenant_write
+from apps.tenant_migration.http_tenant_absence import tenant_target_absent
+from apps.tenant_migration.http_tenant_registry import (
+    MUTATING_READS, SAFE_METHODS, api_route, conceals_suspended_read, is_tenant_write,
+)
+from apps.tenant_migration.http_tenant_resolution import declaration_for, resolve_tenant_targets
 from apps.space_controls.superadmin_bypass import mark_dispatched
 
 
-SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "TRACE"})
-
-
 class SourceMigrationGateMiddleware:
-    """Hold the source-gate lock around every state-changing HTTP dispatch."""
+    """Resolve the route's tenant before dispatch and hold the write boundary."""
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        if request.method in SAFE_METHODS:
+        safe = request.method in SAFE_METHODS
+        if safe and not request.path_info.startswith("/api/"):
             return self.get_response(request)
-        from apps.integrations.notification_cutover import boundary
-        with boundary():
-            return self._write(request)
-
-    def _write(self, request):
         try:
-            match = resolve(request.path_info)
+            match = resolve(request.path_info, urlconf=getattr(request, "urlconf", None))
         except Resolver404:
             return self.get_response(request)
         request.resolver_match = match
+        if safe:
+            return self._read(request, match)
+        from apps.integrations.notification_cutover import boundary
+        with boundary():
+            return self._write(request, match)
+
+    def _read(self, request, match):
+        # Freeze and read-only protect mutations. Suspension also conceals reads.
+        if match.view_name not in HTTP_EXEMPTIONS or match.view_name in MUTATING_READS:
+            try:
+                declaration = declaration_for(match, request.method)
+                targets = resolve_tenant_targets(request, match, declaration)
+                if targets and match.view_name in MUTATING_READS and request.method in {"GET", "HEAD"}:
+                    ids = tuple(target for target in sorted(targets) if has_tenant_lock_key(target))
+                    return self._dispatch(request, match, ids)
+            except SourceMigrationGateUnavailable as exc:
+                return _unavailable_response(exc)
+            if targets and conceals_suspended_read(declaration, match.view_name):
+                from apps.space_controls.superadmin_bypass import bearer_superadmin
+
+                if Makerspace.objects.filter(pk__in=targets, lifecycle_state=Makerspace.LifecycleState.SUSPENDED).exists():
+                    if bearer_superadmin(request) is None:
+                        request.source_gate_refusal = (tuple(sorted(targets)), SpaceSuspended())
+        return self.get_response(request)
+
+    def _write(self, request, match):
         if match.view_name in PROVIDER_INGRESS_ROUTES:
             # Signature validation and durable receipts are deployment operations.
             # In particular, sender-level STOP must not wait for a tenant freeze.
@@ -52,21 +76,29 @@ class SourceMigrationGateMiddleware:
             # sender/cutover/source lock order. Tenant status/proof application
             # remains protected by its own inner tenant_write transaction.
             return self.get_response(request)
-        targets, recognized = authoritative_route_resolution(request)
         try:
+            targets, recognized = _http_route_targets(request, match)
+            declaration = declaration_for(match, request.method)
+            if is_tenant_write(declaration, request.method) and tenant_target_absent(request, match, declaration, targets):
+                # Missing and concealed targets share response-only admission, including
+                # the middleware that supplies CORS, locale and security headers.
+                request.source_gate_refusal = ((), None)
+                return self.get_response(request)
             makerspace_ids = _makerspace_ids(request, match, targets, recognized)
         except SourceMigrationGateUnavailable as exc:
             return _unavailable_response(exc)
+        if targets:
+            request.source_gate_tenant_targets = frozenset(targets)
         from apps.space_controls import superadmin_bypass
         from apps.space_controls.write_policy import http_context
         bypass = superadmin_bypass.for_request(request, match.url_name or "")
-        addressed = bool(targets or {"makerspace_slug", "public_code"}.intersection(match.kwargs))
         with http_context(request.path_info, match.url_name or ""), superadmin_bypass.scope(bypass):
-            return self._dispatch(request, match, makerspace_ids, addressed)
+            return self._dispatch(request, match, makerspace_ids)
 
-    def _dispatch(self, request, match, makerspace_ids, addressed):
+    def _dispatch(self, request, match, makerspace_ids):
+        checking = None
         try:
-            refusal_exempt = match.view_name in HTTP_EXEMPTIONS
+            refusal_exempt = match.view_name in HTTP_EXEMPTIONS and match.view_name not in MUTATING_READS
             if match.view_name in SELF_LOCKING_HTTP_ROUTES:
                 # The view takes the exclusive gate lock itself; a request-scoped shared hold would self-deadlock it.
                 mark_dispatched()
@@ -75,10 +107,12 @@ class SourceMigrationGateMiddleware:
                 if makerspace_ids:
                     lock = shared_boundary if refusal_exempt else boundary_tenant_write
                     for makerspace_id in makerspace_ids:
+                        checking = makerspace_id
                         locks.enter_context(lock(makerspace_id))
                 else:
                     locks.enter_context(unscoped_writer_shared_boundary())
                 mark_dispatched()
+                checking = None
                 request._source_gate_locks = locks
                 try:
                     return self.get_response(request)
@@ -86,10 +120,11 @@ class SourceMigrationGateMiddleware:
                     del request._source_gate_locks
         except SourceMigrationGateClosed as exc:
             exc = _lifecycle_refusal(exc, makerspace_ids)
-            if addressed and hasattr(match.func, "cls"):
+            if hasattr(match.func, "cls") or api_route(match.route or ""):
                 # Stop at process_view after the ordinary request middleware has run.
                 # Response middleware then handles CORS, locale, and security headers.
                 request.source_gate_refusal = (makerspace_ids, exc)
+                request.source_gate_refused_makerspace_id = checking
                 return self.get_response(request)
             return _locked_response(exc)
         except SourceMigrationGateUnavailable as exc:
@@ -117,11 +152,10 @@ class SourceMigrationGateMiddleware:
             match = getattr(request, "resolver_match", None)
             original = getattr(exception, "admission_request", None)
             if original is not None and match is not None and hasattr(match.func, "cls"):
-                targets, recognized = authoritative_route_resolution(original)
+                targets, recognized = _http_route_targets(original, match)
                 targets = _makerspace_ids(original, match, targets, recognized)
-                if targets:
-                    return _api_refusal(request, match, targets, _lifecycle_refusal(exception, targets),
-                                        original=original)
+                return _api_refusal(request, match, targets, _lifecycle_refusal(exception, targets),
+                                    original=original)
             if match is not None and exception.code == SourceMigrationGateClosed.code:
                 targets, recognized = authoritative_route_resolution(request)
                 exception = _lifecycle_refusal(exception, _makerspace_ids(request, match, targets, recognized))
@@ -131,10 +165,14 @@ class SourceMigrationGateMiddleware:
 
 
 def _api_refusal(request, match, targets, exc, *, original=None):
+    if not hasattr(match.func, "cls"):
+        from rest_framework.exceptions import NotFound
+
+        return JsonResponse({"detail": str(NotFound.default_detail), "code": "not_found"}, status=404)
     from apps.tenant_migration.locked_request import locked_api_response
 
     try:
-        return locked_api_response(request, match, targets, exc, _lock_payload(exc), original=original)
+        return locked_api_response(request, match, targets, exc, _lock_payload(exc) if exc else None, original=original)
     except SourceMigrationGateUnavailable as unavailable:
         return _unavailable_response(unavailable)
 
@@ -147,6 +185,26 @@ def _lifecycle_refusal(refusal, targets):
     ).exists():
         return SpaceSuspended()
     return refusal
+
+
+def _http_route_targets(request, match):
+    """Resolve ownership from this operation's declared selector."""
+    if getattr(match, "route", None) is not None:
+        declaration = declaration_for(match, request.method)
+        if declaration is not None and declaration.tenant_scoped:
+            return resolve_tenant_targets(request, match, declaration), True
+    # Non-API writers (in particular /control/) retain their original boundary.
+    targets, recognized = authoritative_route_resolution(request)
+    if recognized:
+        return targets, True
+    from apps.apiclients import scope_registry
+
+    entry = scope_registry.lookup(match.view_name, request.method)
+    if entry is None or entry.target_mode == scope_registry.TARGET_GLOBAL:
+        return set(), False
+    target, resolved = scope_registry.resolve_target(request, entry)
+    target_id = getattr(target, "pk", None)
+    return ({target_id} if resolved and target_id is not None else set()), True
 
 
 def _makerspace_ids(request, match, targets, route_recognized):

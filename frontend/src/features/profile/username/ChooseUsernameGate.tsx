@@ -62,7 +62,7 @@ function Step({ me, blocking, onDone }: { me: Me; blocking: boolean; onDone?: ()
   const title = blocking ? t`Choose your username` : t`Your username is @${me.handle ?? ""}`;
   return <div className="fixed inset-0 z-[1000] grid place-items-center overflow-y-auto bg-ink/60 p-4">
     <div ref={panel} role="dialog" aria-modal="true" aria-labelledby="choose-username-title" aria-describedby="choose-username-body"
-      className="w-full max-w-md rounded-xl border border-line bg-panel p-6 shadow-lg"
+      className="w-full max-w-md rounded-xl border border-line bg-panel p-6 shadow-overlay"
       onKeyDown={event => { if (event.key === "Tab" && panel.current) trapDialogFocus(event.nativeEvent, panel.current);
         if (event.key === "Escape") { event.stopPropagation(); if (!blocking) onDone?.(); } }}>
       <h2 id="choose-username-title" className="title-panel">{title}</h2>

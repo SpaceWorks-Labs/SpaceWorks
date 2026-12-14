@@ -69,8 +69,9 @@ class BookingStaffInviteListView(BookingStaffGrantListView):
         target = self.target(request, pk)
         serializer = BookingStaffGrantInviteInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        row, token = services.create_invite(target, actor=request.user, **serializer.validated_data)
-        response = Response({**BookingStaffGrantInviteSerializer(row).data, "token": token}, status=201)
+        delivery = {}
+        row, token = services.create_invite(target, actor=request.user, delivery=delivery, **serializer.validated_data)
+        response = Response({**BookingStaffGrantInviteSerializer(row).data, "token": token, **delivery}, status=201)
         response["Cache-Control"] = "private, no-store"
         return response
 

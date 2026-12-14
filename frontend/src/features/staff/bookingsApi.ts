@@ -160,6 +160,8 @@ export function useSpaceInvalidation(makerspaceId: number, spaceId?: number) {
   return async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: bookingKeys.spaces(makerspaceId) }),
+      queryClient.invalidateQueries({ queryKey: ["machine-bookings", makerspaceId] }),
+      queryClient.invalidateQueries({ queryKey: ["machine-related-bookings", makerspaceId] }),
       queryClient.invalidateQueries({ queryKey: ["public-spaces"] }),
       queryClient.invalidateQueries({ queryKey: ["public-booking-resource"] }),
       queryClient.invalidateQueries({ queryKey: ["public-website-image"] }),
@@ -207,6 +209,14 @@ export function useDeactivateBookableSpace(makerspaceId: number, spaceId: number
       staffPath(SPACE_DEACTIVATE_PATH, { id: spaceId }),
       { method: "POST", body: JSON.stringify({}) },
     ),
+    onSuccess: invalidate,
+  });
+}
+
+export function useReactivateBookableSpace(makerspaceId: number, spaceId: number) {
+  const invalidate = useSpaceInvalidation(makerspaceId, spaceId);
+  return useMutation({
+    mutationFn: () => staffRequest<BookableSpace>(`/admin/spaces/${spaceId}/reactivate/`, { method: "POST", body: "{}" }),
     onSuccess: invalidate,
   });
 }

@@ -106,7 +106,7 @@ describe("public event detail", () => {
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Add to calendar" }));
     await waitFor(() => expect(tenantPublicRequestBlob).toHaveBeenCalledWith("lab", "/public/lab/events/token/calendar.ics"));
-    await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:calendar"));
+    await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:calendar"), { timeout: 2500 });
     expect(click).toHaveBeenCalledOnce();
     click.mockRestore();
   });

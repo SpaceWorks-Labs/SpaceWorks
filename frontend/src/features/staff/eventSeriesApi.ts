@@ -60,6 +60,11 @@ type MutationResponse = {
   removed_occurrence_ids: number[];
   affected_count: number;
 };
+export type EventSeriesPreview = {
+  added_dates: string[];
+  cancelled_dates: string[];
+  live_registration_count: number;
+};
 
 export const eventSeriesKeys = {
   list: (makerspaceId: number) => ["event-series", makerspaceId] as const,
@@ -131,6 +136,13 @@ export function useUpdateEventSeries(makerspaceId: number, seriesId: number) {
       method: "PATCH", body: JSON.stringify(payload),
     }),
     onSuccess: invalidate,
+  });
+}
+export function usePreviewEventSeries(seriesId: number) {
+  return useMutation({
+    mutationFn: (payload: Partial<EventSeriesPayload>) => staffRequest<EventSeriesPreview>(
+      `${detail(seriesId)}?dry_run=true`, { method: "PATCH", body: JSON.stringify(payload) },
+    ),
   });
 }
 export function useEventSeriesAction(makerspaceId: number, seriesId: number, action: "publish" | "cancel" | "complete" | "extend") {

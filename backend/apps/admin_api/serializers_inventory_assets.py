@@ -4,12 +4,28 @@ from rest_framework import serializers
 from apps.boxes.models import Box, QrCode
 from apps.boxes.qr_lookup import label_value
 from apps.inventory.models import InventoryAsset
+from apps.inventory.availability_types import MAX_STOCK_QUANTITY
 
 
-class InventoryQuantityAdjustmentSerializer(serializers.Serializer):
-    delta_available = serializers.IntegerField(default=0, min_value=-2147483647, max_value=2147483647)
-    delta_damaged = serializers.IntegerField(default=0, min_value=-2147483647, max_value=2147483647)
-    delta_lost = serializers.IntegerField(default=0, min_value=-2147483647, max_value=2147483647)
+class ExpectedStockCountsSerializer(serializers.Serializer):
+    expected_available = serializers.IntegerField(required=False, min_value=0, max_value=MAX_STOCK_QUANTITY)
+    expected_damaged = serializers.IntegerField(required=False, min_value=0, max_value=MAX_STOCK_QUANTITY)
+    expected_lost = serializers.IntegerField(required=False, min_value=0, max_value=MAX_STOCK_QUANTITY)
+    expected_needs_fix = serializers.IntegerField(required=False, min_value=0, max_value=MAX_STOCK_QUANTITY)
+
+    @property
+    def expected_counts(self):
+        return {
+            name.removeprefix("expected_"): value
+            for name, value in self.validated_data.items()
+            if name.startswith("expected_")
+        }
+
+
+class InventoryQuantityAdjustmentSerializer(ExpectedStockCountsSerializer):
+    delta_available = serializers.IntegerField(default=0, min_value=-MAX_STOCK_QUANTITY, max_value=MAX_STOCK_QUANTITY)
+    delta_damaged = serializers.IntegerField(default=0, min_value=-MAX_STOCK_QUANTITY, max_value=MAX_STOCK_QUANTITY)
+    delta_lost = serializers.IntegerField(default=0, min_value=-MAX_STOCK_QUANTITY, max_value=MAX_STOCK_QUANTITY)
     reason = serializers.CharField(allow_blank=False, trim_whitespace=True, max_length=2000)
 
     def validate(self, attrs):
@@ -26,7 +42,7 @@ class InventoryQuantityAdjustmentSerializer(serializers.Serializer):
 class PublicImageUploadRequestSerializer(serializers.Serializer):
     """Declare size in bytes; PUT-only storage requires it (400 upload_size_required)."""
     size = serializers.IntegerField(required=False, min_value=1)
-    content_type = serializers.CharField(allow_blank=False, max_length=127)
+    content_type = serializers.CharField(allow_blank=True, max_length=127)
     filename = serializers.CharField(allow_blank=False, max_length=255)
 
 

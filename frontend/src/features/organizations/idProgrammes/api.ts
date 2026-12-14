@@ -93,7 +93,7 @@ export function useProgrammeCards(id: number, status: string, search: string, pa
 function useInvalidateCards(id: number) {
   const client = useQueryClient();
   return () => Promise.all([client.invalidateQueries({ queryKey: ["id-programme-cards", id] }),
-    client.invalidateQueries({ queryKey: keys.one(id) })]);
+    client.invalidateQueries({ queryKey: keys.one(id) }), client.invalidateQueries({ queryKey: ["id-programmes"] })]);
 }
 
 export function useAddProgrammeCard(id: number) {
@@ -123,9 +123,9 @@ export function useImportPreview(id: number) {
 export function useImportCommit(id: number) {
   const refresh = useInvalidateCards(id);
   return useMutation({
-    mutationFn: (input: ImportInput & { mapping: Record<string, number | null>; approve: boolean }) =>
-      staffRequest<{ created: number; skipped: { row: number; reason: string }[] }>(`/admin/id-programmes/${id}/imports`, json("POST", input)),
-    onSuccess: refresh,
+    mutationFn: (input: ImportInput & { mapping: Record<string, number | null>; approve: boolean; dry_run?: boolean }) =>
+      staffRequest<{ created: number; would_create: number; skipped: { row: number; reason: string }[] }>(`/admin/id-programmes/${id}/imports`, json("POST", input)),
+    onSuccess: (_, input) => input.dry_run ? undefined : refresh(),
   });
 }
 

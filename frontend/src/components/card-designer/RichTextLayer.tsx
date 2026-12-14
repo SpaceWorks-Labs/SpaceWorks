@@ -5,7 +5,7 @@ import { useMemo } from "react";
 
 import { PT_TO_MM } from "./cardGeometry";
 import type { Layer } from "./cardTypes";
-import { canonicalFamily } from "./fontLoader";
+import { cardFontStack } from "./fontLoader";
 import { canvasMeasure, useFontEpoch } from "./studioMeasure";
 import { rgbaCss } from "./studioMath";
 import { planLayer, textStroke, type MeasureText } from "./studioText";
@@ -45,7 +45,7 @@ export function RichTextLayer({ layer, px, values, mono, locale, measure = canva
         {line.parts.map((part, at) => {
           const span = spans[part.span];
           return <tspan key={at} x={mm(part.x)}
-            fontFamily={`"SW Card ${canonicalFamily(span.family)}", ${canonicalFamily(span.family)}, sans-serif`}
+            fontFamily={cardFontStack(span.family, span.weight)}
             fontWeight={span.weight} fontSize={mm(span.size * plan.scale)} letterSpacing={mm(span.tracking)}
             {...glyphPaint(layer, ink(span.colour), stroke, ink)}>{part.text}</tspan>;
         })}

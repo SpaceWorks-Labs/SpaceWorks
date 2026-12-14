@@ -7,7 +7,7 @@ import { CenteredCardLayout } from "../../components/layouts";
 import { isRetryable } from "../../lib/api/errors";
 import { NewPasswordFields } from "./NewPasswordFields";
 import {
-  CONFIRM_FAILURE_MESSAGE,
+  confirmationFailure,
   RESEND_COOLDOWN_SECONDS,
   confirmOtpPasswordReset,
   isRecoveryUnavailable,
@@ -28,6 +28,7 @@ export function PasswordRecoveryFlow({ recoveryContext, signInHref = "/admin", i
   const [confirmPassword, setConfirmPassword] = useState("");
   const [acknowledgement, setAcknowledgement] = useState("");
   const [error, setError] = useState("");
+  const [passwordError, setPasswordError] = useState("");
   const [pending, setPending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const counting = cooldown > 0;
@@ -67,15 +68,18 @@ export function PasswordRecoveryFlow({ recoveryContext, signInHref = "/admin", i
   const submitConfirmation = async (captchaToken?: string) => {
     setPending(true);
     setError("");
+    setPasswordError("");
     try {
       await confirmOtpPasswordReset({ email: email.trim(), code, new_password: newPassword, ...recoveryContext }, tokenHeaders(captchaToken));
       captcha.reset();
       setStep("success");
     } catch (confirmError) {
-      // All server rejections intentionally share one message. Showing password-policy
-      // details only after a valid OTP would recreate an account-existence oracle.
       if (captcha.catchError(confirmError)) retryWithToken.current = (token) => void submitConfirmation(token);
-      else setError(CONFIRM_FAILURE_MESSAGE);
+      else {
+        const failure = confirmationFailure(confirmError);
+        setError(failure.general);
+        setPasswordError(failure.password);
+      }
     } finally {
       setPending(false);
     }
@@ -115,7 +119,8 @@ export function PasswordRecoveryFlow({ recoveryContext, signInHref = "/admin", i
             pattern="[0-9]{6}" maxLength={6} required value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} />
         </label>
         <NewPasswordFields idPrefix="otp-reset" newPassword={newPassword} confirmPassword={confirmPassword}
-          onNewPasswordChange={setNewPassword} onConfirmPasswordChange={setConfirmPassword} />
+          passwordError={passwordError} onNewPasswordChange={(value) => { setNewPassword(value); setPasswordError(""); }}
+          onConfirmPasswordChange={setConfirmPassword} />
       </> : null}
       {captcha.slot}
       {error ? <p className="mt-3 text-sm text-danger" role="alert">{error}</p> : null}

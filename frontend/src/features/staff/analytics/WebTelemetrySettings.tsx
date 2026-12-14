@@ -13,19 +13,23 @@ export function WebTelemetrySettings({ scope }: { scope: AnalyticsScope }) {
   useEffect(() => { if (query.data) setDraft(structuredClone(query.data.config)); }, [query.data]);
   if (query.isPending) return <LogoLoader label={t`Loading web telemetry settings…`} />;
   if (query.error || !draft) return <p role="alert">{t`Web telemetry settings could not load.`}</p>;
+  const providers: Record<string, string> = {
+    none: t`None`, plausible: t`Plausible`, umami: t`Umami`, ga4: t`Google Analytics 4`,
+    firebase: t`Firebase`, posthog: t`PostHog`, clarity: t`Microsoft Clarity`,
+  };
   const page = (patch: Partial<WebTelemetryConfig["pageview"]>) => setDraft({ ...draft, pageview: { ...draft.pageview, ...patch } });
   const replay = (patch: Partial<WebTelemetryConfig["replay"]>) => setDraft({ ...draft, replay: { ...draft.replay, ...patch } });
   return <section className="grid gap-3 rounded-xl border border-line p-4" aria-labelledby="telemetry-title">
     <h2 id="telemetry-title" className="title-section">{t`Web telemetry`}</h2>
     <p>{t`Collection starts only after a visitor consents. Project identifiers are public.`}</p>
     <label>{t`Page analytics`}<select value={draft.pageview.provider} onChange={e => page({ provider: e.target.value as WebTelemetryConfig["pageview"]["provider"], ...(e.target.value === "firebase" ? { site_id: "" } : {}) })}>
-      {["none", "plausible", "umami", "ga4", "firebase", "posthog"].map(x => <option key={x} value={x}>{x}</option>)}
+      {["none", "plausible", "umami", "ga4", "firebase", "posthog"].map(x => <option key={x} value={x}>{providers[x]}</option>)}
     </select></label>
     <TelemetryProviderHelp provider={draft.pageview.provider} />
     {draft.pageview.provider !== "firebase" ? <label>{t`Site or measurement ID`}<input value={draft.pageview.site_id} onChange={e => page({ site_id: e.target.value })} /></label> : <p>{t`Enter the Firebase Analytics G- measurement ID in Firebase web configuration below.`}</p>}
     <label>{t`Approved endpoint`}<input type="url" value={draft.pageview.endpoint} onChange={e => page({ endpoint: e.target.value })} /></label>
     <label>{t`Session replay`}<select value={draft.replay.provider} onChange={e => replay({ provider: e.target.value as WebTelemetryConfig["replay"]["provider"] })}>
-      {["none", "clarity", "posthog"].map(x => <option key={x} value={x}>{x}</option>)}
+      {["none", "clarity", "posthog"].map(x => <option key={x} value={x}>{providers[x]}</option>)}
     </select></label>
     <TelemetryProviderHelp provider={draft.replay.provider} />
     <p>{t`PostHog replay covers anonymous public home, inventory, events, shop and booking browse pages and About. Clarity replay is limited to anonymous About visits. Private pages and detail pages stay excluded.`}</p>

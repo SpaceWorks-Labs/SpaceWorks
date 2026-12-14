@@ -53,7 +53,7 @@ export function MfaAccountPage() {
   }), onSuccess: (value) => { clearAccessToken(); setPassword(""); setChallenge(value); } });
   const change = useMutation({ mutationFn: (operation: "recovery" | "disable") => staffRequest<{ recovery_codes?: string[] }>(`/auth/mfa/${operation}`, {
     method: "POST", body: JSON.stringify({ password }),
-  }), onSuccess: (value) => { setCodes(value.recovery_codes); setPassword(""); signedOut("Your previous sessions have ended. Sign in again to continue."); } });
+  }), onSuccess: (value) => { setCodes(value.recovery_codes); setPassword(""); signedOut(t`Your previous sessions have ended. Sign in again to continue.`); } });
   if (challenge) return <MfaFlow challenge={challenge} onCancel={() => { setChallenge(undefined); setReady(false); }}
     onComplete={result => { setAccessToken(result.access); setChallenge(undefined); setReady(true); void status.refetch(); }} />;
   const links = <div className="flex flex-wrap gap-4"><Link to={signInHref} className={linkClass}>{ready && returnHref ? t`Back to where you were` : t`Return to sign-in`}</Link>
@@ -84,7 +84,7 @@ export function MfaAccountPage() {
         {enroll.error || change.error ? <ErrorBlock error={(enroll.error ?? change.error)!} /> : null}
       </div> : null },
       ...(person ? [
-        { id: "passkeys", title: t`Passkeys`, rows: <PasskeyList onRecoveryCodes={setCodes} onSignedOut={() => signedOut("You removed the passkey this browser signed in with. Sign in again to continue.")} /> },
+        { id: "passkeys", title: t`Passkeys`, rows: <PasskeyList onRecoveryCodes={setCodes} onSignedOut={() => signedOut(t`You removed the passkey this browser signed in with. Sign in again to continue.`)} /> },
         { id: "devices", title: t`Remembered devices`, rows: <KnownDevicesList /> },
         { id: "linked", title: t`Linked sign-in accounts`, rows: <LinkedSignInList /> },
       ] : []),

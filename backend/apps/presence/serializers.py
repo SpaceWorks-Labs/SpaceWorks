@@ -8,7 +8,7 @@ from drf_spectacular.utils import extend_schema_field
 from apps.makerspaces.account_profile import display_name_for_user
 
 from .models import PresenceSession
-from .privacy import settings_for
+from .privacy import screen_privacy, settings_for
 
 
 class StrictSerializer(serializers.Serializer):
@@ -90,13 +90,22 @@ class PresenceSessionSerializer(serializers.ModelSerializer):
         return self._policies[obj.makerspace_id]
 
 
+class PersonalPresenceSessionSerializer(PresenceSessionSerializer):
+    def get_names_displayed(self, obj) -> bool:
+        hidden = self.context.get("hidden_from_screens")
+        if hidden is None:
+            hidden = screen_privacy(obj.account, obj.makerspace)
+        return not hidden and super().get_names_displayed(obj)
+
+
 class PresenceCurrentSerializer(serializers.Serializer):
     active = serializers.BooleanField()
-    session = PresenceSessionSerializer(allow_null=True)
-    renewable = PresenceSessionSerializer(allow_null=True, required=False)
+    session = PersonalPresenceSessionSerializer(allow_null=True)
+    renewable = PersonalPresenceSessionSerializer(allow_null=True, required=False)
     presets = serializers.ListField(child=serializers.IntegerField(), required=False)
     personal_opt_out_allowed = serializers.BooleanField()
     names_displayed = serializers.BooleanField()
+    hidden_from_screens = serializers.BooleanField(required=False)
 
 
 class PresenceRosterSerializer(PresenceSessionSerializer):

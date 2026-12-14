@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
@@ -19,6 +20,7 @@ from apps.machines.models import (
     MachineUsageEntry,
 )
 from apps.machines.printer_capabilities import validate_machine_payload
+from apps.machines.service_errors import MachineRetired
 from apps.warranty.models import Warranty
 from apps.warranty.status import STATUS_UNKNOWN, warranty_status
 from apps.machines.serializers_machine_types import MachineTypeSerializer
@@ -208,6 +210,20 @@ class MachineSerializer(serializers.ModelSerializer):
 
     def get_image_url(self, obj) -> str | None:
         return public_image_storage.public_url(obj.image_key) or None
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        machine = Machine.objects.select_for_update(no_key=True).get(
+            pk=instance.pk, makerspace_id=instance.makerspace_id,
+        )
+        if not machine.is_active:
+            raise MachineRetired()
+        validated_data.pop("machine_type", None)
+        if validated_data:
+            for field, value in validated_data.items():
+                setattr(machine, field, value)
+            machine.save(update_fields=[*validated_data, "updated_at"])
+        return machine
 
     def get_warranty_status(self, obj) -> str:
         from apps.makerspaces.capability_eligibility import configuration_feature_enabled

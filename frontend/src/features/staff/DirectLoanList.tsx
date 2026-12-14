@@ -37,6 +37,22 @@ export type DirectLoanReturnItem = {
   assets: { asset_id: number; asset_tag: string }[];
 };
 
+function itemSummary(loan: DirectLoan) {
+  const issued = new Map<string, number>();
+  for (const item of loan.items) issued.set(item.product_name, (issued.get(item.product_name) ?? 0) + item.quantity);
+  if (!loan.return_items || loan.status === "returned") {
+    return Array.from(issued, ([name, quantity]) => t`${name} × ${quantity} issued`).join(", ");
+  }
+  const outstanding = new Map<string, number>();
+  for (const item of loan.return_items) {
+    outstanding.set(item.product_name, (outstanding.get(item.product_name) ?? 0) + item.remaining_quantity);
+  }
+  return Array.from(issued, ([name, quantity]) => {
+    const remaining = outstanding.get(name) ?? 0;
+    return t`${name} × ${remaining} out (${quantity} issued)`;
+  }).join(", ");
+}
+
 export function DirectLoanList({
   loans,
   onReturn,
@@ -72,7 +88,7 @@ export function DirectLoanList({
       <span className="flex flex-wrap items-center gap-2"><StatusPill label={loan.status === "checked_out" ? t`Lent` : loan.status === "returned" ? t`Returned` : requestStatusLabel(loan.status)} tone={loan.status === "returned" ? "success" : loan.status === "checked_out" ? "accent" : "neutral"} />
         {loan.due_at && loan.status === "checked_out" ? <span>{t`Due `}<RelativeTime inline date={loan.due_at} /></span> : null}
       </span>
-      <span>{t`Handout #${loan.id} · ${loan.items.map(item => `${item.product_name} × ${item.quantity}`).join(", ")}`}{loan.container_label ? t` · In ${loan.container_label}` : ""}{loan.issued_by ? t` · by ${loan.issued_by.username}` : ""}</span>
+      <span>{t`Handout #${loan.id} · ${itemSummary(loan)}`}{loan.container_label ? t` · In ${loan.container_label}` : ""}{loan.issued_by ? t` · by ${loan.issued_by.username}` : ""}</span>
       {loan.status !== "checked_out" && loan.return_notes ? <span className="break-words">{loan.return_notes}</span> : null}
       {evidenceError?.loanId === loan.id ? <span className="text-danger" role="alert">{evidenceError.message}</span> : null}
       {makerspaceId && loan.request_id ? <LoanChargesDisclosure makerspaceId={makerspaceId} requestId={loan.request_id} /> : null}

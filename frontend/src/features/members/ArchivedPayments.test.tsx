@@ -55,7 +55,7 @@ describe("ArchivedPayments", () => {
           },
         ]);
       }
-      if (path === "/member/makerspaces/7/payments") {
+      if (path === "/member/makerspaces/7/payments?page=1") {
         return Promise.resolve([
           {
             id: 41,
@@ -87,7 +87,7 @@ describe("ArchivedPayments", () => {
       if (path === "/member/archived-payments") {
         return Promise.resolve([{ makerspace: { id: 7, slug: "closed-lab", name: "Closed Lab" }, pending_count: 1, total_count: 1 }]);
       }
-      if (path === "/member/makerspaces/7/payments") {
+      if (path === "/member/makerspaces/7/payments?page=1") {
         return Promise.resolve([{
           id: 42, subject_type: "booking", subject_label: "Room booking", status: "pending", checkout_url: "",
           online_payment_available: false, created_at: "2026-08-11T08:00:00Z", refunds: [],

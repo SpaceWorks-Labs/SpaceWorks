@@ -1,4 +1,19 @@
+from django.utils.translation import gettext
+
+from apps.accounts.account_obligations import lock_obligation_owner
 from apps.hardware_requests.models import HardwareRequest
+from apps.hardware_requests.workflow_errors import RequesterBlocked
+
+
+def lock_active_borrower(makerspace, borrower):
+    borrower = lock_obligation_owner(borrower)
+    # The confirmed-contact principal is deliberately inactive. Its standing is
+    # handled by the contact admission path and keyed to the verified contact.
+    if borrower.pk != makerspace.anonymous_requester_id and (
+        not borrower.is_active or borrower.access_status != borrower.AccessStatus.ACTIVE
+    ):
+        raise RequesterBlocked(gettext("The borrower is no longer in good standing."))
+    return borrower
 
 
 def constraint_name(exc):

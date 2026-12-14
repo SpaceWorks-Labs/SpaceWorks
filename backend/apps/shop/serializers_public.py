@@ -144,6 +144,7 @@ class ShopBuyerOrderSerializer(serializers.Serializer):
     total = MoneyField(**MONEY)
     tax_total = MoneyField(**MONEY)
     amount_due = MoneyField(**MONEY)
+    tax_inclusive = serializers.SerializerMethodField()
     created_at = serializers.DateTimeField()
     expires_at = serializers.DateTimeField(allow_null=True)
     paid_at = serializers.DateTimeField(allow_null=True)
@@ -153,6 +154,10 @@ class ShopBuyerOrderSerializer(serializers.Serializer):
     returns = serializers.SerializerMethodField()
     lines = ShopOrderLineSerializer(many=True)
     space_name = serializers.CharField(source="makerspace.name")
+
+    def get_tax_inclusive(self, order) -> bool:
+        # The stored amounts are frozen at checkout, including for orders before this API field.
+        return order.tax_total > 0 and order.amount_due == order.total
 
     def get_pickup_event_title(self, order) -> str:
         return pickup_event_title(order)

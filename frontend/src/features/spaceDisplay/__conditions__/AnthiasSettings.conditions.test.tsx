@@ -5,6 +5,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
 import { apiError } from "../../../lib/api/errors";
+import { dismissToast, toastStore } from "../../../components/ui/toastStore";
 
 const { staffRequest, memberRequest, publicV1Request } = vi.hoisted(() => ({
   staffRequest: vi.fn(), memberRequest: vi.fn(), publicV1Request: vi.fn(),
@@ -57,7 +58,7 @@ it("shows the player test outcome, syncs and confirms removal before deleting", 
   await waitFor(() => expect(remove).toBeEnabled());
   fireEvent.click(remove);
   const dialog = () => within(screen.getByRole("dialog", { name: "Remove this player?" }));
-  expect(dialog().getByText("SpaceWorks deletes the web assets it made on the player, then forgets it.")).toBeVisible();
+  expect(dialog().getByText("Space Works removes this player from the space and tries to delete the web assets it created on the player.")).toBeVisible();
   fireEvent.click(dialog().getByRole("button", { name: "Cancel" }));
   expect(staffRequest).toHaveBeenCalledTimes(2);
   fireEvent.click(remove);
@@ -68,6 +69,16 @@ it("shows the player test outcome, syncs and confirms removal before deleting", 
     [path + "/7/sync", { method: "POST" }],
     [path + "/7", { method: "DELETE" }],
   ]);
+});
+
+it("reports how many assets remain when a removed player could not be fully cleaned up", async () => {
+  staffRequest.mockResolvedValue({ cleanup_failed_count: 2 });
+  mount(<AnthiasSettings makerspaceId={5} players={[player]} allowPrivate={false} />);
+  fireEvent.click(screen.getByRole("button", { name: /^Remove…?$/ }));
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Remove this player?" })).getByRole("button", { name: "Remove" }));
+  const message = "Player removed. Delete the 2 remaining Space Works assets on the player.";
+  await waitFor(() => expect(toastStore.snapshot()).toContainEqual(expect.objectContaining({ message, tone: "error" })));
+  for (const row of toastStore.snapshot()) if (row.message === message) dismissToast(row.id);
 });
 
 it("edits a player without prefilling or sending its stored password", async () => {

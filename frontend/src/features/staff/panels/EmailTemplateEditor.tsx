@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog, ErrorText, Field, SettingsActions, StatusPill } from "../../../components/ui";
 import { DetailLayout } from "../../../components/layouts";
 import { useSearchParams } from "react-router-dom";
-import { DefaultReference, MergeFields, PreviewPane, TemplateHeader } from "./EmailTemplateEditorParts";
+import { DefaultReference, MergeFields, PreviewPane, TemplateHeader, templateCategoryLabel } from "./EmailTemplateEditorParts";
 import { staffRequest } from "../../../lib/api";
 import { EmailTemplateTypeSelector, type MachineTypeOption } from "./EmailTemplateTypeSelector";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
@@ -160,14 +160,16 @@ export function EmailTemplateEditor({
   return <>
     <DetailLayout title={detail.data?.label ?? t`Email template`} back={onBack ? { label: t`All templates`, onClick: onBack } : undefined}
       status={<StatusPill label={detail.data?.is_overridden ? t`Edited` : t`Default`} tone={detail.data?.is_overridden ? "warn" : "neutral"} />}
-      meta={[`${selected.stream} · to ${selected.audience}`]}
+      meta={[t`${templateCategoryLabel(selected.stream)} · To ${templateCategoryLabel(selected.audience)}`]}
       state={{ status: detail.isLoading ? "loading" : detail.error ? "error" : "ready", error: isRetryable(detail.error) ? (t`Couldn't load the template. Try again.`) : (detail.error instanceof Error ? detail.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(detail.error) ? () => { void detail.refetch(); } : undefined }}
       actions={{ primary: { label: t`Save`, pending: save.isPending, onClick: submit,
         // Never save before the template has loaded: an empty draft would overwrite it.
         disabled: !detail.data, disabledReason: !detail.data ? t`Wait for the template to load.` : undefined },
         secondary: { label: t`Preview`, onClick: () => setTab("preview") },
         overflow: [{ label: selected.machineType ? t`Fall back to space default` : t`Reset to built-in default`, onClick: () => { reset.reset(); setResetDialogOpen(true); }, confirms: true, disabled: reset.isPending || save.isPending }] }}
-      tabs={["edit", "preview", "default"].map(value => { const next = new URLSearchParams(search); next.set("template_view", value); return { key: value, label: value[0].toUpperCase() + value.slice(1), href: `?${next}` }; })} activeTab={tab}
+      tabs={[["edit", t`Edit`], ["preview", t`Preview`], ["default", t`Default`]].map(([value, label]) => {
+        const next = new URLSearchParams(search); next.set("template_view", value); return { key: value, label, href: `?${next}` };
+      })} activeTab={tab}
       main={<div className="grid gap-6">
         <EmailTemplateTypeSelector canEditSpaceDefault={selected.canEditSpaceDefault} types={selected.overridableTypes} selectedTypeId={selected.machineType?.id ?? null} onSelect={onSelectMachineType} />
         {tab === "edit" ? edit : tab === "preview" ? <PreviewPane preview={preview.data} loading={preview.isFetching} error={preview.error} onRetry={isRetryable(preview.error) ? () => { void preview.refetch(); } : undefined} /> : detail.data ? <DefaultReference detail={detail.data} typeOverride={Boolean(selected.machineType)} /> : null}

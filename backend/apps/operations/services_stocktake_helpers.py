@@ -10,6 +10,12 @@ from apps.operations.models import (
 )
 
 
+class StocktakeLineSkipped(Exception):
+    def __init__(self, code, reason):
+        super().__init__(reason)
+        self.code = code
+
+
 def _product_expected(product, condition):
     if condition == StocktakeLine.Condition.AVAILABLE:
         # Decision 1138: units held by an accepted request are still on the shelf, so a faithful shelf count
@@ -52,20 +58,26 @@ def _refuse_product_count_on_individual(product):
 
 
 def _validate_line_scope(stocktake, line):
-    if line.product_id and not line.asset_id:
-        _refuse_product_count_on_individual(line.product)
+    if bool(line.product_id) == bool(line.asset_id):
+        raise ValidationError(gettext("Provide exactly one of product or asset."))
     if line.product_id and line.product.makerspace_id != stocktake.makerspace_id:
         raise ValidationError(gettext("Stocktake line product belongs to another makerspace."))
     if line.asset_id:
         if line.asset.makerspace_id != stocktake.makerspace_id:
             raise ValidationError(gettext("Stocktake line asset belongs to another makerspace."))
-        if line.asset.product_id != line.product_id and line.product_id is not None:
-            raise ValidationError(gettext("Stocktake line asset and product do not match."))
-        _validate_asset_count(line.asset, line.counted_quantity)
-    if line.container_id and line.container.makerspace_id != stocktake.makerspace_id:
+        product = InventoryProduct.objects.filter(
+            pk=line.asset.product_id, makerspace_id=stocktake.makerspace_id,
+        ).first()
+        if product is None:
+            raise ValidationError(gettext("Stocktake line product belongs to another makerspace."))
+        line.asset.product = product
+        _validate_asset_quantity(line.counted_quantity)
+    if line.container_id and (line.container is None or line.container.makerspace_id != stocktake.makerspace_id):
         raise ValidationError(gettext("Stocktake line container belongs to another makerspace."))
     _validate_line_container(stocktake, line.container)
     _validate_item_container(stocktake, line.container, product=line.product, asset=line.asset)
+    if line.product_id:
+        _refuse_product_count_on_individual(line.product)
 
 
 def _validate_line_container(stocktake, container):
@@ -103,21 +115,26 @@ def _validate_line_fresh(line):
     if line.condition == StocktakeLine.Condition.UNKNOWN:
         return
     if line.asset_id:
-        asset = InventoryAsset.objects.select_for_update().get(pk=line.asset_id)
-        current_bucket = _asset_bucket(asset.status)
+        current_bucket = _asset_bucket(line.asset.status)
         if current_bucket is None:
-            raise ValidationError(gettext("Stocktake line asset is no longer stocktakeable; recount before applying."))
+            raise StocktakeLineSkipped(
+                "asset_not_stocktakeable",
+                gettext("Stocktake line asset is no longer stocktakeable; recount before applying."),
+            )
         current = 1 if current_bucket == line.condition else 0
     else:
-        product = InventoryProduct.objects.select_for_update().get(pk=line.product_id)
-        current = _product_expected(product, line.condition)
+        current = _product_expected(line.product, line.condition)
     if current != line.expected_quantity:
-        raise ValidationError(gettext("Stocktake line is stale; recount before applying."))
+        raise StocktakeLineSkipped("stale_count", gettext("Stocktake line is stale; recount before applying."))
+
+
+def _validate_asset_quantity(counted_quantity):
+    if counted_quantity not in (0, 1):
+        raise ValidationError({"counted_quantity": gettext("Asset stocktake counts must be 0 or 1.")})
 
 
 def _validate_asset_count(asset, counted_quantity):
-    if counted_quantity not in (0, 1):
-        raise ValidationError({"counted_quantity": gettext("Asset stocktake counts must be 0 or 1.")})
+    _validate_asset_quantity(counted_quantity)
     if _asset_bucket(asset.status) is None:
         raise ValidationError(
             {"asset_id": gettext("Only available, damaged, or lost assets can be stocktaken.")}
@@ -143,14 +160,12 @@ def _ledger_entries_for_line(actor, stocktake, line):
 
 
 def _asset_ledger_entries(actor, stocktake, line):
-    asset = InventoryAsset.objects.select_for_update().get(pk=line.asset_id)
+    asset = line.asset
     old_status = asset.status
     new_status = _asset_new_status(line)
     entries = []
     old_bucket = _asset_bucket(old_status)
     new_bucket = _asset_bucket(new_status)
-    if old_bucket is None or new_bucket is None:
-        raise ValidationError(gettext("Stocktake line asset is no longer stocktakeable; recount before applying."))
     if old_bucket == new_bucket:
         asset.status = new_status
         asset.save(update_fields=["status", "updated_at"])
@@ -192,8 +207,11 @@ def _apply_ledger_entries(entries):
             kwargs["delta_lost"] = entry.delta
         try:
             availability.apply_stocktake_delta(product, **kwargs)
-        except availability.InsufficientStock:
-            raise ValidationError(gettext("Stocktake adjustment would make inventory negative."))
+        except availability.InsufficientStock as exc:
+            raise StocktakeLineSkipped(
+                "stock_unavailable",
+                gettext("Stocktake adjustment exceeds the stock that can be changed."),
+            ) from exc
 
 
 def _record_adjustment(actor, stocktake, line, entries):

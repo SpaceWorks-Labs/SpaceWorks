@@ -31,7 +31,7 @@ describe("event cross-links (EB9-EB11, 242(g))", () => {
   it("shows the event's loans and guest passes read-only to an Event Manager", async () => {
     api.staffRequest.mockImplementation((path: string) => Promise.resolve(path.endsWith("/loans/")
       ? { enabled: true, results: [{ request_id: 30, status: "issued", holder: "Asha", issued_at: null, due_at: "2026-11-20T10:00:00Z",
-        items: [{ product_name: "Soldering iron", requested: 2, issued: 2, returned: 0 }] }] }
+        items: [{ product_name: "Soldering iron", requested: 2, issued: 2, returned: 0, outstanding: 2 }] }] }
       : path.endsWith("/guest-passes/") ? { enabled: true, results: [{ id: 3, kind: "event", status: "active", holder: "guest1", valid_until: "2026-11-21T10:00:00Z" }] }
       : { count: 1, next: null, previous: null, results: [{ id: 9, event: 7, status: "reported" }] }));
     wrap(<EventCrossLinks makerspaceId={4} eventId={7} />, { tabs: ["incidents"] });

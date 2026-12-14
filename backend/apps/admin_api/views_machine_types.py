@@ -13,7 +13,8 @@ from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_machine_types import MachineTypeAccessSerializer
 from apps.audit import services as audit
 from apps.machines import access, role_scope
-from apps.machines.models import Machine, MachineType
+from apps.machines.metering import pool_unit_for_metering
+from apps.machines.models import Machine, MachineConsumablePool, MachineServiceRequest, MachineType
 from apps.machines.serializers import (
     MachineTypeCreateSerializer,
     MachineTypeSerializer,
@@ -109,6 +110,30 @@ class MachineTypeListCreateView(APIView):
         )
 
 
+def _require_metering_unit_change_allowed(machine_type, unit):
+    pools = MachineConsumablePool.objects.filter(
+        makerspace_id=machine_type.makerspace_id, is_active=True,
+    ).filter(Q(machine_type=machine_type) | Q(machine__machine_type=machine_type))
+    locked_units = list(pools.select_for_update(of=("self",)).order_by("pk").values_list("unit", flat=True))
+    if any(pool_unit != pool_unit_for_metering(unit) for pool_unit in locked_units):
+        raise ValidationError({
+            "capability_config": gettext("Retire active pools in another unit before changing the metering unit."),
+            "code": "machine_type_pool_unit_conflict",
+        })
+    jobs = MachineServiceRequest.objects.filter(makerspace_id=machine_type.makerspace_id).filter(
+        Q(assigned_machine__machine_type=machine_type)
+        | Q(bucket__machine__machine_type=machine_type)
+        | Q(queue__machine_type=machine_type)
+    )
+    if jobs.filter(
+        Q(status=MachineServiceRequest.Status.IN_PROGRESS) | Q(reserved_grams__gt=0) | Q(reserved_quantity__gt=0),
+    ).exists():
+        raise ValidationError({
+            "capability_config": gettext("Finish jobs in progress or with reserved stock before changing the metering unit."),
+            "code": "machine_type_jobs_in_flight",
+        })
+
+
 class MachineTypeDetailView(APIView):
     permission_classes = [IsActiveStaff]
 
@@ -118,7 +143,7 @@ class MachineTypeDetailView(APIView):
         request=MachineTypeUpdateSerializer,
         responses={
             200: MachineTypeSerializer,
-            400: OpenApiResponse(description='Invalid or built-in machine type.'),
+            400: OpenApiResponse(description="Invalid or built-in machine type, machine_type_pool_unit_conflict, or machine_type_jobs_in_flight."),
             403: OpenApiResponse(description='Machine management permission required.'),
             404: OpenApiResponse(description='Machine type not found.'),
         },
@@ -127,23 +152,22 @@ class MachineTypeDetailView(APIView):
         require_module(makerspace_id, 'machines')
         if not rbac.is_space_manager_identity(request.user, makerspace_id):
             raise PermissionDenied()
-        machine_type = get_object_or_404(
-            MachineType.objects.filter(
-                Q(makerspace_id=makerspace_id) | Q(makerspace__isnull=True)
-            ),
-            pk=pk,
-        )
-        if machine_type.is_builtin or machine_type.makerspace_id is None:
-            raise ValidationError(gettext('Built-in machine types cannot be changed.'))
-
-        serializer = MachineTypeUpdateSerializer(
-            machine_type,
-            data=request.data,
-            partial=True,
-        )
-        serializer.is_valid(raise_exception=True)
         try:
             with transaction.atomic():
+                machine_type = get_object_or_404(
+                    MachineType.objects.select_for_update(no_key=True).filter(
+                        Q(makerspace_id=makerspace_id) | Q(makerspace__isnull=True)
+                    ),
+                    pk=pk,
+                )
+                if machine_type.is_builtin or machine_type.makerspace_id is None:
+                    raise ValidationError(gettext('Built-in machine types cannot be changed.'))
+                serializer = MachineTypeUpdateSerializer(machine_type, data=request.data, partial=True)
+                serializer.is_valid(raise_exception=True)
+                if "capability_config" in serializer.validated_data:
+                    unit = serializer.validated_data["capability_config"]["metering_unit"]
+                    if unit != (machine_type.capability_config or {}).get("metering_unit"):
+                        _require_metering_unit_change_allowed(machine_type, unit)
                 machine_type = serializer.save()
                 audit.record(
                     request.user,

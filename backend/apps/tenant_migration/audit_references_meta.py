@@ -81,3 +81,14 @@ AUDIT_META_REFERENCES.update(UNIFIED_ACCOUNT_AUDIT_EDGES)
 # Release-2 lanes L5, L15, L10, L12, U-C, L23, L16, L3, L8, L6, L18, L21a, L21b, L24 and L22 compose in audit_references_meta_r2.py.
 from .audit_references_meta_r2 import lane_edges as _r2_lane_edges  # noqa: E402
 AUDIT_META_REFERENCES.update(_r2_lane_edges())
+AUDIT_META_REFERENCES.update(_reference(
+    R, "machines.MachineConsumable",
+    ("machine_service.consumption_recorded", "consumptions[].machine_consumable_id"),
+    accepts_legacy_source_id=True,
+))
+AUDIT_META_REFERENCES.update(_reference(
+    S, None,
+    ("problem_report.triaged", "quantities[].item_id"),
+    ("request.accepted", "items[].item_id"),
+    ("request.accepted", "items[].product_id"),
+))

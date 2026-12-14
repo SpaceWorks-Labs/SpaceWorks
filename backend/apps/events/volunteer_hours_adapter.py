@@ -6,6 +6,9 @@ still approve each entry in the volunteer queue; importing twice is a no-op (the
 Only members with an active membership at the host space are imported.
 """
 from django.db import IntegrityError, transaction
+from django.db.models import F, IntegerField, OuterRef, Q, Subquery
+from django.db.models.functions import Least
+from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.makerspaces.community_policy import volunteer_on
@@ -20,13 +23,17 @@ def import_verified_hours(actor, makerspace):
             and feature_enabled(makerspace, "events.volunteering")):
         return 0
     from apps.events.contributions.models_shifts import EventContributionHours
-    done = VolunteerHourEntry.objects.filter(
-        makerspace=makerspace, source=VolunteerHourEntry.Source.EVENT_SHIFT).values("source_ref")
+    imported = VolunteerHourEntry.objects.filter(
+        makerspace=makerspace, source=VolunteerHourEntry.Source.EVENT_SHIFT, source_ref=OuterRef("pk"),
+    )
+    members = MakerspaceMembership.objects.filter(makerspace=makerspace, status="active").values("user_id")
     rows = (EventContributionHours.objects.filter(
-        makerspace=makerspace, state__in=("verified", "adjusted"), minutes__gt=0)
-        .exclude(pk__in=done).select_related("signup__member", "signup__shift"))
-    members = set(MakerspaceMembership.objects.filter(makerspace=makerspace, status="active")
-                  .values_list("user_id", flat=True))
+        makerspace=makerspace, state__in=("verified", "adjusted"), signup__member_id__in=members)
+        .annotate(imported_minutes=Subquery(imported.values("minutes")), imported_status=Subquery(imported.values("status")),
+                  eligible_minutes=Least("minutes", 1440, output_field=IntegerField()))
+        .filter(Q(imported_status__isnull=True, minutes__gt=0)
+                | (Q(imported_status=VolunteerHourEntry.Status.PENDING) & ~Q(imported_minutes=F("eligible_minutes"))))
+        .select_related("signup__member", "signup__shift").order_by("pk"))
     created = 0
     with transaction.atomic():
         # Serialise concurrent imports on the space row; the unique source constraint below is the
@@ -34,7 +41,8 @@ def import_verified_hours(actor, makerspace):
         type(makerspace).objects.select_for_update().filter(pk=makerspace.pk).first()
         for hours in rows[:500]:
             signup = hours.signup
-            if signup.member_id not in members:
+            if hours.imported_status is not None:
+                reconcile_imported_hours(actor, hours)
                 continue
             try:
                 with transaction.atomic():
@@ -50,3 +58,29 @@ def import_verified_hours(actor, makerspace):
             audit.record(actor, "membership.volunteer_hours_imported", makerspace=makerspace,
                          meta={"count": created})
     return created
+
+
+def reconcile_imported_hours(actor, hours):
+    """Update a pending import, or flag any reviewed credit for a separate staff decision."""
+    from django.utils.translation import gettext
+
+    entry = VolunteerHourEntry.objects.select_for_update().filter(
+        makerspace_id=hours.makerspace_id, source=VolunteerHourEntry.Source.EVENT_SHIFT, source_ref=hours.pk,
+    ).first()
+    corrected = min(hours.minutes, 1440)
+    if entry is None or entry.minutes == corrected:
+        return
+    previous = entry.minutes
+    if entry.status != VolunteerHourEntry.Status.PENDING:
+        audit.record(actor, "membership.volunteer_hours_correction_needed", makerspace=entry.makerspace,
+                     target=entry, meta={"previous_minutes": previous, "corrected_minutes": corrected})
+        return
+    if corrected:
+        entry.minutes = corrected
+        entry.save(update_fields=["minutes"])
+    else:
+        entry.status, entry.reviewed_by, entry.reviewed_at = VolunteerHourEntry.Status.REJECTED, actor, timezone.now()
+        entry.review_note = gettext("The verified shift credit was corrected to zero minutes.")
+        entry.save(update_fields=["status", "reviewed_by", "reviewed_at", "review_note"])
+    audit.record(actor, "membership.volunteer_hours_corrected", makerspace=entry.makerspace, target=entry,
+                 meta={"previous_minutes": previous, "corrected_minutes": corrected})

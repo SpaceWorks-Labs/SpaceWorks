@@ -8,6 +8,7 @@ import { METHODS, uploadReceipt, words } from "../../finance/financeApi";
 import type { ToBuyItem } from "./ProcurementPanelRows";
 import { vendorKeys, vendorsApi } from "./vendorsApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { localDateIn } from "../../../lib/format";
 
 /** Says what went wrong in words a buyer can act on; a 409 carries a machine code from the ledger. */
 export function markBoughtError(error: unknown) {
@@ -24,11 +25,11 @@ export function markBoughtError(error: unknown) {
 }
 
 /** Records what was paid (once, in the ledger), marks the item received and restocks a consumable it came from. */
-export function MarkBoughtDialog({ item, makerspaceId, vendorsEnabled, onClose, onDone }: {
-  item: ToBuyItem; makerspaceId: number; vendorsEnabled: boolean; onClose: () => void; onDone: () => void;
+export function MarkBoughtDialog({ item, makerspaceId, timeZone, vendorsEnabled, onClose, onDone }: {
+  item: ToBuyItem; makerspaceId: number; timeZone?: string; vendorsEnabled: boolean; onClose: () => void; onDone: () => void;
 }) {
-  const [form, setForm] = useState({ amount: "", currency: "", method: "cash", reference: "", vendor: item.vendor ? String(item.vendor) : "",
-    vendor_name: item.vendor_name ?? "", refill_amount: "", entry_date: new Date().toISOString().slice(0, 10) });
+  const [form, setForm] = useState(() => ({ amount: "", currency: "", method: "cash", reference: "", vendor: item.vendor ? String(item.vendor) : "",
+    vendor_name: item.vendor_name ?? "", refill_amount: "", entry_date: localDateIn(timeZone) }));
   const [file, setFile] = useState<File | null>(null);
   const vendors = useQuery({ queryKey: vendorKeys.list(makerspaceId, false), queryFn: () => vendorsApi.list(makerspaceId), enabled: vendorsEnabled });
   const needsRefill = Boolean(item.source_consumable);

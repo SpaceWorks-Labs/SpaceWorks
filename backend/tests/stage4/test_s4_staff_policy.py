@@ -3,6 +3,7 @@ import pytest
 
 from apps.accounts.models import User
 from apps.machines.models import MachineType
+from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.role_catalog import BUILTIN_ROLE_SLUGS
 from tests.account_split.p3_helpers import context
 from tests.accounts.account_factories import make_membership
@@ -23,6 +24,8 @@ def ctx(settings):
 
 @pytest.mark.parametrize("actor", ["root", "manager"])
 def test_policy_choices_match_assignable_types_and_create_machine_scope(ctx, actor):
+    ctx.space.enabled_modules = sorted(set(ctx.space.enabled_modules) | {"machines"})
+    ctx.space.save(update_fields=["enabled_modules"])
     local = MachineType.objects.create(makerspace=ctx.space, slug="s4-local", name="Local laser")
     builtin = MachineType.objects.create(is_builtin=True, slug="s4-global", name="Global built-in")
     foreign = MachineType.objects.create(makerspace=ctx.other, slug="s4-foreign", name="Foreign laser")
@@ -35,7 +38,11 @@ def test_policy_choices_match_assignable_types_and_create_machine_scope(ctx, act
     assert {local.pk, builtin.pk} <= ids and foreign.pk not in ids
     assert all(set(row) == {"id", "name"} for row in choices)
     seeded = set(ctx.space.roles.values_list("slug", flat=True))
-    expected = {slug for slug in BUILTIN_ROLE_SLUGS if slug in seeded and slug != "member" and (slug != "space_manager" or actor == "root")}
+    domains = {"machine_manager": "machines", "technician": "machines", "event_manager": "events",
+               "booking_manager": "bookings", "shop_manager": "shop"}
+    expected = {slug for slug in BUILTIN_ROLE_SLUGS if slug in seeded and slug != "member"
+                and (slug != "space_manager" or actor == "root")
+                and (slug not in domains or module_enabled(ctx.space, domains[slug]))}
     assert {row["slug"] for row in policy["grantable_roles"]} == expected
     assert "no-store" in response["Cache-Control"]
     scoped, refused = (User.objects.create_user(f"s4-{kind}-{actor}") for kind in ("scoped", "foreign"))

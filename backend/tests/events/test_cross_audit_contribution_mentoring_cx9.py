@@ -92,9 +92,12 @@ def test_private_collections_pair_unrelated_and_unconfirmed_with_missing_event(n
                 if route == "member-help-collection":
                     assert (own.data["results"][0]["team_id"], own.data["results"][0]["origin"]) == (None, "attendee")
                 elif route == "member-office-hours-booking-list":
+                    slot = retained[1]
                     assert own.json() == {**EMPTY, "count": 1, "results": [{"id": retained[2].pk,
                         "event_id": event.pk, "version": 1, "allowed_actions": ["cancel"],
-                        "state": "booked", "slot_id": retained[1].pk, "team_id": None}]}
+                        "state": "booked", "slot_id": slot.pk, "team_id": None, "slot_task": slot.task,
+                        "slot_starts_at": slot.starts_at.isoformat().replace("+00:00", "Z"),
+                        "slot_ends_at": slot.ends_at.isoformat().replace("+00:00", "Z")}]}
                 if original is None:
                     original = own.json()
                 assert own.json() == original

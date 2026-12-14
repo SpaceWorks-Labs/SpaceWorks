@@ -37,7 +37,8 @@ def active_member(actor):
 
 
 def run(*, actor, event_id, operation_id, payload, action, feature, permission,
-        mutate, authorize=None, account_ids=(), authority_ids=(), status=200, capability_command="contributions.commands.run" ):
+        mutate, authorize=None, account_ids=(), authority_ids=(), status=200,
+        capability_command="contributions.commands.run", audit_reason_code=None):
     """authorize runs again on replay; mutate must contain no external I/O.
 
     G owns EventCommandReceipt and the combined fence adapter. This package never
@@ -117,8 +118,10 @@ def run(*, actor, event_id, operation_id, payload, action, feature, permission,
             receipt_model.objects.create(event=event, actor=actor, operation_uuid=operation_id,
                 request_sha256=request_hash, response_reference={"model": row._meta.label_lower,
                     "id": row.pk, "status": status})
-            record(actor, f"event.programme.{action}", makerspace=event.makerspace, target=row,
-                   meta={"event_id": event.pk, "version": row.version})
+            meta = {"event_id": event.pk, "version": row.version}
+            if audit_reason_code:
+                meta["reason_code"] = audit_reason_code
+            record(actor, f"event.programme.{action}", makerspace=event.makerspace, target=row, meta=meta)
             return CommandResult(row=row, status=status, replayed=False)
 
 

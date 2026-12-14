@@ -7,6 +7,8 @@ from django.apps import apps
 from .archive_stream import PORTABLE_DATASETS
 from .models_import_job import ImportIdentityDecision
 from .protocol_errors import MembershipDependencyError
+from .row_conditions import condition_matches
+from .target_projection_rows import ROW_POLICIES, RowDisposition
 
 
 def validate_membership_dispositions(archive, decisions):
@@ -56,7 +58,11 @@ def validate_membership_dispositions(archive, decisions):
         )
         if not dependency_fields:
             continue
+        policy = ROW_POLICIES.get(label)
         for row in archive.rows(label):
+            if (policy is not None and policy.disposition is RowDisposition.DROP
+                    and condition_matches(policy.condition, row)):
+                continue
             if any(str(row.get(field.attname, "")) in membership_ids for field in dependency_fields):
                 conflicts[label] += 1
 

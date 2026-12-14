@@ -6,6 +6,8 @@ finance ledger and never payouts. An area appears only while its module is on fo
 (the platform bundle carries every area); ``MODULE`` names that switch, ``None`` is core.
 """
 
+from .db_names import PLATFORM_SCHEMA
+
 AREAS = ("inventory", "machines", "events", "bookings", "money", "membership")
 MODULE = {"inventory": None, "machines": "machines", "events": "events", "bookings": "bookings",
           "money": None, "membership": "membership"}
@@ -29,6 +31,12 @@ def _per_day(view, column, value="count(*)", where=""):
     extra = f" AND {where}" if where else ""
     return (f"SELECT date_trunc('day', {column}) AS time, {value} AS value FROM {{schema}}.{view} "
             f"WHERE $__timeFilter({column}){extra} GROUP BY 1 ORDER BY 1")
+
+
+def _money_per_day(kind):
+    return ("SELECT date_trunc('day', entry_date) AS time, currency{space_column}, sum(amount) AS value "
+            "FROM {schema}.finance_ledger WHERE $__timeFilter(entry_date) AND NOT is_void "
+            f"AND kind = '{kind}' GROUP BY time, currency{{space_group}} ORDER BY time")
 
 
 def _by(view, column, value="count(*)", where=""):
@@ -63,17 +71,16 @@ PANELS = {
         _table("Bookings by state", _by("bookings", "status")),
     ),
     "money": (
-        _series("Ledger money in per day", _per_day("finance_ledger", "entry_date", "sum(amount)",
-                                                    "kind = 'receipt' AND NOT is_void")),
-        _series("Ledger expenses per day", _per_day("finance_ledger", "entry_date", "sum(amount)",
-                                                    "kind = 'expense' AND NOT is_void")),
+        _series("Ledger money in per day", _money_per_day("receipt")),
+        _series("Ledger expenses per day", _money_per_day("expense")),
         _table("Charges by state and currency",
-               "SELECT status, currency, count(*) AS charges, sum(amount) AS amount FROM {schema}.payments "
-               "GROUP BY 1, 2 ORDER BY 1, 2"),
+               "SELECT status, currency{space_column}, count(*) AS charges, sum(amount) AS amount "
+               "FROM {schema}.payments GROUP BY status, currency{space_group} ORDER BY status, currency"),
     ),
     "membership": (
-        _stat("People with a membership", "SELECT count(*) FROM {schema}.members"),
-        _series("New members per day", _per_day("members", "created_at")),
+        _stat("Active community members", "SELECT count(*) FROM {schema}.members WHERE track = 'community' AND status = 'active'"),
+        _series("New active community members per day", _per_day("members", "created_at",
+                                                               where="track = 'community' AND status = 'active'")),
         _table("Membership terms by state", _by("membership_terms", "status")),
         _table("Card jobs by state", _by("card_jobs", "state")),
     ),
@@ -89,7 +96,11 @@ def _panel(number, spec, datasource, schema):
         "datasource": datasource,
         "fieldConfig": {"defaults": {}, "overrides": []}, "options": {},
         "targets": [{"refId": "A", "datasource": datasource, "editorMode": "code", "rawQuery": True,
-                     "format": fmt, "rawSql": sql.format(schema=schema)}],
+                     "format": fmt, "rawSql": sql.format(
+                         schema=schema,
+                         space_column=", 'Space ' || makerspace_id::text AS space" if schema == PLATFORM_SCHEMA else "",
+                         space_group=", makerspace_id" if schema == PLATFORM_SCHEMA else "",
+                     )}],
     }
 
 

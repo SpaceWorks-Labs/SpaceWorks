@@ -53,7 +53,7 @@ def refuse_missing_enrollment(view):
     raise EnrollmentRejected()
 
 
-def admits_locked_label_result(view, targets):
+def admits_locked_device(view, targets):
     request = view.request
     makerspace_id = getattr(request, "selected_makerspace_id", None)
     if makerspace_id is None or tuple(targets) != (makerspace_id,):
@@ -83,6 +83,8 @@ def admits_locked_label_result(view, targets):
             return False
         request.user = DevicePrincipal.from_device(device)
         view.check_permissions(request)
+        if request.resolver_match.view_name == "devices:device-heartbeat":
+            return True
         return prints_labels(device) and LabelPrintCommand.objects.filter(
             pk=view.kwargs["pk"], device=device, makerspace_id=makerspace_id,
         ).exists()

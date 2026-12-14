@@ -172,14 +172,23 @@ class CardAssetFinalizeSerializer(serializers.Serializer):
 
 class CardJobSerializer(serializers.ModelSerializer):
     progress = serializers.SerializerMethodField()
+    capped = serializers.SerializerMethodField()
+    revoked_skips = serializers.SerializerMethodField()
     download_ready = serializers.SerializerMethodField()
     save_url = serializers.SerializerMethodField()
 
     class Meta:
         model = CardJob
         fields = ("id", "kind", "scope", "scope_id", "state", "total", "done", "failed", "progress", "error_code",
-                  "download_ready", "result_expires_at", "save_url", "created_at", "started_at", "finished_at")
+                  "download_ready", "result_expires_at", "save_url", "created_at", "started_at", "finished_at",
+                  "capped", "revoked_skips")
         read_only_fields = fields
+
+    def get_capped(self, obj) -> int:
+        return (obj.params or {}).get("capped", 0)
+
+    def get_revoked_skips(self, obj) -> int:
+        return (obj.params or {}).get("revoked_skips", 0)
 
     def get_progress(self, obj) -> int:
         return round(100 * (obj.done + obj.failed) / obj.total) if obj.total else 0

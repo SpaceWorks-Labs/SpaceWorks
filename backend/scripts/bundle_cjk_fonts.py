@@ -5,13 +5,17 @@ https://github.com/notofonts/noto-cjk/blob/Sans2.004/Sans/README.md
 """
 
 import hashlib
+import json
 from io import BytesIO
+from pathlib import Path
 from urllib.request import urlopen
 
+from fontTools import subset
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
-from apps.operations.printable_fonts import BUNDLED_FONT_ROOT
+from apps.operations.printable_fonts import BUNDLED_FONT_ROOT, fallback_chain, font_cmap, font_paths
+from apps.card_designs.fonts import CANVAS_FONT_ROOT, code_ranges
 
 REVISION = "523d033d6cb47f4a80c58a35753646f5c3608a78"
 BASE = f"https://raw.githubusercontent.com/notofonts/noto-cjk/{REVISION}"
@@ -23,6 +27,46 @@ SHA256 = {
     "KR": "9e1d729e7e2b36f9ef439da102f8c134c10aabe46f1c843bf0aca5c043b86f76",
     "LICENSE": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2",
 }
+CJK_RANGES = ((0x1100, 0x11FF), (0x2E80, 0xA4CF), (0xA960, 0xA97F), (0xAC00, 0xD7FF), (0xF900, 0xFAFF),
+              (0xFE10, 0xFE6F), (0xFF00, 0xFFEF), (0x16FE0, 0x18DFF), (0x1AFF0, 0x1B2FF),
+              (0x1F200, 0x1F2FF), (0x20000, 0x323AF))
+SUBSET_SIZE = 512
+
+
+def canvas_subsets(bold):
+    """Partition exact cmap coverage in the same precedence order as the PDF fallback."""
+    remaining = {code for first, last in CJK_RANGES for code in range(first, last + 1)}
+    for filename in fallback_chain("sans", bold):
+        covered = remaining.intersection(font_cmap(filename))
+        remaining.difference_update(covered)
+        ordered = sorted(covered)
+        for offset in range(0, len(ordered), SUBSET_SIZE):
+            yield filename, ordered[offset:offset + SUBSET_SIZE]
+
+
+def bundle_canvas_fonts():
+    folder = CANVAS_FONT_ROOT
+    folder.mkdir(parents=True, exist_ok=True)
+    manifest = {"regular": [], "bold": []}
+    options = subset.Options(layout_features=["*"], name_IDs=[0, 1, 2, 3, 4, 5, 6, 13, 14])
+    for bold, label in ((False, "regular"), (True, "bold")):
+        for index, (filename, codes) in enumerate(canvas_subsets(bold)):
+            with TTFont(font_paths()[filename], lazy=True, recalcTimestamp=False) as font:
+                partition = subset.Subsetter(options)
+                partition.populate(unicodes=codes)
+                partition.subset(font)
+                output = BytesIO()
+                font.save(output)
+            data = output.getvalue()
+            name = f"{label}-{index}-{hashlib.sha256(data).hexdigest()[:12]}"
+            (folder / f"{name}.ttf").write_bytes(data)
+            manifest[label].append({"id": name, "ranges": code_ranges(codes)})
+    (folder / "coverage.json").write_text(json.dumps(manifest, separators=(",", ":")), encoding="utf-8")
+    (folder / "OFL-Noto-CJK.txt").write_bytes((BUNDLED_FONT_ROOT / "OFL-Noto-CJK.txt").read_bytes())
+    for package in ("fonts-noto-core", "fonts-noto-extra"):
+        licence = Path("/usr/share/doc") / package / "copyright"
+        if licence.is_file():
+            (folder / f"{package}-copyright.txt").write_bytes(licence.read_bytes())
 
 
 def _verified(data, name):
@@ -57,3 +101,4 @@ def bundle():
 
 if __name__ == "__main__":
     bundle()
+    bundle_canvas_fonts()

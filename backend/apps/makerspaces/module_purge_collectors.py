@@ -126,7 +126,7 @@ def _chat_destinations_delete(makerspace, channel):
     from apps.integrations.models_destinations import NotificationDestination
     from apps.integrations.models_endpoints import ChannelConfiguration
 
-    ChannelConfiguration.objects.filter(makerspace=makerspace, channel=channel).delete()
+    _delete(ChannelConfiguration.objects.filter(makerspace=makerspace, channel=channel))
 
     deleted, labels = _delete(
         NotificationDestination.objects.filter(makerspace=makerspace, channel=channel)

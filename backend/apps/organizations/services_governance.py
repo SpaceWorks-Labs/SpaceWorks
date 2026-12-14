@@ -12,7 +12,7 @@ from apps.organizations import governance
 from apps.organizations.access import is_superadmin, lock_governance_membership
 from apps.organizations.models import Organization, OrganizationMembership
 from apps.organizations.services_console import OrganizationConflict
-from apps.organizations.services_invitations import _authority_actions, _clean_actions
+from apps.organizations.services_invitations import _authority_actions, _clean_actions, require_approved_for_grants
 
 
 def assert_governor_remains(organization, *, replaced_id, status=None, actions=None, deleting=False):
@@ -92,6 +92,7 @@ def update_membership(organization, membership_id, *, actor, **changes):
     held = lock_governance_membership(actor, locked, governance.MANAGE_ORGANIZATION_MEMBERS)
     target = get_object_or_404(locked.memberships.select_for_update(), pk=membership_id)
     held_governance, held_grants = _authority_actions(actor, held)
+    grant_changes = {}
     for field, allowed, possessed in (
         ("governance_actions", governance.GOVERNANCE_ACTIONS, held_governance),
         ("granted_actions", rbac.ORGANIZATION_GRANTABLE_ACTIONS, held_grants),
@@ -100,11 +101,17 @@ def update_membership(organization, membership_id, *, actor, **changes):
             proposed = _clean_actions(changes[field], allowed, field)
             # A governor can revoke authority they lack, but cannot confer it.
             additions = set(proposed) - set(getattr(target, field) or [])
+            if additions:
+                require_approved_for_grants(locked)
             if not additions.issubset(possessed):
                 raise PermissionDenied(gettext("You cannot grant authority you do not hold."))
+            removed = set(getattr(target, field) or []) - set(proposed)
+            if additions or removed:
+                grant_changes[field] = {"added": sorted(additions), "removed": sorted(removed)}
             changes[field] = proposed
     if (target.status == OrganizationMembership.Status.SUSPENDED
             and changes.get("status") == OrganizationMembership.Status.ACTIVE):
+        require_approved_for_grants(locked)
         if (not set(changes.get("governance_actions", target.governance_actions)).issubset(held_governance)
                 or not set(changes.get("granted_actions", target.granted_actions)).issubset(held_grants)):
             raise PermissionDenied(gettext("You cannot reactivate authority you do not hold."))
@@ -113,12 +120,15 @@ def update_membership(organization, membership_id, *, actor, **changes):
         actions=changes.get("governance_actions"),
     )
     changed = [field for field, value in changes.items() if getattr(target, field) != value]
+    before = {field: getattr(target, field) for field in changed}
     for field in changed:
         setattr(target, field, changes[field])
     if changed:
         target.save(update_fields=[*changed, "updated_at"])
         audit.record(actor, "organization.membership_updated", target=target,
-                     meta={"fields": sorted(changed), "status": target.status})
+                     meta={"fields": sorted(changed), "status": target.status,
+                           "before": before, "after": {field: getattr(target, field) for field in changed},
+                           "grant_changes": grant_changes})
     return target
 
 
@@ -131,8 +141,16 @@ def delete_organization(organization, *, actor):
     if not is_superadmin(actor):
         lock_governance_membership(actor, locked, governance.MANAGE_ORGANIZATION_PROFILE)
     assert_deletable(locked)
+    memberships = list(locked.memberships.select_for_update().order_by("pk"))
+    for membership in memberships:
+        audit.record(actor, "organization.membership_deleted", target=membership, meta={
+            "organization_slug": locked.slug,
+            "user_id": membership.user_id,
+            "before": {"status": membership.status, "governance_actions": membership.governance_actions,
+                       "granted_actions": membership.granted_actions},
+        })
     audit.record(actor, "organization.deleted", target=locked,
-                 meta={"membership_count": locked.memberships.count(),
+                 meta={"membership_count": len(memberships),
                        "invitation_count": locked.invitations.count()})
     from django.db import connection
     from django.utils import timezone

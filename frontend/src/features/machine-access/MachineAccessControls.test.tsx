@@ -11,7 +11,8 @@ const api = vi.hoisted(() => ({ staffRequest: vi.fn(), memberRequest: vi.fn(), g
 vi.mock("../../lib/api", async original => ({ ...(await original<object>()), staffRequest: api.staffRequest, memberRequest: api.memberRequest }));
 vi.mock("../staff/machinesApi", async original => ({ ...(await original<object>()), getMachines: api.getMachines, getMachineTypes: api.getMachineTypes }));
 
-const wrap = (node: ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{node}</QueryClientProvider>);
+const wrap = (node: ReactNode, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) =>
+  render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);
 const targets = { types: [{ id: 2, name: "Laser" }], machines: [{ id: 9, name: "Epilog", machine_type: 2 }] };
 
 beforeEach(() => { Object.values(api).forEach(mock => mock.mockReset()); });
@@ -35,11 +36,14 @@ describe("machine access api", () => {
 describe("OpenToAllToggle", () => {
   it("saves the switch and explains the consequence of each state", async () => {
     api.staffRequest.mockResolvedValue({ open_to_all_members: true });
-    wrap(<OpenToAllToggle machineId={9} makerspaceId={4} value={false} canEdit />);
+    const client = new QueryClient();
+    client.setQueryData(["machine", 9], { open_to_all_members: false });
+    wrap(<OpenToAllToggle machineId={9} makerspaceId={4} value={false} canEdit />, client);
     expect(screen.getByText("Members need access from a space manager before they can use this machine.")).toBeVisible();
     fireEvent.click(screen.getByRole("checkbox", { name: "Open to all members" }));
     expect(await screen.findByText("Any active member can use this machine without being given access.")).toBeVisible();
     expect(api.staffRequest).toHaveBeenCalledWith("/admin/machines/9/open-access", { method: "PATCH", body: JSON.stringify({ open_to_all_members: true }) });
+    expect(client.getQueryState(["machine", 9])?.isInvalidated).toBe(true);
   });
 
   it("is read-only without permission and shows a failed save", async () => {
@@ -113,6 +117,29 @@ describe("RegisterMachineAccessBar", () => {
     expect(JSON.parse(api.staffRequest.mock.calls[0][1].body)).toMatchObject({ membership_ids: [11, 12], machine_type_id: 2 });
   });
 
+  it("keeps admitted failed memberships selected and retries only failures after a partial save", async () => {
+    api.staffRequest.mockResolvedValueOnce({
+      granted: [{ member: 1 }, { member: 2 }],
+      failed: [{ member_id: 3, membership_id: 13, detail: "Certification expired." },
+        { member_id: 4, detail: "An active member of this makerspace is required." }],
+    }).mockResolvedValueOnce({ granted: [{ member: 3 }, { member: 4 }], failed: [] });
+    const onRemaining = vi.fn();
+    const onDone = vi.fn();
+    wrap(<RegisterMachineAccessBar makerspaceId={4} selected={[11, 12, 13, 14]} onDone={onDone}
+      onRemaining={onRemaining} memberName={id => id === 13 ? "Bo" : undefined} />);
+    fireEvent.click(screen.getByRole("button", { name: "Give machine access to 4 selected" }));
+    await screen.findByRole("option", { name: "Laser" });
+    fireEvent.change(screen.getByLabelText("Machine or machine type"), { target: { value: "type:2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Give access" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Bo · Certification expired.");
+    expect(onRemaining).toHaveBeenCalledExactlyOnceWith([13]);
+    fireEvent.click(screen.getByRole("button", { name: "Give access" }));
+    await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
+    expect(JSON.parse(api.staffRequest.mock.calls[1][1].body)).toEqual({
+      member_ids: [3, 4], machine_type_id: 2, expires_at: null, note: "",
+    });
+  });
+
   it("stays open and counts the failures", async () => {
     api.staffRequest.mockResolvedValue({ granted: [], failed: [{ member_id: 1, detail: "no" }] });
     const onDone = vi.fn();
@@ -121,7 +148,8 @@ describe("RegisterMachineAccessBar", () => {
     await screen.findByRole("option", { name: "Epilog" });
     fireEvent.change(screen.getByLabelText("Machine or machine type"), { target: { value: "machine:9" } });
     fireEvent.click(screen.getByRole("button", { name: "Give access" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("1 members could not be given access.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("1 member could not be given access.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Member #1 · no");
     expect(onDone).not.toHaveBeenCalled();
   });
 });

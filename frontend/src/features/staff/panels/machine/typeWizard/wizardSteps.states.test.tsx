@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StructuredApiError } from "../../../../../lib/api/errors";
@@ -119,6 +119,7 @@ describe("StepAccess, StepMaintenance, StepPricing and StepSafety states", () =>
     const open = await screen.findByRole("button", { name: "Open every machine of this type" });
     await waitFor(() => expect(open).toBeEnabled());
     fireEvent.click(open);
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Open machines" }));
     await waitFor(() => expect(screen.getByText("Access updated.")).toBeVisible());
     expect(staffRequest.mock.calls.filter(([path]) => String(path).includes("open")).length).toBeGreaterThan(0);
     unmount();
@@ -129,7 +130,8 @@ describe("StepAccess, StepMaintenance, StepPricing and StepSafety states", () =>
   });
 
   it("creates a checklist item on every machine of the type once, then marks it created", async () => {
-    serve({ "/machines": machines, "POST /admin/makerspaces/1/machines/1/maintenance/schedules/": {} });
+    serve({ "/machines": machines, "GET /admin/makerspaces/1/machines/1/maintenance/schedules/": { results: [], next: null },
+      "POST /admin/makerspaces/1/machines/1/maintenance/schedules/": {} });
     renderWithQuery(<StepMaintenance ctx={context()} />);
     const button = await screen.findByRole("button", { name: "Create on every machine" });
     await waitFor(() => expect(button).toBeEnabled());
@@ -144,7 +146,8 @@ describe("StepAccess, StepMaintenance, StepPricing and StepSafety states", () =>
     const { unmount } = renderWithQuery(<StepMaintenance ctx={context({ spec: { ...baseSpec, maintenance: [] } as never })} />);
     expect(await screen.findByText(/no maintenance checklist/)).toBeVisible();
     unmount();
-    serve({ "/machines": machines, "POST /admin/makerspaces/1/machines/1/maintenance/schedules/": refusal("Machine is retired.") });
+    serve({ "/machines": machines, "GET /admin/makerspaces/1/machines/1/maintenance/schedules/": { results: [], next: null },
+      "POST /admin/makerspaces/1/machines/1/maintenance/schedules/": refusal("Machine is retired.") });
     renderWithQuery(<StepMaintenance ctx={context()} />);
     const button = await screen.findByRole("button", { name: "Create on every machine" });
     await waitFor(() => expect(button).toBeEnabled());
@@ -206,7 +209,15 @@ describe("TypeDocuments states", () => {
       "/documents/3": refusal("That file is no longer in storage.") });
     renderWithQuery(<TypeDocuments makerspaceId={1} typeId={9} />);
     expect(await screen.findByText(/Staff only/)).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Open Manual" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("That file is no longer in storage.");
+    const close = vi.fn();
+    const open = vi.spyOn(window, "open").mockReturnValue({
+      close, document: document.implementation.createHTMLDocument(),
+    } as unknown as Window);
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Open Manual" }));
+      expect(open).toHaveBeenCalledExactlyOnceWith("", "_blank");
+      expect(await screen.findByRole("alert")).toHaveTextContent("That file is no longer in storage.");
+      expect(close).toHaveBeenCalledOnce();
+    } finally { open.mockRestore(); }
   });
 });

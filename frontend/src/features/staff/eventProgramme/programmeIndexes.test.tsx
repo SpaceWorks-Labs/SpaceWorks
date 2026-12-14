@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ProgrammeTeamsPanel } from "./ProgrammeTeamsPanel";
 import { staffRequest } from "../../../lib/api";
@@ -13,10 +13,18 @@ it("loads scoped teams/projects and sends versioned review to its actual route",
     return { count: 1, next: null, previous: null, results: [{ id: 7, name: "Copper", state: "locked", version: 2, member_count: 3, eligibility_issue: false }] } as never;
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const invalidate = vi.spyOn(client, "invalidateQueries");
   render(<QueryClientProvider client={client}><ProgrammeTeamsPanel eventId={42} canTriage /></QueryClientProvider>);
   expect(await screen.findByText("Sensor · Copper")).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Meets the submission policy." } });
+  fireEvent.change(screen.getByLabelText("Eligibility"), { target: { value: "ineligible" } });
+  fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Missing the required work." } });
   fireEvent.click(screen.getByText("Save project review"));
+  const dialog = await screen.findByRole("dialog", { name: "Disqualify project?" });
+  expect(within(dialog).getByText(/opens a refund case/)).toBeVisible();
+  expect(vi.mocked(staffRequest).mock.calls.some(([path]) => String(path).includes("/triage/"))).toBe(false);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Disqualify project" }));
   await waitFor(() => expect(vi.mocked(staffRequest).mock.calls.some(([path, init]) => String(path).includes("/triage/") && JSON.parse(String(init?.body)).expected_version === 3)).toBe(true));
+  await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["hackathon-judging"] }));
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["refund-cases"] });
   client.clear();
 });

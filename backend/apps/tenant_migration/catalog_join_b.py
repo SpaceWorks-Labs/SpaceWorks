@@ -8,7 +8,7 @@ personal answers never travel, as for `MemberAnswer`).
 _FIELDS = {
     "forms_quiz.FormVersion": "id makerspace form_key revision schema created_by created_at",
     "forms_quiz.Quiz": "id makerspace title description schema revision created_by archived_at created_at updated_at",
-    "forms_quiz.QuizAttempt": ("id makerspace quiz membership number quiz_revision answers result status "
+    "forms_quiz.QuizAttempt": ("id makerspace quiz membership number quiz_revision operation_id operation_digest answers result status "
                                "submitted_at graded_at graded_by"),
 }
 PROJECTED_LABELS = frozenset(_FIELDS)
@@ -37,4 +37,6 @@ def unique_rules(remap, policy):
         # FormVersion's revision key includes the makerspace column, so the guard treats it as tenant-scoped.
         ("forms_quiz.QuizAttempt", "uniq_quiz_attempt_number"): policy(
             remap, "Keyed on remapped quiz and membership references; duplicate tuples refuse."),
+        ("forms_quiz.QuizAttempt", "uniq_quiz_attempt_operation"): policy(
+            remap, "Quiz and membership references remap. The source operation key is omitted, so imported attempts use null."),
     }

@@ -143,7 +143,7 @@ class SpaceHostingInvoiceSerializer(HostingInvoiceSerializer):
 class HostingInvoiceCreateSerializer(serializers.Serializer):
     billing_contact_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), max_length=50, required=False, default=list)
     makerspace_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
-    amount_minor = serializers.IntegerField(min_value=1)
+    amount_minor = serializers.IntegerField(min_value=1, max_value=2147483647)
     currency = serializers.RegexField(r"^[A-Za-z]{3}$")
     description = serializers.CharField(max_length=300)
     due_on = serializers.DateField()

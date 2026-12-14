@@ -2,7 +2,11 @@ import { memberRequest } from "../../lib/api";
 
 export type AccountProfile = { display_name: string; first_name: string; last_name: string; phone: string };
 export type AccountSession = { id: string; kind: "web" | "device"; created_at: string; expires_at: string | null; last_used_at: string | null; current: boolean };
-export type AccountMembership = { status: "active" | "revoked"; renewal_cancelled_at: string | null };
+export type AccountMembership = {
+  status: "active" | "revoked";
+  renewal_cancelled_at: string | null;
+  renewal_credit_review_pending?: boolean;
+};
 export type SubjectExport = { id: string; status: "pending" | "running" | "available" | "failed"; expires_at: string; created_at: string; failure_code?: string; failure_detail: string };
 export type Page<T> = { count: number; next: string | null; previous: string | null; results: T[] };
 export const accountKey = (id: number) => ["member", "account", id] as const;

@@ -10,6 +10,8 @@ from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
 from apps.audit import services as audit
+from apps.devices.services_locks import lock_tenant
+from apps.hardware_requests.submission_idempotency import IdempotencyKeyReused, SubmissionKey
 from apps.devices.models import ShelfCheck
 from apps.devices.services_adapter_core import AdapterError
 from apps.devices.services_shelf_pointer import Action, _live_poses, authorize
@@ -35,8 +37,18 @@ def locations(actor, makerspace_id, prefix=""):
              "covered": r["storage_location"] in covered} for r in counts[:MAX_LOCATIONS]]
 
 
-def record(actor, makerspace_id, scope_label, entries):
+@transaction.atomic
+def record(actor, makerspace_id, scope_label, entries, *, idempotency_key=None):
     authorize(actor, makerspace_id, CHECK_ACTIONS)
+    makerspace = lock_tenant(makerspace_id)
+    submission = SubmissionKey.parse(idempotency_key, actor=actor, operation="devices.shelf_check", payload={})
+    entries = [{"location": e["location"], "status": e["status"], "note": e.get("note", "")} for e in entries]
+    if submission is not None:
+        prior = ShelfCheck.objects.filter(makerspace=makerspace, checked_by=actor, submission_key=submission.key).first()
+        if prior is not None:
+            if (prior.scope_label, prior.entries) != (scope_label, entries):
+                raise IdempotencyKeyReused()
+            return prior
     known = set(_products(makerspace_id).values_list("storage_location", flat=True).distinct())
     seen = set()
     for entry in entries:
@@ -44,17 +56,14 @@ def record(actor, makerspace_id, scope_label, entries):
             raise AdapterError("invalid_location", "Each location must be one of this space's storage locations, once.")
         seen.add(entry["location"])
     ok = sum(1 for e in entries if e["status"] == "ok")
-    from apps.makerspaces.models import Makerspace
-    makerspace = Makerspace.objects.get(pk=makerspace_id)
-    with transaction.atomic():
-        from apps.managed_hosting.extra_quotas import check_extra_quota_locked
-        check_extra_quota_locked(makerspace, "shelf_checks_monthly")  # decision 337e: refuses only a NEW check
-        row = ShelfCheck.objects.create(
-            makerspace=makerspace, checked_by=actor, scope_label=scope_label, ok_count=ok,
-            attention_count=len(entries) - ok, created_at=timezone.now(),
-            entries=[{"location": e["location"], "status": e["status"], "note": e.get("note", "")} for e in entries])
-        audit.record(actor, "devices.shelf_check_saved", makerspace=makerspace, target=makerspace, meta={
-            "shelf_check_id": str(row.pk), "ok_count": row.ok_count, "attention_count": row.attention_count})
+    from apps.managed_hosting.extra_quotas import check_extra_quota
+    check_extra_quota(makerspace, "shelf_checks_monthly")
+    row = ShelfCheck.objects.create(
+        makerspace=makerspace, checked_by=actor, scope_label=scope_label, ok_count=ok,
+        attention_count=len(entries) - ok, created_at=timezone.now(), entries=entries,
+        submission_key=submission.key if submission else "")
+    audit.record(actor, "devices.shelf_check_saved", makerspace=makerspace, target=makerspace, meta={
+        "shelf_check_id": str(row.pk), "ok_count": row.ok_count, "attention_count": row.attention_count})
     return row
 
 

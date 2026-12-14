@@ -21,3 +21,30 @@ it("keeps transfer inputs and reason validation in the two-step dialog", async (
  fireEvent.click(screen.getByRole("button", { name: "Move stock" }));
  await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/makerspace/7/stock-transfers", expect.objectContaining({ method: "POST", body: expect.stringContaining('"reason":"Restock the desk"') })));
 });
+
+
+it("reuses the submit key after a lost response for the same transfer", async () => {
+  const bodies: { idempotency_key?: string }[] = [];
+  request.mockImplementation(async (path, init) => {
+    if (init?.method === "POST") {
+      bodies.push(JSON.parse(init.body));
+      if (bodies.length === 1) throw new Error("Transfer response timed out.");
+      return {};
+    }
+    return { count: 0, results: path.includes("/inventory?") ? [{ id: 2, name: "Drill", available_quantity: 4 }] : [] };
+  });
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+    <StockTransferPanel makerspace={{ id: 7, name: "Forge" } as Makerspace} makerspaces={[]} isSuperadmin={false} canEditInventory />
+  </QueryClientProvider>);
+  fireEvent.click(screen.getAllByRole("button", { name: "New transfer" })[0]);
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  await screen.findByRole("option", { name: "Drill (4 available)" });
+  fireEvent.change(screen.getByLabelText("Product for transfer line 1"), { target: { value: "2" } });
+  fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Restock" } });
+  fireEvent.click(screen.getByRole("button", { name: "Move stock" }));
+  await screen.findByText("Transfer response timed out.");
+  fireEvent.click(screen.getByRole("button", { name: "Move stock" }));
+  await waitFor(() => expect(bodies).toHaveLength(2));
+  expect(bodies[0].idempotency_key).toMatch(/^[a-f0-9-]{36}$/);
+  expect(bodies[1]).toEqual(bodies[0]);
+});

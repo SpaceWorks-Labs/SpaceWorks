@@ -9,4 +9,5 @@ def drop_login_after_delete(sender, instance, using="default", **kwargs):
         return
     from .provisioning import drop_login_quietly
 
-    transaction.on_commit(lambda: drop_login_quietly(role, using), using=using)
+    makerspace_id = getattr(instance, "makerspace_id", None)
+    transaction.on_commit(lambda: drop_login_quietly(role, using, makerspace_id=makerspace_id), using=using)

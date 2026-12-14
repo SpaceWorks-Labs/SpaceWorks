@@ -6,6 +6,7 @@ from django.db import transaction
 from django.utils.dateparse import parse_datetime
 from django.utils import timezone
 
+from apps.audit import services as audit
 from apps.backup.models import BackupArtifactComponent, BackupArtifactLedger
 from apps.backup.outer_manifest import manifest_digest, verify_outer_manifest
 from apps.backup.storage_promotion import final_locator, staging_locator
@@ -153,6 +154,7 @@ def mark_managed_bytes_deleted(artifact_id):
     }:
         raise ArtifactLedgerMismatch("Only promoted managed bytes can be deleted.")
     now = timezone.now()
+    before = row.state
     BackupArtifactComponent.objects.filter(artifact=row).update(
         storage_state=BackupArtifactComponent.StorageState.BYTES_DELETED,
         bytes_deleted_at=now,
@@ -161,6 +163,8 @@ def mark_managed_bytes_deleted(artifact_id):
     row.bytes_deleted_at = now
     row.cleanup_pending = False
     row.save(update_fields=("state", "bytes_deleted_at", "cleanup_pending"))
+    audit.record(None, "backup.artifact_bytes_deleted", target=row,
+                 meta={"before": before, "after": row.state})
     return row
 
 

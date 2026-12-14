@@ -46,7 +46,8 @@ def _smart_group(row, policy, params):
     from apps.groupings.models import SmartGroup
     from apps.groupings.smart import evaluate
     from apps.makerspaces.models import MakerspaceMembership
-    group = SmartGroup.objects.filter(makerspace=row.makerspace, pk=params["smart_group_id"]).first()
+    group = SmartGroup.objects.filter(makerspace=row.makerspace, pk=params["smart_group_id"],
+                                      archived_at__isnull=True).first()
     # Only a live membership counts: a revoked or lapsed one must not let a removed member rejoin automatically.
     membership = MakerspaceMembership.objects.filter(makerspace=row.makerspace, user=row.user, status="active").first()
     return bool(group and membership and evaluate(group, membership))
@@ -127,7 +128,8 @@ def _check_target(makerspace, kind, params, index):
     """A smart group or unit must belong to THIS space (a tenant can never point a rule at another's data)."""
     if kind == "smart_group":
         from apps.groupings.models import SmartGroup
-        found = SmartGroup.objects.filter(makerspace=makerspace, pk=params["smart_group_id"]).exists()
+        found = SmartGroup.objects.filter(makerspace=makerspace, pk=params["smart_group_id"],
+                                          archived_at__isnull=True).exists()
     elif kind == "unit":
         from apps.makerspaces.models_member_units import MemberUnit
         found = MemberUnit.objects.filter(makerspace=makerspace, pk=params["unit_id"], archived_at__isnull=True).exists()

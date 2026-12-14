@@ -71,7 +71,12 @@ def test_join_policies_default_request_and_open_reactivation():
     membership.save(update_fields=["status", "can_refer", "can_verify"])
     rejoined = membership_services.request_membership(applicant, open_space)
     membership.refresh_from_db()
-    assert rejoined.id == membership.id
+    assert rejoined["outcome"] == "requested"
+    assert membership.status == "revoked"
+    request = MembershipRequest.objects.get(pk=rejoined.id, state=MembershipRequest.State.REQUESTED)
+    assert membership_services.approve_request(manager(open_space), request, member_role(open_space)).pk == membership.pk
+    membership.refresh_from_db()
+    assert membership.status == "active"
     assert MakerspaceMembership.objects.filter(makerspace=open_space, user=applicant).count() == 1
     assert not membership.can_refer and not membership.can_verify
 

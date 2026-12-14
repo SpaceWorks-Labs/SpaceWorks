@@ -60,6 +60,8 @@ _GLOBAL_PROFILE_METHODS = {
     "member-project-teammate-search": ("GET", "HEAD"),
     "member-project": ("GET", "HEAD", "PATCH", "DELETE"),
     "member-project-teammates": ("POST",),
+    "member-project-pending-invites": ("GET", "HEAD"),
+    "member-project-pending-invite": ("DELETE",),
     "member-project-notices": ("GET", "HEAD", "POST"),
     "member-project-invite": ("POST", "DELETE"),
     "member-project-block": ("DELETE",),

@@ -23,6 +23,7 @@ from apps.admin_api.views_machine_operators import (
 )
 from apps.admin_api.views_machine_access import MachineAccessRevokeView, MachineAccessView, MachineOpenAccessView
 from apps.admin_api.views_machine_access_members import MachineAccessCandidatesView
+from apps.admin_api.views_machine_quiz import MachineQuizView
 from apps.admin_api.views_machine_publicity import MachinePublicityView
 from apps.admin_api.views_machine_type_pricing import (
     MachineTypePricingDetailView,
@@ -50,6 +51,7 @@ urlpatterns = [
          name="admin-machine-access-candidates"),
     path("machine-access/<int:pk>/revoke", MachineAccessRevokeView.as_view(), name="admin-machine-access-revoke"),
     path("machines/<int:pk>/open-access", MachineOpenAccessView.as_view(), name="admin-machine-open-access"),
+    path("machines/<int:pk>/required-quiz", MachineQuizView.as_view(), name="admin-machine-required-quiz"),
     path("machines/<int:pk>/usage-candidates", MachineUsageCandidatesView.as_view(), name="admin-machine-usage-candidates"),
     path(
         'makerspace/<int:makerspace_id>/machines',

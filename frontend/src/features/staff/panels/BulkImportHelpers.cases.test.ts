@@ -27,6 +27,20 @@ describe("parseDelimited", () => {
 
 describe("parseFileSample", () => {
   it("parses a CSV file", async () => expect(await parseFileSample(new File(["name,qty\nDrill,3"], "items.csv"), 1)).toEqual([{ name: "Drill", qty: "3" }]));
+  it.each([
+    ["UTF-8", new TextEncoder().encode("name\n10µF capacitor")],
+    ["UTF-8 BOM", new TextEncoder().encode("\uFEFFname\n10µF capacitor")],
+    ["cp1252", new Uint8Array([110, 97, 109, 101, 10, 49, 48, 0xb5, 70, 32, 99, 97, 112, 97, 99, 105, 116, 111, 114])],
+  ] as const)("reads non-ASCII part names using %s", async (_encoding, bytes) => {
+    expect(await parseFileSample(new File([bytes], "parts.csv"), 1)).toEqual([{ name: "10µF capacitor" }]);
+  });
+  it("rejects an undecodable byte with a row-free 400 code", async () => {
+    const file = new File([new TextEncoder().encode("name\nPrivate part"), new Uint8Array([0x81])], "bad.csv");
+    await expect(parseFileSample(file, 1)).rejects.toMatchObject({
+      status: 400, code: "invalid_file_encoding", message: "Save the file as CSV UTF-8 and try again.",
+      body: { code: "invalid_file_encoding", detail: "Save the file as CSV UTF-8 and try again." },
+    });
+  });
   it("parses a TSV file by extension even when the text has no tab in the sample", async () => expect(await parseFileSample(new File(["name,qty\tx\nA,1\t2"], "items.TSV"), 1)).toEqual([{ "name,qty": "A,1", x: "2" }]));
   it("reads only the first 256 KiB of a large file", async () => {
     const big = new File(["a,b\n" + "1,2\n".repeat(100_000)], "big.csv");

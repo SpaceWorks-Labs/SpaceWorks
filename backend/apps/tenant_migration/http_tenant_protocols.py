@@ -1,0 +1,185 @@
+"""Admission for routes whose ordinary missing response is protocol-specific."""
+
+from hashlib import sha256
+
+from django.apps import apps
+from django.utils import timezone
+from django.utils.translation import gettext
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.response import Response
+
+from .http_tenant_objects import BULK_TARGETS
+from .http_tenant_public_links import PUBLIC_LEDGER_LINKS, refuse_missing_ledger_link
+
+
+STATION_PIN_ROUTES = frozenset({"event-check-in-station-session", "kiosk-station-session"})
+STATION_ROUTES = STATION_PIN_ROUTES | frozenset({
+    "event-check-in-station-roster", "event-check-in-station-sync", "event-check-in-station-badge",
+    "event-check-in-station-badge-receipts",
+})
+
+
+def admits_station_pin(view, targets):
+    """A valid PIN may see a lock notice without minting a session or auditing an attempt."""
+    from apps.makerspaces.models import StationCredential
+    from apps.makerspaces.platform import feature_enabled
+    from apps.makerspaces.station_security import pin_matches
+
+    request = view.request
+    credential = StationCredential.objects.select_related("station__makerspace").filter(
+        public_token=view.kwargs["public_token"], station__makerspace_id__in=targets,
+    ).first()
+    if credential is None or not credential.is_enabled:
+        return False
+    station = credential.station
+    if request.resolver_match.url_name == "event-check-in-station-session":
+        from apps.events.models import Event
+        from apps.events.serializers_station import StationPinSerializer
+        from apps.events.services_station import _pin_material, window_for
+        from apps.events.views_checkin_station import _assert_station_csrf, _observed_event
+
+        event = _observed_event(credential.public_token)
+        if (event is None or event.makerspace_id != station.makerspace_id
+                or event.status not in (Event.Status.PUBLISHED, Event.Status.COMPLETED)
+                or not feature_enabled(station.makerspace, "events.offline_checkin")):
+            return False
+        window = window_for(event)
+        if not window.opens_at <= timezone.now() <= window.closes_at:
+            return False
+        body = StationPinSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        _assert_station_csrf(request, event)
+        material = _pin_material(event.pk, credential.version, body.validated_data["pin"])
+    else:
+        from apps.makerspaces.kiosk_station_services import KIOSK_FEATURE, KIOSK_KINDS, _pin_material
+        from apps.makerspaces.station_serializers import KioskStationPinSerializer
+        from apps.makerspaces.station_views_public import assert_station_csrf, permitted_operations
+
+        if (station.kind not in KIOSK_KINDS or not feature_enabled(station.makerspace, KIOSK_FEATURE)
+                or not permitted_operations(station.makerspace, station.kind)):
+            return False
+        body = KioskStationPinSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        if body.validated_data.get("makerspace_slug", station.makerspace.slug) != station.makerspace.slug:
+            return False
+        assert_station_csrf(request, station)
+        material = _pin_material(station.pk, credential.version, body.validated_data["pin"])
+    return pin_matches(material, credential.pin_digest)
+
+
+def missing_protocol_response(view, name):
+    request = view.request
+    if name == "notification-media":
+        raise NotFound(gettext("Document unavailable."))
+    if name in PUBLIC_LEDGER_LINKS:
+        refuse_missing_ledger_link(name)
+    if name == "admin-user-reset-password":
+        from apps.accounts.models import User
+        from apps.admin_api.services_user_access import _target_for_reset
+
+        actor = request.user
+        _target_for_reset(actor, view.kwargs["pk"], actor.is_superuser or actor.role == User.Role.SUPERADMIN)
+    if name in BULK_TARGETS:
+        _refuse_bulk(view, name)
+    if name == "admin-api-key-requests" and request.method == "POST":
+        view.get_serializer(data=request.data).is_valid(raise_exception=True)
+    if name == "auth-oauth-consent":
+        _refuse_oauth_consent(request)
+    if name in {"wallet-apple-pass", "wallet-apple-registration"}:
+        # Apple Wallet expects an empty 401 for an unknown pass.
+        return Response(status=401)
+    if name == "kiosk-station-session":
+        from apps.makerspaces.kiosk_station_services import STATION_REFUSAL
+        from apps.makerspaces.station_serializers import KioskStationPinSerializer
+
+        if request.method == "POST":
+            KioskStationPinSerializer(data=request.data).is_valid(raise_exception=True)
+        raise PermissionDenied(STATION_REFUSAL)
+    if name in STATION_ROUTES:
+        from apps.events.serializers_station import StationPinSerializer
+        from apps.events.services_station import STATION_REFUSAL
+
+        if name == "event-check-in-station-session" and request.method == "POST":
+            StationPinSerializer(data=request.data).is_valid(raise_exception=True)
+        raise PermissionDenied(STATION_REFUSAL)
+    if name == "auth-staff-invitation-accept":
+        from apps.accounts.staff_invitation_acceptance import GENERIC_ERROR
+
+        view.get_serializer(data=request.data).is_valid(raise_exception=True)
+        raise ValidationError({"detail": GENERIC_ERROR})
+    if name in {"device-staff-grant", "device-event-grant"}:
+        from apps.accounts.views_device_event import DeviceEventGrantSerializer, EventRoleRequired
+        from apps.accounts.views_device_staff import DeviceStaffGrantSerializer, StaffAccessRequired, _reject_browser_headers
+
+        _reject_browser_headers(request)
+        if name == "device-staff-grant":
+            DeviceStaffGrantSerializer(data=request.data).is_valid(raise_exception=True)
+            raise StaffAccessRequired()
+        DeviceEventGrantSerializer(data=request.data).is_valid(raise_exception=True)
+        raise EventRoleRequired()
+    if name == "booking-staff-invite-redeem":
+        from apps.bookings.views_staff_grants import BookingStaffGrantRedeemSerializer
+
+        BookingStaffGrantRedeemSerializer(data=request.data).is_valid(raise_exception=True)
+        raise NotFound(gettext("Invitation not found."))
+    if name == "member-event-speaker-claim":
+        from apps.events.views_speakers import SpeakerClaimInputSerializer
+
+        SpeakerClaimInputSerializer(data=request.data).is_valid(raise_exception=True)
+        raise NotFound(gettext("Speaker invitation not found."))
+    if name == "member-ticket-claim":
+        from apps.events.orders_claims import find_claim
+        from apps.events.views_ticketing_claims import TicketClaimInputSerializer
+
+        if request.method == "POST":
+            TicketClaimInputSerializer(data=request.data).is_valid(raise_exception=True)
+        find_claim("")  # Empty tokens take the ordinary invalid-link path without querying.
+    if name == "member-ticket-transfer-accept":
+        from apps.events.transfers import find_offer
+
+        find_offer("")
+    return None
+
+
+def _refuse_bulk(view, name):
+    from apps.admin_api.bulk_decisions import BulkFailed, BulkIds
+
+    request = view.request
+    decision = view.kwargs["decision"]
+    if name == "admin-bulk-requests":
+        view._require_request_authority(request)
+        if decision not in {"accept", "reject"}:
+            raise ValidationError({"decision": gettext("Use accept or reject.")})
+    else:
+        view._gate(request)
+        if decision not in {"approve", "reject"}:
+            raise ValidationError({"decision": gettext("Use approve or reject.")})
+    serializer = BulkIds(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    data = serializer.validated_data
+    if decision in view.needs_reason and not data["reason"].strip():
+        raise ValidationError({"reason": gettext("A reason is required for this decision.")})
+    label, owner_field = BULK_TARGETS[name]
+    owners = dict(apps.get_model(label)._base_manager.filter(pk__in=data["ids"]).values_list("pk", owner_field))
+    refused_owner = getattr(request, "source_gate_refused_makerspace_id", None)
+    for row_id in data["ids"]:
+        if row_id not in owners or owners[row_id] == refused_owner:
+            raise BulkFailed(row_id, "not_found")
+    raise NotFound()
+
+
+def _refuse_oauth_consent(request):
+    from apps.apiclients.views_oauth import _validated
+
+    raw = request._request
+    original = raw.GET
+    query = original.copy()
+    value = original.get("client_id", "")
+    query["client_id"] = "missing-" + sha256(value.encode()).hexdigest()
+    original_string = raw.META.get("QUERY_STRING", "")
+    raw.GET, raw.META["QUERY_STRING"] = query, query.urlencode()
+    try:
+        _validated(request)
+    finally:
+        raw.GET, raw.META["QUERY_STRING"] = original, original_string
+    raise NotFound()

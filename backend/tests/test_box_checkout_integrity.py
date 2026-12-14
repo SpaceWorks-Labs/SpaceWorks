@@ -79,6 +79,10 @@ def make_box_qr(makerspace, box):
     )
 
 
+def label_contents(makerspace, target_type, target):
+    return QrCode.objects.create(makerspace=makerspace, target_type=target_type, target_id=target.pk)
+
+
 def checkout_payload(makerspace, member, payload):
     return {
         "payload": payload,
@@ -131,6 +135,7 @@ def test_public_box_checkout_issues_mixed_asset_and_quantity_contents():
         public_self_checkout_enabled=True,
     )
     quantity_product = make_product(makerspace, name="Cable Kit", box=box)
+    label_contents(makerspace, QrCode.TargetType.ASSET, asset)
     qr = make_box_qr(makerspace, box)
 
     response = member_client(member).post(

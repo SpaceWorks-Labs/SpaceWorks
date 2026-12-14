@@ -7,6 +7,7 @@ export function adapterErrorMessage(error: unknown): string {
   if (!(error instanceof StructuredApiError)) return error instanceof Error ? error.message : t`Something went wrong. Try again.`;
   const limit = typeof error.body.limit === "number" || typeof error.body.limit === "string" ? String(error.body.limit) : "";
   switch (error.code) {
+    case "devices_quota_reached": return t`This space has reached its device limit. Revoke an unused device or ask the platform operator to raise the limit.`;
     case "adapter_bridges_quota_reached": return limit ? t`This space already has the ${limit} bridges its plan allows. Revoke one you no longer use, or ask the platform operator to raise the limit.`
       : t`This space has reached the number of bridges its plan allows. Revoke one you no longer use, or ask the platform operator to raise the limit.`;
     case "adapter_watch_streams_quota_reached": return t`Too many camera watches are open at once. End one, or wait for it to expire, then try again.`;

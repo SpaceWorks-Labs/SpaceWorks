@@ -6,7 +6,8 @@ Raising records a debt on the leader (C-39); it never moves money.
 """
 
 from .boundary import command, mutation
-from .serializers import CommandInput, validated
+from .serializers import validated
+from .serializers_money import TeamChargeActionInput
 
 
 def _require(event):
@@ -16,13 +17,16 @@ def _require(event):
 
 def missing(event_id, *, actor):
     from .api_common import admin_event_for
-    from apps.events.hackathons.team_payments import missing_charges, team_fee
+    from apps.events.hackathons.team_payments import charges_to_close, missing_charges, team_fee
     from .options import currency
     event = admin_event_for(actor, event_id)
     _require(event)
     amount, money = team_fee(event), currency(event.makerspace)
-    return [{"team_id": team.pk, "team_name": team.name, "leader_id": team.leader_id, "amount": amount,
-             "currency": money} for team in missing_charges(event)]
+    rows = [{"team_id": team.pk, "team_name": team.name, "leader_id": team.leader_id, "amount": amount,
+             "currency": money, "required_action": "raise"} for team in missing_charges(event)]
+    rows.extend({"team_id": team.pk, "team_name": team.name, "leader_id": team.leader_id, "amount": payment.amount,
+                 "currency": payment.currency, "required_action": "close"} for team, payment in charges_to_close(event))
+    return rows
 
 
 def projection(team_id, payment):
@@ -32,11 +36,12 @@ def projection(team_id, payment):
 
 
 def raise_now(event_id, team_id, *, actor, data):
-    values = validated(CommandInput, data)
+    values = validated(TeamChargeActionInput, data)
     with mutation(event_id, actor, capability_command="judging.team_charges.raise_now", capability_context={'data': data}) as (event, _):
         _require(event)
 
         def run():
-            from apps.events.hackathons.team_payments import raise_missing
-            return projection(team_id, raise_missing(event, team_id, actor))
+            from apps.events.hackathons.team_payments import raise_missing, retry_close
+            action = retry_close if values.get("action") == "close" else raise_missing
+            return projection(team_id, action(event, team_id, actor))
         return command(event, actor, values, path=f"team-charges/{team_id}/raise", run=run)

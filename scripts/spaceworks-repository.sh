@@ -51,7 +51,7 @@ migrate_renamed_release_owner() {
 
 configure_release_repository() {
   local owner key value
-  migrate_renamed_release_owner || return 1
+  if [[ "${1:-}" != read-only ]]; then migrate_renamed_release_owner || return 1; fi
   SPACEWORKS_REPOSITORY="${SPACEWORKS_REPOSITORY:-$(repository_env_value SPACEWORKS_REPOSITORY)}"
   SPACEWORKS_REPOSITORY="${SPACEWORKS_REPOSITORY:-SpaceWorks-Labs/SpaceWorks}"
   [[ "$SPACEWORKS_REPOSITORY" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,37}[A-Za-z0-9])?/[A-Za-z0-9_.-]{1,100}$ ]] \

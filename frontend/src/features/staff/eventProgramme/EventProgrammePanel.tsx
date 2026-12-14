@@ -28,6 +28,8 @@ import { DeskBadgeSwitch } from '../eventBadges/DeskBadgeSwitch'
 import { ProgrammeTeamsPanel } from './ProgrammeTeamsPanel'
 import { EventStaffLists } from './EventStaffLists'
 import { sessionScope } from './sessionScope'
+import { EventDisclosure } from '../EventDisclosure'
+import { EventSponsorsPanel } from './EventSponsorsPanel'
 
 export function EventProgrammePanel({ event, makerspaceId, section, access, features }: {
   event: StaffEvent; makerspaceId: number; section: MoreSection; access: ReturnType<typeof eventAccess>; features: readonly string[]
@@ -57,13 +59,16 @@ export function EventProgrammePanel({ event, makerspaceId, section, access, feat
   if (section === 'certificates') return <div className="grid gap-6">
     {credentials.certificates ? <>
       {access.edit ? <EventCertificateDesigner makerspaceId={makerspaceId} eventId={event.id} /> : access.manager ? <BulkCertificates eventId={event.id} /> : null}
-      <DeskBadgeSwitch eventId={event.id} registrationIds={[]} canEdit={access.edit} canPrint={access.checkIn} />
+      <DeskBadgeSwitch eventId={event.id} registrationIds={[]} canEdit={access.edit} canPrint={access.checkIn && ["published", "completed"].includes(event.status)} />
     </> : null}
-    {credentials.cards || credentials.tickets ? <EventCardsPanel eventId={event.id} features={features} makerspaceId={makerspaceId} /> : null}
+    {credentials.cards || credentials.tickets ? <EventCardsPanel eventId={event.id} eventStatus={event.status} features={features} makerspaceId={makerspaceId} /> : null}
   </div>
   if (section === 'settings') return <div className="grid gap-6">
     {access.edit ? <ProgrammeFormEditor eventId={event.id} formKey="registration" /> : null}
     {access.publish ? <EventPublishingPanel eventId={event.id} /> : null}
+    {access.manager ? <EventDisclosure title={t`Event sponsors`}>
+      <EventSponsorsPanel scope={scope} programme={features.some(key => key === 'events.hackathons' || key === 'events.applications')} />
+    </EventDisclosure> : null}
   </div>
   return null
 }

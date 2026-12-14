@@ -62,12 +62,12 @@ export function EventBadgeActions({ event, makerspaceId, selectedIds, includeAtt
   }
 
   const payload = { registration_ids: selectedIds, include_attended: includeAttended };
-  const generationDisabled = !selectedIds.length || generate.isPending
-    || !["published", "completed"].includes(event.status);
+  const eventAllowsPrinting = ["published", "completed"].includes(event.status);
+  const generationDisabled = !selectedIds.length || generate.isPending || !eventAllowsPrinting;
 
   return <div className="my-4 rounded-md border border-line p-4">
     <DeskBadgeSwitch key={event.id} eventId={event.id} eventVersion={(event as StaffEvent & { version?: number }).version}
-      registrationIds={selectedIds} canEdit={canEdit} canPrint={canPrint} />
+      registrationIds={selectedIds} canEdit={canEdit} canPrint={canPrint && eventAllowsPrinting} />
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h4 className="font-semibold text-ink">{t`Attendee badges`}</h4><p className="text-xs text-muted">{t`Print display fields only. Badges contain no contact details or check-in credentials.`}</p></div>
       {canPrint ? <div className="flex flex-wrap gap-2"><button className="desk-button" type="button" disabled={generationDisabled} onClick={() => generate.mutate(payload, { onSuccess: (blob) => setPreviewUrl(URL.createObjectURL(blob)) })}>{t`Preview`}</button>
@@ -91,7 +91,7 @@ export function EventBadgeActions({ event, makerspaceId, selectedIds, includeAtt
       <button className="desk-button mt-3" type="button" disabled={save.isPending || !layoutFits(draft.elements, draft.card_width_mm, draft.card_height_mm)} onClick={() => save.mutate({ ...draft, include_qr: false })}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save template`}</button>
       {save.isSuccess ? <p className="mt-2 text-xs text-success-ink" role="status">{t`Badge template saved.`}</p> : null}
     </details> : null}
-    {previewUrl ? <div className="mt-3"><iframe className="h-96 w-full border border-line" src={previewUrl} title={t`Attendee badge PDF preview`} /><button className="desk-button mt-2" type="button" onClick={() => setPreviewUrl(null)}>{t`Close preview`}</button></div> : null}
+    {previewUrl && canPrint && eventAllowsPrinting ? <div className="mt-3"><iframe className="h-96 w-full border border-line" src={previewUrl} title={t`Attendee badge PDF preview`} /><button className="desk-button mt-2" type="button" onClick={() => setPreviewUrl(null)}>{t`Close preview`}</button></div> : null}
     {error ? <p className="mt-2 text-xs text-danger" role="alert">{eventErrorText(error)}</p> : null}
   </div>;
 }

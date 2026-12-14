@@ -10,6 +10,7 @@ class StaffInvitation(models.Model):
                                null=True, blank=True, related_name="staff_invitations")
     makerspace = models.ForeignKey("makerspaces.Makerspace", on_delete=models.CASCADE)
     email_ciphertext = models.TextField()
+    email_hmac = models.CharField(max_length=64, blank=True, default="", db_default="", db_index=True)
     role = models.ForeignKey("makerspaces.MakerspaceRole", on_delete=models.CASCADE)
     granted_actions = models.JSONField(default=list)
     role_snapshot = models.JSONField(default=list)
@@ -26,6 +27,14 @@ class StaffInvitation(models.Model):
                                     null=True, related_name="staff_invitations_accepted")
     created_at = models.DateTimeField(auto_now_add=True)
     failed_attempts = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(
+            fields=["makerspace", "email_hmac"],
+            condition=models.Q(account__isnull=True, accepted_at__isnull=True, revoked_at__isnull=True)
+            & ~models.Q(email_hmac=""),
+            name="uniq_open_staff_invite_email",
+        )]
 
     @property
     def email(self):

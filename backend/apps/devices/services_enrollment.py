@@ -39,6 +39,17 @@ def revoke_open_enrollments(actor, device, now):
     ).update(revoked_at=now, revoked_by=actor)
 
 
+def _check_reactivation_quota(makerspace, device):
+    from apps.managed_hosting.extra_quotas import check_extra_quota
+
+    check_extra_quota(makerspace, "devices")
+    if device.kind == Device.Kind.ADAPTER:
+        from apps.devices.adapter_access import require_adapters
+
+        require_adapters(makerspace.pk)
+        check_extra_quota(makerspace, "adapter_bridges")
+
+
 def open_enrollment(actor, makerspace, device, *, now=None):
     """Issue the device's next enrollment; the caller holds both row locks."""
     now = now or timezone.now()
@@ -64,6 +75,8 @@ def start_enrollment(actor, device_id):
     with transaction.atomic():
         makerspace = lock_tenant(makerspace_id)
         device = Device.objects.select_for_update().get(pk=device_id)
+        if device.status == Device.Status.REVOKED:
+            _check_reactivation_quota(makerspace, device)
         return open_enrollment(actor, makerspace, device)
 
 
@@ -108,6 +121,8 @@ def complete_enrollment(enrollment_id, token, public_key, challenge, signature):
         except Ed25519Error as exc:
             raise EnrollmentRejected() from exc
         _assert_key_available(device, enrollment, fingerprint)
+        if enrollment.purpose == Purpose.REACTIVATE:
+            _check_reactivation_quota(makerspace, device)
         now = timezone.now()
         device.public_key = protocol.b64_encode(raw_key)
         device.key_fingerprint = fingerprint

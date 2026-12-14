@@ -43,6 +43,13 @@ class GalleryEntryRead(ClosedSerializer):
                                               help_text="A published People's choice winner (#181); absent before publication.")
 
 
+class GalleryConsentItemRead(ClosedSerializer):
+    id = serializers.IntegerField()
+    kind = serializers.ChoiceField(choices=("asset", "link"))
+    label = serializers.CharField(help_text="Original filename for an asset, or the link kind.")
+    selectable = serializers.BooleanField(help_text="Whether this item is eligible for consent on the requested snapshot.")
+
+
 class GalleryConsentRead(ClosedSerializer):
     team_id = serializers.IntegerField()
     version = serializers.IntegerField()
@@ -51,6 +58,7 @@ class GalleryConsentRead(ClosedSerializer):
     link_ids = IdList()
     publication_state = serializers.ChoiceField(choices=("published", "unpublished", "amendment_required"), required=False)
     state = serializers.CharField(required=False)
+    items = GalleryConsentItemRead(many=True, required=False)
 
 
 class GalleryPublishRead(ResultEnvelope):

@@ -11,6 +11,7 @@ from django.db import transaction
 
 from apps.payments import services_checkout as compatibility
 from apps.payments.checkout_expiry import live_checkout_url
+from apps.payments.checkout_subject import require_payable_subject
 from apps.payments.money import AmountNotCapturable, to_provider_minor_units
 from apps.payments.connect import restrict_account_status
 from apps.payments.models import (
@@ -140,8 +141,10 @@ def create_checkout_url(payment_id, *, actor=None):
 
 def _create_checkout_url_atomic(payment_id, *, actor=None):
     payment_snapshot = Payment.objects.only(
-        "makerspace_id", "stripe_provider", "provider"
+        "makerspace_id", "stripe_provider", "provider", "subject_type", "subject_id", "status"
     ).get(pk=payment_id)
+    if payment_snapshot.status == Payment.Status.PENDING:
+        require_payable_subject(payment_snapshot)
     with transaction.atomic():
         # Checkout lock order is platform settings (Connect only) -> makerspace
         # settings -> Payment. Credential updates take their corresponding
@@ -177,6 +180,7 @@ def _create_checkout_url_atomic(payment_id, *, actor=None):
         payment = Payment.objects.select_for_update(of=("self",)).select_related("makerspace").get(pk=payment_id)
         if payment.status != Payment.Status.PENDING:
             return ""
+        require_payable_subject(payment)
         if payment.online_rail == Payment.OnlineRail.NATIVE_PAYMENT_INTENT:
             raise PaymentRailConflict('The payment already uses the native payment rail.')
         if settlement_in_progress(payment):

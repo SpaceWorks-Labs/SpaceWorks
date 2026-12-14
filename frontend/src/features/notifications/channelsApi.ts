@@ -161,7 +161,10 @@ export function useSavePreferences(makerspaceId: number, member = false) {
     onSuccess: data => {
       if (JSON.stringify(key) !== JSON.stringify(channelKeys.preferences(makerspaceId))) return;
       client.setQueryData(key, data);
-      return client.invalidateQueries({ queryKey: key.slice(0, -1) });
+      return Promise.all([
+        client.invalidateQueries({ queryKey: key.slice(0, -1) }),
+        client.invalidateQueries({ queryKey: ["notifications-preferences", makerspaceId, personalRecipientKey()] }),
+      ]);
     },
   });
 }

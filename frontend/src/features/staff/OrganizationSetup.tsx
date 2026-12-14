@@ -32,7 +32,7 @@ export function OrganizationLinks({ id, makerspaces }: { id: number; makerspaces
     <h3 className="title-section">{t`Linked makerspaces`}</h3>
     <p className="text-sm text-muted">{t`Linking a space extends the organization's granted actions to it. Relationship labels describe the connection; all three can confer those actions.`}</p>
     <label>{t`Makerspace`}<select className="desk-input block w-full" value={space} onChange={event => setSpace(event.target.value)}><option value="">{t`Choose space`}</option>{makerspaces.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
-    <label>{t`Relationship`}<select className="desk-input block max-w-full" value={relationship} onChange={event => setRelationship(event.target.value as OrganizationLink["relationship"])}>{["affiliate", "manager", "owner"].map(value => <option key={value}>{value}</option>)}</select></label>
+    <label>{t`Relationship`}<select className="desk-input block max-w-full" value={relationship} onChange={event => setRelationship(event.target.value as OrganizationLink["relationship"])}>{["affiliate", "manager", "owner"].map(value => <option key={value} value={value}>{organizationRelationshipLabel(value)}</option>)}</select></label>
     <button className="desk-button" disabled={!space || change.isPending} onClick={() => setPending({ makerspace_id: Number(space), relationship })}>{t`Link or update relationship`}</button>
     {links.isLoading ? <LogoLoader label={t`Loading links…`} size={48} className="min-h-16 py-3" /> : null}
     {links.error || change.error ? <p role="alert" className="text-danger">{(links.error ?? change.error)?.message}</p> : null}

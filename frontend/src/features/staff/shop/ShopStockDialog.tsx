@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Field, Modal, SegmentedControl } from "../../../components/ui";
 import { staffShopError, type StockMove } from "./staffShopApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { useOperationId } from "../eventProgramme/useOperationId";
 
 export type StockTarget = { variantId: number; label: string; onHand: number };
 type Mode = "restock" | "adjust";
@@ -14,23 +15,30 @@ const ADJUST_KINDS = [{ value: "count", label: t`Shelf count` }, { value: "damag
  * difference to the counted number; damage and internal use take items out. Every move is kept in history.
  */
 export function ShopStockDialog({ target, mode, pending, error, onClose, onSubmit }: {
-  target: StockTarget; mode: Mode; pending: boolean; error: unknown; onClose: () => void; onSubmit: (move: StockMove) => void;
+  target: StockTarget; mode: Mode; pending: boolean; error: unknown; onClose: () => void; onSubmit: (move: StockMove, key: string) => void;
 }) {
   const [kind, setKind] = useState<StockMove["kind"]>(mode === "restock" ? "restock" : "count");
   const [value, setValue] = useState("");
   const [reason, setReason] = useState("");
+  const operationId = useOperationId();
   const number = Number(value);
   const valid = value.trim() !== "" && Number.isInteger(number) && (kind === "count" ? number >= 0 : number > 0);
   // Adjustments are a signed delta; a count is turned into the delta from what is on hand now.
   const quantity = kind === "restock" ? number : kind === "count" ? number - target.onHand : -number;
+  const canSubmit = !pending && valid && quantity !== 0 && (kind === "restock" || Boolean(reason.trim()));
   const itemLabel = target.label;
   const label = kind === "restock" ? t`How many arrived` : kind === "count" ? t`Counted on the shelf` : t`How many to take out`;
-  return <Modal open onClose={onClose} title={mode === "restock" ? t`Restock ${itemLabel}` : t`Adjust ${itemLabel}`}
+  return <Modal open onClose={() => { if (!pending) onClose(); }} title={mode === "restock" ? t`Restock ${itemLabel}` : t`Adjust ${itemLabel}`}
     footer={<div className="flex flex-wrap justify-end gap-2">
       <button type="button" className="desk-button min-h-11" onClick={onClose} disabled={pending}>{t`Close`}</button>
-      <button type="submit" form="shop-stock" className="desk-button-primary min-h-11" disabled={pending || !valid || quantity === 0 || (kind !== "restock" && !reason.trim())}>
+      <button type="submit" form="shop-stock" className="desk-button-primary min-h-11" disabled={!canSubmit}>
         {pending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Record`}</button></div>}>
-    <form id="shop-stock" className="grid gap-4" onSubmit={event => { event.preventDefault(); onSubmit({ kind, quantity, reason: reason.trim() }); }}>
+    <form id="shop-stock" className="grid gap-4" onSubmit={event => {
+      event.preventDefault();
+      if (!canSubmit) return;
+      const move = { kind, quantity, reason: reason.trim() };
+      onSubmit(move, operationId([target.variantId, move]));
+    }}>
       <p className="text-sm text-muted">{t`On hand now: `}<span className="font-semibold tabular-nums text-ink">{target.onHand}</span></p>
       {mode === "adjust" ? <SegmentedControl label={t`Why the count changes`} value={kind} options={ADJUST_KINDS} onChange={next => setKind(next as StockMove["kind"])} /> : null}
       <Field label={label}><input className="desk-input min-h-11 w-32 tabular-nums" type="number" min={0} step={1} value={value}

@@ -74,17 +74,51 @@ def issue(actor, space_id, *, email, roles, machine_type_ids=(), machine_ids=(),
         authority(actor, space, roles)
         scopes = resolve_machine_types(space, roles, machine_type_ids)
         machines = resolve_machines(space, roles, machine_ids)
+        now = timezone.now()
+        fingerprint = _email_hmac(space, email)
+        unclosed = StaffInvitation.objects.filter(
+            makerspace=space, account__isnull=True, accepted_at__isnull=True, revoked_at__isnull=True,
+        )
+        for expired in unclosed.filter(email_hmac=fingerprint, expires_at__lte=now):
+            expired.revoked_at = now
+            expired.save(update_fields=["revoked_at"])
+            record(actor, "staff_invitation.revoked", makerspace=space, target=expired, meta={"reason": "expired"})
+        open_rows = unclosed.filter(expires_at__gt=now).order_by("pk")
+        prior = open_rows.filter(email_hmac=fingerprint).first()
+        if prior is None:
+            prior = next((row for row in open_rows.filter(email_hmac="").iterator()
+                          if row.email.strip().lower() == email), None)
+        if prior is not None:
+            proposed = snapshot(roles, scopes, machines)
+            if any(getattr(prior, key) != value for key, value in proposed.items()):
+                raise ValidationError({"code": "staff_invitation_already_open",
+                                       "detail": gettext("Revoke the existing invitation before changing its roles.")})
+            return prior, ""
         row, raw = _create(actor, space, email, roles, scopes, expires_in_days, machines)
     return row, raw
 
 
+def _email_hmac(space, email):
+    from django.utils.crypto import salted_hmac
+    return salted_hmac("staff_invitation.email", f"{space.pk}:{email.strip().lower()}", algorithm="sha256").hexdigest()
+
+
 def _create(actor, space, email, roles, scopes, expires_in_days, machines=()):
     raw = secrets.token_urlsafe(32)
-    row = StaffInvitation.objects.create(
-        account=None, makerspace=space, role=roles[0], email_ciphertext=encrypt_value(email),
-        token_digest=digest(raw), expires_at=timezone.now() + timedelta(days=expires_in_days),
-        created_by=actor, credential_generation=0, **snapshot(roles, scopes, machines),
-    )
+    from django.db import IntegrityError, transaction
+    try:
+        with transaction.atomic():
+            row = StaffInvitation.objects.create(
+                account=None, makerspace=space, role=roles[0], email_ciphertext=encrypt_value(email),
+                email_hmac=_email_hmac(space, email),
+                token_digest=digest(raw), expires_at=timezone.now() + timedelta(days=expires_in_days),
+                created_by=actor, credential_generation=0, **snapshot(roles, scopes, machines),
+            )
+    except IntegrityError as exc:
+        if getattr(getattr(exc.__cause__, "diag", None), "constraint_name", None) != "uniq_open_staff_invite_email":
+            raise
+        raise ValidationError({"code": "staff_invitation_already_open",
+                               "detail": gettext("An invitation to this address is already open.")}) from exc
     record(actor, "staff_invitation.sent", makerspace=space, target=row,
            meta={"roles": row.role_snapshot, "machine_type_ids": row.machine_scope_snapshot, "machine_ids": row.machine_ids_snapshot,
                  "email_hash": audit_events.fingerprint(email), "expires_at": row.expires_at.isoformat()})

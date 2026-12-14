@@ -6,6 +6,8 @@
 
 ## Condensed changelog (newest first — full detail in `git log`)
 
+- **2026-12-14 — EP-14 fx/lim lanes.** Restored box quota enforcement under the tenant lock, defaulted locked tenant writes to concealment, added audited renewal credit recovery and event sponsor management, queued private report exports, added module uninstall previews and purge controls, and wired in pre-1.0 repair, explicit release rollback and dev mail capture.
+
 - **2026-12-02 -- 1.0.0 coverage programme (decisions 1139-1240).** The edit-flow guard (`tests/flows/test_edit_flow_coverage.py`, backend and frontend) now
   reports every route's states, roles and tenancy cells covered or reasoned N/A, and the citation-relevance gate (`test_citation_relevance.py`, ratchet at 0 per module)
   rejects a cited test that never touches its route. The sweeps found and fixed real product breaks: body-text existence oracles (`accounts/bare_lookup.get_or_bare_404`,

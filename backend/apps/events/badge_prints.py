@@ -40,8 +40,15 @@ def require_desk_print(event):
 
 def check_print_start(event, adding=1):
     """Refuse an online print start or a bulk job once the space has used its monthly allowance."""
+    from apps.card_designs.models import CardJob
     from apps.managed_hosting.extra_quotas import check_extra_quota
-    check_extra_quota(event.makerspace, LIMIT_KEY, adding=adding)
+    from apps.managed_hosting.space_quotas import quota_limit
+
+    if quota_limit(event.makerspace, LIMIT_KEY) is None:
+        return
+    reserved = CardJob.objects.filter(makerspace_id=event.makerspace_id, scope="event",
+        state__in=("queued", "running"), params__receipts_on_success=True).values_list("total", flat=True)
+    check_extra_quota(event.makerspace, LIMIT_KEY, adding=adding + sum(reserved))
 
 
 def _uniform(values):
@@ -54,7 +61,7 @@ def offline_receipt_admission(event, *, actor, lease, source, session_id, statio
     from rest_framework.exceptions import PermissionDenied
     from apps.transaction_guards import in_domain_transaction
     from . import event_authority
-    from .checkin_policy import sync_is_open
+    from .checkin_policy import require_lease_window, sync_is_open
     from .exceptions import CheckInLeaseExpired
     from .feature_gates import require_feature
     from .services_preflight import fresh_actor
@@ -72,9 +79,13 @@ def offline_receipt_admission(event, *, actor, lease, source, session_id, statio
         credential = credential_for_event(event, lock=in_domain_transaction(), enabled=True)
         if credential is None or credential.version != station_version:
             raise PermissionDenied(gettext("Invalid station session."))
+        from apps.makerspaces.models_station_leases import StationSessionRevocation
+        if StationSessionRevocation.objects.filter(station_id=credential.station_id, session_id=session_id).exists():
+            raise PermissionDenied(gettext("Invalid station session."))
+    require_feature(event, "events.offline_checkin")
+    require_lease_window(event, lease)
     if not sync_is_open(lease):
         raise CheckInLeaseExpired()
-    require_feature(event, "events.offline_checkin")
 
 
 def receipt_admission(event, *, actor, method=None, source_revalidate=None):
@@ -136,11 +147,22 @@ def record_receipts(event, receipts, *, actor=None, method=None, source_revalida
     return len(fresh), len(receipts) - len(fresh)
 
 
-def record_bulk(event, actor, card_ids):
-    """A bulk job prints these cards: one receipt each (called once, when the job is first queued)."""
-    from uuid import uuid4
-    rows = EventIdCard.objects.filter(event=event, pk__in=card_ids).values("pk", "registration_id", "role")
-    receipts = [{"operation_id": uuid4(), "registration_id": row["registration_id"], "role": row["role"]}
-                for row in rows]
-    for start in range(0, len(receipts), BATCH_MAX):
-        record_receipts(event, receipts[start:start + BATCH_MAX], actor=actor, method=EventBadgePrint.Method.BULK)
+def record_bulk(event, actor, *, job):
+    """Append one receipt per rendered card inside the successful job commit."""
+    from uuid import uuid5
+
+    namespace = UUID(job.params["print_receipt_namespace"])
+    roles = {row["id"]: row["role"] for row in job.params["rendered_cards"]}
+    cards = EventIdCard.objects.filter(event=event, makerspace_id=event.makerspace_id, pk__in=roles)
+    intents = {card.pk: uuid5(namespace, str(card.pk)) for card in cards}
+    known = set(EventBadgePrint.objects.filter(event=event, operation_id__in=intents.values())
+                .values_list("operation_id", flat=True))
+    now = timezone.now()
+    fresh = [EventBadgePrint(makerspace_id=event.makerspace_id, event=event, registration_id=card.registration_id,
+        card=card, actor=actor, method=EventBadgePrint.Method.BULK, role=roles[card.pk],
+        operation_id=intents[card.pk], printed_at=now) for card in cards if intents[card.pk] not in known]
+    if fresh:
+        EventBadgePrint.objects.bulk_create(fresh)
+        audit.record(actor, "event_badge.printed", makerspace=event.makerspace, target=event,
+                     meta={"count": len(fresh), "method": EventBadgePrint.Method.BULK, "job_id": job.pk,
+                           "stock": "", "role": _uniform(row.role for row in fresh)})

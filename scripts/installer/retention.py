@@ -39,7 +39,7 @@ def expire(root, days=14, excluded=(), now=None):
     if root.resolve() != root or not 14 <= days <= 365:
         raise ValueError("Invalid retention root/window.")
     if any((root / name).exists() or (root / name).is_symlink() for name in
-           (".spaceworks-import-pending.json", ".spaceworks-transition.json")):
+           (".spaceworks-import-pending.json", ".spaceworks-transition.json", ".spaceworks-rollback-active")):
         return
     directory = root / ".spaceworks-retention"
     if not directory.exists():

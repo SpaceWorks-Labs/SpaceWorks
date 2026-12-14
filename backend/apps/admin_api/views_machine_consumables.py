@@ -106,7 +106,7 @@ class MachineConsumptionLogView(APIView):
         request=LogMachineConsumptionSerializer,
         responses={
             200: MachineConsumableSerializer,
-            400: OpenApiResponse(description="Invalid quantity or insufficient stock."),
+            400: OpenApiResponse(description="Invalid quantity, insufficient stock, or consumable_product_unavailable for a dead inventory link."),
             403: OpenApiResponse(description="Machine operation is not permitted."),
             404: OpenApiResponse(description="Machine not found."),
         },

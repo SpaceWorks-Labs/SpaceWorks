@@ -3,7 +3,7 @@
 Both are terminal transitions owned by the workflow module (re-exported through
 ``workflow.py``). An accepted request's reservation goes back to available through the
 availability module in the same transaction, and a claimed waitlist hold is released.
-Nothing was charged before issue, so no loan charge seam is involved.
+After commit, the charge seam voids a pending issue-gate deposit or assesses the refund owed.
 """
 
 import logging
@@ -16,6 +16,7 @@ from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.workflow_errors import InvalidTransition
 from apps.hardware_requests.workflow_utils import locked_request
 from apps.inventory import availability
+from apps.inventory.availability_stock import product_stock, stock_changes
 from apps.makerspaces.platform import feature_enabled
 
 logger = logging.getLogger(__name__)
@@ -26,7 +27,12 @@ WITHDRAWALS = "loans.withdrawals"
 def _close(locked, status, actor):
     released = {}
     if locked.status == HardwareRequest.Status.ACCEPTED:
-        released = availability.release_request_reservation(locked)
+        from apps.hardware_requests.loan_charges_return import void_uncollected_deposit
+
+        released = availability.release_request_reservation(
+            locked, cancelling=(status == HardwareRequest.Status.CANCELLED),
+        )
+        transaction.on_commit(lambda: void_uncollected_deposit(locked, actor, stage="pickup_close"))
     from apps.hardware_requests.waitlist import release_claim
     release_claim(locked)
     locked.status = status
@@ -55,10 +61,17 @@ def cancel_request(actor, request, *, by_owner, reason=""):
         if locked.status not in CANCELLABLE:
             raise InvalidTransition(f"Cannot cancel hardware request with status {locked.status}.")
         was = locked.status
+        items = [
+            {"item_id": pk, "product_id": product_id, "released": quantity}
+            for pk, product_id, quantity in locked.items.filter(accepted_quantity__gt=0)
+            .order_by("pk").values_list("pk", "product_id", "accepted_quantity")
+        ] if was == HardwareRequest.Status.ACCEPTED else []
+        stock_before = product_stock(locked.makerspace_id, [item["product_id"] for item in items], lock=True)
         released = _close(locked, HardwareRequest.Status.CANCELLED, actor)
         audit.record(actor, "request.cancelled", makerspace=locked.makerspace, target=locked,
                      meta={"from_status": was, "by_owner": bool(by_owner), "reason": reason,
-                           "released_units": released})
+                           "released_units": released, "items": items,
+                           "stock": list(stock_changes(locked.makerspace_id, stock_before).values())})
         from apps.hardware_requests.notifications_loans import notify_closed
         notify_closed(locked, "cancelled")
         return locked
@@ -96,9 +109,11 @@ def expire_due_requests(*, now=None, limit=200):
     rows = rbac.scope_for_scheduled_work(HardwareRequest.objects.filter(
         status=HardwareRequest.Status.ACCEPTED, pickup_until__lte=now,
         makerspace_id__in=live_space_ids("loans.pickup_windows"),
-    )).order_by("pickup_until", "id")[:max(int(limit), 1)]
+    )).order_by("pickup_until", "id")
     counts = {"expired": 0, "skipped": 0}
     for row in bounded.page(rows, "loan-pickups"):
+        if counts["expired"] >= max(int(limit), 1):
+            break
         with fanout_tenant_write(row.makerspace_id, operation="loan_pickup_expiry", counts=counts) as go:
             if not go:
                 continue

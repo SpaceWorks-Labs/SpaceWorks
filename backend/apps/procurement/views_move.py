@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers
 from apps.payments.money_fields import MoneyField
 from rest_framework.exceptions import PermissionDenied
@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, deny_local
+from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.machines.access import can_manage_machine
 from apps.makerspaces.guards import require_module
 from apps.procurement import access, services
@@ -56,8 +57,12 @@ class ToBuyMoveBaseView(APIView):
 class ToBuyMoveToInventoryView(ToBuyMoveBaseView):
     @extend_schema(
         summary="Move a received hardware to-buy item into inventory",
+        description="Creating an individually tracked item requires asset units. The request is refused with 400 module_disabled when that module is off.",
         request=MoveToInventoryRequestSerializer,
-        responses={200: ToBuyItemSerializer, **PROCUREMENT_ERROR_RESPONSES},
+        responses={
+            200: ToBuyItemSerializer, **PROCUREMENT_ERROR_RESPONSES,
+            400: OpenApiResponse(ErrorSerializer, description="Invalid quantity, request fields, or asset_units module disabled."),
+        },
     )
     def post(self, request, pk, *args, **kwargs):
         item = self.get_item(pk)

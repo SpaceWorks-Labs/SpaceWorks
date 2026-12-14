@@ -72,7 +72,7 @@ SUPPLEMENTAL_AUTHORITY_ENTRIES = (
            "Historical stamps of a held renewal's approval and re-confirmation."),
     *_same("makerspaces.MembershipTerm", "renewal_attempts renewal_retry_at", D.RESET,
            "Checkout retries are source-local delivery coordination."),
-    *_same("makerspaces.MembershipTerm", "grace_until renewal_covered_at", D.PRESERVE,
+    *_same("makerspaces.MembershipTerm", "grace_until renewal_covered_at renewal_credit_review_at", D.PRESERVE,
            "The source member's promised grace boundary travels as historical coverage."),
     *_same("makerspaces.MakerspaceMembership", "renewal_cancelled_at", D.PRESERVE,
            "A member's decision not to renew must survive migration."),
@@ -196,13 +196,13 @@ SUPPLEMENTAL_AUTHORITY_ENTRIES = (
         "The cash book travels with the payments it explains: how and when money was "
         "taken is the space's own record, not a provider handle.",
     ),
-    *_same("payments.Refund", "status amount currency provider reason method reference refunded_at", D.PRESERVE,
+    *_same("payments.Refund", "status amount currency provider reason method reference refunded_at capture_payment_key", D.PRESERVE,
            "Refund history remains readable alongside the payment it corrects."),
     *_same("payments.Refund", "external_refund_id", D.RESET,
            "Provider refund handles cannot authorize target operations."),
     *_same(
         "payments.RefundCase",
-        "kind area reason_code due_amount policy_snapshot status refund approved_amount decision_note decided_at",
+        "kind area reason_code due_amount policy_snapshot separate_capture status refund approved_amount decision_note decided_at",
         D.PRESERVE,
         "A refund entitlement travels with the ledger it explains; approving one still needs live "
         "target authority, and an online refund cannot reach a provider whose handles were reset.",

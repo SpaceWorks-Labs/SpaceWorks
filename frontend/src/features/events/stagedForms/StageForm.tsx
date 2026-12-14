@@ -12,7 +12,7 @@ import { stagePath, useStageCommand, useStageResponse } from "./api";
 import { applyStageSuggestions, stagePayload } from "./formPayload";
 import { useUnsavedChanges } from "./UnsavedChanges";
 import { commandError } from "./privateQueries";
-import { useFormUploads } from "./uploads";
+import { openStageFile, useFormUploads } from "./uploads";
 import { useNow } from "./useNow";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
@@ -33,8 +33,9 @@ function StageEditor({ scope, response, uploadFiles, onSaved, onDirtyChange }: {
   const [dirty, setDirty] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const mutation = useStageCommand(scope);
-  const uploads = useFormUploads(`${stagePath(scope)}/stage-forms/${response.assignment.stage_form_id}/files/`, {
-    response_id: response.id, expected_response_version: response.version, form_revision_id: response.assignment.pinned_form_revision_id });
+  const filePath = `${stagePath(scope)}/stage-forms/${response.assignment.stage_form_id}/files/`;
+  const uploads = useFormUploads(filePath, {
+    expected_version: response.assignment.version, expected_response_version: response.version });
   useUnsavedChanges(dirty || uploads.busy, onDirtyChange);
   const now = useNow();
   const closed = response.state === "locked" || response.state === "withdrawn" || response.assignment.state === "cancelled"
@@ -51,8 +52,8 @@ function StageEditor({ scope, response, uploadFiles, onSaved, onDirtyChange }: {
       ...stagePayload(response.schema, value, response.event_date_revision),
     } }, { onSuccess: result => { setDirty(false); onSaved(result); } });
   const blocked = closed || uploads.busy;
-  const canSave = response.allowed_actions?.includes("stage_save") === true;
-  const canSubmit = response.allowed_actions?.includes("stage_submit") === true;
+  const canSave = response.allowed_actions?.some(action => action === "save" || action === "stage_save") === true;
+  const canSubmit = response.allowed_actions?.some(action => action === "submit" || action === "stage_submit") === true;
   return <FormPageLayout header={{ title: response.assignment.title, subtitle: t`Due ${formatDateTime(response.assignment.due_at)}` }}
     state={{ status: "ready" }} submit={{ label: response.selected_revision ? t`Resubmit form` : t`Submit form`, onClick: () => submit(true), pending: mutation.isPending,
       disabled: blocked || !canSubmit, disabledReason: uploads.busy ? t`Wait for files to finish checking.` : t`Submission is unavailable. Ask the organizer if you need an extension.` }}
@@ -63,7 +64,8 @@ function StageEditor({ scope, response, uploadFiles, onSaved, onDirtyChange }: {
         {prefill.isPending ? <LogoLoader label={t`Loading saved suggestions…`} size={48} className="min-h-16 py-3" /> : prefill.error ? <p role="status">{t`Saved suggestions are unavailable. You can fill in this form yourself.`}</p> : null}
         {prefill.data ? <button type="button" className="desk-button min-h-11" onClick={() => change(applyStageSuggestions(response.schema, value, prefill.data!))}>{t`Use saved details for empty answers`}</button> : null}</div> : null}
       <fieldset disabled={closed || !canSave || mutation.isPending} className="grid min-w-0 gap-4"><legend className="sr-only">{t`Stage answers`}</legend>
-        <FormV2Fields schema={response.schema} value={value} onChange={change} context="stage" uploadFiles={uploadFiles ?? uploads.upload} />
+        <FormV2Fields schema={response.schema} value={value} onChange={change} context="stage" uploadFiles={uploadFiles ?? uploads.upload}
+          openFile={reference => openStageFile(filePath, reference)} />
       </fieldset>
       {dirty ? <p role="status">{t`You have unsaved answers.`}</p> : null}
       <div className="flex flex-wrap gap-3"><button type="button" className="desk-button min-h-11" disabled={blocked || !canSave || mutation.isPending} onClick={() => submit(false)}>{t`Save draft`}</button>

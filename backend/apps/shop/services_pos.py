@@ -68,7 +68,7 @@ def _paid_and_collected(order, actor):
 def pos_sale(space, *, actor, lines, member=None, method="cash", reference="", received_at=None, digest=None,
              receipt_email="", idempotency_key=""):
     """A desk sale: priced, sold from stock now, paid offline and handed over. Returns the order."""
-    from apps.inventory.availability import OutOfStock, sell_shop_stock
+    from apps.inventory.availability import InsufficientStock, sell_shop_stock
     from apps.makerspaces.guards import require_module_locked
     from apps.payments.pricing import verify_digest
 
@@ -101,7 +101,7 @@ def pos_sale(space, *, actor, lines, member=None, method="cash", reference="", r
         order = ShopOrder.objects.select_for_update().get(pk=order.pk)
         try:
             sell_shop_stock(order, basket.stock_pairs(), actor=actor, reason=f"Desk sale #{order.pk}")
-        except OutOfStock as exc:
+        except InsufficientStock as exc:
             raise out_of_stock(exc, basket.labels) from None
         from .consumable_costs import record_sale_costs
         record_sale_costs(order, actor=actor)
@@ -111,7 +111,7 @@ def pos_sale(space, *, actor, lines, member=None, method="cash", reference="", r
         if session is not None:
             ShopOrder.objects.filter(pk=order.pk).update(cash_session=session)
         audit.record(actor, "shop.pos_sale", makerspace=space, target=order, meta={
-            "order_id": order.pk, "total": str(order.amount_due), "method": method if payment else "free",
+            "order_id": order.pk, "total": str(order.amount_due), "currency": order.currency, "method": method if payment else "free",
             "member": basket.member is not None, "cash_session_id": getattr(session, "pk", None)})
     order.refresh_from_db()
     return order
@@ -119,7 +119,8 @@ def pos_sale(space, *, actor, lines, member=None, method="cash", reference="", r
 
 def collect_payment(order, *, actor, method="cash", reference="", received_at=None, hand_over=True):
     """Take payment at the desk for an online pay-at-desk order, then (usually) hand it over."""
-    from .orders_core import order_payment
+    from apps.payments.models import Payment
+
     from .settlement import settle_locked
 
     if method not in DESK_METHODS:
@@ -133,16 +134,21 @@ def collect_payment(order, *, actor, method="cash", reference="", received_at=No
         if hand_over and pickup_requires_staff_confirmation(order):  # decision 221(h), as collect() refuses
             raise ShopRefused("pickup_interrupted", gettext("This order's event pickup was interrupted. Move the pickup to "
                                                     "the space before handing it over."))
-        payment = order_payment(order)
+        payment = Payment.objects.select_for_update().filter(
+            makerspace_id=order.makerspace_id, subject_type=Payment.SubjectType.SHOP_ORDER, subject_id=order.pk,
+        ).first()
         if payment is None:
             raise ShopRefused("order_not_payable", gettext("This order has nothing to pay."))
+        if payment.status != Payment.Status.PENDING:
+            raise ShopRefused("order_not_payable", gettext("This charge is already settled."))
         session = _session_for(order.makerspace, method, payment.currency)
+        settle_locked(order, actor=actor, collect=hand_over, reject_shortage=True)
         _settle(payment, actor, _receipt(payment, method, reference, received_at))
-        settle_locked(order, actor=actor, collect=hand_over)
         if session is not None:
             ShopOrder.objects.filter(pk=order.pk).update(cash_session=session)
         audit.record(actor, "shop.order_paid_at_desk", makerspace=order.makerspace, target=order, meta={
-            "order_id": order.pk, "method": method, "handed_over": hand_over,
+            "order_id": order.pk, "method": method, "handed_over": order.status == ShopOrder.Status.COLLECTED,
+            "total": str(payment.amount), "currency": payment.currency,
             "cash_session_id": getattr(session, "pk", None)})
     order.refresh_from_db()
     if hand_over and order.status == ShopOrder.Status.COLLECTED:

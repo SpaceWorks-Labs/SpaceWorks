@@ -8,7 +8,7 @@ from django.core.exceptions import ValidationError as SchemaError
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 
 from apps.accounts import rbac
 from apps.audit.services import record
@@ -19,6 +19,15 @@ from .models import FormVersion, Quiz
 
 MANAGE = rbac.Action.MANAGE_MEMBERS
 FEATURE = "quizzes"
+
+
+class QuizInUse(APIException):
+    status_code = 409
+    default_code = "quiz_required_by_machine"
+
+    def __init__(self):
+        super().__init__({"code": self.default_code,
+                          "detail": gettext("Remove this test from machine access requirements first.")})
 
 
 def can_manage(actor, makerspace_id):
@@ -61,8 +70,8 @@ def create_quiz(actor, makerspace, *, title, description="", schema):
 
 @transaction.atomic
 def update_quiz(actor, quiz, *, title=None, description=None, schema=None):
-    quiz = Quiz.objects.select_for_update().select_related("makerspace").get(pk=quiz.pk)
-    space = _locked_space(actor, quiz.makerspace)
+    space = _locked_space(actor, quiz.makerspace_id)
+    quiz = Quiz.objects.select_for_update().get(pk=quiz.pk, makerspace=space)
     changed, meta = [], {}
     if title is not None and title != quiz.title:
         quiz.title = title
@@ -88,10 +97,14 @@ def update_quiz(actor, quiz, *, title=None, description=None, schema=None):
 
 @transaction.atomic
 def set_archived(actor, quiz, archived):
-    quiz = Quiz.objects.select_for_update().select_related("makerspace").get(pk=quiz.pk)
-    space = _locked_space(actor, quiz.makerspace)
+    from apps.machines.models import Machine
+
+    space = _locked_space(actor, quiz.makerspace_id)
+    quiz = Quiz.objects.select_for_update().get(pk=quiz.pk, makerspace=space)
     if (quiz.archived_at is not None) == archived:
         return quiz
+    if archived and Machine.objects.filter(makerspace=space, required_quiz=quiz).exists():
+        raise QuizInUse()
     quiz.archived_at = timezone.now() if archived else None
     quiz.save(update_fields=["archived_at", "updated_at"])
     record(actor, "quiz.archived" if archived else "quiz.restored", makerspace=space, target=quiz)

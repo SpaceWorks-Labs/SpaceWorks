@@ -1,6 +1,8 @@
 import hashlib
+from contextlib import contextmanager
 
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -16,6 +18,25 @@ class SocialResolutionError(Exception):
         self.status_code = status_code
 
 
+@contextmanager
+def social_login_transaction(provider, claims):
+    """Lock potential import spaces before resolving and locking the person."""
+    from apps.makerspaces.models import Makerspace, PendingImportedMembership
+
+    with transaction.atomic():
+        expected = SocialIdentity.objects.filter(provider=provider, provider_sub=claims["sub"],
+            user__email_verified_at__isnull=False).values_list("user__email", flat=True).first()
+        addresses = {expected, claims.get("email") if claims.get("email_verified") else None} - {None, ""}
+        matches = Q(pk__in=[])
+        for email in addresses:
+            matches |= Q(email__iexact=email)
+        candidates = PendingImportedMembership.objects.filter(matches, adopted_membership__isnull=True)
+        spaces = Makerspace.objects.select_for_update().filter(
+            pk__in=candidates.values("makerspace_id"),
+        ).order_by("pk")
+        yield tuple(space.pk for space in spaces)
+
+
 def resolve_social_identity(
     *, provider, claims, surface, apple_name="", explicit_user=None,
     staff_validator=None, allow_auto_link=True, allow_user_creation=True
@@ -29,22 +50,26 @@ def resolve_social_identity(
     """
     if surface != SocialSurface.MEMBER:
         raise SocialResolutionError("social_invalid", 403)
+    from apps.accounts import audit_events
+    from apps.accounts.services_social_login import assert_social_user_active, social_audit_meta
+
     subject = claims["sub"]
     with transaction.atomic():
-        identity = (
-            SocialIdentity.objects.select_for_update()
-            .select_related("user")
-            .filter(provider=provider, provider_sub=subject)
-            .first()
-        )
+        identities = SocialIdentity.objects.filter(provider=provider, provider_sub=subject)
         if explicit_user is not None:
-            return _explicit_link(identity, explicit_user, provider, subject)
-        if identity is not None:
-            if not is_person(identity.user):
+            return _explicit_link(explicit_user, provider, subject)
+        user_id = identities.values_list("user_id", flat=True).first()
+        if user_id is not None:
+            # Unlink and deactivation both lock the person before touching their credentials.
+            user = User.objects.select_for_update().filter(pk=user_id).first()
+            if not is_person(user):
                 raise SocialResolutionError("social_invalid", 403)
+            if not identities.select_for_update().filter(user=user).exists():
+                raise SocialResolutionError("identity_conflict", 409)
+            assert_social_user_active(user)
             if staff_validator is not None:
-                staff_validator(identity.user)
-            return identity.user, "existing"
+                staff_validator(user)
+            return user, "existing"
 
         email = claims.get("email") or ""
         verified = bool(email and claims.get("email_verified"))
@@ -57,6 +82,7 @@ def resolve_social_identity(
                 .first()
             )
         if matched is not None:
+            assert_social_user_active(matched)
             # A walk-in is a person record staff typed at the counter, not an account, so
             # an external credential must never come to own it -- the same rule the two
             # password-reset paths enforce. Today `email_verified_at is None` already
@@ -115,10 +141,13 @@ def resolve_social_identity(
             ).first()
             if winner is None or winner.user_id != user.pk:
                 raise SocialResolutionError("identity_conflict", 409) from None
+            return user, "existing"
+        audit_events.record_auth_event(user, "auth.social_identity_linked", target=user,
+                                       meta=social_audit_meta(provider, outcome, subject))
         return user, outcome
 
 
-def _explicit_link(identity, user, provider, subject):
+def _explicit_link(user, provider, subject):
     user = User.objects.select_for_update().get(pk=user.pk)
     # Migration 0015 cannot revoke an access token during its 15-minute lifetime.
     # Keep this guard here, rather than at the caller branch, because every explicit
@@ -129,8 +158,13 @@ def _explicit_link(identity, user, provider, subject):
         raise SocialResolutionError("walk_in_record", 403)
     if is_anonymous_requester(user):
         raise SocialResolutionError("anonymous_requester_record", 403)
-    if identity is not None:
-        if identity.user_id != user.pk:
+    from apps.accounts.services_social_login import assert_social_user_active
+    assert_social_user_active(user)
+    owner_id = SocialIdentity.objects.filter(provider=provider, provider_sub=subject).values_list(
+        "user_id", flat=True,
+    ).first()
+    if owner_id is not None:
+        if owner_id != user.pk:
             raise SocialResolutionError("identity_conflict", 409)
         return user, "existing"
     current = SocialIdentity.objects.select_for_update().filter(

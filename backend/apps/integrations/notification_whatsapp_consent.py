@@ -34,10 +34,13 @@ def record_proof_consent(config, endpoint):
         created_at__lte=received_at).select_for_update().order_by("pk")
     lifted = list(rows.values_list("pk", flat=True))
     rows.update(lifted_at=timezone.now())
+    from .messaging.correlation import reset_correlation
     from .messaging.protections import suppressed, unmapped_alias_suppressions
+    from apps.audit.services import record
     newer_alias_stop = unmapped_alias_suppressions(sender_key).filter(created_at__gt=received_at).exists()
     if not suppressed("whatsapp", sender_key, phone_hash) and not newer_alias_stop:
-        MessagingRecipientCorrelation.objects.filter(sender_key=sender_key, phone_hash=phone_hash, state="blocked").delete()
+        if reset_correlation(sender_key, phone_hash, received_at):
+            record(endpoint.user, "messaging.correlation_reset", makerspace=config.makerspace, meta={"fields": ["state"]})
     elif newer_alias_stop:
         MessagingRecipientCorrelation.objects.update_or_create(sender_key=sender_key, phone_hash=phone_hash,
             defaults={"state": "blocked", "alias_known": False})
@@ -46,6 +49,5 @@ def record_proof_consent(config, endpoint):
         action="opted_in", source="member_settings", phone_e164=user.phone_e164 or "",
         phone_verified_at=user.phone_verified_at, endpoint=endpoint, sender_key=sender_key,
         configuration_generation=config.generation, lifted_suppression_id=lifted)
-    from apps.audit.services import record
     record(user, "messaging.consent_recorded", makerspace=config.makerspace, target=consent,
         meta={"fields": ["channel", "action", "source", "lifted_suppression_id"]})

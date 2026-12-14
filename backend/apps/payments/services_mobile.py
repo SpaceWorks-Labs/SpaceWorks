@@ -2,6 +2,7 @@ from django.db import transaction
 
 from apps.audit import services as audit
 from apps.payments import stripe_client
+from apps.payments.checkout_subject import require_payable_subject
 from apps.payments.connect import refresh_connected_account
 from apps.payments.money import AmountNotCapturable, to_provider_minor_units
 from apps.payments.models import (
@@ -21,8 +22,10 @@ def create_mobile_intent(payment_id, *, actor):
     # REVIEW-960 F1: the plan's hand_only / free rule covers the native Stripe and Razorpay paths too.
     assert_rail_allowed(payment_id)
     snapshot = Payment.objects.only(
-        'makerspace_id', 'stripe_provider', 'provider'
+        "makerspace_id", "stripe_provider", "provider", "subject_type", "subject_id", "status"
     ).get(pk=payment_id)
+    if snapshot.status == Payment.Status.PENDING:
+        require_payable_subject(snapshot)
     with transaction.atomic():
         # An unclaimed row's rail is unknown until the source resolves and may turn out
         # to be Connect, so the platform lock is taken speculatively to preserve the
@@ -51,6 +54,7 @@ def create_mobile_intent(payment_id, *, actor):
         )
         if payment.status != Payment.Status.PENDING:
             raise Payment.DoesNotExist
+        require_payable_subject(payment)
         if payment.online_rail == Payment.OnlineRail.CHECKOUT:
             raise PaymentRailConflict(
                 'The payment already uses the Checkout payment rail.'

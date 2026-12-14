@@ -8,9 +8,10 @@ image keys are listed so the purge deletes the bytes and storage accounting coun
 
 
 def delete_departure_history(makerspace):
+    from apps.makerspaces.module_purge_operations import delete_rows
     from .models_departure import BookingDepartureEvent, BookingIssue
-    issues, issue_labels = BookingIssue.objects.filter(makerspace=makerspace).delete()
-    events, event_labels = BookingDepartureEvent.objects.filter(makerspace=makerspace).delete()
+    issues, issue_labels = delete_rows(BookingIssue.objects.filter(makerspace=makerspace))
+    events, event_labels = delete_rows(BookingDepartureEvent.objects.filter(makerspace=makerspace))
     labels = frozenset(issue_labels) | frozenset(event_labels) | {
         BookingIssue._meta.label, BookingDepartureEvent._meta.label}
     return issues + events, labels

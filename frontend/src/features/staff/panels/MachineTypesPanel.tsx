@@ -23,7 +23,7 @@ import { useStaffChargesOn } from "../useStaffChargesOn";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 
-const meteringUnits: Array<{ value: MeteringUnit; label: string }> = [
+const meteringUnits = (): Array<{ value: MeteringUnit; label: string }> => [
   { value: "weight", label: t`Weight (grams)` },
   { value: "volume", label: t`Volume (milliliters)` },
   { value: "length", label: t`Length (millimeters)` },
@@ -34,7 +34,7 @@ const defaultConfig: MachineTypeCapabilityConfig = { metering_unit: "count", req
 
 function configFor(machineType: MachineType): MachineTypeCapabilityConfig {
   const config = machineType.capability_config;
-  return config && meteringUnits.some((unit) => unit.value === config.metering_unit)
+  return config && meteringUnits().some((unit) => unit.value === config.metering_unit)
     ? config
     : defaultConfig;
 }
@@ -139,7 +139,7 @@ function CustomTypeRow({ makerspaceId, machineType, canConfigure, currency, draf
     <form className="grid gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end" onSubmit={(event) => { event.preventDefault(); rename.mutate(); }}>
       <label className="eyebrow grid gap-1">{t`Name`}<input className="desk-input" value={name} disabled={!canConfigure} onChange={(event) => setName(event.target.value)} required /></label>
       <label className="eyebrow grid gap-1">{t`Icon`}<input className="desk-input" value={icon} disabled={!canConfigure} onChange={(event) => setIcon(event.target.value)} placeholder={t`Optional icon`} /></label>
-      <label className="eyebrow grid gap-1">{t`Metering unit`}<select className="desk-input" value={config.metering_unit} disabled={!canConfigure} onChange={(event) => setConfig({ ...config, metering_unit: event.target.value as MeteringUnit })}>{meteringUnits.map((unit) => <option key={unit.value} value={unit.value}>{unit.label}</option>)}</select></label>
+      <label className="eyebrow grid gap-1">{t`Metering unit`}<select className="desk-input" value={config.metering_unit} disabled={!canConfigure} onChange={(event) => setConfig({ ...config, metering_unit: event.target.value as MeteringUnit })}>{meteringUnits().map((unit) => <option key={unit.value} value={unit.value}>{unit.label}</option>)}</select></label>
       {canConfigure ? <button className="desk-button-primary" type="submit" disabled={rename.isPending || !name.trim()}>{rename.isPending ? <><BoxArt size={16} mono />{t`Saving...`}</> : t`Save type`}</button> : null}
       <label className="eyebrow flex items-center gap-2 md:col-span-4"><input type="checkbox" checked={config.requires_booking} disabled={!canConfigure} onChange={(event) => setConfig({ ...config, requires_booking: event.target.checked })} /> {t` Requires booking (not yet enforced)`}</label>
       <div className="md:col-span-4"><CapabilityPresetEditors config={config} disabled={!canConfigure} onChange={setConfig} /></div>
@@ -184,7 +184,7 @@ export function MachineTypesPanel({ makerspaceId, canConfigureMachineTypes, visi
         <label className="eyebrow grid gap-1">{t`Slug`}<input className="desk-input" value={slug} onChange={(event) => setSlug(event.target.value)} placeholder="laser-cutter" required {...wire("slug").control} />{wire("slug").message}</label>
         <label className="eyebrow grid gap-1">{t`Name`}<input className="desk-input" value={name} onChange={(event) => setName(event.target.value)} placeholder={t`Laser cutter`} required {...wire("name").control} />{wire("name").message}</label>
         <label className="eyebrow grid gap-1">{t`Icon`}<input className="desk-input" value={icon} onChange={(event) => setIcon(event.target.value)} placeholder={t`Optional icon`} {...wire("icon").control} />{wire("icon").message}</label>
-        <label className="eyebrow grid gap-1">{t`Metering unit`}<select className="desk-input" value={config.metering_unit} onChange={(event) => setConfig({ ...config, metering_unit: event.target.value as MeteringUnit })}>{meteringUnits.map((unit) => <option key={unit.value} value={unit.value}>{unit.label}</option>)}</select></label>
+        <label className="eyebrow grid gap-1">{t`Metering unit`}<select className="desk-input" value={config.metering_unit} onChange={(event) => setConfig({ ...config, metering_unit: event.target.value as MeteringUnit })}>{meteringUnits().map((unit) => <option key={unit.value} value={unit.value}>{unit.label}</option>)}</select></label>
         <label className="eyebrow flex items-center gap-2"><input type="checkbox" checked={config.requires_booking} onChange={(event) => setConfig({ ...config, requires_booking: event.target.checked })} /> {t` Requires booking (not yet enforced)`}</label>
         <button className="desk-button-primary" type="submit" disabled={create.isPending || !slug.trim() || !name.trim()}>{create.isPending ? <><BoxArt size={16} mono />{t`Creating...`}</> : t`Create type`}</button>
         <div className="md:col-span-4"><CapabilityPresetEditors config={config} onChange={setConfig} /></div>

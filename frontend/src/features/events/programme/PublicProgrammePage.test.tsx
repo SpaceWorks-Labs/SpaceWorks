@@ -1,13 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import fixtures from '../hackathonGallery/domain-fixtures.test.json'
 import { PublicProgrammePage } from './PublicProgrammePage'
 
-const { tenantPublicRequest, tenantPublicRequestBlob } = vi.hoisted(() => ({ tenantPublicRequest: vi.fn(), tenantPublicRequestBlob: vi.fn() }))
+const { tenantPublicRequest, tenantPublicRequestBlobWithHeaders } = vi.hoisted(() => ({ tenantPublicRequest: vi.fn(), tenantPublicRequestBlobWithHeaders: vi.fn() }))
 vi.mock('../../../lib/api', async () => ({ ...await vi.importActual<typeof import('../../../lib/api')>('../../../lib/api'),
-  tenantPublicRequest, tenantPublicRequestBlob,
+  tenantPublicRequest, tenantPublicRequestBlobWithHeaders,
   bootstrapTenant: async () => ({ makerspace: { id: 1, name: 'Forge Lab' }, branding: {}, theme: {}, modules: ['events'], features: ['events.project_gallery'] }) }))
 vi.mock('../../../lib/tenant', () => ({
   useTenant: () => ({ mode: 'central', slug: 'forge' }),
@@ -23,7 +23,8 @@ function show(path: string) {
     <Route path="/m/:slug/events/:publicToken/results" element={<PublicProgrammePage results />} />
   </Routes></MemoryRouter></QueryClientProvider>)
 }
-beforeEach(() => { tenantPublicRequest.mockReset(); tenantPublicRequestBlob.mockReset() })
+beforeEach(() => { tenantPublicRequest.mockReset(); tenantPublicRequestBlobWithHeaders.mockReset() })
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 describe('public project gallery (DY-03)', () => {
   it('renders inside the public layout with the tenant header, not the member shell', async () => {
@@ -42,19 +43,21 @@ describe('public project gallery (DY-03)', () => {
     expect(tenantPublicRequest).toHaveBeenCalledWith('forge', '/public/event-programmes/tok/gallery/?page=1', { cache: 'no-store' })
   })
 
-  it('keeps the privacy gates: downloads recheck consent through the live route, never a cached URL', async () => {
+  it('downloads through the live consent route and saves the server filename', async () => {
     tenantPublicRequest.mockResolvedValue(entry)
-    tenantPublicRequestBlob.mockResolvedValue(new Blob(['x']))
-    const created = vi.fn(() => 'blob:x'); const revoked = vi.fn()
-    Object.assign(URL, { createObjectURL: created, revokeObjectURL: revoked })
+    tenantPublicRequestBlobWithHeaders.mockResolvedValue({ blob: new Blob(['x']),
+      headers: new Headers({ 'Content-Disposition': "attachment; filename=download; filename*=UTF-8''chassis%20v2.stl" }),
+    })
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL = () => 'blob:x'
+      static revokeObjectURL = vi.fn()
+    })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
     show(`/m/forge/events/tok/gallery/${entry.public_id}`)
     const download = await screen.findByRole('button', { name: /Download/ })
     fireEvent.click(download)
-    await waitFor(() => expect(tenantPublicRequestBlob).toHaveBeenCalledTimes(1))
-    const [slug, path] = tenantPublicRequestBlob.mock.calls[0]
-    expect(slug).toBe('forge')
-    expect(path).toMatch(/^\/public\/event-programmes\/tok\/gallery\/assets\/[^/]+\/$/)
-    expect(path).not.toContain('download_url')
+    await waitFor(() => expect(click.mock.contexts[0]).toHaveProperty('download', 'chassis v2.stl'))
+    expect(tenantPublicRequestBlobWithHeaders).toHaveBeenCalledExactlyOnceWith('forge', `/public/event-programmes/tok/gallery/assets/${entry.assets[0].public_id}/`)
     for (const image of document.querySelectorAll('img[src]')) expect(image).toHaveAttribute('referrerpolicy', 'no-referrer')
   })
 

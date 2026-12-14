@@ -8,6 +8,7 @@
 404 while the module or switch is off or across tenants; 403 without the action.
 """
 from django.http import Http404
+from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.permissions import IsAuthenticated
@@ -96,17 +97,26 @@ class StaffPauseListView(APIView):
 
     @extend_schema(tags=[TAG], summary="Membership pauses",
                    description="Active pauses first, then newest first; paginated (24 a page, `page`, `page_size` up "
-                               "to 100) with the true `count`. `status=active|resumed` filters.",
+                               "to 100) with the true `count`. Filter by `status=active|resumed` and `membership`.",
                    parameters=[OpenApiParameter("status", str, required=False),
+                               OpenApiParameter("membership", int, required=False),
                                OpenApiParameter("page", int, required=False),
                                OpenApiParameter("page_size", int, required=False)],
-                   responses={200: MembershipPauseListSerializer, **errors(401, 403, 404)})
+                   responses={200: MembershipPauseListSerializer, **errors(400, 401, 403, 404)})
     def get(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, "freeze")
         rows = MembershipFreeze.objects.filter(makerspace=space).select_related("membership__user")
         if request.query_params.get("status") in ("active", "resumed"):
             rows = rows.filter(status=request.query_params["status"])
-        # "active" sorts before "resumed", so a live pause is always on the first page.
+        membership = request.query_params.get("membership")
+        if membership is not None:
+            try:
+                membership_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1).run_validation(membership)
+            except serializers.ValidationError as exc:
+                raise serializers.ValidationError({"detail": gettext("Choose a valid membership ID."),
+                                                   "code": "membership_invalid"}) from exc
+            rows = rows.filter(membership_id=membership_id)
+        # Sort active pauses before resumed pauses.
         return paged_response(self, request, rows.order_by("status", "-starts_at", "-pk"), MembershipPauseSerializer)
 
 

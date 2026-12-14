@@ -37,7 +37,10 @@ function ProfileForm({ profile }: { profile: AccountProfile }) {
   return <div className="grid gap-5">
     <SettingsSection title={t`Photo`}>
       <div className="py-4"><ImageUploader request={memberRequest} endpoint="/member/profile/image" currentUrl={profile.avatar_url} label={t`Avatar`}
-        onChanged={() => { void client.invalidateQueries({ queryKey: ownProfileKey }); }} /></div>
+        onChanged={() => {
+          void client.invalidateQueries({ queryKey: ownProfileKey });
+          void client.invalidateQueries({ queryKey: ["member", "directory"] });
+        }} /></div>
     </SettingsSection>
     <ProfilePhotoPanel />
     <StatusAboutFields draft={draft} onChange={edit} errorFor={errors.on} />

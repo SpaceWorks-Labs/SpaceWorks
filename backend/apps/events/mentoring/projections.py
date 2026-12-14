@@ -49,7 +49,8 @@ def comment(row):
 
 
 def booking(row):
-    return {**envelope(row, ["cancel"] if row.state == "booked" else []), "slot_id": row.slot_id, "team_id": row.team_id}
+    return {**envelope(row, ["cancel"] if row.state == "booked" else []), "slot_id": row.slot_id, "team_id": row.team_id,
+            "slot_task": row.slot.task, "slot_starts_at": row.slot.starts_at, "slot_ends_at": row.slot.ends_at}
 
 
 def lease(row):

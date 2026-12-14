@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import type { QueryClient } from "@tanstack/react-query";
+
 
 import { API_V1_URL, StructuredApiError, staffRequest } from "../../lib/api";
 import { paymentMethodLabel } from "../../lib/money";
@@ -129,12 +129,7 @@ export async function uploadReceipt(makerspaceId: number, file: File) {
   return grant.evidence_id;
 }
 
-export function invalidateFinance(client: QueryClient, id: number) {
-  for (const key of ["finance-summary", "finance-entries", "paid-claims", "settlement-confirmations", "capture-flags"]) {
-    void client.invalidateQueries({ queryKey: [key, id] });
-  }
-  void client.invalidateQueries({ queryKey: ["staff-payments"] });
-}
+export { invalidatePaymentViews as invalidateFinance } from "../staff/paymentsApi";
 
 /** Account-less pay-link page calls: plain fetch, no session and no publishable key. */
 export async function payLinkRequest<T>(path: string, init?: RequestInit): Promise<T> {

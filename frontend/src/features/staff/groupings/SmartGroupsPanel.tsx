@@ -2,8 +2,8 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { EmptyState, ErrorText } from "../../../components/ui";
-import { groupingErrorText, groupingKeys, groupingsApi, useSmartGroups, type GroupingDimension, type SmartCondition } from "./groupingsApi";
+import { ConfirmDialog, EmptyState, ErrorText } from "../../../components/ui";
+import { groupingErrorText, groupingKeys, groupingsApi, useSmartGroups, type GroupingDimension, type SmartCondition, type SmartGroup } from "./groupingsApi";
 
 type Row = { negate: boolean; field: string; dimension: string; value: string; key: string };
 const EMPTY_ROW: Row = { negate: false, field: "grouping", dimension: "", value: "", key: "" };
@@ -91,17 +91,22 @@ function Preview({ makerspaceId, groupId }: { makerspaceId: number; groupId: num
 export function SmartGroupsPanel({ makerspaceId, dimensions }: { makerspaceId: number; dimensions: GroupingDimension[] }) {
   const client = useQueryClient();
   const groups = useSmartGroups(makerspaceId);
+  const [confirm, setConfirm] = useState<SmartGroup | null>(null);
   const archive = useMutation({ mutationFn: (id: number) => groupingsApi.archiveSmartGroup(makerspaceId, id),
-    onSuccess: () => void client.invalidateQueries({ queryKey: groupingKeys.smart(makerspaceId) }) });
+    onSuccess: () => { setConfirm(null); void client.invalidateQueries({ queryKey: groupingKeys.smart(makerspaceId) }); } });
   return <section aria-label={t`Smart groups`} className="grid gap-3">
     <h3 className="title-section">{t`Smart groups`}</h3>
     {groups.isError ? <ErrorText message={groupingErrorText(groups.error)} /> : null}
     {groups.data?.length ? <ul className="grid gap-2">{groups.data.map(group => <li key={group.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line p-3 text-sm">
       <span className="font-semibold text-ink">{group.name}</span>
       <span className="flex flex-wrap items-center gap-3"><Preview makerspaceId={makerspaceId} groupId={group.id} />
-        <button type="button" className="desk-button" disabled={archive.isPending} aria-label={t`Archive ${group.name}`} onClick={() => archive.mutate(group.id)}>{t`Archive`}</button></span>
+        <button type="button" className="desk-button" disabled={archive.isPending} aria-label={t`Archive ${group.name}`} onClick={() => setConfirm(group)}>{t`Archive`}</button></span>
     </li>)}</ul> : groups.isSuccess ? <EmptyState title={t`No smart groups yet`} description={t`Save a set of conditions to reuse it as a member filter.`} /> : null}
-    {archive.error ? <ErrorText message={groupingErrorText(archive.error)} /> : null}
+    <ConfirmDialog open={Boolean(confirm)} tone="danger" pending={archive.isPending}
+      title={t`Archive ${confirm?.name ?? ""}?`} confirmLabel={t`Archive`}
+      message={t`This removes the smart group from the member register filters until you restore it.`}
+      error={archive.error ? new Error(groupingErrorText(archive.error)) : undefined}
+      onCancel={() => { setConfirm(null); archive.reset(); }} onConfirm={() => { if (confirm) archive.mutate(confirm.id); }} />
     <Builder makerspaceId={makerspaceId} dimensions={dimensions} />
   </section>;
 }

@@ -92,6 +92,7 @@ export function sponsorPaymentStatusLabel(status: string): string {
 export function fundraisingError(error: unknown): string {
   if (isSurfaceOff(error)) return t`This part of fundraising is switched off for this space. A Space Manager turns it on under Features.`;
   if (error instanceof StructuredApiError) {
+    if (error.status === 409 && error.code === "donation_already_paid") return t`This gift has already been paid. Review its refund case under Refunds.`;
     if (error.code === "charges_off") return t`This space is not recording donation or sponsor money right now. A Space Manager turns on charges for donations under Features.`;
     if (error.status === 404) return t`Something you picked (a tier, sponsor, event or perk) is no longer available in this space. Refresh the page and choose again.`;
   }

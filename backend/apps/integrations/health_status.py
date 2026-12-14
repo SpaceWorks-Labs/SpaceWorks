@@ -142,13 +142,17 @@ def _telegram_section(makerspace):
 
 
 def _worker_section():
+    from .worker_liveness import worker_liveness
+
     eager = bool(settings.CELERY_TASK_ALWAYS_EAGER)
     broker_configured = bool(settings.CELERY_BROKER_URL and not eager)
-    last_seen = cache.get(WORKER_HEARTBEAT_CACHE_KEY)
+    worker = worker_liveness()
+    last_seen = worker["last_seen_at"]
+    last_seen = last_seen.isoformat() if last_seen is not None else cache.get(WORKER_HEARTBEAT_CACHE_KEY)
     parsed_last_seen = _parse_cached_datetime(last_seen)
     stale = False
     if broker_configured:
-        stale = parsed_last_seen is None or parsed_last_seen < (
+        stale = worker["state"] == "stale" or parsed_last_seen is None or parsed_last_seen < (
             timezone.now() - timedelta(minutes=WORKER_STALE_MINUTES)
         )
     return {

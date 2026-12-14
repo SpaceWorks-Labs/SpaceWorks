@@ -27,7 +27,8 @@ def grant_staff_role(*, makerspace, user, roles, actor, machine_type_ids=(), mac
     if actor is None or not actor.is_active or actor.access_status != User.AccessStatus.ACTIVE:
         raise PermissionDenied()
     user = User.objects.select_for_update().get(pk=user.pk)
-    if not is_person(user) or not user.is_active or user.is_walk_in or user.is_tenant_dump_stub:
+    if (not is_person(user) or not user.is_active or user.is_walk_in or user.is_tenant_dump_stub
+            or user.access_status != User.AccessStatus.ACTIVE or user.deletion_requested_at is not None):
         raise ValidationError({"user": gettext("Staff roles are granted to an active personal account.")})
     role_ids = {role.pk for role in roles}
     roles = list(MakerspaceRole.objects.filter(pk__in=role_ids, makerspace=makerspace))

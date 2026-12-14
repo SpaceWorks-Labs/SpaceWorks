@@ -14,12 +14,13 @@ export function PlatformConsoleContent({ activeTab, activeMakerspace, makerspace
   // Deployment facts, the same on every space row: whether this is a hosted platform and which apps it omits.
   const facts = activeMakerspace ?? makerspaces[0];
   const unavailableApps = facts?.unavailable_apps ?? [];
+  const stripeConnect = currentUser.platform_stripe_connect_available ?? Boolean(facts?.platform_hosting);
   if (activeTab === "platform-inbox") return <PlatformInboxPage />;
   if (activeTab === "platform-access") return <PlatformAccessPage makerspaces={makerspaces} currentUser={currentUser} onAuthRefresh={onAuthRefresh} />;
   if (activeTab === "platform-security") return <PlatformSecurityPage makerspaces={makerspaces} />;
   if (activeTab === "platform-data") return <PlatformDataPage unavailableApps={unavailableApps} />;
   if (activeTab === "platform-limits") return <PlatformLimitsPage />;
   if (activeTab === "platform-analytics") return <AnalyticsPanel key="platform-analytics" scope={{ kind: "platform" }} />;
-  if (activeTab === "platform") return <PlatformLimitsRedirect><PlatformSettingsPanel platformHosting={Boolean(facts?.platform_hosting)} unavailableApps={unavailableApps} /></PlatformLimitsRedirect>;
+  if (activeTab === "platform") return <PlatformLimitsRedirect><PlatformSettingsPanel platformHosting={stripeConnect} unavailableApps={unavailableApps} /></PlatformLimitsRedirect>;
   return null;
 }

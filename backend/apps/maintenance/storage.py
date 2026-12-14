@@ -11,6 +11,7 @@ from django.conf import settings
 from rest_framework.exceptions import ValidationError
 
 from apps.evidence.storage import StorageUnavailable
+from apps.machines.storage import document_attachment_disposition, document_download_mime
 from apps.maker_file_formats import (
     ALLOWED_EXTENSIONS_BY_MIME,
     STRICT_MIME_BY_EXTENSION,
@@ -19,6 +20,7 @@ from apps.maker_file_formats import (
     has_required_signature,
     sniff_pdf_or_image,
 )
+from apps.maker_formats import normalise_declared_mime
 from apps.object_storage import delete_all_versions
 
 
@@ -79,7 +81,12 @@ def assert_log_document_object_key(object_key, makerspace_id, machine_id):
         raise ValidationError({"object_key": gettext("Invalid maintenance document key.")})
 
 
+def canonical_mime(content_type, filename):
+    return normalise_declared_mime(content_type, extension_from_name(filename)) or "application/octet-stream"
+
+
 def ext_for(content_type, filename):
+    content_type = canonical_mime(content_type, filename)
     ext = extension_from_name(filename)
     if not allowed_pair(
         ext,
@@ -177,6 +184,8 @@ def validate_log_document_object(object_key):
         raise StorageUnavailable from exc
 
     ext = _extension(object_key)
+    if stored_content_type:
+        stored_content_type = normalise_declared_mime(stored_content_type, ext)
     if not allowed_pair(
         ext,
         stored_content_type,
@@ -207,11 +216,15 @@ def validate_log_document_object(object_key):
     return LogDocumentValidationResult(size=size, content_type=content_type)
 
 
-def presigned_get_url(object_key):
+def presigned_get_url(object_key, *, filename=None):
+    params = {"Bucket": settings.AWS_STORAGE_BUCKET_NAME, "Key": object_key}
+    if filename is not None:
+        params["ResponseContentDisposition"] = document_attachment_disposition(object_key, filename)
+        params["ResponseContentType"] = document_download_mime(object_key)
     try:
         return _public_client().generate_presigned_url(
             "get_object",
-            Params={"Bucket": settings.AWS_STORAGE_BUCKET_NAME, "Key": object_key},
+            Params=params,
             ExpiresIn=settings.EVIDENCE_URL_TTL_SECONDS,
         )
     except (BotoCoreError, ClientError) as exc:

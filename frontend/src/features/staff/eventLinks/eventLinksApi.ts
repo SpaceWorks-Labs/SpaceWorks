@@ -10,7 +10,7 @@ import { staffRequest, StructuredApiError } from "../../../lib/api";
  */
 export type EventLoanRow = {
   request_id: number; status: string; holder: string; issued_at: string | null; due_at: string | null;
-  items: { product_name: string; requested: number; issued: number; returned: number }[];
+  items: { product_name: string; requested: number; issued: number; returned: number; accepted?: number; outstanding?: number }[];
 };
 export type EventGuestPassRow = { id: number; kind: string; status: string; holder: string; valid_until: string };
 type Listing<T> = { enabled: boolean; results: T[] };

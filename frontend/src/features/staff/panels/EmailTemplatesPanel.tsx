@@ -1,3 +1,5 @@
+import { notificationEventLabel } from "../../notifications/notificationEventLabels";
+import { templateCategoryLabel } from "./EmailTemplateEditorParts";
 import { t } from "@lingui/core/macro";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -71,12 +73,12 @@ export function EmailTemplatesPanel({ makerspace }: { makerspace: Makerspace }) 
   return <ListLayout header={{ title: t`Email templates`, subtitle: t`What people receive from ${makerspace.name}, in your words.` }}
     state={{ status: list.isLoading ? "loading" : list.error ? "error" : "ready", error: isRetryable(list.error) ? (t`Couldn't load email templates. Try again.`) : (list.error instanceof Error ? list.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(list.error) ? () => { void list.refetch(); } : undefined }}
     isEmpty={!rows.length} empty={{ message: t`No editable templates here.` }}
-    tabs={[{ key: "all", label: t`All templates`, href: href("all"), count: rows.length }, ...grouped.map(group => ({ key: group.stream, label: formatLabel(group.stream), href: href(group.stream), count: group.audiences.reduce((count, audience) => count + audience.templates.length, 0) }))]}
+    tabs={[{ key: "all", label: t`All templates`, href: href("all"), count: rows.length }, ...grouped.map(group => ({ key: group.stream, label: templateCategoryLabel(group.stream), href: href(group.stream), count: group.audiences.reduce((count, audience) => count + audience.templates.length, 0) }))]}
     activeTab={streamFilter} body={{ kind: "rows", rows: grouped.filter(group => streamFilter === "all" || group.stream === streamFilter).map(group =>
       <div key={group.stream} className="grid gap-5">{group.audiences.map(audience => <section key={audience.audience} className="grid gap-3">
-        <h2 className="title-section">{t`To ${formatLabel(audience.audience)}`}</h2>
+        <h2 className="title-section">{t`To ${templateCategoryLabel(audience.audience)}`}</h2>
         {audience.templates.map(template => <ListRow key={`${template.stream}:${template.audience}:${template.key}`} title={template.label}
-          meta={`Sent when ${formatLabel(template.key)} · ${formatLabel(group.stream)}`}
+          meta={t`Sent when ${notificationEventLabel(template.key)} · ${templateCategoryLabel(group.stream)}`}
           right={<StatusPill label={template.is_overridden || template.overridable_types.some(type => type.is_overridden) ? t`Edited` : t`Default`} tone={template.is_overridden ? "warn" : "neutral"} />}
           onClick={() => { setSelected(selectTemplate(template)); const next = new URLSearchParams(search); next.set("template", `${template.stream}:${template.audience}:${template.key}`); setSearch(next); }} />)}
       </section>)}</div>) }} />;
@@ -112,6 +114,3 @@ function selectedAxisIsVisible(template: TemplateSummary, selected: SelectedTemp
   return template.overridable_types.some((item) => item.id === selected.machineType?.id);
 }
 
-function formatLabel(value: string) {
-  return value.replace(/_/g, " ");
-}

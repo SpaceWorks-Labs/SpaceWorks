@@ -146,6 +146,8 @@ RELATIONAL_USER_FIELDS |= frozenset({("integrations.MessagingConsent", "user"), 
 _EXCLUDED_USER_EDGE_REASONS[("integrations.MessagingDelivery", "user")] = "Personal runtime telemetry is omitted from tenant artifacts."
 RELATIONAL_USER_FIELDS |= frozenset({("accounts.WebSessionActivityDay", "user")})
 _EXCLUDED_USER_EDGE_REASONS[("accounts.WebSessionActivityDay", "user")] = "Runtime browser-session activity is omitted; target sessions start with no history."
+RELATIONAL_USER_FIELDS |= frozenset({("operations.ReportExportJob", "requested_by")})
+_EXCLUDED_USER_EDGE_REASONS[("operations.ReportExportJob", "requested_by")] = "Prepared files stay on the source deployment."
 USER_EDGES = {}
 for _fidelity in Fidelity:
     for _label, _field in RELATIONAL_USER_FIELDS | RAW_USER_REFERENCE_FIELDS:

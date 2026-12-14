@@ -7,7 +7,7 @@ import { Callout } from "../../components/ui";
 import { KioskOnlineHandover } from "./KioskOnlineHandover";
 import { KioskOnlineScanner } from "./KioskOnlineScanner";
 import {
-  endKioskSession,
+  endKioskSession, kioskConnectionError, kioskOperationError,
   startKioskSession,
   takeOperatorLease,
   type KioskBootstrap,
@@ -34,6 +34,7 @@ export function KioskStationPage({ token }: { token?: string } = {}) {
   });
   const [lease, setLease] = useState<KioskLease | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [shiftRetryable, setShiftRetryable] = useState(false);
   const [shiftPending, setShiftPending] = useState(false);
   const [pending, setPending] = useState(false);
   const [continuing, setContinuing] = useState(false);
@@ -66,15 +67,18 @@ export function KioskStationPage({ token }: { token?: string } = {}) {
 
   async function unlock(pin: string) { setPending(true); setError(null);
     try { setSession(await startKioskSession(stationToken, pin, slug)); }
-    catch { setError(t`The Station PIN is invalid or this kiosk is not enabled.`); }
+    catch (failure) { setError(kioskConnectionError(failure) ?? t`The Station PIN is invalid or this kiosk is not enabled.`); }
     finally { setPending(false); }
   }
 
   async function signIn() {
     if (shiftPending || !contextReady) return;
-    setShiftPending(true); setError(null);
+    setShiftPending(true); setError(null); setShiftRetryable(false);
     try { setLease(await takeOperatorLease(stationToken)); }
-    catch { setError(t`Sign in to the staff console with an account allowed to work this Station.`); }
+    catch (failure) {
+      setShiftRetryable(Boolean(kioskConnectionError(failure)));
+      setError(kioskOperationError(failure, t`Sign in to the staff console with an account allowed to work this Station.`));
+    }
     finally { setShiftPending(false); }
   }
 
@@ -94,7 +98,7 @@ export function KioskStationPage({ token }: { token?: string } = {}) {
       : t`Enter the station PIN to begin a handover.` }}
     connection={{ online: offline.online, queued: offline.queue?.commands.filter(command => command.status !== "succeeded").length }}
     idleCountdown={idle.seconds !== null && !hasCommands ? { seconds: idle.seconds, onKeep: idle.onKeep } : undefined}
-    state={activeSession && !activeLease && !recoveryId && error ? { status: "error", error, onRetry: () => { void signIn(); } } : { status: "ready" }}
+    state={activeSession && !activeLease && !recoveryId && error ? { status: "error", error, onRetry: shiftRetryable ? () => { void signIn(); } : undefined } : { status: "ready" }}
     mode={!activeSession && offline.online ? "lock" : activeSession && !activeLease && !recoveryId ? "ready" : "work"}
     lock={{ title: t`Enter the station PIN`, helper: t`Ask a manager for the 8-digit PIN. It unlocks this device only.`,
       pending, error: error ?? undefined, submitLabel: t`Unlock station`, pendingLabel: t`Unlocking…`, onSubmit: pin => { void unlock(pin); } }}

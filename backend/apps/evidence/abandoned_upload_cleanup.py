@@ -25,7 +25,8 @@ from apps.evidence.abandoned_upload_candidates import (
 )
 from apps.evidence.abandoned_upload_state import claim, complete, release
 from apps.evidence.models import EvidenceRetentionPolicy
-from apps.makerspaces.servability import servable_queryset
+from apps.makerspaces.models import Makerspace
+from apps.space_controls.write_policy import retention_makerspaces
 from apps.operations.report_rollups import REFINALIZE_LOOKBACK, satisfy_retention_fence
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
 from apps.storage_capabilities.chunks import FreeSweep
@@ -58,7 +59,7 @@ def opted_in_makerspaces():
     ids = EvidenceRetentionPolicy.objects.filter(
         abandoned_upload_cleanup_enabled=True
     ).values_list("makerspace_id", flat=True)
-    return servable_queryset().filter(pk__in=ids).order_by("pk")
+    return retention_makerspaces(Makerspace.objects.filter(pk__in=ids)).order_by("pk")
 
 
 def sweep_abandoned_evidence_uploads(*, dry_run=False, now=None, batch_size=None, cursor=None):

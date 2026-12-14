@@ -6,7 +6,7 @@ import type { MachineServiceRequest } from "../../../../generated/api";
 // "Active" (everything not yet finished) is the default so running and ready jobs are never hidden
 // behind an empty Pending tab — the pre-revamp console listed every job at once.
 const ACTIVE = new Set(["pending", "changes_requested", "quoted", "accepted", "in_progress", "completed", "failed"]);
-const statuses = [
+const statuses = () => [
   { key: "active", label: t`Active` }, { key: "pending", label: t`Pending` },
   { key: "changes_requested", label: t`Needs changes` }, { key: "quoted", label: t`Quote sent` }, { key: "accepted", label: t`Accepted` },
   { key: "in_progress", label: t`In progress` }, { key: "completed", label: t`Ready` },
@@ -14,23 +14,23 @@ const statuses = [
   { key: "rejected", label: t`Rejected` }, { key: "cancelled", label: t`Cancelled` }, { key: "all", label: t`All jobs` },
 ];
 /** Status keys a `?job_status=` deep link may open (dashboard work queues link straight to one). */
-export const serviceQueueStatusKeys = statuses.map(item => item.key);
+export const serviceQueueStatusKeys = statuses().map(item => item.key);
 const matches = (key: string, status: string) => key === "all" || (key === "active" ? ACTIVE.has(status) : status === key);
 /** The same status choices for the cross-type All jobs view (A15) and a job's own label (A18). */
-export const serviceStatusFilters = () => statuses;
+export const serviceStatusFilters = statuses;
 export const matchesServiceStatus = matches;
-export const jobStatusLabel = (status: string) => statuses.find(item => item.key === status)?.label ?? t`Unknown status`;
-const emptyCopy: Record<string, string> = {
+export const jobStatusLabel = (status: string) => statuses().find(item => item.key === status)?.label ?? t`Unknown status`;
+const emptyCopy = (): Record<string, string> => ({
   active: t`No jobs waiting, running or needing a reprint. New requests land here.`, all: t`No jobs yet. New requests land here.`,
-};
+});
 export function ServiceQueueTabs({ rows, children, initialStatus = "active" }: {
   rows: MachineServiceRequest[] | undefined; children: (rows: MachineServiceRequest[] | undefined) => ReactNode; initialStatus?: string;
 }) {
   const [status, setStatus] = useState(serviceQueueStatusKeys.includes(initialStatus) ? initialStatus : "active");
   const visible = rows?.filter(row => matches(status, row.status));
   return <div className="grid gap-4"><Tabs activeKey={status} label={t`Job status`} onChange={setStatus}
-    tabs={statuses.map(item => ({ ...item, href: "#", count: rows?.filter(row => matches(item.key, row.status)).length }))}>
-    {visible?.length === 0 ? <EmptyState message={emptyCopy[status] ?? t`No jobs in this state.`} /> : children(visible)}
+    tabs={statuses().map(item => ({ ...item, href: "#", count: rows?.filter(row => matches(item.key, row.status)).length }))}>
+    {visible?.length === 0 ? <EmptyState message={emptyCopy()[status] ?? t`No jobs in this state.`} /> : children(visible)}
   </Tabs></div>;
 }
 

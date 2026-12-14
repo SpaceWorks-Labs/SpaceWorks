@@ -22,6 +22,7 @@ import { statusRefetchInterval } from "../machine-service/types";
 import { PricePreview } from "../payments/PricePreview";
 import { isRetryable } from "../../lib/api/errors";
 import { prefersReducedMotion } from "../../lib/motion";
+import { useJobSubmissionKey } from "../machine-jobs/useJobSubmissionKey";
 
 export function PublicPrintRequestPage() {
   const queryClient = useQueryClient();
@@ -38,6 +39,8 @@ export function PublicPrintRequestPage() {
   const [website, setWebsite] = useState("");
   const statusLinkHandledRef = useRef(false);
   const submitting = useRef(false);
+  const submission = useJobSubmissionKey();
+  const staged = useRef<{ slug: string; queueId: number | null; files: Map<File, number> } | null>(null);
   const trackerRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (submitted) trackerRef.current?.scrollIntoView?.({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" }); }, [submitted]);
   const bootstrapQuery = useTenantBootstrap(makerspaceSlug, tenant.mode === "central");
@@ -63,11 +66,36 @@ export function PublicPrintRequestPage() {
     const allowed = () => currentIntake.current.available && currentIntake.current.slug === makerspaceSlug;
     if (!allowed()) throw new Error(t`Online machine requests aren't available here. Ask space staff for help.`);
     const files = [...modelFiles.map((file) => ({ file, kind: "stl" as const })), ...screenshotFiles.map((file) => ({ file, kind: "screenshot" as const }))];
-    const fileIds = await uploadPrintFilesBounded(files, async (item) => { if (!allowed()) throw new Error(t`Online machine requests aren't available here. Ask space staff for help.`); const presigned = await presignPrintUpload(makerspaceSlug, { kind: item.kind, filename: item.file.name, size: item.file.size, content_type: item.kind === "stl" ? item.file.type || "application/octet-stream" : item.file.type }); if (!allowed()) throw new Error(t`Online machine requests aren't available here. Ask space staff for help.`); await uploadToStorage(presigned.upload, item.file); return presigned.file_id; }, setUploadProgress);
+    const queueId = queuesQuery.data?.[0]?.id ?? null;
+    if (staged.current?.slug !== makerspaceSlug || staged.current.queueId !== queueId) {
+      staged.current = { slug: makerspaceSlug, queueId, files: new Map() };
+    }
+    const uploaded = staged.current.files;
+    const fileIds = await uploadPrintFilesBounded(files, async (item) => {
+      if (!allowed()) throw new Error(t`Online machine requests aren't available here. Ask space staff for help.`);
+      const previous = uploaded.get(item.file);
+      if (previous !== undefined) return previous;
+      const presigned = await presignPrintUpload(makerspaceSlug, { kind: item.kind, filename: item.file.name,
+        size: item.file.size, content_type: item.kind === "stl" ? item.file.type || "application/octet-stream" : item.file.type });
+      if (!allowed()) throw new Error(t`Online machine requests aren't available here. Ask space staff for help.`);
+      await uploadToStorage(presigned.upload, item.file);
+      uploaded.set(item.file, presigned.file_id);
+      return presigned.file_id;
+    }, setUploadProgress);
     const chosenPool = poolsQuery.data?.find((pool) => String(pool.id) === form.consumablePoolId);
     if (!allowed()) throw new Error(t`Online machine requests aren't available here. Ask space staff for help.`);
-    return submitPrintRequest(makerspaceSlug, { website, queue_id: queuesQuery.data?.[0]?.id ?? null, title: form.title.trim(), project_brief: optional(form.projectBrief), preferred_settings: optional(form.preferredSettings), material: chosenPool?.material || optional(form.material), color: chosenPool?.color || optional(form.color), consumable_pool_id: form.consumablePoolId ? Number(form.consumablePoolId) : null, estimated_filament_grams: form.estimatedFilamentGrams.trim() || null, quantity: form.quantity, source_link: optional(form.sourceLink), file_ids: fileIds });
-  }, onSuccess: (response) => { queryClient.invalidateQueries({ queryKey: ["public-printer-consumable-pools", makerspaceSlug] }); setUploadProgress(""); setSubmitted(true); setActiveStatusToken(response.public_token); }, onError: () => setUploadProgress(""),
+    const body = { website, queue_id: queueId, title: form.title.trim(), project_brief: optional(form.projectBrief),
+      preferred_settings: optional(form.preferredSettings), material: chosenPool?.material || optional(form.material),
+      color: chosenPool?.color || optional(form.color), consumable_pool_id: form.consumablePoolId ? Number(form.consumablePoolId) : null,
+      estimated_filament_grams: form.estimatedFilamentGrams.trim() || null, quantity: form.quantity,
+      source_link: optional(form.sourceLink), file_ids: fileIds };
+    return submitPrintRequest(makerspaceSlug, body, submission.keyFor(makerspaceSlug, body));
+  }, onSuccess: (response) => {
+    submission.reset();
+    staged.current = null;
+    queryClient.invalidateQueries({ queryKey: ["public-printer-consumable-pools", makerspaceSlug] });
+    setUploadProgress(""); setSubmitted(true); setActiveStatusToken(response.public_token);
+  }, onError: () => setUploadProgress(""),
     onSettled: () => { submitting.current = false; } });
   const displayName = bootstrap?.branding.display_name || bootstrap?.makerspace.name || formatSlug(makerspaceSlug) || t`Makerspace`;
   const trackingUrl = new URL(window.location.href);

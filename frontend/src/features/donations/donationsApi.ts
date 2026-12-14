@@ -66,7 +66,9 @@ export const signedIn = () => Boolean(getAccessToken("person"));
  */
 export async function giverRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (signedIn() && init.method && init.method !== "GET") return memberRequest<T>(path, init);
-  const response = await fetch(`${API_V1_URL}${path}`, { ...init, headers: { "Content-Type": "application/json" } });
+  const headers = new Headers(init.headers);
+  headers.set("Content-Type", "application/json");
+  const response = await fetch(`${API_V1_URL}${path}`, { ...init, headers });
   if (response.status === 202 || response.status === 204) return undefined as T;
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new StructuredApiError(response.status, body);
@@ -82,7 +84,8 @@ export const donationsApi = {
   sendCode: (slug: string, email: string) => giverRequest<void>(`${slugPath(slug)}/donations/email-code`,
     { method: "POST", body: JSON.stringify({ donor_email: email }) }),
   give: (slug: string, body: GiftInput) => giverRequest<GiftStatus>(`${slugPath(slug)}/donations/give`, post(body)),
-  pledge: (slug: string, body: PledgeInput) => giverRequest<PledgeStatus>(`${slugPath(slug)}/donations/pledges`, post(body)),
+  pledge: (slug: string, body: PledgeInput, key: string) => giverRequest<PledgeStatus>(`${slugPath(slug)}/donations/pledges`,
+    { ...post(body), headers: { "Idempotency-Key": key } }),
   gift: (value: string) => giverRequest<GiftStatus>(`/public/donation-links/${token(value)}`),
   checkout: (value: string) => giverRequest<GiftStatus>(`/public/donation-links/${token(value)}/checkout`,
     { method: "POST" }),
@@ -103,6 +106,8 @@ export const donationsApi = {
 export function giveError(error: unknown) {
   if (!(error instanceof StructuredApiError)) return error instanceof Error ? error.message : t`Something went wrong. Try again.`;
   const messages: Record<string, string> = {
+    idempotency_key_invalid: t`This submission couldn't be identified. Reload the page and try again.`,
+    idempotency_key_reused: t`This submission belongs to another pledge. Review your pledges before submitting again.`,
     donor_identity_required: t`Sign in, or give your name, email and the code we emailed you.`,
     amount_below_minimum: t`That amount is below the smallest gift here.`,
     campaign_closed: t`That campaign isn't taking gifts right now.`,

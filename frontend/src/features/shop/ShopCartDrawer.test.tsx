@@ -1,8 +1,9 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ShopCartDrawer } from "./ShopCartDrawer";
-import type { ShopSummary } from "./shopApi";
+import { quoteCart, type ShopQuote, type ShopSummary } from "./shopApi";
 import type { CartLine } from "./useShopCart";
 
 // MOD-3B frontend states for the basket sheet: closed, empty, editing lines, keyboard close, checkout hand-off.
@@ -13,20 +14,30 @@ vi.mock("./ShopCheckout", () => ({
     return <button type="button" onClick={props.onPlaced}>place-order ({props.lines.length} lines, {props.session})</button>;
   },
 }));
+vi.mock("./shopApi", async original => ({ ...await original<typeof import("./shopApi")>(), quoteCart: vi.fn() }));
 vi.mock("./useShopSpace", () => ({ useMemberSession: () => ["anonymous", vi.fn()] }));
 
 const shop = { name: "Lab", currency: "inr" } as unknown as ShopSummary;
-const pen: CartLine = { variantId: 11, quantity: 2, label: "Pen", price: "50.00", productSlug: "pen", max: 3 };
+const pen: CartLine = { variantId: 11, quantity: 2, label: "Pen", price: "60.00", productSlug: "pen", max: 3 };
+const quote: ShopQuote = {
+  currency: "inr", subtotal: "100.00", discount_total: "0.00", total: "100.00", tax_total: "0.00",
+  amount_due: "100.00", tax_inclusive: false, discount_name: "", digest: "basket-quote",
+  lines: [{ variant_id: 11, label: "Pen", quantity: "2", unit_amount: "50.00", discount: "0.00",
+    net: "100.00", tax_rate_bps: null, tax: null }],
+};
 const cart = (lines: CartLine[] = [pen]) => ({
-  lines, count: lines.length, add: vi.fn(), setQuantity: vi.fn(), remove: vi.fn(), clear: vi.fn(),
+  lines, count: lines.length, add: vi.fn(), setQuantity: vi.fn(), remove: vi.fn(), removeMany: vi.fn(), clear: vi.fn(),
 });
 
 function show(open: boolean, theCart = cart(), onClose = vi.fn()) {
-  render(<ShopCartDrawer open={open} onClose={onClose} slug="lab" shop={shop} cart={theCart} path={(part = "") => `/m/lab/${part}`} />);
+  render(<QueryClientProvider client={new QueryClient()}><ShopCartDrawer open={open} onClose={onClose} slug="lab" shop={shop} cart={theCart} path={(part = "") => `/m/lab/${part}`} /></QueryClientProvider>);
   return { theCart, onClose };
 }
 
-beforeEach(() => { checkout.mockClear(); });
+beforeEach(() => {
+  checkout.mockClear();
+  vi.mocked(quoteCart).mockReset().mockResolvedValue(quote);
+});
 
 describe("ShopCartDrawer", () => {
   it("closed: renders nothing and does not mount checkout", () => {
@@ -42,10 +53,11 @@ describe("ShopCartDrawer", () => {
     expect(checkout).toHaveBeenLastCalledWith(expect.objectContaining({ lines: [], session: "anonymous" }));
   });
 
-  it("lists lines with the unit price and edits them through the cart: fewer, more, remove", () => {
+  it("lists lines with the quoted unit price and edits them through the cart: fewer, more, remove", async () => {
     const { theCart } = show(true);
     expect(screen.getByText("Pen")).toBeInTheDocument();
-    expect(screen.getByText("₹50.00 each")).toBeInTheDocument();
+    expect(await screen.findByText("₹50.00 each")).toBeVisible();
+    expect(quoteCart).toHaveBeenCalledExactlyOnceWith("lab", [{ variant_id: 11, quantity: 2 }], false);
     fireEvent.click(screen.getByRole("button", { name: "One fewer Pen" }));
     expect(theCart.setQuantity).toHaveBeenCalledWith(11, 1);
     fireEvent.click(screen.getByRole("button", { name: "One more Pen" }));

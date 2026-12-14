@@ -55,26 +55,34 @@ def award_status(award):
     from .prize_lineage import lineage_ids
     outcomes = set(HackathonPrizeOutcome.objects.filter(award_id__in=lineage_ids(award)).values_list("kind", flat=True))
     standing = _standing(award)
-    shares = lineage_shares(award).exclude(state__in=("declined", "forfeited"))
     for kind in ("fulfilled", "sponsor_paid"):
         if kind in outcomes:
             return kind
+    from .provider_values import snapshot_is_eligible
+    eligible = snapshot_is_eligible(award.prize.event_id, award.submission_snapshot_id)
     if standing.exists():
-        unpaid = shares.exclude(member_id__in=standing.values("recipient_id")).exists()
-        return "part_paid" if unpaid else "paid"
-    return "forfeited" if "forfeited" in outcomes else "owed"
+        return "part_paid" if eligible and _remaining_split(award, standing) else "paid"
+    return "forfeited" if not eligible or "forfeited" in outcomes else "owed"
 
 
 def owed_amount(award):
-    """What the space still owes on a cash award: all of it when unpaid, the unpaid live shares when part paid."""
+    """What the space still owes on a cash award, including any unallocated split remainder."""
     status = award_status(award)
     if status == "owed":
         return award.prize.amount_per_winner or Decimal("0")
     if status != "part_paid":
         return Decimal("0")
-    unpaid = lineage_shares(award).exclude(state__in=("declined", "forfeited")).exclude(
-        member_id__in=_standing(award).values("recipient_id"))
-    return unpaid.aggregate(total=Sum("amount"))["total"] or Decimal("0")
+    return _remaining_split(award, _standing(award))
+
+
+def _remaining_split(award, standing):
+    zero = Decimal("0")
+    shares = lineage_shares(award)
+    if not shares.exists():
+        return zero
+    paid = standing.aggregate(total=Sum("amount"))["total"] or zero
+    forfeited = shares.filter(state="forfeited").aggregate(total=Sum("amount"))["total"] or zero
+    return max((award.prize.amount_per_winner or zero) - paid - forfeited, zero)
 
 
 def award_extras(award):

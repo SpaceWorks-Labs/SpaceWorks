@@ -9,7 +9,6 @@ COMPLETED event and closed for a CANCELLED one.
 * clearing the station cookie reads only the cookie, so it answers 204 in every state;
 * disabling the station (DELETE) is an admin write that reads no event status: it answers 200 `enabled: false` in every state.
 """
-from datetime import timedelta
 from uuid import uuid4
 
 import pytest
@@ -41,7 +40,7 @@ def _set(event, status):
 
 def _operation(registration):
     return {"operation_id": str(uuid4()), "checkin_token": str(registration.checkin_token),
-            "reported_occurred_at": (timezone.now() - timedelta(minutes=1)).isoformat()}
+            "reported_occurred_at": timezone.now().isoformat()}
 
 
 @pytest.mark.parametrize("status", STATES)

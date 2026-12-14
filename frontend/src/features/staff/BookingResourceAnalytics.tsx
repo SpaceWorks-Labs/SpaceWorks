@@ -6,6 +6,7 @@ import { BookingUtilizationSummary } from "./panels/OperationsReportsBookings";
 import { StatCards } from "./panels/OperationsReportsParts";
 import { useBookingResourceReports, type BookingReportKey } from "./bookingReportsApi";
 import { LogoLoader } from "../../components/LogoLoader";
+import { useReportExportDialog } from "./panels/useReportExportDialog";
 
 export function BookingResourceAnalytics({ makerspaceId, spaceId, features }: {
   makerspaceId: number; spaceId: number; features: string[];
@@ -13,14 +14,9 @@ export function BookingResourceAnalytics({ makerspaceId, spaceId, features }: {
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const analytics = features.includes("analytics");
-  const { query, download, validPeriod } = useBookingResourceReports(makerspaceId, spaceId, start, end, analytics);
-  const save = (key: BookingReportKey, format: "csv" | "pdf") => download.mutate({ key, format }, { onSuccess: (blob) => {
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a"); link.href = url; link.download = `${key}.${format}`; link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  } });
-  const pending = download.isPending;
-  const loadError = query.error || download.error;
+  const { query, filters, validPeriod } = useBookingResourceReports(makerspaceId, spaceId, start, end, analytics);
+  const reportExport = useReportExportDialog(makerspaceId);
+  const save = (key: BookingReportKey, format: "csv" | "pdf", title: string) => reportExport.open(key, format, title, filters);
   return <section className="grid gap-6" aria-label={t`Resource analytics and exports`}>
     <div><h2 className="title-panel">{t`Resource analytics and exports`}</h2>
       <p className="mt-1 text-sm text-muted">{t`Dates use the makerspace timezone. Utilization needs both bounds and measures calendar reservation occupancy, not physical presence. Reservation and answer exports include bookings overlapping this period.`}</p></div>
@@ -31,18 +27,18 @@ export function BookingResourceAnalytics({ makerspaceId, spaceId, features }: {
       </div>
       {!validPeriod ? <ErrorText message={t`End date must be on or after start date.`} /> : null}
       <div className="flex flex-wrap gap-2">
-        {analytics ? <button className="desk-button" type="button" disabled={pending || !validPeriod} onClick={() => save("booking-resource-utilization", "csv")}>{t`Utilization CSV`}</button> : null}
+        {analytics ? <button className="desk-button" type="button" disabled={!validPeriod} onClick={() => save("booking-resource-utilization", "csv", t`Resource reservation utilization`)}>{t`Utilization CSV`}</button> : null}
         {features.includes("exports") ? <>
-          <button className="desk-button" type="button" disabled={pending || !validPeriod} onClick={() => save("booking-reservations", "csv")}>{t`Reservation CSV`}</button>
-          <button className="desk-button" type="button" disabled={pending || !validPeriod} onClick={() => save("booking-answers", "csv")}>{t`Custom answers CSV`}</button>
+          <button className="desk-button" type="button" disabled={!validPeriod} onClick={() => save("booking-reservations", "csv", t`Reservations`)}>{t`Reservation CSV`}</button>
+          <button className="desk-button" type="button" disabled={!validPeriod} onClick={() => save("booking-answers", "csv", t`Custom answers`)}>{t`Custom answers CSV`}</button>
         </> : null}
-        {features.includes("pdf") ? <button className="desk-button" type="button" disabled={pending || !validPeriod || !start || !end} onClick={() => save("booking-resource-utilization-pdf", "pdf")}>{t`Utilization PDF`}</button> : null}
+        {features.includes("pdf") ? <button className="desk-button" type="button" disabled={!validPeriod || !start || !end} onClick={() => save("booking-resource-utilization-pdf", "pdf", t`Resource reservation utilization`)}>{t`Utilization PDF`}</button> : null}
       </div>
       {features.includes("pdf") && (!start || !end) ? <p className="text-xs text-muted">{t`Select both dates to download a PDF.`}</p> : null}
-      {pending ? <LogoLoader label={t`Preparing download...`} size={48} className="min-h-16 py-3" /> : null}
     </Card>
     {analytics && query.isLoading ? <LogoLoader label={t`Loading resource analytics...`} size={48} className="min-h-28 py-3" /> : null}
-    {loadError ? <ErrorText message={loadError.message} /> : null}
+    {query.error ? <ErrorText message={query.error.message} /> : null}
+    {reportExport.dialog}
     {analytics && validPeriod && !query.error && query.data ? query.data.typed_rows.length
       ? <div className="grid gap-6">
         <BookingUtilizationSummary rows={query.data.typed_rows} data={query.data} />

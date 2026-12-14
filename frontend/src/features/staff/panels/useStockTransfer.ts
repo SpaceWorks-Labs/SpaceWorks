@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../../lib/api";
@@ -97,27 +97,23 @@ export function useStockTransfer({
 
   const isCrossMakerspace = destinationMakerspaceId !== sourceMakerspaceId;
 
+  const submitted = useRef<{ signature: string; key: string } | null>(null);
+  const transferPayload = () => ({
+    source_container_id: isCrossMakerspace || !sourceContainerId ? null : Number(sourceContainerId),
+    destination_container_id: destinationContainerId ? Number(destinationContainerId) : null,
+    destination_makerspace_id: isCrossMakerspace ? destinationMakerspaceId : null,
+    reason: reason.trim(),
+    lines: lineRows.map(line => ({ product_id: Number(line.productId), quantity: Number(line.quantity) })),
+  });
+
   const create = useMutation({
-    mutationFn: () =>
+    mutationFn: (body: ReturnType<typeof transferPayload> & { idempotency_key: string }) =>
       staffRequest(`/admin/makerspace/${sourceMakerspaceId}/stock-transfers`, {
         method: "POST",
-        body: JSON.stringify({
-          // Cross-makerspace transfers ignore the source container (and the control is
-          // disabled), so never send a stale value the backend would otherwise record.
-          source_container_id:
-            isCrossMakerspace || !sourceContainerId ? null : Number(sourceContainerId),
-          // destination_container_id is resolved within the destination makerspace
-          // (same makerspace for intra-transfers), so it is valid in both modes.
-          destination_container_id: destinationContainerId ? Number(destinationContainerId) : null,
-          destination_makerspace_id: isCrossMakerspace ? destinationMakerspaceId : null,
-          reason: reason.trim(),
-          lines: lineRows.map((line) => ({
-            product_id: Number(line.productId),
-            quantity: Number(line.quantity),
-          })),
-        }),
+        body: JSON.stringify(body),
       }),
     onSuccess: () => {
+      submitted.current = null;
       queryClient.invalidateQueries({ queryKey: ["transfers", sourceMakerspaceId] });
       invalidateInventoryViews(queryClient, sourceMakerspaceId);
       invalidateContainerViews(queryClient, sourceMakerspaceId, sourceContainerId ? Number(sourceContainerId) : undefined);
@@ -161,6 +157,7 @@ export function useStockTransfer({
   };
 
   const submit = () => {
+    if (create.isPending) return;
     const invalidQuantity = lineRows.some((line) => !Number.isInteger(Number(line.quantity)) || Number(line.quantity) < 1);
     if (!reason.trim()) setValidationError(t`Reason is required.`);
     else if (!lineRows.length) setValidationError(t`Add at least one transfer line.`);
@@ -168,7 +165,12 @@ export function useStockTransfer({
     else if (invalidQuantity) setValidationError(t`Quantities must be whole numbers of at least 1.`);
     else {
       setValidationError("");
-      create.mutate();
+      const body = transferPayload();
+      const signature = JSON.stringify([sourceMakerspaceId, body]);
+      if (submitted.current?.signature !== signature) {
+        submitted.current = { signature, key: crypto.randomUUID() };
+      }
+      create.mutate({ ...body, idempotency_key: submitted.current.key });
     }
   };
 

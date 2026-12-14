@@ -75,13 +75,9 @@ SITES = (
     ('apps/hardware_requests/notifications_p2_contact.py::notify_owner', ('87b6247e4a3e82976c8bc32e16a61d88cb2a037296ce30ce4408ec619a609f85', ('apps.integrations.dispatch_outbox.dispatch_email',))),
     ('apps/hardware_requests/notifications_p2_rooms.py::queue_rooms', ('65a0546ef973f62e64a7c10c154ce08b3f04aa125d0975cc4a621506731ca7f5', ('apps.integrations.dispatch_channels.dispatch_channel',))),
     ('apps/hardware_requests/request_submission_locked.py::submit_locked', ('2ac2c80f5165d957eab7eff9349b5ad32bf2c0bb802d2b89f6ba2de00b5eda71', ('apps.notifications.emit.emit_notification',))),
-    # 1290 sweep: localizes return errors and problem-alert copy; its reviewed guard still holds at backend/apps/hardware_requests/self_checkout_returns.py:123 (the problem alert still emits inside the return transaction only when a problem is reported)
-    ('apps/hardware_requests/self_checkout_returns.py::return_tool', ('3cf767264f78aecdac0617bcbd3a03b78fa3aca42fd9fe6958348f60e82b0bde', ('apps.notifications.emit.emit_notification',))),
-    ('apps/hardware_requests/services_return_reminders.py::_run_legacy_return_reminders', ('f1b8e44cc52c057b322c319fafbc3af25155675489f5e32615fa061e993f2579', ('apps.notifications.emit.emit_notification',))),
+    ('apps/hardware_requests/self_checkout_returns.py::return_tool', ('c234dfdd57491fc578325773f54064ffb82678c91bfba6d8d15fcb1c02a8b6d8', ('apps.notifications.emit.emit_notification',))),
+    ('apps/hardware_requests/services_return_reminders.py::_run_legacy_return_reminders', ('fa374773088b53bc83ac5bf35f81f85367c7ca33a257b58b49072a854baf7d48', ('apps.notifications.emit.emit_notification',))),
     ('apps/hosting_requests/notifications.py::_send', ('ac6d51ba29496d504c47f129297ce25aa574a8212f4bdc9bac2c4431ed592405', ('apps.integrations.dispatch_outbox.dispatch_email',))),
-    # Transient programme_invite email goes to card.email with audience="requester" (invites.py:103-105).
-    # _send_invite checks the programme's daily cap under lock (invites.py:68-83).
-    # dispatch_outbox.py:188-207 applies email policy and reserves mail quota before delivery.
     ('apps/id_programmes/invites.py::_deliver_invite', ('a473c5b0cc82c6ce2f9e665f058a55ec65c5248977d91eae5b600075b9f53394', ('apps.integrations.dispatch_outbox.dispatch_email',))),
     ('apps/integrations/broadcasts_worker.py::broadcast_batch', ('9dbd9778898c4dd1b4666bf831fd7f5681163096ff18bab62b65773b6e71b7ee', ('apps.integrations.dispatch_outbox.dispatch_email',))),
     ('apps/integrations/delivery_views.py::DeliveryTestView.post', ('f9a73ca772e0b14bbfdfa612824f70d277974ea023557ef89c68355e6d2d9456', ('apps.integrations.dispatch_outbox.dispatch_email',))),
@@ -119,7 +115,6 @@ SITES = (
     ('apps/managed_hosting/limit_notices.py::notify_reached', ('6e28ad34bde569f1ff20b63e030d908a4004b73c85657c2ff0948a4e58b09842', ('apps.notifications.models_inbox.NotificationInboxRow.objects.get_or_create',))),
     ('apps/managed_hosting/limit_notices.py::notify_threshold', ('7bd5395fb8c456b0c4428da56e473716c87f580f0d636ad54c4e21b00dbe481a', ('apps.notifications.models_inbox.NotificationInboxRow.objects.get_or_create',))),
     ('apps/managed_hosting/mismatch_notice.py::notify_superadmins', ('f5506fcfd1982900a5472c923289bbb911b36f49d1198637cd705cbc48b0ef7b', ('apps.notifications.models_inbox.NotificationInboxRow.objects.get_or_create',))),
-    # 1290 sweep: switches to the normalized 404; its reviewed guard still holds at backend/apps/notifications/access.py:28 (requires membership, a personal inbox row, or staff actions)
     ('apps/notifications/access.py::personal_space', ('de6a2622c7ffda4c58c19e5c7fa455f0cd768c0c7193b1770f6793c886b51990', ('apps.notifications.models_inbox.NotificationInboxRow.objects.all',))),
     ('apps/notifications/browser_alerts.py::deliver_browser_alert', ('1ebe571d160b2e3148e56666ea58a8e82ae092ddd4feb808a651394241910e91', ('apps.notifications.models_inbox.NotificationInboxRow.objects.select_related',))),
     ('apps/notifications/escalation.py::escalate', ('58345a285ae05dde40583e3db5686e95c6be4db49c48ca4a46291e874d83c870', ('apps.notifications.models_inbox.NotificationInboxRow.objects.filter',))),

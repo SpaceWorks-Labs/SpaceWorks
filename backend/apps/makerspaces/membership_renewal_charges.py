@@ -17,6 +17,7 @@ def raise_renewal(term):
     from apps.payments.availability import charge_tracking_enabled
     from apps.payments.models import Payment
     from apps.payments.services import create_payment
+    from apps.payments.subjects import RENEWAL_SNAPSHOT_PREFIX
 
     try:
         with transaction.atomic():
@@ -30,6 +31,8 @@ def raise_renewal(term):
             locked = MembershipTerm.objects.select_for_update(of=("self",)).select_related("plan").get(pk=term.pk)
             locked.membership = membership
             membership.user = lock_obligation_owner(membership.user)
+            if not membership.user.is_active:
+                return "skipped"
             from apps.makerspaces.membership_plan_payment_mode import is_free
             from apps.makerspaces.membership_renewal_conditions import renewal_group_eligible, target_plan
             # The charge is for the NEXT term, so it prices and rails under the plan that term opens under.
@@ -40,7 +43,7 @@ def raise_renewal(term):
                     or plan.renewal_price <= 0 or is_free(plan) or not charge_tracking_enabled(space, "membership")
                     or not renewal_group_eligible(membership, locked.plan)):
                 return "skipped"
-            if locked.renewal_covered_at:
+            if locked.renewal_covered_at or locked.renewal_credit_review_at:
                 return "skipped"
             if locked.renewal_payment_id:
                 term.renewal_payment = locked.renewal_payment
@@ -61,7 +64,7 @@ def raise_renewal(term):
                         # Volunteer credit covered the whole renewal: no debt, so no Payment (the ledger is
                         # append-only and payments are positive). A covered marker on the term tells the
                         # sweep it is already charged; the credits are stamped used with no payment.
-                        stamp_applied(None, space, used, None)
+                        stamp_applied(None, space, used, None, renewal=locked, currency=plan.currency)
                         now = timezone.now()
                         rbac.scope_for_scheduled_work(
                             MembershipTerm.objects.all(), makerspace_id=space.pk,
@@ -75,7 +78,7 @@ def raise_renewal(term):
                     payment = create_payment(
                         **lookup, member=membership.user, amount=amount,
                         currency=plan.currency, created_by=membership.user,
-                        subject_label=f"Membership renewal: {plan.name}", due_at=locked.ends_at,
+                        subject_label=RENEWAL_SNAPSHOT_PREFIX + plan.name, due_at=locked.ends_at,
                     )
                     stamp_applied(None, space, used, payment)
             except IntegrityError:

@@ -1,3 +1,8 @@
+from django.utils import timezone
+from django.utils.translation import gettext
+
+from apps.audit import services as audit
+from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.handover_workflow import (
     assign_box,
     issue_request,
@@ -27,6 +32,18 @@ from apps.hardware_requests.workflow_errors import (
     ReturnValidationError,
 )
 
+def close_returned_with_issue(request, actor, *, problem_report_id):
+    """Record a confirmed issue on an already returned loan under the workflow lock."""
+    if request.status != HardwareRequest.Status.RETURNED:
+        raise InvalidTransition(gettext("Only a returned loan can be closed after triage."))
+    request.status = HardwareRequest.Status.CLOSED_WITH_ISSUE
+    request.closed_by = actor
+    request.closed_at = timezone.now()
+    request.save(update_fields=["status", "closed_by", "closed_at", "updated_at"])
+    audit.record(actor, "request.closed_with_issue", makerspace=request.makerspace,
+                 target=request, meta={"problem_report_id": problem_report_id})
+
+
 __all__ = [
     "BoxUnavailable",
     "BoxValidationError",
@@ -39,6 +56,7 @@ __all__ = [
     "accept_request",
     "assign_box",
     "cancel_request",
+    "close_returned_with_issue",
     "expire_due_requests",
     "expire_request",
     "issue_request",

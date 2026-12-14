@@ -95,7 +95,8 @@ def _zero_values(section):
     if section == "machines":
         values["machines_usage_hours"] = Decimal("0.00")
     if section == "maintenance":
-        values["maintenance_total_cost"] = Decimal("0.00")
+        values["maintenance_total_cost"] = None
+        values["_maintenance_costs"] = {}
     return values
 
 
@@ -184,17 +185,26 @@ def _machine_rows(ids, date_range, type_ids=None):
 
 def _maintenance_rows(ids, date_range, today, type_ids=None):
     from apps.maintenance.models import MaintenanceLog, MaintenanceSchedule
+    from .reports_maintenance import cost_summary, maintenance_costs
 
     period = _period_q("performed_at", date_range)
     kind = Q() if type_ids is None else Q(machine__machine_type_id__in=type_ids[0]) | Q(machine_id__in=type_ids[1])
-    logs = MaintenanceLog.objects.filter(machine__makerspace_id=OuterRef("pk")).filter(period).filter(kind).values("machine__makerspace_id").annotate(count=Count("id"), total=Sum("cost"))
+    logs = MaintenanceLog.objects.filter(machine__makerspace_id__in=ids).filter(period, kind)
+    costs = maintenance_costs(logs, "machine__makerspace_id")
+    log_counts = logs.filter(machine__makerspace_id=OuterRef("pk")).order_by().values(
+        "machine__makerspace_id",
+    ).annotate(count=Count("id"))
     schedules = MaintenanceSchedule.objects.filter(machine__makerspace_id=OuterRef("pk"), is_active=True, next_due__lt=today).filter(kind).values("machine__makerspace_id").annotate(count=Count("id"))
     rows = list(Makerspace.objects.filter(id__in=ids).values("id").annotate(
-        logs=Coalesce(Subquery(logs.values("count")[:1]), Value(0)),
-        cost=Coalesce(Subquery(logs.values("total")[:1], output_field=DecimalField(max_digits=21, decimal_places=3)), Value(Decimal("0.00"))),
+        logs=Coalesce(Subquery(log_counts.values("count")[:1]), Value(0)),
         overdue=Coalesce(Subquery(schedules.values("count")[:1]), Value(0)),
     ))
-    return [{"makerspace_id": row["id"], "maintenance_logs": row["logs"], "maintenance_total_cost": row["cost"], "maintenance_overdue_schedules": row["overdue"]} for row in rows]
+    return [{
+        "makerspace_id": row["id"], "maintenance_logs": row["logs"],
+        "maintenance_total_cost": cost_summary(costs.get(row["id"], {})),
+        "maintenance_overdue_schedules": row["overdue"],
+        "_maintenance_costs": costs.get(row["id"], {}),
+    } for row in rows]
 
 
 def _period_q(field, date_range):

@@ -32,8 +32,29 @@ def copy_programme_locked(*, source, target, actor, locks):
     tracks = copy_judging(source_event_id=source.pk, target_event=target, actor=actor,
                           sponsor_map=sponsors, locks=locks, stage_map=stages)
     copy_sponsor_tracks_locked(source=source, target=target, sponsors=sponsors, tracks=tracks)
+    _copy_stage_forms(source, target, actor=actor, tracks=tracks)
     record(actor, "event.programme.definitions_copied", makerspace=target.makerspace,
            target=target, meta={"source_event_id": source.pk})
+
+
+def _copy_stage_forms(source, target, *, actor, tracks):
+    from django.http import Http404
+    from apps.events.staged_forms.definition_models import EventStageForm
+    from apps.events.staged_forms.form_provider import append_locked
+    from apps.events.staged_forms.stage_workflow import CONFIG_FIELDS
+
+    definitions = EventStageForm.objects.filter(event=source).select_related("current_revision").order_by("pk")
+    for row in bounded_children(definitions):
+        values = copy_fields(row, CONFIG_FIELDS)
+        try:
+            values["audience"]["track_ids"] = [tracks[pk] for pk in row.audience["track_ids"]]
+        except KeyError as exc:
+            raise Http404 from exc
+        clone = EventStageForm.objects.create(event=target, created_by=actor, schema_version=row.schema_version, **values)
+        if row.current_revision_id:
+            schema = {**row.current_revision.schema, "form_id": str(clone.form_id), "revision": 1}
+            clone.current_revision = append_locked(event=target, actor=actor, target=clone, schema=schema)
+            clone.save(update_fields=["current_revision"])
 
 
 def _copy_stages(source, target):

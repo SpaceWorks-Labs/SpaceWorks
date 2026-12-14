@@ -50,7 +50,7 @@ function LegacyCustomFormBuilder({
   disabled = false,
   allowedTypes = CUSTOM_QUESTION_TYPES,
   lockedQuestionIds = [],
-  legend = "Custom questions",
+  legend = t`Custom questions`,
   emptyMessage = t`No custom questions. The standard contact fields will still be collected.`,
 }: {
   value: CustomFormSchema;
@@ -181,7 +181,7 @@ function OptionsEditor({ question, disabled, onChange }: {
       <h3 className="title-section">{t`Choices`}</h3>
       {question.options.map((option, index) => (
         <div className="flex gap-2" key={question.id + "-option-" + index}>
-          <input className="desk-input min-w-0 flex-1" aria-label={"Choice " + (index + 1)} required disabled={disabled} maxLength={200} value={option} onChange={(event) => onChange({ ...question, options: question.options.map((item, itemIndex) => itemIndex === index ? event.target.value : item) })} />
+          <input className="desk-input min-w-0 flex-1" aria-label={t`Choice ${index + 1}`} required disabled={disabled} maxLength={200} value={option} onChange={(event) => onChange({ ...question, options: question.options.map((item, itemIndex) => itemIndex === index ? event.target.value : item) })} />
           <button className="desk-button-danger" type="button" disabled={disabled || question.options.length === 1} onClick={() => onChange({ ...question, options: question.options.filter((_, itemIndex) => itemIndex !== index) })}>{t`Remove`}</button>
         </div>
       ))}

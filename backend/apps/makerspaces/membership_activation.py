@@ -11,6 +11,7 @@ from rest_framework.exceptions import ValidationError
 from apps.audit import services as audit
 from apps.accounts.account_obligations import lock_obligation_owner
 from apps.makerspaces import limits
+from apps.makerspaces.membership_helpers import was_revoked_by_staff
 from apps.makerspaces.models import (
     Makerspace,
     MakerspaceMembership,
@@ -53,7 +54,11 @@ def _activate_membership(actor, makerspace, user, role, *, request=None, source,
             if driving_request.user_id is None:
                 driving_request.user = user
                 driving_request.save(update_fields=["user", "updated_at"])
-        if source == "claim":
+        membership = MakerspaceMembership.objects.select_for_update().filter(
+            makerspace=makerspace, user=user
+        ).first() if source != "claim" else None
+        rejoin_after_revocation = source == "referral" and was_revoked_by_staff(membership)
+        if source == "claim" or rejoin_after_revocation:
             # A legacy claim consumes the invitation exactly as the configured-admission claim does: the row becomes
             # the member's request, so it can no longer be offered or claimed twice and staff can tell it from an
             # unclaimed invitation. `legacy_approve_request` accepts `requested` as it accepts `invited`.
@@ -62,12 +67,10 @@ def _activate_membership(actor, makerspace, user, role, *, request=None, source,
                 driving_request.state = MembershipRequest.State.REQUESTED
                 driving_request.save(update_fields=["state", "updated_at"])
             audit.record(actor, "membership.invitation_claimed", makerspace=makerspace, target=driving_request,
-                         meta={"from_state": previous, "to_state": driving_request.state})
+                         meta={"from_state": previous, "to_state": driving_request.state,
+                               **({"rejoin_after_revocation": True} if rejoin_after_revocation else {})})
             return driving_request
 
-        membership = MakerspaceMembership.objects.select_for_update().filter(
-            makerspace=makerspace, user=user
-        ).first()
         role = MakerspaceRole.objects.select_for_update().get(pk=role.pk)
         if role.makerspace_id != makerspace.pk:
             raise ValidationError({"role_id": gettext("Role must belong to this makerspace.")})

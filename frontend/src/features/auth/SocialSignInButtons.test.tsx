@@ -79,6 +79,7 @@ describe("SocialSignInButtons", () => {
         "staff",
         expect.any(Function),
         expect.any(Function),
+        expect.any(Function),
       ),
     );
   });

@@ -16,13 +16,24 @@ beforeEach(() => {
   request.mockImplementation(async (path: string) => path.endsWith("/vendors") ? [{ id: 3, name: "Robu" }] : { ...item, status: "received" });
 });
 
-function setup(props: Partial<{ item: ToBuyItem; vendorsEnabled: boolean }> = {}) {
+function setup(props: Partial<{ item: ToBuyItem; vendorsEnabled: boolean; timeZone: string }> = {}) {
   const onDone = vi.fn();
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
-    <MarkBoughtDialog item={props.item ?? item} makerspaceId={7} vendorsEnabled={props.vendorsEnabled ?? false} onClose={vi.fn()} onDone={onDone} />
+    <MarkBoughtDialog item={props.item ?? item} makerspaceId={7} timeZone={props.timeZone} vendorsEnabled={props.vendorsEnabled ?? false} onClose={vi.fn()} onDone={onDone} />
   </QueryClientProvider>);
   return onDone;
 }
+
+it("defaults the paid date to the space's calendar day", () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date("2026-01-02T00:30:00+05:30"));
+    setup({ timeZone: "Asia/Kolkata" });
+    expect(screen.getByLabelText("Date paid")).toHaveValue("2026-01-02");
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 it("records the amount, method and free-text supplier, leaving currency to the server", async () => {
   const onDone = setup();

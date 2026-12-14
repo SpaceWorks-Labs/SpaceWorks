@@ -10,6 +10,7 @@ from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER
 from apps.admin_api.permissions import IsActiveStaff
 from apps.devices import services_adapter_admin as admin
 from apps.devices import services_adapter_commands as commands
@@ -88,12 +89,13 @@ class AdapterBindingCommandView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=[TAG], summary="Send a control command (pause, resume, cancel, power, unlock...)",
-                   request=CommandCreateSerializer, responses={201: CommandSerializer, **ERRORS})
+                   request=CommandCreateSerializer, parameters=[IDEMPOTENCY_HEADER], responses={201: CommandSerializer, **ERRORS})
     def post(self, request, pk):
         binding = scoped_binding(request.user, pk)
         serializer = CommandCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        row = commands.enqueue(request.user, binding.pk, **serializer.validated_data)
+        row = commands.enqueue(request.user, binding.pk, idempotency_key=request.headers.get("Idempotency-Key"),
+                               **serializer.validated_data)
         return Response(CommandSerializer(row).data, status=201)
 
 

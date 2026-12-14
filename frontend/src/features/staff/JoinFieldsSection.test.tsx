@@ -8,7 +8,7 @@ import { EMPTY_JOIN_FIELDS, JoinFieldsSection, joinPlanInput, type JoinPlanField
 import { JoinRegisterSwitches, joinRegisterSettingsSections } from "./membershipLifecycle/joinRegisterSettings";
 
 vi.mock("../../lib/api", async (importOriginal) => ({ ...(await importOriginal<typeof import("../../lib/api")>()), staffRequest: vi.fn() }));
-beforeEach(() => { vi.mocked(staffRequest).mockReset(); vi.mocked(staffRequest).mockResolvedValue({}); });
+beforeEach(() => { vi.mocked(staffRequest).mockReset(); vi.mocked(staffRequest).mockResolvedValue({ features_version: "v1" }); });
 
 function Harness({ features }: { features: string[] }) {
   const [value, setValue] = useState<JoinPlanFields>(EMPTY_JOIN_FIELDS);
@@ -42,6 +42,6 @@ describe("Settings › Joining and the register", () => {
     render(<QueryClientProvider client={client}><JoinRegisterSwitches space={{ id: 5, enabled_features: ["membership.units"] }} /></QueryClientProvider>);
     fireEvent.click(screen.getByLabelText("Let reviewers send an application back"));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/5",
-      { method: "PATCH", body: JSON.stringify({ enabled_features: ["membership.units", "membership.ask_changes"] }) }));
+      { method: "PATCH", body: JSON.stringify({ expected_features_version: "v1", enabled_features_add: ["membership.ask_changes"], enabled_features_remove: [] }) }));
   });
 });

@@ -174,7 +174,7 @@ online card checkout on top. Paths are under `backend/apps/`.
 | [`evidence_uploads`](docs/MODULES.md#evidence_uploads) | Issue and return photos, immutable once attached. | Core. | None. | Cannot be switched off. |
 | [`qr_management`](docs/MODULES.md#qr_management) | QR generation, revocation and printing. | Core. | None. | Cannot be switched off. |
 | [`scanner`](docs/MODULES.md#scanner) | QR scanning and container lookup. | Core. | None. | Cannot be switched off. |
-| [`guest_handover`](docs/MODULES.md#guest_handover) | Front-desk issue and return of accepted requests. | Custom handover role with the handout actions. | Raises no charge itself; a deposit that blocks issue is read here (`hardware_requests/loan_charges_issue.py`, needs `charges.loans`). | Handover endpoints answer 404; staff can still issue from the console. |
+| [`guest_handover`](docs/MODULES.md#guest_handover) | Front-desk issue and return of accepted requests. | Built-in Handover staff role with the handout actions. | Raises no charge itself; a deposit that blocks issue is read here (`hardware_requests/loan_charges_issue.py`, needs `charges.loans`). | Handover endpoints answer 404; staff can still issue from the console. |
 | [`asset_units`](docs/MODULES.md#asset_units) | Individually QR-tracked units. | Opt-in. | None. | Per-unit QR surfaces vanish; stock counts stay. |
 | [`containers`](docs/MODULES.md#containers) | Container hierarchy and moves. | Opt-in. `loans.kit_checklist`. | None. | Container tab and kit checklists vanish. |
 | [`bulk_import`](docs/MODULES.md#bulk_import) | Spreadsheet import of inventory. | Opt-in. | None. | Import tab vanishes. |

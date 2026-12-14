@@ -88,7 +88,16 @@ export type MembershipTerm = {
   plan_type?: PlanType;
   standing?: string;
   is_lifetime?: boolean;
+  renewal_credit_review?: RenewalCreditReview | null;
 };
+
+export type RenewalCreditReview = {
+  requested_at: string;
+  candidates: { id: number; amount: string; currency: string; applied_at: string }[];
+  can_resolve: boolean;
+};
+
+export type RenewalCreditDecision = { credit_ids: number[]; currency?: string };
 
 export type InvitationRequest = {
   id: number;
@@ -143,6 +152,13 @@ export function startTerm(membershipId: number, planId: number) {
 
 export function cancelTerm(termId: number) {
   return staffRequest<MembershipTerm>(`/admin/membership-terms/${termId}/cancel`, { method: "POST" });
+}
+
+export function resolveRenewalCreditReview(termId: number, decision: RenewalCreditDecision) {
+  return staffRequest<MembershipTerm>(`/admin/membership-terms/${termId}/cancel`, {
+    method: "POST",
+    body: JSON.stringify({ credit_review: decision }),
+  });
 }
 
 /** Staff approve a renewal the plan holds for approval; the next renewal sweep opens the successor term. */

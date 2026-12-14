@@ -127,11 +127,20 @@ class PersonalSelectionView(APIView):
         from .notification_enums import NotificationFeature
         from .notification_resolution import selected_policy
         from .notification_availability import available_channels
+        opted_out = {}
+        if selection_model() is not None:
+            from apps.notifications.models_inbox import MemberNotificationPreference
+
+            rows = policy_rows(MemberNotificationPreference, space).filter(user=user, enabled=False)
+            for category, channel in rows.values_list("feature", "channel"):
+                opted_out.setdefault(category, set()).add(channel)
         preferences = []
         for category in NotificationFeature.values:
             channels, fallback = selected_policy(SimpleNamespace(source_kind="", makerspace=space, recipient=user,
                 recipient_id=user.pk, makerspace_id=space.pk, feature=category))
-            preferences.append({"category": category, "channels": channels, "email_fallback": fallback,
+            disabled = opted_out.get(category, set())
+            preferences.append({"category": category, "channels": [channel for channel in channels if channel not in disabled],
+                                "email_fallback": fallback and "email" not in disabled,
                                 "available_channels": available_channels(space, category)})
             from .notification_event_preferences import choices
             from .notification_personal_policy import preference_for

@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { ListRow, RelativeTime, StatusPill } from "../../../components/ui";
 import { formatMoney } from "../paymentsApi";
-import { CASE_STATUS_LABELS, REASON_LABELS, caseTone, formatDuration, type RefundCase } from "./refundsApi";
+import { CASE_STATUS_LABELS, REASON_LABELS, caseTone, formatDuration, refundCaseCurrency, type RefundCase } from "./refundsApi";
 
 /** One plain sentence explaining how the due figure was reached. */
 export function policySentence(snapshot: unknown): string | null {
@@ -12,6 +12,7 @@ export function policySentence(snapshot: unknown): string | null {
   switch (value.rule) {
     case "event_cancelled_full": return t`The space cancelled the event, so the full amount is owed.`;
     case "staff_cancelled_full": return t`Staff cancelled this booking, so the full amount is owed.`;
+    case "loan_not_collected_full": return t`The loan closed before pickup. Return the remaining deposit.`;
     case "no_policy": return t`No refund policy is set for this area. Decide the amount yourself.`;
     case "no_policy_area": return t`Refunds here have no automatic policy. Decide the amount yourself.`;
     case "nothing_left": return t`Nothing is left to refund on this charge.`;
@@ -50,13 +51,13 @@ export function PolicySnapshotLine({ snapshot }: { snapshot: unknown }) {
 }
 
 export function RefundCaseRow({ row, onOpen }: { row: RefundCase; onOpen?: () => void }) {
-  const money = (value: string) => formatMoney(value, row.payment.currency);
+  const money = (value: string) => formatMoney(value, refundCaseCurrency(row));
   const shown = row.approved_amount ?? (Number(row.due_amount) > 0 ? row.due_amount : null);
   return <ListRow title={`${row.payment.member_name || t`Member`} · ${row.payment.subject_label}`} onClick={onOpen}
     meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span>{REASON_LABELS[row.reason_code]}</span>
       {row.needs_finance_approval && row.status === "open" ? <span>{t`Space Manager or finance approves`}</span> : null}
-      <span>{t`Paid ${money(row.payment.amount)}`}</span>
+      <span>{t`Paid ${formatMoney(row.payment.amount, row.payment.currency)}`}</span>
       {row.refund?.status === "failed" ? <span className="text-danger">{t`Provider refused the last attempt`}</span> : null}
       <RelativeTime date={row.created_at} />
     </span>}

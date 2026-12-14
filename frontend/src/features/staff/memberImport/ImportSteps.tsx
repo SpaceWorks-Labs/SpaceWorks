@@ -31,7 +31,7 @@ export function ImportMapping({ fields, headers, mapping, onMapping, pending, on
   return <fieldset className="grid gap-3 sm:grid-cols-2">
     <legend className="title-section mb-2">{t`Match your columns`}</legend>
     {fields.map(([field, label]) => <Field key={field} label={label}>
-      <select className="desk-input max-w-full" value={mapping[field] ?? ""}
+      <select className="desk-input max-w-full" disabled={pending} value={mapping[field] ?? ""}
         onChange={(event) => onMapping({ ...mapping, [field]: event.target.value })}>
         <option value="">{t`Not in the file`}</option>
         {headers.map((header) => <option key={header} value={header}>{header}</option>)}

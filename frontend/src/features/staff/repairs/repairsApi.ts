@@ -2,7 +2,9 @@ import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../../lib/api";
+import { imageUploadMime } from "../../../components/ui/galleryUpload";
 import { uploadToStorage, type PrintUpload } from "../../printing/publicApi";
+import { invalidateInventoryViews } from "../queryInvalidation";
 
 export type IssueArea = "machines" | "inventory" | "rooms";
 export type IssueState = "reported" | "triaged" | "assigned" | "in_progress" | "fixed" | "closed" | "rejected";
@@ -65,16 +67,17 @@ export type IssueStep = "triage" | "reject" | "assign" | "unassign" | "dispatch"
   | "quote" | "approve" | "payout" | "fix" | "close";
 
 /** Every lifecycle step answers the refreshed issue; queues and stock views refresh too. */
-export function useIssueStep(id: number) {
+export function useIssueStep(id: number, makerspaceId?: number) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ step, body = {} }: { step: IssueStep; body?: Record<string, unknown> }) =>
       staffRequest<IssueDetail>(`/admin/issues/${id}/${step}`, { method: "POST", body: JSON.stringify(body) }),
-    onSuccess: (issue) => {
+    onSuccess: (issue, { step, body }) => {
       client.setQueryData(repairKeys.detail(id), issue);
       void client.invalidateQueries({ queryKey: repairKeys.all });
       void client.invalidateQueries({ queryKey: ["work-orders"] });
       void client.invalidateQueries({ queryKey: ["procurement"] });
+      if (step === "parts" && body?.kind === "used") void invalidateInventoryViews(client, makerspaceId);
     },
   });
 }
@@ -91,7 +94,7 @@ export function useOpenIssue(msId: number) {
 /** Presign a private photo (staging key), send the bytes, and return the token the step attaches. */
 export async function uploadIssuePhoto(msId: number, file: File) {
   const staged = await staffRequest<{ photo_token: string; upload: PrintUpload; max_bytes: number }>(
-    `/admin/makerspaces/${msId}/issues/photos`, { method: "POST", body: JSON.stringify({ content_type: file.type, size: file.size }) });
+    `/admin/makerspaces/${msId}/issues/photos`, { method: "POST", body: JSON.stringify({ content_type: imageUploadMime(file), size: file.size }) });
   if (file.size > staged.max_bytes) throw new Error(t`${file.name} is larger than ${Math.floor(staged.max_bytes / 1_048_576)} MB.`);
   await uploadToStorage({ ...staged.upload, fields: staged.upload.fields ?? {} }, file);
   return staged.photo_token;
@@ -123,7 +126,8 @@ export function useServiceState(msId: number) {
   return useMutation({
     mutationFn: (body: ServiceStateBody) => staffRequest<ServiceStateResult>(`/admin/makerspaces/${msId}/service-state`,
       { method: "POST", body: JSON.stringify(body) }),
-    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: repairKeys.all }),
-      client.invalidateQueries({ queryKey: ["machines"] }), client.invalidateQueries({ queryKey: ["room-outages"] })]),
+    onSuccess: (_result, { subject_type }) => Promise.all([client.invalidateQueries({ queryKey: repairKeys.all }),
+      client.invalidateQueries({ queryKey: ["machines"] }), client.invalidateQueries({ queryKey: ["room-outages"] }),
+      ...(subject_type === "inventory_product" || subject_type === "inventory_asset" ? [invalidateInventoryViews(client, msId)] : [])]),
   });
 }

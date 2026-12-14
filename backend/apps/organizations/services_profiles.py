@@ -38,6 +38,7 @@ def update_profile(organization, *, actor, **changes):
         page.published_revision = None
         page.version += 1
         page.save(update_fields=["published_revision", "version"])
+    public_profile_before = locked.public_profile_enabled
     changed_fields = []
     for field, value in changes.items():
         if getattr(locked, field) != value:
@@ -49,6 +50,8 @@ def update_profile(organization, *, actor, **changes):
             actor,
             "organization.profile_updated",
             target=locked,
-            meta={"fields": sorted(changed_fields), "slug": locked.slug},
+            meta={"fields": sorted(changed_fields), "slug": locked.slug,
+                  "before": {"public_profile_enabled": public_profile_before},
+                  "after": {"public_profile_enabled": locked.public_profile_enabled}},
         )
     return locked

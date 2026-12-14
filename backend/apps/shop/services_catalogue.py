@@ -69,8 +69,8 @@ def _check_options(options):
 def _save_variant(space, product, data, actor, variant=None):
     created = variant is None
     touched = [name for name in VARIANT_FIELDS if name in data]
+    currency = MakerspacePaymentSettings.for_makerspace(space).default_currency
     if "price" in data:
-        currency = MakerspacePaymentSettings.for_makerspace(space).default_currency
         if not exponent_ok(data["price"], currency):
             raise ValidationError({"detail": gettext("This amount has more decimals than the currency allows."),
                                    "field": "price"}, code="invalid_amount_precision")
@@ -78,6 +78,7 @@ def _save_variant(space, product, data, actor, variant=None):
         variant = ShopVariant(makerspace=space, product=product)
     else:  # fix839: re-read under lock so a stale copy never overwrites on_hand/archive columns
         variant = ShopVariant.objects.select_for_update().get(pk=variant.pk)
+    previous_price = None if created else str(variant.price)
     for name in touched:
         setattr(variant, name, data[name])
     _check_options(variant.options or {})
@@ -98,12 +99,10 @@ def _save_variant(space, product, data, actor, variant=None):
         variant.save()
     else:
         variant.save(update_fields=touched)
-    if created:
-        audit.record(actor, "shop.variant_created", makerspace=space, target=variant,
-                     meta={"variant_id": variant.pk, "product_id": product.pk, "price": str(variant.price), "linked": bool(variant.linked_product_id)})
-    else:
-        audit.record(actor, "shop.variant_updated", makerspace=space, target=variant,
-                     meta={"variant_id": variant.pk, "product_id": product.pk, "price": str(variant.price), "linked": bool(variant.linked_product_id)})
+    audit.record(actor, "shop.variant_created" if created else "shop.variant_updated",
+                 makerspace=space, target=variant,
+                 meta={"variant_id": variant.pk, "product_id": product.pk, "price": str(variant.price),
+                       "previous_price": previous_price, "currency": currency, "linked": bool(variant.linked_product_id)})
     return variant
 
 
@@ -160,14 +159,13 @@ def save_product(space, data, *, actor, product=None):
     existing = {v.pk: v for v in product.variants.all()}
     for row in variants or ():
         _save_variant(space, product, row, actor, existing.get(row.get("id")))
+    meta = {"product_id": product.pk, "kind": product.kind, "is_public": product.is_public}
     if "components" in data:
+        meta["components_before"] = list(product.components.order_by("component_id").values("component_id", "quantity"))
         _components(space, product, data["components"] or [], actor)
-    if created:
-        audit.record(actor, "shop.product_created", makerspace=space, target=product,
-                     meta={"product_id": product.pk, "kind": product.kind, "is_public": product.is_public})
-    else:
-        audit.record(actor, "shop.product_updated", makerspace=space, target=product,
-                     meta={"product_id": product.pk, "kind": product.kind, "is_public": product.is_public})
+        meta["components_after"] = list(product.components.order_by("component_id").values("component_id", "quantity"))
+    audit.record(actor, "shop.product_created" if created else "shop.product_updated",
+                 makerspace=space, target=product, meta=meta)
     return product
 
 
@@ -197,10 +195,21 @@ def archive_variant(variant, *, actor):
     return variant
 
 
-def move_stock(variant, *, actor, kind, quantity, reason=""):
+@transaction.atomic
+def move_stock(variant, *, actor, kind, quantity, reason="", idempotency_key=""):
     """`restock` (+quantity) or an adjustment (count/damage/internal_use, signed delta)."""
     from apps.inventory.availability import InsufficientStock, adjust_shop_stock, restock_shop
+    from .gates import write_allowed
+    from .services_returns import mutation_retry
 
+    write_allowed(variant.makerspace_id)
+    variant = ShopVariant.objects.select_for_update().get(pk=variant.pk, makerspace_id=variant.makerspace_id)
+    action = "shop.stock_restocked" if kind == "restock" else "shop.stock_adjusted"
+    prior, retry_meta = mutation_retry(variant, actor=actor, key=idempotency_key,
+                                       actions=("shop.stock_restocked", "shop.stock_adjusted"),
+                                       payload=[kind, int(quantity), reason])
+    if prior is not None:
+        return variant
     try:
         if kind == "restock":
             row = restock_shop(variant, int(quantity), actor=actor, reason=reason)
@@ -208,10 +217,7 @@ def move_stock(variant, *, actor, kind, quantity, reason=""):
             row = adjust_shop_stock(variant, int(quantity), kind=kind, actor=actor, reason=reason)
     except InsufficientStock as exc:
         raise ShopRefused("out_of_stock", str(exc) or "Stock cannot go below zero or below what is held.") from None
-    if kind == "restock":
-        audit.record(actor, "shop.stock_restocked", makerspace=variant.makerspace, target=row,
-                     meta={"variant_id": row.pk, "kind": kind, "quantity": int(quantity), "on_hand": row.on_hand})
-    else:
-        audit.record(actor, "shop.stock_adjusted", makerspace=variant.makerspace, target=row,
-                     meta={"variant_id": row.pk, "kind": kind, "quantity": int(quantity), "on_hand": row.on_hand})
+    audit.record(actor, action, makerspace=variant.makerspace, target=row,
+                 meta={"variant_id": row.pk, "kind": kind, "quantity": int(quantity), "on_hand": row.on_hand,
+                       **retry_meta})
     return row

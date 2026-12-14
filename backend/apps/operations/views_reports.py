@@ -54,7 +54,6 @@ from .report_definitions_machines import MACHINE_REPORT_KEYS
 from config.locale_resolution import display
 from .report_groups import catalog_group_fields
 
-
 ERROR_RESPONSES = {
     400: OpenApiResponse(ReportErrorSerializer, description="Invalid report request."),
     401: OpenApiResponse(ReportErrorSerializer, description="Authentication required."),
@@ -95,7 +94,8 @@ class AnalyticsView(APIView):
 
     @extend_schema(
         tags=["Analytics"], summary="Get analytics report", request=None,
-        description=SUBJECT_REPORT_DESCRIPTION,
+        description=SUBJECT_REPORT_DESCRIPTION + " Maintenance activity groups costs by currency. "
+                    "FabLab health's maintenance_total_cost is a string of currency-labelled totals, or null.",
         parameters=PREVIEW_PARAMETERS,
         responses={200: ANALYTICS_REPORT_RESPONSE, **ERROR_RESPONSES},
     )
@@ -286,7 +286,7 @@ def report_rows(makerspace_id, report_key):
 def _catalog_entry(definition, *, available, reason):
     return {
         "key": definition.key, "title": display(definition.title) or definition.key.replace("-", " ").title(),
-        "fields": list(definition.fields), "exportable": definition.exportable,
+        "fields": list(definition.fields), "exportable": definition.exportable, "export_estimate": definition.exportable,
         "summary": definition.summary, "required_modules": list(definition.required_modules),
         "available": available, "unavailable_reason": reason,
         "grains": list(definition.grains or ("day",)), "chart_hint": definition.chart_hint,

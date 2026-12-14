@@ -4,17 +4,17 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { PlatformSettingsPanel } from "./PlatformSettingsPanel";
 
-vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<typeof import("../../lib/api")>()), staffRequest: vi.fn(() => new Promise(() => {})) }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<typeof import("../../lib/api")>()), staffRequest: vi.fn(() => new Promise(() => {})), publicV1Request: vi.fn(async () => ({})) }));
 
 function Where() {
   const location = useLocation();
   return <p data-testid="where">{location.pathname + location.search + location.hash}</p>;
 }
 
-function renderPanel(url: string, platformHosting = false) {
+function renderPanel(url: string, platformHosting = false, unavailableApps: string[] = []) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[url]}>
-    <Routes><Route path="/admin/platform" element={<PlatformSettingsPanel platformHosting={platformHosting} />} />
+    <Routes><Route path="/admin/platform" element={<PlatformSettingsPanel platformHosting={platformHosting} unavailableApps={unavailableApps} />} />
       <Route path="*" element={<Where />} /></Routes>
   </MemoryRouter></QueryClientProvider>);
 }
@@ -35,6 +35,12 @@ describe("PlatformSettingsPanel", () => {
     expect(screen.getAllByText("Stripe Connect").length).toBeGreaterThan(0);
   });
 
+  it.each(["payments_rail", "payments"])("hides Stripe when %s is unavailable on a hosted platform", (app) => {
+    renderPanel("/admin/platform?section=stripe", true, [app]);
+    expect(screen.queryByRole("link", { name: "Stripe Connect" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Stripe Connect" })).not.toBeInTheDocument();
+  });
+
   // Decision 255: the same groups as a space's settings, with a search over each page's help.
   it("groups the platform pages like a space's settings and keeps each ?section= link", () => {
     renderPanel("/admin/platform?section=email");
@@ -52,6 +58,15 @@ describe("PlatformSettingsPanel", () => {
     renderPanel("/admin/platform", true);
     const nav = within(screen.getByRole("navigation", { name: "Settings pages" }));
     expect(nav.getByRole("list", { name: "Money" })).toBeInTheDocument();
+  });
+
+  it("omits hosting plans and invoices from the menu and search on a self-hosted platform", () => {
+    renderPanel("/admin/platform");
+    const nav = within(screen.getByRole("navigation", { name: "Settings pages" }));
+    expect(nav.queryByRole("link", { name: /hosting plans/i })).toBeNull();
+    expect(nav.queryByRole("link", { name: /hosting invoices/i })).toBeNull();
+    fireEvent.change(nav.getByRole("searchbox", { name: "Search settings" }), { target: { value: "hosting invoices" } });
+    expect(nav.queryByRole("link", { name: /hosting invoices/i })).toBeNull();
   });
 
   it("filters the menu by title and help text", () => {

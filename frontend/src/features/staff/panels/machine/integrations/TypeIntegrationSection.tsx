@@ -39,6 +39,10 @@ export function TypeIntegrationSection({ makerspaceId, machineTypeId }: { makers
 }
 
 function StatusTable({ rows, loading, error }: { rows: IntegrationStatus[]; loading: boolean; error: unknown }) {
+  const states: Record<string, string> = {
+    idle: t`Idle`, preparing: t`Preparing`, printing: t`Printing`, paused: t`Paused`,
+    finished: t`Finished`, failed: t`Failed`, error: t`Error`,
+  };
   if (loading) return <LogoLoader label={t`Loading printer status…`} size={48} className="min-h-16 py-3" />;
   if (error) return <ErrorBlock error={error} resource={t`printer status`} />;
   if (!rows.length) return <p className="text-sm text-muted">{t`No connected printer has reported yet.`}</p>;
@@ -50,7 +54,7 @@ function StatusTable({ rows, loading, error }: { rows: IntegrationStatus[]; load
       return <li key={row.device_id} className="grid gap-1 rounded-control border border-line p-3 text-sm">
         <div className="flex flex-wrap items-center gap-2"><strong className="min-w-0 flex-1 text-ink">{row.device_name} · {row.machine_name}</strong>
           <StatusPill tone={snap?.state === "printing" ? "accent" : snap?.state === "error" || snap?.state === "failed" ? "danger" : "neutral"}
-            label={snap ? snap.state.charAt(0).toUpperCase() + snap.state.slice(1) : t`No status yet`} /></div>
+            label={snap ? states[snap.state] ?? t`Unknown status` : t`No status yet`} /></div>
         <span className="text-muted">{row.last_seen_at ? <>{t`Last seen `}<RelativeTime date={row.last_seen_at} /></> : t`No heartbeat yet`}
           {snap?.progress_percent != null ? ` · ${snap.progress_percent}%` : ""}
           {snap?.layer_total ? ` · ${t`layer ${snap.layer_current ?? 0} of ${snap.layer_total}`}` : ""}</span>

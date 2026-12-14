@@ -7,7 +7,7 @@ membership must still be active, the switch on, the details still incomplete and
 from django.utils.translation import gettext
 
 from apps.accounts import rbac
-from apps.hardware_requests.notifications_p2 import fanout, revision, safe_adapter
+from apps.hardware_requests.notifications_p2 import fanout, revision
 from apps.integrations.notification_links import local_link
 from apps.integrations.notification_sources import NotificationSource, register_source
 
@@ -21,7 +21,6 @@ def _version(reminder):
     return revision(reminder.pk, reminder.sent_count)
 
 
-@safe_adapter
 def notify_needed(reminder):
     space = reminder.makerspace
     own = lambda: {  # noqa: E731 - built in the member's language by emit()
@@ -50,4 +49,7 @@ def eligible(envelope):
 
 
 def register():
+    from apps.integrations.fanout_jobs import register as register_fanout
+    # Deferred jobs written before the reminder began committing with its envelope still resolve here.
+    register_fanout(notify_needed)
     register_source(KIND, NotificationSource(eligible))

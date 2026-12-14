@@ -7,7 +7,7 @@ from django.db import IntegrityError
 from django.utils import timezone
 from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 
-from apps.events.checkin_policy import reported_time_is_valid, sync_is_open
+from apps.events.checkin_policy import reported_time_is_valid, require_lease_window, sync_is_open
 from apps.events.checkin_tokens import read_lease
 from apps.events.exceptions import (
     CheckInLeaseExpired,
@@ -43,6 +43,7 @@ def validated_lease(
     )
     if not expected:
         raise PermissionDenied(gettext("Check-in lease authority changed."))
+    require_lease_window(event, lease)
     if not sync_is_open(lease):
         raise CheckInLeaseExpired()
     return lease
@@ -176,9 +177,10 @@ def _process(event, item, *, lease, actor, source, session_id, station_version, 
     except DuplicateCheckInOperation:
         return {**base, "outcome": "duplicate_operation"}
     except PayoutError as exc:
-        if exc.detail.get("code") != "stage_incomplete":
+        code = exc.detail.get("code")
+        if code not in ("stage_incomplete", "stage_policy_invalid"):
             raise
-        return {**base, "outcome": "stage_incomplete"}
+        return {**base, "outcome": str(code)}
     except CommunityError as exc:
         # EV-27: a minor's guardian consent is missing, expired or withdrawn; report the typed code.
         return {**base, "outcome": exc.error_code}

@@ -55,6 +55,13 @@ def collect_unattached(kind, owner_id):
         return removed
 
 
+def _defer_cleanup(job):
+    # Deferral leaves attempts unchanged: no deleting worker has claimed the object.
+    job.due_at = timezone.now() + timedelta(hours=6)
+    job.save(update_fields=["due_at"])
+    return False
+
+
 def clean_object(job_id):
     from django.apps import apps
     from apps.tenant_migration.gate_runtime import assert_write_allowed
@@ -72,9 +79,9 @@ def clean_object(job_id):
         if tenant and owner is None and not _tenant_purged(job.owner_id):
             # A tenant absent from a restored readable main may still arrive by slice
             # merge; only an audited whole-tenant purge proves its bytes are garbage.
-            return False
+            return _defer_cleanup(job)
         if _has_asset(job):
-            return False
+            return _defer_cleanup(job)
         expected = (website_assets.prefix("events", job.owner_id, job.page_id) if job.owner_kind == "event"
                     else prefix(job.owner_kind, job.owner_id, job.page_id))
         proven = job.object_key.startswith(expected) or (job.owner_kind == "event" and job.ownership_proven)
@@ -90,7 +97,7 @@ def clean_object(job_id):
             proven = TenantImportObject.objects.filter(target_key=job.object_key, bucket_kind="private",
                 job__target_makerspace_id=job.owner_id, state__in=("promoted", "verified")).exists()
         if not proven:
-            return False
+            return _defer_cleanup(job)
         # Claim before network I/O. Upload finalizers refuse a claimed journal,
         # so a stalled writer cannot attach bytes after cleanup has started.
         job.attempts += 1

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { publicV1Request, staffRequest } from "../../lib/api";
 import { HostingInvitations } from "./HostingInvitations";
@@ -24,8 +24,10 @@ async function createInvitation(clipboard: { writeText: (text: string) => Promis
     : { count: 0, results: [] });
   render(<QueryClientProvider client={new QueryClient()}><HostingInvitations scope={{ makerspaceId: 1 }} /></QueryClientProvider>);
   fireEvent.change(await screen.findByLabelText("Their email"), { target: { value: "mira@example.test" } });
-  fireEvent.click(screen.getByRole("button", { name: "Send invitation" }));
+  const form = screen.getByRole("button", { name: "Send invitation" }).closest("form")!;
+  act(() => { fireEvent.submit(form); fireEvent.submit(form); });
   fireEvent.click(await screen.findByRole("button", { name: "Copy link" }));
+  expect(vi.mocked(staffRequest).mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
 }
 
 it("announces when the invitation link is copied", async () => {

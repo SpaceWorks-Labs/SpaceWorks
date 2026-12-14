@@ -104,7 +104,9 @@ class EventWebsiteAssetView(StaffWebsiteBase):
         request.upload_handlers.insert(0, WebsiteUploadLimit(request))
         return super().initialize_request(request, *args, **kwargs)
 
-    @extend_schema(tags=["Event website"], request=WebsiteAssetInput, responses={201: WebsiteAssetSerializer, **ERRORS})
+    @extend_schema(tags=["Event website"], request=WebsiteAssetInput,
+                   responses={**ERRORS, 201: WebsiteAssetSerializer, 400: OpenApiResponse(
+                       ErrorSerializer, description="Invalid upload or stale revision, or website_image_limit.")})
     def post(self, request, pk, series=False):
         target = target_for(request, pk, series, EDIT_DETAILS)
         data = WebsiteAssetInput(data=request.data)

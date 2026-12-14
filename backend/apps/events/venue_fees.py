@@ -11,9 +11,9 @@ refund it only through the existing payment decisions (#59).
 """
 
 from django.utils.translation import gettext
-import logging
 
 from django.db import transaction
+from django.http import Http404
 from django.utils import timezone
 
 from apps.audit.services import record
@@ -23,8 +23,33 @@ from .models import EventVenueFee
 from .models_booking_decision import EventBookingDecision
 from .orders_errors import OrderRefused
 
-logger = logging.getLogger(__name__)
 FIELDS = ("payer", "organization", "room", "mode", "basis", "amount")
+
+
+def payer_has_standing(event, payer):
+    from apps.accounts.staff_identity import is_person
+    from apps.accounts.tenant_refusal import has_standing
+    from apps.organizations.models import OrganizationMembership
+
+    if not payer.is_active or not is_person(payer):
+        return False
+    return (
+        has_standing(payer, event.makerspace_id)
+        or event.created_by_id == payer.pk
+        or event.registrations.filter(member=payer).exclude(status__in=("cancelled", "rejected")).exists()
+        or OrganizationMembership.objects.filter(
+            user=payer, status=OrganizationMembership.Status.ACTIVE, organization__is_active=True,
+            organization__review_status="approved",
+            organization__makerspace_links__makerspace_id=event.makerspace_id,
+        ).exists()
+    )
+
+
+def _require_billing_parties(event, payer, organization):
+    if not payer_has_standing(event, payer) or (
+        organization is not None and not organization.makerspace_links.filter(makerspace_id=event.makerspace_id).exists()
+    ):
+        raise Http404
 
 
 def refuse_room_already_booked(event, room):
@@ -54,13 +79,14 @@ def configure(event, *, actor, **values):
     from apps.accounts.account_kind_guards import require_member_account
     from .services import _locked_event
     event = _locked_event(event.pk)
+    require_feature(event, "events.venue_fees")
+    _require_billing_parties(event, values["payer"], values.get("organization"))
+    require_member_account(values["payer"])
     if EventBookingDecision.objects.filter(event_id=event.pk).exists():
         raise OrderRefused("venue_owned_by_booking", gettext("The booking owns this venue charge."))
-    require_feature(event, "events.venue_fees")
     fee = EventVenueFee.objects.select_for_update().filter(event=event).first()
     if fee is not None and fee.status == EventVenueFee.Status.CHARGED:
         raise OrderRefused("venue_fee_charged", gettext("The venue fee was already charged; settle or waive that charge."))
-    require_member_account(values["payer"])
     room = values.get("room")
     if room is not None and room.makerspace_id != event.makerspace_id:
         raise OrderRefused("venue_fee_charged", gettext("Choose a room of this space."))
@@ -72,6 +98,7 @@ def configure(event, *, actor, **values):
     if fee.mode != EventVenueFee.Mode.CUSTOM:
         fee.amount = None
     fee.status, fee.updated_by = EventVenueFee.Status.CONFIGURED, actor
+    fee.charge_attempts, fee.last_charge_error, fee.charge_retry_blocked = 0, "", False
     fee.full_clean(exclude=("makerspace", "event"))
     fee.save()
     record(actor, "event.venue_fee_configured", makerspace=event.makerspace, target=fee,
@@ -96,11 +123,15 @@ def charge(event, *, actor):
     fee = EventVenueFee.objects.select_for_update().filter(event=event).first()
     if fee is None or fee.status != EventVenueFee.Status.CONFIGURED:
         raise OrderRefused("venue_fee_charged", gettext("There is no venue fee waiting to be charged."))
+    _require_billing_parties(event, fee.payer, fee.organization)
     refuse_room_already_booked(event, fee.room)
+    fee.charge_attempts += 1
+    fee.last_charge_error, fee.charge_retry_blocked = "", False
+    fields = ["status", "charged_at", "charge_attempts", "last_charge_error", "charge_retry_blocked", "updated_at"]
     if not charge_tracking_enabled(event.makerspace, "events"):
         # #184 G6: event charges are off, so hosting is free -- the fee resolves FREE, not stuck.
         fee.status, fee.charged_at = EventVenueFee.Status.FREE, timezone.now()
-        fee.save(update_fields=["status", "charged_at", "updated_at"])
+        fee.save(update_fields=fields)
         record(actor, "event.venue_fee_charged", makerspace=event.makerspace, target=fee,
                meta={"event_id": event.pk, "payment_id": None, "total": "0", "charges_off": True})
         return fee, None
@@ -110,7 +141,7 @@ def charge(event, *, actor):
                            subject_label=f"Venue fee - {event.title}"[:255], due_at=event.starts_at)
     fee.status = EventVenueFee.Status.CHARGED if payment is not None else EventVenueFee.Status.FREE
     fee.charged_at = timezone.now()
-    fee.save(update_fields=["status", "charged_at", "updated_at"])
+    fee.save(update_fields=fields)
     record(actor, "event.venue_fee_charged", makerspace=event.makerspace, target=fee,
            meta={"event_id": event.pk, "payment_id": getattr(payment, "pk", None), "total": str(priced.total)})
     return fee, payment
@@ -121,13 +152,9 @@ def on_event_published(event, actor):
     from apps.makerspaces.platform import feature_enabled
     if not feature_enabled(event.makerspace, "events.venue_fees"):
         return
-    if not EventVenueFee.objects.filter(event=event, status=EventVenueFee.Status.CONFIGURED).exists():
+    fee = EventVenueFee.objects.filter(event=event, status=EventVenueFee.Status.CONFIGURED).first()
+    if fee is None:
         return
+    from .venue_fee_retry import attempt_charge
 
-    def run():
-        try:
-            charge(event, actor=actor)
-        except Exception:
-            logger.error("event_venue_fee_charge_failed", extra={"event_id": event.pk})
-
-    transaction.on_commit(run)
+    transaction.on_commit(lambda: attempt_charge(fee, actor=actor), robust=True)

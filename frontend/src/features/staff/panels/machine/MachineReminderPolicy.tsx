@@ -18,7 +18,7 @@ export function MachineReminderPolicy({ makerspaceId, machineTypeId , visible = 
     <h3 className="title-panel">{t`Reminder policy`}</h3><p className="my-2 text-sm text-muted">{t`Enable maintenance reminders in makerspace features and choose notification channels. Blank uses defaults; zero disables advance reminders.`}</p>
     {query.isLoading ? <LogoLoader label={t`Loading policy…`} size={48} className="min-h-16 py-3" /> : null}
     {query.isSuccess ? <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
-      {([["reminder_lead_days", "Maintenance lead days (default 7)"], ["grace_days", "Overdue grace days (default 0)"]] as const).map(([field, label]) => <label key={field} className="grid gap-1 text-sm">{label}<input className="desk-input" type="number" min={0} max={365} value={draft[field] ?? ""} onChange={(e) => setDraft({ ...draft, [field]: e.target.value === "" ? null : Number(e.target.value) })} /></label>)}
+      {([["reminder_lead_days", t`Maintenance lead days (default 7)`], ["grace_days", t`Overdue grace days (default 0)`]] as const).map(([field, label]) => <label key={field} className="grid gap-1 text-sm">{label}<input className="desk-input" type="number" min={0} max={365} value={draft[field] ?? ""} onChange={(e) => setDraft({ ...draft, [field]: e.target.value === "" ? null : Number(e.target.value) })} /></label>)}
       <button className="desk-button-primary w-fit" disabled={save.isPending}>{save.isPending ? t`Saving…` : t`Save policy`}</button>{save.isSuccess ? <p role="status">{t`Policy saved.`}</p> : null}
     </form> : null}
     {[query.error, save.error].map((error, index) => error instanceof Error ? <p className="text-sm text-danger" role="alert" key={index}>{error.message}</p> : null)}

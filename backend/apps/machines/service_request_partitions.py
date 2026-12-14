@@ -38,11 +38,7 @@ def machine_partition_q(actor, makerspace_id):
     scope = role_scope.manage_scope_for(actor, makerspace_id)
     if scope is role_scope.EXEMPT:
         return None
-    return role_scope.scope_q_for(
-        scope,
-        machine_id_paths=role_scope.SERVICE_REQUEST_MACHINE_PATHS,
-        type_id_paths=role_scope.SERVICE_REQUEST_TYPE_PATHS,
-    )
+    return role_scope.service_request_scope_q(scope)
 
 
 def collect_partition_q(actor, makerspace_id):

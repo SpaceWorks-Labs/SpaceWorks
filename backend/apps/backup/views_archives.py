@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveSuperAdmin
 from apps.backup import services, storage
+from apps.backup.services_access import open_download
 from apps.backup.models import ARCHIVE_PURGE_WARNING, BackupArchive
 from apps.backup.serializers import (
     BackupArchiveCreateSerializer,
@@ -25,16 +26,10 @@ from apps.makerspaces.models import Makerspace
 class DeploymentArchiveListCreateView(APIView):
     permission_classes = [IsActiveSuperAdmin]
 
-    @extend_schema(tags=["Backup"], summary="List full-deployment backup archives", responses={200: BackupArchiveSerializer(many=True), **AUTH_ERRORS})
+    @extend_schema(tags=["Backup"], summary="List full-deployment backup archives and in-progress jobs", responses={200: BackupArchiveSerializer(many=True), **AUTH_ERRORS})
     def get(self, request):
         rows = BackupArchive.objects.filter(
             scope=BackupArchive.Scope.DEPLOYMENT
-        ).exclude(
-            status__in=(
-                BackupArchive.Status.PENDING,
-                BackupArchive.Status.RUNNING,
-                BackupArchive.Status.PROMOTING,
-            )
         )[:30]
         return Response(BackupArchiveSerializer(rows, many=True).data)
 
@@ -54,17 +49,11 @@ class MakerspaceArchiveListCreateView(APIView):
     def _makerspace(self, request, makerspace_id):
         return get_object_or_404(Makerspace, pk=makerspace_id)
 
-    @extend_schema(tags=["Backup"], summary="List makerspace backup archives", responses={200: BackupArchiveSerializer(many=True), 404: NOT_FOUND, **AUTH_ERRORS})
+    @extend_schema(tags=["Backup"], summary="List makerspace backup archives and in-progress jobs", responses={200: BackupArchiveSerializer(many=True), 404: NOT_FOUND, **AUTH_ERRORS})
     def get(self, request, makerspace_id):
         makerspace = self._makerspace(request, makerspace_id)
         rows = BackupArchive.objects.filter(
             scope=BackupArchive.Scope.MAKERSPACE, makerspace=makerspace
-        ).exclude(
-            status__in=(
-                BackupArchive.Status.PENDING,
-                BackupArchive.Status.RUNNING,
-                BackupArchive.Status.PROMOTING,
-            )
         )[:30]
         return Response(BackupArchiveSerializer(rows, many=True).data)
 
@@ -95,13 +84,12 @@ class BackupArchiveDownloadView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
 
-    @extend_schema(tags=["Backup"], summary="Consume a one-use backup download", auth=[], responses={(200, "application/octet-stream"): OpenApiResponse(OpenApiTypes.BINARY, description="Age-encrypted archive stream."), 404: OpenApiResponse(description="Invalid or expired download.")})
+    @extend_schema(tags=["Backup"], summary="Consume a one-use backup download", auth=[], responses={(200, "application/octet-stream"): OpenApiResponse(OpenApiTypes.BINARY, description="Age-encrypted archive stream."), 404: OpenApiResponse(description="Download is invalid, expired or unavailable."), 423: OpenApiResponse(description="The source tenant is frozen."), 503: OpenApiResponse(description="The source gate is unavailable.")})
     def get(self, request, archive_id, token):
         try:
-            archive = services.consume_download_token(archive_id, token)
-            body = storage.open_archive(archive.object_key)
+            archive, body = open_download(archive_id, token)
         except (services.DownloadTokenError, storage.BackupStorageError):
-            return Response({"detail": gettext("The backup download is unavailable.")}, status=404)
+            return Response({"detail": gettext("The backup download is unavailable."), "code": "not_found"}, status=404)
         response = StreamingHttpResponse(body.iter_chunks(), content_type="application/octet-stream")
         response["Content-Disposition"] = f'attachment; filename="spaceworks-{archive.scope}-{archive.id}.tar.age"'
         response["X-Content-Type-Options"] = "nosniff"

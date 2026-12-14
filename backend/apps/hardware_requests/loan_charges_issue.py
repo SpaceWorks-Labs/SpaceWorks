@@ -12,6 +12,10 @@ member saw and the charge raised are the same computation.
   are not charged in v1; an early return refunds nothing automatically.
 """
 
+from contextlib import contextmanager
+
+from django.db import transaction
+
 from apps.audit import services as audit
 from apps.hardware_requests import notifications
 from apps.hardware_requests.loan_charges_common import (
@@ -55,7 +59,7 @@ def require_deposit_settled(request, actor):
     except Exception:
         logger.exception("loan_deposit_gate_failed", extra={"request_id": request.pk})
         return None
-    if payment.status == Payment.Status.PENDING:
+    if payment is not None and payment.status == Payment.Status.PENDING:
         raise DepositRequired(payment)
     return payment
 
@@ -69,28 +73,36 @@ def on_request_issued(request_id, actor):
 
 def raise_deposit(request_id, actor):
     """Post-commit: raise (or find) the deposit for a loan that was just issued."""
-    try:
-        request = HardwareRequest.objects.select_related("makerspace").get(pk=request_id)
-        if (request.status != HardwareRequest.Status.ISSUED or not loans_enabled(request.makerspace)
-                or fee_exempt(request)):
-            return None
-        priced = deposit_quote(request)
-        if priced.total <= 0:
-            return None
-        return _deposit(request, actor, priced)
-    except Exception:
-        logger.exception("loan_deposit_raise_failed", extra={"request_id": request_id})
+    request = HardwareRequest.objects.select_related("makerspace").filter(pk=request_id).first()
+    if request is None or request.status not in (HardwareRequest.Status.ISSUED, HardwareRequest.Status.PARTIALLY_RETURNED):
         return None
+    with charge_stage(request, actor, "issue", Payment.SubjectType.LOAN_DEPOSIT):
+        if loans_enabled(request.makerspace) and not fee_exempt(request):
+            priced = deposit_quote(request)
+            if priced.total > 0:
+                return _deposit(request, actor, priced)
+    return None
 
 
+@transaction.atomic
 def _deposit(request, actor, priced):
+    # The issue gate runs before evidence IO, so its request snapshot can race a pickup close.
+    status = HardwareRequest.objects.select_for_update(no_key=True).filter(
+        pk=request.pk, makerspace_id=request.makerspace_id,
+    ).values_list("status", flat=True).first()
+    if status not in (HardwareRequest.Status.ACCEPTED, HardwareRequest.Status.ISSUED,
+                      HardwareRequest.Status.PARTIALLY_RETURNED):
+        return None
     payment, created = _get_or_create(
         request, Payment.SubjectType.LOAN_DEPOSIT, priced, actor, f"Loan deposit - request #{request.pk}",
     )
     if created:
         audit.record(
             actor, "loan.deposit_raised", makerspace=request.makerspace, target=request,
-            meta={"request_id": request.pk, "payment_id": payment.pk},
+            meta={"request_id": request.pk, "payment_id": payment.pk, "amount": str(payment.amount),
+                  "currency": payment.currency,
+                  "units": [{"quantity": str(line.quantity), "basis": line.detail.get("basis")}
+                            for line in priced.lines]},
         )
         notifications.notify_loan_charge(request, "deposit_raised", payment)
     if payment.status == Payment.Status.PENDING:
@@ -101,11 +113,30 @@ def _deposit(request, actor, priced):
 def raise_rental_at_checkout(request_id, actor):
     from apps.hardware_requests.loan_charges_rental import raise_rental
 
-    try:
-        request = HardwareRequest.objects.select_related("makerspace").get(pk=request_id)
-        if request.status != HardwareRequest.Status.ISSUED:
-            return None
-        return raise_rental(request, actor, at="checkout")
-    except Exception:
-        logger.exception("loan_rental_raise_failed", extra={"request_id": request_id})
+    request = HardwareRequest.objects.select_related("makerspace").filter(pk=request_id).first()
+    if request is None or request.status not in (HardwareRequest.Status.ISSUED, HardwareRequest.Status.PARTIALLY_RETURNED):
         return None
+    with charge_stage(request, actor, "issue", Payment.SubjectType.LOAN_RENTAL):
+        return raise_rental(request, actor, at="checkout")
+    return None
+
+
+@contextmanager
+def charge_stage(request, actor, stage, subject_type):
+    from apps.audit.models import AuditLog
+
+    facts = {"request_id": request.pk, "stage": stage, "subject_type": subject_type}
+    marker = dict(makerspace_id=request.makerspace_id, target_type=request._meta.label_lower,
+                  target_id=str(request.pk), meta__contains=facts)
+    try:
+        with transaction.atomic():
+            yield
+            if (loans_enabled(request.makerspace) and not fee_exempt(request)
+                    and not AuditLog.objects.filter(action="loan.charge_checked", **marker).exists()):
+                audit.record(actor, "loan.charge_checked", makerspace=request.makerspace, target=request, meta=facts)
+    except Exception:
+        logger.exception("loan_charge_failed", extra=facts)
+        audit.record(actor, "loan.charge_failed", makerspace=request.makerspace, target=request, meta=facts)
+        if stage in ("return", "pickup_close"):
+            audit.record(actor, "loan.close_charges_failed", makerspace=request.makerspace,
+                         target=request, meta=facts)

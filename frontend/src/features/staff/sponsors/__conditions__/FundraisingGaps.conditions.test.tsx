@@ -106,7 +106,8 @@ describe("a sponsor's money and event links (SponsorMoneyAndEvents)", () => {
     wrap(<SponsorEventLinks makerspaceId={1} sponsorId={7} canRecord />);
     fireEvent.change(await screen.findByLabelText("Event sponsor"), { target: { value: "4" } });
     fireEvent.click(screen.getByRole("button", { name: "Link" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("no longer available in this space");
+    const dialog = screen.getByRole("dialog", { name: "Acme Robotics" });
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("no longer available in this space");
     expect(screen.getByLabelText("Event sponsor")).toHaveValue("4");
   });
   it("an existing link can be removed once, and a viewer sees links but no Unlink or form", async () => {
@@ -128,7 +129,10 @@ describe("archiving a sponsor (SponsorsSection)", () => {
     contact_phone: "", starts_on: null, ends_on: null, show_on_wall: true, perks_open: 0, created_at: "2026-11-01T00:00:00Z", updated_at: "2026-11-01T00:00:00Z", archived_at: null, ...over });
   const serve = (row: object, post?: unknown) => staffRequest.mockImplementation(async (path: string, init?: RequestInit) => {
     if (init?.method === "POST") { if (post) throw post; return row; }
-    return path.split("?")[0].endsWith("/sponsors") ? [row] : [];
+    const resource = path.split("?")[0];
+    if (resource.endsWith("/sponsors")) return [row];
+    if (resource.endsWith("/event-options")) return { count: 0, next: null, previous: null, results: [] };
+    return [];
   });
   it("a refused archive shows the sentence in the drawer and the sponsor stays listed", async () => {
     serve(sponsor(), apiError(404, { detail: "gone" }));

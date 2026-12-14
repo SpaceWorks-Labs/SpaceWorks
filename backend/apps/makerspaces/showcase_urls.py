@@ -5,7 +5,9 @@ from .showcase_views import (
     MyProjectDetailView, MyProjectsView, ProjectBannerView, ProjectGalleryImageDetailView, ProjectGalleryImagesView,
     ProjectTeammateDetailView, ProjectTeammatesView, TeammateSearchView,
 )
-from .showcase_views_consent import ProjectInviteView, ProjectNoticesView, TeammateBlockView
+from .showcase_views_consent import (
+    PendingProjectInviteView, PendingProjectInvitesView, ProjectInviteView, ProjectNoticesView, TeammateBlockView,
+)
 from .showcase_views_space import (
     AdminHideDetailView, AdminHideListView, AdminProjectListView, AdminSkillListView, SkillDirectoryView,
     SkillSuggestionsView, SpaceProjectGalleryView,
@@ -23,6 +25,9 @@ member_patterns = [
     path("member/project-notices/blocks/<int:owner_id>", TeammateBlockView.as_view(), name="member-project-block"),
     path("member/projects/<int:pk>", MyProjectDetailView.as_view(), name="member-project"),
     path("member/projects/<int:pk>/teammates", ProjectTeammatesView.as_view(), name="member-project-teammates"),
+    path("member/projects/<int:pk>/invitations", PendingProjectInvitesView.as_view(), name="member-project-pending-invites"),
+    path("member/projects/<int:pk>/invitations/<int:invite_id>", PendingProjectInviteView.as_view(),
+         name="member-project-pending-invite"),
     path("member/projects/<int:pk>/teammates/<int:user_id>", ProjectTeammateDetailView.as_view(),
          name="member-project-teammate"),
     path("member/projects/<int:pk>/banner", ProjectBannerView.as_view(), name="member-project-banner"),

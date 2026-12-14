@@ -61,28 +61,31 @@ def moves(survivor, source):
     plan = walk.plan(source.pk, survivor.pk)
     totals = {walk.REPOINT: 0, walk.KEEP_ON_SHELL: 0, walk.UNIQUE_RESOLVE: 0}
     conflicts = []
+    pending_charges = {}
     for (label, column), entry in sorted(plan.items()):
         totals[entry["disposition"]] += entry["rows"]
         if entry["disposition"] == walk.UNIQUE_RESOLVE and entry["keep"]:
             conflicts.append({"model": label, "field": column, "kept_on_shell": entry["keep"]})
+        pending_charges.update({charge["id"]: charge for charge in entry.get("pending_charge_cancellations", [])})
     by_disposition = {
         "repoint": {"rows": totals[walk.REPOINT]},
         "keep_on_shell": {"rows": totals[walk.KEEP_ON_SHELL]},
         "unique_resolve": {"rows": totals[walk.UNIQUE_RESOLVE],
                            "kept_on_shell": sum(item["kept_on_shell"] for item in conflicts)},
     }
-    return by_disposition, conflicts
+    return by_disposition, conflicts, [pending_charges[key] for key in sorted(pending_charges)]
 
 
 def build(survivor, source):
     diff = privilege_diff(survivor, source)
-    by_disposition, conflicts = moves(survivor, source)
+    by_disposition, conflicts, pending_charges = moves(survivor, source)
     body = {
         "source": {"id": source.pk, "username": source.username, "display_name": source.display_name},
         "privilege_diff": diff,
         "grace_opens": grace_opens(survivor, source, diff),
         "moves": by_disposition,
         "conflicts": conflicts,
+        "pending_charge_cancellations": pending_charges,
     }
     body["preview_sha256"] = digest(body)
     return body

@@ -33,6 +33,7 @@ const legacyClient: ApiClient = {
   label: "Legacy client",
   client_id: "ck_legacy",
   client_type: "server",
+  rotation_etag: '"first-revision"',
   last_seen_at: null,
   allowed_origins: ["https://lab.example"],
   scopes: ["legacy:v1"],
@@ -188,6 +189,24 @@ it("keeps client deletion behind an explicit confirmation", async () => {
   expect(staffRequest).not.toHaveBeenCalled();
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
   await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/api-clients/9", { method: "DELETE" }));
+});
+
+it("sends the revision shown in the list when confirming secret rotation", async () => {
+  staffRequest.mockRejectedValue(Object.assign(new Error("This API client changed."), {
+    status: 412, code: "api_client_changed",
+  }));
+  const invalidate = renderPanel();
+  fireEvent.click(screen.getByRole("button", { name: "Actions for Legacy client" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Rotate secret…" }));
+  const dialog = within(screen.getByRole("dialog"));
+  fireEvent.click(dialog.getByRole("button", { name: /rotate/i }));
+
+  await waitFor(() => expect(staffRequest).toHaveBeenCalledExactlyOnceWith(
+    "/admin/api-clients/9/rotate-secret",
+    { method: "POST", headers: { "If-Match": '"first-revision"' } },
+  ));
+  expect(await screen.findByText("This API client changed.")).toBeTruthy();
+  expect(invalidate).not.toHaveBeenCalled();
 });
 
 it("discards scope edits without calling the API", () => {

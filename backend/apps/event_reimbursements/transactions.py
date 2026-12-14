@@ -91,12 +91,16 @@ def command(*, event_id, actor, data, action, permission=None, owner=False,
     actor = fresh_actor(actor)
     authorize(actor, seed, owner=owner, finance=finance, permission=permission, request=request)
     # Direct services need the same refusal before key creation as HTTP callers.
+    from apps.makerspaces.module_registry import module_available
+    extend_clock = finance and action.startswith("claim.extend:") and module_available("event_reimbursements")
     require_module(seed.makerspace, "events")
-    require_module(seed.makerspace, "event_reimbursements")
+    if not extend_clock:
+        require_module(seed.makerspace, "event_reimbursements")
     from apps.events.services_capabilities import admit_capabilities
     def revalidate(fresh):
         authorize(fresh_actor(actor), fresh, owner=owner, finance=finance, permission=permission, request=request)
-        require_module(fresh.makerspace, "event_reimbursements")
+        if not extend_clock:
+            require_module(fresh.makerspace, "event_reimbursements")
     # This is the same R boundary and Context as staged forms. Complete source
     # authority is rechecked before preparation and again under the domain locks.
     context = {"owner_member_id": actor.pk} if owner else {}
@@ -121,7 +125,8 @@ def command(*, event_id, actor, data, action, permission=None, owner=False,
         spaces = {row.pk: row for row in Makerspace.objects.select_for_update().filter(pk__in=tenants).order_by("pk")}
         space = spaces[event.makerspace_id]
         event.makerspace = require_module_locked(space, "events")
-        require_reimbursement_locked(space)
+        if not extend_clock:
+            require_reimbursement_locked(space)
         actor = lock_authority(actor, event)
         require(actor is not None, "account_inactive", status=403)
         authorize(actor, event, owner=owner, finance=finance, permission=permission, request=request)
@@ -130,7 +135,8 @@ def command(*, event_id, actor, data, action, permission=None, owner=False,
         receipt = EventCommandReceipt.objects.filter(event=event, actor=actor,
             operation_uuid=data["operation_id"]).first()
         require(receipt is None or receipt.request_sha256 == digest, "idempotency_conflict")
-        if not action.startswith("programme.") and receipt is None:
+        clock_management = action.startswith("programme.") or extend_clock
+        if not clock_management and receipt is None:
             from .config_models import ReimbursementProgramme
             programme = ReimbursementProgramme.objects.filter(event=event).first()
             require(programme is not None and programme.enabled and not programme.imported_paused, "reimbursement_unavailable")

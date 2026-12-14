@@ -45,7 +45,7 @@ flowchart TD
   pull --> ready{"Ready?"}
   ready -- yes --> rec["Record the new version"]
   ready -- no --> imgs["Application images roll back, database stays migrated"]
-  imgs -.-> want["Going back on purpose: restore the pre-update backup"]
+  imgs -.-> want["Run --rollback to restore the pre-update database and release"]
 ```
 
 To change areas during an update, use `--modules` (review after updating) or `--no-module-changes` (images
@@ -77,16 +77,13 @@ it can be installed from, and its container packages must be public so a server 
 
 ## Rollback
 
-Upgrades are **forward-only**. The updater and the installer refuse a target older than the installed
-version, and `--force` does not override that. This stops an old release being pointed at a database a newer
-one has migrated.
+Run `bash scripts/update.sh --rollback` or choose option **8** in the installer to restore the latest verified
+pre-update database snapshot and start the previous release. The command records the result in `deployment.log`.
+Use a matching object backup if uploaded files also need to be recovered. See [Rolling back](../install-and-update.md#rolling-back).
 
 - **A failed update** restarts the application images that were running when it began. Database migrations
   that already ran stay applied. Nothing is restored automatically; the pre-update dump stays in `backups/`.
-- **Going back on purpose** means restoring the pre-update dump the updater took (plus the matching object
-  storage state if files changed), then deploying the release that dump came from. Follow
-  [Restore a pre-update SQL dump](../update-recovery.md#restore-a-pre-update-sql-dump) and see
-  [Backups and restore](backups.md#restore).
+- **Version selection** refuses older releases. `--force` only applies to the ordinary update path.
 
 ## Object storage note
 

@@ -65,6 +65,25 @@ describe("MachineCreateForm", () => {
     });
   });
 
+  it("guards duplicate form submits while the Add machine footer is pending", async () => {
+    let release!: (machine: ReturnType<typeof createdMachine>) => void;
+    staffRequest.mockImplementation(() => new Promise(resolve => { release = resolve; }));
+    const pending = vi.fn();
+    render(<QueryClientProvider client={new QueryClient()}>
+      <MachineCreateForm makerspaceId={3} machineType={printerType} onCreated={vi.fn()} onPendingChange={pending} hideSubmit />
+    </QueryClientProvider>);
+    const name = screen.getByLabelText("Name");
+    fireEvent.change(name, { target: { value: "One printer" } });
+    const form = name.closest("form")!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(pending).toHaveBeenCalledExactlyOnceWith(true);
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledTimes(1));
+    release(createdMachine());
+    await waitFor(() => expect(pending).toHaveBeenLastCalledWith(false));
+    expect(staffRequest).toHaveBeenCalledTimes(1);
+  });
+
   it("shows photo and warranty extras only after the machine is created", async () => {
     let resolveCreate: ((machine: ReturnType<typeof createdMachine>) => void) | undefined;
     staffRequest.mockReturnValue(new Promise((resolve) => { resolveCreate = resolve; }));
@@ -82,6 +101,26 @@ describe("MachineCreateForm", () => {
     expect(confirmation).toHaveFocus();
     expect(screen.getByTestId("image-uploader")).toHaveAttribute("data-endpoint", "/admin/machines/41/image");
     expect(screen.getByRole("heading", { name: "Warranty" })).toBeVisible();
+  });
+
+  it("marks the machine list and warranty queries stale after saving optional warranty details", async () => {
+    staffRequest.mockResolvedValue(createdMachine());
+    const client = new QueryClient();
+    const keys = [["warranty", "machine", 41], ["warranties"]] as const;
+    for (const key of keys) client.setQueryData(key, {});
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    render(<QueryClientProvider client={client}>
+      <MachineCreateForm makerspaceId={3} machineType={printerType} onCreated={vi.fn()} />
+    </QueryClientProvider>);
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Workshop printer" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add 3D printer" }));
+    const vendor = await screen.findByLabelText("Vendor name");
+    invalidate.mockClear();
+    fireEvent.change(vendor, { target: { value: "Fabrication Supply" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save warranty" }));
+    expect(await screen.findByText("Warranty details saved.")).toBeVisible();
+    for (const key of keys) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["machines", 3] });
   });
 
   it("keeps creation success clear when optional warranty saving fails", async () => {

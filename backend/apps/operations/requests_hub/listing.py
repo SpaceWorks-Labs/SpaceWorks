@@ -8,6 +8,7 @@ is capped so the cost stays bounded. Counts are exact `COUNT(*)`s on the same fi
 A source that fails is logged and named in `errors` (never a silent 0), like the dashboard counters (U13).
 """
 
+from apps.core.ascii_int import ascii_int
 import logging
 from datetime import date, datetime, time, timezone as dt_timezone
 
@@ -97,8 +98,9 @@ def filtered(source, queryset, params, actor, now):
         if source.requester:
             for path in REQUESTER_SEARCH:
                 match |= Q(**{f"{source.requester}__{path}__icontains": params.q})
-        if params.q.isdigit() and queryset.model._meta.pk.get_internal_type() in ("AutoField", "BigAutoField"):
-            match |= Q(pk=int(params.q))
+        search_id = ascii_int(params.q)
+        if search_id is not None and queryset.model._meta.pk.get_internal_type() in ("AutoField", "BigAutoField"):
+            match |= Q(pk=search_id)
         queryset = queryset.filter(match).distinct() if match else queryset.none()
     return queryset
 
@@ -119,7 +121,8 @@ def _sort_key(row, ordering):
             return value
         return datetime.combine(value, time.min, tzinfo=dt_timezone.utc)
     # Ids are text (a UUID for payouts); integer ids compare numerically so "10" follows "9".
-    ident = (int(row["id"]), "") if row["id"].isdigit() else (0, row["id"])
+    row_id = ascii_int(row["id"])
+    ident = (row_id, "") if row_id is not None else (0, row["id"])
     if ordering == "due_at":
         return (instant(row["due_at"]), instant(row["created_at"]), row["type"], ident)
     return (instant(row["created_at"]), row["type"], ident)
@@ -149,7 +152,7 @@ def build_hub(actor, space, sources, data, *, now=None):
     # (a name search would answer "is this person here?" through the count).
     masked = not pii_visible(actor, space.pk)
     if masked:
-        params.q = params.q if params.q.isdigit() else ""
+        params.q = params.q if ascii_int(params.q) is not None else ""
     offset = (params.page - 1) * PAGE_SIZE
     types, rows, errors, count = [], [], [], 0
     for source in sources:

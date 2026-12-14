@@ -73,7 +73,8 @@ PROTECTIVE = {
     "payments_payment": (("payments_payment_terminal_guard", "payments_payment_terminal_guard", UD),
                          ("payments_due_date_guard", "payments_due_date_guard", frozenset({"update"})),
                          ("payments_payment_l5_guard", "payments_payment_l5_guard", frozenset({"update"})),
-                         ("payments_payment_l15_guard", "payments_payment_l15_guard", frozenset({"update"}))),
+                         ("payments_payment_l15_guard", "payments_payment_l15_guard", frozenset({"update"})),
+                         ("payments_event_snapshot_immutable", "payments_event_snapshot_immutable", frozenset({"update"}))),
     "payments_manualsettlement": (("payments_manual_settlement_guard", "payments_manual_settlement_guard", UD),),
     "payments_refund": (("payments_manual_refund_guard", "payments_manual_refund_guard", UD),),
     "payments_paymentdocument": (("payments_document_guard", "payments_document_guard", UD),),
@@ -95,6 +96,9 @@ for _table in ("ledgerentry", "openingbalance", "eventfinancebudget", "paymentdi
                "paymentclaim", "settlementconfirmation", "paymentcaptureflag", "paymentpaylink"):
     _name = "payments_" + _table
     PROTECTIVE[_name] = ((_name + "_l5_guard", "payments_l5_append_only", UD),)
+PROTECTIVE["payments_ledgerentry"] += (
+    ("payments_ledger_event_snapshot_immutable", "payments_event_snapshot_immutable", frozenset({"update"})),
+)
 
 
 def migration_bodies():
@@ -110,7 +114,9 @@ def migration_bodies():
              ("0030_finance_cleanup_policy_receipts", "ATTACHMENT_FACTS_SQL"),
              ("0032_l5_ledger_guards", "CHARGE_L5_SQL"),
              ("0032_l5_ledger_guards", "APPEND_ONLY_SQL"),
-             ("0034_l15_pricing_guards", "GUARD_SQL"))
+             ("0034_l15_pricing_guards", "GUARD_SQL"),
+             ("0053_capture_refund_balances", "GUARD"),
+             ("0055_event_money_snapshots", "IMMUTABLE"))
     texts = []
     for module, attr in specs:
         sql = getattr(import_module(prefix + module), attr)

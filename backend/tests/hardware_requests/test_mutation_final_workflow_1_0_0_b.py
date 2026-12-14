@@ -150,7 +150,16 @@ def test_accept_stores_full_quantity_and_zero_for_declined_item(pending_request,
     assert dict(request.items.values_list("pk", "accepted_quantity")) == {first.pk: 3, second.pk: 0}
     log = request_audit("request.accepted", request).get()
     assert (log.makerspace_id, log.actor_id, log.meta) == (
-        request.makerspace_id, staff.pk, {"accepted": {str(first.pk): 3, str(second.pk): 0}},
+        request.makerspace_id, staff.pk, {
+            "accepted": {str(first.pk): 3, str(second.pk): 0},
+            "items": [{"item_id": first.pk, "product_id": first.product_id, "accepted": 3},
+                      {"item_id": second.pk, "product_id": second.product_id, "accepted": 0}],
+            "stock": [{"product_id": first.product_id,
+                       "before": {"total_quantity": 10, "available_quantity": 10, "reserved_quantity": 0,
+                                  "issued_quantity": 0, "damaged_quantity": 0, "lost_quantity": 0, "needs_fix_quantity": 0},
+                       "after": {"total_quantity": 10, "available_quantity": 7, "reserved_quantity": 3,
+                                 "issued_quantity": 0, "damaged_quantity": 0, "lost_quantity": 0, "needs_fix_quantity": 0}}],
+        },
     )
 
 

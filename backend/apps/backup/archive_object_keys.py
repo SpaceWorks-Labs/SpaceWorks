@@ -13,4 +13,9 @@ EXTRA_NON_OBJECT_KEY_FIELDS = frozenset({
     ("groupings.EligibilityPolicy", "item_key"),
     ("makerspaces.ShowcaseHide", "skill_key"),
     ("member_answers.MemberAnswer", "question_key"),
+    # Replay identifiers for direct returns and pledge creation.
+    ("hardware_requests.ReturnEvent", "direct_operation_key"),
+    ("payments.DonationPledge", "idempotency_key"),
+    # Digest of the provider payment identifier used to anchor a refund to its capture.
+    ("payments.Refund", "capture_payment_key"),
 })

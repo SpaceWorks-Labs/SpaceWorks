@@ -70,6 +70,7 @@ STATES = (
     ('apps/boxes/models.py::QrCode.Status', '84332376d0b123daf51177c05e7aaf019ef277877c4503e63fbec65174926362'),
     ('apps/boxes/models.py::QrCode.TargetType', '71e5ec5130c77f5fba70ad14392f27690909f0b7bc59880250e0208fa44539dc'),
     ('apps/boxes/models.py::QrScanEvent.Context', '3eaecb2b35b902a03f8dc2fa92fc97e09d179fb4b3a5516524121f02a24aa85a'),
+    ('apps/boxes/models.py::ScanCaptureSource', '317ce9781445fbf107a9b3b1cac55a96b018d737a582fbea6c82084a2b146333'),
     ('apps/card_designs/models_cutout.py::CardPhotoBatch.State', 'db57c778a443b9c351710e8e69caff9e089f2b79e512e5e1246e81545304cd53'),
     ('apps/card_designs/models_cutout.py::CardPhotoBatchItem.Decision', 'b4a127b947bd5e8a4ad3ac2c50b78efef890d712eb28c5cd9e953691079a8fdc'),
     ('apps/card_designs/models_cutout.py::CardPhotoBatchItem.State', '217dbe10709c1a0b09c574aaaefd497f4848b9139169dc994bff6b727b66d130'),

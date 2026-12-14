@@ -1,0 +1,85 @@
+import { plural, t } from "@lingui/core/macro";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { ErrorBlock, Modal } from "../../../components/ui";
+import { staffRequest } from "../../../lib/api";
+import { saveStaffDownload } from "../../../lib/api/requests";
+import { formatDateTime, formatNumber } from "../../../lib/format";
+import { savePreparedReport } from "./reportExportDownload";
+
+type Estimate = { row_count: number; at_least: boolean; background_available: boolean };
+type Job = { id: string; status: "queued" | "ready" | "failed"; failure_code: string; expires_at: string };
+
+export type ReportExportFormat = "csv" | "xlsx" | "pdf";
+export type ExportSelection = { path: string; query: string; filename: string; title: string; format: ReportExportFormat };
+
+function failureText(code: string) {
+  switch (code) {
+    case "report_unavailable": return t`The report or your access changed while the export was queued.`;
+    case "storage_unavailable": return t`Report storage is temporarily unavailable.`;
+    default: return t`The export could not be prepared.`;
+  }
+}
+
+export function ReportExportDialog({ selection, onClose }: { selection: ExportSelection; onClose: () => void }) {
+  const { path, query, title, filename, format } = selection;
+  const client = useQueryClient();
+  const jobsKey = ["report-export-jobs", path, query];
+  const estimate = useQuery({
+    queryKey: ["report-export-estimate", path, query],
+    queryFn: () => staffRequest<Estimate>(`${path}/estimate?${query}`),
+    retry: false,
+  });
+  const existing = useQuery({
+    queryKey: jobsKey, enabled: estimate.data?.background_available === true,
+    queryFn: () => staffRequest<{ results: Job[] }>(`${path}/jobs?${query}`),
+    retry: false,
+  });
+  const create = useMutation({
+    mutationFn: () => staffRequest<Job>(`${path}/jobs?${query}`, { method: "POST" }),
+    onSuccess: job => { client.setQueryData(jobsKey, { results: [job] }); },
+  });
+  const initial = create.data ?? existing.data?.results[0];
+  const progress = useQuery({
+    queryKey: ["report-export-job", path, initial?.id],
+    queryFn: () => staffRequest<Job>(`${path}/jobs/${initial?.id}`),
+    enabled: initial?.status === "queued",
+    refetchInterval: result => result.state.status === "error" || ["ready", "failed"].includes(result.state.data?.status ?? "")
+      ? false : 2000,
+    retry: false,
+  });
+  const job = progress.data ?? initial;
+  const download = useMutation({
+    mutationFn: (jobId?: string) => jobId ? savePreparedReport(`${path}/jobs/${jobId}/download`, filename)
+      : saveStaffDownload(`${path}?${query}`, filename),
+  });
+  const background = estimate.data?.background_available === true;
+  const loading = estimate.isPending || (background && existing.isPending);
+
+  return <Modal open title={t`Export ${title}`} onClose={onClose} busy={create.isPending || download.isPending}>
+    <div className="grid gap-3">
+      {estimate.isPending ? <p role="status">{t`Estimating rows…`}</p> : null}
+      {estimate.data ? <p role="status">
+        {estimate.data.at_least ? t`Estimated rows: at least ${formatNumber(estimate.data.row_count)}.`
+          : plural(estimate.data.row_count, { one: "# estimated row.", other: "# estimated rows." })}
+      </p> : null}
+      <ErrorBlock error={estimate.error} onRetry={() => { void estimate.refetch(); }} />
+      <ErrorBlock error={existing.error} onRetry={() => { void existing.refetch(); }} />
+      <ErrorBlock error={create.error} onRetry={() => create.mutate()} />
+      <ErrorBlock error={progress.error} onRetry={() => { void progress.refetch(); }} />
+      <ErrorBlock error={download.error} onRetry={() => download.mutate(job?.id)} />
+      {job?.status === "queued" && !progress.error ? <p role="status">{t`Preparing your file. You can close this dialog and return to the export later.`}</p> : null}
+      {job?.status === "failed" ? <p role="alert" className="text-danger">{failureText(job.failure_code)}</p> : null}
+      {job?.status === "ready" ? <p role="status">{t`Your file is ready. It expires at ${formatDateTime(job.expires_at)}.`}</p> : null}
+      {estimate.data && !loading ? <div className="flex flex-wrap gap-2">
+        {background && (!job || job.status === "failed") ? <button type="button" className="desk-button-primary min-h-11"
+          disabled={create.isPending || !!existing.error} onClick={() => create.mutate()}>{t`Prepare ${format.toUpperCase()} in background`}</button> : null}
+        {background && job?.status === "ready" ? <button type="button" className="desk-button min-h-11"
+          disabled={create.isPending} onClick={() => { download.reset(); create.mutate(); }}>{t`Prepare a fresh file`}</button> : null}
+        {(!background || job?.status === "ready") ? <button type="button" className="desk-button-primary min-h-11"
+          disabled={download.isPending || !!progress.error}
+          onClick={() => download.mutate(job?.id)}>{t`Download ${format.toUpperCase()}`}</button> : null}
+      </div> : null}
+    </div>
+  </Modal>;
+}

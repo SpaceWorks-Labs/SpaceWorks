@@ -1,4 +1,5 @@
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
@@ -38,6 +39,12 @@ NOTIFICATION_ERROR_RESPONSES = {
     404: OpenApiResponse(description="Not found, or the notifications module is turned off."),
 }
 NOTIFICATION_WRITE_RESPONSES = {**NOTIFICATION_ERROR_RESPONSES, **errors(423, 503)}
+LEGACY_HEADERS = [
+    OpenApiParameter("Deprecation", str, OpenApiParameter.HEADER, response=True,
+                     description="RFC 9745 deprecation date. The shared staff feed remains available to existing clients."),
+    OpenApiParameter("Link", str, OpenApiParameter.HEADER, response=True,
+                     description="Links to the personal staff inbox for this makerspace."),
+]
 
 
 def _makerspace_for_manager(user, makerspace_id):
@@ -69,8 +76,19 @@ def _makerspace_for_manager(user, makerspace_id):
     return makerspace
 
 
-@extend_schema(tags=["Notifications"])
-class NotificationListView(APIView):
+class LegacyStaffFeedView(APIView):
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        # Decision date, as a Structured Field Date (RFC 9745).
+        response["Deprecation"] = "@1797206400"
+        if makerspace_id := self.kwargs.get("makerspace_id"):
+            href = reverse("notifications:inbox-list", args=[makerspace_id])
+            response["Link"] = f'<{href}>; rel="successor-version"'
+        return response
+
+
+@extend_schema(tags=["Notifications"], deprecated=True, parameters=LEGACY_HEADERS)
+class NotificationListView(LegacyStaffFeedView):
     permission_classes = [IsActiveStaff]
     http_method_names = ["get", "head", "options"]
     pagination_class = NotificationPagination
@@ -99,8 +117,8 @@ class NotificationListView(APIView):
         return paginator.get_paginated_response(serializer.data)
 
 
-@extend_schema(tags=["Notifications"])
-class NotificationUnreadCountView(APIView):
+@extend_schema(tags=["Notifications"], deprecated=True, parameters=LEGACY_HEADERS)
+class NotificationUnreadCountView(LegacyStaffFeedView):
     permission_classes = [IsActiveStaff]
     http_method_names = ["get", "head", "options"]
 
@@ -120,8 +138,8 @@ class NotificationUnreadCountView(APIView):
         return Response({"count": count})
 
 
-@extend_schema(tags=["Notifications"])
-class NotificationMarkReadView(APIView):
+@extend_schema(tags=["Notifications"], deprecated=True, parameters=LEGACY_HEADERS)
+class NotificationMarkReadView(LegacyStaffFeedView):
     permission_classes = [IsActiveStaff]
     http_method_names = ["post", "options"]
 
@@ -142,8 +160,8 @@ class NotificationMarkReadView(APIView):
         return Response(NotificationSerializer(notification).data)
 
 
-@extend_schema(tags=["Notifications"])
-class NotificationMarkAllReadView(APIView):
+@extend_schema(tags=["Notifications"], deprecated=True, parameters=LEGACY_HEADERS)
+class NotificationMarkAllReadView(LegacyStaffFeedView):
     permission_classes = [IsActiveStaff]
     http_method_names = ["post", "options"]
 

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { StructuredApiError } from "../../../lib/api";
 import type { Programme } from "./api";
@@ -121,9 +121,11 @@ describe("creating a programme", () => {
     expect(create).toBeDisabled();
     fireEvent.change(screen.getByLabelText("New programme"), { target: { value: "  Volunteers 2026 " } });
     fireEvent.change(screen.getByLabelText("Start from"), { target: { value: "volunteers" } });
-    fireEvent.click(create);
+    const form = create.closest("form")!;
+    act(() => { fireEvent.submit(form); fireEvent.submit(form); });
     await waitFor(() => expect(posts[0]).toMatchObject({ path: "/admin/organizations/3/id-programmes", method: "POST", body: { makerspace_id: 7, name: "Volunteers 2026", preset: "volunteers" } }));
     expect(await screen.findByRole("heading", { name: "New one" })).toBeInTheDocument();
+    expect(posts).toHaveLength(1);
   });
   it("lists the presets and shows the server's typed error", async () => {
     createError = new StructuredApiError(403, { detail: "Not allowed here", code: "module_disabled" });

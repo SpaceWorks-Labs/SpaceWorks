@@ -26,7 +26,6 @@ from apps.audit import services as audit
 
 from .errors import ShopRefused
 from .models import ShopCheckoutHold, ShopOrder, ShopSettings
-from .orders_core import order_payment
 
 
 def _locked(order):
@@ -118,17 +117,21 @@ def _close_unpaid(order, actor, reason):
     from apps.inventory.availability import release_shop_hold
     from apps.payments.reconciliation import cancel_pending
 
+    from apps.payments.models import Payment
     from .settlement import SETTLED, settle_locked
 
-    payment = order_payment(order)
+    payment = Payment.objects.select_for_update().filter(
+        makerspace_id=order.makerspace_id, subject_type=Payment.SubjectType.SHOP_ORDER, subject_id=order.pk,
+    ).first()
+    if payment is not None and payment.status not in SETTLED:
+        payment = cancel_pending(makerspace=order.makerspace, subject_type=Payment.SubjectType.SHOP_ORDER,
+                                 subject_id=order.pk, actor=actor)
     if payment is not None and payment.status in SETTLED:
         return settle_locked(order, actor=actor)  # the money arrived after all: sell instead
     release_shop_hold(order, ShopCheckoutHold.Reason.EXPIRED if reason == "expired"
                       else ShopCheckoutHold.Reason.CANCELLED)
     order.status, order.closed_at, order.close_reason = ShopOrder.Status.CANCELLED, timezone.now(), reason
     order.save(update_fields=["status", "closed_at", "close_reason"])
-    if payment is not None:
-        cancel_pending(makerspace=order.makerspace, subject_type="shop_order", subject_id=order.pk, actor=actor)
     audit.record(actor, "shop.order_cancelled", makerspace=order.makerspace, target=order,
                  meta={"order_id": order.pk, "reason": reason})
     return order

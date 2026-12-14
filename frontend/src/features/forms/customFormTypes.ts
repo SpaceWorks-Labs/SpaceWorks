@@ -41,7 +41,7 @@ export type CustomAnswerSnapshot = {
 };
 export type CustomAnswerSnapshotV2 = {
   version: 2; form_id: string; form_revision: number;
-  answers: { id: string; label: string; type: QuestionType; value?: unknown; derivation_id?: number; sensitive?: boolean }[];
+  answers: { id: string; label: string; type: QuestionType; value?: unknown; derivation_id?: number; sensitive?: boolean; display_labels?: string[] }[];
 };
 
 export const CHOICE_QUESTION_TYPES = new Set<CustomQuestionType>([

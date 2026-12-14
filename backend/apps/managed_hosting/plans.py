@@ -87,12 +87,16 @@ def assign(actor, makerspace_id, plan_id, *, trial_days=None):
         days = plan.trial_days if trial_days is None else trial_days
         if type(days) is not int or not 0 <= days <= 365:
             raise ValidationError({"trial_days": gettext("Use 0 to 365 days.")})
+        previous = SpacePlanAssignment.objects.select_for_update().filter(makerspace=space).first()
+        previous_end = previous.trial_ends_at if previous else None
         row, _ = SpacePlanAssignment.objects.update_or_create(makerspace=space, defaults={
             "plan": plan, "assigned_by": actor, "trial_expired_at": None, "reminders_sent": [],
             "trial_ends_at": timezone.now() + timedelta(days=days) if days else None,
         })
         audit.record(actor, "managed_hosting.plan_assigned", makerspace=space, target=space,
-                     meta={"plan_id": plan.pk, "trial_days": days})
+                     meta={"plan_id": plan.pk, "trial_days": days,
+                           "previous_plan_id": previous.plan_id if previous else None,
+                           "previous_trial_ends_at": previous_end.isoformat() if previous_end else None})
         lifted = SpaceControlState.ReadOnlySource.TRIAL_EXPIRED
     lift_read_only(None, space.pk, source=lifted)
     return row

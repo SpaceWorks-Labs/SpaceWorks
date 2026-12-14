@@ -6,12 +6,14 @@ from rest_framework import serializers
 from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
 from apps.inventory.models import InventoryProduct
 from apps.machines.models import MachineConsumable
+from apps.machines.services_consumables import count_product_usable
 
 
 class MachineConsumableSerializer(serializers.ModelSerializer):
     product_name = serializers.SerializerMethodField()
     available = serializers.SerializerMethodField()
     remaining = serializers.SerializerMethodField()
+    can_log = serializers.SerializerMethodField()
 
     class Meta:
         model = MachineConsumable
@@ -22,6 +24,7 @@ class MachineConsumableSerializer(serializers.ModelSerializer):
             "product_name",
             "available",
             "remaining",
+            "can_log",
             "label",
             "low_threshold",
             "note",
@@ -35,7 +38,10 @@ class MachineConsumableSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_available(self, obj):
-        return obj.product.available_quantity if obj.product_id else None
+        return obj.product.available_quantity if obj.product_id and self.get_can_log(obj) else None
+
+    def get_can_log(self, obj) -> bool:
+        return obj.measurement == MachineConsumable.Measurement.GRAMS or count_product_usable(obj.product)
 
     @extend_schema_field(
         serializers.DecimalField(max_digits=12, decimal_places=2, allow_null=True)

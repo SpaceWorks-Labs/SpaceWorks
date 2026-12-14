@@ -40,7 +40,7 @@ def _assets(makerspace) -> int:
 
     return InventoryAsset.objects.filter(
         makerspace=makerspace, product__is_archived=False
-    ).count()
+    ).exclude(status=InventoryAsset.Status.RETIRED).count()
 
 
 def _machines(makerspace) -> int:

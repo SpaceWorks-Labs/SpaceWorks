@@ -16,7 +16,6 @@ from apps.devices.models import AdapterWatch
 from apps.devices.services_adapter_commands import enqueue
 from apps.devices.services_adapter_core import AdapterError
 from apps.devices.services_locks import lock_tenant
-from apps.managed_hosting.extra_quotas import check_extra_quota
 
 WATCH_SECONDS = 300
 VIDEO_CAPABILITIES = ("media.stream", "media.snapshot")
@@ -39,15 +38,16 @@ def _owned(actor, watch_id):
     return watch
 
 
-def request_snapshot(actor, watch_id):
+def request_snapshot(actor, watch_id, *, idempotency_key=None):
     """Ask the adapter for one still; allowed only while the watch is open (no watch, no frame)."""
     watch = _owned(actor, watch_id)
-    if watch.status != AdapterWatch.Status.ACTIVE or watch.expires_at <= timezone.now():
-        raise AdapterError("watch_ended", "This watch session has ended.", status_code=409)
-    if "media.snapshot" not in watch.binding.capabilities:
-        raise AdapterError("capability_missing", "This binding cannot take snapshots.", status_code=409)
-    check_extra_quota(watch.makerspace, "adapter_snapshots")
-    return enqueue(actor, watch.binding_id, "media.snapshot", "snapshot", {"watch_id": str(watch.pk)})
+    with transaction.atomic():
+        lock_tenant(watch.makerspace_id)
+        watch = AdapterWatch.objects.select_for_update().get(pk=watch.pk)
+        if watch.status != AdapterWatch.Status.ACTIVE or watch.expires_at <= timezone.now():
+            raise AdapterError("watch_ended", "This watch session has ended.", status_code=409)
+        return enqueue(actor, watch.binding_id, "media.snapshot", "snapshot", {"watch_id": str(watch.pk)},
+                       idempotency_key=idempotency_key, operation="adapter.snapshot")
 
 
 def end_watch(actor, watch_id):

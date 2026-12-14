@@ -12,7 +12,7 @@ vi.mock("../../../lib/api", async (original) => ({
 }));
 
 const checkout = "/member/makerspaces/7/payments/41/checkout";
-const payments = "/member/makerspaces/7/payments";
+const payments = "/member/makerspaces/7/payments?page=1";
 const archive = "/member/archived-payments";
 const post = { method: "POST" };
 const pending = { id: 41, status: "pending", subject_type: "booking", subject_label: "Laser booking", amount: "20.00", currency: "usd",

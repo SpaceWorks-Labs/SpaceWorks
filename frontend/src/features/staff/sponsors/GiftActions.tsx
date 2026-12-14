@@ -5,8 +5,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { StatusPill } from "../../../components/ui";
 import { formatDate } from "../../../lib/format";
 import { SETTLEMENT_METHODS } from "../paymentsApi";
-import { GIFT_STATUS, donationStaffApi, type StaffDonation } from "./staffDonationsApi";
+import { GIFT_STATUS, donationStaffApi, invalidateFundraising, type StaffDonation } from "./staffDonationsApi";
 import { fundraisingError } from "./staffSponsorsApi";
+import { StructuredApiError } from "../../../lib/api/errors";
 
 type Mode = "cancel" | "return" | "received" | null;
 // The receipt's received time defaults to now, in the browser's local wall clock for the datetime-local input.
@@ -23,8 +24,17 @@ export function GiftActions({ makerspaceId, gift, canRecord, taxOn }: {
   const [reference, setReference] = useState("");
   const [receivedAt, setReceivedAt] = useState(localNow);
   const receivedValid = !Number.isNaN(new Date(receivedAt).getTime());
-  const refresh = () => void client.invalidateQueries({ queryKey: ["staff-donations", makerspaceId] });
-  const cancel = useMutation({ mutationFn: (reason: string) => donationStaffApi.cancel(makerspaceId, gift.id, reason), onSuccess: refresh });
+  const refresh = () => invalidateFundraising(client, makerspaceId);
+  const cancel = useMutation({
+    mutationFn: (reason: string) => donationStaffApi.cancel(makerspaceId, gift.id, reason),
+    onSuccess: refresh,
+    onError: error => {
+      if (error instanceof StructuredApiError && error.status === 409 && error.code === "donation_already_paid") {
+        setMode(null);
+        refresh();
+      }
+    },
+  });
   const back = useMutation({ mutationFn: (reason: string) => donationStaffApi.openReturn(makerspaceId, gift.id, reason), onSuccess: refresh });
   const received = useMutation({ mutationFn: () => donationStaffApi.markReceived(makerspaceId, gift.payment_id!, {
     method, reference, received_at: new Date(receivedAt).toISOString() }), onSuccess: refresh });

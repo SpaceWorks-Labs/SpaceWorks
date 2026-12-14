@@ -167,7 +167,12 @@ def test_public_tool_checkout_lends_only_available_stock_of_an_enabled_lendable_
         assert (after.available_quantity, after.issued_quantity) == (before.available_quantity - 1, before.issued_quantity + 1)
         assert issue.consumption_state == "consumed"
         return
-    assert (response.status_code, response.json()["code"]) == (400, "validation_error"), response.content
+    code = {
+        "archived": "tool_not_eligible", "consumable": "consumable_not_loanable",
+        "hidden_from_public": "tool_not_eligible", "individual_no_units": "asset_qr_required",
+        "all_stock_reserved": "tool_unavailable",
+    }[state]
+    assert (response.status_code, response.json()["code"]) == (400, code), response.content
     assert (after.available_quantity, after.issued_quantity, after.reserved_quantity) == (
         before.available_quantity, before.issued_quantity, before.reserved_quantity)
     assert issue.consumption_state != "consumed"

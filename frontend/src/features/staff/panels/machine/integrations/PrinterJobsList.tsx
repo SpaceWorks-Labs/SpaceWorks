@@ -12,11 +12,11 @@ import { useJobMutation, usePrinterJob, usePrinterJobs, type PrinterBinding, typ
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { isRetryable } from "../../../../../lib/api/errors";
 
-const STATE: Record<PrinterJobState, { label: string; tone: "neutral" | "accent" | "warn" | "success" | "danger" }> = {
+const states = (): Record<PrinterJobState, { label: string; tone: "neutral" | "accent" | "warn" | "success" | "danger" }> => ({
   awaiting: { label: t`Sent, waiting for the printer`, tone: "accent" }, reported: { label: t`Result reported`, tone: "warn" },
   applied: { label: t`Applied`, tone: "success" }, needs_review: { label: t`Needs review`, tone: "danger" },
   cancelled: { label: t`Cancelled`, tone: "neutral" },
-};
+});
 const APPLIABLE = new Set<PrinterJobState>(["reported", "needs_review"]);
 
 export function PrinterJobsList({ makerspaceId, machineTypeId, machines, bindings, deviceName }: {
@@ -26,7 +26,8 @@ export function PrinterJobsList({ makerspaceId, machineTypeId, machines, binding
   const apply = useJobMutation(makerspaceId);
   const [open, setOpen] = useState<string | null>(null);
   const machineIds = new Set(machines.map(machine => machine.id));
-  const rows = (jobs.data?.results ?? []).filter(job => job.machine !== null && machineIds.has(job.machine));
+  const labels = states();
+  const rows = (jobs.data ?? []).filter(job => job.machine !== null && machineIds.has(job.machine));
   return <div className="grid gap-3 border-t border-line pt-3">
     <h4 className="text-sm font-semibold text-ink">{t`Printer jobs`}</h4>
     <SendJob makerspaceId={makerspaceId} machineTypeId={machineTypeId} bindings={bindings.filter(row => row.enabled)}
@@ -38,7 +39,7 @@ export function PrinterJobsList({ makerspaceId, machineTypeId, machines, binding
         <div className="flex flex-wrap items-center gap-2">
           <span className="min-w-0 flex-1 text-sm"><strong className="block text-ink">{job.service_request_name} · {job.machine_name}</strong>
             <span className="text-muted [overflow-wrap:anywhere]">{job.external_job_id}{job.progress_percent !== null && job.state === "awaiting" ? ` · ${job.progress_percent}%` : ""}</span></span>
-          <StatusPill tone={STATE[job.state].tone} label={STATE[job.state].label} />
+          <StatusPill tone={labels[job.state].tone} label={labels[job.state].label} />
           <button type="button" className="desk-button-ghost min-h-11" aria-expanded={open === job.id}
             onClick={() => setOpen(open === job.id ? null : job.id)}>{open === job.id ? t`Hide details` : t`Details`}</button>
           {APPLIABLE.has(job.state) ? <button type="button" className="desk-button-primary min-h-11" disabled={apply.isPending}

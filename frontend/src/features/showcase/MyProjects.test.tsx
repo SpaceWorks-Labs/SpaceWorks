@@ -15,15 +15,19 @@ const project = (over: Partial<ShowcaseProject> = {}): ShowcaseProject => ({
   started_on: null, finished_on: null, image_url: null, gallery: [], owner: person(9, "Ada"), teammates: [person(5, "Grace")], is_owner: true, ...over,
 });
 let rows: ShowcaseProject[] = [];
+let invites: { id: number; account_id: number; display_name: string }[] = [];
 const calls = () => memberRequest.mock.calls.map(([path, init]) => `${init?.method ?? "GET"} ${path}`);
 const bodyOf = (match: string) => JSON.parse(memberRequest.mock.calls.find(([path, init]) => `${init?.method ?? "GET"} ${path}` === match)![1].body);
 
 beforeEach(() => {
   memberRequest.mockReset();
   rows = [];
+  invites = [];
   memberRequest.mockImplementation(async (path: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
     if (path === "/member/project-notices") return { invites: [], added: [], blocks: [] };
+    if (path === "/member/projects/1/invitations") return invites;
+    if (path === "/member/projects/1/invitations/23" && method === "DELETE") { invites = []; return; }
     if (method === "GET" && path.startsWith("/member/projects/teammate-search")) return { results: [person(7, "Gracie")] };
     if (method === "GET" && path.startsWith("/member/projects")) return { count: rows.length, next: null, previous: null, results: rows };
     if (path === "/member/profile/image") return { object_key: "member/1/up.png", url: "https://storage.test/up", method: "PUT", headers: {} };
@@ -94,12 +98,24 @@ describe("project editor", () => {
     const dialog = await editRow();
     expect(within(dialog).queryByRole("button", { name: "Delete project" })).toBeNull();
     expect(within(dialog).queryByLabelText("Add a teammate by name or handle")).toBeNull();
+    expect(calls()).not.toContain("GET /member/projects/1/invitations");
     fireEvent.click(within(dialog).getByRole("button", { name: "Leave project" }));
     const confirm = screen.getByRole("dialog", { name: "Leave this project?" });
     expect(confirm).toHaveAccessibleDescription(/Robot arm.*until you unblock them/);
     expect(calls()).not.toContain("DELETE /member/projects/1/teammates/9");
     fireEvent.click(within(confirm).getByRole("button", { name: "Leave project" }));
     await waitFor(() => expect(calls()).toContain("DELETE /member/projects/1/teammates/9"));
+  });
+
+  it("lists a pending invitation for the owner and refreshes the list after cancellation", async () => {
+    rows = [project()];
+    invites = [{ id: 23, account_id: 7, display_name: "Gracie" }];
+    await open();
+    const dialog = await editRow();
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Cancel invitation for Gracie" }));
+    await waitFor(() => expect(within(dialog).queryByText("Pending invitations")).toBeNull());
+    expect(calls()).toContain("DELETE /member/projects/1/invitations/23");
+    expect(calls().filter(call => call === "GET /member/projects/1/invitations")).toHaveLength(2);
   });
 
   it("uploads a banner and a captioned gallery image through the member presign", async () => {

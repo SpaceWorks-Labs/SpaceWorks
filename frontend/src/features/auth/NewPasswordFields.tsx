@@ -12,17 +12,20 @@ export function NewPasswordFields({
   idPrefix,
   newPassword,
   confirmPassword,
+  passwordError,
   onNewPasswordChange,
   onConfirmPasswordChange,
 }: {
   idPrefix: string;
   newPassword: string;
   confirmPassword: string;
+  passwordError?: string;
   onNewPasswordChange: (value: string) => void;
   onConfirmPasswordChange: (value: string) => void;
 }) {
   const [touched, setTouched] = useState({ password: false, confirm: false });
   const tooShort = touched.password && newPassword.length > 0 && newPassword.length < 8;
+  const passwordProblem = passwordError || (tooShort ? t`Password must be at least 8 characters.` : "");
   const mismatch = touched.confirm && confirmPassword.length > 0 && newPassword !== confirmPassword;
 
   return (
@@ -35,16 +38,16 @@ export function NewPasswordFields({
           className="w-full"
           autoComplete="new-password"
           value={newPassword}
-          aria-describedby={tooShort ? `${idPrefix}-password-error` : undefined}
-          aria-invalid={tooShort}
+          aria-describedby={passwordProblem ? `${idPrefix}-password-error` : undefined}
+          aria-invalid={Boolean(passwordProblem)}
           onBlur={() => setTouched((value) => ({ ...value, password: true }))}
           onChange={(event) => onNewPasswordChange(event.target.value)}
         />
       </div>
       <PasswordStrength password={newPassword} />
-      {tooShort ? (
-        <p id={`${idPrefix}-password-error`} className="mt-2 text-sm text-danger">
-          {t`Password must be at least 8 characters.`}</p>
+      {passwordProblem ? (
+        <p id={`${idPrefix}-password-error`} className="mt-2 text-sm text-danger" role={passwordError ? "alert" : undefined}>
+          {passwordProblem}</p>
       ) : null}
 
       <label className="mt-3 block text-sm font-semibold" htmlFor={`${idPrefix}-confirm`}>

@@ -2,9 +2,11 @@
 
 from django.conf import settings
 from django.core.checks import Error, Tags, Warning, register
+from django.core.exceptions import ImproperlyConfigured
 from django.db import connections
 from django.db.utils import OperationalError, ProgrammingError
 from django.urls import URLPattern, URLResolver, get_resolver
+from django.utils.translation import gettext
 
 from .delegated_routes import route_class
 from .route_exemptions import NON_STAFF_ROUTES as NON_STAFF_ROUTES, route_exemption
@@ -38,6 +40,24 @@ def check_delegated_routes(app_configs=None, **kwargs):
         id="accounts.E001",
     ) for route, name in staff_routes(get_resolver().url_patterns)
         if route_class(name) is None]
+
+
+@register(Tags.security)
+def check_secret_key(app_configs=None, **kwargs):
+    if settings.DEBUG:
+        return []
+    try:
+        key = settings.SECRET_KEY.strip()
+    except ImproperlyConfigured:
+        key = ""
+    markers = ("change-me", "changeme", "replace-with", "insecure")
+    if len(key) >= 32 and len(set(key)) >= 5 and not any(marker in key.lower() for marker in markers):
+        return []
+    return [Error(
+        gettext("SECRET_KEY is weak or a placeholder and DEBUG is False."),
+        hint=gettext("Set SECRET_KEY to a randomly generated value of at least 32 characters."),
+        id="accounts.E004",
+    )]
 
 
 @register(Tags.security)

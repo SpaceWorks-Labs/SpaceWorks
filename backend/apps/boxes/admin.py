@@ -103,6 +103,10 @@ class BoxAdmin(CapacityAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
     autocomplete_fields = ("makerspace", "parent")
     readonly_fields = ("code", "qr_preview", "created_at", "updated_at")
 
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        return (*fields, "makerspace") if obj is not None else fields
+
     def qr_preview(self, obj):
         if not obj or not obj.pk:
             return "(save first to generate the QR)"
@@ -120,7 +124,17 @@ class QrCodeAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
     # External labels are registered only through the audited staff API / bulk import.
     readonly_fields = (
         "payload", "source", "external_value", "qr_preview", "created_at", "updated_at", "revoked_at",
+        "makerspace", "target_type", "target_id", "status", "created_by",
     )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return obj is None and super().has_change_permission(request, obj)
 
     def qr_preview(self, obj):
         if not obj or not obj.pk:

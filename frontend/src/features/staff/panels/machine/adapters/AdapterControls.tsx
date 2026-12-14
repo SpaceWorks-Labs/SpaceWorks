@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog } from "../../../../../components/ui";
 import { adapterErrorMessage, controlLabel } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type Binding } from "./adaptersApi";
+import { useOperationId } from "../../../eventProgramme/useOperationId";
 
 type Pending = { capability: string; command: string; params: Record<string, unknown>; label: string; danger?: boolean };
 const UNLOCK_SECONDS = [5, 10, 30, 60];
@@ -17,8 +18,11 @@ export function AdapterControls({ makerspaceId, adapterId, binding, name, disabl
   const [pending, setPending] = useState<Pending | null>(null);
   const [sent, setSent] = useState("");
   const [seconds, setSeconds] = useState(10);
-  const run = useMutation({ mutationFn: (action: Pending) => adaptersApi.command(binding.id, action.capability, action.command, action.params),
-    onSuccess: (_row, action) => { setSent(t`${action.label} sent to ${name}.`); setPending(null);
+  const operationId = useOperationId();
+  const run = useMutation({ mutationFn: ({ capability, command, params }: Pending) => adaptersApi.command(
+    binding.id, capability, command, params, operationId({ binding: binding.id, capability, command, params }),
+  ),
+    onSuccess: (_row, action) => { operationId(null); setSent(t`${action.label} sent to ${name}.`); setPending(null);
       void client.invalidateQueries({ queryKey: adapterKeys.commands(makerspaceId, adapterId) }); },
     onError: () => setPending(null) });
   const control = binding.capabilities.includes("control");

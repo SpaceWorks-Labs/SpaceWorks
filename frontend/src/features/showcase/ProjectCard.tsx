@@ -37,7 +37,10 @@ function Person({ person }: { person: ProjectPerson }) {
 
 /** One project, read-only. `badges` and `actions` are the surface's own chips and buttons. */
 /** `plainLinks` drops the decorative arrow from link names (the public card names links by their label alone). */
-export function ProjectCard({ project, badges, actions, plainLinks = false }: { project: ProjectView; badges?: ReactNode; actions?: ReactNode; plainLinks?: boolean }) {
+export function ProjectCard({ project, badges, actions, plainLinks = false, onTag, activeTag }: {
+  project: ProjectView; badges?: ReactNode; actions?: ReactNode; plainLinks?: boolean;
+  onTag?: (tag: string) => void; activeTag?: string;
+}) {
   const links = (project.links ?? []).flatMap(link => {
     const href = safeHref(link.url);
     return href ? [{ href, label: link.label || link.kind || new URL(href).hostname }] : [];
@@ -56,7 +59,10 @@ export function ProjectCard({ project, badges, actions, plainLinks = false }: { 
       </div>
     </div>
     <SafeMarkdown source={project.description ?? ""} />
-    {project.tags?.length ? <ul aria-label={t`Tags`} className="flex flex-wrap gap-2">{project.tags.map(tag => <li key={tag} className="chip">{tag}</li>)}</ul> : null}
+    {project.tags?.length ? <ul aria-label={t`Tags`} className="flex flex-wrap gap-2">{project.tags.map(tag => <li key={tag}>
+      {onTag ? <button type="button" className={activeTag === tag ? "desk-button-primary" : "desk-button"}
+        aria-pressed={activeTag === tag} onClick={() => onTag(tag)}>{tag}</button> : <span className="chip">{tag}</span>}
+    </li>)}</ul> : null}
     {links.length ? <ul className="flex flex-wrap gap-3 text-sm">{links.map(link => <li key={link.href}>
       <a href={link.href} target="_blank" rel={plainLinks ? "noopener noreferrer" : "noopener noreferrer nofollow ugc"} className="font-semibold text-accent-ink underline-offset-2 hover:underline">{link.label}{plainLinks ? null : " ↗"}</a></li>)}</ul> : null}
     {project.gallery?.length ? <ul aria-label={t`Gallery`} className="grid grid-cols-2 gap-2 sm:grid-cols-3">{project.gallery.map(image => <li key={image.image_url} className="grid gap-1">

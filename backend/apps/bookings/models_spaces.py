@@ -131,10 +131,16 @@ class BookableSpace(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    clone_key_fingerprint = models.CharField(max_length=64, editable=False, blank=True)
+    clone_payload_fingerprint = models.CharField(max_length=64, editable=False, blank=True)
 
     class Meta:
         ordering = ["name", "id"]
         constraints = [
+            models.UniqueConstraint(
+                fields=("makerspace", "clone_key_fingerprint"),
+                condition=~Q(clone_key_fingerprint=""), name="bookspace_clone_replay_once",
+            ),
             models.CheckConstraint(
                 condition=Q(capacity__gte=0),
                 name="bookspace_capacity_nonnegative",

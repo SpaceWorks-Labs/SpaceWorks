@@ -115,6 +115,8 @@ PUBLIC_CLAIM_ROUTES = {
     **_anonymous("v1:public-makerspace-stats"),
     **_anonymous("v1:public-inventory-categories"),
     **_anonymous("v1:public-inventory-detail"),
+    ("v1:public-inventory-watch", "GET"): ReadOnly(tenant=SLUG),
+    ("v1:public-inventory-watch", "HEAD"): ReadOnly(tenant=SLUG),
     ("v1:public-inventory-watch", "POST"): Allowed(tenant=SLUG, audited=True),
     ("v1:public-inventory-watch", "DELETE"): Allowed(tenant=SLUG, audited=True),
     ("v1:public-inventory-watch", "OPTIONS"): AnonymousRead(),
@@ -132,6 +134,7 @@ PUBLIC_CLAIM_ROUTES = {
     # has no business applying on anyone's behalf.
     **{(name, method): policy
        for name in ("public-hosting-request-submit", "public-hosting-request-open", "public-hosting-request-resubmit",
+                    "public-hosting-request-resend-confirmation",
                     "public-hosting-invitation-resolve", "public-hosting-invitation-submit")
        for method, policy in (
            ("POST", Refused(gettext_noop("claim sessions cannot apply to host a makerspace"))),

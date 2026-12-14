@@ -176,23 +176,28 @@ export function settlementLabel(settlement: StaffSettlement) {
 }
 
 export function invalidatePaymentViews(queryClient: QueryClient, makerspaceId: number) {
-  queryClient.invalidateQueries({ queryKey: ["payment-documents", "staff", makerspaceId] });
-  for (const key of ["payments-ledger", "revenue-over-time", "cash-book", "accounting-journal"]) {
+  for (const key of ["finance-summary", "finance-entries", "paid-claims", "settlement-confirmations", "capture-flags", "finance-accounting"]) {
+    void queryClient.invalidateQueries({ queryKey: [key, makerspaceId] });
+  }
+  void queryClient.invalidateQueries({ queryKey: ["payment-documents", "staff", makerspaceId] });
+  for (const key of ["payments-ledger", "revenue-over-time", "cash-book", "accounting-journal", "payment-cash-book"]) {
     queryClient.invalidateQueries({ queryKey: ["operations-report", key] });
   }
   queryClient.invalidateQueries({ queryKey: ["payments", makerspaceId] });
   queryClient.invalidateQueries({ queryKey: ["operations-report", "payment-reconciliation"] });
   queryClient.invalidateQueries({ queryKey: ["dashboard", makerspaceId] });
-  queryClient.invalidateQueries({ queryKey: ["operations-report", "payment-cash-book"] });
+
 }
 
 export function refundPayment(
   makerspaceId: number,
   paymentId: number,
   body: { amount: string; reason: string },
+  idempotencyKey: string,
 ) {
   return staffRequest<PaymentRow>(`/admin/makerspace/${makerspaceId}/payments/${paymentId}/refund`, {
     method: "POST",
+    headers: { "Idempotency-Key": idempotencyKey },
     body: JSON.stringify(body),
   });
 }
@@ -201,10 +206,10 @@ export type RefundReceipt = { method: string; reference: string; refunded_at: st
 
 export function recordOfflineRefund(
   makerspaceId: number, paymentId: number,
-  body: { amount: string; reason: string; receipt: RefundReceipt }, releaseDeposit = false,
+  body: { amount: string; reason: string; receipt: RefundReceipt }, releaseDeposit: boolean, idempotencyKey: string,
 ) {
   return staffRequest<PaymentRow>(`/admin/makerspace/${makerspaceId}/payments/${paymentId}/${releaseDeposit ? "release-deposit" : "refund-offline"}`, {
-    method: "POST", body: JSON.stringify(body),
+    method: "POST", headers: { "Idempotency-Key": idempotencyKey }, body: JSON.stringify(body),
   });
 }
 

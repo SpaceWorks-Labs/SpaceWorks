@@ -84,7 +84,7 @@ describe("OIDC event staff invitation", () => {
     publicRequest.mockResolvedValue(config(true));
     setup();
     await screen.findByRole("button", { name: "Continue with Workshop directory" });
-    expect(screen.getByRole("alert")).toHaveTextContent("cancelled or refused");
+    expect(await screen.findByRole("alert")).toHaveTextContent("cancelled or refused");
     expect(window.location.search).toBe("");
     expect(window.sessionStorage.getItem(inviteKey)).toBe("invite-secret");
     expect(me).not.toHaveBeenCalled();

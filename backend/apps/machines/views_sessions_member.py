@@ -35,7 +35,7 @@ ERRORS = {
     401: OpenApiResponse(description="Sign in first."),
     403: OpenApiResponse(ErrorSerializer, description="member_restricted, membership_required, "
                                                        "waiver_acceptance_required, no_machine_access or "
-                                                       "machine_access_expired."),
+                                                       "machine_access_expired or machine_quiz_required."),
     404: OpenApiResponse(description="No such machine or session, or sessions are off in this space."),
     409: OpenApiResponse(ErrorSerializer, description="presence_required, machine_unavailable, machine_locked_out, "
                                                        "machine_booked, booking_required, machine_in_use, "

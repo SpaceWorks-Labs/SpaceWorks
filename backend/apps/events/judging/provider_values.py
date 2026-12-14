@@ -13,6 +13,14 @@ from .ports import Judge, ParticipantAsset, PublicLink, Snapshot, Sponsor
 PROJECT_STATES = ("submitted", "locked", "under_review", "judged")
 
 
+def snapshot_is_eligible(event_id, snapshot_id):
+    """Eligibility for published money and reports, without opening the private snapshot document."""
+    row = SubmissionSnapshot.objects.select_related("submission").filter(
+        pk=snapshot_id, submission__event_id=event_id, submission__state__in=PROJECT_STATES,
+    ).first()
+    return row is not None and ProgrammeValues._stage_state(row, row.submission)[1] == "eligible"
+
+
 def frozen_answers(document):
     """S7: the stage's custom-field answers exactly as they were frozen into the snapshot."""
     stage = document.get("stage") or {}

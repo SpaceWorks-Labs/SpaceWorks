@@ -116,7 +116,7 @@ class AdminRequestItemSerializer(serializers.Serializer):
     )
     # Exposed so the staff issue UI knows which accepted units require a scanned asset QR.
     # individual-mode products must be issued with one AVAILABLE asset QR per accepted unit
-    # (handover_issue_helpers.issue_individual_assets), so the modal must collect scans for them.
+    # (handover_issue_helpers.prepare_issue), so the modal must collect scans for them.
     tracking_mode = serializers.CharField(source="product.tracking_mode", read_only=True)
     requires_asset_qr = serializers.SerializerMethodField()
     requested_quantity = serializers.IntegerField(read_only=True)
@@ -164,6 +164,7 @@ class AdminRequestSerializer(serializers.Serializer):
     status = serializers.CharField(read_only=True)
     requested_for = serializers.CharField(read_only=True)
     rejection_reason = serializers.CharField(read_only=True)
+    assigned_box_id = serializers.IntegerField(read_only=True, allow_null=True)
     assigned_box_label = serializers.CharField(
         source="assigned_box.label",
         read_only=True,

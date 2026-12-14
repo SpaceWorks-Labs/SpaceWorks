@@ -10,6 +10,50 @@ from apps.makerspaces.public_page_contract import empty_document, reference_slot
 from .models_website_revisions import EventPageRevision, EventPageRevisionAsset, EventPageRevisionMember
 
 
+RECENT_REVISIONS = 20
+MAX_IMAGES = 100
+
+
+def require_image_capacity(count):
+    if count > MAX_IMAGES:
+        from .contributions.errors import ProgrammeError
+        raise ProgrammeError("website_image_limit", gettext("A page may have at most 100 images."), status=400)
+
+
+def draft_asset_ids(page):
+    editorial, _ = reference_slots(page.editorial_document or empty_document("event"))
+    return set(editorial.values()) | set(page.sections.filter(is_working=True, asset__isnull=False)
+                                          .values_list("asset_id", flat=True))
+
+
+def published_asset_ids(page):
+    if not page.published_revision_id:
+        return set()
+    return set(EventPageRevisionAsset.objects.filter(revision_id=page.published_revision_id)
+               .values_list("asset_id", flat=True))
+
+
+def prune_history_locked(page, *, actor=None):
+    """The caller holds the page lock; current snapshots and session identities stay pinned."""
+    from django.db import connection, transaction
+    from apps.audit.services import record
+
+    keep = set(page.revisions.order_by("-created_at", "-pk").values_list("pk", flat=True)[:RECENT_REVISIONS])
+    keep.update((page.draft_revision_id, page.published_revision_id))
+    keep.discard(None)
+    old_ids = list(page.revisions.exclude(pk__in=keep).order_by("created_at", "pk").values_list("pk", flat=True)[:100])
+    if not old_ids:
+        return
+    with transaction.atomic(), connection.cursor() as cursor:
+        cursor.execute("SELECT current_setting('app.allow_immutable_delete', true)")
+        previous = cursor.fetchone()[0] or ""
+        cursor.execute("SELECT set_config('app.allow_immutable_delete', 'on', true)")
+        page.revisions.filter(pk__in=old_ids).delete()
+        cursor.execute("SELECT set_config('app.allow_immutable_delete', %s, true)", [previous])
+        record(actor, "event.website_revisions_pruned", makerspace=page.makerspace, target=page,
+               meta={"revision_ids": [str(pk) for pk in old_ids]})
+
+
 def working_document(page):
     from .website_projection import project_page
     document = project_page(page.event or page.series, page, snapshot=False)
@@ -73,8 +117,10 @@ def append_snapshot(page, *, actor=None, document=None, anchor=None, source_revi
 
 
 def save_draft(page, actor=None, base_revision=None):
+    require_image_capacity(len(draft_asset_ids(page) | published_asset_ids(page)))
     page.draft_revision = append_snapshot(page, actor=actor, base_revision=base_revision)
     page.save(update_fields=["draft_revision"])
+    prune_history_locked(page, actor=actor)
     return page.draft_revision
 
 

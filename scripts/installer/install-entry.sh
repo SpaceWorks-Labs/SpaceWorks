@@ -117,10 +117,18 @@ if [[ "$DRY_RUN" == 1 && -f "$INSTALL_DIR/.spaceworks-version" ]]; then
 elif [[ "$SETUP_NON_INTERACTIVE" == 0 && "$INSTALL_RESUME" == 0 && -f "$INSTALL_DIR/.spaceworks-version" ]]; then
   printf '%s\n' 'SpaceWorks is already installed here. What would you like to do?' \
     '  1) Update to this release          2) Change which areas are switched on   3) Both' \
+    '  8) Roll back to the previous release and restore the pre-update database' \
     '  4) Cancel - change nothing          5) Set up automatic deploys (GitHub runner)' \
     '  6) Turn web access to the control panel (/control/) on or off'     '  7) Change outside services (database, Redis, storage, email)' >&2
-  printf 'Choose 1-7 [4]: ' >&2
-  IFS= read -r INSTALL_MENU_CHOICE < "$TTY_INPUT" || exit 1
+  printf 'Choose 1-8 [4]: ' >&2
+  {
+    IFS= read -r INSTALL_MENU_CHOICE || exit 1
+    if [[ "$INSTALL_MENU_CHOICE" == 8 ]]; then
+      printf 'Restore the pre-update database and discard database changes since the backup? [y/N]: ' >&2
+      IFS= read -r rollback_answer || exit 130
+      [[ "$rollback_answer" =~ ^[Yy]$ ]] || exit 130
+    fi
+  } < "$TTY_INPUT"
   INSTALL_MENU_CHOICE="${INSTALL_MENU_CHOICE:-4}"
   case "$INSTALL_MENU_CHOICE" in
     1|3) ;;
@@ -128,6 +136,13 @@ elif [[ "$SETUP_NON_INTERACTIVE" == 0 && "$INSTALL_RESUME" == 0 && -f "$INSTALL_
     5) (cd "$INSTALL_DIR" && bash scripts/install-runner.sh); exit $? ;;
     6) (cd "$INSTALL_DIR" && bash scripts/control-plane-settings.sh); exit $? ;;
     7) (cd "$INSTALL_DIR" && bash scripts/switch-services.sh menu); exit $? ;;
+    8) rollback_script=scripts/update.sh
+       if [[ -f "$INSTALL_DIR/.spaceworks-rollback-active" && ! -L "$INSTALL_DIR/.spaceworks-rollback-active" ]]; then
+         rollback_stage="$(cat "$INSTALL_DIR/.spaceworks-rollback-active")"
+         [[ "$rollback_stage" =~ ^\.spaceworks-update\.[A-Za-z0-9]+$ && ! -L "$INSTALL_DIR/$rollback_stage" ]] || exit 64
+         rollback_script="$rollback_stage/scripts/update.sh"
+       fi
+       (cd "$INSTALL_DIR" && SPACEWORKS_UPDATE_INSTALL_DIR="$INSTALL_DIR" bash "$rollback_script" --rollback); exit $? ;;
     4) echo 'Cancelled; existing deployment was not changed.'; exit 130 ;;
     *) echo 'Invalid menu choice.' >&2; exit 64 ;;
   esac
@@ -171,7 +186,7 @@ def key(value):
 installed, selected = key(sys.argv[1]), key(sys.argv[2])
 sys.exit(3 if installed and selected and selected < installed[:len(selected)] else 0)' "$installed_version" "$1" && return 0
   echo "[SpaceWorks installer] Refusing $1: $installed_version is installed and upgrades are forward-only." >&2
-  echo '[SpaceWorks installer] To go back, restore the pre-upgrade backup in backups/ (docs/install-and-update.md#rolling-back). Nothing was changed.' >&2
+  echo '[SpaceWorks installer] To go back, select installer option 8 or run scripts/update.sh --rollback. Nothing was changed.' >&2
   exit 64
 }
 BOOTSTRAP_STAGE="$SPACEWORKS_STAGED_DIR"

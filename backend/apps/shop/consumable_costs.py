@@ -16,10 +16,14 @@ every record exactly-once and a replayed settlement records nothing new.
 """
 
 import logging
+from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
+from types import SimpleNamespace
 
 from django.db import transaction
-from rest_framework.exceptions import ValidationError
+from django.db.models import CharField, Exists, OuterRef, Subquery
+from django.db.models.functions import Cast
+from django.utils import timezone
 
 from apps.audit.services import record
 from apps.makerspaces.platform import feature_enabled, module_enabled
@@ -45,25 +49,63 @@ def record_sale_costs(order, *, actor):
     if not costing_enabled(order.makerspace):
         return []
     from apps.inventory.models import InventoryProduct
-    from apps.machines.consumable_costs import record_cost
-
     made = []
     for movement in _linked(order, ShopStockMovement.Kind.SALE):
         product = InventoryProduct.objects.filter(pk=movement.variant.linked_product_id,
                                                   makerspace_id=order.makerspace_id).first()
-        if product is None or movement.quantity >= 0:
+        if product is None or product.unit_cost is None or movement.quantity >= 0:
             continue
-        try:
-            with transaction.atomic():
-                row = record_cost(makerspace=order.makerspace, source_kind=SALE, source_id=movement.pk,
-                                  quantity=-movement.quantity, measurement_unit="count", price_source=product,
-                                  actor=actor)
-        except ValidationError:  # a malformed price must not undo money already received
-            logger.warning("shop_sale_cost_unrecorded", extra={"movement_id": movement.pk})
-            continue
+        snapshot = {"unit_cost": str(product.unit_cost), "cost_currency": product.cost_currency,
+                    "cost_unit": product.cost_unit}
+        row = _record_sale_cost(movement, snapshot, actor=actor)
         if row is not None:
             made.append(row)
     return made
+
+
+def _record_sale_cost(movement, snapshot, *, actor):
+    from apps.machines.consumable_costs import record_cost
+
+    source = SimpleNamespace(**{**snapshot, "unit_cost": Decimal(snapshot["unit_cost"]),
+                                "makerspace_id": movement.makerspace_id})
+    try:
+        with transaction.atomic():
+            return record_cost(makerspace=movement.makerspace, source_kind=SALE, source_id=movement.pk,
+                               quantity=-movement.quantity, measurement_unit="count", price_source=source, actor=actor)
+    except Exception as exc:
+        record(actor, "shop.sale_cost_failed", makerspace=movement.makerspace, target=movement,
+               meta={"price": snapshot, "failure_type": type(exc).__name__})
+        logger.warning("shop_sale_cost_unrecorded", extra={"movement_id": movement.pk})
+        return None
+
+
+def sweep_sale_costs(*, limit):
+    from apps.audit.models import AuditLog
+    from apps.machines.models_tracking import ConsumableCostRecord
+    from apps.operations.cloud_jobs import bounded
+    from apps.tenant_migration.gate_runtime import fanout_tenant_write
+
+    costs = ConsumableCostRecord.objects.filter(
+        makerspace_id=OuterRef("makerspace_id"), source_kind=SALE, source_id=OuterRef("pk"),
+    )
+    failures = AuditLog.objects.filter(
+        makerspace_id=OuterRef("makerspace_id"), action="shop.sale_cost_failed",
+        target_type=ShopStockMovement._meta.label_lower, target_id=Cast(OuterRef("pk"), CharField()),
+    ).order_by("-created_at", "-pk")
+    moves = ShopStockMovement.objects.filter(kind=ShopStockMovement.Kind.SALE, order__isnull=False).filter(
+        Exists(failures),
+    ).exclude(Exists(costs)).exclude(Exists(failures.filter(
+        created_at__gt=timezone.now() - timedelta(minutes=15),
+    ))).annotate(snapshot=Subquery(failures.values("meta")[:1])).select_related("makerspace").order_by("pk")
+    for move in bounded.page(moves[:limit], "shop-sale-costs"):
+        with fanout_tenant_write(move.makerspace_id, operation="shop_sale_cost_recovery", counts={}) as allowed:
+            if allowed:
+                from .models import ShopOrder
+
+                with transaction.atomic():
+                    order = ShopOrder.objects.select_for_update().filter(pk=move.order_id, makerspace_id=move.makerspace_id).first()
+                    if order is not None and _record_sale_cost(move, move.snapshot["price"], actor=None) is not None:
+                        reverse_return_costs(order, actor=None)
 
 
 def reverse_return_costs(order, *, actor):

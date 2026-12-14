@@ -45,9 +45,11 @@ def _member_role(makerspace):
 
 def _validate_address_proof(user, pending):
     """Require a member account with the proven address, including walk-ins."""
-    current = User.objects.filter(person_q(), pk=user.pk).first()
+    current = User.objects.select_for_update(no_key=True).filter(person_q(), pk=user.pk).first()
     if (
         current is None
+        or not current.is_active
+        or current.deletion_requested_at is not None
         or current.email_verified_at is None
         or not current.email
         or current.email.casefold() != pending.email.casefold()
@@ -212,16 +214,17 @@ def adopt_pending_membership(user, pending):
         return membership
 
 
-def adopt_pending_memberships_for_user(user):
+def adopt_pending_memberships_for_user(user, *, locked_space_ids=None):
     """Discover proven-email imports without letting one tenant block the account."""
     if not is_person(user) or not user.email or user.email_verified_at is None:
         return []
-    pending_rows = list(
-        PendingImportedMembership.objects.filter(
+    rows = PendingImportedMembership.objects.filter(
             email__iexact=user.email,
             adopted_membership__isnull=True,
-        ).values_list("id", "makerspace_id")
     )
+    if locked_space_ids is not None:
+        rows = rows.filter(makerspace_id__in=locked_space_ids)
+    pending_rows = list(rows.order_by("makerspace_id", "pk").values_list("id", "makerspace_id"))
     adopted = []
     for pending_id, makerspace_id in pending_rows:
         candidate = PendingImportedMembership(

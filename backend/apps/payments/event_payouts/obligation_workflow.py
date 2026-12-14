@@ -75,7 +75,8 @@ def cancel_unpaid(*, request, obligation_id, data):
         ctx.cas()
         require(row.domain_coordination_state == seed.domain_coordination_state, "payout_coordination_changed")
         require(row.state != "cancelled", "obligation_cancelled")
-        require(row.state == "open" and paid(row) == 0, "obligation_already_paid")
+        effective_paid = paid(row)
+        require(row.state == "open" and effective_paid < row.approved_minor, "obligation_already_paid")
         # Lock all payee parents before payout tips and attachment children.
         list(row.payee_revisions.select_for_update().order_by("pk"))
         previous = row.current_revision
@@ -84,12 +85,13 @@ def cancel_unpaid(*, request, obligation_id, data):
         if prefix:
             prefix.recheck_locked(obligation=row, expected_pool_version=data["expected_pool_version"])
         revision = EventPayoutObligationRevision.objects.create(obligation=row, sequence=previous.sequence + 1,
-            previous_revision=previous, kind="cancellation", approved_minor=0, currency=row.currency, actor=ctx.actor,
+            previous_revision=previous, kind="cancellation", approved_minor=effective_paid, currency=row.currency, actor=ctx.actor,
             decision_uuid=None, decision_revision=None, reason_code=data["reason_code"], cancellation_note=data["note"],
             operation_id=data["operation_id"], command_digest=ctx.digest,
             decision_summary_schema_version=previous.decision_summary_schema_version, decision_summary=previous.decision_summary)
         terminal = timezone.now()
-        row.approved_minor, row.current_revision, row.state = 0, revision, "cancelled"
+        unpaid = row.approved_minor - effective_paid
+        row.approved_minor, row.current_revision, row.state = effective_paid, revision, "settled" if effective_paid else "cancelled"
         row.terminal_financial_at, row.version = terminal, row.version + 1
         row.save()
         if prefix:
@@ -97,10 +99,13 @@ def cancel_unpaid(*, request, obligation_id, data):
         close_locked(row, terminal_at=terminal, reason_code="finance_cancelled")
         close_binding_locked(makerspace_id=row.makerspace_id, obligation=row, terminal_at=terminal,
             reason_code="finance_cancelled", operation_id=data["operation_id"])
-        record(ctx.actor, "finance.event_payout.cancelled", makerspace=row.makerspace, target=row,
+        action = "finance.event_payout.remainder_closed" if effective_paid else "finance.event_payout.cancelled"
+        record(ctx.actor, action, makerspace=row.makerspace, target=row,
             meta={"obligation_id": str(row.pk), "revision_id": revision.pk, "reason_code": data["reason_code"],
-                  "old_state": "open", "new_state": "cancelled"})
-        from .notices import enqueue_locked
-        enqueue_locked(row, "cancelled")
+                  "old_state": "open", "new_state": row.state, "paid_minor": effective_paid,
+                  "released_minor": unpaid, "currency": row.currency})
+        if not effective_paid:
+            from .notices import enqueue_locked
+            enqueue_locked(row, "cancelled")
         return ctx.finish(cancellation_revision_id=revision.pk, sequence=revision.sequence,
                           terminal_financial_at=terminal.isoformat())

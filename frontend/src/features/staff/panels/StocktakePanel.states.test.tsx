@@ -46,6 +46,12 @@ it("lets a superadmin approve a completed count and asks for confirmation before
   expect(await screen.findByText("Inventory numbers will change to match this approved count. This can't be undone here; a later count corrects any mistake.")).toBeInTheDocument();
 });
 
+it("lets a Space Manager approve and apply an undisciplined count", async () => {
+  setup({ canConfigure: true }, [row(2, "completed", { variance_threshold: null }), row(3, "approved", { variance_threshold: null })]);
+  expect(await screen.findByRole("button", { name: "Approve" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Apply adjustments" })).toBeInTheDocument();
+});
+
 it("shows a retryable error when the session list fails to load", async () => {
   request.mockImplementation(async (path: string) => { if (String(path).includes("/stocktakes")) throw new Error("boom"); return { count: 0, results: [] }; });
   render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

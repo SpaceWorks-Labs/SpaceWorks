@@ -12,6 +12,7 @@ import { buildAreas } from "./modules/moduleModel";
 import { useModuleSwitches } from "./modules/useModuleSwitches";
 import { listSpaceRoles } from "./panels/staffRoles/staffRolesApi";
 import { CapabilityPurgeDrawer } from "./platformSpaceKeys/CapabilityPurgeDrawer";
+import { ModulePurgeDrawer } from "./modules/ModulePurgeDrawer";
 
 export function ModulesPanel({ makerspaceId }: { makerspaceId: number }) {
   const modules = useStaffGet<ModulesResponse>(["modules", makerspaceId], `/admin/makerspace/${makerspaceId}/modules`);
@@ -19,6 +20,7 @@ export function ModulesPanel({ makerspaceId }: { makerspaceId: number }) {
   const roles = useQuery({ queryKey: ["staff", "roles", makerspaceId], queryFn: () => listSpaceRoles(makerspaceId), retry: false });
   const switches = useModuleSwitches(makerspaceId);
   const [purgeSpaceId, setPurgeSpaceId] = useState<number | null>(null);
+  const [modulePurgeSpaceId, setModulePurgeSpaceId] = useState<number | null>(null);
   const canPurge = Boolean(modules.data?.deployment);
   const space = settings.data;
   const groups = modules.data?.groups;
@@ -32,6 +34,8 @@ export function ModulesPanel({ makerspaceId }: { makerspaceId: number }) {
       <p>{t`Switching an area off keeps its data. When you switch it back on, you may need to turn its sub-settings back on. Deleting an area's data is a separate, explicit step that only the platform administrator can take.`}</p>
       {canPurge && space ? <button type="button" className="w-fit font-semibold text-ink underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         onClick={() => setPurgeSpaceId(makerspaceId)}>{t`Open this space's capability purge`}</button> : null}
+      {canPurge && space ? <button type="button" className="desk-button w-fit"
+        onClick={() => setModulePurgeSpaceId(makerspaceId)}>{t`Open this space's module purge`}</button> : null}
     </div> },
     ...(modules.data?.deployment ? [{ id: "deployment", title: t`Deployment`, rows: <DeploymentModules deployment={modules.data.deployment} /> }] : []),
   ];
@@ -40,5 +44,7 @@ export function ModulesPanel({ makerspaceId }: { makerspaceId: number }) {
     empty={{ message: t`Nothing to switch on yet. Ask whoever runs your server to check its configuration.` }}
     sections={sections} />
     {purgeSpaceId === makerspaceId && canPurge && space ? <CapabilityPurgeDrawer card={{ id: makerspaceId, name: space.name }} onClose={() => setPurgeSpaceId(null)} /> : null}
+    {modulePurgeSpaceId === makerspaceId && canPurge && space ? <ModulePurgeDrawer spaceId={makerspaceId} name={space.name}
+      labels={Object.fromEntries(areas.flatMap(area => area.cards.map(card => [card.key, card.label])))} onClose={() => setModulePurgeSpaceId(null)} /> : null}
   </>;
 }

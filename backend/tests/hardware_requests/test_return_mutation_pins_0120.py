@@ -62,7 +62,15 @@ def test_a_full_return_audits_exact_meta_scans_the_box_and_closes_the_loan(store
     assert (event.box_id, event.evidence_id, event.remark, event.actor_id, event.kit_checklist) == (
         box.pk, evidence.pk, "all there", staff.pk, [])
     assert AuditLog.objects.get(action="request.returned", target_id=str(request.pk)).meta == {
-        "box_id": box.pk, "evidence_id": evidence.pk}
+        "box_id": box.pk, "evidence_id": evidence.pk, "capture_source": "", "scan_id": scan.pk,
+        "return_event_id": event.pk,
+        "items": [{"item_id": item.pk, "product_id": product.pk, "returned": 3, "damaged": 0, "missing": 0}],
+        "stock": [{"product_id": product.pk,
+                   "before": {"total_quantity": 10, "available_quantity": 7, "reserved_quantity": 0,
+                              "issued_quantity": 3, "damaged_quantity": 0, "lost_quantity": 0, "needs_fix_quantity": 0},
+                   "after": {"total_quantity": 10, "available_quantity": 10, "reserved_quantity": 0,
+                             "issued_quantity": 0, "damaged_quantity": 0, "lost_quantity": 0, "needs_fix_quantity": 0}}],
+    }
     assert AuditLog.objects.get(action="evidence.attached", target_id=str(evidence.pk)).meta == {
         "request_id": request.pk}
     assert AuditLog.objects.get(action="box.scanned", target_id=str(scan.pk)).meta == {

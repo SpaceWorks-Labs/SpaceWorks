@@ -213,7 +213,7 @@ def _download_object(bucket, key, destination, *, versioned):
             except ClientError as exc:
                 code = exc.response.get("Error", {}).get("Code")
                 status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
-                if code not in {"404", "NoSuchKey", "NotFound"} and status != 404:
+                if code not in {"404", "NoSuchKey", "NotFound"} and (code or status != 404):
                     raise
                 head_missing = True
                 version_id = _latest_retained_version(s3, bucket, key)
@@ -252,7 +252,7 @@ def _download_object(bucket, key, destination, *, versioned):
     except BackupStorageError:
         raise
     except ClientError as exc:
-        if exc.response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound", "NoSuchVersion"}:
+        if "VersionId" not in params and exc.response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound"}:
             raise BackupObjectMissing("Storage object was not found.") from exc
         raise BackupStorageError("Could not capture storage object.") from exc
     except (ResponseParserError, BotoCoreError, OSError, CapabilityError) as exc:
@@ -263,11 +263,16 @@ def _download_object(bucket, key, destination, *, versioned):
 
 
 def _latest_retained_version(s3, bucket, key):
+    newest = None
     for page in version_pages(s3, bucket=bucket, prefix=key):
         for item in page.get("Versions", ()):
-            if item.get("Key") == key:
-                return item.get("VersionId") or ""
-    return ""
+            if item.get("Key") != key:
+                continue
+            if not item.get("VersionId") or item.get("LastModified") is None:
+                raise BackupStorageError("A retained storage version could not be identified.")
+            if newest is None or item["LastModified"] > newest["LastModified"]:
+                newest = item
+    return newest["VersionId"] if newest else ""
 
 
 from .storage_promotion import create_final_from_staging, final_locator, object_exists, staging_locator, stream_verify, upload_staging  # noqa: E402,F401

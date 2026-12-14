@@ -40,6 +40,15 @@ describe("DEEP-UX-6: your other spaces", () => {
     expect(await screen.findByText("Nothing waiting on you.")).toBeInTheDocument();
   });
 
+  it("excludes informational counts from the waiting badge", async () => {
+    staffRequest.mockResolvedValue({ ...calm, waiting: [
+      { key: "presence_here_now", area: "presence", count: 25, link: { tab: "presence", filters: {} } },
+    ] });
+    wrap(<OtherSpacesWaiting spaces={[{ id: 7, name: "Forge", slug: "forge" }]} />);
+    expect(await screen.findByText("Nothing waiting on you.")).toBeVisible();
+    expect(screen.queryByText("25 items waiting")).toBeNull();
+  });
+
   it("says a failed space is missing, not zero", async () => {
     staffRequest.mockRejectedValue(new Error("boom"));
     wrap(<OtherSpacesWaiting spaces={[{ id: 9, name: "Shed", slug: "shed" }]} />);

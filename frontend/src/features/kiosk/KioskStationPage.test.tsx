@@ -2,10 +2,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { NetworkError, StructuredApiError } from "../../lib/api/errors";
 import * as api from "./kioskApi";
 import { KioskStationPage } from "./KioskStationPage";
 
-vi.mock("./kioskApi", () => ({
+vi.mock("./kioskApi", async original => ({ ...await original<typeof import("./kioskApi")>(),
   startKioskSession: vi.fn(),
   endKioskSession: vi.fn(),
   takeOperatorLease: vi.fn(),
@@ -65,11 +66,23 @@ describe("KioskStationPage", () => {
   });
 
   it("shows a uniform refusal when the PIN is rejected", async () => {
-    vi.mocked(api.startKioskSession).mockRejectedValue(new Error("403"));
+    vi.mocked(api.startKioskSession).mockRejectedValue(new StructuredApiError(403, { code: "permission_denied", detail: "Invalid station request." }));
     renderAt("/m/space/kiosk/tok");
     fireEvent.change(screen.getByLabelText("Station PIN"), { target: { value: "00000000" } });
     fireEvent.click(screen.getByRole("button", { name: "Unlock station" }));
     expect((await screen.findByRole("alert")).textContent).toContain("invalid");
+  });
+
+  it.each([
+    [new StructuredApiError(429, { code: "throttled", detail: "Too many attempts." }, new Headers({ "Retry-After": "12" })), "Wait 12 seconds before trying again."],
+    [new NetworkError(), "Can't reach the server. Check the connection and try again."],
+  ])("distinguishes a throttle or outage from the uniform PIN refusal", async (failure, message) => {
+    vi.mocked(api.startKioskSession).mockRejectedValue(failure);
+    renderAt("/m/space/kiosk/tok");
+    fireEvent.change(screen.getByLabelText("Station PIN"), { target: { value: "00000000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Unlock station" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(screen.queryByText(/PIN is invalid/)).toBeNull();
   });
 
   it("loads a reviewed request on a handover Station and assigns its box through the lease", async () => {

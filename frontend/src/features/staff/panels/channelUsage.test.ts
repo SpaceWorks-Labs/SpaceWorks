@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountTotals, appVersions, channelCsv, channelTotals, flowShares, forSpace, perSpace, topAreas, trendRows } from "./channelUsage";
+import { peakAccountCounts, appVersions, channelCsv, channelTotals, flowShares, forSpace, perSpace, topAreas, trendRows } from "./channelUsage";
 import { reportFieldLabel } from "./reportFieldLabels";
 
 const rows = [
@@ -42,7 +42,7 @@ describe("channel usage projections", () => {
     ]);
   });
   it("projects accounts, flows and app builds and exports CSV without identifiers", () => {
-    expect(accountTotals(rows)).toEqual([{ channel: "web", active: 5, fresh: 2, returning: 3 }]);
+    expect(peakAccountCounts(rows)).toEqual([{ channel: "web", active: 5, fresh: 2, returning: 3 }]);
     expect(flowShares(rows)[0]).toMatchObject({ flow: "booking_made", total: 4, channels: [{ channel: "web", share: 75 }, { channel: "ios", share: 25 }] });
     expect(appVersions(rows)[0].versions.map(v => v.version)).toEqual(["2.1.0", "unknown"]);
     expect(forSpace(rows, 1).every(row => row.makerspace_id === 1)).toBe(true);

@@ -19,6 +19,34 @@ logger = logging.getLogger(__name__)
 PERK_NOTICE_DAYS = 7
 
 
+def sweep_paid_donations(space, *, limit=100):
+    """Recover post-commit settlement for received gifts and sponsorship charges."""
+    from django.db.models import CharField, Exists, OuterRef, Q
+    from django.db.models.functions import Cast
+
+    from apps.audit.models import AuditLog
+    from apps.payments.models import Payment
+    from .models import Donation, SponsorshipCharge
+    from .settlement import SETTLED, resume_settlement
+
+    pending = Donation.objects.filter(makerspace=space, status=Donation.Status.PENDING).values("pk")
+    sponsor_charges = SponsorshipCharge.objects.filter(makerspace=space).values("pk")
+    sponsor_done = AuditLog.objects.filter(
+        makerspace=space, target_type=SponsorshipCharge._meta.label_lower, action="sponsor.charge_paid",
+        target_id=Cast(OuterRef("subject_id"), CharField()),
+    )
+    backoff = AuditLog.objects.filter(
+        makerspace=space, target_type=Payment._meta.label_lower, action="donation.settlement_failed",
+        target_id=Cast(OuterRef("pk"), CharField()), created_at__gt=timezone.now() - timedelta(minutes=15),
+    )
+    payments = Payment.objects.filter(makerspace=space, status__in=SETTLED).filter(
+        Q(subject_type=Payment.SubjectType.DONATION, subject_id__in=pending)
+        | (Q(subject_type=Payment.SubjectType.SPONSORSHIP, subject_id__in=sponsor_charges) & ~Exists(sponsor_done)),
+    ).exclude(Exists(backoff)).order_by("pk")
+    for payment in bounded.page(payments[:limit], f"paid-donations:{space.pk}"):
+        resume_settlement(payment)
+
+
 def _local_candidates(source, finder, limit):
     """Keep discovery and execution on the same tenant day, with one batch budget."""
     from apps.makerspaces.models import Makerspace

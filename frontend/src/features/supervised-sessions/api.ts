@@ -34,7 +34,7 @@ export const supervisedKeys = {
   machines: (msId: number, page: number) => ["member-machines", msId, page] as const,
 };
 
-const CODES: Record<string, string> = {
+const errorCopy = (): Record<string, string> => ({
   supervised_session_closed: t`This supervised session has closed.`,
   machine_unavailable: t`This machine is down or under maintenance, so it can't be supervised now.`,
   machine_in_use: t`Someone is using this machine, or a supervised session is already open on it.`,
@@ -47,12 +47,12 @@ const CODES: Record<string, string> = {
   feature_disabled: t`Supervised sessions are switched off for this space.`,
   module_disabled: t`Machines are switched off for this space.`,
   instructor_must_be_adult: t`Supervised sessions must be led by an adult instructor.`,
-};
+});
 
 /** Friendly copy for the service's refusals (machines/supervised.py); its own sentence otherwise. */
 export function supervisedErrorMessage(error: unknown): string {
   if (error instanceof StructuredApiError) {
-    const known = error.code ? CODES[error.code] : undefined;
+    const known = error.code ? errorCopy()[error.code] : undefined;
     if (known) return known;
     if (error.status === 403 && /certified instructor/i.test(error.message)) return t`Only an instructor certified on this machine can open a supervised session.`;
     if (error.status === 404) return t`That session, machine or account could not be found.`;

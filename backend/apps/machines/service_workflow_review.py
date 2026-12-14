@@ -79,12 +79,14 @@ def request_changes(service_request, actor, *, code, message):
 def _require_intake_gates(row, member):
     """Decision 230 (d): a resubmit re-runs the intake gates (job_requests, guest/minors rule, type open,
     machine access), because the member's standing may have changed since the job was admitted."""
-    from apps.machines.access_grants import require_type_access
+    from apps.machines.access_grants import require_quiz_pass, require_type_access
     from apps.machines.job_intake import require_member_job_gate
     machine_type = row.queue.machine_type if row.queue_id else row.bucket.machine.machine_type
     makerspace = row.makerspace
     require_member_job_gate(makerspace, member, machine_type)
     require_type_access(member, makerspace, machine_type)
+    if not row.queue_id:
+        require_quiz_pass(member, row.bucket.machine)
 
 
 def resubmit(service_request, member, *, note="", file_ids=()):
@@ -214,17 +216,37 @@ def promote_prepaid(service_request, *, actor=None):
         return locked
 
 
-def decline_quote(service_request, member, *, expired=False):
+def decline_quote(service_request, member, *, expired=False, now=None):
+    now = now or timezone.now()
     with transaction.atomic():
         locked = _open(service_request)
         if not expired:
             _require_owner(locked, member)
-        if locked.status != Status.QUOTED or locked.quote_approved_at:
+        if locked.status != Status.QUOTED or (locked.quote_approved_at and not expired):
             raise ServiceInvalidTransition("There is no open quote to decline.")
-        if expired and (locked.quote_expires_at is None or locked.quote_expires_at > timezone.now()):
+        if expired and (locked.quote_expires_at is None or locked.quote_expires_at > now):
             return None
         _lock_scope(locked)
-        locked.status, locked.cancelled_at = Status.CANCELLED, timezone.now()
+        if locked.quote_approved_at:
+            from apps.machines.job_charges import SUBJECT
+            from apps.payments.models import Payment
+            from apps.payments.reconciliation import cancel_pending
+
+            if not locked.prepay:
+                return None
+            payment = Payment.objects.select_for_update().filter(
+                makerspace_id=locked.makerspace_id, subject_type=SUBJECT, subject_id=locked.pk,
+                status=Payment.Status.PENDING,
+            ).first()
+            if payment is None:
+                return None
+            if cancel_pending(makerspace=locked.makerspace, subject_type=SUBJECT, subject_id=locked.pk,
+                              actor=None, payment_id=payment.pk, pending_only=True, require_checkout_closed=True) is None:
+                from apps.audit import services as audit
+                audit.record(None, "machine_service.quote_checkout_close_failed", makerspace=locked.makerspace,
+                             target=locked, meta={"payment_id": payment.pk, "provider": payment.provider})
+                return None
+        locked.status, locked.cancelled_at = Status.CANCELLED, now
         locked.save()
         event = "quote_expired" if expired else "quote_declined"
         _audit_transition(None if expired else member, locked, event)

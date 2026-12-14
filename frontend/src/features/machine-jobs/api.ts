@@ -29,9 +29,9 @@ export async function stageJobFile(slug: string, queueId: number, file: File, ki
   return staged.file_id;
 }
 
-export function submitJob(slug: string, body: JobSubmitBody) {
+export function submitJob(slug: string, body: JobSubmitBody, idempotencyKey: string) {
   return tenantPublicRequest<{ id: number; public_token: string; status: string }>(slug, space(slug),
-    { method: "POST", body: JSON.stringify(body) });
+    { method: "POST", body: JSON.stringify(body), headers: { "Idempotency-Key": idempotencyKey } });
 }
 
 export function fetchMyJobs(makerspaceId?: number) {
@@ -62,23 +62,24 @@ export function changedQuote(error: unknown): JobQuote | null {
     lines: (quote.lines ?? []).map(line => ({ label: String(line.label ?? ""), net: String(line.net ?? "") })) };
 }
 
-const SUBMIT_COPY: Record<string, string> = {
+const submitCopy = (): Record<string, string> => ({
   membership_required: t`Job requests are for members of this space. Join or renew your membership first.`,
   presence_required: t`Check in at the space first, then send your request.`,
   waiver_acceptance_required: t`Accept the space's current waiver in your member area, then try again.`,
   job_limit_reached: t`You already have as many open jobs on this machine type as the space allows. Wait for one to finish or cancel one.`,
   type_closed: t`This machine type has stopped taking requests. Choose another type.`,
   capability_disabled: t`This space isn't taking job requests right now.`,
-};
+});
 
 /** Clear copy for the refusals a member can act on; anything else keeps the server's message. */
 export function jobErrorMessage(error: unknown): string {
   if (error instanceof StructuredApiError) {
     if (error.status === 401) return t`Sign in to your member account to request a job.`;
-    if (error.code && SUBMIT_COPY[error.code]) return SUBMIT_COPY[error.code];
+    const copy = submitCopy();
+    if (error.code && copy[error.code]) return copy[error.code];
     // The server answers the typed switch-off for `machines.job_requests` (decision 221e).
     if (error.code === "feature_disabled" && (error.body as { feature?: unknown }).feature === "machines.job_requests") {
-      return SUBMIT_COPY.capability_disabled;
+      return copy.capability_disabled;
     }
     // A refused file answers {file, code}; the code is for machines, the sentence is for people.
     const field = Object.entries(error.body).find(([key, value]) => key !== "code" && typeof value === "string");

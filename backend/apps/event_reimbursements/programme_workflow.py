@@ -76,9 +76,62 @@ def configure(*, request, event_id, data):
                     "budget_reconciliation_required")
         fund_locked(pool, data["budget_delta_minor"], operation_id=data["operation_id"], actor=ctx.actor,
                     reason_code=data["reason_code"])
+        now = timezone.now()
+        enabled = settings.get("enabled", row.enabled)
+        was_running = row.enabled and not row.imported_paused
+        if enabled and row.clock_paused_at is not None:
+            _resume_claim_clock(row, space=ctx.event.makerspace, actor=ctx.actor, now=now)
+        elif was_running and not enabled:
+            settings["clock_paused_at"] = row.clock_paused_at or now
         changed(row, **settings, imported_paused=False, finance_policy_revision=row.finance_policy_revision + 1)
         ctx.audit("event.reimbursement.programme_configured", row, pool_id=pool.pk, policy_revision=row.finance_policy_revision)
         if data["budget_delta_minor"] > 0:
             from .notices import reviewer_preview_locked
             reviewer_preview_locked(ctx, pool)
         return ctx.finish(row, pool_id=pool.pk, pool_version=pool.version)
+
+
+def _resume_claim_clock(programme, *, space, actor, now):
+    from apps.audit.services import record
+    from .claim_models import ReimbursementClaim
+    from .work_items import schedule_claim_locked
+
+    duration = now - programme.clock_paused_at
+    fields = ("effective_due_at", "info_due_at", "appeal_due_at")
+    claims = ReimbursementClaim.objects.select_for_update().filter(
+        event_id=programme.event_id, domain_closed_at__isnull=True,
+        state__in=("draft", "open", "returned_for_info", "submitted", "under_review", "partially_approved", "rejected"),
+    ).order_by("pk")
+    for claim in claims.iterator(chunk_size=100):
+        for field in fields:
+            value = getattr(claim, field)
+            if value is not None:
+                setattr(claim, field, value + duration)
+        claim.version += 1
+        claim.due_revision += 1
+        claim.save(update_fields=[*fields, "version", "due_revision"])
+        schedule_claim_locked(claim)
+        record(actor, "event.reimbursement.claim_deadline_resumed", makerspace=space, target=claim,
+               meta={"paused_seconds": duration.total_seconds(), "due_revision": claim.due_revision})
+    record(actor, "event.reimbursement.claim_clock_resumed", makerspace=space, target=programme,
+           meta={"paused_at": programme.clock_paused_at.isoformat(), "paused_seconds": duration.total_seconds()})
+    programme.clock_paused_at = None
+    programme.save(update_fields=["clock_paused_at"])
+
+
+def module_clock_changed(space, *, enabled, actor):
+    """Module installation already holds this makerspace lock."""
+    from apps.audit.services import record
+
+    now = timezone.now()
+    programmes = ReimbursementProgramme.objects.select_for_update().filter(
+        event__makerspace=space, enabled=True, imported_paused=False,
+    ).order_by("pk")
+    for programme in programmes.iterator(chunk_size=100):
+        if enabled and programme.clock_paused_at is not None:
+            _resume_claim_clock(programme, space=space, actor=actor, now=now)
+        elif not enabled and programme.clock_paused_at is None:
+            programme.clock_paused_at = now
+            programme.save(update_fields=["clock_paused_at"])
+            record(actor, "event.reimbursement.claim_clock_paused", makerspace=space, target=programme)
+

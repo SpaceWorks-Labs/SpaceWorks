@@ -1,7 +1,9 @@
 import csv
+import json
 from datetime import datetime
 from io import BytesIO, StringIO
 
+from django.core.serializers.json import DjangoJSONEncoder
 from django.http import HttpResponse, StreamingHttpResponse
 from openpyxl import Workbook
 
@@ -46,7 +48,7 @@ def csv_bytes(rows, *, provenance):
     return "".join(_csv_lines(rows, provenance)).encode("utf-8")
 
 
-def xlsx_bytes(rows, *, provenance):
+def write_xlsx(output, rows, *, provenance):
     workbook = Workbook(write_only=True)
     sheet = workbook.create_sheet("Report")
     for row in rows:
@@ -54,8 +56,12 @@ def xlsx_bytes(rows, *, provenance):
     provenance_sheet = workbook.create_sheet("Provenance")
     for key, value in provenance.items():
         provenance_sheet.append([key, _export_cell(value)])
+    workbook.save(output)
+
+
+def xlsx_bytes(rows, *, provenance):
     buffer = BytesIO()
-    workbook.save(buffer)
+    write_xlsx(buffer, rows, provenance=provenance)
     return buffer.getvalue()
 
 
@@ -72,6 +78,8 @@ def _xlsx_cell(value):
 
 
 def _export_cell(value):
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, cls=DjangoJSONEncoder, ensure_ascii=False, sort_keys=True)
     if isinstance(value, str) and value.startswith(("=", "+", "-", "@", "\t", "\r")):
         return f"'{value}"
     return value

@@ -4,8 +4,8 @@ Built like ``PublicInvitationRequestView``: AllowAny with DEFAULT authentication
 the claim-session authenticator runs and refuses claim sessions), a scoped throttle,
 and the availability gate as the first statement. Submissions always answer the same
 202 -- honeypot, per-address overflow and a real submission are indistinguishable --
-and token routes 404 on every non-match, so nothing here reveals whether an address
-or a request exists. No route takes an email as a lookup key.
+and status lookups 404 on every non-match. Confirmation resends return a uniform
+202 after validation. No route takes an email as a lookup key.
 """
 
 import logging
@@ -32,6 +32,7 @@ from apps.hosting_requests.serializers import (
     HostingTokenSerializer,
 )
 from apps.hosting_requests.throttles import HostingRequestEmailThrottle
+from apps.hosting_requests.verification import resend_expired_confirmation
 from apps.openapi_errors import errors
 
 logger = logging.getLogger(__name__)
@@ -105,6 +106,28 @@ class HostingRequestOpenView(APIView):
         serializer.is_valid(raise_exception=True)
         row = workflow.open_by_token(serializer.validated_data["token"])
         return _no_store(Response(HostingRequestStatusSerializer(row).data))
+
+
+class HostingRequestResendConfirmationView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "hosting_request_token"
+
+    @extend_schema(
+        tags=TAGS, auth=[], summary="Request a new hosting confirmation link using an expired one",
+        description="Returns the same 202 for every token. A matching expired confirmation inside the recovery "
+                    "window is replaced and emailed only to the original applicant address.",
+        request=HostingTokenSerializer, responses={202: HostingAckSerializer, **SUBMIT_ERRORS},
+    )
+    def post(self, request):
+        require_public_available()
+        serializer = HostingTokenSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        resend_expired_confirmation(serializer.validated_data["token"])
+        return _no_store(Response(
+            {"detail": gettext("If this link can be renewed, check your email for a fresh confirmation link.")},
+            status=status.HTTP_202_ACCEPTED,
+        ))
 
 
 class HostingInvitationResolveView(APIView):

@@ -18,7 +18,6 @@ from apps.operations.models import (
     StocktakeLine,
     StocktakeSession,
 )
-from apps.makerspaces.admin_limits import CapacityAdminMixin
 from apps.makerspaces.admin_limits import form_limit_error
 from apps.managed_hosting.extra_quotas import ExtraQuotaReached
 from config.admin_access import SuperuserOnlyModelAdmin
@@ -156,8 +155,18 @@ class StocktakeLineInline(TabularInline):
 
 
 @admin.register(StocktakeSession)
-class StocktakeSessionAdmin(CapacityAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
-    quota_key = "stocktake_sessions_monthly"
+class StocktakeSessionAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
+    readonly_fields = tuple(field.name for field in StocktakeSession._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return obj is None and super().has_change_permission(request, obj)
+
     actions = ["complete_selected", "approve_selected", "apply_adjustments_selected"]
     list_display = ("id", "makerspace", "container", "status", "started_at", "approved_at")
     list_filter = ("status", "makerspace")

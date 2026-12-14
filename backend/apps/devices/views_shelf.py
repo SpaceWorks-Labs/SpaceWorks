@@ -3,6 +3,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER
 from apps.admin_api.list_options import StaffListPagination
 from apps.admin_api.permissions import IsActiveStaff
 from apps.devices import services_shelf_check as checks
@@ -69,10 +70,11 @@ class ShelfCheckListView(APIView):
         return paginator.get_paginated_response(ShelfCheckSerializer(page, many=True).data)
 
     @extend_schema(tags=[TAG], summary="Save a shelf check (each location OK or needs attention, with a note)",
-                   request=ShelfCheckWriteSerializer, responses={201: ShelfCheckDetailSerializer, **ERRORS})
+                   request=ShelfCheckWriteSerializer, parameters=[IDEMPOTENCY_HEADER], responses={201: ShelfCheckDetailSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         data = _valid(ShelfCheckWriteSerializer, request.data)
-        row = checks.record(request.user, makerspace_id, data["scope_label"], data["entries"])
+        row = checks.record(request.user, makerspace_id, data["scope_label"], data["entries"],
+                            idempotency_key=request.headers.get("Idempotency-Key"))
         return Response(ShelfCheckDetailSerializer(row).data, status=201)
 
 

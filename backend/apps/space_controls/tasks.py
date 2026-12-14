@@ -3,9 +3,13 @@ announcement emails. Each step is bounded and catches its own failure so one spa
 never stop the sweep for the others."""
 
 import logging
+from datetime import timedelta
 
 from celery import shared_task
+from django.db import transaction
 from django.db.models import Q
+
+from apps.audit import services as audit
 from django.utils import timezone
 
 logger = logging.getLogger(__name__)
@@ -19,28 +23,51 @@ def run_schedules(now=None):
 
     now = now or timezone.now()
     counts = {"archived": 0, "purged": 0, "reminded": 0, "failed": 0}
-    due_archives = SpaceControlState.objects.filter(archive_on__lte=now).values_list("pk", flat=True)[:BATCH]
-    for state_id in list(due_archives):
-        counts["archived"] += _step(lambda pk: run_archive(pk, now), state_id, counts)
-    upcoming = SpaceControlState.objects.filter(
+    eligible = SpaceControlState.objects.filter(Q(schedule_retry_at__isnull=True) | Q(schedule_retry_at__lte=now))
+    due_archives = eligible.filter(archive_on__lte=now).order_by("archive_on", "pk")[:BATCH]
+    for state in list(due_archives):
+        counts["archived"] += _step(lambda pk: run_archive(pk, now), state, counts, now, "archive")
+    upcoming = eligible.filter(
         Q(archive_on__gt=now) | Q(purge_due_at__gt=now),
     ).select_related("makerspace").order_by("pk")[:BATCH * 4]
     for state in upcoming:
-        counts["reminded"] += _step(lambda _id, row=state: send_reminder(row, now), state.pk, counts)
-    due_purges = SpaceControlState.objects.filter(purge_due_at__lte=now).values_list("pk", flat=True)[:BATCH]
-    for state_id in list(due_purges):
-        counts["purged"] += _step(lambda pk: run_purge(pk, now), state_id, counts)
+        counts["reminded"] += _step(lambda _id, row=state: send_reminder(row, now), state, counts, now, "reminder")
+    due_purges = eligible.filter(purge_due_at__lte=now).order_by("purge_due_at", "pk")[:BATCH]
+    for state in list(due_purges):
+        counts["purged"] += _step(lambda pk: run_purge(pk, now), state, counts, now, "purge")
     logger.info("space_control_schedules_swept", extra=counts)
     return counts
 
 
-def _step(callable_, state_id, counts):
+def _step(callable_, state, counts, now, step):
     try:
-        return int(bool(callable_(state_id)))
+        return int(bool(callable_(state.pk)))
     except Exception:
         counts["failed"] += 1
-        logger.exception("space_control_schedule_step_failed", extra={"control_state_id": state_id})
+        logger.exception("space_control_schedule_step_failed", extra={"control_state_id": state.pk, "step": step})
+        try:
+            _record_schedule_failure(state, now, step)
+        except Exception:
+            logger.exception("space_control_schedule_failure_record_failed", extra={"control_state_id": state.pk})
         return 0
+
+
+@transaction.atomic
+def _record_schedule_failure(state, now, step):
+    from .models import SpaceControlState
+
+    row = SpaceControlState.objects.select_for_update().filter(
+        pk=state.pk, archive_on=state.archive_on, purge_due_at=state.purge_due_at,
+        scheduled_at=state.scheduled_at,
+    ).first()
+    if row is None or (row.schedule_retry_at and row.schedule_retry_at > now):
+        return
+    row.schedule_failures = min(row.schedule_failures + 1, 8)
+    row.last_schedule_error_at = now
+    row.schedule_retry_at = now + timedelta(minutes=2 ** row.schedule_failures)
+    row.save(update_fields=["schedule_failures", "last_schedule_error_at", "schedule_retry_at"])
+    audit.record(None, "space_control.schedule_failed", makerspace=row.makerspace, target=row.makerspace,
+                 meta={"step": step, "retry_at": row.schedule_retry_at.isoformat()})
 
 
 @shared_task(name="apps.space_controls.tasks.run_space_schedules_task")

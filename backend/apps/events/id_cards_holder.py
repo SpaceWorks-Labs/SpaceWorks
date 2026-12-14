@@ -15,7 +15,9 @@ from apps.card_designs.render_memo import memoized
 
 
 def standing(card):
-    if card.status == "revoked":
+    from .id_cards import LIVE_EVENT_STATUSES
+
+    if card.status == "revoked" or card.event.status not in LIVE_EVENT_STATUSES:
         return "revoked"
     return "expired" if card.valid_until <= timezone.now() else "valid"
 
@@ -155,6 +157,10 @@ def _wants_sponsors(card):
 def checkin_payload(card):
     """The registration's check-in code for the `checkin_qr` layer; None (a placeholder) when none is live."""
     from .badge_credentials import current_checkin_payload
+    from .id_cards import LIVE_EVENT_STATUSES
+
+    if card.event.status not in LIVE_EVENT_STATUSES:
+        return None
     return current_checkin_payload(card.registration)
 
 

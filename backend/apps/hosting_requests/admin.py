@@ -18,7 +18,7 @@ from rest_framework.exceptions import APIException
 from unfold.admin import ModelAdmin
 
 from apps.accounts.reauthentication_control import RecentReauthenticationAdminMixin
-from apps.hosting_requests import prefill, workflow
+from apps.hosting_requests import notifications, prefill, workflow
 from apps.hosting_requests.availability import admin_available
 from apps.hosting_requests.models import HostingRequest
 from config.admin_access import SuperuserOnlyModelAdmin
@@ -49,7 +49,8 @@ def _space_label(makerspace):
 
 @admin.register(HostingRequest)
 class HostingRequestAdmin(RecentReauthenticationAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
-    actions = ["approve_and_create_selected", "accept_selected", "request_changes_selected", "reject_selected"]
+    actions = ["approve_and_create_selected", "accept_selected", "request_changes_selected", "reject_selected",
+               "resend_links_selected"]
     list_display = ("space_name", "requested_kind", "applicant_email", "source", "status", "inviter_summary",
                     "created_at", "verified_at")
     list_filter = ("status", "source", "requested_kind")
@@ -58,7 +59,7 @@ class HostingRequestAdmin(RecentReauthenticationAdminMixin, SuperuserOnlyModelAd
     readonly_fields = (
         *(field.name for field in HostingRequest._meta.concrete_fields
           if field.name not in ("inviter_makerspace", "created_makerspace")),
-        "inviter_summary", "owner_choice_summary", "create_makerspace_link",
+        "inviter_summary", "owner_choice_summary", "create_makerspace_link", "link_delivery_status",
     )
 
     def has_module_permission(self, request):
@@ -88,6 +89,12 @@ class HostingRequestAdmin(RecentReauthenticationAdminMixin, SuperuserOnlyModelAd
     @admin.display(description=gettext_lazy("Owner organization"))
     def owner_choice_summary(self, obj):
         return f"{prefill.owner_choice_summary(obj)} {OWNER_NOTE}"
+
+    @admin.display(description=gettext_lazy("Last applicant link delivery"), empty_value="—")
+    def link_delivery_status(self, obj):
+        from apps.integrations.models_email import EmailLog
+
+        return dict(EmailLog.Status.choices).get(notifications.latest_link_delivery(obj))
 
     @admin.display(description=gettext_lazy("Create makerspace"))
     def create_makerspace_link(self, obj):
@@ -180,3 +187,12 @@ class HostingRequestAdmin(RecentReauthenticationAdminMixin, SuperuserOnlyModelAd
         note = request.POST.get("rejection_reason", "")
         self._decide(request, rows, lambda row: workflow.request_changes(request.user, row.pk, note),
                      "Asked for changes on")
+
+    @admin.action(description=gettext_lazy("Resend applicant links for selected hosting requests"))
+    def resend_links_selected(self, request, queryset):
+        rows = list(queryset)
+        if "confirm_decision" not in request.POST:
+            return self._confirm(request, rows, action_name="resend_links_selected", needs_reason=False,
+                                 title=gettext_lazy("Resend applicant links"), submit_label=gettext_lazy("Resend links"))
+        self._decide(request, rows, lambda row: workflow.resend_link(request.user, row.pk),
+                     gettext_lazy("Resent the link for"))

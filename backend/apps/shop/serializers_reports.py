@@ -37,10 +37,14 @@ class ShopReportItemSerializer(serializers.Serializer):
     sales = MoneyField(**MONEY)
 
 
-class ShopReportSerializer(serializers.Serializer):
+class ShopCurrencyReportSerializer(serializers.Serializer):
     currency = serializers.CharField()
     totals = ShopReportTotalsSerializer()
     by_channel = ShopReportChannelSerializer(many=True)
     by_method = ShopReportMethodSerializer(many=True)
     by_month = ShopReportMonthSerializer(many=True)
     top_items = ShopReportItemSerializer(many=True)
+
+
+class ShopReportSerializer(serializers.Serializer):
+    by_currency = ShopCurrencyReportSerializer(many=True)

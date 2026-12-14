@@ -34,11 +34,20 @@ const MESSAGES = (): Record<string, string> => ({
 
 export function commandErrorText(error: unknown): string {
   if (!error) return '';
+  const readiness = stageReadinessErrorText(error);
+  if (readiness) return readiness;
   // FLOW-EVENTS: `prize_locked` now has two causes (a payout exists, or a published result awards the prize); the
   // server's localised sentence names which one, so it wins over the payout-only copy.
   if (error instanceof StructuredApiError && error.code === 'prize_locked' && error.detail) return error.detail;
   if (error instanceof StructuredApiError && error.code && MESSAGES()[error.code]) return MESSAGES()[error.code];
   return error instanceof Error ? error.message : t`Something went wrong. Please try again.`;
+}
+
+export function stageReadinessErrorText(error: unknown): string | undefined {
+  if (!(error instanceof StructuredApiError) || error.status !== 409) return undefined;
+  if (error.code === 'stage_incomplete') return t`Complete the required stage forms before continuing.`;
+  if (error.code === 'stage_policy_invalid') return t`A required stage form could not be opened. Ask the event organisers to review its schedule.`;
+  return undefined;
 }
 
 export const errorCode = (error: unknown) => error instanceof StructuredApiError ? error.code : undefined;

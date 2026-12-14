@@ -1,4 +1,6 @@
+import { t } from "@lingui/core/macro";
 import { staffRequest } from "../../../lib/api";
+import { StructuredApiError } from "../../../lib/api/errors";
 
 export type RawRow = Record<string, unknown>;
 export type Field =
@@ -9,6 +11,7 @@ export type Field =
   | "issued_quantity"
   | "damaged_quantity"
   | "lost_quantity"
+  | "needs_fix_quantity"
   | "description"
   | "image_key"
   | "tracking_mode"
@@ -30,7 +33,7 @@ export type ImportResult = {
   valid?: boolean;
   summary?: { create?: number; update?: number; errors?: number; warnings?: number; total?: number };
   rows?: ImportRow[];
-  errors?: { row: number; errors: RowMessages }[];
+  errors?: { row: number; code?: string; errors: RowMessages }[];
   warnings?: { row: number; warnings: RowMessages }[];
 };
 export type BulkImportJob = {
@@ -49,7 +52,7 @@ export type BulkImportJob = {
 
 const sampleBytes = 256 * 1024;
 export const fields: Field[] = [
-  "name", "total_quantity", "available_quantity", "reserved_quantity", "issued_quantity", "damaged_quantity", "lost_quantity",
+  "name", "total_quantity", "available_quantity", "reserved_quantity", "issued_quantity", "damaged_quantity", "lost_quantity", "needs_fix_quantity",
   "description", "image_key", "tracking_mode", "is_public", "public_self_checkout_enabled", "show_public_count",
   "public_availability_mode", "storage_location", "category", "box_code", "qr_code",
 ];
@@ -60,6 +63,7 @@ const aliases: Record<Field, string[]> = {
   reserved_quantity: ["reserved", "reserved quantity"],
   issued_quantity: ["issued", "issued quantity", "loaned", "checked out"],
   damaged_quantity: ["damaged", "damaged quantity"],
+  needs_fix_quantity: ["needs_fix_quantity", "needs fix quantity", "repair shelf"],
   lost_quantity: ["lost", "lost quantity"],
   description: ["description", "details", "notes"],
   image_key: ["image", "image key", "image object key", "photo", "photo key"],
@@ -76,8 +80,30 @@ const aliases: Record<Field, string[]> = {
 
 export async function parseFileSample(file: File, makerspaceId: number) {
   if (file.name.toLowerCase().endsWith(".xlsx")) return readSheetOnServer(file, makerspaceId);
-  const data = await file.slice(0, sampleBytes).arrayBuffer();
-  return parseDelimited(new TextDecoder().decode(data), file.name.toLowerCase().endsWith(".tsv") ? "\t" : undefined);
+  const data = new Uint8Array(await file.slice(0, sampleBytes).arrayBuffer());
+  let decoded: string;
+  try {
+    decoded = new TextDecoder("utf-8", { fatal: true }).decode(data, { stream: file.size > data.length });
+  } catch {
+    // These five byte values also fail Python's strict cp1252 decoder.
+    if (data.some(byte => [0x81, 0x8d, 0x8f, 0x90, 0x9d].includes(byte))) {
+      throw new StructuredApiError(400, { code: "invalid_file_encoding", detail: encodingMessage() });
+    }
+    decoded = new TextDecoder("windows-1252").decode(data);
+  }
+  return parseDelimited(decoded, file.name.toLowerCase().endsWith(".tsv") ? "\t" : undefined);
+}
+
+const encodingMessage = () => t`Save the file as CSV UTF-8 and try again.`;
+
+export function importFileError(error: unknown) {
+  if (error instanceof StructuredApiError) {
+    if (error.status === 400 && (error.code === "invalid_file_encoding" || /codec can't decode/.test(error.message))) {
+      return encodingMessage();
+    }
+    return error.message;
+  }
+  return t`The file could not be read.`;
 }
 
 // Workbooks are read by the server (openpyxl) rather than a browser spreadsheet library,

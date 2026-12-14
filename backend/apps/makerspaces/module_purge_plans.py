@@ -20,6 +20,8 @@ inseparable from the makerspace's (see `NOT_SEPARABLE`).
 from dataclasses import dataclass
 from typing import Callable
 
+from django.utils.translation import gettext_noop
+
 from .module_purge_collectors_booking_website import bookings_private_keys, bookings_private_key_sizes
 
 from apps.makerspaces.module_purge_collectors import (
@@ -116,14 +118,14 @@ NOT_SEPARABLE = {
 from .module_purge_collectors_addressed import sms_delete, whatsapp_delete
 
 PLANS = (
-    ModulePurgePlan("sms", "SMS credentials, sender identities, consent and delivery history.", sms_delete),
-    ModulePurgePlan("whatsapp", "WhatsApp credentials, sender identities, bindings, consent and delivery history.", whatsapp_delete),
+    ModulePurgePlan("sms", gettext_noop("SMS credentials, sender identities, consent and delivery history."), sms_delete),
+    ModulePurgePlan("whatsapp", gettext_noop("WhatsApp credentials, sender identities, bindings, consent and delivery history."), whatsapp_delete),
     ModulePurgePlan(
         # The one-line description is what the purge confirmation shows an operator, so it
         # has to name what actually goes: registrations are only the first layer.
         "events",
-        "Events, series, registrations, check-in history, feedback, certificates, template revisions, artwork and "
-        "calendar feeds.",
+        gettext_noop("Events, series, registrations, check-in history, feedback, certificates, template revisions, artwork and "
+        "calendar feeds."),
         events_delete,
         pii_labels=(
             "events.EventRegistration",
@@ -138,7 +140,7 @@ PLANS = (
         public_image_keys=events_public_images,
     ),
     ModulePurgePlan(
-        "bookings", "Bookable spaces and their bookings.", bookings_delete,
+        "bookings", gettext_noop("Bookable spaces and their bookings."), bookings_delete,
         pii_labels=("bookings.Booking", "bookings.BookingBroadcast"),
         public_image_keys=bookings_public_images,
         private_keys=bookings_private_keys, private_key_sizes=bookings_private_key_sizes,
@@ -146,16 +148,16 @@ PLANS = (
     # Maintenance and To-Buy are per-parent capabilities since #97; their data purge is
     # `capability_purge_plans` (split per parent), not a module plan.
     ModulePurgePlan(
-        "notifications", "In-app notification rows.", notifications_delete,
+        "notifications", gettext_noop("In-app notification rows."), notifications_delete,
         pii_labels=("notifications.NotificationInboxRow", "notifications.MemberBroadcast"),
     ),
     # No plan lists payments any more -- see ModulePurgePlan above. Membership dues were
     # always the exception; they are now simply the rule.
     ModulePurgePlan(
         "membership",
-        "Admission settings, applications and vouches, invitation requests, membership plans and terms, and member "
+        gettext_noop("Admission settings, applications and vouches, invitation requests, membership plans and terms, and member "
         "profiles with their projects and imagery. Memberships, waivers and acceptance "
-        "evidence stay as core RBAC/liability state.",
+        "evidence stay as core RBAC/liability state."),
         membership_delete,
         pii_labels=("makerspaces.MemberCard", "makerspaces.InvitationRequest", "makerspaces.MembershipRequest"),
         private_keys=membership_private_keys,
@@ -164,8 +166,8 @@ PLANS = (
     ),
     ModulePurgePlan(
         "machine_service",
-        "Service requests, queues, uploads, consumption ledgers and the usage entries "
-        "they produced. Consumable pools stay (they belong to `machines`).",
+        gettext_noop("Service requests, queues, uploads, consumption ledgers and the usage entries "
+        "they produced. Consumable pools stay (they belong to `machines`)."),
         machine_service_delete,
         pii_labels=("machines.MachineServiceRequest",),
         private_keys=machine_service_private_keys,
@@ -176,62 +178,62 @@ PLANS = (
     # Delivery logs deliberately survive (`destination` is SET_NULL) — the record that a
     # message was attempted is history, the webhook URL is the secret.
     ModulePurgePlan(
-        "telegram", "Telegram destinations and their chat ids.", telegram_destinations_delete
+        "telegram", gettext_noop("Telegram destinations and their chat ids."), telegram_destinations_delete
     ),
     ModulePurgePlan(
-        "slack", "Slack destinations and their stored webhooks.", slack_destinations_delete
+        "slack", gettext_noop("Slack destinations and their stored webhooks."), slack_destinations_delete
     ),
     ModulePurgePlan(
         "mattermost",
-        "Mattermost destinations and their stored webhooks.",
+        gettext_noop("Mattermost destinations and their stored webhooks."),
         mattermost_destinations_delete,
     ),
     ModulePurgePlan(
-        "discord", "Discord destinations and their stored webhooks.", discord_destinations_delete
+        "discord", gettext_noop("Discord destinations and their stored webhooks."), discord_destinations_delete
     ),
     ModulePurgePlan(
         "webhook",
-        "Signed-webhook destinations, their endpoint URLs and signing secrets.",
+        gettext_noop("Signed-webhook destinations, their endpoint URLs and signing secrets."),
         webhook_destinations_delete,
     ),
     # Metric rollups stay: they are append-only rows behind the evidence retention fence,
     # so removing them is a retention decision, not part of switching reporting off.
     ModulePurgePlan(
         "reports",
-        "Saved report views and scheduled report deliveries: preferences, schedules, delivery history and delivered files. "
-        "Metric rollups stay (retention fence).",
+        gettext_noop("Saved report views and scheduled report deliveries: preferences, schedules, delivery history and delivered files. "
+        "Metric rollups stay (retention fence)."),
         reports_delete,
         private_keys=reports_private_keys,
     ),
-    ModulePurgePlan("stocktake", "Stocktake sessions, lines and ledger entries.", stocktake_delete),
-    ModulePurgePlan("stock_transfers", "Stock transfers and their lines.", stock_transfers_delete),
-    ModulePurgePlan("qr_print_batches", "QR print batches and their items.", qr_print_batches_delete),
+    ModulePurgePlan("stocktake", gettext_noop("Stocktake sessions, lines and ledger entries."), stocktake_delete),
+    ModulePurgePlan("stock_transfers", gettext_noop("Stock transfers and their lines."), stock_transfers_delete),
+    ModulePurgePlan("qr_print_batches", gettext_noop("QR print batches and their items."), qr_print_batches_delete),
     ModulePurgePlan(
         "devices",
-        "Devices, printer bindings, machine-type integration bindings, adapter data, commands, measured reports, "
-        "label receipts and device event history.",
+        gettext_noop("Devices, printer bindings, machine-type integration bindings, adapter data, commands, measured reports, "
+        "label receipts and device event history."),
         devices_delete,
         private_keys=devices_private_keys,
     ),
 )
 
 from apps.presence.purge import delete as presence_delete
-PLANS += (ModulePurgePlan("presence", "Current and historical presence sessions and display preferences.", presence_delete),)
+PLANS += (ModulePurgePlan("presence", gettext_noop("Current and historical presence sessions and display preferences."), presence_delete),)
 from .module_purge_collectors_reimbursements import reimbursement_delete
 PLANS += (ModulePurgePlan(
     "event_reimbursements",
-    "Terminal travel-support history: programmes, requests, awards and claims. Core payout liabilities, "
-    "finance receipts and stage forms survive.",
+    gettext_noop("Terminal travel-support history: programmes, requests, awards and claims. Core payout liabilities, "
+    "finance receipts and stage forms survive."),
     reimbursement_delete, pii_labels=REIMBURSEMENT_PII_LABELS,
 ),)
 from apps.shop.purge import delete as shop_delete, public_images as shop_public_images  # noqa: E402
-PLANS += (ModulePurgePlan("shop", "Shop catalogue, stock history, orders, returns and cash-ups. Shop charges, their "
-                          "receipts and refunds are core ledger and stay.", shop_delete, pii_labels=("shop.ShopOrder",),
+PLANS += (ModulePurgePlan("shop", gettext_noop("Shop catalogue, stock history, orders, returns and cash-ups. Shop charges, their "
+                          "receipts and refunds are core ledger and stay."), shop_delete, pii_labels=("shop.ShopOrder",),
                           public_image_keys=shop_public_images),)
 # Lane L25 (#163B): the connection row; its database login is dropped after commit.
 from apps.analytics.purge import analytics_delete  # noqa: E402
 PLANS += (ModulePurgePlan(
-    "analytics", "The Metabase connection, its dashboards list and the space's read-only database login.",
+    "analytics", gettext_noop("The Metabase connection, its dashboards list and the space's read-only database login."),
     analytics_delete,
 ),)
 BY_KEY = {plan.key: plan for plan in PLANS}

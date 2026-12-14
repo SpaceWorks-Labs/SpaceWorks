@@ -19,6 +19,7 @@ from apps.admin_api.serializers_membership_l4 import (
 from apps.admin_api.serializers_membership_plans import MembershipTermSerializer
 from apps.admin_api.views_membership_l4_common import scoped_row, staff_membership, staff_space
 from apps.admin_api.views_roles import ERRORS
+from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER, SubmissionKey
 from apps.makerspaces import membership_renewal_desk as desk, membership_titles
 from apps.makerspaces.models import MembershipInviteLink, MembershipTitle
 
@@ -153,12 +154,16 @@ class MembershipExtendView(APIView):
     @extend_schema(tags=TAGS, summary="Extend a membership by hand",
                    description="Moves the open term's end by `days` or to `until` (a local date), with a "
                                "required reason. Written to the term history; audited as membership.extended.",
-                   request=ExtendInputSerializer, responses={200: MembershipTermSerializer, **ERRORS})
+                   parameters=[IDEMPOTENCY_HEADER], request=ExtendInputSerializer,
+                   responses={200: MembershipTermSerializer, **ERRORS})
     def post(self, request, pk):
         membership = staff_membership(request.user, pk, "renewal_desk")
         data = ExtendInputSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        term = desk.extend(request.user, membership, **data.validated_data)
+        key = SubmissionKey.parse(request.headers.get("Idempotency-Key"), actor=request.user,
+                                  operation="membership_extend",
+                                  payload={**data.validated_data, "membership_id": membership.pk})
+        term = desk.extend(request.user, membership, key=key, **data.validated_data)
         return Response(MembershipTermSerializer(term).data)
 
 

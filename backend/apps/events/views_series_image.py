@@ -88,8 +88,7 @@ class EventSeriesImageView(APIView):
         except StorageUnavailable:
             return storage_unavailable_response()
         if not valid:
-            public_image_storage.delete_object(object_key)
-            public_image_storage.delete_object(public_image_storage.staging_key(object_key))
+            # Finalization owns staging cleanup. A refused snapshot never authorizes a key deletion here.
             message = (
                 gettext("Uploaded file is not a valid image.")
                 if result.status == "ok"

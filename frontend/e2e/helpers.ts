@@ -19,6 +19,12 @@ type SeedFile = {
   makerspace_name: string;
   manager: { username: string; password: string };
   member: { username: string; password: string };
+  overlap?: {
+    platform: { username: string; password: string };
+    control: { username: string; password: string; recovery_codes: string[] };
+    enrollment: { email: string; refresh: string[] };
+    unsubscribe?: { mail: string; landing_status: number };
+  };
   box_code: string;
   box_label: string;
   product: string;
@@ -48,6 +54,7 @@ export const SEED = {
   eventTitle: seedFile?.event_title ?? "E2E Public Workshop",
   bookableSpace: seedFile?.bookable_space ?? "E2E Public Bench",
   kiosk: seedFile?.kiosk,
+  overlap: seedFile?.overlap,
   slug: seedFile?.slug ?? "e2e-space",
   makerspaceId: seedFile?.makerspace_id ?? 0,
   makerspaceName: seedFile?.makerspace_name ?? "E2E Makerspace",

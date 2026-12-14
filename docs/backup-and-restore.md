@@ -122,20 +122,11 @@ Extract the space on a trusted machine and copy only the decrypted directory to 
 
 ## Roll back an upgrade
 
-Upgrades are **forward-only**. The updater refuses an older target release, and never points an old
-release at a database a newer release has migrated.
-
-- **A failed update** rolls the application images back by itself and leaves the database as the new release migrated
-  it. Nothing is restored automatically; the pre-update dump stays in `backups/`.
-- **Going back on purpose** means restoring the pre-update dump the updater took, then deploying the release that dump
-  came from:
-  - bundled database: `backups/pre-update-<timestamp>.sql.gz` (plain SQL). Follow
-    [Restore a pre-update SQL dump](update-recovery.md#restore-a-pre-update-sql-dump).
-  - outside database: `backups/pre-update-<timestamp>.dump` (custom format, written with the version-matched
-    `pg_dump`). Restore it with `pg_restore --clean --if-exists --no-owner --no-acl` of the same major version using
-    the owner login, against the **direct** connection; the same quiesce, grants and image-tag steps apply
-    ([outside database notes](update-recovery.md#restore-a-pre-update-sql-dump)).
-  - Object files are not in the dump. Restore the matching object-storage state if the update changed files.
+Run `bash scripts/update.sh --rollback` or select installer option **8**. The command verifies the latest
+pre-update database and host snapshot before restoring them, then starts the pinned previous release.
+Database changes made after the snapshot are discarded. Restore a matching object-storage backup separately
+if uploaded files need to be recovered. Older dumps without a rollback record can be used with the
+[manual recovery procedure](update-recovery.md#restore-a-pre-update-sql-dump).
 
 ## Verify a backup
 

@@ -70,7 +70,7 @@ class User(AbstractUser):
     preferred_locale = models.CharField(
         max_length=16, null=True, blank=True, default=None, validators=[validate_supported_locale],
     )
-    optional_notice_events = models.JSONField(default=dict, blank=True)
+    optional_notice_events = models.JSONField(default=dict, db_default={}, blank=True)
     email_verified_at = models.DateTimeField(null=True, blank=True)
     # Provenance matters for login: only accounts created by the anonymous signup
     # flow must remain verification-only until they prove ownership of their email.

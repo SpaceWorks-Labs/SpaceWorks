@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_payment_summary import scoped_payment_context
+from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER
 from apps.hardware_requests.view_helpers import ERROR_400, ERROR_401, ERROR_403, ERROR_404, ERROR_409, ERROR_429, ERROR_503
 from apps.payments.models import Payment
 
@@ -35,7 +36,7 @@ class BookingCloneView(APIView):
 
     @extend_schema(tags=["Admin bookings"], summary="Clone a resource into a private copy",
                    description="Requires tenant MANAGE_BOOKINGS and bookings.clone. Copying booking rules needs no further action.",
-                   request=BookingCloneInputSerializer, responses={201: BookableSpaceAdminSerializer, **ERRORS, 503: ERROR_503})
+                   parameters=[IDEMPOTENCY_HEADER], request=BookingCloneInputSerializer, responses={201: BookableSpaceAdminSerializer, **ERRORS, 503: ERROR_503})
     def post(self, request, pk):
         space = booking_authority.get_space(request.user, pk, None)
         serializer = BookingCloneInputSerializer(data=request.data)
@@ -43,7 +44,8 @@ class BookingCloneView(APIView):
         from apps.evidence.storage import StorageUnavailable
         from apps.evidence.responses import storage_unavailable_response
         try:
-            clone = clone_space(space, actor=request.user, **serializer.validated_data)
+            clone = clone_space(space, actor=request.user, idempotency_key=request.headers.get("Idempotency-Key"),
+                                **serializer.validated_data)
         except StorageUnavailable:
             return storage_unavailable_response()
         return Response(BookableSpaceAdminSerializer(clone, context={"actor": request.user}).data, status=201)

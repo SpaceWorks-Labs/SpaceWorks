@@ -14,6 +14,14 @@ const pick = (name = "part.stl") => fireEvent.change(screen.getByLabelText("Add 
 beforeEach(() => { staffRequest.mockReset(); uploadToStorage.mockReset(); });
 
 describe("JobFileUpload", () => {
+  it("uses the selected job's allowed extensions and refuses other files before presigning", () => {
+    render(<JobFileUpload requestId={4} extensions={["3mf", ".STL"]} onUploaded={vi.fn()} />);
+    expect(screen.getByLabelText("Add a file")).toHaveAttribute("accept", ".3mf,.stl");
+    pick("manual.pdf");
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose a file in one of these formats: .3mf, .stl.");
+    expect(staffRequest).not.toHaveBeenCalled();
+  });
+
   it("presigns, uploads to storage, then finalizes the file on the job", async () => {
     staffRequest.mockImplementation((path: string) => Promise.resolve(path.endsWith("/presign") ? { file_id: 31, upload } : { file_id: 31 }));
     uploadToStorage.mockResolvedValue(undefined);

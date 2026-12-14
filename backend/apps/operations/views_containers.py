@@ -20,8 +20,11 @@ class ContainerPagination(PageNumberPagination):
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action, require_action
 from apps.audit import services as audit
+from apps.boxes.exceptions import Conflict
 from apps.boxes.models import Box, BoxScan, QrCode, QrScanEvent
-from apps.boxes.serializers import BoxSerializer
+from apps.boxes.serializers import BoxSerializer, validate_label_in_makerspace
+from apps.inventory.models import InventoryAsset
+from apps.managed_hosting.extra_quotas import check_extra_quota
 from apps.makerspaces.guards import require_module, require_module_locked
 from apps.makerspaces.guards import require_feature
 from apps.hardware_requests.exceptions import ErrorSerializer
@@ -46,7 +49,9 @@ def _with_active_box_qr(queryset):
 
 @extend_schema_view(
     get=extend_schema(tags=["Containers"], summary="List containers", request=None, parameters=CONTAINER_FILTER_PARAMETERS, responses={200: BoxSerializer(many=True), **{code: ErrorSerializer for code in (400, 401, 403, 404)}}),
-    post=extend_schema(tags=["Containers"], summary="Create container", request=BoxSerializer, responses={201: BoxSerializer, **{code: ErrorSerializer for code in (400, 401, 403, 404)}}),
+    post=extend_schema(tags=["Containers"], summary="Create container", request=BoxSerializer,
+                       description="Returns 409 boxes_quota_reached when an active container would exceed the allowance.",
+                       responses={201: BoxSerializer, **{code: ErrorSerializer for code in (400, 401, 403, 404, 409)}}),
 )
 class ContainerListCreateView(generics.ListCreateAPIView):
     serializer_class = BoxSerializer
@@ -75,6 +80,9 @@ class ContainerListCreateView(generics.ListCreateAPIView):
             require_feature(space, "loans.kit_checklist")
         if parent and parent.makerspace_id != makerspace_id:
             raise ValidationError({"parent": gettext("Parent belongs to a different makerspace.")})
+        validate_label_in_makerspace(space, serializer.validated_data["label"])
+        if serializer.validated_data.get("is_active", True):
+            check_extra_quota(space, "boxes")
         box = serializer.save(makerspace_id=makerspace_id)
         QrCode.objects.get_or_create(
             makerspace_id=makerspace_id,
@@ -88,7 +96,9 @@ class ContainerListCreateView(generics.ListCreateAPIView):
 
 @extend_schema_view(
     get=extend_schema(tags=["Containers"], summary="Retrieve container", request=None, responses={200: BoxSerializer, **{code: ErrorSerializer for code in (400, 401, 403, 404)}}),
-    patch=extend_schema(tags=["Containers"], summary="Update container", request=BoxSerializer, responses={200: BoxSerializer, **{code: ErrorSerializer for code in (400, 401, 403, 404)}}),
+    patch=extend_schema(tags=["Containers"], summary="Update container", request=BoxSerializer,
+                        description="Returns 409 boxes_quota_reached when reactivation would exceed the allowance.",
+                        responses={200: BoxSerializer, **{code: ErrorSerializer for code in (400, 401, 403, 404, 409)}}),
 )
 class ContainerDetailView(generics.RetrieveUpdateAPIView):
     serializer_class = BoxSerializer
@@ -114,8 +124,7 @@ class ContainerDetailView(generics.RetrieveUpdateAPIView):
         parent = serializer.validated_data.get("parent")
         if parent and parent.makerspace_id != serializer.instance.makerspace_id:
             raise ValidationError({"parent": gettext("Parent belongs to a different makerspace.")})
-        # fix839: apply the validated changes to a locked, fresh row (no stale full-row overwrite).
-        serializer.instance = type(serializer.instance).objects.select_for_update().get(pk=serializer.instance.pk)
+        # The serializer locks the tenant before re-reading and locking the container.
         box = serializer.save()
         audit.record(self.request.user, "container.moved", makerspace=box.makerspace, target=box)
 
@@ -123,7 +132,11 @@ class ContainerDetailView(generics.RetrieveUpdateAPIView):
 class ContainerMoveView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Containers"], summary="Move or update container", request=ContainerMoveSerializer, responses={200: BoxSerializer, **{code: ErrorSerializer for code in (400, 401, 403, 404)}})
+    @extend_schema(
+        tags=["Containers"], summary="Move or update container", request=ContainerMoveSerializer,
+        description="Returns 409 stale_container_version for a stale expected_updated_at or boxes_quota_reached when reactivation would exceed the allowance.",
+        responses={200: BoxSerializer, **{code: ErrorSerializer for code in (400, 401, 403, 404, 409)}},
+    )
     @transaction.atomic
     def post(self, request, pk, *args, **kwargs):
         # 593: local staff without the action get 403, but the module's 404 answers first (673).
@@ -136,10 +149,20 @@ class ContainerMoveView(APIView):
         serializer = ContainerMoveSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        expected_updated_at = data.get("expected_updated_at")
+        if expected_updated_at is not None and box.updated_at != expected_updated_at:
+            raise Conflict(
+                detail=gettext("This container changed while you were editing it. Reload it before saving again."),
+                code="stale_container_version",
+            )
         if "kit_components" in data:
             require_feature(box.makerspace, "loans.kit_checklist")
+        if "label" in data:
+            validate_label_in_makerspace(space, data["label"], excluding=box.pk)
         if "parent_id" in data:
             box.parent = None if data["parent_id"] is None else get_object_or_404(scoped, pk=data["parent_id"], makerspace=space)
+        if not box.is_active and data.get("is_active"):
+            check_extra_quota(space, "boxes")
         for field in ("label", "location", "description", "is_active", "kit_components"):
             if field in data:
                 setattr(box, field, data[field])
@@ -156,7 +179,9 @@ class ContainerContentsView(APIView):
     permission_classes = [IsActiveStaff]
     serializer_class = GenericObjectSerializer
 
-    @extend_schema(tags=["Containers"], summary="Get container contents", request=None, responses={200: ContainerContentsSerializer})
+    @extend_schema(tags=["Containers"], summary="Get container contents", request=None,
+                   description="Includes current units assigned to the container. Retired units are omitted.",
+                   responses={200: ContainerContentsSerializer})
     def get(self, request, pk, *args, **kwargs):
         # 593: local staff without the action get 403, but the module's 404 answers first (673).
         gate_local_action(request.user, rbac.Action.VIEW_INVENTORY, Box.objects.all(), pk=pk,
@@ -176,7 +201,8 @@ class ContainerContentsView(APIView):
                 ],
                 "assets": [
                     {"id": a.id, "asset_tag": a.asset_tag, "product": a.product.name, "status": a.status}
-                    for a in box.assets.select_related("product").order_by("asset_tag")
+                    for a in box.assets.exclude(status=InventoryAsset.Status.RETIRED)
+                    .select_related("product").order_by("asset_tag")
                 ],
                 "children": BoxSerializer(children, many=True).data,
             }

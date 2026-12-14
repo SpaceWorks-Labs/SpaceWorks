@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { ConfirmDialog } from "../../components/ui";
-import { addTeammate, removeTeammate, useProjectMutation, useTeammateSearch } from "./api";
+import { addTeammate, removeTeammate, usePendingInvites, useProjectMutation, useTeammateSearch } from "./api";
 import { StructuredApiError } from "../../lib/api";
 import { errorText } from "./errorText";
 import type { ShowcaseProject } from "./types";
@@ -29,7 +29,10 @@ export function ProjectTeam({ project, selfId, onLeft }: { project: ShowcaseProj
   const add = useProjectMutation(addTeammate);
   const remove = useProjectMutation(removeTeammate);
   const isOwner = Boolean(project.is_owner);
-  const taken = new Set([project.owner?.account_id, ...project.teammates.map(person => person.account_id)]);
+  const { invites, cancel, refresh } = usePendingInvites(project.id, selfId, isOwner);
+  const pending = invites.data ?? [];
+  const taken = new Set([project.owner?.account_id, ...project.teammates.map(person => person.account_id),
+    ...pending.map(person => person.account_id)]);
   const results = (search.data?.results ?? []).filter(person => !taken.has(person.account_id));
   const [invited, setInvited] = useState(false);
   return <div className="grid gap-3">
@@ -40,6 +43,16 @@ export function ProjectTeam({ project, selfId, onLeft }: { project: ShowcaseProj
         onClick={() => { remove.reset(); setRemoving({ userId: person.account_id!, name: person.display_name }); }}>{t`Remove ${person.display_name}`}</button> : null}
     </li>)}</ul> : <p className="text-sm text-muted">{t`No teammates yet.`}</p>}
     {isOwner ? <div className="grid gap-2">
+      {invites.isLoading ? <p role="status" className="text-sm text-muted">{t`Loading invitations…`}</p> : null}
+      {invites.error || cancel.error ? <p role="alert" className="text-sm text-danger">{errorText(invites.error ?? cancel.error)}</p> : null}
+      {pending.length ? <div className="grid gap-2">
+        <span className="text-sm font-semibold text-ink">{t`Pending invitations`}</span>
+        <ul className="grid gap-2">{pending.map(invite => <li key={invite.id} className="flex flex-wrap items-center justify-between gap-2">
+          <span className="break-words">{invite.display_name}</span>
+          <button type="button" className="desk-button-ghost" disabled={cancel.isPending}
+            onClick={() => cancel.mutate(invite.id, { onSuccess: () => setInvited(false) })}>{t`Cancel invitation for ${invite.display_name}`}</button>
+        </li>)}</ul>
+      </div> : null}
       <label className="grid gap-1 text-sm">{t`Add a teammate by name or handle`}
         <input className="desk-input sm:max-w-sm" value={query} onChange={event => setQuery(event.target.value)} /></label>
       <p className="text-xs text-muted">{t`You can add people from your own spaces. The project then shows on their profile too, and they can edit it.`}</p>
@@ -47,7 +60,7 @@ export function ProjectTeam({ project, selfId, onLeft }: { project: ShowcaseProj
       {search.error ? <p role="alert" className="text-sm text-danger">{errorText(search.error)}</p> : null}
       <ul className="grid gap-2">{results.map(person => <li key={person.account_id} className="flex flex-wrap items-center justify-between gap-2">
         <span className="break-words text-ink">{person.display_name}{person.handle ? <span className="text-muted"> @{person.handle}</span> : null}</span>
-        <button type="button" className="desk-button" disabled={add.isPending} onClick={() => person.account_id !== undefined && add.mutate({ id: project.id, accountId: person.account_id }, { onSuccess: saved => { setQuery(""); setInvited(!(saved as ShowcaseProject).teammates.some((mate: { account_id?: number }) => mate.account_id === person.account_id)); } })}>{t`Add ${person.display_name}`}</button>
+        <button type="button" className="desk-button" disabled={add.isPending} onClick={() => person.account_id !== undefined && add.mutate({ id: project.id, accountId: person.account_id }, { onSuccess: saved => { setQuery(""); setInvited(!(saved as ShowcaseProject).teammates.some((mate: { account_id?: number }) => mate.account_id === person.account_id)); void refresh(); } })}>{t`Add ${person.display_name}`}</button>
       </li>)}</ul>
     </div> : selfId !== null ? <div><button type="button" className="desk-button-danger" disabled={remove.isPending}
       onClick={() => { remove.reset(); setLeaving(true); }}>{t`Leave project`}</button></div> : null}

@@ -21,12 +21,18 @@ import { usePendingIntakeOwner } from "./usePendingIntakeOwner";
 import { getSessionOwner, hasSessionIdentity } from "../../lib/api/sessionTokens";
 import { onSessionCleared } from "../../lib/api/sessionContext";
 import { memberRequest } from "../../lib/api";
-import { eligibilityMessage } from "../../lib/eligibilityCopy";
+import { eligibilityMessage, refusalCode } from "../../lib/eligibilityCopy";
 import { acquireOrdinary, notifyOrdinary, ordinaryEntry } from "./ordinaryRequestFence";
 import { tenantPath, useOptionalTenant } from "../../lib/tenant";
 import { stashCartForSignIn } from "./publicInventory/cartHandoff";
 import { formatDateTime } from "../../lib/format";
+import { accountStatusRefusal, StructuredApiError } from "../../lib/api/errors";
+import { useOutstandingSelfCheckout } from "../members/borrowingHistoryApi";
 import { statusStageLabel } from "../../components/ui/StatusStepper";
+import { DEFAULT_PRESETS, presenceKeys, usePresenceCurrent, type PresenceCurrent } from "../presence/api";
+import { PresenceCheckInSheet } from "../presence/PresenceCheckInSheet";
+import { useTenantBootstrap } from "./usePublicInventory";
+import { useJobSubmissionKey } from "../machine-jobs/useJobSubmissionKey";
 
 export type ActiveTab = "borrow" | "scan";
 
@@ -85,8 +91,8 @@ export function PublicRequestPanel({
   const [historyError, setHistoryError] = useState(false);
   const identityAdmitted = () => {
     const current = getSessionOwner("person");
-    const verified = queryClient.getQueryData<{ id: number }>(["member", "cards-account"]);
-    return Boolean(current && current === session.owner && verified && current === String(verified.id));
+    const verified = queryClient.getQueryState<{ id: number }>(["member", "cards-account"]);
+    return Boolean(!verified?.error && current && current === session.owner && current === String(verified?.data?.id));
   };
   const admitted = () => identityAdmitted() && !ordinary.busy && !ordinary.unknown;
   const scope = ordinaryScope;
@@ -117,10 +123,13 @@ export function PublicRequestPanel({
   }, [selectedOwner, scope, session.owner, onContextDone, pendingAtRender]);
   const contextualLocked = parentLocked || lockedScope === scope;
   const [ownTab, setOwnTab] = useState<ActiveTab>("borrow");
-  // "Scan a tool" is the self-checkout surface: without `inventory.self_checkout` every step
-  // of it is refused, so the tab is not offered at all (an unknown switch list keeps it).
   const selfCheckout = !features || features.includes("inventory.self_checkout");
-  const activeTab = selfCheckout ? controlledTab ?? ownTab : "borrow";
+  const accountRefusal = session.owner ? accountStatusRefusal(identity.error) : null;
+  const restricted = accountRefusal === "restricted";
+  const outstanding = useOutstandingSelfCheckout(makerspaceId, session.owner ?? "",
+    contextual && requestAccess !== "contact" && (!selfCheckout || disabled || restricted));
+  const canScanTool = (!disabled && selfCheckout && !accountRefusal) || ((restricted || !accountRefusal) && outstanding.data);
+  const activeTab = canScanTool ? (restricted || disabled ? "scan" : controlledTab ?? ownTab) : "borrow";
   const setActiveTab = (tab: ActiveTab) => { setOwnTab(tab); onActiveTabChange?.(tab); };
   const ownDraft = useRequestDraft();
   const draft = draftProp ?? ownDraft;
@@ -136,32 +145,30 @@ export function PublicRequestPanel({
   const contactMode = requestAccess === "contact";
   // `request_access` only says "contact"; members vs any-account follows the membership module.
   const membershipBorrowing = modules.includes("membership");
+  const canCheckIn = verifiedOwner && !contactMode && !disabled && !accountRefusal;
+  const presenceOn = membershipBorrowing && modules.includes("presence");
+  const [checkInScope, setCheckInScope] = useState<string>();
   const contact = useContactRequest(makerspaceSlug, draft, contactMode);
-  const totalItems = useMemo(
-    () => items.reduce((total, item) => total + item.quantity, 0),
-    [items],
-  );
+  const totalItems = useMemo(() => items.reduce((total, item) => total + item.quantity, 0), [items]);
+  const submission = useJobSubmissionKey();
 
   const submitMutation = useMutation({
-    mutationFn: (_attempt: { owner: string; done?: (definite: boolean) => boolean }) =>
-      (!contactMode && !identityAdmitted()) ? Promise.reject(new Error(t`Session changed.`)) : submitPublicRequest(
-        makerspaceSlug,
-        {
-          requested_for: requestedFor.trim(),
-          items: items.map((item) => ({
-            product_id: item.productId,
-            quantity: item.quantity,
-          })),
-          website,
-          ...(reservations ? pickupWindowPayload(pickup) : {}),
-          ...contact.payload,
-        },
-      ),
+    mutationFn: (_attempt: { owner: string; done?: (definite: boolean) => boolean }) => {
+      if (!contactMode && !identityAdmitted()) throw new Error(t`Session changed.`);
+      const payload = {
+        requested_for: requestedFor.trim(),
+        items: items.map(item => ({ product_id: item.productId, quantity: item.quantity })),
+        website, ...(reservations ? pickupWindowPayload(pickup) : {}), ...contact.payload,
+      };
+      return contactMode ? submitPublicRequest(makerspaceSlug, payload)
+        : submitPublicRequest(makerspaceSlug, payload, submission.keyFor(scope, payload));
+    },
     // The previous banner must not survive into the next attempt.
     onMutate: () => { setSubmitted(false); setPlanSubmitted(undefined); onNewRequest?.(); },
     onSuccess: (_result, attempt) => {
       if (attempt.done && !attempt.done(true)) return;
       if (!contactMode && (!identityAdmitted() || getSessionOwner("person") !== attempt.owner)) return;
+      submission.reset();
       invalidatePublicInventory(queryClient, makerspaceSlug);
       setSubmitted(true);
       onClear();
@@ -170,16 +177,29 @@ export function PublicRequestPanel({
       setPickup({ from: "", until: "" });
       contact.clear();
     },
-    onError: (error, attempt) => { attempt.done?.((error as { status?: number }).status === 400); },
+    onError: (error, attempt) => {
+      const refused = error instanceof StructuredApiError && error.status === 403 && refusalCode(error) === "presence_required";
+      const currentAttempt = attempt.done?.(refused || (error as { status?: number }).status === 400);
+      if (refused && currentAttempt && identityAdmitted() && liveScope.current.scope === scope) {
+        queryClient.setQueryData<PresenceCurrent>(presenceKeys.member(makerspaceSlug),
+          current => ({ ...current, active: false, session: null }));
+      }
+    },
   });
 
+  const presenceRefused = submitMutation.error instanceof StructuredApiError
+    && submitMutation.error.status === 403 && refusalCode(submitMutation.error) === "presence_required";
+  const checkPresence = canCheckIn && (presenceOn || presenceRefused);
+  const presence = usePresenceCurrent(makerspaceSlug, checkPresence && activeTab === "borrow" && items.length > 0);
+  const needsPresence = checkPresence && presence.data?.active === false;
+  const bootstrap = useTenantBootstrap(makerspaceSlug, needsPresence && checkInScope === scope);
   const canSubmit =
     requestedFor.trim().length > 0 &&
     items.length > 0 &&
     contact.ready &&
-    (contactMode || verifiedOwner) &&
+    !accountRefusal && (contactMode || verifiedOwner && !identity.error) &&
     !(reservations && pickupWindowProblem(pickup)) &&
-    !submitMutation.isPending && !contextualLocked && !ordinary.busy && !ordinary.unknown;
+    !needsPresence && !submitMutation.isPending && !contextualLocked && !ordinary.busy && !ordinary.unknown;
 
   // No cards inside this panel: its host already frames it (the public "Your request" card, the
   // desk kiosk's card), and every nested card's padding took width from a ~300px desktop column.
@@ -188,7 +208,8 @@ export function PublicRequestPanel({
   return (
     <div data-replay-block className="grid min-w-0 gap-4 xl:flex xl:max-h-[calc(100dvh-9rem)] xl:flex-col">
       {planConfirmed || planSubmittedScope === scope ? <p role="status">{t`Consumable plan saved. No equipment was issued or stock used.`}</p> : null}
-      {disabled ? (
+      {accountRefusal ? <div className="grid gap-2 text-sm" role="status"><p>{eligibilityMessage(identity.error)}</p><a className="desk-button w-fit" href={tenantPath(tenantMode, makerspaceSlug, "member/payments")}>{t`Payments & receipts`}</a></div> : !contactMode && session.owner && identity.error ? <div className="grid gap-2 text-sm" role="alert"><p>{t`Couldn’t verify your signed-in account. Try again before submitting.`}</p><button type="button" className="desk-button w-fit" disabled={identity.isFetching} onClick={() => void identity.refetch()}>{t`Retry`}</button></div> : null}
+      {disabled && activeTab !== "scan" ? (
         <div>
           <p className="eyebrow text-brand-ink">
             {t`Requests`}</p>
@@ -215,7 +236,7 @@ export function PublicRequestPanel({
               href={`${tenantPath(tenantMode, makerspaceSlug, "member")}?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`}>{t`Sign in to borrow`}</a> : null}
           </div>
 
-          {selfCheckout ? <div className="shrink-0 [&>[role=radiogroup]]:flex [&>[role=radiogroup]]:w-full [&_[role=radio]]:flex-1">
+          {canScanTool && !restricted && !disabled ? <div className="shrink-0 [&>[role=radiogroup]]:flex [&>[role=radiogroup]]:w-full [&_[role=radio]]:flex-1">
             <SegmentedControl label={t`Request actions`} value={activeTab} options={[{ value: "borrow", label: t`Borrow request` }, { value: "scan", label: t`Scan a tool` }]} onChange={value => setActiveTab(value as ActiveTab)} />
           </div> : null}
 
@@ -229,7 +250,7 @@ export function PublicRequestPanel({
                   canSubmit={canSubmit}
                   items={items}
                   requestedFor={requestedFor}
-                  submitError={eligibilityMessage(submitMutation.error) ?? submitMutation.error?.message}
+                  submitError={canCheckIn && presenceRefused ? undefined : eligibilityMessage(submitMutation.error) ?? submitMutation.error?.message}
                   submitPending={submitMutation.isPending}
                   submitted={submitted}
                   historyHref={!contactMode ? tenantPath(tenantMode, makerspaceSlug, "member/loans/history") : undefined}
@@ -240,8 +261,12 @@ export function PublicRequestPanel({
                   website={website}
                   onWebsiteChange={setWebsite}
                   contact={contact.details}
-                  extraFields={reservations ? <PickupWindowFields value={pickup} onChange={setPickup} /> : null}
+                  extraFields={<>{reservations ? <PickupWindowFields value={pickup} onChange={setPickup} /> : null}
+                    {needsPresence && items.length ? <button type="button" className="desk-button" onClick={() => setCheckInScope(scope)}>{t`Check in to borrow`}</button> : null}</>}
                 />
+                {needsPresence && checkInScope === scope && !bootstrap.isLoading ? <PresenceCheckInSheet open slug={makerspaceSlug} member
+                  presets={presence.data?.presets?.length ? presence.data.presets : DEFAULT_PRESETS} optOutAllowed={presence.data?.personal_opt_out_allowed}
+                  selfCheckIn={Boolean(bootstrap.data?.makerspace.geofence_enabled)} onClose={() => setCheckInScope(undefined)} /> : null}
                 {ordinary.unknown && !ordinary.busy ? <div className="mt-3 grid gap-2 text-sm" role="status"><p className="text-ink">{t`The previous request may have been submitted. Review your borrowing history before making another.`}</p><button type="button" className="desk-button w-fit" onClick={() => { if (!identityAdmitted() || !makerspaceId) return; setHistoryError(false); void memberRequest<{ results: { id: number; status: string; created_at: string }[] }>(`/member/makerspaces/${makerspaceId}/borrowing-history?period=all&page=1`).then(page => { if (identityAdmitted()) setHistory({ scope, rows: page.results }); }).catch(() => setHistoryError(true)); }}>{t`Load my borrowing history`}</button>{historyError ? <p className="text-danger" role="alert">{t`History is unavailable. Try again before starting another request.`}</p> : null}{history?.scope === scope ? <>{history.rows.length ? <ul className="grid gap-1">{history.rows.map(row => <li key={row.id}>{t`Request #${row.id}`} · {statusStageLabel(row.status)} · {formatDateTime(row.created_at)}</li>)}</ul> : <p className="text-muted">{t`No earlier requests found.`}</p>}<a className="desk-button w-fit" href={tenantPath(tenantMode, makerspaceSlug, "member/loans/history")}>{t`Open full borrowing history`}</a><button type="button" className="desk-button w-fit" onClick={() => { if (!identityAdmitted() || ordinary.busy) return; ordinary.unknown = false; setHistory(undefined); notifyOrdinary(ordinary); }}>{t`I reviewed my history; start another request`}</button></> : null}</div> : null}
                 {contextualLocked && !modules.includes("events") && !modules.includes("bookings") ? <p role="status">{t`A previous request may have been submitted. Review your request history before making another.`}</p> : null}
                 {contextual && !contactMode && makerspaceId && verifiedOwner ? <ContextualRequest key={`${scope}:${modules.includes("events")}:${modules.includes("bookings")}`} scope={scope} slug={makerspaceSlug} makerspaceId={makerspaceId} eventsEnabled={modules.includes("events")} bookingsEnabled={modules.includes("bookings")} fields={{ requested_for: requestedFor.trim(), items: items.map(item => ({ product_id: item.productId, quantity: item.quantity })), website, ...(reservations ? pickupWindowPayload(pickup) : {}) }} canSubmit={requestedFor.trim().length > 0 && !(reservations && pickupWindowProblem(pickup)) && !submitMutation.isPending} admitted={admitted} pendingOwner={pendingOwner ?? localOwner} onLock={() => { setLockedScope(scope); setPlanSubmitted(undefined); onNewRequest?.(); onContextLock?.(); }} onDenied={() => { setLockedScope(undefined); onContextDone?.(); }} onSuccess={contextSuccess} /> : null}
@@ -260,8 +285,9 @@ export function PublicRequestPanel({
                 {!contactMode && !session.owner ? <p className="text-sm text-muted" role="status">{t`Sign in to check out or return a tool. Use Sign in to borrow above; you come back to this page.`}</p>
                   : <PublicToolScanPanel
                   makerspaceSlug={makerspaceSlug}
+                  makerspaceId={makerspaceId}
                   requestAccess={requestAccess}
-                  borrowOff={contactMode && Boolean(features) && !features?.includes("inventory.contact_self_checkout")}
+                  borrowOff={!selfCheckout || restricted || disabled || (contactMode && Boolean(features) && !features?.includes("inventory.contact_self_checkout"))}
                 />}
               </div>
             ) : null}

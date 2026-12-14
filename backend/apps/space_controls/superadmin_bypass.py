@@ -17,6 +17,8 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 
+from django.db import transaction
+
 from apps.accounts.platform_authority import is_platform_superadmin
 
 HEADER = "space_control_bypass_actor"
@@ -29,6 +31,7 @@ class Bypass:
     actor: object = None
     phase: str = "pending"  # pending | dispatched | confirmed | control | revoked
     audited: set = field(default_factory=set)
+    pending_audits: dict = field(default_factory=dict)
 
 
 @contextmanager
@@ -97,13 +100,18 @@ def allows(makerspace_id, restricted):
     if bypass is None or bypass.phase in ("revoked", "dispatched"):
         return False
     if bypass.actor is not None and makerspace_id not in bypass.audited:
-        bypass.audited.add(makerspace_id)
         from apps.audit import services as audit
+        from apps.audit.models import AuditLog
         from apps.makerspaces.models import Makerspace
 
+        pending_id = bypass.pending_audits.get(makerspace_id)
+        if pending_id is not None and AuditLog.objects.filter(pk=pending_id).exists():
+            return True
         space = Makerspace.objects.filter(pk=makerspace_id).first()
-        audit.record(bypass.actor, "space_control.superadmin_bypass", makerspace=space, target=space,
-                     meta={"bypass_space_control": restricted, "path": bypass.label[:200]})
+        row = audit.record(bypass.actor, "space_control.superadmin_bypass", makerspace=space, target=space,
+                           meta={"bypass_space_control": restricted, "path": bypass.label[:200]})
+        bypass.pending_audits[makerspace_id] = row.pk
+        transaction.on_commit(lambda: bypass.audited.add(makerspace_id))
     return True
 
 

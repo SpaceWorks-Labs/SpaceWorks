@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { CoverPhotoEditor } from "./eventProgramme/CoverPhotoEditor";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { staffRequest } from "../../lib/api";
 import { ActionControl, Field, SettingsSection, StatusPill } from "../../components/ui";
@@ -37,6 +37,7 @@ function WebsiteDraftEditor({ target, canEdit, canPublish, status, inheritedImag
   const [alt, setAlt] = useState("");
   const [coverPending, setCoverPending] = useState(false);
   const [file, setFile] = useState<File | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [replaceId, setReplaceId] = useState<number | undefined>();
   const save = useWebsiteSave(target);
   const release = useWebsiteRelease(target);
@@ -59,6 +60,7 @@ function WebsiteDraftEditor({ target, canEdit, canPublish, status, inheritedImag
   const pending = save.isPending || release.isPending || asset.isPending || coverPending;
   const dirty = Boolean(local && JSON.stringify(local.draft) !== JSON.stringify(local.base));
   const conflict = dirty && JSON.stringify(local?.base) !== JSON.stringify(query.data);
+  const replacementUnavailable = replaceId !== undefined && !draft?.assets?.some(image => image.id === replaceId);
   const error = query.error || save.error || release.error || asset.error;
   return <section className="grid min-w-0 gap-6" aria-labelledby="event-website-title">
     <div className="flex flex-wrap items-start justify-between gap-4">
@@ -105,11 +107,31 @@ function WebsiteDraftEditor({ target, canEdit, canPublish, status, inheritedImag
           await asset.mutateAsync(data);
         }} />
         <p className="mt-3 text-sm text-muted">{t`Prepared images stay private. Choose one in your website sections, save the draft, then release it when ready.`}</p>
-        <form className="grid gap-4 py-5 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (!file) return; const data = new FormData(); data.set("file", file); data.set("alt_text", alt); data.set("revision", String(draft.revision)); if (replaceId) data.set("replace_id", String(replaceId)); asset.mutate(data); }}>
+        <form className="grid gap-4 py-5 sm:grid-cols-2" onSubmit={(e) => {
+          e.preventDefault();
+          if (!file || pending || dirty || replacementUnavailable || (replaceId && draft.inherited)) return;
+          const data = new FormData();
+          data.set("file", file);
+          data.set("alt_text", alt);
+          data.set("revision", String(draft.revision));
+          if (replaceId) data.set("replace_id", String(replaceId));
+          asset.mutate(data, { onSuccess: () => {
+            setReplaceId(undefined);
+            setFile(null);
+            setAlt("");
+            if (fileInput.current) fileInput.current.value = "";
+          } });
+        }}>
           <Field label={t`Image description`}><input className="desk-input w-full min-w-0" required maxLength={200} value={alt} onChange={(e) => setAlt(e.target.value)} /></Field>
-          <Field label={t`Replace image`}><select className="desk-input w-full min-w-0" value={replaceId ?? ""} onChange={(e) => setReplaceId(e.target.value ? Number(e.target.value) : undefined)}><option value="">{t`Upload new image`}</option>{draft.assets?.map((image) => <option key={image.id} value={image.id}>{image.alt_text}</option>)}</select></Field>
-          <Field label={t`Image file`} className="sm:col-span-2"><input className="desk-input w-full min-w-0" type="file" required accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
-          <button className="desk-button justify-self-start sm:col-span-2" type="submit" disabled={pending || dirty || Boolean(replaceId && draft.inherited)}>{asset.isPending ? <><BoxArt size={16} mono />{t`Uploading…`}</> : t`Upload image (up to 5 MB)`}</button>
+          <Field label={t`Replace image`} hint={replacementUnavailable ? t`The selected image is no longer available. Choose another image or upload a new one.` : undefined}>
+            <select className="desk-input w-full min-w-0" value={replaceId ?? ""} onChange={(e) => setReplaceId(e.target.value ? Number(e.target.value) : undefined)}>
+              <option value="">{t`Upload new image`}</option>
+              {replacementUnavailable ? <option value={replaceId} disabled>{t`Image unavailable`}</option> : null}
+              {draft.assets?.map((image) => <option key={image.id} value={image.id}>{image.alt_text}</option>)}
+            </select>
+          </Field>
+          <Field label={t`Image file`} className="sm:col-span-2"><input ref={fileInput} className="desk-input w-full min-w-0" type="file" required accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
+          <button className="desk-button justify-self-start sm:col-span-2" type="submit" disabled={pending || dirty || replacementUnavailable || Boolean(replaceId && draft.inherited)}>{asset.isPending ? <><BoxArt size={16} mono />{t`Uploading…`}</> : t`Upload image (up to 5 MB)`}</button>
           {draft.assets?.length ? <ul className="grid gap-2 sm:col-span-2" aria-label={t`Website images`}>{draft.assets.map((image) => <li key={image.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3">
             <span className="min-w-0 break-words text-sm text-ink">{image.alt_text}</span>
             <ActionControl action={{ label: image.pinned ? t`Delete ${image.alt_text} (retained by a revision)` : t`Delete ${image.alt_text}`, tone: "danger",

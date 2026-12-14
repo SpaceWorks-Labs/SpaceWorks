@@ -131,14 +131,18 @@ def _project_authority(series, event):
         project_organizer(source, [event])
 
 
-def _materialize_locked(series, *, actor, now):
-    from .registration_access import validate_event_audience
-    validate_event_audience(series)
+def pending_occurrences(series, *, now):
     generated = occurrences(series, now=now)
     existing = set(
         Event.objects.filter(series=series).values_list("series_occurrence_key", flat=True)
     )
-    pending = [item for item in generated if item.key not in existing]
+    return [item for item in generated if item.key not in existing]
+
+
+def _materialize_locked(series, *, actor, now):
+    from .registration_access import validate_event_audience
+    validate_event_audience(series)
+    pending = pending_occurrences(series, now=now)
     if series.status == EventSeries.Status.PUBLISHED and pending:
         limits.check_quota(series.makerspace, "events", adding=len(pending))
     elif pending:

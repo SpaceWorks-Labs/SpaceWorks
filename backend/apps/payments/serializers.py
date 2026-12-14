@@ -38,6 +38,7 @@ class MemberPaymentSerializer(serializers.ModelSerializer):
     subject_label = serializers.SerializerMethodField()
     checkout_url = serializers.SerializerMethodField()
     online_payment_available = serializers.SerializerMethodField()
+    continue_in_app = serializers.SerializerMethodField()
     settlement = serializers.SerializerMethodField()
     # The receipt for money sent back. `Refund.reason` was always meant to be shown on
     # the receipt, yet the payer had no way to see that a refund existed at all.
@@ -59,7 +60,7 @@ class MemberPaymentSerializer(serializers.ModelSerializer):
         fields = (
             "id", "subject_type", "subject_label", "status", "amount", "currency",
             "due_at", "due_date", "due_state",
-            "checkout_url", "online_payment_available", "settlement",
+            "checkout_url", "online_payment_available", "continue_in_app", "settlement",
             "refunded_amount", "refunds", "refund_case", "refund_requestable", "created_at",
             "method_label", "offline_collection",
         )
@@ -84,14 +85,16 @@ class MemberPaymentSerializer(serializers.ModelSerializer):
             return False
         if payment.subject_type == Payment.SubjectType.LOAN_DEPOSIT:
             return False
+        from apps.payments.refund_policy import refund_principal
+
         cases = self._cases(payment)
-        if any(case.status in RefundCase.ACTIVE_STATUSES and (case.kind == RefundCase.Kind.REQUEST
-                                                                or case.requested_by_id) for case in cases):
+        if any(not case.separate_capture and case.status in RefundCase.ACTIVE_STATUSES
+               and (case.kind == RefundCase.Kind.REQUEST or case.requested_by_id) for case in cases):
             return False
         counted = sum((row.amount for row in payment.refunds.all()
-                       if row.status in Refund.COUNTED_STATUSES and not hasattr(row, "amended_by")),
-                      Decimal("0.00"))
-        return counted < payment.amount
+                       if row.status in Refund.COUNTED_STATUSES and not hasattr(row, "amended_by")
+                       and not row.capture_payment_key), Decimal("0.00"))
+        return counted < refund_principal(payment)
 
     def get_refunded_amount(self, payment) -> Decimal:
         return refunded_total(payment)
@@ -112,16 +115,31 @@ class MemberPaymentSerializer(serializers.ModelSerializer):
         labels = self.context.get("payment_subject_labels", {})
         return subject_label(payment, labels)
 
+    def _cancelled_pending_subject(self, payment):
+        from apps.payments.checkout_subject import subject_is_cancelled
+
+        if payment.status != Payment.Status.PENDING:
+            return False
+        known = self.context.get("cancelled_pending_payment_ids")
+        if known is not None:
+            return payment.pk in known
+        cancelled = self.context.setdefault("payment_cancelled_subjects", {})
+        if payment.pk not in cancelled:
+            cancelled[payment.pk] = subject_is_cancelled(payment)
+        return cancelled[payment.pk]
+
     def get_checkout_url(self, payment) -> str:
         # Either rail: a Razorpay link lives only in the generic column, and reading the
         # Stripe one alone hid every live Razorpay link from the member who owed it.
         from apps.payments.checkout_coordination import settlement_in_progress
         from apps.payments.checkout_expiry import live_checkout_url
 
+        if self.get_continue_in_app(payment):
+            return ""
         live = live_checkout_url(payment)
         # Payments audit 0.12.0 (D-6): while an "I paid" claim or a maker-checker proposal
         # is open, a still-live page would take a second payment of the same debt.
-        return "" if live and settlement_in_progress(payment) else live
+        return "" if live and (self._cancelled_pending_subject(payment) or settlement_in_progress(payment)) else live
 
     def get_online_payment_available(self, payment) -> bool:
         """Whether offering to pay online is honest for this charge.
@@ -132,6 +150,9 @@ class MemberPaymentSerializer(serializers.ModelSerializer):
         """
         from apps.payments.availability import online_payments_enabled_for
 
+        if (self.get_continue_in_app(payment) and not self.context.get("native_session")
+                or self._cancelled_pending_subject(payment)):
+            return False
         rails = self.context.get("payment_rails")
         if rails is not None:
             # Keyed by (owning makerspace, subject type): both decide the answer, and a
@@ -140,6 +161,10 @@ class MemberPaymentSerializer(serializers.ModelSerializer):
             if key in rails:
                 return bool(rails[key])
         return online_payments_enabled_for(payment)
+
+    def get_continue_in_app(self, payment) -> bool:
+        return (payment.status == Payment.Status.PENDING
+                and payment.online_rail == Payment.OnlineRail.NATIVE_PAYMENT_INTENT)
 
     @extend_schema_field(MemberSettlementSerializer(allow_null=True))
     def get_settlement(self, payment):
@@ -195,14 +220,18 @@ class StaffPaymentSerializer(MemberPaymentSerializer):
     refund_case = None
     refund_requestable = None
     offline_collection = None
+    continue_in_app = None
     # Machine-queue summaries do not render aging. Keep local-day lookups on the
     # ledger/history surfaces whose queries fetch the owning makerspace in bulk.
     due_state = None
     due_date = None
 
+    def get_continue_in_app(self, payment) -> bool:
+        return False
+
     class Meta(MemberPaymentSerializer.Meta):
         fields = tuple(
             name for name in MemberPaymentSerializer.Meta.fields
             if name not in {"refunded_amount", "refunds", "refund_case", "refund_requestable",
-                            "due_at", "due_date", "due_state", "offline_collection", "method_label"}
+                            "due_at", "due_date", "due_state", "offline_collection", "method_label", "continue_in_app"}
         )

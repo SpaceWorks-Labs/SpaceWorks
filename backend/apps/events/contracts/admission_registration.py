@@ -55,9 +55,27 @@ def subject_conflict(*, event_id, reviewer_id, application_ids):
 
 
 def reviewer_candidates(*, event_id):
-    event = Event.objects.get(pk=event_id)
-    return tuple(actor.pk for actor in User.objects.filter(is_active=True, access_status="active",
-        is_tenant_dump_stub=False).order_by("pk") if event_authority.can(actor, event, "review_applications"))
+    from django.db.models import Q
+    from apps.accounts.staff_identity import staff_holder_q
+    from apps.events.models import EventStaffGrant
+    from apps.organizations.models import OrganizationMembership
+
+    event = Event.objects.select_related("makerspace", "series").get(pk=event_id)
+    targets = Q(event_id=event.pk)
+    organizations = Q(organization__makerspace_links__makerspace_id=event.makerspace_id) | Q(
+        organization__organized_events__event_id=event.pk)
+    if event.series_id:
+        targets |= Q(series_id=event.series_id)
+        organizations |= Q(organization__organized_event_series__series_id=event.series_id)
+    grantees = EventStaffGrant.objects.filter(
+        targets, makerspace_id=event.makerspace_id, revoked_at__isnull=True).values("user_id")
+    org_members = OrganizationMembership.objects.filter(
+        organizations, status="active", organization__is_active=True).values("user_id")
+    candidates = User.objects.filter(
+        staff_holder_q(event.makerspace_id) | Q(pk__in=grantees) | Q(pk__in=org_members) |
+        Q(is_superuser=True) | Q(role=User.Role.SUPERADMIN),
+        is_active=True, access_status="active", is_tenant_dump_stub=False).order_by("pk")
+    return tuple(actor.pk for actor in candidates if event_authority.can(actor, event, "review_applications"))
 
 
 def enqueue_notice(*, event_id, member_id, application_id, revision, kind):

@@ -84,11 +84,12 @@ class NotificationDeliveryLog(models.Model):
     error = models.TextField(blank=True)
     attempts = models.PositiveIntegerField(default=0)
     retry_generation = models.PositiveIntegerField(default=0)
+    quota_reserved_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     sent_at = models.DateTimeField(null=True, blank=True)
     # Rotated by every claim/takeover; worker writes are conditional on it (delivery_lease.py).
-    lease_token = models.CharField(max_length=32, blank=True, default="")
+    lease_token = models.CharField(max_length=32, blank=True, default="", db_default="")
 
     class Meta:
         indexes = [

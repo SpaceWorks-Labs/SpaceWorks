@@ -41,7 +41,7 @@ export function JobActionDialog({ job, action: initialAction, makerspaceId, type
   const profile = useJobConsumables(makerspaceId, job.id, CONSUMABLE_ACTIONS.includes(action));
   const profileRows = activeRows(profile.data);
   const blocker = jobFormBlocker(action, values) ?? (consumableBlocker(action, profile.data, entries) || null);
-  const submit = () => run.mutate({ id: job.id, action, body: jobActionBody(action, values, { hasPool, printer, entries: consumableEntries(action, profile.data, entries) }) }, {
+  const submit = () => run.mutate({ id: job.id, action, machineId: job.assigned_machine?.id, body: jobActionBody(action, values, { hasPool, printer, entries: consumableEntries(action, profile.data, entries) }) }, {
     onSuccess: onClose,
     onError: error => {
       if (action === "accept" && errorCode(error) === "quote_required") {

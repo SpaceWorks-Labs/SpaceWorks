@@ -38,13 +38,13 @@ export type StaffIncidentReport = IncidentReport & { area?: IncidentArea; involv
 export type IncidentPatch = Partial<Pick<Incident, "status" | "severity" | "area" | "resolution_note">>;
 export type IncidentFilters = { status: string; severity: string; area: string; kind: string };
 
-export const KIND_LABELS: Record<IncidentKind, string> = { incident: t`Incident`, near_miss: t`Near miss` };
-export const SEVERITY_LABELS: Record<IncidentSeverity, string> = { low: t`Low`, medium: t`Medium`, high: t`High`, critical: t`Critical` };
+export const KIND_LABELS: Record<IncidentKind, string> = { get incident() { return t`Incident`; }, get near_miss() { return t`Near miss`; } };
+export const SEVERITY_LABELS: Record<IncidentSeverity, string> = { get low() { return t`Low`; }, get medium() { return t`Medium`; }, get high() { return t`High`; }, get critical() { return t`Critical`; } };
 export const STATUS_LABELS: Record<IncidentStatus, string> = {
-  reported: t`Reported`, triaged: t`Triaged`, in_progress: t`In progress`, resolved: t`Resolved`, closed: t`Closed`,
+  get reported() { return t`Reported`; }, get triaged() { return t`Triaged`; }, get in_progress() { return t`In progress`; }, get resolved() { return t`Resolved`; }, get closed() { return t`Closed`; },
 };
 export const AREA_LABELS: Record<IncidentArea, string> = {
-  machines: t`Machines`, lending: t`Inventory`, events: t`Events`, bookings: t`Rooms and bookings`, other: t`Other`,
+  get machines() { return t`Machines`; }, get lending() { return t`Inventory`; }, get events() { return t`Events`; }, get bookings() { return t`Rooms and bookings`; }, get other() { return t`Other`; },
 };
 export const options = <K extends string>(labels: Record<K, string>) =>
   (Object.keys(labels) as K[]).map(value => ({ value, label: labels[value] }));

@@ -9,14 +9,14 @@ import { MemberAuthPanel } from "../members/MemberAuthPanel";
 
 type AcceptResult = { detail: string; challenge_required: boolean; makerspace?: { id: number; slug: string; name: string } };
 
-const COPY: Record<string, string> = {
+const copy = (): Record<string, string> => ({
   invite_email_mismatch: t`This invitation was sent to a different email address. Sign out and sign in with that account.`,
   proof_failed: t`That code is not right or has expired. Check it, or ask for a new one.`,
   already_staff: t`You already have a staff role in this makerspace.`,
   tenant_gated: t`This makerspace is temporarily read-only. Try again later.`,
-};
-const message = (error: unknown) => error instanceof StructuredApiError && error.code && COPY[error.code]
-  ? COPY[error.code] : error instanceof Error ? error.message : "Something went wrong. Try again.";
+});
+const message = (error: unknown) => (error instanceof StructuredApiError && error.code ? copy()[error.code] : undefined)
+  ?? (error instanceof Error ? error.message : t`Something went wrong. Try again.`);
 
 /**
  * Accept a staff-role invitation (one account per person): signed in to your own account
@@ -63,7 +63,7 @@ export function StaffInvitationAcceptPage() {
         disabledReason: t`Enter the 6-digit code from the email.`, onClick: () => confirm.mutate() }}
     escape={send.data && !done ? { label: t`Send a new code`, disabled: send.isPending || confirm.isPending, onClick: () => { confirm.reset(); send.mutate(); } } : undefined}
     content={<div className="grid gap-3">
-      {send.data && !done ? <label className="grid gap-2 text-sm font-semibold" htmlFor="invite-code">6-digit code
+      {send.data && !done ? <label className="grid gap-2 text-sm font-semibold" htmlFor="invite-code">{t`6-digit code`}
         <input id="invite-code" className="desk-input w-full" autoComplete="one-time-code" inputMode="numeric" maxLength={6}
           aria-invalid={proofFailed || undefined} aria-describedby={proofFailed ? "staff-invite-error" : undefined}
           value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} />

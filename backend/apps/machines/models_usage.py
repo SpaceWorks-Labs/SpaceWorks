@@ -1,5 +1,6 @@
 from django.utils.translation import gettext_noop
 from django.conf import settings
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Q
 
@@ -7,6 +8,8 @@ from apps.encryption.mappers import ScopedPiiModelMixin, ScopedPiiQuerySet
 from apps.machines.metering import MeteringUnit
 from apps.machines.model_fields import PreservableCreatedAtField
 from apps.machines.models_catalog import Machine
+from apps.payments.money import MONEY
+from apps.payments.money_model import MoneyDecimalField
 
 
 class MachineUsageEntryQuerySet(ScopedPiiQuerySet):
@@ -51,6 +54,7 @@ class MachineUsageEntry(ScopedPiiModelMixin, models.Model):
     consumed_grams = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     metering_unit = models.CharField(max_length=12, choices=MeteringUnit.choices, default=MeteringUnit.WEIGHT)
     consumed_quantity = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    price = MoneyDecimalField(**MONEY, null=True, blank=True, validators=[MinValueValidator(0)])
     # Typed print usage keeps the historical manual-log contract rather than
     # flattening it into generic hours.  These are encrypted when scoped PII is
     # enabled and are deliberately absent from public projections.
@@ -98,6 +102,7 @@ class MachineUsageEntry(ScopedPiiModelMixin, models.Model):
                 condition=Q(consumed_quantity__gte=0),
                 name="machineusage_quantity_nonnegative",
             ),
+            models.CheckConstraint(condition=Q(price__gte=0), name="machineusage_price_nonnegative"),
         ]
 
     def __str__(self):

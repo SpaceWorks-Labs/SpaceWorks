@@ -30,8 +30,8 @@ function useNoReferrer() {
 /** Who the MFA-reset rule lets reset two-step sign-in for this person, from the server's answer. */
 function resetRule(result: NotMeResult) {
   const spaces = result.mfa_reset.space_managers_of.map(space => space.name);
-  const managers = spaces.length ? ` or the Space Manager of ${spaces.join(", ")}` : "";
-  return `Your passkeys and authenticator app were not changed. If you can't use them, ask the platform administrator${managers} to reset two-step sign-in.`;
+  if (spaces.length) return t`Your passkeys and authenticator app were not changed. If you can't use them, ask the platform administrator or the Space Manager of ${spaces.join(", ")} to reset two-step sign-in.`;
+  return t`Your passkeys and authenticator app were not changed. If you can't use them, ask the platform administrator to reset two-step sign-in.`;
 }
 
 /**
@@ -48,7 +48,7 @@ export function NotMePage() {
   const send = async () => {
     setState("sending"); setError("");
     try { setResult(await reportNotMe(token)); heldToken = ""; }
-    catch (failure) { setState("ready"); setError(authErrorMessage(failure, "We couldn't secure your account just now. Try again, or reset your password.")); }
+    catch (failure) { setState("ready"); setError(authErrorMessage(failure, t`We couldn't secure your account just now. Try again, or reset your password.`)); }
   };
   if (result) {
     return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "ShieldCheck", tone: "success" }} title={t`Your account is secured`}

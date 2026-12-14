@@ -38,8 +38,23 @@ def resume_card_jobs(limit=25):
     from django.utils import timezone
     from .cutouts import resume_stuck
     from .job_runner import run_chunk
-    from .models import CardJob
+    from .models import CardDesign, CardJob
+    from .notifications import design_published
+    from .staff_card_hooks import retry_staff_card_revocations
+    from apps.makerspaces.servability import servable_q
+    from apps.tenant_migration.gate_runtime import fanout_tenant_write
+
     resume_stuck(limit=bounded.rows(25))
+    retry_staff_card_revocations(limit=limit)
+    due_designs = CardDesign.objects.filter(
+        servable_q("makerspace"), archived_at__isnull=True, event__isnull=False,
+        event_reconcile_due_at__lte=timezone.now(),
+    ).order_by("event_reconcile_due_at", "pk")
+    counts = {"skipped": 0}
+    for design_id, space_id in bounded.items(list(due_designs.values_list("pk", "makerspace_id")[:bounded.rows(limit)])):
+        with fanout_tenant_write(space_id, operation="card_design.event_reconcile", counts=counts) as allowed:
+            if allowed:
+                design_published(design_id)
     rows = CardJob.objects.filter(state__in=("queued", "running")).filter(
         Q(lease_until__isnull=True) | Q(lease_until__lte=timezone.now())).order_by("pk")
     for job_id in bounded.items(list(rows.values_list("pk", flat=True)[:bounded.rows(limit, heavy=True)])):
@@ -57,13 +72,27 @@ def purge_expired_card_job_results(limit=200):
     from .models import CardJob
     from .photo_batch import purge_expired_batches
     from .photo_batch_apply import expire_stalled
-    from .storage import delete_quietly
+    from django.db.models import Q
+    from .jobs import RESULT_TTL
+    from .job_outputs import discard_parts
+    from .storage import StorageUnavailable, delete
     expire_stalled(limit=bounded.rows(20))
     purge_expired_batches(limit=bounded.rows(50))
-    rows = CardJob.objects.filter(result_expires_at__lte=timezone.now()).exclude(result_key="").order_by("pk")
+    now = timezone.now()
+    rows = CardJob.objects.filter(
+        (Q(result_expires_at__lte=now) & ~Q(result_key=""))
+        | (Q(finished_at__lte=now - RESULT_TTL) & ~Q(parts=[])),
+    ).order_by("finished_at", "pk")
     for job in bounded.items(list(rows[:bounded.rows(limit)])):
-        delete_quietly(job.result_key)
-        CardJob.objects.filter(pk=job.pk).update(result_key="", result_size=0)
+        if job.result_key and job.result_expires_at and job.result_expires_at <= now:
+            try:
+                delete(job.result_key)
+            except StorageUnavailable:
+                logger.warning("card_job_result_delete_failed", extra={"job_id": job.pk})
+            else:
+                CardJob.objects.filter(pk=job.pk, result_key=job.result_key).update(result_key="", result_size=0)
+        if job.parts:
+            discard_parts(job.pk)
 
 
 def dispatch_cutout(cutout_id):

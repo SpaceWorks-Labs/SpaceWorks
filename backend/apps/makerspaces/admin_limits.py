@@ -30,7 +30,7 @@ def _counted(obj, key):
     if key in {"machines", "api_clients", "boxes"}:
         return obj.is_active
     if key == "webhook_endpoints":
-        return obj.channel == "webhook"
+        return obj.channel == "webhook" and obj.is_active
     if key == "stocktake_sessions_monthly":
         from apps.managed_hosting.extra_quota_counters import month_start
 

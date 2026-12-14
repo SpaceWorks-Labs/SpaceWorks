@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
+import { StructuredApiError } from "../../../lib/api";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../../lib/api", async () => ({ ...await vi.importActual<typeof import("../../../lib/api")>("../../../lib/api"),
@@ -59,6 +60,16 @@ describe("Mentor Desk on any event (#128 C-36, E2-f)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Request help" }));
     await waitFor(() => expect(request).toHaveBeenCalled());
     expect(JSON.parse(request.mock.calls[0][1].body)).toMatchObject({ team_id: 5 });
+  });
+
+  it("shows 409 event_help_unavailable and keeps the unsent drop-in request", async () => {
+    request.mockRejectedValue(new StructuredApiError(409, { code: "event_help_unavailable", detail: "Help closed." }));
+    setup(<HelpComposer scope={scope} surface="member" teams={[]} categories={[{ key: "code", label: "Code" }]} />);
+    const summary = screen.getByLabelText("What do you need help with?");
+    fireEvent.change(summary, { target: { value: "My board will not flash" } });
+    fireEvent.click(screen.getByRole("button", { name: "Request help" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Mentor help is available while the event is open. Your draft is still here.");
+    expect(summary).toHaveValue("My board will not flash");
   });
 
   it("books an office-hour slot for oneself without a team", async () => {

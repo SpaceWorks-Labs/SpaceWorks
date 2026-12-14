@@ -18,6 +18,7 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_module
 from apps.payments import stripe_client
 from apps.payments.availability import online_payments_enabled_for
+from apps.payments.checkout_subject import PaymentSubjectCancelled, require_payable_subject
 from apps.payments.checkout_coordination import settlement_in_progress
 from apps.payments.checkout_expiry import live_checkout_url
 from apps.payments.member_scope import member_payment_queryset
@@ -50,7 +51,8 @@ class MemberPaymentCheckoutView(APIView):
             401: OpenApiResponse(ErrorSerializer, description="Authentication required."),
             404: OpenApiResponse(ErrorSerializer, description="No pending charge of yours here, or module_disabled when the payments rail is off."),
             409: OpenApiResponse(ErrorSerializer, description="`payment_rail_conflict`: the charge uses the native rail; "
-                                 "`payment_settlement_pending`: an offline payment awaits staff confirmation."),
+                                 "`payment_settlement_pending`: an offline payment awaits staff confirmation; "
+                                 "`payment_subject_cancelled`: the registration, event or booking was cancelled."),
             503: OpenApiResponse(ErrorSerializer, description="`payments_unavailable`: no live online rail for this charge."),
         },
     )
@@ -62,6 +64,7 @@ class MemberPaymentCheckoutView(APIView):
         if payment is None:
             raise NotFound()
         require_module(payment.makerspace, "payments")
+        require_payable_subject(payment)
         # Checked before handing back an existing page too: a link minted before the
         # member said "I paid" would otherwise still take a second payment.
         if settlement_in_progress(payment):
@@ -86,6 +89,8 @@ class MemberPaymentCheckoutView(APIView):
             )
         try:
             checkout_url = create_checkout_url(payment.pk, actor=request.user)
+        except PaymentSubjectCancelled:
+            raise
         except PaymentSettlementPending:
             return _settlement_pending()
         except PlatformRailLimitReached as exc:

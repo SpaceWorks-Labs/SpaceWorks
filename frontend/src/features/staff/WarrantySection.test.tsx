@@ -173,7 +173,17 @@ describe("documents", () => {
     expect(await screen.findByText("Uploading…")).toBeInTheDocument();
     expect(screen.getByLabelText("Add warranty documents")).toBeDisabled();
     fail(new Error("File too large"));
-    expect(await screen.findByText("File too large")).toBeInTheDocument();
+    expect(await screen.findByText("Could not upload a.pdf. File too large")).toBeInTheDocument();
+  });
+  it("refreshes attached documents after a partial batch failure and names both files", async () => {
+    api.uploadWarrantyDocument.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error("Storage unavailable"));
+    mount();
+    const input = await screen.findByLabelText("Add warranty documents");
+    fireEvent.change(input, { target: { files: [new File(["a"], "a.pdf"), new File(["b"], "b.pdf"), new File(["c"], "c.pdf")] } });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not upload b.pdf. Storage unavailable Already attached: a.pdf.");
+    expect(api.uploadWarrantyDocument).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(api.getWarranty).toHaveBeenCalledTimes(2));
+    expect(input).toHaveValue("");
   });
 });
 
@@ -188,6 +198,6 @@ describe("fallback messages for non-Error failures", () => {
     api.uploadWarrantyDocument.mockRejectedValue("nope");
     mount();
     fireEvent.change(await screen.findByLabelText("Add warranty documents"), { target: { files: [new File(["a"], "a.pdf")] } });
-    expect(await screen.findByText("Upload failed.")).toBeInTheDocument();
+    expect(await screen.findByText("Could not upload a.pdf. Upload failed.")).toBeInTheDocument();
   });
 });

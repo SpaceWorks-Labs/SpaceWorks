@@ -82,9 +82,12 @@ class EventMachineUseView(APIView):
     def get(self, request, makerspace_id, event_id):
         event = _event(request, makerspace_id, event_id, event_permissions.MANAGE_REGISTRATIONS)
         rows = rows_for(event)
+        totals = totals_for(rows)
+        for row in rows:
+            row.pop("approved_cost")
         decide = machine_use_costs.finance_on(event.makerspace) and event_authority.can(
             request.user, event, event_permissions.EDIT_DETAILS)
-        return Response({"rows": rows, "totals": totals_for(rows), "can_decide_costs": decide})
+        return Response({"rows": rows, "totals": totals, "can_decide_costs": decide})
 
 
 class EventMachineUseCostView(APIView):

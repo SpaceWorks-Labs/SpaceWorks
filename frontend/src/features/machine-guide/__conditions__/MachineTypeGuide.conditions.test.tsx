@@ -14,6 +14,8 @@ const guide: TypeGuide = {
   notes_at_session_start: true, notes_at_job_request: false,
   documents: [{ id: 4, title: "Laser manual", content_type: "application/pdf", size_bytes: 1000 }],
 };
+const replace = vi.fn();
+const close = vi.fn();
 const fetchMock = vi.fn<typeof fetch>();
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { "Content-Type": "application/json" },
@@ -25,7 +27,10 @@ beforeEach(() => {
     throw new Error(`Unexpected request: ${url}`);
   });
   vi.stubGlobal("fetch", fetchMock);
-  vi.spyOn(window, "open").mockReturnValue(null);
+  replace.mockReset(); close.mockReset();
+  vi.spyOn(window, "open").mockReturnValue({
+    opener: window, location: { replace }, close, document: document.implementation.createHTMLDocument(),
+  } as unknown as Window);
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -55,11 +60,12 @@ it("opens the signed document once on a double click and keeps the cached guide"
   });
   await waitFor(() => expect(button).toBeDisabled());
   expectDocumentGet();
-  expect(window.open).not.toHaveBeenCalled();
+  expect(window.open).toHaveBeenCalledExactlyOnceWith("", "_blank");
+  expect(replace).not.toHaveBeenCalled();
 
   returnLink(json({ url: signedUrl }));
   await waitFor(() => expect(button).toBeEnabled());
-  expect(window.open).toHaveBeenCalledExactlyOnceWith(signedUrl, "_blank", "noopener,noreferrer");
+  expect(replace).toHaveBeenCalledExactlyOnceWith(signedUrl);
   expectDocumentGet();
   expect(client.getQueryData(guideKey(1, 9))).toEqual(guide);
   expect(fetchMock.mock.calls.filter(([url]) => url === guidePath)).toHaveLength(1);
@@ -78,7 +84,8 @@ it.each([
 
   expect((await screen.findByRole("alert")).textContent).toBe(message);
   expect(screen.queryByText(tryAgain)).not.toBeInTheDocument();
-  expect(window.open).not.toHaveBeenCalled();
+  expect(close).toHaveBeenCalledOnce();
+  expect(replace).not.toHaveBeenCalled();
   expect(client.getMutationCache().getAll()[0].state.error).toMatchObject({ status, code });
   expectDocumentGet();
 });
@@ -91,12 +98,13 @@ it("keeps the try-again message for 503 storage_unavailable and can open after r
 
   expect((await screen.findByRole("alert")).textContent).toBe(tryAgain);
   expect(client.getMutationCache().getAll()[0].state.error).toMatchObject({ status: 503, code: "storage_unavailable" });
-  expect(window.open).not.toHaveBeenCalled();
+  expect(close).toHaveBeenCalledOnce();
+  expect(replace).not.toHaveBeenCalled();
   expectDocumentGet();
 
   fetchMock.mockResolvedValueOnce(json({ url: signedUrl }));
   fireEvent.click(button);
-  await waitFor(() => expect(window.open).toHaveBeenCalledExactlyOnceWith(signedUrl, "_blank", "noopener,noreferrer"));
+  await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith(signedUrl));
   await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
   expect(fetchMock.mock.calls.filter(([url]) => url === documentPath)).toHaveLength(2);
 });
@@ -108,7 +116,8 @@ it("keeps the try-again message when the document request gets no response", asy
   fireEvent.click(button);
 
   expect((await screen.findByRole("alert")).textContent).toBe(tryAgain);
-  expect(window.open).not.toHaveBeenCalled();
+  expect(close).toHaveBeenCalledOnce();
+  expect(replace).not.toHaveBeenCalled();
   expectDocumentGet();
 });
 

@@ -43,8 +43,11 @@ def _upload_asset_locked(target, actor, file, alt_text, replace_id, revision, co
     page = own_page(target, copies, asset_map=remapped)
     old = get_object_or_404(page.assets, pk=remapped.get(replace_id, replace_id)) if replace_id else None
     from apps.makerspaces.website_asset_journal import pending_count
-    if page.assets.count() + pending_count(page, exclude_ids=copies.journal_ids) >= 100:
-        raise ValidationError(gettext("A page may have at most 100 images."))
+    from .website_revisions import draft_asset_ids, published_asset_ids, require_image_capacity
+    draft, published = draft_asset_ids(page), published_asset_ids(page)
+    if old:
+        draft.discard(old.pk)
+    require_image_capacity(len(draft | published) + pending_count(page, exclude_ids=copies.journal_ids) + 1)
     key, size = website_assets.upload(file, module="events", page=page, copies=copies)
     asset = EventPageAsset.objects.create(page=page, object_key=key,
                                            size_bytes=size, alt_text=alt_text)
@@ -55,7 +58,8 @@ def _upload_asset_locked(target, actor, file, alt_text, replace_id, revision, co
     save_draft(page, actor)
     bump(page, target)
     if copies.phase == "finalize":
-        audit(page, actor, "event.website_asset_saved", revision=page.revision)
+        audit(page, actor, "event.website_asset_saved", revision=page.revision, asset_id=asset.pk,
+              replaced_asset_id=old.pk if old else None, size_bytes=asset.size_bytes)
     return asset
 
 
@@ -87,11 +91,13 @@ def delete_asset(target, asset_id, *, actor):
         raise ValidationError({"asset_id": gettext("Saved revisions retain this image.")})
     from apps.makerspaces.website_asset_journal import schedule
     job_id = schedule(asset)
+    removed_id, size = asset.pk, asset.size_bytes
     asset.delete()
     from .website_revisions import save_draft
     save_draft(page, actor)
     bump(page, target)
-    audit(page, actor, "event.website_asset_removed", revision=page.revision)
+    audit(page, actor, "event.website_asset_removed", revision=page.revision, asset_id=removed_id,
+          replaced_asset_id=None, size_bytes=size)
     from apps.makerspaces.public_page_asset_cleanup import clean_object
     transaction.on_commit(lambda: clean_object(job_id), robust=True)
 

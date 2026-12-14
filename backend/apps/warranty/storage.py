@@ -12,6 +12,8 @@ from rest_framework.exceptions import ValidationError
 
 from apps.evidence.image_validation import image_mime_from_bytes
 from apps.evidence.storage import StorageUnavailable
+from apps.maker_formats.legacy import extension_from_name
+from apps.maker_formats import normalise_declared_mime
 from apps.object_storage import delete_all_versions
 
 
@@ -69,7 +71,12 @@ def assert_warranty_object_key_for_makerspace(object_key, makerspace_id):
         )
 
 
+def canonical_mime(content_type, filename):
+    return normalise_declared_mime(content_type, extension_from_name(filename))
+
+
 def ext_for(content_type, filename):
+    content_type = canonical_mime(content_type, filename)
     allowed_mime = set(settings.WARRANTY_DOC_ALLOWED_MIME)
     allowed_exts = ALLOWED_EXTENSIONS_BY_MIME.get(content_type)
     if content_type not in allowed_mime or not allowed_exts:
@@ -99,11 +106,13 @@ def presigned_upload(object_key, content_type, *, exact_bytes=None):
 
 def delete_object(object_key):
     try:
-        delete_all_versions(
+        result = delete_all_versions(
             _client(), bucket=settings.AWS_STORAGE_BUCKET_NAME, key=object_key
         )
+        return result.absence_confirmed
     except (BotoCoreError, ClientError):
         logger.exception("Failed to delete warranty document %s.", object_key)
+        return False
 
 
 def copy_object(source_key, dest_key):
@@ -161,11 +170,15 @@ def finalize_upload(object_key, max_bytes):
     return final_size
 
 
-def presigned_get_url(object_key):
+def presigned_get_url(object_key, *, filename):
+    from apps.machines.storage import document_attachment_disposition, document_download_mime
+
     try:
         return _public_client().generate_presigned_url(
             "get_object",
-            Params={"Bucket": settings.AWS_STORAGE_BUCKET_NAME, "Key": object_key},
+            Params={"Bucket": settings.AWS_STORAGE_BUCKET_NAME, "Key": object_key,
+                    "ResponseContentDisposition": document_attachment_disposition(object_key, filename),
+                    "ResponseContentType": document_download_mime(object_key)},
             ExpiresIn=settings.EVIDENCE_URL_TTL_SECONDS,
         )
     except (BotoCoreError, ClientError) as exc:

@@ -49,6 +49,12 @@ it("offers no Repairs action while the handout is still out", () => {
   expect(screen.queryByRole("menuitem", { name: "Repairs" })).toBeNull();
 });
 
+it("shows outstanding and issued quantities after a partial return", () => {
+  show([{ ...loan("checked_out"), items: [{ product_name: "Drill", quantity: 3 }],
+    return_items: [{ item_id: 3, product_name: "Drill", remaining_quantity: 1, tracking_mode: "quantity", assets: [] }] }], []);
+  expect(screen.getByText("Handout #5 · Drill × 1 out (3 issued)")).toBeVisible();
+});
+
 it("offers no Repairs action when inventory repairs are switched off", () => {
   show([{ ...loan("returned"), return_evidence_id: 2 }], []);
   openMenu();

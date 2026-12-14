@@ -19,6 +19,7 @@ import type { DirectLoanMemberResponse, ProductOption, QrResolveResponse } from 
 import { DirectLoanBorrowerExtras, DirectLoanContainerField } from "../DirectLoanIssueFields";
 import { BorrowerPicker, ProductSearchPicker, useBorrower } from "./LoanPickers";
 import { useDirectLoanContainer } from "../useDirectLoanContainer";
+import { invalidateInventoryViews } from "../queryInvalidation";
 import { QuantityStepper } from "../QuantityStepper";
 
 // Desk staff who prefer the one-page counter form land back in it next time.
@@ -58,7 +59,9 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
       if (!ready) throw new Error(t`Choose a borrower and eligible tools, then upload an issue photo.`);
       return staffRequest<{ id: number }>(`/admin/makerspace/${makerspace.id}/direct-loans`, { method: "POST", body: JSON.stringify({ borrower_id: Number(borrower), evidence_id: evidence, remark: remark.trim(), container_id: containerId, qr_payloads: payloads, items, kit_checklist: kits.counts }) });
     },
-    onSuccess: result => { setReceipt({ id: result.id, at: formatDateTime(new Date()), borrower: chosen?.display_name || chosen?.username || borrower, labels: [...(container.label ? [t`Container: ${container.label}`] : []), ...items.map(item => `${productRows.find(row => row.id === item.product_id)?.name ?? item.product_id} × ${item.quantity}`)] }); setStep(3); void client.invalidateQueries(); },
+    onSuccess: result => { setReceipt({ id: result.id, at: formatDateTime(new Date()), borrower: chosen?.display_name || chosen?.username || borrower, labels: [...(container.label ? [t`Container: ${container.label}`] : []), ...items.map(item => `${productRows.find(row => row.id === item.product_id)?.name ?? item.product_id} × ${item.quantity}`)] }); setStep(3); void invalidateInventoryViews(client, makerspace.id, makerspace.slug);
+      void client.invalidateQueries({ queryKey: ["direct-loans", makerspace.id] });
+    },
   });
   async function scanCard(payload: string) {
     setBorrower(""); setScanError("");

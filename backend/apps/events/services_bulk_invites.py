@@ -3,6 +3,7 @@
 from django.utils.translation import gettext
 from django.conf import settings
 from django.db import transaction
+from django.db.models import F, Q
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -37,17 +38,26 @@ def bulk_invites(event, actor, emails, expires_at=None, send_email=True):
             raise serializers.ValidationError({
                 "send_email": gettext("Email invitations require a public, published event that has not ended. Turn off email delivery to add only the allowlist."),
             })
+    live = set(EventInvite.objects.filter(
+        event=event, makerspace=event.makerspace, revoked_at__isnull=True, uses__lt=F("max_uses"),
+        email_digest__in=[code_digest(address, "email") for address in payload],
+    ).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())).values_list("email_digest", flat=True))
+    added = 0
     for address in payload:
+        if code_digest(address, "email") in live:
+            continue
         invite, _code = create_invite(event, actor=actor, email=address, expires_at=expires_at)
+        added += 1
         if send_email:
             account = User.objects.filter(person_q(), email__iexact=address).first()
             dispatch_email(makerspace=event.makerspace, to_email=address, subject=gettext("Event invitation"),
                            text_body="", stream="events", event="invitation", feature="events", audience="requester",
                            recipient_id=account.pk if account else None, source_kind="event_invitation",
                            source_id=invite.pk, source_metadata={"actor_id": actor.pk})
-    record(actor, "event.invitations_added", makerspace=event.makerspace, target=event,
-           meta={"count": len(payload), "email_requested": send_email})
-    return len(payload)
+    if added:
+        record(actor, "event.invitations_added", makerspace=event.makerspace, target=event,
+               meta={"count": added, "email_requested": send_email})
+    return added
 
 
 def prepare_invitation(log):

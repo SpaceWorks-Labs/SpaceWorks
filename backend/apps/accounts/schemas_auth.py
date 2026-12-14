@@ -73,6 +73,9 @@ class AuthUserPayload(serializers.Serializer):
     kind = serializers.ChoiceField(choices=("person", "platform"),
                                    help_text="person: one account per person; platform: the superadmin.")
     is_platform = serializers.BooleanField(help_text="True for the platform superadmin account.")
+    platform_stripe_connect_available = serializers.BooleanField(
+        required=False, help_text="Platform accounts only. The platform console can manage Stripe Connect here.",
+    )
     account_status = serializers.ChoiceField(
         choices=("active", "restricted", "suspended"),
         help_text="Decision 361: restricted or suspended means this session reaches ONLY the person's own charges "

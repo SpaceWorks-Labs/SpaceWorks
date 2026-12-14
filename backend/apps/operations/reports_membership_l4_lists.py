@@ -12,7 +12,7 @@ from django.utils import timezone
 from apps.makerspaces.models import Makerspace, MakerspaceMembership, MembershipRequest, MembershipTerm
 from apps.operations.report_types import ReportResult
 from apps.operations.reports_fg_common import calendar_periods, membership_window
-from apps.operations.reports_membership_l4_terms import coverage
+from apps.operations.reports_membership_l4_terms import coverage, renewal_forecast_basis
 
 
 def _space(makerspace_id):
@@ -85,10 +85,11 @@ def build_membership_expiry_calendar(makerspace_id, *, limit=None, date_range=No
         groups = {}
         for term in terms:
             if left <= term.ends_at < right:
-                groups.setdefault(term.currency or term.plan.currency, []).append(term)
+                currency, amount = renewal_forecast_basis(term)
+                groups.setdefault(currency, []).append(amount)
         for currency, due in sorted(groups.items()) or [("", [])]:
             rows.append({"week_start": day.isoformat(), "terms_ending": len(due), "currency": currency,
-                         "renewal_amount": sum((term.plan.renewal_price for term in due), 0)})
+                         "renewal_amount": sum(due)})
     return ReportResult(EXPIRY_FIELDS, rows if limit is None else rows[:limit], {
         "definition": "Current terms ending in each of the next 13 weeks and their renewal amount."})
 

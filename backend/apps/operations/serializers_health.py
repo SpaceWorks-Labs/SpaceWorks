@@ -14,6 +14,12 @@ class ReadinessSerializer(serializers.Serializer):
     database = serializers.CharField()
 
 
+class ReadinessFailureSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=["unavailable"])
+    code = serializers.ChoiceField(choices=["readiness_unavailable"])
+    detail = serializers.CharField(required=False, help_text="Available to authenticated staff.")
+
+
 class EmptySerializer(serializers.Serializer):
     pass
 

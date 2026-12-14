@@ -41,10 +41,12 @@ def payable(event_id, *, actor):
     result = result_for(event)
     if result is None or result.prize_id is None:
         return []
+    from .provider_values import snapshot_is_eligible
     return [{"id": row.pk, "prize_name": result.prize_name, "title": runtime().snapshot(row.submission_snapshot_id).title,
              "amount_per_winner": result.prize.amount_per_winner, "paid": _standing_paid(row),
              "tax_proposal": tax_proposal(event.makerspace)}
-            for row in result.standings.filter(winner=True).order_by("pk")]
+            for row in result.standings.filter(winner=True).order_by("pk")
+            if snapshot_is_eligible(event.pk, row.submission_snapshot_id)]
 
 
 def record_payout(event_id, *, actor, data):
@@ -67,7 +69,7 @@ def record_payout(event_id, *, actor, data):
                 raise ProgrammeError("sponsor_direct", gettext("The sponsor pays this prize directly; record it as fulfilled."))
             if prize.kind != "cash":
                 raise ProgrammeError("non_cash_prize", gettext("Record a non-cash prize as handed over or shipped."))
-            snapshot = runtime().snapshot(standing.submission_snapshot_id)
+            snapshot = payouts.require_eligible_snapshot(event, standing.submission_snapshot_id)
             recipient = values.get("recipient_id") or payouts._leader(snapshot)
             if recipient not in snapshot.member_ids:
                 raise ValidationError({"recipient_id": gettext("Pay a member of the winning team.")})

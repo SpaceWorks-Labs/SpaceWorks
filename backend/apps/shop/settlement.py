@@ -65,9 +65,9 @@ def order_pairs(order, *, remaining=False):
     return pairs
 
 
-def settle_locked(order, *, actor, collect=False):
+def settle_locked(order, *, actor, collect=False, reject_shortage=False):
     """Sell a LOCKED open order's stock and mark it paid (or collected at the desk)."""
-    from apps.inventory.availability import OutOfStock, release_shop_hold, sell_shop_stock
+    from apps.inventory.availability import InsufficientStock, release_shop_hold, sell_shop_stock
 
     from .models import ShopCheckoutHold
     from .notices import buyer_notice, staff_notice
@@ -75,14 +75,18 @@ def settle_locked(order, *, actor, collect=False):
     now = timezone.now()
     try:
         sell_shop_stock(order, order_pairs(order), actor=actor, reason=f"Shop order #{order.pk}")
-    except OutOfStock as exc:
+    except InsufficientStock as exc:
+        if reject_shortage:
+            from .errors import out_of_stock
+
+            raise out_of_stock(exc) from None
         release_shop_hold(order, ShopCheckoutHold.Reason.CANCELLED)
         order.status, order.paid_at, order.closed_at = ShopOrder.Status.UNFULFILLED, now, now
         order.close_reason = "out_of_stock"
         order.save(update_fields=["status", "paid_at", "closed_at", "close_reason"])
         case = _due_full(order, actor, "shop_unfulfilled")
         audit.record(actor, "shop.order_unfulfilled", makerspace=order.makerspace, target=order, meta={
-            "order_id": order.pk, "variant_id": exc.variant_id, "case_id": getattr(case, "pk", None)})
+            "order_id": order.pk, "variant_id": getattr(exc, "variant_id", None), "case_id": getattr(case, "pk", None)})
         buyer_notice(order, "shop_order_unfulfilled")
         staff_notice(order.makerspace, order, "shop_order_unfulfilled")
         return order
@@ -95,7 +99,7 @@ def settle_locked(order, *, actor, collect=False):
         fields += ["collected_at", "collected_by"]
     order.save(update_fields=fields)
     audit.record(actor, "shop.order_paid", makerspace=order.makerspace, target=order,
-                 meta={"order_id": order.pk, "total": str(order.amount_due), "channel": order.channel})
+                 meta={"order_id": order.pk, "total": str(order.amount_due), "currency": order.currency, "channel": order.channel})
     if not collect:
         buyer_notice(order, "shop_order_paid")
     return order

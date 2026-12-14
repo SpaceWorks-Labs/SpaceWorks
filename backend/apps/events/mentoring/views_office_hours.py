@@ -38,7 +38,7 @@ class OfficeHoursBookingListView(ProgrammeView):
             standing=lambda event: collection_standing(event, request.user))
         own = ports().teams.own_ids(actor_id=request.user.pk, event_id=pk)
         return paginated(request, OfficeHoursBooking.objects.filter(event_id=pk).filter(
-            Q(team_id__in=own) | Q(team__isnull=True, booked_by=request.user)).order_by("pk"), booking)
+            Q(team_id__in=own) | Q(team__isnull=True, booked_by=request.user)).select_related("slot").order_by("pk"), booking)
 
 
 class OfficeHoursBookingCreateView(ProgrammeView):

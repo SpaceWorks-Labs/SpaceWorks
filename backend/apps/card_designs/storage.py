@@ -13,6 +13,7 @@ import logging
 
 from botocore.exceptions import BotoCoreError, ClientError
 from django.conf import settings
+from django.db import transaction
 
 from apps.evidence import storage as evidence_storage
 from apps.evidence.storage import StorageUnavailable
@@ -107,12 +108,12 @@ def presign_staging(final_key, content_type, max_bytes, *, exact_bytes=None):
 
 
 def take_staging(final_key, max_bytes):
-    """Read and remove the staged upload for `final_key`; None when nothing was uploaded."""
-    staging = evidence_storage.staging_key(final_key)
-    data = get_bytes(staging, max_bytes + 1)
-    if data is None:
-        return None
-    delete_quietly(staging)
-    if len(data) > max_bytes:
+    """Read a staged upload while retaining it for retries."""
+    data = get_bytes(evidence_storage.staging_key(final_key), max_bytes + 1)
+    if data is not None and len(data) > max_bytes:
         raise StorageUnavailable("Upload exceeds the size limit.")
     return data
+
+
+def discard_staging_on_commit(final_key):
+    transaction.on_commit(lambda: delete_quietly(evidence_storage.staging_key(final_key)), robust=True)

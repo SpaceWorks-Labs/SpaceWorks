@@ -3,17 +3,24 @@
 from django.utils.translation import gettext
 from django.core.exceptions import ValidationError
 
-from apps.accounts.staff_identity import is_platform
+from apps.accounts.platform_authority import is_platform_superadmin
 
 
 def require_platform_superadmin(actor):
-    if not (
-        getattr(actor, "is_authenticated", False)
-        and is_platform(actor)
-        and getattr(actor, "is_superuser", False)
-        and getattr(actor, "is_active", False)
-        and getattr(actor, "retired_at", None) is None
-        and getattr(actor, "access_status", None) == "active"
-        and not getattr(actor, "must_change_password", False)
-    ):
-        raise ValidationError(gettext("Only an active platform superadmin can manage makerspace lifecycle."))
+    if not is_platform_superadmin(actor):
+        raise ValidationError(
+            gettext("Only an active platform superadmin can manage makerspace lifecycle."),
+            code="platform_superadmin_required",
+        )
+
+
+def require_current_platform_superadmin(actor, *, lock=False):
+    from apps.accounts.models import User
+
+    require_platform_superadmin(actor)
+    users = User.objects.all()
+    if lock:
+        users = users.select_for_update(no_key=True)
+    current = users.filter(pk=actor.pk).first()
+    require_platform_superadmin(current)
+    return current

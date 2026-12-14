@@ -5,9 +5,10 @@ import logging
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
@@ -76,7 +77,14 @@ class TelegramWebhookView(APIView):
         return Response({"detail": gettext("Ignored.")})
 
 
+class TelegramTestThrottle(UserRateThrottle):
+    scope = "telegram_test_alert"
+    rate = "5/hour"
+
+
 class TelegramTestAlertView(APIView):
+    throttle_classes = [*APIView.throttle_classes, TelegramTestThrottle]
+
     @extend_schema(
         tags=["Telegram"],
         summary="Send Telegram test alert",
@@ -90,7 +98,7 @@ class TelegramTestAlertView(APIView):
                 description="Delivery attempt result; `delivered: false` with a reason when "
                 "Telegram is unconfigured or rejects the message."
             ),
-            **errors(400, 401, 403, 404, 503),
+            **errors(400, 401, 403, 404, 429, 503),
         },
     )
     @guarded(mutation=True)
@@ -112,6 +120,19 @@ class TelegramTestAlertView(APIView):
             raise PermissionDenied()
         if not rbac.can(request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace.id):
             raise PermissionDenied()
+        from apps.integrations.dispatch_channels import configuration_blocks, _channel_configured
+        from apps.makerspaces import limits
+        if configuration_blocks(makerspace, "telegram"):
+            raise ValidationError({"code": "notification_channel_configuration_disabled",
+                                   "detail": gettext("Telegram room sending is disabled.")})
+        if not _channel_configured(makerspace, "telegram"):
+            return Response({
+                "delivered": False,
+                "detail": gettext("Telegram is not configured — save a bot token and group chat ID first."),
+            })
+        if not limits.reserve_notification_quota(makerspace, "telegram"):
+            raise ValidationError({"code": "notification_quota_exceeded",
+                                   "detail": gettext("The notification quota for this channel is exhausted.")})
         # send_message returns False only when the makerspace has no token/chat_id
         # configured; a real Telegram failure (bad token, bot not in the group,
         # network) RAISES TelegramDeliveryError. Catch it here so the staff console

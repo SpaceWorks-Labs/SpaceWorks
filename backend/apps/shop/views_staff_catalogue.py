@@ -125,7 +125,8 @@ class ShopVariantDetailView(APIView):
 class ShopVariantStockView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, request=ShopStockMoveSerializer, responses={200: ShopStaffVariantSerializer, **ERRORS},
+    @extend_schema(tags=TAGS, request=ShopStockMoveSerializer,
+                   parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER)], responses={200: ShopStaffVariantSerializer, **ERRORS},
                    summary="Restock, or correct the count (count, damage, internal use)")
     def post(self, request, pk):
         from .services_catalogue import move_stock
@@ -133,7 +134,8 @@ class ShopVariantStockView(APIView):
         object_space(request.user, variant.makerspace_id, MANAGE, "ShopVariant")
         body = ShopStockMoveSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        row = move_stock(variant, actor=request.user, **body.validated_data)
+        row = move_stock(variant, actor=request.user, idempotency_key=request.headers.get("Idempotency-Key", ""),
+                         **body.validated_data)
         return Response(ShopStaffVariantSerializer(row).data)
 
 

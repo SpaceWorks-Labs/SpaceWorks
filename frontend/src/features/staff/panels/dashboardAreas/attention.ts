@@ -43,6 +43,8 @@ export function itemLabel(key: string) {
 }
 
 const URGENT = new Set(["overdue_loans", "machines_down", "maintenance_overdue", "payments_overdue", "open_incidents", "open_problem_reports"]);
+const INFORMATIONAL = new Set(["presence_here_now", "events_today", "bookings_today", "jobs_in_progress", "guest_passes_today", "supervised_today"]);
+export const isActionable = (key: string) => !INFORMATIONAL.has(key);
 export const isUrgent = (key: string) => URGENT.has(key);
 
 /** A deep link for a counter, or undefined when the viewer cannot open that tab here. */

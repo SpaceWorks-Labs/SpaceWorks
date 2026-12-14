@@ -5,6 +5,7 @@ from apps.events.contracts.subjects import SubjectKind
 from apps.events.answer_derivations.subjects import binding_for
 from apps.events.answer_derivations.serialization import project_organizer
 from apps.forms_schema.validation import validate_form_schema
+from apps.forms_schema.answers_v2 import answer_display
 
 
 def organizer_answers(*, event, actor, subject, schema, snapshot):
@@ -23,6 +24,9 @@ def organizer_answers(*, event, actor, subject, schema, snapshot):
         if row.get("type") == "age_at_event":
             answers.append(project_organizer(actor_id=actor.pk, subject=subject,
                 question_id=row["id"], disclosure_policy=lambda **kwargs: True))
+        elif ("display_labels" not in row and snapshot.get("form_id") == schema.get("form_id")
+                and snapshot.get("form_revision") == schema.get("revision")):
+            answers.append({**row, **answer_display(question, row.get("value"))})
         else:
             answers.append(row)
     return {**snapshot, "answers": answers}

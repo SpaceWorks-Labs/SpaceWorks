@@ -158,9 +158,8 @@ class MigrationExportListCreateView(MigrationAPIView):
         except Exception:
             export_services._fail_job(
                 job, DataExportJob.FailureCode.INTERNAL_ERROR,
-                "The migration export worker is unavailable.",
+                gettext("The migration export worker is unavailable."),
             )
-            job.refresh_from_db()
             return Response(
                 {"detail": gettext("The migration export worker is unavailable."), "code": "worker_unavailable"},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,

@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.payments.availability import online_payments_enabled_for
+from apps.payments.checkout_subject import PaymentSubjectCancelled, require_payable_subject
 from apps.payments.checkout_coordination import settlement_in_progress
 from apps.payments.checkout_expiry import live_checkout_url
 from apps.payments.serializers import CheckoutUrlSerializer
@@ -34,11 +35,12 @@ class PublicPayLinkCheckoutView(APIView):
     @extend_schema(tags=["Payments"], summary="Open the hosted checkout for a pay link's charge", auth=[],
                    request=None,
                    responses={200: CheckoutUrlSerializer, 404: OpenApiResponse(ErrorSerializer),
-                              409: OpenApiResponse(ErrorSerializer), 429: OpenApiResponse(ErrorSerializer),
+                              409: OpenApiResponse(ErrorSerializer, description="`payment_subject_cancelled` for a cancelled registration, event or booking, or an online rail conflict."), 429: OpenApiResponse(ErrorSerializer),
                               503: OpenApiResponse(ErrorSerializer)})
     def post(self, request, token):
         link = live_link(token)
         payment = link.payment
+        require_payable_subject(payment)
         if payment.status != "pending" or not online_payments_enabled_for(payment):
             return Response(UNAVAILABLE, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         if settlement_in_progress(payment):  # an old live page must not take a second payment
@@ -50,6 +52,8 @@ class PublicPayLinkCheckoutView(APIView):
         try:
             with tenant_write(payment.makerspace_id):
                 checkout_url = create_checkout_url(payment.pk, actor=link.created_by)
+        except PaymentSubjectCancelled:
+            raise
         except PaymentSettlementPending:
             # An open offline claim or proposal: paying online too would pay twice.
             return Response(SETTLEMENT_PENDING, status=status.HTTP_409_CONFLICT)

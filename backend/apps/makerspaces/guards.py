@@ -75,9 +75,9 @@ def require_module_locked(makerspace_or_id, module_key):
     behind a row belonging to a module that is now off. Validating on the disable
     side instead does not help: it loses the same race from the other end.
 
-    Every `module_install` mutation takes `select_for_update` (FOR UPDATE) on the
-    makerspace. The FOR NO KEY UPDATE taken here conflicts with that lock, with itself
-    and with any UPDATE of the row, so it serializes creators against disablers, exactly
+    Every `module_install` mutation takes a write lock on the makerspace row.
+    The FOR NO KEY UPDATE taken here conflicts with both write lock modes and with
+    any UPDATE of the row, so it serializes creators against disablers, exactly
     the way `check_quota` (also NO KEY UPDATE) serializes creators against each other.
     Call this **inside** the creation service's `transaction.atomic()`, next to the quota
     check, so both share one lock mode and one ordering.

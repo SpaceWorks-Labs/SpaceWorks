@@ -1,9 +1,9 @@
 import { t } from "@lingui/core/macro";
 import { CenteredCardLayout } from "../../components/layouts";
-import { RelativeTime, StatusPill } from "../../components/ui";
+import { ErrorBlock, RelativeTime, StatusPill } from "../../components/ui";
 import type { Tone } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api/errors";
-import { useOpenHostingRequest, type HostingRequestStatus } from "./hostingApi";
+import { useOpenHostingRequest, useResendHostingConfirmation, type HostingRequestStatus } from "./hostingApi";
 import { useState } from "react";
 import { HostingResubmitFlow } from "./HostingResubmitFlow";
 import { useFragmentToken, useTokenCall } from "./useFragmentToken";
@@ -27,9 +27,17 @@ export function HostingRequestStatusPage() {
   const [editing, setEditing] = useState(false);
   // The first open of a fresh link confirms the email, so it runs once even under StrictMode.
   const open = useTokenCall(token, useOpenHostingRequest().mutateAsync);
+  const resend = useResendHostingConfirmation();
   if (!token || (open.error instanceof StructuredApiError && open.error.status === 404)) {
     return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "Compass", tone: "warn" }} title={t`Request unavailable`}
-      body={<p role="alert">{token ? t`This link has expired or is no longer available.` : t`Open the link from your email again.`}</p>} primary={home()} />;
+      body={<div className="grid gap-3">
+        <p role="alert">{token ? t`This link has expired or is no longer available.` : t`Open the link from your email again.`}</p>
+        {resend.isSuccess ? <p role="status">{resend.data.detail}</p> : token ? <button type="button"
+          className="desk-button justify-self-center" disabled={resend.isPending} onClick={() => resend.mutate(token)}>
+          {resend.isPending ? t`Sending…` : t`Resend confirmation email`}
+        </button> : null}
+        {resend.error ? <ErrorBlock error={resend.error} /> : null}
+      </div>} primary={home()} />;
   }
   const request = open.data;
   if (!request) {

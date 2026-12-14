@@ -22,7 +22,7 @@ const year = { financial_year_start_month: 4, current_label: "2026-27", current_
 beforeEach(() => {
   staffRequest.mockReset();
   staffRequest.mockImplementation((path: string) => Promise.resolve(path.endsWith("/financial-year") ? year
-    : path.endsWith("/billing-settings") ? { number_prefix: "SW" } : {}));
+    : path.endsWith("/billing-settings") ? { number_prefix: "SW" } : { features_version: "v1" }));
 });
 
 describe("FyReceiptsSetting", () => {
@@ -39,8 +39,10 @@ describe("FyReceiptsSetting", () => {
     expect(await screen.findByText("SW26-27/0001")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("switch"));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3", expect.objectContaining({ method: "PATCH" })));
-    const patch = staffRequest.mock.calls.find(([path]) => path === "/admin/makerspaces/3")!;
-    expect(JSON.parse(patch[1].body as string)).toEqual({ enabled_features: ["billing.documents", "billing.fy_receipts"] });
+    const patch = staffRequest.mock.calls.find(([path, init]) => path === "/admin/makerspaces/3" && init?.method === "PATCH")!;
+    expect(JSON.parse(patch[1].body as string)).toEqual({
+      expected_features_version: "v1", enabled_features_add: ["billing.fy_receipts"], enabled_features_remove: [],
+    });
   });
 
   it("cannot be switched on without receipt documents", async () => {

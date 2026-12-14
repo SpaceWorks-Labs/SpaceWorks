@@ -6,6 +6,7 @@ from rest_framework.response import Response
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action, require_action
+from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import module_off, require_module
 from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.models import Makerspace
@@ -24,7 +25,16 @@ OPERATION_ERROR_RESPONSES = {
 
 @extend_schema_view(
     get=extend_schema(tags=["Stock transfers"], summary="List stock transfers", request=None, responses={200: StockTransferSerializer(many=True), **OPERATION_ERROR_RESPONSES}),
-    post=extend_schema(tags=["Stock transfers"], summary="Create stock transfer", request=StockTransferCreateSerializer, responses={201: StockTransferSerializer, **OPERATION_ERROR_RESPONSES}),
+    post=extend_schema(
+        tags=["Stock transfers"], summary="Create stock transfer", request=StockTransferCreateSerializer,
+        description="An identical replay with the same idempotency key returns the original 201 response.",
+        responses={
+            **OPERATION_ERROR_RESPONSES,
+            201: StockTransferSerializer,
+            400: OpenApiResponse(GenericObjectSerializer, description="Invalid request, asset_on_loan, or invalid_transfer_status."),
+            409: OpenApiResponse(ErrorSerializer, description="Idempotency key reused with a different payload or loan-owned target status."),
+        },
+    ),
 )
 class StockTransferListCreateView(generics.ListCreateAPIView):
     permission_classes = [IsActiveStaff]

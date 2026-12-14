@@ -12,11 +12,13 @@ const json = (method: string, body?: unknown): RequestInit => ({ method, body: b
 
 export const pauseKeys = {
   staff: (id: number, page = 1) => ["pauses", id, "staff", page] as const,
+  activeFor: (id: number, membership: number) => ["pauses", id, "staff", "active", membership] as const,
   mine: (id: number) => ["member", "pause", id] as const,
 };
 
 export const pauseStaffApi = {
   list: (id: number, page = 1) => staffRequest<{ count: number; next?: string | null; previous?: string | null; results: MembershipPause[] }>(`/admin/makerspaces/${id}/membership-pauses?page=${page}`),
+  activeFor: (id: number, membership: number) => staffRequest<{ results: MembershipPause[] }>(`/admin/makerspaces/${id}/membership-pauses?status=active&membership=${membership}`),
   start: (id: number, membershipId: number, input: PauseInput) =>
     staffRequest<MembershipPause>(`/admin/makerspaces/${id}/memberships/${membershipId}/pause`, json("POST", input)),
   resume: (id: number, membershipId: number) =>

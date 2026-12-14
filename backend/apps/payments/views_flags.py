@@ -52,7 +52,9 @@ class CaptureFlagResolveView(APIView):
                    description="`issue_received` issues the held receipt on the amount actually received "
                                "(record_payment); `refund_case` opens a refund case a staff member must still "
                                "approve (subject authority) -- nothing is refunded here; `acknowledged` closes it "
-                               "with a required note. 409 `document_held` when the capture cannot be receipted.",
+                               "with a required note. Late and duplicate captures carry their own refund balance. "
+                               "409 `document_held` if a receipt is unavailable, or `refund_capture_unavailable` "
+                               "if the provider capture cannot be refunded from this charge.",
                    request=FlagResolveSerializer,
                    responses={200: CaptureFlagSerializer, 409: OpenApiResponse(ErrorSerializer), **ERRORS})
     def post(self, request, makerspace_id, flag_id):

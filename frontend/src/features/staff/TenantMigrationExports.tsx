@@ -135,7 +135,7 @@ export function TenantMigrationExports({
                   <p className="font-semibold text-ink">{t`Export ${job.id}`}</p>
                   <p className="mt-1 break-all code-text text-xs text-muted">{t`Archive digest: `}{job.archive_digest || t`Pending`}</p>
                 </div>
-                <StatusPill tone={job.status === "failed" ? "danger" : job.status === "available" ? "success" : "warn"}>{(job.status ?? "pending").toUpperCase()}</StatusPill>
+                <StatusPill tone={job.status === "failed" ? "danger" : job.status === "available" ? "success" : "warn"}>{job.status ?? "pending"}</StatusPill>
               </div>
               {job.failure_detail ? <p className="mt-2 text-sm text-danger" role="alert">{job.failure_detail}</p> : null}
               <ErrorText error={exportDetails[index]?.error} />

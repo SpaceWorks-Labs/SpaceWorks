@@ -232,7 +232,8 @@ def set_release_locked(target, *, actor, released, revision):
         page.save(update_fields=["published_revision"])
     page.released = released
     bump(page, target)
-    audit(page, actor, "event.website_released" if released else "event.website_unreleased", revision=page.revision)
+    audit(page, actor, "event.website_released" if released else "event.website_unreleased", revision=page.revision,
+          published_revision_id=str(page.published_revision_id) if page.published_revision_id else None)
     return page
 
 

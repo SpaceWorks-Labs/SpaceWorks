@@ -1,13 +1,16 @@
 """Record money returned in person without calling or depending on a provider."""
 
+from datetime import UTC
+
 from django.utils.translation import gettext
 from django.db import transaction
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from rest_framework.exceptions import NotFound
 
 from apps.accounts import rbac
 from apps.audit import services as audit
-from apps.payments.exceptions_refunds import RefundNotAllowed
+from apps.payments.exceptions_refunds import RefundCaseConflict, RefundNotAllowed
 from apps.payments.models import Payment, Refund
 from apps.payments.serializers_refunds_offline import PaymentOfflineRefundSerializer
 
@@ -28,7 +31,7 @@ def offline_refund_queryset(actor):
 
 
 @transaction.atomic
-def record_offline_refund(payment, *, amount, reason, receipt, actor, release_deposit=False):
+def record_offline_refund(payment, *, amount, reason, receipt, actor, release_deposit=False, idempotency_key=""):
     # Validate here as well as at HTTP: direct service callers must supply a receipt.
     payload = PaymentOfflineRefundSerializer(data={
         "amount": amount, "reason": reason, "receipt": receipt,
@@ -52,7 +55,8 @@ def record_offline_refund(payment, *, amount, reason, receipt, actor, release_de
         # (the Inventory Manager releasing a deposit, decision 242(c)) with `deposit_not_returned`.
         closed = HardwareRequest.objects.filter(
             pk=locked.subject_id, makerspace_id=locked.makerspace_id,
-            status__in=[HardwareRequest.Status.RETURNED, HardwareRequest.Status.CLOSED_WITH_ISSUE])
+            status__in=(HardwareRequest.Status.RETURNED, HardwareRequest.Status.CLOSED_WITH_ISSUE,
+                        HardwareRequest.Status.CANCELLED, HardwareRequest.Status.EXPIRED))
         if locked.subject_type != Payment.SubjectType.LOAN_DEPOSIT or not closed.exists():
             raise RefundNotAllowed(gettext("A deposit can be released after the loan closes."), "deposit_not_returned")
     if locked.status != Payment.Status.PAID_OFFLINE:
@@ -61,6 +65,28 @@ def record_offline_refund(payment, *, amount, reason, receipt, actor, release_de
     if not precision_ok(data["amount"], locked.currency):
         # Audit 0.12.0 C-2: no half yen is handed back over a counter.
         raise RefundNotAllowed(gettext("Refund amount is invalid for this currency."), "refund_amount_invalid")
+    key = (idempotency_key or "").strip()
+    retry_meta = {}
+    if key:
+        if len(key) > 64:
+            raise RefundNotAllowed(gettext("The Idempotency-Key is too long."), "idempotency_key_invalid")
+        from apps.audit.models import AuditLog
+
+        receipt = data["receipt"]
+        intent = [actor.pk, release_deposit, str(data["amount"].normalize()), data["reason"],
+                  receipt["method"], receipt["reference"], receipt["refunded_at"].astimezone(UTC).isoformat()]
+        key_hash = salted_hmac("offline-refund-key", key, algorithm="sha256").hexdigest()
+        digest = salted_hmac("offline-refund-intent", repr(intent), algorithm="sha256").hexdigest()
+        prior = AuditLog.objects.filter(
+            makerspace_id=locked.makerspace_id, target_type=locked._meta.label_lower, target_id=str(locked.pk),
+            action="payment.refund_recorded", meta__retry_key=key_hash,
+        ).first()
+        if prior is not None:
+            if prior.meta["retry_digest"] != digest:
+                raise RefundCaseConflict(gettext("That Idempotency-Key was used for a different refund."),
+                                         "idempotency_key_reused")
+            return Refund.objects.get(payment=locked, pk=prior.meta["refund_id"])
+        retry_meta = {"retry_key": key_hash, "retry_digest": digest}
     if Refund.counted_total(locked) + data["amount"] > locked.amount:
         raise RefundNotAllowed(gettext("Refund exceeds the refundable balance."), "refund_exceeds_balance")
     refund = Refund.objects.create(
@@ -74,7 +100,7 @@ def record_offline_refund(payment, *, amount, reason, receipt, actor, release_de
     audit.record(
         actor, "payment.refund_recorded", makerspace=locked.makerspace, target=locked,
         meta={"payment_id": locked.pk, "refund_id": refund.pk, "amount": str(refund.amount),
-              "method": refund.method},
+              "currency": refund.currency, "method": refund.method, **retry_meta},
     )
     from apps.payments.notifications import notify_payment
     from apps.payments.documents import issue_credit_note

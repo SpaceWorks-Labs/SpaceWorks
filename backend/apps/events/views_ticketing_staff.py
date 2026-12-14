@@ -92,13 +92,16 @@ class EventSalesSettingsView(APIView):
         with transaction.atomic():
             row, _ = EventSalesSettings.objects.select_for_update().get_or_create(
                 event=event, defaults={"makerspace": event.makerspace})
+            before = SalesSettingsSerializer(row).data
             for key, value in body.validated_data.items():
                 setattr(row, key, value)
             row.updated_by = request.user
             row.save()
+            after = SalesSettingsSerializer(row).data
             record(request.user, "event.sales_settings_updated", makerspace=event.makerspace, target=event,
-                   meta={"fields": sorted(body.validated_data)})
-        return Response(SalesSettingsSerializer(row).data)
+                   meta={"fields": sorted(body.validated_data), "before": {key: before[key] for key in body.validated_data},
+                         "after": {key: after[key] for key in body.validated_data}})
+        return Response(after)
 
 
 class EventOrderListView(APIView):

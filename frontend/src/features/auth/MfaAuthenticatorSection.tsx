@@ -43,7 +43,9 @@ export function MfaAuthenticatorSection({ status, hasPasskey, passkeysOffered, p
       <ActionControl primary action={{
         label: enabled ? t`Regenerate recovery codes` : t`Enroll authenticator`, pending: busy, disabled: needsPassword && !password,
         disabledReason: passwordAvailable ? t`Confirm your current password to continue.` : t`Managing an enrolled authenticator requires a current password.`,
-        onClick: () => enabled ? onRegenerate() : onEnroll() }} />
+        onClick: () => enabled ? onRegenerate() : onEnroll(),
+        confirm: enabled ? { title: t`Regenerate recovery codes?`, confirmLabel: t`Regenerate codes`,
+          message: t`Your old codes stop working and every device, including this one, is signed out.` } : undefined }} />
       {!enabled && passkeysOffered ? <a href="#passkeys" className="desk-button min-h-11 gap-2"><Fingerprint aria-hidden="true" size={20} />{t`Add a passkey instead`}</a> : null}
     </div> : null}
   </div>;

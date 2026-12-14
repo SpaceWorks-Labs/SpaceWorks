@@ -14,8 +14,12 @@ Kernel consumable pools keep their own hook (`machines/low_stock.py`).
 """
 
 import logging
+from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import CharField, Exists, F, OuterRef
+from django.db.models.functions import Cast
+from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.makerspaces.folded_capabilities import INVENTORY_TOBUY, MACHINES_TOBUY
@@ -81,6 +85,9 @@ def draft_for_product(product_id):
                 "available": product.available_quantity, "reorder_point": point})
             return _announce(item)
     except Exception:
+        product = InventoryProduct.objects.select_related("makerspace").filter(pk=product_id).first()
+        if product is not None:
+            audit.record(None, "procurement.auto_tobuy_failed", makerspace=product.makerspace, target=product)
         logger.exception("Automatic To-Buy failed for product %s", product_id)
         return None
 
@@ -114,5 +121,36 @@ def draft_for_consumable(consumable_id):
                 "remaining": str(row.remaining), "threshold": str(threshold)})
             return _announce(item)
     except Exception:
+        row = MachineConsumable.objects.select_related("machine__makerspace").filter(pk=consumable_id).first()
+        if row is not None:
+            audit.record(None, "procurement.auto_tobuy_failed", makerspace=row.machine.makerspace, target=row)
         logger.exception("Automatic To-Buy failed for machine consumable %s", consumable_id)
         return None
+
+
+def sweep_auto_drafts(space, *, limit):
+    from apps.audit.models import AuditLog
+    from apps.inventory.models import InventoryProduct
+    from apps.machines.models import MachineConsumable
+    from apps.makerspaces.folded_capabilities import capability_on
+    from apps.operations.cloud_jobs import bounded
+
+    variants = (
+        (INVENTORY_TOBUY, InventoryProduct.objects.filter(
+            makerspace=space, is_consumable=True, is_archived=False, reorder_point__gt=0,
+            available_quantity__lte=F("reorder_point")), "source_product_id", draft_for_product),
+        (MACHINES_TOBUY, MachineConsumable.objects.filter(
+            machine__makerspace=space, machine__is_active=True, measurement=MachineConsumable.Measurement.GRAMS,
+            low_threshold__gt=0, remaining__lte=F("low_threshold")), "source_consumable_id", draft_for_consumable),
+    )
+    cutoff = timezone.now() - timedelta(minutes=15)
+    for key, rows, origin, run in variants:
+        if not capability_on(space, key):
+            continue
+        existing = ToBuyItem.objects.filter(makerspace=space, status__in=OPEN, moved_to_inventory_at__isnull=True,
+                                            **{origin: OuterRef("pk")})
+        failure = AuditLog.objects.filter(makerspace=space, action="procurement.auto_tobuy_failed",
+            target_type=rows.model._meta.label_lower, target_id=Cast(OuterRef("pk"), CharField()), created_at__gt=cutoff)
+        candidates = rows.exclude(Exists(existing)).exclude(Exists(failure)).order_by("pk").values_list("pk", flat=True)
+        for pk in bounded.page(candidates[:limit], f"procurement-auto:{key}:{space.pk}"):
+            run(pk)

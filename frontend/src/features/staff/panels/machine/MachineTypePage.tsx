@@ -78,6 +78,7 @@ export function MachineTypePage({ enabledFeatures = [], makerspaceId, canManage,
   machinesError, detail, indexHref, settings, statusFilter, onStatusFilter, onRetry, poolError, onRetryPools, onWorkOrders, onSessions, printerAdapter = false, routedView, tabHref }: Props) {
   const [creating, setCreating] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
+  const [createPending, setCreatePending] = useState(false);
   const [createdMachineId, setCreatedMachineId] = useState<number | null>(null);
   // Lifted here so the Service queue tab header can open manual usage in one click.
   const [logging, setLogging] = useState(false);
@@ -120,8 +121,10 @@ export function MachineTypePage({ enabledFeatures = [], makerspaceId, canManage,
     {service ? <JobBoard visible={view.active === "board"} makerspaceId={makerspaceId} machineType={machineType} machines={allMachines} pools={formPools}
       batchEnabled={enabledFeatures.includes("machines.batch_start")} /> : null}
     {service ? <>
-      <ConsumablePoolCreateForm visible={view.active === "consumables"} makerspaceId={makerspaceId} machineType={machineType} existingPools={existingPools} />
-      <ConsumablePoolList visible={view.active === "consumables"} makerspaceId={makerspaceId} pools={typePools} />
+      <ConsumablePoolCreateForm visible={view.active === "consumables" && machineType.can_create_machine === true}
+        makerspaceId={makerspaceId} machineType={machineType} existingPools={existingPools} />
+      <ConsumablePoolList visible={view.active === "consumables"} makerspaceId={makerspaceId} pools={typePools}
+        canEditTypePools={machineType.can_create_machine === true} />
     </> : null}
     {machineType.can_create_machine === true && view.active === "access" ? <MachineAccessPanel makerspaceId={makerspaceId} machineTypeId={machineType.id}
       targets={{ types: [{ id: machineType.id, name: machineType.name }], machines: allMachines.map(row => ({ id: row.id, name: row.name, machine_type: machineType.id })) }} /> : null}
@@ -135,9 +138,9 @@ export function MachineTypePage({ enabledFeatures = [], makerspaceId, canManage,
       {printerAdapter && view.active === "settings" && enabledFeatures.includes("machines.integrations") ? <TypeIntegrationSection makerspaceId={makerspaceId} machineTypeId={machineType.id} /> : null}
     </>
     {creating ? <FlowLayout presentation="dialog" open title={t`Add machine`} steps={[]} current="create" state={{ status: "ready" }} onCancel={() => { setCreating(false); setCreatedMachineId(null); }}
-      work={<MachineCreateForm makerspaceId={makerspaceId} machineType={machineType} hideSubmit onCreated={setCreatedMachineId}
+      work={<MachineCreateForm makerspaceId={makerspaceId} machineType={machineType} hideSubmit onCreated={setCreatedMachineId} onPendingChange={setCreatePending}
         onDone={() => { const id = createdMachineId; setCreating(false); setCreatedMachineId(null); if (id !== null) onSelectMachine(id); }} />}
-      footer={createdMachineId === null ? { next: { label: t`Add machine`, onClick: () => document.querySelector<HTMLFormElement>("#machine-create-form")?.requestSubmit() } }
+      footer={createdMachineId === null ? { next: { label: t`Add machine`, pending: createPending, onClick: () => document.querySelector<HTMLFormElement>("#machine-create-form")?.requestSubmit() } }
         : { next: { label: t`Done`, onClick: () => { const id = createdMachineId; setCreating(false); setCreatedMachineId(null); onSelectMachine(id); } } }} /> : null}
     {setupOpen ? <MachineTypeWizard makerspaceId={makerspaceId} machineType={machineType} onClose={() => setSetupOpen(false)} enabledFeatures={enabledFeatures}
       machineServiceEnabled={machineServiceEnabled} printerAdapter={printerAdapter} hrefFor={tabHref} /> : null}

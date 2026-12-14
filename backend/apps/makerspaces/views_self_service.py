@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.schemas_self_service import ACCOUNT_ERRORS as ERRORS
+from apps.makerspaces.membership_renewal_credit import has_pending_review
 from apps.makerspaces.membership_self_service import cancel_renewal, leave_makerspace
 from apps.makerspaces.self_service_access import own_membership
 
@@ -12,6 +13,12 @@ from apps.makerspaces.self_service_access import own_membership
 class MembershipAccountSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=["active", "revoked"])
     renewal_cancelled_at = serializers.DateTimeField(allow_null=True)
+    renewal_credit_review_pending = serializers.SerializerMethodField(
+        help_text="A cancellation is waiting for staff to verify which volunteer credits were used.",
+    )
+
+    def get_renewal_credit_review_pending(self, membership) -> bool:
+        return has_pending_review(membership)
 
 
 class MembershipReasonSerializer(serializers.Serializer):

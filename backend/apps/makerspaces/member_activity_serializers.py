@@ -138,7 +138,7 @@ class MemberNoticeSerializer(serializers.Serializer):
     """
 
     level = serializers.CharField()
-    event = serializers.CharField()
+    event = serializers.CharField(help_text="Notice key, including renewal_credit_review_pending for a held cancellation.")
     title = serializers.CharField()
     body = serializers.CharField(allow_blank=True)
 

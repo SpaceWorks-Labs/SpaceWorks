@@ -8,6 +8,7 @@ import { FinancePanel } from "../../finance/FinancePanel";
 import { DonationsArea } from "./DonationsArea";
 import { GiftsList } from "./GiftsList";
 import { SponsorsSection } from "./SponsorsSection";
+import { StructuredApiError } from "../../../lib/api/errors";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 vi.mock("../../../lib/api", async () => ({
@@ -68,6 +69,21 @@ describe("Donations area (decision 242 m)", () => {
 });
 
 describe("GiftsList", () => {
+  it("refreshes a gift that was paid during cancellation and points staff to its refund case", async () => {
+    gifts = [pending];
+    const read = staffRequest.getMockImplementation()!;
+    staffRequest.mockImplementation((path: string) => {
+      if (!path.endsWith("/10/cancel")) return read(path);
+      gifts = [{ ...gift, id: 10 }];
+      return Promise.reject(new StructuredApiError(409, { code: "donation_already_paid" }));
+    });
+    wrap(<GiftsList makerspaceId={2} campaigns={[]} canRecord taxOn={false} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel gift" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This gift has already been paid. Review its refund case under Refunds.");
+    expect(await screen.findByRole("button", { name: "Return…" })).toBeVisible();
+    expect(screen.queryByRole("form", { name: "Cancel this gift" })).toBeNull();
+  });
   it("lists gifts with the masked PAN only and offers a return case on a received gift", async () => {
     wrap(<GiftsList makerspaceId={2} campaigns={[]} canRecord taxOn />);
     expect(await screen.findByText(/₹500.00 · Grace/)).toBeInTheDocument();

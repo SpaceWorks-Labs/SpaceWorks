@@ -61,4 +61,6 @@ def test_type_change_resolves_owner_before_events_gate_and_restores_same_ticket(
         owner.pk, "registered", ticket.pk, 2)
     assert list(AuditLog.objects.filter(makerspace=space, actor=owner, action="event.ticket_type_changed").values_list(
         "target_id", "meta")) == [(str(registration.pk), {"registration_id": registration.pk,
-        "from_ticket_type_id": None, "ticket_type_id": ticket.pk, "order_id": None})]
+        "from_ticket_type_id": None, "ticket_type_id": ticket.pk, "order_id": None,
+        "before": None, "after": ticket.pk, "amount": "0.00", "difference": "0.00",
+        "currency": "usd", "proposed": False})]

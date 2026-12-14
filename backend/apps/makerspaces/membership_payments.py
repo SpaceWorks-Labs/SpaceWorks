@@ -9,6 +9,7 @@ import logging
 
 from django.db import IntegrityError, transaction
 
+from apps.audit import services as audit
 from apps.payments.availability import charge_tracking_enabled, online_payments_enabled
 from apps.payments.models import MakerspacePaymentSettings, Payment
 from apps.payments.reconciliation import cancel_pending
@@ -44,9 +45,15 @@ def _get_or_create(membership, actor):
         "subject_type": Payment.SubjectType.MAKERSPACE_MEMBERSHIP,
         "subject_id": membership.pk,
     }
-    existing = Payment.objects.filter(**lookup).first()
+    # Activation updates its timestamp under the membership lock. A settled charge is
+    # idempotent within that activation only. Older receipts stay on the ledger.
+    charges = Payment.objects.filter(**lookup)
+    current = charges.filter(created_at__gte=membership.activated_at) if membership.activated_at else charges
+    existing = current.first()
     if existing is not None:
         return existing
+    # A legacy revocation may have left an older pending charge behind.
+    cancel_pending(**lookup, actor=actor)
     currency = MakerspacePaymentSettings.for_makerspace(
         makerspace
     ).default_currency
@@ -63,7 +70,10 @@ def _get_or_create(membership, actor):
                         .values_list("starts_at", flat=True).first()),
             )
     except IntegrityError:
-        return Payment.objects.get(**lookup)
+        pending = current.filter(status=Payment.Status.PENDING).first()
+        if pending is None:
+            raise
+        return pending
 
 
 def _schedule_checkout(payment):
@@ -77,12 +87,19 @@ def _schedule_checkout(payment):
 
 
 def cancel_for_membership(membership, actor):
+    lookup = {
+        "makerspace": membership.makerspace,
+        "subject_type": Payment.SubjectType.MAKERSPACE_MEMBERSHIP,
+        "subject_id": membership.pk,
+    }
     try:
-        return cancel_pending(
-            makerspace=membership.makerspace,
-            subject_type=Payment.SubjectType.MAKERSPACE_MEMBERSHIP,
-            subject_id=membership.pk,
-            actor=actor,
-        )
+        with transaction.atomic():
+            return cancel_pending(**lookup, actor=actor)
     except Exception:
+        payment_ids = list(Payment.objects.filter(**lookup, status=Payment.Status.PENDING)
+                           .values_list("pk", flat=True))
+        meta = {"membership_id": membership.pk, "payment_ids": payment_ids}
+        logger.exception("membership_dues_cancel_failed", extra=meta)
+        audit.record(actor, "membership.dues_cancel_failed", makerspace=membership.makerspace,
+                     target=membership, meta={"membership_id": membership.pk, "payment_ids": payment_ids})
         return None

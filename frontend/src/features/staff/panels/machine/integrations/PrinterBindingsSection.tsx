@@ -23,7 +23,7 @@ export function PrinterBindingsSection({ makerspaceId, machineTypeId, machines }
   const change = useBindingMutation(makerspaceId);
   const [removing, setRemoving] = useState<PrinterBinding | null>(null);
   const machineIds = new Set(machines.map(machine => machine.id));
-  const rows = (bindings.data?.results ?? []).filter(row => row.machine !== null && machineIds.has(row.machine));
+  const rows = (bindings.data ?? []).filter(row => row.machine !== null && machineIds.has(row.machine));
   const printers = (devices.data?.results ?? []).filter(device => device.kind === "printer" && device.status === "active");
   const deviceName = (id: string) => devices.data?.results.find(device => device.id === id)?.name ?? t`Unknown device`;
   const machineName = (id: number | null) => machines.find(machine => machine.id === id)?.name ?? t`Unknown machine`;

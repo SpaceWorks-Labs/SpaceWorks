@@ -8,6 +8,7 @@ import { ProgrammeAccess } from "../programme/ProgrammeAccess";
 import { Reimbursements, ReimbursementRequest, ReimbursementClaim, ReimbursementAppeal } from "../reimbursements";
 import { PageHelp } from "../../help/PageHelp";
 import { StageForms, StageForm } from "../stagedForms";
+import { LinkedStageForm } from "../stagedForms/StageForms";
 import { MemberPayoutHistory, MemberPayoutDetail } from "../../finance/eventPayouts";
 import { MyPrizes } from "../prizes";
 import { eventAddonPaths, eventPayoutPaths, memberEventAddonHref, prizePaths } from "./routeNames";
@@ -35,14 +36,17 @@ function EventAddonPage({ kind }: { kind: AddonKind }) {
   if (!space.makerspaceId || !Number.isSafeInteger(eventId) || reimbursementOff) return <LayoutFrame standalone width="narrow"><p role="alert">{t`This event page is unavailable here.`}</p></LayoutFrame>;
   const makerspaceId = space.makerspaceId;
   const go = (suffix: string) => navigate(memberEventAddonHref(space.slug, eventId, suffix));
+  const backHref = memberEventAddonHref(space.slug, eventId, "reimbursement");
   const payouts = `${space.slug ? `/m/${encodeURIComponent(space.slug)}` : ""}/member/event-payouts`;
   return <ProgrammeAccess slug={space.slug}>{user => {
     const scope = { actorId: user.id, makerspaceId, eventId };
     if (kind === "response") return <StageForm scope={scope} responseId={Number(params.responseId)} />;
+    if (kind === "stages" && params.stageFormId && /^\d+$/.test(params.stageFormId)) return <LinkedStageForm scope={scope}
+      stageFormId={Number(params.stageFormId)} backHref={memberEventAddonHref(space.slug, eventId, "stage-forms")} />;
     if (kind === "stages") return <StageForms scope={scope} onOpen={responseId => go(`stage-responses/${responseId}`)} />;
-    if (params.view === "request") return <ReimbursementRequest scope={scope} backHref={memberEventAddonHref(space.slug, eventId, "reimbursement")} />;
-    if (params.view === "claim") return <ReimbursementClaim scope={scope} />;
-    if (params.view === "appeal") return <ReimbursementAppeal scope={scope} />;
+    if (params.view === "request") return <ReimbursementRequest scope={scope} backHref={backHref} />;
+    if (params.view === "claim") return <ReimbursementClaim scope={scope} backHref={backHref} />;
+    if (params.view === "appeal") return <ReimbursementAppeal scope={scope} backHref={backHref} />;
     return <><PageHelp article="member/travel-support" topic={t`travel support`} slug={space.slug} />
       <Reimbursements scope={scope} onRequest={() => go("reimbursement/request")} onClaim={() => go("reimbursement/claim")}
         onAppeal={() => go("reimbursement/appeal")} onPayout={id => navigate(`${payouts}/${id}`)} /></>;

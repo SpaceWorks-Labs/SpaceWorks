@@ -17,6 +17,11 @@ from apps.admin_api.serializers_inventory import (
 )
 from apps.admin_api.views_inventory import InventoryPagination
 from apps.audit import services as audit
+from apps.boxes.asset_rebind import asset_has_active_public_loan, asset_has_open_reviewed_request
+from apps.boxes.exceptions import Conflict
+from apps.boxes.models import QrCode
+from apps.boxes.services import revoke_qr_code
+from apps.hardware_requests.self_checkout_workflow import qr_has_active_loan
 from apps.inventory import availability
 from apps.openapi_errors import errors
 from apps.inventory.models import InventoryAsset, InventoryProduct, TrackingMode
@@ -129,7 +134,8 @@ class InventoryAssetStatusActionView(APIView):
         tags=["Admin inventory"],
         summary="Move a specific individual asset to or from the fix shelf",
         request=InventoryAssetStatusActionSerializer,
-        responses={200: InventoryAssetAdminSerializer, **errors(400, 401, 403, 404, 409)},
+        responses={200: InventoryAssetAdminSerializer,
+                   **errors(400, 401, 403, 404, 409, e400="Invalid input or invalid_asset_status.")},
     )
     def post(self, request, pk, *args, **kwargs):
         asset = get_object_or_404(
@@ -155,18 +161,16 @@ class InventoryAssetStatusActionView(APIView):
             if action == "shelve"
             else InventoryAsset.Status.AVAILABLE
         )
-        if action == "shelve" and asset.status not in {
-            InventoryAsset.Status.AVAILABLE,
-            InventoryAsset.Status.DAMAGED,
-        }:
-            raise ValidationError(gettext("Only available or damaged assets can be moved to the fix shelf."))
-        if action == "repair" and asset.status != InventoryAsset.Status.MAINTENANCE:
-            raise ValidationError(gettext("Only assets on the fix shelf can be moved back to inventory."))
-
         try:
             with transaction.atomic():
                 require_module_locked(asset.makerspace_id, "asset_units")
-                locked_asset = InventoryAsset.objects.select_for_update().select_related("product", "makerspace").get(pk=asset.pk)
+                locked_asset = get_object_or_404(
+                    InventoryAsset.objects.select_for_update(of=("self",)).select_related("product"),
+                    pk=asset.pk, makerspace_id=asset.makerspace_id,
+                )
+                if locked_asset.product.tracking_mode != TrackingMode.INDIVIDUAL:
+                    raise ValidationError(gettext("Asset fix actions are only for individual-tracked products."))
+                _require_fix_shelf_status(locked_asset, action)
                 availability.move_asset_status(locked_asset, target_status)
                 audit.record(
                     request.user,
@@ -181,3 +185,73 @@ class InventoryAssetStatusActionView(APIView):
             raise ValidationError(str(exc)) from exc
         locked_asset.refresh_from_db()
         return Response(InventoryAssetAdminSerializer(locked_asset).data)
+
+
+def _require_fix_shelf_status(asset, action):
+    if action == "shelve" and asset.status not in {InventoryAsset.Status.AVAILABLE, InventoryAsset.Status.DAMAGED}:
+        raise ValidationError(
+            {"detail": gettext("Only available or damaged assets can be moved to the fix shelf.")},
+            code="invalid_asset_status",
+        )
+    if action == "repair" and asset.status != InventoryAsset.Status.MAINTENANCE:
+        raise ValidationError(
+            {"detail": gettext("Only assets on the fix shelf can be moved back to inventory.")},
+            code="invalid_asset_status",
+        )
+
+
+class InventoryAssetRetireView(APIView):
+    permission_classes = [IsActiveStaff]
+
+    @extend_schema(
+        tags=["Admin inventory"],
+        summary="Retire an individual asset and revoke its active QR label",
+        request=None,
+        responses={200: InventoryAssetAdminSerializer, **errors(
+            400, 401, 403, 404, 409, 423,
+            e400="Invalid request or individual_tracking_required.",
+            e409="asset_in_use, asset_retired, unit_reserved or asset_retirement_blocked.",
+        )},
+    )
+    @transaction.atomic
+    def post(self, request, pk, *args, **kwargs):
+        asset = get_object_or_404(
+            rbac.scope_by_action_or_local_staff(request.user, rbac.Action.EDIT_INVENTORY, InventoryAsset.objects.all()),
+            pk=pk,
+        )
+        require_module(asset.makerspace_id, "public_inventory")
+        space = require_module_locked(asset.makerspace_id, "asset_units")
+        require_action(request.user, rbac.Action.EDIT_INVENTORY, space.pk)
+        qr = QrCode.objects.select_for_update().filter(
+            makerspace=space, target_type=QrCode.TargetType.ASSET, target_id=pk, status=QrCode.Status.ACTIVE,
+        ).first()
+        asset = get_object_or_404(InventoryAsset.objects.select_for_update(), pk=pk, makerspace=space)
+        product = InventoryProduct.objects.select_for_update().get(pk=asset.product_id, makerspace=space)
+        if product.tracking_mode != TrackingMode.INDIVIDUAL:
+            raise ValidationError(
+                {"detail": gettext("Only individual-tracked units can be retired.")},
+                code="individual_tracking_required",
+            )
+        if asset.status == InventoryAsset.Status.RETIRED:
+            raise Conflict(gettext("This unit is already retired."), code="asset_retired")
+        if (
+            asset.status in {InventoryAsset.Status.RESERVED, InventoryAsset.Status.ISSUED}
+            or asset_has_open_reviewed_request(asset)
+            or asset_has_active_public_loan(asset)
+            or (qr is not None and qr_has_active_loan(space, qr))
+        ):
+            raise Conflict(gettext("Cannot retire a unit that is reserved or out on loan."), code="asset_in_use")
+        previous_status = asset.status
+        try:
+            availability.retire_individual_asset(asset, product)
+        except availability.UnitReserved as exc:
+            raise Conflict(str(exc), code="unit_reserved") from exc
+        except availability.InsufficientStock as exc:
+            raise Conflict(str(exc), code="asset_retirement_blocked") from exc
+        if qr is not None:
+            revoke_qr_code(request.user, qr)
+        audit.record(
+            request.user, "inventory.asset_retired", makerspace=space, target=asset,
+            meta={"product_id": product.pk, "previous_status": previous_status, "qr_id": qr.pk if qr else None},
+        )
+        return Response(InventoryAssetAdminSerializer(asset).data)

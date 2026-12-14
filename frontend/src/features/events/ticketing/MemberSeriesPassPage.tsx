@@ -1,6 +1,6 @@
 import { formatDateTime } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -10,14 +10,11 @@ import { ErrorText } from "../../../components/ui";
 import { getAccessToken, refreshAccessToken, StructuredApiError } from "../../../lib/api";
 import { isRetryable } from "../../../lib/api/errors";
 import { useChargesOn } from "../../../lib/charges";
+import { formatPrice } from "../../../lib/money";
 import { useTenantPath } from "../../../lib/tenant";
 import { MemberAuthPanel } from "../../members/MemberAuthPanel";
 import { useMemberSpace } from "./MemberOrdersPage";
 import { buySeriesPass, listSeriesPasses, safeCheckoutUrl, type PassType } from "./ticketingMemberApi";
-
-function price(amount: string) {
-  return Number(amount) ? amount : t`Free`;
-}
 
 function errorMessage(error: unknown) {
   if (error instanceof StructuredApiError) return error.detail ?? error.message;
@@ -38,7 +35,13 @@ export function MemberSeriesPassPage() {
   const passes = useQuery({ queryKey: ["member-series-passes", space.makerspaceId, id], retry: false,
     enabled: !restoring && Boolean(space.makerspaceId && id), queryFn: () => listSeriesPasses(space.makerspaceId, id) });
   const [choice, setChoice] = useState(0);
-  const buy = useMutation({ mutationFn: (passTypeId: number) => buySeriesPass(space.makerspaceId, id, passTypeId),
+  const operations = useRef(new Map<string, string>());
+  const buy = useMutation({ mutationFn: (passTypeId: number) => {
+      const scope = `${space.makerspaceId}:${id}:${passTypeId}`;
+      const key = operations.current.get(scope) ?? crypto.randomUUID();
+      operations.current.set(scope, key);
+      return buySeriesPass(space.makerspaceId, id, passTypeId, key);
+    },
     onSuccess: result => {
       const checkout = safeCheckoutUrl(result.checkout_url);
       if (checkout) window.location.assign(checkout);
@@ -62,17 +65,17 @@ export function MemberSeriesPassPage() {
       {error && !offSale ? <ErrorText message={errorMessage(error)} onRetry={isRetryable(error) ? () => { void passes.refetch(); } : undefined} /> : null}
       {/* A scoped route whose space failed to load: its error, Retry only for an outage (decision 588). */}
       {space.error ? <ErrorText message={errorMessage(space.error)} onRetry={isRetryable(space.error) ? () => { void space.refetch(); } : undefined} /> : null}
-      {rows.length ? <fieldset className="grid gap-2"><legend className="mb-1 text-sm font-semibold text-ink">{t`Choose a pass`}</legend>
+      {rows.length ? <fieldset className="grid gap-2" disabled={buy.isPending || buy.isSuccess}><legend className="mb-1 text-sm font-semibold text-ink">{t`Choose a pass`}</legend>
         {rows.map(row => <label key={row.id} className="flex min-h-11 items-start gap-3 rounded-card border border-line p-3 text-sm text-ink">
           <input type="radio" name="pass" value={row.id} checked={selected === row.id} onChange={() => setChoice(row.id)} />
           <span className="grid gap-0.5"><span className="font-semibold">{row.name}</span>
-            <span className="text-muted">{chargesOn ? price(row.amount) : t`Free`}</span>
+            <span className="text-muted">{chargesOn && Number(row.amount) ? formatPrice(row.amount, row.currency) : t`Free`}</span>
             {row.sales_end_at ? <span className="text-muted">{t`On sale until ${formatDateTime(row.sales_end_at)}`}</span> : null}</span>
         </label>)}
       </fieldset> : null}
       {buy.error ? <ErrorText message={errorMessage(buy.error)} /> : null}
     </div>}
     primary={{ label: buy.isPending ? t`Working…` : t`Buy this pass`, onClick: () => buy.mutate(selected),
-      disabled: !selected || buy.isPending, disabledReason: t`Choose a pass first.` }}
+      disabled: !selected || buy.isPending || buy.isSuccess, disabledReason: t`Choose a pass first.` }}
     escape={{ label: t`All events`, href: tenantPath("events") }} />;
 }

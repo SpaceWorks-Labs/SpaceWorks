@@ -6,8 +6,10 @@ only that source. Reminders are platform mail to the space's Space Managers.
 
 from django.utils.translation import gettext, gettext_noop, ngettext
 import math
+from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.audit import services as audit
@@ -52,22 +54,22 @@ def remind(row, now):
 
 
 def expire(row, now):
+    from apps.makerspaces.models import Makerspace
     from apps.space_controls.models import SpaceControlState
     from apps.space_controls.services_access import set_read_only
 
     with transaction.atomic():
+        Makerspace.objects.select_for_update().get(pk=row.makerspace_id)
         locked = SpacePlanAssignment.objects.select_for_update().get(pk=row.pk)
         # A plan assigned after the sweep read its copy restarted the trial (a new end date): that trial is not over.
-        if locked.trial_expired_at is not None or locked.trial_ends_at != row.trial_ends_at:
+        if (locked.trial_expired_at is not None or locked.trial_ends_at != row.trial_ends_at
+                or locked.trial_ends_at is None or locked.trial_ends_at > now):
             return False
         locked.trial_expired_at = now
         locked.save(update_fields=["trial_expired_at"])
         audit.record(None, "managed_hosting.trial_expired", makerspace=locked.makerspace, target=locked.makerspace,
                      meta={"plan_id": locked.plan_id})
-    try:
         set_read_only(None, row.makerspace_id, gettext(EXPIRED_REASON), source=SpaceControlState.ReadOnlySource.TRIAL_EXPIRED)
-    except SpaceControlConflict:
-        pass  # archived or importing: nothing to restrict
     return True
 
 
@@ -78,11 +80,20 @@ def sweep(now=None):
     if not hosting_active():
         return counts  # decision 236: with hosting off every space is own
     # Filter in the query (not after the slice), so own spaces never starve hosted ones (227c).
+    from apps.makerspaces.models import Makerspace
+    due = Q(trial_ends_at__lte=now)
+    for days in REMINDER_DAYS:
+        due |= Q(trial_ends_at__lte=now + timedelta(days=days)) & ~Q(reminders_sent__contains=[f"trial:{days}"])
     rows = SpacePlanAssignment.objects.select_related("makerspace", "plan").filter(
-        hosted_q(), trial_ends_at__isnull=False, trial_expired_at__isnull=True)
+        hosted_q(), due, trial_expired_at__isnull=True,
+        makerspace__lifecycle_state__in=[Makerspace.LifecycleState.ACTIVE, Makerspace.LifecycleState.SUSPENDED],
+    ).order_by("trial_ends_at", "pk")
     for row in rows[:200]:
         if row.trial_ends_at <= now:
-            counts["expired"] += int(expire(row, now))
+            try:
+                counts["expired"] += int(expire(row, now))
+            except SpaceControlConflict:
+                continue
         else:
             counts["reminded"] += int(remind(row, now))
     return counts

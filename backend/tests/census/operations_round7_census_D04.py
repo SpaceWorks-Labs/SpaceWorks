@@ -1,9 +1,9 @@
 """Reviewed operation fingerprints for the round-seven family proofs (wave 630)."""
 OPERATIONS = {
-    'apps/events/checkin_policy.py::window_for': 'd4526fa246c304f166581a2f91fa046689e20d59b418d6b7bebf6715ddfc71ea',
-    'apps/events/checkin_policy.py::download_is_open': '4a7a2a7e4e0c24702187724400e2b454d7647059a58bf822c12f2e5ff95853ad',
-    'apps/events/checkin_policy.py::sync_is_open': '646ccd6b2fb72ac5d93e8a373df91ef0ed1ee78e1dfe6cf4894539799dec0488',
-    'apps/events/checkin_policy.py::reported_time_is_valid': 'f51be36872c4d8f2116df48603f0234b03a4af71b74d3a5e5dc35365ea3a8c18',
+    'apps/events/checkin_policy.py::window_for': 'f01a19914ee44f005d4894a13a1df35f2bdaee3d73bba291efbda0603ed500fa',
+    'apps/events/checkin_policy.py::download_is_open': '8b8243057f176ca1a066e737811917602f21303c9f65352ecde73daf96c48070',
+    'apps/events/checkin_policy.py::sync_is_open': '877697131c4f4332e19f1068145d059b9a705d28a5f94fa3bd5b4ff1a5a42c22',
+    'apps/events/checkin_policy.py::reported_time_is_valid': 'fe7ea1bb44181d9713440f505cfbf791b41cdaf94dca3dd680941807a8c0d226',
     'apps/events/submissions/stage_runtime.py::window_open': 'e0eb4b60d9e9afa5b8337754f385409585b19262884f773e8e8453ebef9f6f06',
     'apps/events/submissions/stage_runtime.py::window_status': '0f638af72ae810fd384fb5a16e68e4e396157231adaa314a6a27a2958fa3d28e',
     'apps/events/submissions/stage_runtime.py::active_stage': '2d25449d6dc5c26535556252b8d75e585b0e5e62f8fc9bb80d106de4c8ef1143',

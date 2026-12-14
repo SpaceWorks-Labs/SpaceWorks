@@ -192,6 +192,14 @@ describe("confirming attendance", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("The event check-in window has closed.");
     expect((store.get(SCOPE) as OfflineCheckInState).operations).toHaveLength(0);
   });
+  it("refuses to queue attendance with a device clock before the lease was issued", async () => {
+    seed({}, { issued_at: "2998-01-01T00:00:00Z" });
+    await mount();
+    await scan("TOKEN-ONE");
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm attendance" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Check the device time");
+    expect((store.get(SCOPE) as OfflineCheckInState).operations).toHaveLength(0);
+  });
   it("prints the roster's own badge when the badge desk is on, then queues the receipt", async () => {
     seed({}, { badges: {} as never });
     await mount();
@@ -252,12 +260,13 @@ describe("synchronize", () => {
     expect(onSynchronized).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/Last sync/)).not.toHaveTextContent("never");
   });
-  it.each([403, 410])("a %s on sync wipes the device", async (status) => {
+  it.each([[403, "permission_denied"], [410, "checkin_lease_expired"], [409, "checkin_lease_window_changed"]])(
+    "a %s %s on sync wipes the device", async (status, code) => {
     seed({ operations: [queued] });
-    synchronize.mockRejectedValue(new StructuredApiError(status, { detail: "Lease expired", code: "lease_expired" }));
+    synchronize.mockRejectedValue(new StructuredApiError(status as number, { detail: "Lease unavailable", code: code as string }));
     await mount();
     fireEvent.click(screen.getByRole("button", { name: "Synchronize" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Lease expired");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Lease unavailable");
     expect(store.has(SCOPE)).toBe(false);
   });
   it("a 400 on sync keeps the queue and shows the message", async () => {

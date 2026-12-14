@@ -219,6 +219,14 @@ def notices(membership, activity):
             "body": gettext("You cannot borrow or check in until the current waiver is accepted."),
         })
     feed.extend(_term_notices(activity.get("membership_term"), now))
+    from apps.makerspaces.membership_renewal_credit import has_pending_review
+    if has_pending_review(membership):
+        feed.append({
+            "level": "info",
+            "event": "renewal_credit_review_pending",
+            "title": gettext("Renewal cancellation is pending"),
+            "body": gettext("Staff are checking which credits were used. You do not need to take any action."),
+        })
     from apps.makerspaces.membership_freeze import freeze_notices
     feed.extend(freeze_notices(membership, now))
     if not accountability.get("membership_active", True):

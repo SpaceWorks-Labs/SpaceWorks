@@ -1,5 +1,7 @@
 import { privateKey, usePrivateCommand, usePrivateQuery, type EventScope } from "../../events/stagedForms/privateQueries";
-import type { Page, StageResponse } from "../../events/stagedForms/types";
+import type { StageResponseDetail } from "../../../generated/api";
+import type { FormSchemaV2 } from "../../forms/types";
+import type { Page } from "../../events/stagedForms/types";
 import type { AssignmentCommand, StageCommand, StageDefinition, StageDefinitionSummary, ManagedAssignment, ActivationCommand, ActivationResult } from "./types";
 export const stageAdminKey = (scope: EventScope) => privateKey("event-stages", scope, true);
 export const stageAdminPath = (scope: EventScope) => `/admin/events/${scope.eventId}/`;
@@ -12,8 +14,13 @@ export function useStageDefinition(scope: EventScope, id?: number) {
 export function useManagedAssignments(scope: EventScope, page: number) {
   return usePrivateQuery<Page<ManagedAssignment>>([...stageAdminKey(scope), "assignments", page], `${stageAdminPath(scope)}stage-assignments/?page=${page}`, true);
 }
+type StaffStageResponse = Omit<StageResponseDetail, "form" | "answers"> & {
+  form: FormSchemaV2;
+  answers: { answers: { id: string; value: unknown }[] };
+};
+
 export function useStaffStageResponse(scope: EventScope, id: number, finance: boolean, revision?: number) {
-  return usePrivateQuery<StageResponse>([...stageAdminKey(scope), "response", id, finance ? "finance" : "organizer", revision ?? "current"],
+  return usePrivateQuery<StaffStageResponse>([...stageAdminKey(scope), "response", id, finance ? "finance" : "organizer", revision ?? "current"],
     `${stageAdminPath(scope)}stage-responses/${id}/${finance ? "finance/" : ""}${revision ? `?revision=${revision}` : ""}`, true);
 }
 export const useDefinitionCommand = (scope: EventScope) => usePrivateCommand<StageCommand>(stageAdminKey(scope), true);

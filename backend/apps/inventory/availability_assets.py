@@ -1,6 +1,8 @@
+from apps.inventory.availability_quarantine import assert_asset_not_quarantined
 from apps.inventory.availability_stock import save_stock_change
 from django.db import connection
 from django.db.models import Count
+from django.utils.translation import gettext
 
 from apps.inventory.availability_types import InsufficientStock, UnitReserved
 from apps.inventory.models import InventoryAsset, InventoryProduct, TrackingMode
@@ -67,8 +69,8 @@ def restore_quantity_tracking(product, retired_unit_count):
     save_stock_change(product, update_fields=fields)
 
 
-def return_loaned_assets(asset_ids, makerspace_id):
-    """Flip the serialized assets of a returned loan from issued back to available.
+def return_loaned_assets(asset_ids, makerspace_id, *, quarantined=False):
+    """Flip the serialized assets of a returned loan to available or quarantine.
 
     Status only: the product buckets were already moved by the request-item return
     (`return_to_available`), exactly as for a staff direct-loan return. Locks the asset
@@ -87,12 +89,12 @@ def return_loaned_assets(asset_ids, makerspace_id):
         .order_by("pk")
     )
     for asset in assets:
-        asset.status = InventoryAsset.Status.AVAILABLE
+        asset.status = InventoryAsset.Status.MAINTENANCE if quarantined else InventoryAsset.Status.AVAILABLE
         asset.save(update_fields=["status", "updated_at"])
     return assets
 
 
-def move_asset_status(asset, new_status):
+def move_asset_status(asset, new_status, *, settling_report=False):
     """Move one serialized asset between product quantity buckets.
 
     The caller must already be inside transaction.atomic() and hold the asset row
@@ -103,6 +105,8 @@ def move_asset_status(asset, new_status):
     old_status = asset.status
     if old_status == new_status:
         return asset
+    if not settling_report:
+        assert_asset_not_quarantined(asset)
     old_bucket = ASSET_QUANTITY_BUCKETS.get(old_status)
     new_bucket = ASSET_QUANTITY_BUCKETS.get(new_status)
     if old_bucket is None or new_bucket is None:
@@ -127,3 +131,14 @@ def move_asset_status(asset, new_status):
     asset.status = new_status
     asset.save(update_fields=["status", "updated_at"])
     return asset
+
+
+def retire_individual_asset(asset, product):
+    """Write off an eligible unit with both its asset and product rows locked."""
+    assert_asset_not_quarantined(asset)
+    reconcile_individual_product_from_assets(product)
+    if asset.status == InventoryAsset.Status.AVAILABLE and product.available_quantity == 0:
+        raise UnitReserved(gettext("Every unit on the shelf is held by an accepted request or offer."))
+    asset.status = InventoryAsset.Status.RETIRED
+    asset.save(update_fields=["status", "updated_at"])
+    reconcile_individual_product_from_assets(product)

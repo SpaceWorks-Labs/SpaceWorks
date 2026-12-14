@@ -3,6 +3,7 @@ import re
 from datetime import date
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext
 from .legacy import _canonical_number
 from .profile_fields import (
     ProfileValueError, emergency_contact, https_url, normalize_dob,
@@ -12,6 +13,31 @@ from .profile_fields import (
 
 def unanswered(value):
     return value is None or value == {} or (isinstance(value, str) and not value.strip())
+
+
+def answer_display(question, value):
+    """Readable choices from the same revision that validated the stored answer."""
+    kind = question["type"]
+    if kind in {"single_choice", "multi_choice", "dropdown"} and isinstance(value, dict):
+        selected = value.get("option_ids") or [value.get("option_id")]
+        other = value.get("other_text") or value.get("text")
+        labels = []
+        for option in question.get("options", []):
+            if option["id"] in selected:
+                labels.append(gettext("{option}: {answer}").format(option=option["label"], answer=other)
+                              if option.get("other") and other else option["label"])
+        return {"display_labels": labels}
+    if kind in {"grid_single", "grid_multi"} and isinstance(value, dict):
+        grid = question["grid"]
+        labels = []
+        for row in grid["rows"]:
+            picked = value.get(row["id"])
+            selected = picked if isinstance(picked, list) else [picked]
+            columns = [column["label"] for column in grid["columns"] if column["id"] in selected]
+            if columns:
+                labels.append(gettext("{row}: {columns}").format(row=row["label"], columns=", ".join(columns)))
+        return {"display_labels": labels}
+    return {}
 
 
 def choice_answer(question, raw):

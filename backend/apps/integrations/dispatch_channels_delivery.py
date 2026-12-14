@@ -10,6 +10,36 @@ from .delivery_lease import LeaseLost, assert_lease, lease_guarded, lease_save
 
 logger = logging.getLogger(__name__)
 
+
+def _destination_refusal(log):
+    from .destinations import NotificationScope, _matches
+    from .models_destinations import NotificationDestination
+    from .notification_cloud_fanout import UnsupportedFanout
+    from .notification_enums import ChatNotificationChannel
+
+    rooms = NotificationDestination.objects.filter(makerspace_id=log.makerspace_id, channel=log.channel)
+    if log.destination_id is None:
+        if log.destination_label:
+            return "notification_destination_deleted"
+        # Configuring a room supersedes the old tenant-wide credential for this channel.
+        if log.channel in ChatNotificationChannel.values and rooms.exists():
+            return "notification_destination_out_of_scope"
+        return ""
+    destination = rooms.filter(pk=log.destination_id).first()
+    if destination is None:
+        return "notification_destination_unavailable"
+    if not destination.is_active:
+        return "notification_destination_inactive"
+    try:
+        matches = _matches(destination, NotificationScope.from_dict((log.payload or {}).get("scope")))
+    except UnsupportedFanout:
+        return "notification_destination_scope_unavailable"
+    if not matches:
+        return "notification_destination_out_of_scope"
+    log.destination = destination
+    return ""
+
+
 @guarded()
 @lease_guarded
 def _deliver_notification(log) -> NotificationDeliveryLog:
@@ -39,16 +69,10 @@ def _deliver_notification(log) -> NotificationDeliveryLog:
         lease_save(log, ["status", "error", "updated_at"])
         return log
 
-    if log.destination_id is None and log.destination_label:
-        # The room was deleted while this row waited in the queue. Falling through would
-        # send via the makerspace-wide credential, posting a room-scoped alert into the
-        # general channel — so this is terminal instead.
-        log.status = NotificationDeliveryStatus.FAILED
-        log.error = "notification_destination_deleted"
-        log.attempts += 1
-        lease_save(log, ["status", "error", "attempts", "updated_at"])
-        from .operation_failure_hooks import room
-        room(log)
+    refusal = _destination_refusal(log)
+    if refusal:
+        log.status, log.error = NotificationDeliveryStatus.SKIPPED, refusal
+        lease_save(log, ["status", "error", "updated_at"])
         return log
 
     # Equipment room summaries re-check their live source, scope and room match on

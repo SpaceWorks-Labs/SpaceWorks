@@ -1,14 +1,14 @@
 import { LogoLoader } from "../../components/LogoLoader";
 import { formatLocale } from "../../lib/format";
 import { t } from "@lingui/core/macro";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
 import { StructuredApiError } from "../../lib/api";
 import { MemberAuthPanel } from "../members/MemberAuthPanel";
 import { emptyGuest, GuestIdentityFields, guestReady, type GuestIdentity } from "./GuestIdentityFields";
 import {
-  changedQuote, placeShopOrder, quoteCart, shopErrorMessage, shopKeys, type OrderRequest, type ShopQuote, type ShopSummary,
+  changedQuote, placeShopOrder, quoteCart, shopErrorMessage, shopKeys, unavailableShopVariants, type OrderRequest, type ShopQuote, type ShopSummary,
 } from "./shopApi";
 import { ShopOrderPlaced, type Placed } from "./ShopOrderPlaced";
 import { ShopPolicyNotes } from "./ShopPolicyNotes";
@@ -19,10 +19,11 @@ import type { MemberSession } from "./useShopSpace";
 import { BoxArt } from "../../components/BoxSpinner";
 
 /** Review and place: policy first, the server's quote, who is buying, then pay online or at the desk. No effects here. */
-export function ShopCheckout({ slug, shop, lines, session, onSession, onPlaced, path }: {
+export function ShopCheckout({ slug, shop, lines, session, onSession, onPlaced, onRemoveUnavailable, path }: {
   slug: string; shop: ShopSummary; lines: CartLine[]; session: MemberSession; onSession: (next: MemberSession) => void;
-  onPlaced: () => void; path: (part?: string) => string;
+  onPlaced: () => void; onRemoveUnavailable?: (ids: number[]) => void; path: (part?: string) => string;
 }) {
+  const queryClient = useQueryClient();
   const signedIn = session === "authenticated";
   const request = cartRequest(lines);
   const [guest, setGuest] = useState<GuestIdentity>(emptyGuest);
@@ -68,14 +69,17 @@ export function ShopCheckout({ slug, shop, lines, session, onSession, onPlaced, 
       // The server answered and refused (4xx): nothing was placed, so the next try is a new attempt. A network error or a 5xx
       // may have placed the order, so the key is kept for the retry.
       if (error instanceof StructuredApiError && error.status < 500) attempt.current = null;
-      const next = changedQuote(error); if (next) setChanged(next);
+      const next = changedQuote(error);
+      if (next) { setChanged(next); queryClient.setQueryData(shopKeys.quote(slug, signedIn, request), next); }
     },
   });
   if (placed) return <ShopOrderPlaced placed={placed} path={path} />;
   if (!lines.length) return null;
   if (session === "restoring") return <LogoLoader label={t`Checking your sign-in…`} />;
   const needsAccount = !signedIn && (!shop.guest_checkout || signIn);
-  const ready = Boolean(quote) && !quoteQuery.isFetching && (signedIn || guestReady(guest));
+  const unavailable = [...new Set([...unavailableShopVariants(quoteQuery.error), ...unavailableShopVariants(place.error)])]
+    .filter(id => lines.some(line => line.variantId === id));
+  const ready = Boolean(quote) && !quoteQuery.error && !unavailable.length && !quoteQuery.isFetching && (signedIn || guestReady(guest));
   const due = Number(quote?.amount_due ?? 0) > 0;
   const payOnline = shop.pay_online && due;
   return <div className="grid gap-4">
@@ -89,6 +93,11 @@ export function ShopCheckout({ slug, shop, lines, session, onSession, onPlaced, 
       </select></label> : null}
     {quoteQuery.isLoading ? <p role="status" className="text-sm text-muted">{t`Pricing your basket…`}</p> : null}
     {quoteQuery.error ? <p role="alert" className="text-sm text-danger">{shopErrorMessage(quoteQuery.error, labelFor)}</p> : null}
+    {unavailable.length ? <div className="grid justify-items-start gap-2">
+      <ul className="grid gap-1 text-sm text-danger">{unavailable.map(id => <li key={id}>{t`${labelFor(id)} · No longer on sale`}</li>)}</ul>
+      {onRemoveUnavailable ? <button type="button" className="desk-button" disabled={place.isPending}
+        onClick={() => { place.reset(); onRemoveUnavailable(unavailable); }}>{t`Remove unavailable items`}</button> : null}
+    </div> : null}
     {changed ? <p role="alert" className="rounded-xl border border-line bg-surface p-3 text-sm text-ink">
       {t`Prices changed since you looked. This is the new total; confirm to place the order at this price.`}</p> : null}
     {quote ? <ShopQuoteSummary quote={quote} /> : null}

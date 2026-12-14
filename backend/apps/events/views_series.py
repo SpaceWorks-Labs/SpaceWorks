@@ -2,8 +2,8 @@ from django.utils.translation import gettext
 from django.db.models import Count, Min, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from drf_spectacular.utils import OpenApiResponse, extend_schema
-from rest_framework import status
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, PolymorphicProxySerializer, extend_schema
+from rest_framework import serializers, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
@@ -18,6 +18,7 @@ from apps.events.serializers_series import (
     EventSeriesDetailSerializer,
     EventSeriesListResponseSerializer,
     EventSeriesMutationResponseSerializer,
+    EventSeriesPreviewSerializer,
     EventSeriesSummarySerializer,
     EventSeriesWriteSerializer,
 )
@@ -124,7 +125,17 @@ class EventSeriesDetailView(APIView):
     def get(self, request, pk):
         return Response(EventSeriesDetailSerializer(manageable_series(request.user, pk, VIEW), context={"request": request}).data)
 
-    @extend_schema(tags=["Admin event series"], request=EventSeriesWriteSerializer, responses={200: EventSeriesMutationResponseSerializer, **SERIES_ERRORS})
+    @extend_schema(
+        tags=["Admin event series"], request=EventSeriesWriteSerializer,
+        parameters=[OpenApiParameter(
+            "dry_run", bool, description="Preview added and cancelled occurrence dates without saving.",
+        )],
+        responses={200: PolymorphicProxySerializer(
+            component_name="EventSeriesPatchResponse",
+            serializers=[EventSeriesMutationResponseSerializer, EventSeriesPreviewSerializer],
+            resource_type_field_name=None,
+        ), **SERIES_ERRORS},
+    )
     def patch(self, request, pk):
         series = manageable_series(request.user, pk, VIEW)
         manager = event_authority.can_manage_grants(request.user, series)
@@ -143,6 +154,12 @@ class EventSeriesDetailView(APIView):
         effective_from = changes.pop("effective_from", None)
         if not manager and not changes:
             raise ValidationError({"detail": gettext("Supply details or schedule changes.")})
+        dry_run = serializers.BooleanField().run_validation(request.query_params.get("dry_run", "false"))
+        if dry_run:
+            plan = services_series.preview_series(
+                series, actor=request.user, effective_from=effective_from, **changes,
+            )
+            return Response(EventSeriesPreviewSerializer(plan).data)
         series, created, removed = services_series.update_series(
             series, actor=request.user, effective_from=effective_from, **changes
         )

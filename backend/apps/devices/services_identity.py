@@ -8,7 +8,8 @@ which accepts exactly ``name`` and ``offline_threshold_seconds``.
 from django.db import transaction
 from django.utils import timezone
 
-from apps.devices.models import Device
+from apps.audit import services as audit
+from apps.devices.models import AdapterCommand, AdapterWatch, Device, DeviceCommand, PrinterJob
 from apps.devices.services_enrollment import (
     _device_makerspace_id,
     open_enrollment,
@@ -76,7 +77,20 @@ def revoke_device(actor, device_id):
         device.revoked_at = now
         device.revoked_by = actor
         device.save(update_fields=["status", "revoked_at", "revoked_by"])
-        record_device_event(
-            makerspace, device, EventType.REVOKED, actor=actor, details={"status": previous},
-        )
+        adapter_commands = AdapterCommand.objects.filter(device=device, status__in=("queued", "leased")).update(
+            status=AdapterCommand.Status.EXPIRED, result_code="device_revoked", completed_at=now,
+            lease_expires_at=None, lease_token_digest=None)
+        printer_commands = DeviceCommand.objects.filter(device=device, status__in=("queued", "leased")).update(
+            status=DeviceCommand.Status.CANCELLED, last_error_code="device_revoked", updated_at=now,
+            lease_expires_at=None, lease_token_digest=None)
+        printer_jobs = PrinterJob.objects.filter(device=device, state=PrinterJob.State.AWAITING).update(
+            state=PrinterJob.State.CANCELLED)
+        watches = AdapterWatch.objects.filter(binding__device=device, status=AdapterWatch.Status.ACTIVE).update(
+            status=AdapterWatch.Status.ENDED, ended_at=now)
+        record_device_event(makerspace, device, EventType.REVOKED, actor=actor, details={"status": previous})
+        if any((adapter_commands, printer_commands, printer_jobs, watches)):
+            audit.record(actor, "devices.revocation_work_cancelled", makerspace=makerspace, target=device, meta={
+                "cancelled_adapter_commands": adapter_commands, "cancelled_printer_commands": printer_commands,
+                "cancelled_printer_jobs": printer_jobs, "ended_watches": watches,
+            })
     return device

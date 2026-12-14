@@ -5,7 +5,7 @@
 * check-in methods -- the same first check-ins split by source (QR, staff, station, ...);
 * answer charts -- feedback choice questions only, counted against the form's declared
   options; short text and paragraphs are never read into a chart;
-* waitlist conversion -- people promoted off the waitlist vs. still waiting;
+* waitlist conversion -- people promoted, still waiting, or who left the waitlist;
 * series turnout -- registered vs. attended per occurrence of the event's series;
 * short-link visits -- L1's PII-free daily counter, while `events.short_links` is on.
 """
@@ -13,7 +13,7 @@
 import json
 from zoneinfo import ZoneInfo
 
-from django.db.models import Count, Min, Q
+from django.db.models import Count, Exists, OuterRef, Q
 
 from apps.makerspaces.platform import feature_enabled
 
@@ -24,16 +24,17 @@ WINDOW_MINUTES = 15  # the minimum; the response carries the window actually use
 
 
 def arrivals(event):
-    from apps.events.models_attendance import EventCheckInEvent
+    from apps.events.models_attendance import EventAttendanceCorrection, EventCheckInEvent
+
     zone = ZoneInfo(event.timezone_name)
-    first = (EventCheckInEvent.objects.filter(event=event).values("registration_id")
-             .annotate(at=Min("attended_at")).values_list("registration_id", "at"))
-    sources = dict(EventCheckInEvent.objects.filter(event=event).order_by("registration_id", "attended_at", "pk")
-                   .distinct("registration_id").values_list("registration_id", "source"))
+    corrected = EventAttendanceCorrection.objects.filter(event=event, registration_id=OuterRef("registration_id"),
+        invalidated_through_checkin_id__gte=OuterRef("pk"))
+    rows = EventCheckInEvent.objects.filter(event=event, registration__event=event,
+        registration__status="attended").filter(~Exists(corrected)).order_by("registration_id", "attended_at", "pk").distinct(
+            "registration_id").values_list("attended_at", "source")
     methods, instants = {}, []
-    for registration_id, at in first:
+    for at, source in rows:
         instants.append(at)
-        source = sources.get(registration_id, "legacy")
         methods[source] = methods.get(source, 0) + 1
     timeline, window = arrival_windows(instants, zone)
     return timeline, [{"method": key, "count": value} for key, value in sorted(methods.items())], window
@@ -77,13 +78,22 @@ def answer_charts(event):
 
 def waitlist_conversion(event):
     from apps.audit.models import AuditLog
-    ids = [str(pk) for pk in event.registrations.values_list("pk", flat=True)]
-    promoted = AuditLog.objects.filter(
-        makerspace_id=event.makerspace_id, action="event.registration_promoted",
-        target_type="events.eventregistration", target_id__in=ids).values("target_id").distinct().count()
-    waiting = event.registrations.filter(status="waitlisted").count()
-    joined = promoted + waiting
-    return {"ever_waitlisted": joined, "promoted": promoted, "still_waiting": waiting,
+    from django.db.models import CharField
+    from django.db.models.functions import Cast
+
+    registrations = event.registrations.order_by().annotate(target=Cast("pk", CharField()))
+    history = AuditLog.objects.filter(makerspace_id=event.makerspace_id, target_type="events.eventregistration",
+                                     target_id__in=registrations.values("target")).order_by()
+    promotions = history.filter(action="event.registration_promoted")
+    waitlisted = history.filter(
+        Q(action="event.registration_promoted") |
+        Q(action="event.registration_created", meta__status="waitlisted") |
+        Q(action__startswith="event.registration_", meta__new_status="waitlisted") |
+        Q(action__startswith="event.registration_", meta__old_status="waitlisted"))
+    waiting = registrations.filter(status="waitlisted")
+    promoted = promotions.values("target_id").distinct().count()
+    joined = waitlisted.values_list("target_id").union(waiting.values_list("target")).count()
+    return {"ever_waitlisted": joined, "promoted": promoted, "still_waiting": waiting.count(),
             "conversion_percent": round(promoted * 100 / joined, 1) if joined else None}
 
 

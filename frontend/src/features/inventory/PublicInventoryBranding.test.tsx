@@ -6,12 +6,13 @@ import { BRAND_SURFACES, deriveBrandPalette } from "../../lib/brandColours";
 import { PublicInventoryPage } from "./PublicInventoryPage";
 
 const state = vi.hoisted(() => ({ theme: { primary_color: "#004400", accent_color: "#5a1633" }, mode: "central", inventoryError: false }));
-vi.mock("../../lib/tenant", () => ({
-  useTenant: () => ({ mode: state.mode, slug: "brand", modules: new Set(), bootstrap: { theme: state.theme, branding: {}, modules: [], makerspace: { name: "Brand Space" } } }),
+vi.mock("../../lib/tenant", async original => ({
+  ...await original<typeof import("../../lib/tenant")>(),
+  useTenant: () => ({ mode: state.mode, slug: "brand", modules: new Set(["request_workflow"]), bootstrap: { theme: state.theme, branding: {}, modules: ["request_workflow"], features: ["loans.enabled"], makerspace: { name: "Brand Space" } } }),
   useTenantPath: () => (subpath = "") => `/m/brand/${subpath}`,
 }));
 vi.mock("./usePublicInventory", () => ({
-  useTenantBootstrap: () => ({ data: { theme: state.theme, branding: {}, modules: [], makerspace: { name: "Brand Space" } } }),
+  useTenantBootstrap: () => ({ data: { theme: state.theme, branding: {}, modules: ["request_workflow"], features: ["loans.enabled"], makerspace: { name: "Brand Space" } } }),
   usePublicCategories: () => ({ data: [] }),
   usePublicInventory: () => ({ data: { results: [], count: 0 }, isError: state.inventoryError, refetch: vi.fn() }),
 }));

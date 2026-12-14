@@ -1,4 +1,4 @@
-import { SENSITIVE_KEYS, type Answers, type Condition, type FormSchemaV2, type FormState, type Question } from "./types";
+import { SENSITIVE_KEYS, type Answers, type Condition, type FileReference, type FormSchemaV2, type FormState, type Question } from "./types";
 
 const record = (value: unknown): Record<string, unknown> | null => value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 function comparable(value: unknown): unknown {
@@ -76,7 +76,12 @@ export function memberFormInput(schema: FormSchemaV2, state: FormState) {
   const choices = Object.fromEntries([...keys].map(key => [key, state.save_choices[key] ?? (!sensitive.has(key) && !SENSITIVE_KEYS.has(key))]));
   return {
     form: { schema_version: 2 as const, form_id: schema.form_id, revision: schema.revision },
-    answers: Object.fromEntries(visible.filter(q => q.type !== "age_at_event" && state.answers[q.id] !== undefined).map(q => [q.id, state.answers[q.id]])),
+    answers: Object.fromEntries(visible.filter(q => q.type !== "age_at_event" && state.answers[q.id] !== undefined).map(q => {
+      const value = state.answers[q.id];
+      return [q.id, q.type === "file" && Array.isArray(value)
+        ? (value as FileReference[]).map(({ asset_id, generation, sha256 }) => ({ asset_id, generation, sha256 }))
+        : value];
+    })),
     derivations: Object.fromEntries(visible.filter(q => q.type === "age_at_event" && state.derivations[q.id]).map(q => [q.id, state.derivations[q.id]])),
     save_choices: choices,
     saved_detail_versions: Object.fromEntries([...keys].filter(key => choices[key] || state.saved_detail_versions[key] !== undefined).map(key => [key, state.saved_detail_versions[key] ?? 0])),

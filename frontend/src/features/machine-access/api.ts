@@ -12,7 +12,7 @@ export type MachineAccessGrant = {
 export type Page<T> = { count: number; next: string | null; previous: string | null; results: T[] };
 export type AccessFilters = { machineId?: number; machineTypeId?: number; memberId?: number; status?: AccessStatus | "all"; source?: "migration"; page?: number };
 export type GrantInput = { member_ids?: number[]; membership_ids?: number[]; machine_id?: number | null; machine_type_id?: number | null; expires_at?: string | null; note?: string };
-export type GrantResult = { granted: MachineAccessGrant[]; failed: { member_id: number; detail: string }[] };
+export type GrantResult = { granted: MachineAccessGrant[]; failed: { member_id: number; membership_id?: number; detail: string }[] };
 export type Candidate = { user_id: number; name: string };
 
 export const accessKeys = {
@@ -41,5 +41,10 @@ export const setOpenToAll = (machineId: number, open: boolean) =>
 
 export type MyGrant = { id: number; machine_id: number | null; machine_name: string | null; machine_type_name: string | null;
   granted_at: string; expires_at: string | null; status: "live" | "expired" };
-export type MyMachineAccess = { grants: MyGrant[]; open_machines: { id: number; name: string }[]; tagged_out_machines?: { machine_id: number; since: string }[] };
+export type MyMachineAccess = {
+  grants: MyGrant[];
+  open_machines: { id: number; name: string }[];
+  tagged_out_machines?: { machine_id: number; since: string }[];
+  required_tests?: { machine_id: number; machine_name: string; quiz_title: string | null; passed: boolean }[];
+};
 export const getMyAccess = (space: number) => memberRequest<MyMachineAccess>(`/member/makerspaces/${space}/machine-access`);

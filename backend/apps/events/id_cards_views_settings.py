@@ -100,8 +100,11 @@ class MyTicketView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(tags=["My cards"], summary="My ticket for a registration (PDF or PNG)", request=None,
-                   parameters=[OpenApiParameter("format", str, enum=["pdf", "png"])],
-                   responses={(200, "application/pdf"): OpenApiTypes.BINARY, **errors(401, 404)})
+                   parameters=[OpenApiParameter("format", str, enum=["pdf", "png"]),
+                               OpenApiParameter("Content-Disposition", str, OpenApiParameter.HEADER, response=[200]),
+                               OpenApiParameter("X-Content-Type-Options", str, OpenApiParameter.HEADER, response=[200])],
+                   responses={(200, "application/pdf"): OpenApiTypes.BINARY, (200, "image/png"): OpenApiTypes.BINARY,
+                              **errors(401, 404, 410)})
     def get(self, request, pk):
         from .id_cards_tickets import render_ticket
         registration = get_object_or_404(EventRegistration.objects.select_related("event__makerspace"), pk=pk,
@@ -110,6 +113,7 @@ class MyTicketView(APIView):
         filename, data, content_type = owner_ticket_read(registration, actor=request.user,
             project=lambda: render_ticket(registration, fmt=request.query_params.get("format", "pdf")))
         response = HttpResponse(data, content_type=content_type)
-        response["Content-Disposition"] = f'inline; filename="{filename}"'
+        response["Content-Disposition"] = f'attachment; filename="{filename}"'
+        response["X-Content-Type-Options"] = "nosniff"
         response["Cache-Control"] = "private, no-store"
         return response

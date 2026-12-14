@@ -38,6 +38,7 @@ ROWS = (
     (R, "maintenance.MaintenanceSchedule", "created_by", "Mutable ownership or attribution; moves to the survivor."),
     (R, "operations.InventoryAdjustment", "created_by", "Mutable ownership or attribution; moves to the survivor."),
     (R, "operations.QrPrintBatch", "created_by", "Mutable ownership or attribution; moves to the survivor."),
+    (K, "operations.ReportExportJob", "requested_by", "Private prepared files stay bound to the original authenticated owner until expiry."),
     (R, "operations.ReportSchedule", "created_by", "Mutable ownership or attribution; moves to the survivor."),
     (R, "operations.SavedView", "owner", "Mutable ownership or attribution; moves to the survivor."),
     (R, "operations.StockTransfer", "created_by", "Mutable ownership or attribution; moves to the survivor."),

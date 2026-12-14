@@ -24,7 +24,7 @@ from apps.accounts.serializers_github import (
 from apps.accounts.serializers_oidc_browser import (
     OidcBrowserCallbackSerializer, OidcBrowserLoginResponseSerializer,
 )
-from apps.accounts.services_social_identity import SocialResolutionError, resolve_social_identity
+from apps.accounts.services_social_identity import SocialResolutionError, resolve_social_identity, social_login_transaction
 from apps.accounts.services_social_login import issue_social_session, social_audit_meta, staff_challenge
 from apps.accounts.serializers_mfa import MFAChallengeResponseSerializer
 from drf_spectacular.utils import PolymorphicProxySerializer
@@ -90,15 +90,16 @@ class GithubBrowserCallbackView(APIView):
             )
             row = github_settings()
             claims = github_claims(row, attempt, data["code"])
-            user, outcome = resolve_social_identity(
-                provider="github", claims=claims, surface="member",
-                allow_user_creation=self_registration_enabled(),
-            )
-            # Same as the Google/Apple path: a verified email recovers imported memberships.
-            adopt_pending_memberships_for_user(user)
-            challenge = staff_challenge(request, user, delivery="web")
-            if challenge is None:
-                tokens = issue_social_session(user, surface="member", delivery="web", nonce_row=attempt)
+            with social_login_transaction("github", claims) as spaces:
+                user, outcome = resolve_social_identity(
+                    provider="github", claims=claims, surface="member",
+                    allow_user_creation=self_registration_enabled(),
+                )
+                # Same as the Google/Apple path: a verified email recovers imported memberships.
+                adopt_pending_memberships_for_user(user, locked_space_ids=spaces)
+                challenge = staff_challenge(request, user, delivery="web")
+                if challenge is None:
+                    tokens = issue_social_session(user, surface="member", delivery="web", nonce_row=attempt)
         except (OidcAttemptRejected, GithubRejected):
             _failure("invalid_token_or_attempt", request)
             return _error("social_invalid", 401)

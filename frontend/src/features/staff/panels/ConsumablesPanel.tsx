@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { invalidateInventoryViews } from "../queryInvalidation";
 import { useContext, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
@@ -11,6 +12,8 @@ import { type Makerspace, useStaffGet } from "./shared";
 import { LinkedConsumableUse } from "./LinkedConsumableUse";
 import { useLinkedUseOwners } from "./useLinkedUseOwners";
 import { StaffListContext } from "../StaffListContext";
+import { AllowedTabsContext } from "../areaOverview/allowedTabsContext";
+import { StaffHelpContext } from "../../help/staffHelpContext";
 import { staffTabPath } from "../staffTabs";
 import { capabilityOn } from "../../../lib/features";
 import { AreaOverviewPage } from "../areaOverview/AreaOverviewPage";
@@ -39,7 +42,11 @@ export function ConsumablesPanel({ makerspace, canEditInventory = false }: { mak
   const query = useStaffGet<ConsumablePage>([...consumableKeys.list(makerspace.id, status, page)], consumablesPath(makerspace.id, status, page));
   const rows = query.data?.results ?? [];
   const href = (next: ConsumableStatus) => { const search = new URLSearchParams(params); search.set("status", next); search.delete("page"); return `?${search}`; };
-  const toBuyHref = `/m/${makerspace.slug}/admin/to-buy?status=all`;
+  const allowedTabs = useContext(AllowedTabsContext);
+  const staffPlace = useContext(StaffHelpContext);
+  const toBuyHref = allowedTabs.includes("tobuy")
+    ? `${staffTabPath("tobuy", false, staffPlace?.platform ? undefined : makerspace.slug, staffPlace?.singleTenant)}?status=all`
+    : undefined;
   const showView = (view: string) => setParams(current => { const next = new URLSearchParams(current); if (view) next.set("view", view); else next.delete("view"); return next; });
   // Decision 241: grouped by area, machine type then machine, and item category.
   if (params.get("view") === "groups") return <AreaOverviewPage title={t`Consumables, grouped`} makerspaceId={makerspace.id} section="consumables" onBack={() => showView("")} />;
@@ -61,14 +68,14 @@ export function ConsumablesPanel({ makerspace, canEditInventory = false }: { mak
     detail={usingRow ? <LogUseDialog key={`${linked.scope}:${usingRow.id}`} row={usingRow} makerspaceId={makerspace.id} auditHref={staffTabPath("audit", false, makerspace.slug)} canReviewAudit={canReviewAudit} linked={linked} linkedEnabled={capabilityOn(makerspace, "inventory.consumables")} onClose={() => setUsingRow(null)} /> : null} />;
 }
 
-function ConsumableListRow({ row, toBuyHref, onUse }: { row: ConsumableRow; toBuyHref: string; onUse?: () => void }) {
+function ConsumableListRow({ row, toBuyHref, onUse }: { row: ConsumableRow; toBuyHref?: string; onUse?: () => void }) {
   const threshold = row.threshold === null ? t`No reorder level` : t`reorder at ${row.threshold}`;
   return <ListRow title={row.name} identity={{ kind: "icon", icon: row.status === "low" ? "TriangleAlert" : "Circle", tone: row.status === "low" ? "emphasis" : SOURCE_TONES[row.source] }}
     meta={<><span className="tabular-nums">{row.remaining} {unitLabel(row.unit)}</span> · {threshold}{row.machine_name ? ` · ${row.machine_name}` : ""}</>}
     right={<div className="flex flex-wrap items-center gap-2">
       <StatusPill label={SOURCE_LABELS[row.source]} tone={SOURCE_TONES[row.source]} />
       {row.status === "low" ? <StatusBadge status="low" label={t`Low`} /> : null}
-      {row.open_to_buy_id ? <RouteLink className="inline-flex min-h-11 items-center px-1 text-sm font-semibold text-accent-ink underline" href={toBuyHref}>{t`Open To-Buy`}</RouteLink> : null}
+      {row.open_to_buy_id && toBuyHref ? <RouteLink className="inline-flex min-h-11 items-center px-1 text-sm font-semibold text-accent-ink underline" href={toBuyHref}>{t`Open To-Buy`}</RouteLink> : null}
       {onUse ? <button type="button" className="desk-button" onClick={onUse}>{t`Log use`}</button> : null}
     </div>} />;
 }
@@ -90,8 +97,7 @@ function LogUseDialog({ row, makerspaceId, auditHref, canReviewAudit, onClose, l
       finally { finish(definite); if (definite) setOrdinaryUnknown(false); }
     },
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: consumableKeys.all(makerspaceId) });
-      void client.invalidateQueries({ queryKey: ["inventory", makerspaceId] });
+      void invalidateInventoryViews(client, makerspaceId);
       onClose();
     },
   });

@@ -6,6 +6,9 @@ savepoint, so a failure here cannot poison the caller's transaction.
 """
 import logging
 
+from django.db import transaction
+
+from apps.audit.services import record
 from apps.member_answers import store
 
 logger = logging.getLogger(__name__)
@@ -14,10 +17,13 @@ logger = logging.getLogger(__name__)
 def copy_request_answers(membership, request, *, source, actor=None):
     """Copy the request snapshot onto the membership; returns the changed keys ([] on failure or while off)."""
     try:
-        return store.record_from_request(membership, request, source=source, actor=actor)
-    except Exception:  # noqa: BLE001 -- see the module docstring
-        logger.warning("member_answers_copy_failed", extra={"membership_id": membership.pk, "source": source},
-                       exc_info=True)
+        with transaction.atomic():
+            return store.record_from_request(membership, request, source=source, actor=actor)
+    except Exception as exc:  # noqa: BLE001 -- see the module docstring
+        logger.warning("member_answers_copy_failed", extra={"membership_id": membership.pk, "source": source})
+        with transaction.atomic():
+            record(actor, "membership.answers_copy_failed", makerspace=membership.makerspace, target=membership,
+                   meta={"source": source, "error_class": type(exc).__name__})
         return []
 
 

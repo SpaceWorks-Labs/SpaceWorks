@@ -13,7 +13,7 @@ it("confirms the named quantity before scrapping units", async () => {
  expect(request).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ method: "POST" }));
  expect(screen.getByRole("dialog", { name: "Scrap 2 × Multimeter?" })).toBeInTheDocument();
  fireEvent.click(screen.getByRole("button", { name: "Scrap" }));
- await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/inventory/4/needs-fix", { method: "POST", body: JSON.stringify({ action: "scrap", quantity: 2 }) }));
+ await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/inventory/4/needs-fix", { method: "POST", body: JSON.stringify({ action: "scrap", quantity: 2, expected_available: 3, expected_needs_fix: 2 }) }));
 });
 
 // UI-EDIT-A (FLOW-LEND break 2, decision 1121): an individually tracked item is fixed unit by unit; the count actions
@@ -36,4 +36,11 @@ it("explains a refused count repair in plain words", async () => {
  fireEvent.click(await screen.findByRole("button", { name: "Repaired" }));
  expect(await screen.findByText(/stock follows its units/)).toBeInTheDocument();
  expect(screen.queryByText("raw")).not.toBeInTheDocument();
+});
+
+
+it("marks archived products that still have stock on the repair shelf", async () => {
+ request.mockResolvedValue({ results: [{ id: 4, name: "Multimeter", needs_fix_quantity: 2, available_quantity: 3, total_quantity: 5, is_archived: true }] });
+ render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><NeedsFixShelf makerspace={{ id: 7 } as Makerspace} /></QueryClientProvider>);
+ expect(await screen.findByText("Archived")).toBeInTheDocument();
 });

@@ -138,7 +138,7 @@ def test_one_payment_per_subject_is_unchanged_by_the_provider_column(django_user
     # Adding a provider column must not let a subject collect a second charge, one per
     # vendor. `Payment.save()` full_cleans, so the unique constraint surfaces as a
     # ValidationError before it ever reaches the database.
-    with pytest.raises(ValidationError, match="already exists"):
+    with pytest.raises(ValidationError, match="payment_one_per_subject"):
         Payment.objects.create(
             makerspace=space,
             subject_type=Payment.SubjectType.BOOKING,
@@ -148,6 +148,9 @@ def test_one_payment_per_subject_is_unchanged_by_the_provider_column(django_user
             created_by=user,
             provider=Payment.Provider.STRIPE,
         )
+    assert list(Payment.objects.filter(
+        makerspace=space, subject_type=payment.subject_type, subject_id=payment.subject_id,
+    ).values_list("pk", flat=True)) == [payment.pk]
 
 
 def test_two_vendors_may_mint_the_same_external_order_id(django_user_model):

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EvidenceRetentionPanel } from "./EvidenceRetentionPanel";
@@ -28,11 +28,12 @@ const policy = {
 function renderPanel() {
   staffRequest.mockImplementation(async (path: string, init?: RequestInit) => {
     if (path.endsWith("/preview")) {
+      const days = JSON.parse(String(init?.body)).object_retention_days ?? 365;
       return {
         as_of: "2026-09-02T10:00:00Z",
-        policy_days: 365,
+        policy_days: days,
         cutoff: "2025-09-02T10:00:00Z",
-        object_candidates: 4,
+        object_candidates: days === 90 ? 24 : 4,
         candidate_bytes: 2_097_152,
         has_more: false,
         abandoned_upload_cutoff: "2026-08-26T10:00:00Z",
@@ -72,11 +73,32 @@ describe("EvidenceRetentionPanel", () => {
     expect(await screen.findByText(/4 photo objects \(2 MB\)/i)).toBeVisible();
   });
 
-  it("sends the numeric tenant override", async () => {
+  it("does not allow shortening if the server returns a preview for a different window", async () => {
+    renderPanel();
+    const baseline = staffRequest.getMockImplementation()!;
+    staffRequest.mockImplementation(async (path: string, init?: RequestInit) => {
+      const result = await baseline(path, init);
+      return path.endsWith("/preview") ? { ...result, policy_days: 365 } : result;
+    });
+    fireEvent.change(await screen.findByRole("spinbutton", { name: "Retention days" }), { target: { value: "30" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText("The impact of the shorter window could not be verified.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Shorten retention" })).toBeNull();
+    expect(staffRequest.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
+  });
+
+  it("previews the shorter draft and sends the numeric tenant override only after confirmation", async () => {
     renderPanel();
     const input = await screen.findByRole("spinbutton", { name: "Retention days" });
     fireEvent.change(input, { target: { value: "90" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    const dialog = await screen.findByRole("dialog", { name: "Shorten photo retention?" });
+    expect(within(dialog).getByText(/24 photo objects \(2 MB\)/)).toBeVisible();
+    expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/7/evidence-retention/preview", {
+      method: "POST", body: JSON.stringify({ limit: 100, object_retention_days: 90 }),
+    });
+    expect(staffRequest.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Shorten retention" }));
 
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith(
       "/admin/makerspaces/7/evidence-retention",

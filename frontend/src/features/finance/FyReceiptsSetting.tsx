@@ -5,6 +5,7 @@ import { SettingsRow } from "../../components/ui";
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { staffRequest } from "../../lib/api";
 import { lifecycleApi, lifecycleKeys } from "../staff/membershipLifecycleApi";
+import { changeFeatures } from "../staff/modules/useModuleSwitches";
 import { financeError } from "./financeApi";
 
 type Space = { id: number; enabled_features?: string[] };
@@ -35,8 +36,7 @@ export function FyReceiptsSetting({ makerspace }: { makerspace: Space }) {
     queryFn: () => staffRequest<{ number_prefix: string }>(`/admin/makerspace/${makerspace.id}/billing-settings`) });
   const sample = `${fyReceiptPrefix(policy.data?.number_prefix)}${fyShort(year.data?.current_label)}/0001`;
   const toggle = useMutation({
-    mutationFn: (next: boolean) => staffRequest(`/admin/makerspaces/${makerspace.id}`, { method: "PATCH",
-      body: JSON.stringify({ enabled_features: next ? [...features, FEATURE] : features.filter((key) => key !== FEATURE) }) }),
+    mutationFn: (next: boolean) => changeFeatures(makerspace.id, next ? { add: [FEATURE] } : { remove: [FEATURE] }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["makerspace-settings", makerspace.id] });
       void client.invalidateQueries({ queryKey: ["makerspaces"] });

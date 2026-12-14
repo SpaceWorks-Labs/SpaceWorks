@@ -12,7 +12,7 @@ import { publicToolChecklist, publicToolCheckout, publicToolReturn } from "./api
 import { PublicEvidenceUpload } from "./PublicEvidenceUpload";
 import { ContactFields } from "./ContactFields";
 import { useToolContact } from "./useToolContact";
-import { KitChecklistCapture, useKitChecklist } from "./KitChecklist";
+import { KitChecklistCapture, useKitChecklist, toolChecklistRequest } from "./KitChecklist";
 import { ToolCodeEntry } from "./ToolCodeEntry";
 
 type PublicToolScanPanelProps = {
@@ -21,6 +21,7 @@ type PublicToolScanPanelProps = {
   requestAccess?: "contact";
   /** Account-less checkout is switched off (`inventory.contact_self_checkout`); returns stay open. */
   borrowOff?: boolean;
+  makerspaceId?: number;
 };
 
 type Mode = "checkout" | "return";
@@ -57,7 +58,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
-export function PublicToolScanPanel({ makerspaceSlug, requestAccess, borrowOff = false }: PublicToolScanPanelProps) {
+export function PublicToolScanPanel({ makerspaceSlug, requestAccess, borrowOff = false, makerspaceId }: PublicToolScanPanelProps) {
   const queryClient = useQueryClient();
   const contact = useToolContact(makerspaceSlug, requestAccess === "contact");
   const [chosenMode, setMode] = useState<Mode>("checkout");
@@ -77,7 +78,8 @@ export function PublicToolScanPanel({ makerspaceSlug, requestAccess, borrowOff =
     { payload: effectivePayload, phase: mode === "checkout" ? "issue" : "return",
       ...(contact.enabled ? { contact_email: contact.uploadEmail, email_code: contact.code } : {}) },
     Boolean(effectivePayload) && contact.ready,
-    (_path, body) => publicToolChecklist(makerspaceSlug, body));
+    (_path, body) => toolChecklistRequest(makerspaceSlug, body, mode === "return", () =>
+      publicToolChecklist(makerspaceSlug, body)));
   const kitCounts = kits.components.length ? { kit_checklist: kits.counts } : {};
   const checkout = useMutation({
     mutationFn: () =>
@@ -109,6 +111,7 @@ export function PublicToolScanPanel({ makerspaceSlug, requestAccess, borrowOff =
       }),
     onSuccess: () => {
       invalidatePublicInventory(queryClient, makerspaceSlug);
+      if (makerspaceId) void queryClient.invalidateQueries({ queryKey: ["member", "borrowing-history", makerspaceId] });
       contact.afterHandover();
       setScannedToken("");
       setReturnEvidenceId(null);
@@ -151,11 +154,11 @@ export function PublicToolScanPanel({ makerspaceSlug, requestAccess, borrowOff =
       <div>
         <h2 className="title-panel">{borrowOff ? t`Return a tool` : t`Check out or return a tool`}</h2>
         <p className="mt-1 text-sm leading-6 text-muted">
-          {borrowOff ? t`Borrowing without an account is switched off here, so ask at the front desk to borrow. You can still return a tool: scan its QR label, add a photo and notes, then confirm.`
+          {borrowOff ? t`Scan the tool?s QR label, add a return photo and notes, then confirm.`
             : t`Scan the tool's QR label, add a photo, then confirm.`}</p>
       </div>
       {borrowOff ? null : <div className="[&>[role=radiogroup]]:flex [&>[role=radiogroup]]:w-full [&_[role=radio]]:flex-1">
-        <SegmentedControl label={t`Scan action`} value={mode} options={[{ value: "checkout", label: t`Check out` }, { value: "return", label: t`Return` }]}
+        <SegmentedControl label={t`Scan action`} value={mode} disabled={pending} options={[{ value: "checkout", label: t`Check out` }, { value: "return", label: t`Return` }]}
           onChange={(value) => { setMode(value as Mode); checkout.reset(); returnTool.reset(); }} />
       </div>}
 
@@ -169,14 +172,14 @@ export function PublicToolScanPanel({ makerspaceSlug, requestAccess, borrowOff =
         {scannedToken ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-success bg-success-soft px-3 py-1 text-success-ink">
             <span className="inline-flex items-center gap-2 text-sm font-semibold"><CircleCheck aria-hidden="true" size={18} />{t`Tool scanned`}</span>
-            <button type="button" className="min-h-11 px-2 text-sm underline underline-offset-4" onClick={() => setScannedToken("")}>
+            <button type="button" className="min-h-11 px-2 text-sm underline underline-offset-4" disabled={pending} onClick={() => setScannedToken("")}>
               {t`Clear scan`}</button>
           </div>
         ) : (
           <div className="grid gap-3">
-            <button className="desk-button w-full" type="button" onClick={() => setScannerOpen(true)}>
+            <button className="desk-button w-full" type="button" disabled={pending} onClick={() => setScannerOpen(true)}>
               <QrCode aria-hidden="true" size={18} />{t`Scan QR with camera`}</button>
-            <ToolCodeEntry onCode={setScannedToken} />
+            <ToolCodeEntry onCode={setScannedToken} disabled={pending} />
           </div>
         )}
       </Step>

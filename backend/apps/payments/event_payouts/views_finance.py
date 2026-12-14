@@ -63,6 +63,7 @@ class AmendPayoutView(PrivateView):
 
 class CancelPayoutView(PrivateView):
     @extend_schema(tags=["Event payouts"], request=f.CancelUnpaidObligationCommand,
+                   description="Cancel the unpaid obligation or close the unpaid remainder of a partial payout.",
                    responses={200: s.PayoutResultSerializer, **s.ERRORS})
     def post(self, request, makerspace_id, obligation_id):
         obligation(request, obligation_id, makerspace_id=makerspace_id)

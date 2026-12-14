@@ -213,6 +213,9 @@ class DonationActionView(APIView):
                 donation = cancel_gift(donation, actor=request.user, reason=payload.validated_data["reason"])
             else:
                 open_return_case(payment_for(donation), actor=request.user, reason=payload.validated_data["reason"])
+        if self.action == "cancel" and donation.status == Donation.Status.PAID:
+            return Response({"detail": gettext("This gift has already been paid."), "code": "donation_already_paid"},
+                            status=409)
         context = {"request": request, "payments": payments_by_gift([donation])}
         return Response(s.DonationSerializer(donation, context=context).data)
 

@@ -4,7 +4,7 @@ import pytest
 from tests.fix839_shapes import assert_shape
 
 CASES = [
-    ('apps/operations/views_containers.py', 'ContainerDetailView.perform_update', ('select_for_update()',)),
+    ('apps/boxes/serializers.py', 'BoxSerializer.update', ('require_module_locked', 'select_for_update()')),
     ('apps/operations/views_report_schedules.py', 'ReportScheduleDetailView.patch', ('select_for_update()', 'transaction.atomic()')),
     ('apps/operations/views_stocktake_discipline.py', 'StocktakeScheduleDetailView.perform_update', ('select_for_update()',)),
     ('apps/operations/views_stocktake_discipline.py', 'StocktakeScheduleListView.perform_create', ('require_module_locked',)),

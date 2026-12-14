@@ -30,6 +30,7 @@ import { DashboardMachineQueue, isDashboardMachineQueue } from "./DashboardMachi
 import { WorkOrdersScreen } from "./machine/workOrders/WorkOrdersScreen";
 import { SessionsScreen } from "./machine/sessions/SessionsScreen";
 import { AllJobsScreen } from "./machine/AllJobsScreen";
+import { MachineBookingsScreen } from "./machine/MachineBookingsScreen";
 import { AdaptersScreen } from "./machine/adapters/AdaptersScreen";
 import { MachineAccessScreen } from "../../machine-access/MachineAccessScreen";
 import { adapterSwitches } from "./machine/adapters/adaptersApi";
@@ -46,6 +47,7 @@ type Props = {
   canConfigureMachineTypes: boolean;
   maintenanceEnabled: boolean;
   machineServiceEnabled: boolean;
+  machineBookingsEnabled?: boolean;
   printingEnabled: boolean;
   reportsEnabled?: boolean;
   publicSiteEnabled?: boolean;
@@ -74,6 +76,7 @@ function MachinesWorkspace({
   canConfigureMachineTypes,
   maintenanceEnabled,
   machineServiceEnabled,
+  machineBookingsEnabled = false,
   printingEnabled,
   reportsEnabled = true,
   publicSiteEnabled = false,
@@ -171,6 +174,10 @@ function MachinesWorkspace({
   // A15: every job across the types this person manages, grouped by type then machine.
   const jobsEnabled = machineServiceEnabled && canManage;
   const openJobs = () => setParams(new URLSearchParams({ view: "jobs" }));
+  const bookingsEnabled = canManage && machineBookingsEnabled;
+  if (bookingsEnabled && params.get("view") === "machine-bookings") {
+    return <MachineBookingsScreen key={makerspaceId} makerspaceId={makerspaceId} onBack={() => setParams(new URLSearchParams())} />;
+  }
   if (jobsEnabled && params.get("view") === "jobs") {
     return <AllJobsScreen makerspaceId={makerspaceId} machines={allMachines} onBack={() => setParams(new URLSearchParams())} />;
   }
@@ -233,6 +240,7 @@ function MachinesWorkspace({
   const settingsVisible = !shownType || routedView === "settings";
   const viewMenu = [...(canManage ? [{ label: t`Machine access`, onClick: () => setParams(new URLSearchParams({ view: "access" })) }] : []),
     ...(jobsEnabled ? [{ label: t`All jobs`, onClick: openJobs }] : []),
+    ...(bookingsEnabled ? [{ label: t`Machine-time bookings`, onClick: () => setParams(new URLSearchParams({ view: "machine-bookings" })) }] : []),
     ...(maintenanceEnabled ? [{ label: t`Work orders`, onClick: openWorkOrders }] : []),
     ...(sessionsEnabled ? [{ label: t`Sessions`, onClick: () => openSessions() }] : []),
     ...(adapterConsole ? [{ label: t`Device adapters`, onClick: () => setParams(new URLSearchParams({ view: "adapters" })) }] : [])];

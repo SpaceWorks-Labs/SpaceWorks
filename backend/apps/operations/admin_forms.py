@@ -1,6 +1,7 @@
 from django import forms
 
 from apps.boxes.models import Box
+from apps.inventory.availability_types import MAX_STOCK_QUANTITY
 from apps.inventory.models import InventoryAsset, InventoryProduct, TrackingMode
 from apps.makerspaces.guards import SurfaceOff, require_module
 from apps.makerspaces.models import Makerspace
@@ -24,7 +25,7 @@ class StockTransferAdminForm(forms.Form):
     source_container = forms.ModelChoiceField(queryset=Box.objects.none(), required=False)
     destination_container = forms.ModelChoiceField(queryset=Box.objects.none(), required=False)
     product = forms.ModelChoiceField(queryset=InventoryProduct.objects.none())
-    quantity = forms.IntegerField(min_value=1)
+    quantity = forms.IntegerField(min_value=1, max_value=MAX_STOCK_QUANTITY)
     reason = forms.CharField(widget=forms.Textarea)
 
     def __init__(self, *args, **kwargs):
@@ -99,7 +100,7 @@ class StocktakeCountAdminForm(forms.Form):
     product = forms.ModelChoiceField(queryset=InventoryProduct.objects.none(), required=False)
     asset = forms.ModelChoiceField(queryset=InventoryAsset.objects.none(), required=False)
     container = forms.ModelChoiceField(queryset=Box.objects.none(), required=False)
-    counted_quantity = forms.IntegerField(min_value=0)
+    counted_quantity = forms.IntegerField(min_value=0, max_value=MAX_STOCK_QUANTITY)
     condition = forms.ChoiceField(choices=StocktakeLine.Condition.choices)
     notes = forms.CharField(required=False, widget=forms.Textarea)
 

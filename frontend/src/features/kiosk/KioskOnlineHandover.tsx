@@ -7,7 +7,7 @@ import { FlowLayout } from "../../components/layouts";
 import { EvidenceUpload } from "../staff/panels/EvidenceUpload";
 import { KitChecklistCapture, useSuppliedKitChecklist } from "../inventory/KitChecklist";
 import {
-  loadWorkPackage,
+  kioskOperationError, loadWorkPackage,
   prepareEvidence,
   runOnlineCommand,
   type KioskLease,
@@ -44,7 +44,7 @@ export function KioskOnlineHandover({ token, lease, makerspaceId, onWorkLoaded }
       setEvidence(current => ({ session: current.session + 1, id: null }));
       await onWorkLoaded?.(loaded);
     }
-    catch { setWork(null); setError(t`That request is not available to this Station.`); }
+    catch (failure) { setWork(null); setError(kioskOperationError(failure, t`That request is not available to this Station.`)); }
     finally { setLoadingWork(false); }
   }
 
@@ -63,7 +63,7 @@ export function KioskOnlineHandover({ token, lease, makerspaceId, onWorkLoaded }
       await runOnlineCommand(token, lease.lease_token, kind, { request_id: work.id, ...payload });
       setMessage(done); setRemark(""); setBoxCode("");
       await load(work.id);
-    } catch { setError(t`The handover was refused. Check the box, photo and remark, then try again.`); }
+    } catch (failure) { setError(kioskOperationError(failure, t`The handover was refused. Check the box, photo and remark.`)); }
     finally { setRunning(null); }
   }
 

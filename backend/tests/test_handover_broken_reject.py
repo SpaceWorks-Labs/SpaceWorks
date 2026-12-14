@@ -6,6 +6,7 @@ import pytest
 from apps.audit.models import AuditLog
 from apps.hardware_requests.models import HardwareRequest
 from apps.inventory.models import InventoryAsset, TrackingMode
+from tests.test_admin_direct_loans import make_asset_qr
 from tests.test_issue import (
     active_loans_url,  # noqa: F401  (kept for parity / future use)
     assign_scanned_box,
@@ -86,28 +87,30 @@ def test_issue_rejects_broken_removed_from_inventory(monkeypatch):
     assert item.needs_fix_quantity == 0
 
 
-def test_broken_reject_on_individual_item_returns_400(monkeypatch):
+def test_issue_rejects_a_scanned_individual_unit(monkeypatch):
     makerspace = make_space("reject-individual")
     admin = make_member("reject-individual-admin", makerspace)
-    product, request = _ready_request(
-        makerspace, admin, 2, tracking_mode=TrackingMode.INDIVIDUAL
-    )
+    product, request = _ready_request(makerspace, admin, 2, tracking_mode=TrackingMode.INDIVIDUAL)
+    issued = InventoryAsset.objects.create(makerspace=makerspace, product=product, asset_tag="Working")
+    rejected = InventoryAsset.objects.create(makerspace=makerspace, product=product, asset_tag="Broken")
+    issued_qr = make_asset_qr(makerspace, issued)
+    rejected_qr = make_asset_qr(makerspace, rejected)
     evidence = make_issue_evidence(makerspace, admin)
     monkeypatch.setattr("apps.evidence.storage.object_exists", Mock(return_value=True))
 
-    item = request.items.get()
     response = authenticated_client(admin).post(
         issue_url(request),
-        {
-            "evidence_id": evidence.id,
-            "rejects": [{"item_id": item.id, "broken": 1}],
-        },
+        {"evidence_id": evidence.pk, "asset_qr_payloads": [issued_qr.payload],
+         "rejects": [{"asset_qr_payload": rejected_qr.payload, "disposition": "needs_fix"}]},
         format="json",
     )
 
-    assert response.status_code == 400
+    assert (response.status_code, response.data.get("code")) == (200, None), response.data
+    issued.refresh_from_db()
+    rejected.refresh_from_db()
     product.refresh_from_db()
-    assert product.needs_fix_quantity == 0
+    assert (issued.status, rejected.status) == (InventoryAsset.Status.ISSUED, InventoryAsset.Status.MAINTENANCE)
+    assert (product.reserved_quantity, product.issued_quantity, product.needs_fix_quantity) == (0, 1, 1)
 
 
 def _shelf_url():

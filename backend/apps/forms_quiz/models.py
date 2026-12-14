@@ -3,7 +3,7 @@
 * `FormVersion` -- an IMMUTABLE snapshot of one form schema at one revision, keyed by `form_key` ("quiz:12"), so a
   version history and a diff can be shown and so an attempt is always graded against the schema the member saw.
   Never updated or deleted by a service; a purge removes them with the space.
-* `Quiz` -- one test of a makerspace: its current v2 schema (answer key inside). A pass grants nothing (decision 978).
+* `Quiz` -- one test of a makerspace: its current v2 schema (answer key inside).
 * `QuizAttempt` -- one try by one membership. `answers` is scoped-PII encrypted JSON text (registered in
   `apps/encryption/registry_forms_quiz.py`); `result` is the PII-free verdict (points, status, feedback ids).
 
@@ -65,6 +65,8 @@ class QuizAttempt(ScopedPiiModelMixin, models.Model):
                                    related_name="quiz_attempts")
     number = models.PositiveSmallIntegerField()
     quiz_revision = models.PositiveIntegerField()
+    operation_id = models.UUIDField(null=True, editable=False)
+    operation_digest = models.CharField(max_length=64, blank=True, default="", editable=False)
     # Encrypted JSON text of the validated snapshot's answers (the envelope is longer than the plaintext).
     answers = models.TextField(blank=True, default="")
     result = models.JSONField(default=dict)
@@ -78,6 +80,7 @@ class QuizAttempt(ScopedPiiModelMixin, models.Model):
         ordering = ["quiz_id", "membership_id", "number"]
         constraints = [
             models.UniqueConstraint(fields=["quiz", "membership", "number"], name="uniq_quiz_attempt_number"),
+            models.UniqueConstraint(fields=["quiz", "membership", "operation_id"], name="uniq_quiz_attempt_operation"),
             models.CheckConstraint(condition=Q(status__in=["pending_review", "passed", "failed"]),
                                    name="quiz_attempt_status_known"),
         ]

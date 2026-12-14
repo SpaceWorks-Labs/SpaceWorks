@@ -7,7 +7,7 @@ import type { Paged } from "./staffShopApi";
 export type { ShopCashSession, ShopQuote, ShopReceipt, ShopStaffOrder };
 export type PayMethod = "cash" | "upi" | "card_machine";
 export type Line = { variant_id: number; quantity: number };
-export type ShopReport = {
+export type ShopCurrencyReport = {
   currency: string;
   totals: { orders: number; sales: string; refunds: string; net: string; tax: string };
   by_channel: { channel: string; orders: number; sales: string }[];
@@ -41,8 +41,8 @@ export const takePayment = (id: number, body: { method: PayMethod; reference: st
   staffRequest<ShopStaffOrder>(`${order(id)}/take-payment/`, post(body));
 export const cancelOrder = (id: number, reason: string) => staffRequest<ShopStaffOrder>(`${order(id)}/cancel/`, post({ reason }));
 export type ReturnRow = { line_id: number; quantity: number; disposition: "restock" | "write_off" };
-export const returnItems = (id: number, rows: ReturnRow[], reason: string) =>
-  staffRequest<ShopStaffOrder>(`${order(id)}/returns/`, post({ rows, reason }));
+export const returnItems = (id: number, rows: ReturnRow[], reason: string, key: string) =>
+  staffRequest<ShopStaffOrder>(`${order(id)}/returns/`, { ...post({ rows, reason }), headers: { "Idempotency-Key": key } });
 export const fetchReceipt = (id: number) => staffRequest<ShopReceipt>(`${order(id)}/receipt/`);
 export const emailReceipt = (id: number, email: string) =>
   staffRequest<void>(`${order(id)}/receipt/`, post(email ? { email } : {}));
@@ -64,5 +64,5 @@ export const closeCash = (id: number, countedCash: string, note: string) =>
 export const confirmCash = (id: number) => staffRequest<ShopCashSession>(`/admin/shop/cash-sessions/${id}/confirm/`, post());
 
 export function fetchReport(ms: number, from: string, to: string) {
-  return staffRequest<ShopReport>(`${space(ms)}/report/?${new URLSearchParams({ from, to })}`);
+  return staffRequest<{ by_currency?: ShopCurrencyReport[] }>(`${space(ms)}/report/?${new URLSearchParams({ from, to })}`);
 }

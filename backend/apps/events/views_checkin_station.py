@@ -8,7 +8,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.events.models import EventCheckInEvent
+from apps.events.models import Event, EventCheckInEvent
 from apps.events.serializers_checkin_offline import (
     OfflineCheckInSyncRequestSerializer,
     OfflineCheckInSyncResponseSerializer,
@@ -20,11 +20,12 @@ from apps.events.services_checkin_sync import synchronize, validated_lease
 from apps.events.services_station import (
     STATION_COOKIE_NAME,
     STATION_REFUSAL,
+    end_session,
     resolve_session,
     start_session,
 )
 from apps.events.station_auth import EventStationCookieAuthentication
-from apps.tenant_migration.gate_runtime import assert_write_allowed
+from apps.tenant_migration.gate_runtime import assert_write_allowed, boundary_tenant_write
 from apps.events.throttles import (
     EventStationPinIpThrottle,
     EventStationPinTokenThrottle,
@@ -66,10 +67,38 @@ def _observed_event(public_token):
     return credential.station.event_binding.event
 
 
+def _station_session(request, public_token):
+    try:
+        event, credential, session_id = resolve_session(
+            public_token, request.COOKIES.get(STATION_COOKIE_NAME, ""),
+        )
+    except (APIException, DjangoValidationError):
+        raise PermissionDenied(STATION_REFUSAL) from None
+    _assert_station_csrf(request, event)
+    return event, credential, session_id
+
+
 class EventStationSessionView(APIView):
     permission_classes = [AllowAny]
-    authentication_classes = []
+    authentication_classes = [EventStationCookieAuthentication]
     throttle_classes = [EventStationPinTokenThrottle, EventStationPinIpThrottle]
+
+    def get_throttles(self):
+        if self.request.method in ("GET", "HEAD"):
+            return [EventStationSessionThrottle()]
+        return super().get_throttles()
+
+    @extend_schema(
+        tags=["Event check-in stations"],
+        summary="Verify the existing station session after a page reload",
+        request=None,
+        responses={204: None, 403: GENERIC_ERROR, 429: GENERIC_ERROR},
+    )
+    def get(self, request, public_token, *args, **kwargs):
+        event, _, _ = _station_session(request, public_token)
+        if event.status not in (Event.Status.PUBLISHED, Event.Status.COMPLETED):
+            raise PermissionDenied(STATION_REFUSAL)
+        return Response(status=status.HTTP_204_NO_CONTENT, headers={"Cache-Control": "private, no-store"})
 
     @extend_schema(
         tags=["Event check-in stations"],
@@ -111,19 +140,22 @@ class EventStationSessionView(APIView):
 
     @extend_schema(
         tags=["Event check-in stations"],
-        summary="Clear the local station session cookie",
+        summary="Revoke a station session and clear its cookie",
         auth=[{"EventStationCookie": []}],
         request=None,
         responses={204: None, 403: GENERIC_ERROR, 429: GENERIC_ERROR},
     )
     def delete(self, request, public_token, *args, **kwargs):
         try:
-            event, _credential, _session_id = resolve_session(
-                public_token,
-                request.COOKIES.get(STATION_COOKIE_NAME, ""),
-            )
+            event = _observed_event(public_token)
+            if event is None:
+                raise PermissionDenied(STATION_REFUSAL)
             _assert_station_csrf(request, event)
-            assert_write_allowed(event.makerspace_id)
+            cookie = request.COOKIES.get(STATION_COOKIE_NAME)
+            if not cookie:
+                raise PermissionDenied(STATION_REFUSAL)
+            with boundary_tenant_write(event.makerspace_id):
+                end_session(event, public_token=public_token, cookie_value=cookie)
         except (APIException, DjangoValidationError):
             raise PermissionDenied(STATION_REFUSAL) from None
         response = Response(status=status.HTTP_204_NO_CONTENT)
@@ -141,15 +173,7 @@ class _StationCookieView(APIView):
     throttle_classes = [EventStationSessionThrottle]
 
     def station_session(self, request, public_token):
-        try:
-            event, credential, session_id = resolve_session(
-                public_token,
-                request.COOKIES.get(STATION_COOKIE_NAME, ""),
-            )
-        except (APIException, DjangoValidationError):
-            raise PermissionDenied(STATION_REFUSAL) from None
-        _assert_station_csrf(request, event)
-        return event, credential, session_id
+        return _station_session(request, public_token)
 
 
 class EventStationRosterView(_StationCookieView):
@@ -197,7 +221,7 @@ class EventStationSyncView(_StationCookieView):
             200: OfflineCheckInSyncResponseSerializer,
             400: GENERIC_ERROR,
             403: GENERIC_ERROR,
-            409: OpenApiResponse(ErrorSerializer, description="operation_conflict: receipt intent changed for this operation_id."),
+            409: OpenApiResponse(ErrorSerializer, description="operation_conflict or checkin_lease_window_changed."),
             410: GENERIC_ERROR,
             429: GENERIC_ERROR,
         },

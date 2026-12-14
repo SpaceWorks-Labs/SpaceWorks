@@ -21,7 +21,7 @@ export function IssueDetail({ id, makerspaceId, timeZone, onBack }: { id: number
   const manager = issue?.viewer_role === "manager";
   const technicians = useTechnicians(makerspaceId, manager).data ?? [];
   const items = useSubjectOptions(makerspaceId, "inventory_product", manager).options;
-  const step = useIssueStep(id);
+  const step = useIssueStep(id, makerspaceId);
   const [open, setOpen] = useState<string | null>(null);
   const specs = issue ? stepSpecs(issue, technicians, manager ? items : [], timeZone) : {};
   const spec = open ? specs[open] : undefined;

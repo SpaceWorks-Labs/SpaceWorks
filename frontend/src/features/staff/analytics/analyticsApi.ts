@@ -16,6 +16,7 @@ export type AnalyticsSummary = {
   available: boolean;
   reason: string;
   views_version: number;
+  views_failed?: string[];
   configured: boolean;
   dashboards: AnalyticsDashboard[];
   can_manage: boolean;

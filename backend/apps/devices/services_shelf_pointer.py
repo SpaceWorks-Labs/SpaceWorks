@@ -8,6 +8,7 @@ queued, but the coordinates only ever travel inside the command to the adapter t
 """
 from datetime import timedelta
 
+from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied
 
@@ -15,6 +16,7 @@ from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.devices.adapter_access import require_adapters
 from apps.devices.models import AdapterBinding, AdapterCommand, AdapterPose
+from apps.devices.services_locks import lock_tenant
 from apps.devices.services_adapter_core import AdapterError
 from apps.devices.services_adapter_locate_safety import indicate_params
 
@@ -72,7 +74,14 @@ def coverage(actor, makerspace_id, targets):
     return [{"target_type": t, "target_id": i, "covered": found[(t, i)] is not None} for t, i in keys]
 
 
+@transaction.atomic
 def _queue(makerspace, binding, params, actor, action, meta):
+    makerspace = lock_tenant(makerspace.pk)
+    binding = AdapterBinding.objects.select_for_update(of=("self",)).select_related("device").filter(
+        pk=binding.pk, makerspace=makerspace, enabled=True, device__status="active",
+    ).first()
+    if binding is None:
+        raise NotFound()
     row = AdapterCommand.objects.create(
         makerspace=makerspace, device=binding.device, binding=binding, device_key_version=binding.device.key_version,
         capability="locate.indicate", command="indicate", params=params, created_by=actor,
@@ -80,7 +89,9 @@ def _queue(makerspace, binding, params, actor, action, meta):
     audit.record(actor, action, makerspace=makerspace, target=binding.device, meta={
         "device_id": str(binding.device_id), "binding_id": str(binding.pk), "command_id": str(row.pk), **meta})
     from apps.devices.services_adapter_webhook import wake
-    wake(binding.device, "command.queued", binding_id=binding.pk, capability="locate.indicate", command="indicate")
+    transaction.on_commit(lambda: wake(
+        binding.device, "command.queued", binding_id=binding.pk, capability="locate.indicate", command="indicate",
+    ), robust=True)
     return row
 
 

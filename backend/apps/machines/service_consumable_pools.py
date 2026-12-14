@@ -17,6 +17,7 @@ from apps.machines.models import (
     MachineType,
 )
 from apps.machines.printer_capabilities import is_printer_type, validate_pool
+from apps.machines.service_errors import ConsumablePoolRetired
 
 
 def _grams(value, field):
@@ -160,6 +161,8 @@ def correct_pool(pool, actor, *, quantity_delta, reason):
     if not str(reason).strip():
         raise ValidationError({"reason": gettext("A correction reason is required.")})
     locked = _locked_pool(pool)
+    if not locked.is_active:
+        raise ConsumablePoolRetired()
     signed = _signed_grams(quantity_delta, "quantity_delta")
     delta = abs(signed)
     if signed < 0:

@@ -36,6 +36,8 @@ SOURCE_PATHS = (
     "presence/guard.py",
     "makerspaces/membership_activation.py",
     "makerspaces/membership_renewal_charges.py",
+    "makerspaces/membership_renewal_credit.py",
+    "makerspaces/renewal_credit_evidence.py",
     "makerspaces/notifications_p2_members.py",
     "makerspaces/notifications_p2_members_bodies.py",
     "makerspaces/notifications_p2_terms.py",

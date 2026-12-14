@@ -55,9 +55,8 @@ def scoped_related_q(
     return q
 
 
-# Every route from a machine-service request to a machine. `assigned_machine` is null
-# until the request is allocated, which is exactly when the queue's type is the only
-# thing that says who owns the job.
+# Kept for callers that import the relation paths. Authorization must use the
+# predicate below, which applies the dispatch and intake paths at different times.
 SERVICE_REQUEST_MACHINE_PATHS = ("assigned_machine_id", "bucket__machine_id")
 SERVICE_REQUEST_TYPE_PATHS = (
     "assigned_machine__machine_type_id",
@@ -66,16 +65,46 @@ SERVICE_REQUEST_TYPE_PATHS = (
 )
 
 
+def service_request_scope_q(scope, prefix=""):
+    """Use the dispatch machine once known, falling back to intake for unassigned jobs."""
+    if scope is EXEMPT:
+        return Q()
+    # The board's preassignment governs a job before its first run. A started job's
+    # actual assignment takes over, even when staff started it on a different machine.
+    preassigned = Q(**{
+        f"{prefix}started_at__isnull": True,
+        f"{prefix}preassigned_machine__isnull": False,
+    })
+    has_machine = Q(**{f"{prefix}assigned_machine__isnull": False})
+    return (
+        preassigned & scope_q_for(
+            scope,
+            machine_id_paths=(f"{prefix}preassigned_machine_id",),
+            type_id_paths=(f"{prefix}preassigned_machine__machine_type_id",),
+        )
+        | ~preassigned & has_machine & scope_q_for(
+            scope,
+            machine_id_paths=(f"{prefix}assigned_machine_id",),
+            type_id_paths=(f"{prefix}assigned_machine__machine_type_id",),
+        )
+        | ~preassigned & ~has_machine & scope_q_for(
+            scope,
+            machine_id_paths=(f"{prefix}bucket__machine_id",),
+            type_id_paths=(f"{prefix}bucket__machine__machine_type_id", f"{prefix}queue__machine_type_id"),
+        )
+    )
+
+
+def scoped_service_request_q(actor, makerspace_ids, *, prefix=""):
+    query = Q(pk__in=[])
+    for makerspace_id, scope in manage_scopes_for(actor, makerspace_ids).items():
+        query |= Q(makerspace_id=makerspace_id) & service_request_scope_q(scope, prefix)
+    return query
+
+
 def scoped_service_requests(actor, queryset, makerspace_ids):
     """Narrow a MachineServiceRequest queryset to the actor's role scope."""
-    return queryset.filter(
-        scoped_related_q(
-            actor,
-            makerspace_ids,
-            machine_id_paths=SERVICE_REQUEST_MACHINE_PATHS,
-            type_id_paths=SERVICE_REQUEST_TYPE_PATHS,
-        )
-    ).distinct()
+    return queryset.filter(scoped_service_request_q(actor, makerspace_ids)).distinct()
 
 
 def covers_service_request(actor, service_request):

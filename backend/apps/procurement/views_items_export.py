@@ -53,7 +53,7 @@ class ToBuyExportView(APIView):
         )
         rows = [[
             "kind", "machine_type", "name", "quantity", "link", "status",
-            "estimated_unit_cost", "vendor_name", "actual_unit_cost", "purchaser",
+            "estimated_unit_cost", "estimated_currency", "vendor_name", "actual_unit_cost", "actual_currency", "purchaser",
             "ordered_at", "received_at", "added_by", "created_at",
         ]]
         for item in items:
@@ -65,8 +65,10 @@ class ToBuyExportView(APIView):
                 item.link,
                 item.status,
                 item.estimated_unit_cost if item.estimated_unit_cost is not None else "",
+                item.estimated_currency,
                 item.vendor_name,
                 item.actual_unit_cost if item.actual_unit_cost is not None else "",
+                item.actual_currency,
                 item.purchaser.username if item.purchaser else "",
                 item.ordered_at.isoformat() if item.ordered_at else "",
                 item.received_at.isoformat() if item.received_at else "",

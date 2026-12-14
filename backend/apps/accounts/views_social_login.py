@@ -29,6 +29,7 @@ from apps.accounts.serializers_social import (
 from apps.accounts.services_social_identity import (
     SocialResolutionError,
     resolve_social_identity,
+    social_login_transaction,
 )
 from apps.accounts.services_social_login import (
     SocialDeviceGrantRetryRequired,
@@ -148,33 +149,34 @@ class SocialLoginView(APIView):
                 lambda user: assert_staff_authority(user, request)
                 if data["surface"] == SocialSurface.STAFF else None
             )
-            user, outcome = resolve_social_identity(provider=self.provider, claims=claims,
-                surface=data["surface"], apple_name=data.get("apple_name", ""),
-                staff_validator=validator if data["surface"] == SocialSurface.STAFF else None,
-                allow_user_creation=self_registration_enabled(),
-                # Only an OIDC provider can forbid auto-linking; the built-ins always
-                # verify email ownership, so `claims` carries no such key for them.
-                allow_auto_link=claims.get("allow_auto_link", True))
-            if (
-                data["delivery"] == "device"
-                and nonce_row.device_grant_id is not None
-                and nonce_row.device_grant.user_id != user.pk
-            ):
-                raise SocialResolutionError("access_denied", 403)
-            adopt_pending_memberships_for_user(user)
-            challenge = staff_challenge(request, user, delivery=data["delivery"], nonce_row=nonce_row,
-                                        verified_attestation=verified_attestation)
-            if challenge is not None:
-                return _challenged(self.provider, user, outcome, claims, data, challenge)
-            tokens = issue_social_session(
-                user,
-                surface=data["surface"],
-                delivery=data["delivery"],
-                nonce_row=nonce_row,
-                verified_attestation=verified_attestation,
-            )
-            if data["delivery"] == "device":
-                request.device_grant = tokens["device_grant"]
+            with social_login_transaction(self.provider, claims) as spaces:
+                user, outcome = resolve_social_identity(provider=self.provider, claims=claims,
+                    surface=data["surface"], apple_name=data.get("apple_name", ""),
+                    staff_validator=validator if data["surface"] == SocialSurface.STAFF else None,
+                    allow_user_creation=self_registration_enabled(),
+                    # Only an OIDC provider can forbid auto-linking; the built-ins always
+                    # verify email ownership, so `claims` carries no such key for them.
+                    allow_auto_link=claims.get("allow_auto_link", True))
+                if (
+                    data["delivery"] == "device"
+                    and nonce_row.device_grant_id is not None
+                    and nonce_row.device_grant.user_id != user.pk
+                ):
+                    raise SocialResolutionError("access_denied", 403)
+                adopt_pending_memberships_for_user(user, locked_space_ids=spaces)
+                challenge = staff_challenge(request, user, delivery=data["delivery"], nonce_row=nonce_row,
+                                            verified_attestation=verified_attestation)
+                if challenge is not None:
+                    return _challenged(self.provider, user, outcome, claims, data, challenge)
+                tokens = issue_social_session(
+                    user,
+                    surface=data["surface"],
+                    delivery=data["delivery"],
+                    nonce_row=nonce_row,
+                    verified_attestation=verified_attestation,
+                )
+                if data["delivery"] == "device":
+                    request.device_grant = tokens["device_grant"]
         except SocialAuthUnavailable:
             return _error("social_unavailable", 404)
         except SocialDeviceRestartRequired:

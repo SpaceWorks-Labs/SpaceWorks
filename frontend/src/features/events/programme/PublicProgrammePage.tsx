@@ -2,13 +2,14 @@ import { t } from "@lingui/core/macro";
 import { useParams } from 'react-router-dom'
 import { PublicLayout } from '../../../components/layouts'
 import { useTenant, useTenantPath } from '../../../lib/tenant'
-import { tenantPublicRequestBlob } from '../../../lib/api'
+import { tenantPublicRequestBlobWithHeaders } from '../../../lib/api'
 import { useTenantBranding } from '../../../lib/useTenantBranding'
 import { publicPageChrome } from '../../inventory/PublicPageChrome'
 import { formatSlug } from '../../inventory/PublicInventoryParts'
 import { useTenantBootstrap } from '../../inventory/usePublicInventory'
 import { GalleryPage } from '../hackathonGallery/GalleryPage'
 import { ResultsPage } from '../hackathonGallery/ResultsPage'
+import { saveProjectFile } from '../hackathonSubmissions/api'
 
 export function PublicProgrammePage({ results = false }: { results?: boolean }) {
   const { publicToken = '', entryPublicId, slug } = useParams(), tenant = useTenant()
@@ -36,9 +37,8 @@ export function PublicProgrammePage({ results = false }: { results?: boolean }) 
         {member.photo_url ? <img src={member.photo_url} alt="" className="size-11 rounded-full object-cover" loading="lazy" referrerPolicy="no-referrer" /> : null}{member.display_name}</a>}
       onDownload={async asset => {
         // Ignore a cached download_url: the live token/opaque ID route rechecks consent.
-        const blob = await tenantPublicRequestBlob(makerspaceSlug, `/public/event-programmes/${encodeURIComponent(publicToken)}/gallery/assets/${encodeURIComponent(asset.public_id)}/`)
-        const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = `project-file-${asset.public_id}`; link.click()
-        setTimeout(() => URL.revokeObjectURL(url), 1000)
+        const response = await tenantPublicRequestBlobWithHeaders(makerspaceSlug, `/public/event-programmes/${encodeURIComponent(publicToken)}/gallery/assets/${encodeURIComponent(asset.public_id)}/`)
+        saveProjectFile(response, asset.public_id)
       }} />}
   </PublicLayout></div>
 }

@@ -45,14 +45,14 @@ def extras_values(kind, card):
     return {"blood_group": row.blood_group, "emergency_contact": contact}, True
 
 
-def context_for(kind, card, document, *, preview=False, preview_label=""):
+def context_for(kind, card, document, *, artwork_space_id=None, preview=False, preview_label=""):
     spec = spec_for(kind)
     values = dict(spec.snapshot(card))
     extras, opted_in = extras_values(kind, card)
     values.update(extras)
     from . import tokens
     token = tokens.live(kind, card)
-    assets, colours = assets_for(card.makerspace_id, document)
+    assets, colours = assets_for(artwork_space_id if artwork_space_id is not None else card.makerspace_id, document)
     cutout, use_cutout = cutout_for(kind, card, document)
     return RenderContext(values=values, allow_sensitive=opted_in, desk_qr=spec.desk_payload(card),
                          photo_cutout=cutout, use_cutout=use_cutout,
@@ -89,18 +89,24 @@ def cutout_for(kind, card, document):
     return data, bool(row and row.use_cutout)
 
 
-def document_for(kind, card):
-    document, _design = spec_for(kind).design(card)
-    return memoized("normalized_document", id(document), lambda: (document, normalize_document(
+def document_with_artwork_scope(kind, card):
+    document, design = spec_for(kind).design(card)
+    normalized = memoized("normalized_document", id(document), lambda: (document, normalize_document(
         document, check_contrast=False)))[1]
+    return normalized, design.makerspace_id if design is not None else card.makerspace_id
+
+
+def document_for(kind, card):
+    return document_with_artwork_scope(kind, card)[0]
 
 
 def render(kind, card, *, fmt="pdf", side="front", preview_label="", bleed_mm=0.0, crop_marks=False):
     """-> (bytes, content type, filename). `bleed_mm`/`crop_marks` give the print-ready variant (print_export)."""
     if fmt not in FORMATS or side not in SIDES:
         raise ValidationError({"format": gettext("Choose pdf or png, and the front or back.")})
-    document = document_for(kind, card)
-    context = context_for(kind, card, document, preview=bool(preview_label), preview_label=preview_label)
+    document, artwork_space_id = document_with_artwork_scope(kind, card)
+    context = context_for(kind, card, document, artwork_space_id=artwork_space_id,
+                          preview=bool(preview_label), preview_label=preview_label)
     name = spec_for(kind).filename(card)
     if bleed_mm or crop_marks:
         from .print_export import render_print_pdf, render_print_png

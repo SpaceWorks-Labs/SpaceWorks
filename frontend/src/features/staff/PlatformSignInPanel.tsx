@@ -10,10 +10,11 @@ import { BoxArt } from "../../components/BoxSpinner";
  * The platform superadmin's own sign-in (`?context=platform`). It is the only separate
  * sign-in left: everyone else, staff included, signs in once with their own account.
  */
-export function PlatformSignInPanel({ error, isPending, onSubmit }: {
+export function PlatformSignInPanel({ error, isPending, onSubmit, initialUsername = "", notice }: {
+  initialUsername?: string; notice?: string;
   error?: string; isPending: boolean; onSubmit: (payload: { username: string; password: string }) => void;
 }) {
-  const [username, setUsername] = useState("");
+  const [username, setUsername] = useState(initialUsername);
   const [password, setPassword] = useState("");
   return <AuthLayout state={{ status: "ready" }} eyebrow={t`Platform console`} title={t`Welcome back.`}
     brand={{ showcase: <AuthShowcase /> }}
@@ -22,6 +23,7 @@ export function PlatformSignInPanel({ error, isPending, onSubmit }: {
       if (!isPending && username.trim() && password) onSubmit({ username: username.trim(), password });
     }}>
       <p className="text-sm text-muted">{t`Sign in with the separate platform administrator account. Staff sign in with their own account from their makerspace.`}</p>
+      {notice ? <p role="status" className="text-sm text-success-ink">{notice}</p> : null}
       <label className="grid gap-2 text-sm font-semibold" htmlFor="platform-username">{t`Username or email`}<input id="platform-username" className="desk-input w-full" name="username" autoComplete="username" required
           value={username} onChange={(event) => setUsername(event.target.value)} />
       </label>

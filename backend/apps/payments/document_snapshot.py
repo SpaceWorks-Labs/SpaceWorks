@@ -2,6 +2,8 @@
 
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from django.utils.translation import gettext
+
 from apps.makerspaces.platform import member_payment_return_url
 from apps.makerspaces.theme_validation import HEX_COLOR
 
@@ -73,8 +75,8 @@ def bill_status(document):
         else:
             number = PaymentDocument.objects.filter(payment_id=document.payment_id, kind="receipt",
                 reverses__isnull=True, reversed_by__isnull=True).order_by("-issued_at", "-pk").values_list("number", flat=True).first()
-        return f"Paid — see receipt {number}" if number else "Paid"
-    return {"pending": "Unpaid", "waived": "Waived", "canceled": "Cancelled"}.get(status, "")
+        return gettext("Paid — see receipt {number}").format(number=number) if number else gettext("Paid")
+    return {"pending": gettext("Unpaid"), "waived": gettext("Waived"), "canceled": gettext("Cancelled")}.get(status, "")
 
 
 def with_live_status(queryset):

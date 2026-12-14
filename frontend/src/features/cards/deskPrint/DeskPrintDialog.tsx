@@ -6,7 +6,7 @@ import { useRef, useState, useSyncExternalStore } from "react";
 
 import { ErrorBlock, Field, Modal, SegmentedControl } from "../../../components/ui";
 import { deskStock, stockFamilies, type Orientation, type StockFamily } from "./deskStocks";
-import { fetchFaces, printFaces } from "./printFaces";
+import { fetchFaces, printFaces, recordDeskPrint } from "./printFaces";
 import type { QueuedPrint, useDeskPrintQueue } from "./useDeskPrintQueue";
 import { BoxArt } from "../../../components/BoxSpinner";
 
@@ -36,6 +36,7 @@ export function DeskPrintDialog({ target, queue, onClose, onPrinted }: {
   const [blocked, setBlocked] = useState(false);
   const offline = useSyncExternalStore(subscribeToNetwork, isOffline, () => false);
   const printing = useRef(false);
+  const attempt = useRef<{ signature: string; id: string } | null>(null);
 
   async function run(entry: QueuedPrint) {
     setBlocked((await printFaces(entry)) === "blocked");
@@ -47,17 +48,25 @@ export function DeskPrintDialog({ target, queue, onClose, onPrinted }: {
     setBusy(true); setError(null); setBlocked(false);
     const stock = deskStock(family, orientation);
     const faces: string[] = [];
+    let queued = false;
     try {
-      for (const path of target.facePaths ?? (target.facePath ? [target.facePath] : [])) {
+      const paths = target.facePaths ?? (target.facePath ? [target.facePath] : []);
+      if (!paths.length) return;
+      const signature = JSON.stringify([paths, stock.key, withBack]);
+      if (attempt.current?.signature !== signature) attempt.current = { signature, id: crypto.randomUUID() };
+      for (const path of paths) {
         faces.push(...await fetchFaces(path, stock.key, withBack ? ["front", "back"] : ["front"]));
       }
       const entry = { id: `${target.id}:${stock.key}:${faces.length}`, label: target.label, stockKey: stock.key,
         widthMm: stock.widthMm, heightMm: stock.heightMm, faces };
+      await recordDeskPrint(paths, attempt.current.id);
+      attempt.current = null;
       queue.remember(entry);
+      queued = true;
       onPrinted?.();
       await run(entry);
     } catch (caught) {
-      faces.forEach((url) => URL.revokeObjectURL(url));
+      if (!queued) faces.forEach((url) => URL.revokeObjectURL(url));
       setError(caught);
     } finally {
       printing.current = false;
@@ -70,6 +79,7 @@ export function DeskPrintDialog({ target, queue, onClose, onPrinted }: {
     printing.current = true;
     setBusy(true);
     setError(null);
+    setBlocked(false);
     try {
       await run(entry);
     } catch (caught) {

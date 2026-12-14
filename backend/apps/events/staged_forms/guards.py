@@ -4,7 +4,8 @@ from django.utils import timezone
 from apps.payments.event_payouts.errors import PayoutError, require
 from .definition_models import EventStageForm
 from .response_models import StageFormAssignment
-from .trigger_service import applicable
+from .policy import StagePolicyError
+from .trigger_service import applicable, participation_resumed, trigger_at
 
 
 def readiness(subject, action, *, now=None):
@@ -26,14 +27,28 @@ def readiness(subject, action, *, now=None):
     for pk, definition in definitions.items():
         row = by_definition.get(pk)
         if row is None:
-            if applicable(definition, subject, now=now):
-                (missing if definition.missed_action == "block" else warnings if definition.missed_action == "warn" else []).append(pk)
+            try:
+                applies = applicable(definition, subject, now=now)
+            except StagePolicyError as exc:
+                raise PayoutError("stage_policy_invalid", action=action, stage_form_ids=[pk]) from exc
+            if applies and definition.missed_action in ("block", "warn"):
+                (missing if definition.missed_action == "block" else warnings).append(pk)
             continue
         policy = frozen_policy(row)
         if not policy.required or action not in policy.blocked_actions:
             continue
         versions.append([row.pk, row.version, row.due_revision])
-        if row.imported_paused or row.state == "cancelled" or row.opens_at > now:
+        if row.imported_paused:
+            continue
+        if definition.state == "published" and participation_resumed(row, subject):
+            try:
+                applies = trigger_at(policy, subject) is not None
+            except StagePolicyError as exc:
+                raise PayoutError("stage_policy_invalid", action=action, stage_form_ids=[pk]) from exc
+            if applies and policy.missed_action in ("block", "warn"):
+                (missing if policy.missed_action == "block" else warnings).append(pk)
+            continue
+        if row.state == "cancelled" or row.opens_at > now:
             continue
         response = row.completed_response
         submitted = response.current_submitted_revision if response and response.current_submitted_revision_id else None

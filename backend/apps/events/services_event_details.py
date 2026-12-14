@@ -1,10 +1,13 @@
 """Event create/update service; explicit validation and transactional authority."""
 
+import json
 
 from django.utils.translation import gettext
 from django.db import transaction
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from rest_framework import serializers
+from rest_framework.exceptions import APIException
 
 from apps.makerspaces import limits
 from apps.makerspaces.guards import require_module_locked
@@ -17,6 +20,34 @@ from .services_core import (EVENT_FIELDS, INHERITABLE_FIELDS, _locked_event, _va
 from .services_registration_state import promote_automatically
 from .services_write_boundary import event_write
 
+
+def _draft_receipt(makerspace, actor, key, values):
+    from apps.audit.models import AuditLog
+    from .event_authority import require_tenant
+
+    require_tenant(actor, makerspace)
+    digest = salted_hmac("events.draft.key", f"{makerspace.pk}:{actor.pk}:{key}", algorithm="sha256").hexdigest()
+    encoded = json.dumps(values, sort_keys=True, separators=(",", ":"), default=str)
+    fingerprint = salted_hmac("events.draft.payload", encoded, algorithm="sha256").hexdigest()
+    receipt = {"draft_key_digest": digest, "draft_payload_digest": fingerprint}
+    prior = AuditLog.objects.filter(
+        makerspace=makerspace, actor=actor, action="event.created",
+        target_type=Event._meta.label_lower, meta__draft_key_digest=digest,
+    ).first()
+    if prior is None:
+        return receipt, None
+    if prior.meta.get("draft_payload_digest") != fingerprint:
+        code, detail = "idempotency_key_reused", gettext("This Idempotency-Key was already used with a different payload.")
+    else:
+        original = Event.objects.filter(makerspace=makerspace, pk=prior.target_id).first()
+        if original is not None:
+            return receipt, original
+        code, detail = "idempotent_draft_unavailable", gettext("The original draft is no longer available.")
+    error = APIException({"code": code, "detail": detail})
+    error.status_code = 409
+    raise error
+
+
 @transaction.atomic
 def create_event(
     *, makerspace, actor, title, description, starts_at, ends_at, location,
@@ -27,7 +58,7 @@ def create_event(
     registration_audience=None, category_id=None, tags=None, show_registration_count=True,
     organization_ids=None, collaborator_slugs=None, audience_organization_ids=None, accent_preset="",
     listing=Event.Listing.LISTED, page_state=Event.PageState.LIVE, delivery_mode=Event.DeliveryMode.IN_PERSON,
-    join_url="", venue_address="", venue_map_url="",
+    join_url="", venue_address="", venue_map_url="", draft_intent=None,
 ):
     """Create a draft; organizers, partners and audience land in the SAME transaction.
 
@@ -41,6 +72,11 @@ def create_event(
     locked_spaces = list(Makerspace.objects.select_for_update().filter(pk__in={makerspace.pk, *partner_ids}).order_by("pk"))
     locked_space = next(row for row in locked_spaces if row.pk == makerspace.pk)
     require_module_locked(locked_space, "events")
+    receipt = None
+    if draft_intent:
+        receipt, original = _draft_receipt(locked_space, actor, *draft_intent)
+        if original is not None:
+            return original
     from apps.managed_hosting.space_quotas import check_space_quota
     check_space_quota(locked_space, "events_monthly", adding=1)
     event = Event(
@@ -76,7 +112,7 @@ def create_event(
     validate_event_audience(event)
     _validate(event)
     event.save()
-    _audit(event, actor, "event.created", event)
+    _audit(event, actor, "event.created", event, receipt)
     if organization_ids:
         from .services_organizers import replace_organizers
         replace_organizers(event, actor=actor, organization_ids=organization_ids)

@@ -16,6 +16,10 @@ def apply_locked(*, ctx, port, actor, project, entry, triage, reason):
     """Set one stage entry's triage under the event lock; the caller saves the project."""
     if entry is None or not entry.current_snapshot_id or project.state == "withdrawn":
         raise SubmissionError("invalid_transition", 409)
+    if entry.triage == "ineligible" and triage != "ineligible":
+        # Reinstatement reconciles the entry-fee case before judging can resume.
+        raise SubmissionError("invalid_transition", 409)
+    restore_judging = entry.triage == "hidden" and triage == "eligible"
     if triage in {"ineligible", "hidden"}:
         port.invalidate_snapshot(context=ctx, snapshot_id=entry.current_snapshot_id)
     furthest = furthest_entry(project)
@@ -28,6 +32,11 @@ def apply_locked(*, ctx, port, actor, project, entry, triage, reason):
     if mirrors:
         project.triage, project.triage_reason = triage, reason
     project.version += 1
+    if restore_judging:
+        if mirrors:
+            # Legacy snapshots read the project triage directly instead of the stage entry.
+            project.save(update_fields=["triage", "triage_reason"])
+        _restore_judging(ctx, entry, actor)
     record(actor, "event.submission_triaged", makerspace=ctx.event.makerspace, target=project,
            meta={"triage": triage, "version": project.version, "stage_id": entry.stage_id})
 
@@ -50,14 +59,19 @@ def reinstate_locked(*, ctx, actor, project, entry, reason):
     if mirrors:
         project.triage, project.triage_reason = "eligible", reason
     project.version += 1
-    from apps.events.judging.reinstate import reinstate_snapshot_locked
-    from apps.events.programme_locks import current_locks
-    counts = reinstate_snapshot_locked(event=ctx.event, snapshot_id=entry.current_snapshot_id,
-                                       locks=current_locks(ctx.event.pk), actor=actor)
+    counts = _restore_judging(ctx, entry, actor)
     record(actor, "event.submission_reinstated", makerspace=ctx.event.makerspace, target=project,
            meta={"event_id": ctx.event.pk, "stage_id": entry.stage_id, "version": project.version,
                  "fee_case_voided": voided, **counts})
     return counts
+
+
+def _restore_judging(ctx, entry, actor):
+    from apps.events.judging.reinstate import reinstate_snapshot_locked
+    from apps.events.programme_locks import current_locks
+
+    return reinstate_snapshot_locked(event=ctx.event, snapshot_id=entry.current_snapshot_id,
+                                    locks=current_locks(ctx.event.pk), actor=actor)
 
 
 def entry_for(project, stage_id):

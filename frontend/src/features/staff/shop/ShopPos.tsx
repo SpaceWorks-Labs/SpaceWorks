@@ -10,6 +10,8 @@ import { PosMemberPicker, type TillMember } from "./PosMemberPicker";
 import { paymentReady, PosPayment, type TillPayment } from "./PosPayment";
 import { PosScanInput, type TillItem } from "./PosScanInput";
 import type { ShopAccess } from "./shopAccess";
+import { invalidateRefundViews } from "../refunds/refundsApi";
+import { invalidateInventoryViews } from "../queryInvalidation";
 import { ShopReceipt } from "./ShopReceipt";
 import { errorCode, listAllProducts, staffShopError, staffShopKeys } from "./staffShopApi";
 import { posQuote, posSale, type SaleBody, type ShopStaffOrder } from "./staffShopOrdersApi";
@@ -46,6 +48,8 @@ export function ShopPos({ makerspaceId, access }: { makerspaceId: number; access
       attempt.current = null;
       setSold(order);
       void client.invalidateQueries({ queryKey: staffShopKeys.all(makerspaceId) });
+      invalidateRefundViews(client, makerspaceId);
+      void invalidateInventoryViews(client, makerspaceId);
     },
     onError: error => {
       if (errorCode(error) === "price_changed") {

@@ -37,7 +37,7 @@ def test_nested_row_values_report_exact_row_errors_without_500_or_writes(native,
         response = client.post(reverse(route, args=[space.pk]), {"rows": [row]}, format="json")
     assert response_pair(response) == (200, None)
     assert response.data["valid"] is False
-    assert response.data["errors"] == [{"row": 2, "errors": {field: message}}]
+    assert response.data["errors"] == [{"row": 2, "code": "invalid_row", "errors": {field: message}}]
     assert response.data["rows"][0]["action"] == "error"
     if route.endswith("apply"):
         assert response.data["applied"] is False
@@ -182,7 +182,7 @@ def test_missing_required_row_field_is_a_precise_preview_error_with_no_partial_a
     with no_domain_writes():
         response = client.post(reverse(route, args=[space.pk]), {"rows": [row]}, format="json")
     assert response_pair(response) == (200, None)
-    assert response.data["errors"] == [{"row": 2, "errors": {field: "This field is required."}}]
+    assert response.data["errors"] == [{"row": 2, "code": "invalid_row", "errors": {field: "This field is required."}}]
     assert response.data["valid"] is False
     if route.endswith("apply"):
         assert response.data["applied"] is False
@@ -200,7 +200,7 @@ def test_nonfinite_json_quantity_is_a_row_error_without_overflow_or_stock_write(
         response = client.post(reverse(route, args=[space.pk]), {
             "file": SimpleUploadedFile("stock.json", data)}, format="multipart")
     assert response_pair(response) == (200, None)
-    assert response.data["errors"] == [{"row": 2, "errors": {"total_quantity": "Must be an integer."}}]
+    assert response.data["errors"] == [{"row": 2, "code": "invalid_row", "errors": {"total_quantity": "Must be an integer."}}]
     assert response.data["valid"] is False
     if route.endswith("apply"):
         assert response.data["applied"] is False

@@ -62,8 +62,24 @@ class ValueUpdateSerializer(serializers.Serializer):
 
 class MemberGroupingsWriteSerializer(serializers.Serializer):
     values = serializers.DictField(
-        child=serializers.IntegerField(allow_null=True, min_value=1),
+        child=serializers.IntegerField(allow_null=True, min_value=1, max_value=2**63 - 1),
         help_text="{dimension id: value id}; null clears that dimension. Dimensions not listed are untouched.")
+
+    def validate_values(self, values):
+        from django.utils.translation import gettext
+        from apps.core.ascii_int import ascii_int
+        from apps.groupings.services import MAX_DIMENSIONS
+
+        if len(values) > MAX_DIMENSIONS:
+            raise serializers.ValidationError(gettext("Too many grouping dimensions."), code="grouping_dimension_limit")
+        parsed = {}
+        for key, value in values.items():
+            dimension = ascii_int(key) if len(key) <= 19 else None
+            if dimension is None or dimension in parsed:
+                raise serializers.ValidationError(gettext("Use distinct, positive dimension IDs."),
+                                                  code="invalid_dimension_id")
+            parsed[dimension] = value
+        return parsed
 
 
 class MemberGroupingsSerializer(serializers.Serializer):

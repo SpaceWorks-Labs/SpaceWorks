@@ -52,6 +52,7 @@ class MembershipTerm(models.Model):
     # Set when volunteer credit covered the whole renewal: no Payment exists (a payment is always
     # positive and the ledger is append-only), so this marks the renewal as charged for the sweep.
     renewal_covered_at = models.DateTimeField(null=True, blank=True)
+    renewal_credit_review_at = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,

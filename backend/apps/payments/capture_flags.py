@@ -25,7 +25,9 @@ class FlagConflict(RefundCaseConflict):
 
 
 def receipt_held(payment):
-    return Flag.objects.filter(payment=payment, kind__in=Flag.HOLDS_RECEIPT, resolution="").exists()
+    return Flag.objects.filter(payment=payment, kind__in=Flag.HOLDS_RECEIPT, resolution="").exclude(
+        refund_case__policy_snapshot__receipt_hold=False,
+    ).exists()
 
 
 def captured_amount(minor, currency, payment):
@@ -46,7 +48,7 @@ def differs(payment, minor, currency):
 
 
 def record_flag(payment, *, kind, provider, provider_payment_id="", event_id="", minor=0, currency="",
-                prior_status=""):
+                prior_status="", hold_receipt=True):
     flag, created = Flag.objects.get_or_create(
         payment=payment, kind=kind, provider_payment_id=provider_payment_id or "",
         defaults=dict(makerspace_id=payment.makerspace_id, provider=provider, provider_event_id=event_id or "",
@@ -58,7 +60,7 @@ def record_flag(payment, *, kind, provider, provider_payment_id="", event_id="",
     audit.record(None, "payment.capture_flagged", makerspace=payment.makerspace, target=payment, meta={
         "flag_id": flag.pk, "kind": kind, "provider": provider, "prior_status": prior_status,
         "amount_minor": flag.captured_minor, "currency": flag.captured_currency})
-    if kind in Flag.HOLDS_RECEIPT:
+    if hold_receipt and kind in Flag.HOLDS_RECEIPT:
         audit.record(None, "payment.document_held", makerspace=payment.makerspace, target=payment,
                      meta={"flag_id": flag.pk, "kind": kind})
     from apps.payments.notifications_l5 import notify_capture_flag
@@ -66,18 +68,54 @@ def record_flag(payment, *, kind, provider, provider_payment_id="", event_id="",
     return flag
 
 
-def flag_after_terminal(payment, *, provider, provider_payment_id, event_id, minor, currency, prior_status):
+def flag_after_terminal(payment, *, provider, provider_payment_id, event_id, minor, currency, prior_status,
+                        hold_receipt=True):
     """A capture for a charge that was no longer pending. Caller holds the Payment lock."""
     if prior_status == Payment.Status.CANCELED:
         promote_cancelled(payment, provider=provider, provider_payment_id=provider_payment_id)
-        return record_flag(payment, kind=Flag.Kind.LATE, provider=provider, provider_payment_id=provider_payment_id,
-                           event_id=event_id, minor=minor, currency=currency, prior_status=prior_status)
+        flag = record_flag(payment, kind=Flag.Kind.LATE, provider=provider, provider_payment_id=provider_payment_id,
+                           event_id=event_id, minor=minor, currency=currency, prior_status=prior_status,
+                           hold_receipt=hold_receipt)
+        _case_for_cancelled_capture(payment, flag, hold_receipt=hold_receipt)
+        if not hold_receipt and flag.captured_amount:
+            from apps.payments.documents import issue_receipt
+            issue_receipt(payment, received_amount=flag.captured_amount)
+        return flag
     if prior_status == Payment.Status.PAID_OFFLINE or (
             provider_payment_id and provider_payment_id not in _capture_ids(payment)):
-        return record_flag(payment, kind=Flag.Kind.DUPLICATE, provider=provider,
+        flag = record_flag(payment, kind=Flag.Kind.DUPLICATE, provider=provider,
                            provider_payment_id=provider_payment_id, event_id=event_id, minor=minor,
                            currency=currency, prior_status=prior_status)
+        if payment.capture_flags.filter(kind=Flag.Kind.LATE, prior_status=Payment.Status.CANCELED).exists():
+            _case_for_cancelled_capture(payment, flag, hold_receipt=False)
+        return flag
     return None
+
+
+def _case_for_cancelled_capture(payment, flag, *, hold_receipt):
+    from apps.payments.currencies import SUPPORTED_CURRENCIES
+    from apps.payments.refund_policy import area_for
+    from apps.payments.services_refund_cases import _notify, record_case
+
+    if flag.refund_case_id or not flag.provider_payment_id:
+        return
+    currency = flag.captured_currency or payment.currency
+    amount = flag.captured_amount
+    if amount is None and currency.upper() in SUPPORTED_CURRENCIES and flag.captured_minor > 0:
+        amount = Decimal(flag.captured_minor).scaleb(-minor_unit_exponent(currency))
+    if not amount:
+        return
+    flag.refund_case = RefundCase.objects.create(
+        payment=payment, area=area_for(payment), due_amount=amount, separate_capture=True,
+        kind=RefundCase.Kind.DUE,
+        reason_code=RefundCase.ReasonCode.CAPTURE_FLAGGED,
+        policy_snapshot={"source": "capture_flag", "flag_id": flag.pk, "kind": flag.kind,
+                         "capture_currency": currency, "receipt_hold": hold_receipt},
+    )
+    flag.save(update_fields=["refund_case"])
+    record_case(None, "payment.refund_case_opened", flag.refund_case, due_amount=str(amount), currency=currency,
+                reason_code=RefundCase.ReasonCode.CAPTURE_FLAGGED)
+    _notify(flag.refund_case, "refund_due_opened")
 
 
 def _capture_ids(payment):
@@ -121,7 +159,8 @@ def resolve_flag(*, actor, makerspace_id, flag_id, resolution, note="", amount=N
         raise FlagConflict(gettext("This flag has already been resolved."), "capture_flag_resolved")
     if resolution == Flag.Resolution.REFUND_CASE:
         _require_subject_authority(actor, [payment])
-        flag.refund_case = _open_flag_case(payment, flag, actor, amount)
+        if flag.refund_case_id is None:
+            flag.refund_case = _open_flag_case(payment, flag, actor, amount)
     else:
         _require_record_authority(actor, [payment])
     if resolution == Flag.Resolution.ISSUE_RECEIVED:
@@ -146,23 +185,28 @@ def resolve_flag(*, actor, makerspace_id, flag_id, resolution, note="", amount=N
 def _open_flag_case(payment, flag, actor, amount):
     """A case for the flagged money, for a staff member to approve or decline.
 
-    Kind `request` (staff-opened, no requesting member), never `due`: the one policy
-    assessment a payment may receive stays free for a later cancellation.
+    The due slot remains available for a cancellation assessment.
     """
     from apps.payments.refund_policy import area_for, refundable_balance
     from apps.payments.services_refund_cases import record_case
 
-    if RefundCase.objects.filter(payment=payment, status__in=RefundCase.ACTIVE_STATUSES).exists():
+    separate = flag.kind in (Flag.Kind.LATE, Flag.Kind.DUPLICATE)
+    if separate:
+        if not flag.provider_payment_id or flag.captured_amount is None:
+            raise FlagConflict(gettext("This capture cannot be refunded from this charge."), "refund_capture_unavailable")
+    elif RefundCase.objects.filter(
+        payment=payment, status__in=RefundCase.ACTIVE_STATUSES, separate_capture=False,
+    ).exists():
         raise FlagConflict(gettext("A refund case is already open for this charge."), "refund_request_exists")
     default = flag.captured_amount or payment.amount
     if flag.kind == Flag.Kind.MISMATCH and flag.captured_amount and flag.captured_amount > payment.amount:
         default = flag.captured_amount - payment.amount
-    due = min(Decimal(amount) if amount is not None else default, refundable_balance(payment))
+    due = min(Decimal(amount) if amount is not None else default, refundable_balance(payment, capture=flag if separate else None))
     if due <= 0:
         raise FlagConflict(gettext("Nothing is left to refund on this charge."), "refund_exceeds_balance")
     case = RefundCase.objects.create(
         payment=payment, kind=RefundCase.Kind.REQUEST, area=area_for(payment),
-        reason_code=RefundCase.ReasonCode.CAPTURE_FLAGGED, due_amount=due,
+        reason_code=RefundCase.ReasonCode.CAPTURE_FLAGGED, due_amount=due, separate_capture=separate,
         policy_snapshot={"source": "capture_flag", "flag_id": flag.pk, "kind": flag.kind})
     record_case(actor, "payment.refund_case_opened", case, due_amount=str(due), reason_code=case.reason_code)
     return case

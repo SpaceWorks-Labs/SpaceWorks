@@ -15,6 +15,7 @@ from apps.payments.models_payment import Payment
 from apps.payments.models_refund import Refund
 from apps.payments.models_refund_cases import RefundCase
 from apps.payments.models_settlement import ManualSettlement
+from apps.payments.subjects import subject_label
 from config.admin_display import record_link, status_badge
 from config.admin_records import ControlRecordAdmin
 
@@ -34,9 +35,9 @@ class _PaymentChild(ControlRecordAdmin):
 
 @admin.register(Payment)
 class PaymentAdmin(ControlRecordAdmin):
-    list_display = ("id", "makerspace", "subject_label", "subject_type", "amount", "currency", "status_label",
+    list_display = ("id", "makerspace", "rendered_subject", "subject_type", "amount", "currency", "status_label",
                     "provider", "due_at", "created_at")
-    list_display_links = ("id", "subject_label")
+    list_display_links = ("id", "rendered_subject")
     list_filter = ("status", "provider", "subject_type", "currency")
     search_fields = ("subject_label", "external_order_id", "external_payment_id", "stripe_payment_intent_id",
                      "makerspace__name", "makerspace__slug")
@@ -46,6 +47,10 @@ class PaymentAdmin(ControlRecordAdmin):
     # A hosted checkout link is a bearer link to pay; it is not needed to read the ledger.
     hidden_fields = ("checkout_url", "stripe_checkout_url")
     status_label = status_badge("status")
+
+    @admin.display(description=_("Subject"), ordering="subject_label")
+    def rendered_subject(self, obj):
+        return subject_label(obj, {})
 
 
 @admin.register(ManualSettlement)

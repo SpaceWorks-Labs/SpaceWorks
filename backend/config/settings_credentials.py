@@ -27,6 +27,7 @@ CORS_ALLOW_HEADERS += ("x-sw-visit",)
 # --- release 2 lane L9: a deliberate in-app language choice (Accept-Language stays the fallback) ---
 CORS_ALLOW_HEADERS += ("x-spaceworks-locale",)
 CORS_ALLOW_CREDENTIALS = True
+CORS_EXPOSE_HEADERS = ("content-disposition",)
 
 HMAC_CLIENT_ID = env("HMAC_CLIENT_ID", default="")
 HMAC_SECRET = env("HMAC_SECRET", default="")

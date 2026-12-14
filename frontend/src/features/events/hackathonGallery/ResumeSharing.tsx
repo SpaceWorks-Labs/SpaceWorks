@@ -35,7 +35,8 @@ function ResumeSharingForm({ scope, readyResumes }: { scope: MemberScope; readyR
       <button type="submit" className="desk-button-primary min-h-11" disabled={mutate.isPending || !consent || !sponsor || !assetId}>{t`Grant recruiting access`}</button>
     </form>
     <ul className="grid gap-3">{consents.data?.results.map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-3">
-      <div><p className="font-semibold">{row.sponsor_name}</p><p className="text-sm text-muted">{t`Résumé ${row.asset_id} · recruiting`}</p><StatusPill label={row.state === 'granted' ? t`Access granted` : t`Access revoked`} tone={row.state === 'granted' ? 'success' : 'neutral'} /></div>
+      <div><p className="font-semibold">{row.sponsor_name}</p><p className="break-all text-sm text-muted">{row.filename ||
+        readyResumes.find(resume => resume.id === row.asset_id)?.label || t`Résumé`}</p><StatusPill label={row.state === 'granted' ? t`Access granted` : t`Access revoked`} tone={row.state === 'granted' ? 'success' : 'neutral'} /></div>
       {row.state === 'granted' ? <button type="button" className="desk-button min-h-11" disabled={mutate.isPending} onClick={() => mutate.mutate({ suffix: `resume-consents/${row.id}/revoke/`, version: row.version }, { onSuccess: () => setMessage(t`Sponsor access was revoked.`) })}>{t`Revoke ${row.sponsor_name} access`}</button> : null}
     </li>)}</ul>
     <Pagination page={page} count={consents.data?.count ?? 0} pageSize={24} totalPages={Math.ceil((consents.data?.count ?? 0) / 24)} onChange={setPage} disabled={mutate.isPending} />

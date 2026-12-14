@@ -98,7 +98,8 @@ class QuizArchiveView(APIView):
 
     @extend_schema(tags=[TAG], summary="Archive a test", request=None,
                    description="Members can no longer take it; attempts and results are kept.",
-                   responses={200: QuizStaffSerializer, **errors(401, 403, 404)})
+                   responses={200: QuizStaffSerializer, **errors(401, 403, 404, 409,
+                              e409="quiz_required_by_machine: detach the test before archiving.")})
     def post(self, request, makerspace_id, pk):
         quiz = quiz_row(quiz_space(request, makerspace_id), pk)
         return Response(QuizStaffSerializer(services.set_archived(request.user, quiz, True)).data)

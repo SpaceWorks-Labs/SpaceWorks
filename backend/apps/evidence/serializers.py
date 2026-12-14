@@ -3,6 +3,7 @@ from django.conf import settings
 from rest_framework import serializers
 
 from apps.evidence.models import EvidencePhoto
+from apps.evidence.retention_models import MAX_RETENTION_DAYS, MIN_RETENTION_DAYS
 
 
 class EvidenceUrlRequestSerializer(serializers.Serializer):
@@ -13,6 +14,8 @@ class EvidenceUrlRequestSerializer(serializers.Serializer):
     size_bytes = serializers.IntegerField(required=False, allow_null=True, min_value=0)
 
     def validate_content_type(self, value):
+        from apps.maker_formats import normalise_declared_mime
+        value = normalise_declared_mime(value)
         if value not in settings.EVIDENCE_ALLOWED_MIME:
             raise serializers.ValidationError(gettext("Unsupported evidence content type."))
         return value
@@ -60,7 +63,7 @@ class EvidenceRetentionPatchSerializer(serializers.Serializer):
     """True partial update: supply any subset; an empty body is rejected."""
 
     object_retention_days = serializers.IntegerField(
-        required=False, allow_null=True, min_value=30, max_value=3650,
+        required=False, allow_null=True, min_value=MIN_RETENTION_DAYS, max_value=MAX_RETENTION_DAYS,
     )
     abandoned_upload_cleanup_enabled = serializers.BooleanField(required=False)
     abandoned_upload_retention_days = serializers.IntegerField(
@@ -83,6 +86,10 @@ class EvidenceRetentionPatchSerializer(serializers.Serializer):
 
 class EvidenceRetentionPreviewRequestSerializer(serializers.Serializer):
     limit = serializers.IntegerField(default=100, min_value=1, max_value=1000)
+    object_retention_days = serializers.IntegerField(
+        required=False, min_value=MIN_RETENTION_DAYS, max_value=MAX_RETENTION_DAYS,
+        help_text="Preview with these proposed days. Omit to use the saved effective policy.",
+    )
 
 
 class EvidenceRetentionPreviewResponseSerializer(serializers.Serializer):
@@ -98,3 +105,10 @@ class EvidenceRetentionPreviewResponseSerializer(serializers.Serializer):
     abandoned_upload_has_more = serializers.BooleanField()
     late_write_receipts = serializers.IntegerField()
     late_write_receipts_due = serializers.IntegerField()
+
+
+class NormalisedMimeChoiceField(serializers.ChoiceField):
+    def to_internal_value(self, data):
+        from apps.maker_formats import normalise_declared_mime
+
+        return super().to_internal_value(normalise_declared_mime(data))

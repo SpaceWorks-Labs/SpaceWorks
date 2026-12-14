@@ -58,8 +58,9 @@ describe("NotificationInbox unread badge", () => {
 
 
 it("opens the announcement composer on request and preserves the broadcast gate", async () => {
-  staffRequest.mockImplementation(async (path: string) => path.includes("/broadcasts/")
-    ? { plans: [], certifications: [] } : path.endsWith("unread-count") ? { count: 0 } : { count: 0, results: [] });
+  staffRequest.mockImplementation(async (path: string) => path.endsWith("recipient-preview")
+    ? { recipients: 3, limit: 2000 } : path.includes("/broadcasts/")
+      ? { plans: [], machine_types: [] } : path.endsWith("unread-count") ? { count: 0 } : { count: 0, results: [] });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = render(<QueryClientProvider client={client}><MemoryRouter>
     <NotificationInbox makerspace={{ ...makerspace, enabled_features: ["membership.broadcasts"] }} canManageMembers />
@@ -71,5 +72,23 @@ it("opens the announcement composer on request and preserves the broadcast gate"
     expect(await screen.findByRole("dialog", { name: "Send announcement" })).toBeVisible();
     expect(await screen.findByLabelText("Title")).toBeVisible();
     expect(staffRequest).toHaveBeenCalledWith("/notifications/broadcasts/7");
+  } finally { view.unmount(); client.clear(); }
+});
+
+it("opens sent announcements from the staff inbox overflow", async () => {
+  staffRequest.mockImplementation(async (path: string) => path.includes("/history")
+    ? { count: 1, results: [{ id: 5, title: "Member meeting", body: "Bring your ideas.", recipients: 3,
+      created_at: "2026-12-14T09:00:00Z" }] } : { count: 0, results: [] });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(<QueryClientProvider client={client}><MemoryRouter>
+    <NotificationInbox makerspace={{ ...makerspace, enabled_features: ["membership.broadcasts"] }} canManageMembers />
+  </MemoryRouter></QueryClientProvider>);
+  try {
+    expect(staffRequest).not.toHaveBeenCalledWith("/notifications/broadcasts/7/history?page=1");
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Sent announcements" }));
+    expect(await screen.findByRole("dialog", { name: "Sent announcements" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Member meeting" })).toBeVisible();
+    expect(staffRequest).toHaveBeenCalledWith("/notifications/broadcasts/7/history?page=1");
   } finally { view.unmount(); client.clear(); }
 });

@@ -14,6 +14,7 @@ RESPONSE = obj({"allowed": {"type": "boolean"}, "decision": {"type": "string", "
 # manager's grant (machines.access_grants.can_use) decides, never a certification.
 REASONS = ("ok", "unknown_credential", "credential_locked", "member_restricted", "membership_required",
            "waiver_acceptance_required", "presence_required", "no_machine_access", "machine_access_expired", "machine_unavailable",
+           "machine_quiz_required",
            "machine_in_use", "session_already_live", "locked_out", "sessions_off", "capability_missing",
            "area_not_clear", "booking_conflict", "unsupported_target", "credential_disabled", "too_many_attempts",
            "booking_required", "booked_by_other", "outside_opening_hours", "supervision_required",

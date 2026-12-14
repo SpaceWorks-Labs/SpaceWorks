@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { staffRequest, staffRequestBlob } from "../../lib/api";
+import { staffRequest } from "../../lib/api";
 import { eventKeys, type Paginated } from "./eventsApiTypes";
 
 export type EventCampaign = {
@@ -39,7 +39,5 @@ export function useEventAnalytics(tenant: number, event: number) {
   const path = `/admin/makerspace/${tenant}`;
   const query = useQuery({ queryKey: communicationKeys.analytics(tenant, event), queryFn: () =>
     staffRequest<{ typed_rows: Record<string, unknown>[] }>(`${path}/analytics/event-attendance?${filters}`) });
-  const download = useMutation({ mutationFn: ({ key, format }: { key: string; format: "csv" | "pdf" }) =>
-    staffRequestBlob(`${path}/reports/${key}/export?${filters}&format=${format}`) });
-  return { query, download };
+  return { query, filters: new URLSearchParams(filters) };
 }

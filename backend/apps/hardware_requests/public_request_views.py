@@ -21,6 +21,7 @@ from apps.hardware_requests.serializers import (
     RequestSubmitResponseSerializer,
     RequestSubmitSerializer,
 )
+from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER, SubmissionKey
 from apps.hardware_requests.throttles import AnonymousRequestIpBurstThrottle, AnonymousRequestIpHourThrottle
 from apps.hardware_requests.view_helpers import (
     PUBLIC_ERROR_RESPONSES,
@@ -72,7 +73,7 @@ class RequestSubmitView(APIView):
             "`requests/email-code`; no account is used."
         ),
         auth=[{"jwtAuth": []}, {}],
-        parameters=PUBLIC_API_AUTH_PARAMETERS,
+        parameters=[*PUBLIC_API_AUTH_PARAMETERS, IDEMPOTENCY_HEADER],
         request=PublicRequestSubmitSchemaSerializer,
         responses={201: RequestSubmitResponseSerializer, **PUBLIC_ERROR_RESPONSES,
                    400: OpenApiResponse(
@@ -80,6 +81,7 @@ class RequestSubmitView(APIView):
                         "properties": {"feature": {"type": "string"}}},
                        description="Invalid submission, wrong email code or loans feature disabled.",
                    ),
+                   409: OpenApiResponse(ErrorSerializer, description="Conflict, including idempotency_key_reused for signed-in submissions."),
                    423: OpenApiResponse(ErrorSerializer, description="Tenant frozen for migration.")},
         examples=[PUBLIC_REQUEST_SUBMIT_EXAMPLE, PUBLIC_REQUEST_CONTACT_SUBMIT_EXAMPLE],
     )
@@ -108,6 +110,16 @@ class RequestSubmitView(APIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         data.pop("website", None)
+
+        submission_key = None
+        if not contact:
+            submission_key = SubmissionKey.parse(
+                request.headers.get("Idempotency-Key"), actor=request.user, operation="submit", payload=data,
+            )
+            if submission_key is not None:
+                prior = submission_key.replay(makerspace)
+                if prior is not None:
+                    return _created_response(prior)
 
         product_ids = [item["product_id"] for item in data["items"]]
         refuse_event_only_ids(makerspace, product_ids)  # decision 221b: clear code, not "unavailable"
@@ -148,11 +160,16 @@ class RequestSubmitView(APIView):
             pickup_from=data.get("pickup_from"),
             pickup_until=data.get("pickup_until"),
             waitlist_entry_id=None if contact else data.get("waitlist_entry_id"),
+            submission_key=submission_key,
         )
-        return Response(
-            RequestSubmitResponseSerializer(hardware_request).data,
-            status=status.HTTP_201_CREATED,
-        )
+        return _created_response(hardware_request)
+
+
+def _created_response(hardware_request):
+    return Response(
+        RequestSubmitResponseSerializer(hardware_request).data,
+        status=status.HTTP_201_CREATED,
+    )
 
 
 def _honeypot_response():

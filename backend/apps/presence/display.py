@@ -1,10 +1,11 @@
 """Anonymous projection: allowlist fields, live visibility checks, bounded cache."""
+from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
 from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.public_profile_access import account_is_open_web
 from . import cache
-from .models import PresenceSession
+from .models import PresencePreference, PresenceSession
 from .policy import require_enabled
 from .privacy import settings_for
 
@@ -15,6 +16,13 @@ def present_rows(space):
     ).select_related("account", "makerspace", "membership__assigned_role", "account_project__profile",
                      "event_registration__event__makerspace"
     ).order_by("started_at", "pk")
+
+
+def screen_rows(space):
+    hidden = PresencePreference.objects.filter(
+        makerspace=space, account_id=OuterRef("account_id"), hidden_from_screens=True,
+    )
+    return present_rows(space).filter(~Exists(hidden))
 
 
 def _project_title(row, space):
@@ -49,7 +57,7 @@ def tv_payload(space, *, use_cache=True):
     cached = cache.read(key) if use_cache else None
     if cached is not None:
         return cached
-    rows = list(present_rows(space))
+    rows = list(screen_rows(space))
     payload = []
     for row in rows:
         if row.membership_id and row.membership.status != "active":

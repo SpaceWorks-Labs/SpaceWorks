@@ -24,7 +24,11 @@ export function NoticeDesk({ makerspaceId, publicHref }: { makerspaceId: number;
   const [page, setPage] = useState(1);
   const [formVersion, setFormVersion] = useState(0);
   const list = useQuery({ queryKey: noticeKeys.staff(makerspaceId, page), queryFn: () => noticeStaffApi.list(makerspaceId, page) });
-  const refresh = () => client.invalidateQueries({ queryKey: noticeKeys.staff(makerspaceId).slice(0, 3) });
+  const refresh = () => Promise.all([
+    client.invalidateQueries({ queryKey: noticeKeys.staff(makerspaceId).slice(0, 3) }),
+    client.invalidateQueries({ queryKey: noticeKeys.member(makerspaceId) }),
+    client.invalidateQueries({ queryKey: noticeKeys.public("").slice(0, 2) }),
+  ]);
   const done = () => { setEditing(null); return refresh(); };
   const save = useMutation({
     mutationFn: (input: NoticeInput) => editing ? noticeStaffApi.edit(makerspaceId, editing.id, input) : noticeStaffApi.post(makerspaceId, input),

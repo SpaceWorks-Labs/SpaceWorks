@@ -115,13 +115,18 @@ class ChargeCreateSerializer(serializers.Serializer):
 
 
 class ChargeSerializer(serializers.ModelSerializer):
+    event_title = serializers.SerializerMethodField()
     payment_id = serializers.SerializerMethodField()
     payment_status = serializers.SerializerMethodField()
 
     class Meta:
         model = SponsorshipCharge
-        fields = ("id", "sponsor", "amount", "currency", "description", "event", "earmark", "payment_id",
+        fields = ("id", "sponsor", "amount", "currency", "description", "event", "event_title", "earmark", "payment_id",
                   "payment_status", "created_at")
+
+    def get_event_title(self, obj) -> str | None:
+        event = obj.event if obj.event_id else None
+        return event.title if event is not None and event.makerspace_id == obj.makerspace_id else None
 
     def _payment(self, obj):
         from apps.payments.models import Payment
@@ -136,6 +141,24 @@ class ChargeSerializer(serializers.ModelSerializer):
     def get_payment_status(self, obj) -> str:
         payment = self._payment(obj)
         return payment.status if payment else ""
+
+
+class ChargeEventOptionsQuery(serializers.Serializer):
+    q = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    page = serializers.IntegerField(min_value=1, required=False)
+
+
+class ChargeEventOptionSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    title = serializers.CharField()
+    starts_at = serializers.DateTimeField()
+
+
+class ChargeEventOptionsPage(serializers.Serializer):
+    count = serializers.IntegerField()
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+    results = ChargeEventOptionSerializer(many=True)
 
 
 class EventLinkCreateSerializer(serializers.Serializer):

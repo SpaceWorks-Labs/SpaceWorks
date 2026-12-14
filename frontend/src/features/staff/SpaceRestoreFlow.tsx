@@ -1,7 +1,7 @@
 import { formatLocale } from "../../lib/format";
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { FlowLayout } from "../../components/layouts";
 import { Callout, ErrorText, StatusPill } from "../../components/ui";
 import { abortSpaceRestore, confirmSpaceRestore, getSpaceRestore, type SpaceRestore } from "./spaceRestoreApi";
@@ -17,6 +17,13 @@ const STEP: Record<SpaceRestore["stage"], string> = {
 const restoreStepLabel = (step: string) => ({ queued: t`queued`, preview: t`preparing the preview`, preview_ready: t`preview ready`,
   safety_backup: t`taking a safety backup`, restoring: t`restoring`, objects: t`restoring files`, completed: t`completed` } as Record<string, string>)[step] ?? step.replace(/_/g, " ");
 
+export function refreshRestoredSpace(client: QueryClient, op: Pick<SpaceRestore, "makerspace" | "makerspace_slug">) {
+  void client.invalidateQueries({ predicate: ({ queryKey }) =>
+    queryKey[0] !== "space-backups" && (queryKey.includes(op.makerspace) || queryKey.includes(op.makerspace_slug)) });
+  void client.invalidateQueries({ queryKey: ["space-backups", op.makerspace] });
+  void client.invalidateQueries({ queryKey: ["staff", "makerspaces"] });
+}
+
 export function SpaceRestoreFlow({ restoreId, onClose }: { restoreId: string; onClose: () => void }) {
   const client = useQueryClient();
   const [slug, setSlug] = useState("");
@@ -28,6 +35,14 @@ export function SpaceRestoreFlow({ restoreId, onClose }: { restoreId: string; on
   const confirm = useMutation({ mutationFn: () => confirmSpaceRestore(restoreId, slug), onSuccess: refresh, onError: reload });
   const abort = useMutation({ mutationFn: () => abortSpaceRestore(restoreId), onSuccess: refresh, onError: reload });
   const op = query.data;
+  const previous = useRef<{ id: string; stage: SpaceRestore["stage"] } | null>(null);
+  useEffect(() => {
+    if (!op) return;
+    const last = previous.current;
+    previous.current = { id: op.id, stage: op.stage };
+    if (op.stage !== "completed" || last?.id !== op.id || last.stage === "completed") return;
+    refreshRestoredSpace(client, op);
+  }, [client, op]);
   const step = op ? STEP[op.stage] : "preview";
   const steps = [{ key: "preview", label: t`Preview` }, { key: "confirm", label: t`Confirm` }, { key: "progress", label: t`Restore` }]
     .map((item, index, all) => ({ ...item, state: item.key === step ? "current" as const

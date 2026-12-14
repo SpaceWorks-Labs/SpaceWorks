@@ -166,7 +166,8 @@ class ShopOrderCancelView(APIView):
 class ShopOrderReturnView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, request=ShopReturnSerializer, responses={200: ShopStaffOrderSerializer, **ERRORS},
+    @extend_schema(tags=TAGS, request=ShopReturnSerializer,
+                   parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER)], responses={200: ShopStaffOrderSerializer, **ERRORS},
                    summary="Take items back (restock or write off) and open the refund case")
     def post(self, request, pk):
         from .services_returns import record_return
@@ -175,7 +176,7 @@ class ShopOrderReturnView(APIView):
         body = ShopReturnSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         record_return(order, actor=request.user, rows=body.validated_data["rows"],
-                      reason=body.validated_data["reason"])
+                      reason=body.validated_data["reason"], idempotency_key=request.headers.get("Idempotency-Key", ""))
         return _out(request, order)
 
 

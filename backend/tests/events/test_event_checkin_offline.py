@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import uuid4
 
 import pytest
@@ -100,7 +100,7 @@ def test_sync_records_reported_and_server_times_without_attendee_pii_in_audit():
     client = client_for(staff)
     roster = client.get(roster_url(event)).data
     operation_id = uuid4()
-    occurred_at = timezone.now() - timedelta(minutes=8)
+    occurred_at = datetime.fromisoformat(roster["issued_at"])
 
     response = client.post(
         sync_url(event),

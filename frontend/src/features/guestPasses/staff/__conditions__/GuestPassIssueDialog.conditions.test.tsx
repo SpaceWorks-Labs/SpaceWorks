@@ -79,7 +79,7 @@ it.each([
   [403, "guardian_consent_required", "A parent or guardian must sign the consent form first.", undefined],
   [403, "guardian_consent_expired", "The guardian consent has expired. A parent or guardian must sign it again.", undefined],
   [409, "guardian_terms_missing", "The space hasn't published its guardian consent text yet. A Space Manager must publish it first.", undefined],
-  [409, "operation_id_reused", "That operation id belongs to a different record.", "That operation id belongs to a different record."],
+  [409, "operation_id_reused", "This submission belongs to a different guest pass. Review your guest list before trying again.", "That operation id belongs to a different record."],
   [403, "permission_denied", "You do not have permission to perform this action.", "You do not have permission to perform this action."],
   [404, "feature_disabled", "membership.guest_passes is turned off for this makerspace.", "membership.guest_passes is turned off for this makerspace."],
   [404, "module_disabled", "membership is turned off for this makerspace.", "membership is turned off for this makerspace."],
@@ -91,6 +91,7 @@ it.each([
   fireEvent.click(dialog.getByRole("button", { name: "Issue pass" }));
   expect(await dialog.findByText(copy)).toBeVisible();
   expect(dialog.queryByText("Internal detail")).not.toBeInTheDocument();
+  if (detail && detail !== copy) expect(dialog.queryByText(detail)).not.toBeInTheDocument();
   expect(error).toMatchObject({ status, code });
   expect(staffRequest).toHaveBeenCalledExactlyOnceWith(issue, { method: "POST",
     body: JSON.stringify({ holder_id: 42, operation_id: operationId }) });

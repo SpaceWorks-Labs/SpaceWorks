@@ -91,7 +91,10 @@ class MakerspaceMutationMixin:
         public_display_name = validated_data.pop("public_display_name", missing)
 
         with transaction.atomic():
-            locked = Makerspace.objects.select_for_update().get(pk=instance.pk)
+            locked = Makerspace.objects.select_for_update(no_key=True).get(pk=instance.pk)
+            if "enabled_features" in validated_data:
+                from apps.makerspaces.switch_off_guards import require_switch_off_allowed
+                require_switch_off_allowed(locked.pk, validated_data["enabled_features"])
             old_domain = locked.frontend_domain
             actor = self.context["request"].user
             is_superadmin = actor.is_superuser or actor.role == User.Role.SUPERADMIN

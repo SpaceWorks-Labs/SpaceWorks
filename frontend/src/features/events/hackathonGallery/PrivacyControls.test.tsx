@@ -7,7 +7,7 @@ import { ResumeSharing } from './ResumeSharing';
 const { mutate } = vi.hoisted(() => ({ mutate: vi.fn() }));
 vi.mock('./api', () => ({
   useSharing: () => ({ consents: { data: { results: [], sponsors: [{ id: 6, name: 'Maker Partner', disclosure_revision: 1 }] } }, mutate: { mutate, isPending: false } }),
-  useGalleryConsent: () => ({ query: { data: { version: 4, metadata_public: true, publication_state: 'published', asset_ids: [201], link_ids: [] } }, mutate: { mutate, isPending: false } }),
+  useGalleryConsent: () => ({ query: { data: { version: 4, metadata_public: true, publication_state: 'published', asset_ids: [201], link_ids: [211] } }, mutate: { mutate, isPending: false } }),
 }));
 const scope = { makerspaceId: 9, eventId: 42, actorId: 17 };
 describe('member privacy choices', () => {

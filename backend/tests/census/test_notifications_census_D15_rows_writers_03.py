@@ -102,7 +102,7 @@ WRITERS = (
     ('apps/events/collaborator_services.py::respond_to_invitation', 'ff751acb4f3942e792257a70e0bcc606bb4d10ca669dd71a8a7b1c0c9223cf51'),
     ('apps/events/contracts/clone_registration.py::copy_programme_locked', 'f3e8e96dd9e72e75f6b674a86a8f602393ec5dc8ad1692bbcde8569deaa29898'),
     ('apps/events/contributions/clone.py::copy_definitions_locked', '2202117fb4a69607777307702107d91e44cf9cb2c0f471d717d8ab3a541c1de5'),
-    ('apps/events/contributions/commands.py::run', '34fce132ea23feb2d169d59db5bb37d20407050b927ceb6c16816e7981e0b1e3'),
+    ('apps/events/contributions/commands.py::run', '7eb089b6209e1dc3e566ea45cf20d5aa4f293a3e43f3a5f76562153a598163ec'),
     ('apps/events/contributions/crew_workflow.py::_approve_locked', 'f1569cce46994f6cde7d892638e4d8bd57a020e49a191182e313ddda2de21669'),
     ('apps/events/contributions/crew_workflow.py::decide', '1a5db0fd2352cc294056e38eb09c752a3deb0e6680bf15ff3113cf78a6e0c0c0'),
     ('apps/events/contributions/crew_workflow.py::end', '221037b861184889ec7a67c6c87fa8313af2ae6b0d479116f545e25a8fd1991c'),

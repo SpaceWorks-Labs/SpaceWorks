@@ -1,4 +1,4 @@
-import { fireEvent, render as rtlRender, screen } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 // Screens now read query-backed switches (help-centre bootstrap, #184 charge flags), so every render needs a client.
 function render(ui: Parameters<typeof rtlRender>[0], options?: Parameters<typeof rtlRender>[1]) {
@@ -20,7 +20,7 @@ vi.mock("./eventProgramme/EventAddonPanel", () => ({ EventAddonPanel: () => null
 vi.mock("./eventsApi", () => ({ useEvent: query, useUpdateEvent: () => update,
   usePublishEvent: mutation, useCancelEvent: mutation, useCompleteEvent: mutation,
   useEventInvalidation: () => vi.fn(), useEventRegistrations: () => ({ data: { results: [] }, isLoading: false, error: null, refetch: vi.fn() }) }));
-vi.mock("../../components/ui", async (importOriginal) => ({ ...await importOriginal<typeof import("../../components/ui")>(), ConfirmDialog: () => null }));
+
 vi.mock("./EventDuplicateAction", () => ({ EventDuplicateAction: () => <p>Duplicate event</p> }));
 vi.mock("./ImageUploader", () => ({ ImageUploader: () => <p>Image editor</p> }));
 vi.mock("./EventCategoriesField", () => ({ EventCategoriesField: () => null }));
@@ -114,6 +114,14 @@ describe("event schedule permissions", () => {
     show([], { ...occurrence, can_manage_staff: true });
     for (const label of ["Starts", "Ends", /Registration price/, ...detailLabels]) expect(field(label)).toBeEnabled();
     expect(screen.getByRole("button", { name: "Reset price" })).toBeEnabled();
+  });
+
+  it("names the consequences before cancelling a published event", async () => {
+    show(["publish_schedule"], { status: "published" });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel event…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Cancel event" });
+    expect(within(dialog).getByText(/cancels admissions, revokes QR passes and certificates/)).toBeVisible();
+    expect(within(dialog).getByText(/voids pending charges, and opens refund cases for paid tickets.*cannot be undone/)).toBeVisible();
   });
 
   it.each(["cancelled", "completed"])("keeps %s events read-only", (status) => {

@@ -141,6 +141,19 @@ describe("one order at the desk (ShopOrderDetail)", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Hand over" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("That pickup code does not match this order.");
   });
+  it("cancelling a paid order refreshes payments and the refund case queue", async () => {
+    serve("paid", () => order("cancelled"));
+    const client = new QueryClient();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    render(<QueryClientProvider client={client}><ShopOrderDetail makerspaceId={4} orderId={19} access={manager} onBack={vi.fn()} /></QueryClientProvider>);
+    await menu("Cancel order");
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: "Out of stock" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel order" }));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["refund-cases", 4] }));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["payments", 4] });
+  });
+
   it("cancelling a paid order needs a reason, says a refund case opens, and a refusal names why", async () => {
     serve("paid", () => { throw apiError(409, { code: "order_not_cancellable" }); });
     show();

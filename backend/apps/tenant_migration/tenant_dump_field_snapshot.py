@@ -4,7 +4,7 @@ This file is intentionally source-controlled rather than derived at import time.
 schema edit must add the field here and give any authority/disclosure input an
 override in tenant_dump_authority.py before the catalog guard will pass.
 """
-from .tenant_dump_field_snapshot_core import FIRST_PARTY_FIELD_NAMES
+from .tenant_dump_field_snapshot_core import FIRST_PARTY_FIELD_NAMES, FORK_EXTRA_FIELD_NAMES
 from .catalog_7b import PRINTER_FIELD_NAMES
 
 FIRST_PARTY_FIELD_NAMES.update(PRINTER_FIELD_NAMES)
@@ -286,7 +286,6 @@ FIRST_PARTY_FIELD_NAMES.update(COMP4_FIELD_NAMES)
 from .catalog_join_b import FIELD_NAMES as JOIN_B_FIELD_NAMES
 FIRST_PARTY_FIELD_NAMES.update(JOIN_B_FIELD_NAMES)
 FIRST_PARTY_FIELD_NAMES["makerspaces.Makerspace"] |= {"loan_context_generations"}
-
 from .catalog_booking_decision import FIELD_NAMES as BOOKING_DECISION_FIELDS
 FIRST_PARTY_FIELD_NAMES.update(BOOKING_DECISION_FIELDS)
 FIRST_PARTY_FIELD_NAMES["makerspaces.StorageQuotaReservation"] = frozenset(
@@ -295,6 +294,7 @@ from .catalog_account_profile import FIELD_NAMES as ACCOUNT_PROFILE_FIELDS, EXTR
 FIRST_PARTY_FIELD_NAMES.update(ACCOUNT_PROFILE_FIELDS)
 for _label, _names in ACCOUNT_PROFILE_EXTRA.items():
     FIRST_PARTY_FIELD_NAMES[_label] |= _names
-
 FIRST_PARTY_FIELD_NAMES["accounts.User"] |= {"optional_notice_events"}
 FIRST_PARTY_FIELD_NAMES["integrations.PlatformEmailSettings"] |= {"operational_notices"}
+for _label, _names in FORK_EXTRA_FIELD_NAMES.items():
+    FIRST_PARTY_FIELD_NAMES[_label] |= frozenset(_names.split())

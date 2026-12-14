@@ -20,7 +20,9 @@ const getCopy = (): Record<SimpleAction, Copy> => ({
   "schedule/cancel": { title: t`Cancel the schedule`, confirm: t`Cancel schedule`, done: t`Schedule cancelled.`,
     message: card => t`The scheduled archive and purge of ${card.name} will not run.` },
   archive: { title: t`Archive this space now`, confirm: t`Archive now`, done: t`Space archived.`, danger: true,
-    message: card => t`${card.name} is taken offline and kept for its retention period. You can unarchive it until it is purged.` },
+    message: card => card.schedule?.archive_on
+      ? t`${card.name} goes offline now and the scheduled archive date is cleared. The purge waiting period starts today.`
+      : t`${card.name} is taken offline and kept for its retention period. You can unarchive it until it is purged.` },
   unarchive: { title: t`Unarchive this space`, confirm: t`Unarchive`, done: t`Space unarchived.`,
     message: card => t`${card.name} comes back online with its data as it was archived.` },
 });

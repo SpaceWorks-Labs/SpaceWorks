@@ -34,6 +34,17 @@ def _surface_values():
     return dictionary_values(HELPERS, 'HANDOVER_SURFACE_MODULE_KEYS')
 
 
+def active_loan_modules():
+    tree = _tree(BACKEND / QUEUE)
+    view = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "ActiveLoansView")
+    reader = next(node for node in view.body if isinstance(node, ast.FunctionDef) and node.name == "get_queryset")
+    assignments = [node for node in ast.walk(reader) if isinstance(node, ast.Name)
+                   and node.id == "module" and isinstance(node.ctx, ast.Store)]
+    if len(assignments) == 1 and any(ast.unparse(node) == f"module = {SURFACE_CALL}" for node in reader.body):
+        return _surface_values()
+    return None
+
+
 def require_action_modules():
     """Module keys `_require_action` can hand to `require_module`, or None when a caller leaves the reviewed forms."""
     tree = _tree(BACKEND / QUEUE)

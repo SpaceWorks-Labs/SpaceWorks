@@ -67,7 +67,7 @@ def record_payout(event_id, *, actor, data):
         def run():
             award = _published_award(event, values["award_id"])
             _require_payable(award)
-            snapshot = runtime().snapshot(award.submission_snapshot_id)
+            snapshot = require_eligible_snapshot(event, award.submission_snapshot_id)
             recipient = values.get("recipient_id") or _leader(snapshot)
             if recipient not in snapshot.member_ids:
                 raise ValidationError({"recipient_id": gettext("Pay a member of the winning team.")})
@@ -110,6 +110,17 @@ def record_payout(event_id, *, actor, data):
             payout_recorded_notice(payout)
             return projection(payout)
         return command(event, actor, values, path="prize-payouts", run=run)
+
+
+def require_eligible_snapshot(event, snapshot_id):
+    from .provider_values import snapshot_is_eligible
+
+    if not snapshot_is_eligible(event.pk, snapshot_id):
+        raise ProgrammeError("project_ineligible", gettext("This project is no longer eligible for a payout."))
+    snapshot = runtime().snapshot(snapshot_id)
+    if snapshot.event_id != event.pk or not snapshot.eligible:
+        raise ProgrammeError("project_ineligible", gettext("This project is no longer eligible for a payout."))
+    return snapshot
 
 
 def _require_payable(award):
@@ -212,12 +223,14 @@ def payable_awards(event):
         return []
     from .payout_split import award_extras
     from .prize_lineage import standing_payouts
+    from .provider_values import snapshot_is_eligible
     return [{"id": award.pk, "prize_name": award.prize_name, "rank": award.rank,
              "title": runtime().snapshot(award.submission_snapshot_id).title,
              "amount_per_winner": award.prize.amount_per_winner, "paid": standing_payouts(award).exists(),
              **award_extras(award)}
             for award in EventAward.objects.select_related("prize").filter(
-                result_id=state.current_announcement.result_id).order_by("prize_id", "rank")]
+                result_id=state.current_announcement.result_id).order_by("prize_id", "rank")
+            if snapshot_is_eligible(event.pk, award.submission_snapshot_id)]
 
 
 def projection(row, *, recorder=True):

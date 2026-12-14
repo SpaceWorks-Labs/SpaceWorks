@@ -57,11 +57,33 @@ def selection(row):
             "link_ids": sorted(i.link_id for i in items if i.link_id)}
 
 
-def project_owner(event_id, team_id, *, actor):
-    team_identity(event_id, team_id, actor)
+def project_owner(event_id, team_id, *, actor, snapshot_id=None):
+    from .models_projects import SnapshotAsset, SnapshotLink
+    consent_snapshot_id = team_identity(event_id, team_id, actor)
     row = GalleryConsent.objects.filter(event_id=event_id, team_id=team_id).first()
-    return {"team_id": team_id, "version": row.version if row else 0, **selection(row),
+    current = selection(row)
+    result = {"team_id": team_id, "version": row.version if row else 0, **current,
             "publication_state": "published" if GalleryPublication.objects.filter(event_id=event_id).exists() else "unpublished"}
+    if snapshot_id is None:
+        return result
+    team_identity(event_id, team_id, actor, snapshot_id=snapshot_id)
+    asset_refs = SnapshotAsset.objects.filter(asset__event_id=event_id, asset__team_id=team_id)
+    link_refs = SnapshotLink.objects.filter(link__submission__event_id=event_id, link__submission__team_id=team_id)
+    assets = list(asset_refs.filter(snapshot_id=snapshot_id, public_requested=True)
+        .order_by("pk").values_list("asset_id", "asset__original_filename"))
+    links = list(link_refs.filter(snapshot_id=snapshot_id, public_requested=True)
+        .order_by("pk").values_list("link_id", "kind"))
+    items = [{"id": key, "kind": kind, "label": label, "selectable": True}
+             for kind, choices in (("asset", assets), ("link", links)) for key, label in choices]
+    removed_assets = set(current["asset_ids"]) - {key for key, _ in assets}
+    removed_links = set(current["link_ids"]) - {key for key, _ in links}
+    former_assets = asset_refs.filter(snapshot_id=consent_snapshot_id, asset_id__in=removed_assets)
+    former_links = link_refs.filter(snapshot_id=consent_snapshot_id, link_id__in=removed_links)
+    items.extend({"id": key, "kind": "asset", "label": label, "selectable": False}
+                 for key, label in former_assets.order_by("pk").values_list("asset_id", "asset__original_filename"))
+    items.extend({"id": key, "kind": "link", "label": label, "selectable": False}
+                 for key, label in former_links.order_by("pk").values_list("link_id", "kind"))
+    return {**result, "items": items}
 
 
 def _record(row, actor, action, scope):

@@ -24,6 +24,7 @@ type Props = {
   onDone?: () => void;
   /** Hosts that render their own primary (a dialog footer) hide the form's submit button. */
   hideSubmit?: boolean;
+  onPendingChange?: (pending: boolean) => void;
 };
 
 type WarrantyForm = {
@@ -41,8 +42,9 @@ const emptyWarranty: WarrantyForm = {
 };
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
-export function MachineCreateForm({ makerspaceId, machineType, onCreated, onDone, hideSubmit = false }: Props) {
+export function MachineCreateForm({ makerspaceId, machineType, onCreated, onDone, hideSubmit = false, onPendingChange }: Props) {
   const queryClient = useQueryClient();
+  const submitting = useRef(false);
   const confirmationRef = useRef<HTMLParagraphElement>(null);
   const [name, setName] = useState("");
   const [model, setModel] = useState("");
@@ -67,19 +69,27 @@ export function MachineCreateForm({ makerspaceId, machineType, onCreated, onDone
       onCreated(machine.id);
       await queryClient.invalidateQueries({ queryKey: machineKeys.list(makerspaceId) });
     },
+    onSettled: () => {
+      submitting.current = false;
+      onPendingChange?.(false);
+    },
   });
 
   const warranty = useMutation({
-    mutationFn: () => {
-      if (!createdMachine) throw new Error(t`Create the machine before adding warranty details.`);
+    mutationFn: (machineId: number) => {
       const payload = Object.fromEntries(
         Object.entries(warrantyForm).filter(([, value]) => value.trim()),
       );
-      return staffRequest(`/admin/machines/${createdMachine.id}/warranty`, {
+      return staffRequest(`/admin/machines/${machineId}/warranty`, {
         method: "PUT",
         body: JSON.stringify(payload),
       });
     },
+    onSuccess: (_saved, machineId) => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["warranty", "machine", machineId] }),
+      queryClient.invalidateQueries({ queryKey: ["warranties"] }),
+      queryClient.invalidateQueries({ queryKey: machineKeys.list(makerspaceId) }),
+    ]),
   });
 
   useEffect(() => {
@@ -121,7 +131,13 @@ export function MachineCreateForm({ makerspaceId, machineType, onCreated, onDone
     <section className="grid gap-4 border-b border-line p-3" aria-labelledby={`add-machine-${machineType.id}`}>
       <form id="machine-create-form"
         className="grid gap-3 sm:grid-cols-2 sm:items-end"
-        onSubmit={(event) => { event.preventDefault(); create.mutate(); }}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (submitting.current || create.isPending || createdMachine || !name.trim()) return;
+          submitting.current = true;
+          onPendingChange?.(true);
+          create.mutate();
+        }}
       >
         <h3 className="title-section sm:col-span-2" id={`add-machine-${machineType.id}`}>
           {t`Add ${machineType.name}`}
@@ -198,7 +214,7 @@ export function MachineCreateForm({ makerspaceId, machineType, onCreated, onDone
           <form
             className="grid gap-3"
             aria-labelledby={`machine-warranty-${createdMachine.id}`}
-            onSubmit={(event) => { event.preventDefault(); warranty.mutate(); }}
+            onSubmit={(event) => { event.preventDefault(); if (!warranty.isPending && hasWarrantyDetails) warranty.mutate(createdMachine.id); }}
           >
             <h3 className="title-section" id={`machine-warranty-${createdMachine.id}`}>{t`Warranty`}</h3>
             <div className="grid gap-3 sm:grid-cols-2">

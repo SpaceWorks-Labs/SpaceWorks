@@ -61,7 +61,7 @@ class ReceiptUploadCommand(Command):
     question_id = s.ChoiceField(choices=("receipt",))
     filename = s.CharField(max_length=255)
     bytes = StrictInteger(min_value=1, max_value=10485760)
-    mime = s.ChoiceField(choices=("application/pdf", "image/jpeg", "image/png", "image/heic", "image/heif"))
+    mime = s.CharField(max_length=100, allow_blank=True)
 
 
 class ReceiptCompleteCommand(Command):

@@ -2,11 +2,11 @@ import { t } from "@lingui/core/macro";
 import { SiteFooter } from "../../components/SiteFooter";
 import { MakerspaceBrand } from "../../components/MakerspaceBrand";
 import { FlowLayout } from "../../components/layouts";
-import { KitChecklistCapture, useKitChecklist, type KitPreview } from "./KitChecklist";
+import { KitChecklistCapture, useKitChecklist, toolChecklistRequest, type KitPreview } from "./KitChecklist";
 import { getAccessToken, refreshAccessToken, tenantPublicRequest } from "../../lib/api";
 import { useTenantBranding } from "../../lib/useTenantBranding";
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { SegmentedControl } from "../../components/ui";
@@ -24,6 +24,8 @@ import { ContactFields } from "./ContactFields";
 import { useToolContact } from "./useToolContact";
 import { isRetryable } from "../../lib/api/errors";
 import { eligibilityMessage } from "../../lib/eligibilityCopy";
+import { getSessionOwner } from "../../lib/api/sessionTokens";
+import { useOutstandingSelfCheckout } from "../members/borrowingHistoryApi";
 
 type Mode = "checkout" | "return";
 
@@ -38,7 +40,8 @@ export function PublicSelfCheckoutPage() {
   const tenant = useTenant();
   const makerspaceSlug = tenant.mode === "single" ? tenant.slug : slug ?? "";
   const tenantPath = useTenantPath(makerspaceSlug);
-  const [chosenMode, setMode] = useState<Mode>("checkout");
+  const [search] = useSearchParams();
+  const [chosenMode, setMode] = useState<Mode>(() => search.get("mode") === "return" ? "return" : "checkout");
   const [issueEvidenceId, setIssueEvidenceId] = useState<number | null>(null);
   const [returnEvidenceId, setReturnEvidenceId] = useState<number | null>(null);
   const [returnRemark, setReturnRemark] = useState("");
@@ -64,7 +67,8 @@ export function PublicSelfCheckoutPage() {
   const enabled = featureEnabled(features, "inventory.self_checkout");
   const contactAccess = bootstrap?.makerspace.request_access === "contact";
   // Taking a tool without an account has its own switch (#95); giving one back never does.
-  const borrowOff = contactAccess && !featureEnabled(features, "inventory.contact_self_checkout");
+  const contactBorrowOff = contactAccess && !featureEnabled(features, "inventory.contact_self_checkout");
+  const borrowOff = !enabled || contactBorrowOff || search.get("mode") === "return";
   const mode: Mode = borrowOff ? "return" : chosenMode;
   // With member accounts every handover needs a signed-in account: restore it once, and
   // ask a signed-out visitor to sign in before they photograph anything.
@@ -77,11 +81,15 @@ export function PublicSelfCheckoutPage() {
     return () => { live = false; };
   }, [accountAccess, session]);
   const signedOut = accountAccess && session === "out";
+  const outstanding = useOutstandingSelfCheckout(bootstrap?.makerspace.id, getSessionOwner("person"),
+    !enabled && session === "in" && !contactAccess);
+  const returnAvailable = contactAccess || outstanding.data || signedOut || outstanding.isFetching;
   const kits = useKitChecklist(`/public/${makerspaceSlug}/tools/checklist`,
     { payload: scannedPayload, phase: mode === "checkout" ? "issue" : "return",
       ...(contact.enabled ? { contact_email: contact.uploadEmail, email_code: contact.code } : {}) },
     Boolean(scannedPayload) && contact.ready,
-    (path, body) => tenantPublicRequest<KitPreview>(makerspaceSlug, path, { method: "POST", body: JSON.stringify(body) }));
+    (path, body) => toolChecklistRequest(makerspaceSlug, body, mode === "return", () =>
+      tenantPublicRequest<KitPreview>(makerspaceSlug, path, { method: "POST", body: JSON.stringify(body) })));
 
   const loanMutation = useMutation({
     mutationFn: ({ payload }: MutationInput) =>
@@ -104,6 +112,7 @@ export function PublicSelfCheckoutPage() {
       contact.afterHandover();
       setScannedPayload("");
       invalidatePublicInventory(queryClient, makerspaceSlug);
+      void queryClient.invalidateQueries({ queryKey: ["member", "borrowing-history", bootstrap?.makerspace.id] });
       if (mode === "checkout") {
         setIssueEvidenceId(null);
       } else {
@@ -141,12 +150,12 @@ export function PublicSelfCheckoutPage() {
 
   const kitFailed = Boolean(scannedPayload && kits.error);
   const phase = !canScan ? "photo" : scannedPayload && kits.components.length ? "kit" : "scan";
-  const state = bootstrapQuery.isLoading || (accountAccess && session === "restoring") ? { status: "loading" as const } : bootstrapQuery.isError
+  const state = bootstrapQuery.isLoading || outstanding.isLoading || (accountAccess && session === "restoring") ? { status: "loading" as const } : bootstrapQuery.isError
     ? { status: "error" as const, error: isRetryable(bootstrapQuery.error) ? (t`Couldn't load checkout access. Try again.`) : (bootstrapQuery.error instanceof Error ? bootstrapQuery.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(bootstrapQuery.error) ? () => { void bootstrapQuery.refetch(); } : undefined } : { status: "ready" as const };
   return <div style={brandStyle}>
     <FlowLayout title={t`Borrow or return a tool`} subject={displayName} state={state} compact
-      isEmpty={!enabled || signedOut} empty={!enabled ? { message: t`Self-checkout isn't on at ${displayName}.`, action: { label: t`Back to inventory`, href: tenantPath("inventory") } }
-        : { message: t`Sign in to your account at ${displayName} to borrow or return a tool here.`, action: { label: t`Sign in`, href: `${tenantPath("member")}?next=${encodeURIComponent(tenantPath("checkout"))}` } }}
+      isEmpty={(!enabled && !returnAvailable) || signedOut} empty={!enabled && !returnAvailable ? { message: t`Self-checkout isn't on at ${displayName}.`, action: { label: t`Back to inventory`, href: tenantPath("inventory") } }
+        : { message: t`Sign in to your account at ${displayName} to borrow or return a tool here.`, action: { label: t`Sign in`, href: `${tenantPath("member")}?next=${encodeURIComponent(`${tenantPath("checkout")}${mode === "return" ? "?mode=return" : ""}`)}` } }}
       current={phase} steps={[
         { key: "photo", label: mode === "return" ? t`Photo and condition notes` : t`Photo`, state: phase === "photo" ? "current" : "done", required: true },
         { key: "scan", label: t`Scan the tool`, state: phase === "scan" ? "current" : phase === "kit" ? "done" : "todo", required: true },
@@ -163,7 +172,9 @@ export function PublicSelfCheckoutPage() {
       result={loanMutation.isSuccess ? { tone: "success", title: mode === "checkout" ? t`You've got it.` : t`Returned. Thanks!`, summary: <ResultCard result={loanMutation.data} />,
         next: { label: mode === "checkout" ? t`Borrow another` : t`Return another`, onClick: () => loanMutation.reset() } } : undefined}
       work={<fieldset disabled={loanMutation.isPending} className="grid min-w-0 gap-5"><MakerspaceBrand name={displayName} logoUrl={bootstrap?.makerspace.logo_url} fallback="logo" />
-        {borrowOff ? <p className="text-sm text-muted" role="status">{t`Borrowing without an account is switched off here, so ask at the front desk to borrow. You can still return a tool.`}</p>
+        {borrowOff ? (!enabled || contactBorrowOff ? <p className="text-sm text-muted" role="status">{enabled
+          ? t`Borrowing without an account is switched off here, so ask at the front desk to borrow. You can still return a tool.`
+          : t`Self-checkout is switched off. You can still return a tool.`}</p> : null)
           : <div className="[&>[role=radiogroup]]:flex [&>[role=radiogroup]]:w-full [&_[role=radio]]:flex-1"><SegmentedControl label={t`Checkout mode`} value={mode} options={[{ value: "checkout", label: t`Borrow` }, { value: "return", label: t`Return` }]} onChange={value => { setMode(value as Mode); setScannedPayload(""); }} /></div>}
         {contact.details ? <ContactFields contact={contact.details} /> : null}
         <p className="text-sm text-muted">{mode === "checkout" ? t`Take a photo of the tool, then scan its QR label.` : t`Take a return photo and describe its condition, then scan its QR label.`}</p>

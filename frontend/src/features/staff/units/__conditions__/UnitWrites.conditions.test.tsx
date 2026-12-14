@@ -109,7 +109,8 @@ it("keeps the removed-level draft but offers no Retry when the level is in use",
 });
 
 it("retries unit switch outages and leaves the saved switches checked on refusal", async () => {
-  request.mockRejectedValueOnce(outage).mockRejectedValueOnce(permission);
+  request.mockResolvedValueOnce({ features_version: "v1" }).mockRejectedValueOnce(outage)
+    .mockResolvedValueOnce({ features_version: "v1" }).mockRejectedValueOnce(permission);
   const { cache, invalidate } = mount(<UnitSwitchesSettings space={{ id: 7, enabled_features: ["other", "membership.units", "membership.unit_scoped_staff"] }} />);
   const toggle = screen.getByRole("checkbox", { name: "Use member units" });
   fireEvent.click(toggle);
@@ -121,7 +122,7 @@ it("retries unit switch outages and leaves the saved switches checked on refusal
   expect(toggle).toBeChecked();
   expect(screen.getByRole("checkbox", { name: "Allow unit limits on staff" })).toBeChecked();
   expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
-  expect(writes()).toEqual(Array.from({ length: 2 }, () => [base, { method: "PATCH", body: '{"enabled_features":["other"]}' }]));
+  expect(writes()).toEqual(Array.from({ length: 2 }, () => [base, { method: "PATCH", body: '{"expected_features_version":"v1","enabled_features_add":[],"enabled_features_remove":["membership.units","membership.unit_scoped_staff"]}' }]));
   expect(invalidate).not.toHaveBeenCalled();
 });
 

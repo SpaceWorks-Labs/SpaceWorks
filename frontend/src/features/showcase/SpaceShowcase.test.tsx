@@ -69,6 +69,18 @@ describe("projects gallery", () => {
     public_visible: true, status: "completed", started_on: null, finished_on: null, image_url: "https://img.test/b.png", gallery: [],
     owner: { display_name: "Ada", handle: "ada", avatar_url: null }, teammates: [{ display_name: "Grace", handle: null, avatar_url: null }] };
 
+  it("filters on a project tag chip and clears that filter on a second click", async () => {
+    memberRequest.mockResolvedValue(page([project]));
+    wrap(<ProjectsGallery makerspaceId={4} />);
+    fireEvent.click(await screen.findByRole("button", { name: "cnc", pressed: false }));
+    expect(await screen.findByRole("button", { name: "cnc", pressed: true })).toBeInTheDocument();
+    expect(screen.getByLabelText("Tag")).toHaveValue("cnc");
+    expect(urls()).toContain("/member/makerspaces/4/projects?tag=cnc&page=1");
+    fireEvent.click(screen.getByRole("button", { name: "cnc", pressed: true }));
+    expect(await screen.findByRole("button", { name: "cnc", pressed: false })).toBeInTheDocument();
+    expect(screen.getByLabelText("Tag")).toHaveValue("");
+  });
+
   it("renders cards safely, links to teammates with a handle and filters through the API", async () => {
     memberRequest.mockImplementation(async () => page([project]));
     wrap(<ProjectsGallery makerspaceId={4} />);
@@ -87,6 +99,19 @@ describe("projects gallery", () => {
     wrap(<ProjectsGallery makerspaceId={4} />);
     expect(await screen.findByText("No projects have been shared yet.")).toBeInTheDocument();
   });
+});
+
+it("loads a hide reason only when a moderator opens it", async () => {
+  staffRequest.mockImplementation(async (path: string) => path.endsWith("/hides/5") ? { reason: "Duplicate skill" }
+    : page([{ ...ada, skills: [{ ...ada.skills[0], hidden: true, hide_id: 5 }] }], { facets }));
+  wrap(<ShowcaseModeration makerspaceId={4} />);
+  const button = await screen.findByRole("button", { name: "View hide reason for Laser cutting" });
+  expect(screen.queryByText("Duplicate skill")).not.toBeInTheDocument();
+  expect(staffRequest).not.toHaveBeenCalledWith("/admin/makerspaces/4/showcase/hides/5");
+  fireEvent.click(button);
+  const dialog = await screen.findByRole("dialog", { name: "Hide reason" });
+  expect(await within(dialog).findByText("Duplicate skill")).toBeVisible();
+  expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/4/showcase/hides/5");
 });
 
 describe("showcase tabs", () => {

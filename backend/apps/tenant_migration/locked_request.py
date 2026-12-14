@@ -2,55 +2,49 @@
 
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.http import Http404
+from django.utils.translation import get_language
 from rest_framework.exceptions import (
-    APIException, MethodNotAllowed, NotFound, ParseError, PermissionDenied, Throttled, UnsupportedMediaType,
+    APIException, MethodNotAllowed, NotFound, ParseError, UnsupportedMediaType, ValidationError,
 )
 from rest_framework.request import Empty
 from rest_framework.response import Response
 
 from apps.accounts.authentication import SpaceWorksJWTAuthentication
-from apps.accounts.authentication_device import staff_grant_matches_targets
-from apps.makerspaces.models import Makerspace, MakerspaceMembership
+from apps.makerspaces.models import Makerspace
 from apps.makerspaces.origin_scope_routes import REPLAY_TOKEN_ROUTES
 from apps.makerspaces.servability import public_availability_queryset, servable_queryset
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
+from apps.tenant_migration.http_tenant_authority import check_action_authority
+from apps.tenant_migration.http_tenant_protocols import STATION_PIN_ROUTES, admits_station_pin
+from apps.tenant_migration.http_tenant_registry import DEVICE_NOTICE_ROUTES, is_tenant_write, supports_notice
+from apps.tenant_migration.http_tenant_resolution import declaration_for
+from apps.tenant_migration.http_tenant_write_authority import write_authority
 from apps.tenant_migration.locked_authentication import (
     PERSON_AUTHENTICATORS, LockedJWTAuthentication, PersonCredentialProbe,
+    check_native_notice_scope, has_row_standing, has_tenant_wide_authority,
 )
 from apps.tenant_migration.locked_targets import (
-    ENROLLMENT_ROUTES, ROUTE_REFUSALS, check_route_refusal, missing_target, refuse_missing_target,
+    ENROLLMENT_ROUTES, QR_CREATION_ROUTES, ROUTE_REFUSALS,
+    check_route_refusal, missing_target, refuse_missing_target, validate_qr_input,
 )
 from apps.tenant_rls.boundary import request_binding
 from apps.tenant_rls.context import bind
-
+from config.locale_resolution import SYSTEM, apply as apply_locale
 
 LOCK_CODES = frozenset({"space_read_only", "tenant_migration_quiesced"})
 BULK_IMPORT_ROUTES = frozenset({
     "inventory-import-apply", "inventory-import-jobs", "inventory-import-preview", "inventory-import-sheet",
 })
-QR_CREATION_ROUTES = {"qr-boxes", "qr-containers", "qr-tools", "qr-external-assign"}
 OTHER_AUTHORITY_CHECKS = {
     "admin-inventory", "admin-inventory-detail", "admin-makerspace", "evidence-upload-url",
-    "member-volunteer-hours", "stocktakes",
+    "member-volunteer-hours", "qr-resolve", "stocktakes",
 } | QR_CREATION_ROUTES
-
-
-def _has_row_standing(actor, makerspace_id):
-    """Member, staff, organization member or grant holder of this space, whatever its lock state (rows, not rbac's action set)."""
-    if getattr(actor, "is_superuser", False) or getattr(actor, "account_kind", None) == "platform":
-        return True
-    if MakerspaceMembership._base_manager.filter(makerspace_id=makerspace_id, user_id=actor.pk, status="active").exists():  # both tracks
-        return True
-    from apps.organizations.models import OrganizationMembership
-    if OrganizationMembership.objects.filter(user_id=actor.pk, status="active",
-                                             organization__makerspace_links__makerspace_id=makerspace_id).exists():
-        return True
-    from apps.makerspaces.resource_grant_sources import has_authority
-    return has_authority(actor, makerspace_ids=[makerspace_id])
 
 
 def _check_target_authority(view, name, targets):
     """Reuse the read-only guards of writers whose authority is checked in their handlers."""
+    if name not in BULK_IMPORT_ROUTES | OTHER_AUTHORITY_CHECKS:
+        return
     if len(targets) != 1:
         raise NotFound()
     makerspace_id, = targets
@@ -61,6 +55,8 @@ def _check_target_authority(view, name, targets):
         _authorized_makerspace(request, makerspace_id)
     elif name in {"admin-makerspace", "admin-inventory-detail"}:
         view.get_object()  # The view's scoped lookup also runs its object permission.
+    elif name == "qr-resolve":
+        view.resolve_target(request)
     elif name == "member-volunteer-hours":
         from apps.makerspaces.views_community_member import _space
         from apps.makerspaces.volunteer_hours import _require_member
@@ -72,13 +68,14 @@ def _check_target_authority(view, name, targets):
         from apps.boxes.access import makerspace_for_action
         from apps.makerspaces.guards import require_module
 
+        data = validate_qr_input(view, name)
         makerspace = makerspace_for_action(request.user, Action.MANAGE_QR, makerspace_id)
         require_module(makerspace, "qr_management")
         if name == "qr-external-assign":
-            if request.data.get("create_product") or request.data.get("create_asset"):
+            if data.get("create_product") or data.get("create_asset"):
                 require_module(makerspace, "staff_admin")
                 require_action(request.user, Action.EDIT_INVENTORY, makerspace_id)
-            if request.data.get("asset_id") or request.data.get("create_asset"):
+            if data.get("asset_id") or data.get("create_asset"):
                 require_module(makerspace, "asset_units")
     elif name in {"admin-inventory", "stocktakes", "evidence-upload-url"}:
         from apps.accounts import rbac
@@ -115,6 +112,8 @@ def _prepare_view(raw_request, match, credentials, *, original=None, data=Empty,
         # with only the target field changed for a body-addressed miss.
         request._data, request._files = original._data, original._files
         request._full_data = original._full_data if data is Empty else data
+    elif data is not Empty:
+        request._full_data = data
     authenticators = []
     for authenticator in request.authenticators:
         if type(authenticator) in PERSON_AUTHENTICATORS:
@@ -139,17 +138,6 @@ def _finish(view, response):
     return view.response
 
 
-def _finish_refusal(view, exc):
-    # Only the admission chosen for the response records session/credential use.
-    authenticator = getattr(view.request, "_authenticator", None)
-    if isinstance(authenticator, (LockedJWTAuthentication, PersonCredentialProbe)):
-        try:
-            authenticator.record_activity(view.request)
-        except APIException as failure:
-            exc = failure
-    return _finish(view, view.handle_exception(exc))
-
-
 def _probe_binding(raw_request, parsed=Empty):
     if parsed is Empty:
         return request_binding(raw_request)
@@ -164,24 +152,6 @@ def _probe_binding(raw_request, parsed=Empty):
             del raw_request.data
         else:
             raw_request.data = original_data
-
-
-def _check_native_notice_scope(request, actor, targets):
-    grant = getattr(request, "validated_native_grant", None)
-    if grant is None:
-        return
-    selected = getattr(request, "selected_makerspace_id", None)
-    if selected is not None and set(targets) != {selected}:
-        raise NotFound()
-    if staff_grant_matches_targets(grant, targets):
-        return
-    if grant.authority == "member" and all(
-        MakerspaceMembership.track_manager(MakerspaceMembership.Track.COMMUNITY).filter(
-            user=actor, makerspace_id=target, status="active").exists()
-        for target in targets
-    ):
-        return
-    raise NotFound()
 
 
 def locked_api_response(raw_request, match, targets, refusal, payload, *, original=None):
@@ -200,29 +170,40 @@ def locked_api_response(raw_request, match, targets, refusal, payload, *, origin
         response = _locked_api_response(raw_request, match, targets, refusal, payload, original, restore_identity)
         return response
     finally:
-        if response is None or response.status_code == 423:
+        if response is None:
             restore_identity()
-        if response is not None and response.status_code == 423:
-            # Response-side analytics also recognizes verified signed API clients.
-            raw_request.api_client_signature_verified = False
 
 
 def _locked_api_response(raw_request, match, targets, refusal, payload, original, restore_identity):
     from apps.space_controls.errors import SpaceSuspended
-
+    initial_locale = get_language(), getattr(raw_request, "locale_source", SYSTEM)
     resolved = getattr(original, "resolved_person_credential", None)
     credentials = {}
     if resolved is not None:
         kind, credential = resolved
         credentials[kind] = credential
     actual = None
-    lifecycle = refusal.code not in LOCK_CODES
+
+    def finish_actual(response):
+        # A refused tenant never receives session activity or response-side analytics.
+        restore_identity()
+        raw_request.api_client_signature_verified = False
+        return _finish(actual, response)
+
+    lifecycle = refusal is not None and refusal.code not in LOCK_CODES
+    declaration = declaration_for(match, raw_request.method)
+    download = declaration is not None and declaration.resolver == "download"
+    authority = write_authority(match.view_name if match.url_name else match.route, raw_request.method)
+    default_conceal = authority is None and is_tenant_write(declaration, raw_request.method)
+    allow_notice = default_conceal or supports_notice(declaration, match.view_name, raw_request.method)
     paused_targets = ()
-    if refusal.code == SpaceSuspended.code:
+    if lifecycle and refusal.code == SpaceSuspended.code:
         paused_targets = tuple(public_availability_queryset(Makerspace.objects.all()).filter(
             pk__in=targets, lifecycle_state=Makerspace.LifecycleState.SUSPENDED,
         ).values_list("pk", flat=True))
-    if targets and (lifecycle or servable_queryset().filter(pk__in=targets).count() == len(targets)):
+    if refusal is not None and allow_notice and targets and (
+        lifecycle or servable_queryset().filter(pk__in=targets).count() == len(targets)
+    ):
         parsed_data = original._full_data if original is not None else Empty
         with bind(_probe_binding(raw_request, parsed_data)):
             actual = _prepare_view(
@@ -233,9 +214,15 @@ def _locked_api_response(raw_request, match, targets, refusal, payload, original
             check_throttles = actual.check_throttles
             actual.check_throttles = lambda _request: None
             admitted = False
+            input_error = None
+            qr_validation = False
             try:
                 _admit(actual)
-                if match.view_name in ENROLLMENT_ROUTES:
+                if download:
+                    admitted = True  # The resolver already validated the live one-use bearer.
+                elif match.view_name in STATION_PIN_ROUTES:
+                    admitted = admits_station_pin(actual, targets)
+                elif match.view_name in ENROLLMENT_ROUTES:
                     from apps.tenant_migration.locked_device import admits_locked_enrollment
 
                     admitted = not lifecycle and admits_locked_enrollment(actual, targets)
@@ -250,50 +237,63 @@ def _locked_api_response(raw_request, match, targets, refusal, payload, original
                         raise NotFound()
                     if getattr(actual.request, "claim_session", None) is not None:
                         raise NotFound()
-                    if not actor.is_authenticated or not all(_has_row_standing(actor, target) for target in targets):
+                    if not actor.is_authenticated or not all(has_row_standing(actor, target) for target in targets):
                         raise NotFound()
                     if paused_targets:
-                        _check_native_notice_scope(actual.request, actor, targets)
-                    if not lifecycle and match.url_name in BULK_IMPORT_ROUTES | OTHER_AUTHORITY_CHECKS:
+                        check_native_notice_scope(actual.request, actor, targets)
+                    if default_conceal and not has_tenant_wide_authority(actor, targets):
+                        raise NotFound()
+                    qr_validation = match.url_name in QR_CREATION_ROUTES
+                    if lifecycle and qr_validation:
+                        validate_qr_input(actual, match.url_name)
+                    if authority is not None:
+                        check_action_authority(authority, actual, targets)
+                    elif not lifecycle:
                         _check_target_authority(actual, match.url_name, targets)
                     admitted = True
+            except ValidationError as exc:
+                if qr_validation:
+                    admitted, input_error = True, exc
             except (ParseError, UnsupportedMediaType) as exc:
-                return _finish_refusal(actual, exc)
+                if not default_conceal:
+                    return finish_actual(actual.handle_exception(exc))
             except SourceMigrationGateClosed as exc:
-                if exc.code == refusal.code == SourceMigrationGateClosed.code and (
-                    match.view_name, raw_request.method,
-                ) == ("devices:device-label-command-result", "POST"):
-                    from apps.tenant_migration.locked_device import admits_locked_label_result
+                if exc.code == refusal.code and exc.code in LOCK_CODES and match.view_name in DEVICE_NOTICE_ROUTES:
+                    from apps.tenant_migration.locked_device import admits_locked_device
 
-                    admitted = admits_locked_label_result(actual, targets)
+                    admitted = admits_locked_device(actual, targets)
             except (APIException, Http404, DjangoPermissionDenied):
                 pass
             if admitted:
                 try:
                     check_throttles(actual.request)
+                    if input_error is not None:
+                        raise input_error
                     if not lifecycle and match.url_name in ROUTE_REFUSALS:
                         check_route_refusal(actual, match.url_name)
-                except Throttled as exc:
-                    # The selected locked admission spends its throttle budget without
-                    # committing the probe's session activity to the locked space.
-                    return _finish(actual, actual.handle_exception(exc))
                 except (APIException, Http404, DjangoPermissionDenied) as exc:
-                    return _finish_refusal(actual, exc)
-                return _finish(actual, Response(payload, status=423))
+                    return finish_actual(actual.handle_exception(exc))
+                return finish_actual(Response(payload, status=423))
 
     parsed = actual.request if actual else original
-    missing, data = missing_target(raw_request, match, parsed)
+    missing, data = (match, Empty) if refusal is None else missing_target(raw_request, match, parsed)
+    raw_request._source_gate_concealed = refusal is not None
     restore_identity()
+    apply_locale(raw_request, *initial_locale)
+    raw_request.api_client_signature_verified = False
     raw_request.resolver_match = missing
+    raw_request._source_gate_missing_target = True
     try:
         view = _prepare_view(raw_request, missing, credentials, original=parsed, data=data)
         with bind(_probe_binding(raw_request, data)):
             try:
                 _admit(view)
-                refuse_missing_target(view, match.url_name)
+                return _finish(view, refuse_missing_target(view, match.url_name))
             except SourceMigrationGateClosed:
-                return _finish_refusal(view, NotFound())
+                return _finish(view, view.handle_exception(NotFound()))
             except (APIException, Http404, DjangoPermissionDenied) as exc:
-                return _finish_refusal(view, exc)
+                return _finish(view, view.handle_exception(exc))
     finally:
+        restore_identity()
+        del raw_request._source_gate_missing_target
         raw_request.resolver_match = match

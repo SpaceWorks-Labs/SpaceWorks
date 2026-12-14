@@ -31,7 +31,7 @@ STORAGE_CASES = {
     ("apps/card_designs/storage.py", "put_bytes"): "evidence",
     ("apps/data_export/storage.py", "open_archive"): "export",
     ("apps/data_export/storage.py", "object_size"): "export",
-    ("apps/data_export/storage.py", "upload_archive"): "export",
+    ("apps/data_export/storage.py", "_upload_archive_bytes"): "export",
     ("apps/tenant_migration/object_storage.py", "copy_from_staging"): "tenant",
     ("apps/tenant_migration/object_storage.py", "digest_object"): "tenant",
     ("apps/tenant_migration/object_storage.py", "object_exists"): "tenant",

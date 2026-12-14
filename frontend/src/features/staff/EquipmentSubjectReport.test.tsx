@@ -22,9 +22,10 @@ function view(kind: "event" | "booking", { id = 45, tenant = 17, maker = tenant,
 }
 
 it.each(["event", "booking"] as const)("opens and exports only the exact %s subject", async kind => {
-  api.staffRequest.mockResolvedValue({ rows: [["request_id", "status"], [42, "issued"]] });
-  // Force an export error to verify the real invocation without creating a browser file.
-  api.staffRequestBlob.mockRejectedValue(new Error("offline"));
+  api.staffRequest.mockImplementation(async path => {
+    if (path.includes("/estimate?")) throw new Error("offline");
+    return { rows: [["request_id", "status"], [42, "issued"]] };
+  });
   const client = new QueryClient();
   render(<QueryClientProvider client={client}>{view(kind)}</QueryClientProvider>);
   expect(api.staffRequest).not.toHaveBeenCalled();
@@ -34,8 +35,8 @@ it.each(["event", "booking"] as const)("opens and exports only the exact %s subj
   expect(await screen.findByText("issued")).toBeInTheDocument();
   expect(api.staffRequest).toHaveBeenCalledWith(`${base}/analytics/${kind}-equipment?${query}`, expect.any(Object));
   fireEvent.click(screen.getByRole("button", { name: "Download equipment CSV" }));
-  await waitFor(() => expect(api.staffRequestBlob).toHaveBeenCalledWith(`${base}/reports/${kind}-equipment/export?${query}&format=csv`));
-  expect(await screen.findByRole("alert")).toHaveTextContent("could not be downloaded");
+  await waitFor(() => expect(api.staffRequest).toHaveBeenCalledWith(`${base}/reports/${kind}-equipment/export/estimate?${query}&format=csv`));
+  expect(await screen.findByRole("alert")).toHaveTextContent("offline");
 });
 
 it.each(["event", "booking"] as const)("hides %s reports without tenant, actions or either source", kind => {

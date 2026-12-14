@@ -153,7 +153,7 @@ line numbers are left out because they drift.
 | `evidence_uploads` | Issue and return photos, immutable once attached. | Core. | None. | Cannot be switched off. |
 | `qr_management` | QR generation, revocation and printing. | Core. | None. | Cannot be switched off. |
 | `scanner` | QR scanning and container lookup. | Core. | None. | Cannot be switched off. |
-| `guest_handover` | Front-desk issue and return of accepted requests. | Custom handover role with the handout actions. | Raises no charge itself; a deposit that blocks issue is read here (`hardware_requests/loan_charges_issue.py`, needs `charges.loans`). | Handover endpoints answer 404; staff can still issue from the console. |
+| `guest_handover` | Front-desk issue and return of accepted requests. | Built-in Handover staff role with the handout actions. | Raises no charge itself; a deposit that blocks issue is read here (`hardware_requests/loan_charges_issue.py`, needs `charges.loans`). | Handover endpoints answer 404; staff can still issue from the console. |
 | `asset_units` | Individually QR-tracked units. | Opt-in. | None. | Per-unit QR surfaces vanish; stock counts stay. |
 | `containers` | Container hierarchy and moves. | Opt-in. `loans.kit_checklist`. | None. | Container tab and kit checklists vanish. |
 | `bulk_import` | Spreadsheet import of inventory. | Opt-in. | None. | Import tab vanishes. |
@@ -1527,6 +1527,16 @@ Exporting the CSV writes a `platform.overview_exported` audit row.
 [Read about install profiles](MODULES-LIFECYCLE.md#install-profiles).
 
 ## Deleting a module's data
+
+The Modules screen runs the uninstall pre-check for the selected key and shows any refusal before
+sending the uninstall request. The pre-check API checks uninstall guards, including installed dependents,
+and returns the feature switches the uninstall would clear. The uninstall repeats the checks under the
+makerspace lock before disabling the module and preserving its data.
+
+The platform superadmin's **Module data** drawer previews a purge for an already uninstalled module
+with a registered purge plan. The preview counts affected rows and private and public storage keys
+without deleting them. The purge requires recent reauthentication and typing the exact module key.
+The existing audited purge service rechecks eligibility under the makerspace lock before deleting data.
 
 [Read about deleting a module's data](MODULES-LIFECYCLE.md#deleting-a-modules-data).
 

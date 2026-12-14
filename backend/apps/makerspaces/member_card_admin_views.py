@@ -165,7 +165,7 @@ class MemberCardSheetView(APIView):
     @extend_schema(tags=[TAG], summary="Print one sheet of up to 10 cards (larger runs: queue a print job)",
                    request=MemberCardPrintSerializer, responses={(200, "application/pdf"): OpenApiTypes.BINARY, **ERRORS})
     def post(self, request, makerspace_id):
-        from apps.card_designs.cards import context_for, document_for
+        from apps.card_designs.cards import context_for, document_with_artwork_scope
         from apps.card_designs.sheets import render_sheets
         makerspace = _makerspace_for(request.user, rbac.Action.MANAGE_MEMBER_CARDS, makerspace_id)
         serializer = MemberCardPrintSerializer(data=request.data)
@@ -181,8 +181,8 @@ class MemberCardSheetView(APIView):
             raise ValidationError({"detail": gettext("No active cards to print.")})
         rendered = []
         for card in cards:
-            document = document_for("member_card", card)
-            rendered.append((document, context_for("member_card", card, document)))
+            document, artwork_space_id = document_with_artwork_scope("member_card", card)
+            rendered.append((document, context_for("member_card", card, document, artwork_space_id=artwork_space_id)))
         page = member_card_templates.template_for(makerspace).get("page", "a4")
         if serializer.validated_data["preset"] == "single" or page == "cr80":
             pdf = _card_size_pages(rendered)  # card-sized pages, for card printers

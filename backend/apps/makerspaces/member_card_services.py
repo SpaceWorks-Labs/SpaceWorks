@@ -235,7 +235,7 @@ def _revoke(actor, card, *, reason, note=""):
 
 
 @transaction.atomic
-def record_print(actor, cards):
+def record_print(actor, cards, *, desk_print_operation=None):
     now = timezone.now()
     for requested_card in sorted(cards, key=lambda card: card.pk):
         card = MemberCard.objects.select_for_update().get(pk=requested_card.pk)
@@ -243,7 +243,10 @@ def record_print(actor, cards):
         card.last_printed_at = now
         # JOIN-D: printing the current face clears "reprint needed" (not while the photo is withheld).
         card.save(update_fields=["print_count", "last_printed_at", *member_card_storage.photo_review.cleared_by_print(card), "updated_at"])
-        audit.record(actor, "member_card.printed", makerspace=card.makerspace, target=card, meta={"card_id": card.pk, "card_number": card.card_number, "count": card.print_count})
+        meta = {"card_id": card.pk, "card_number": card.card_number, "count": card.print_count}
+        if desk_print_operation:
+            meta["desk_print_operation"] = desk_print_operation
+        audit.record(actor, "member_card.printed", makerspace=card.makerspace, target=card, meta=meta)
 
 
 @transaction.atomic

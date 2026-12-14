@@ -12,9 +12,11 @@ import {
   remainingRefundable,
   recordOfflineRefund,
   type PaymentRow,
+  type RefundReceipt,
 } from "./paymentsApi";
 import { RefundReceiptFields, useRefundReceipt } from "./RefundReceiptFields";
 import { currencyExponent, paymentMethodLabel } from "../../lib/money";
+import { useOperationId } from "./eventProgramme/useOperationId";
 
 // Client-side mirror of `PaymentRefundRequestSerializer` (positive, at most the currency's decimals) plus the
 // balance rule the service enforces under the row lock. The server is still the authority:
@@ -47,14 +49,15 @@ export function PaymentRefundDialog({
   const offline = payment.status === "paid_offline";
   const [amount, setAmount] = useState(remaining.toFixed(currencyExponent(payment.currency)));
   const [reason, setReason] = useState("");
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const offlineOperationId = useOperationId();
   const receiptState = useRefundReceipt();
   const [validationError, setValidationError] = useState<string | null>(null);
   const mutation = useMutation({
-    mutationFn: () => offline
-      ? recordOfflineRefund(makerspaceId, payment.id, {
-        amount: amount.trim(), reason: reason.trim(), receipt: receiptState.receipt(),
-      }, releaseDeposit)
-      : refundPayment(makerspaceId, payment.id, { amount: amount.trim(), reason: reason.trim() }),
+    mutationFn: ({ body, key }: { body: { amount: string; reason: string; receipt?: RefundReceipt }; key: string }) =>
+      body.receipt ? recordOfflineRefund(makerspaceId, payment.id, { ...body, receipt: body.receipt }, releaseDeposit, key)
+        : refundPayment(makerspaceId, payment.id, body, key),
+    onError: () => invalidatePaymentViews(queryClient, makerspaceId),
     onSuccess: () => {
       invalidatePaymentViews(queryClient, makerspaceId);
       onClose();
@@ -64,7 +67,15 @@ export function PaymentRefundDialog({
     if (mutation.isPending) return;
     const problem = validateRefundAmount(amount, remaining, payment.currency) ?? (offline ? receiptState.dateProblem() : null);
     setValidationError(problem);
-    if (!problem) mutation.mutate();
+    if (problem) return;
+    const body = { amount: amount.trim(), reason: reason.trim() };
+    if (offline) {
+      const payload = { ...body, receipt: receiptState.receipt() };
+      const key = offlineOperationId([makerspaceId, payment.id, releaseDeposit, payload]);
+      mutation.mutate({ body: payload, key });
+    } else {
+      mutation.mutate({ body, key: idempotencyKey });
+    }
   };
   const error = validationError ?? (mutation.error ? refundErrorMessage(mutation.error) : null);
 

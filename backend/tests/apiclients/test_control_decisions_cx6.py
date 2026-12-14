@@ -1,4 +1,5 @@
 """Real control actions and key decisions: one-time secrets, replay and CORS reconciliation."""
+import json
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
@@ -145,11 +146,28 @@ def test_control_client_save_and_delete_sync_origins_and_retain_blank_secrets(se
     assert space.get_smtp_password() == "mail-secret"
     assert space.get_telegram_bot_token() == "bot-secret"
     assert space.cors_allowed_origins == ["https://console.test"]
-    obj.allowed_origins = ["https://updated.test"]
-    model_admin.save_model(request, obj, SimpleNamespace(cleaned_data={}), change=True)
+    form = model_admin.get_form(request, obj)(instance=obj, data={
+        "label": obj.label,
+        "allowed_origins": json.dumps(["https://updated.test"]),
+        "is_active": "on",
+        "telegram_group_chat_id": space.telegram_group_chat_id,
+        "telegram_bot_token": "",
+        "smtp_host": space.smtp_host,
+        "smtp_port": space.smtp_port,
+        "smtp_username": space.smtp_username,
+        "smtp_password": "",
+        "smtp_use_tls": "on",
+        "smtp_from_email": space.smtp_from_email,
+    })
+    assert form.is_valid(), form.errors
+    assert form.changed_data == ["allowed_origins"]
+    obj = model_admin.save_form(request, form, change=True)
+    model_admin.save_model(request, obj, form, change=True)
+    obj.refresh_from_db()
     space.refresh_from_db()
     assert obj.get_secret() == secret
-    assert (space.smtp_port, space.smtp_host, space.smtp_use_tls) == (587, "", False)
+    assert (space.smtp_port, space.smtp_host, space.smtp_use_tls) == (2525, "smtp.test", True)
+    assert space.smtp_from_email == "desk@example.test"
     assert space.get_smtp_password() == "mail-secret"
     assert space.get_telegram_bot_token() == "bot-secret"
     assert space.cors_allowed_origins == ["https://updated.test"]

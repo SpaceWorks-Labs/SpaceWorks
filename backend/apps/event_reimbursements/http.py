@@ -26,7 +26,7 @@ class PrivateView(BasePrivateView):
         return super().handle_exception(exc)
 
 
-def check_read(request, event, *, owner=False):
+def check_read(request, event, *, owner=False, retained_finance=False):
     # Payee money is session-only (decision 219d): no API client, PAT or OAuth token reads it.
     require(getattr(request, "api_client", None) is None and getattr(request, "person_credential", None) is None
             and (is_person(request.user) or is_platform(request.user)), "full_session_required", status=403)
@@ -34,7 +34,8 @@ def check_read(request, event, *, owner=False):
     require(claim_context(request.user) is None, "full_session_required", status=403)
     require_active_principal(request.user, event.makerspace)
     require_module(event.makerspace, "events")
-    require_module(event.makerspace, "event_reimbursements")
+    if not retained_finance:
+        require_module(event.makerspace, "event_reimbursements")
     check_origin(request, event, owner=owner)
     return event
 
@@ -56,7 +57,7 @@ def member_event(request, pk, makerspace_id, *, asset_id=None, owner_lookup=None
     return event
 
 
-def admin_event(request, pk, *, finance_only=False):
+def admin_event(request, pk, *, finance_only=False, retained_finance=False):
     rows = Event.objects.select_related("makerspace")
     finance_rows = rbac.scope_by_action(request.user, rbac.Action.VIEW_FINANCE, rows)
     review_rows = event_authority.events_for(request.user, "review_reimbursements", rows)
@@ -70,7 +71,9 @@ def admin_event(request, pk, *, finance_only=False):
             deny_local(request.user, hidden.makerspace_id, before=lambda sid: (
                 require_module(sid, "events"), require_module(sid, "event_reimbursements")))
         raise Http404
-    check_read(request, event)
+    from apps.makerspaces.module_registry import module_available
+
     finance = rbac.can(request.user, rbac.Action.VIEW_FINANCE, event.makerspace_id)
+    check_read(request, event, retained_finance=retained_finance and finance and module_available("event_reimbursements"))
     require(finance or not finance_only, "finance_required", status=403)
     return event, finance

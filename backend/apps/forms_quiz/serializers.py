@@ -65,15 +65,21 @@ class QuizStaffSerializer(QuizListItemSerializer):
 
 class QuizMemberListItemSerializer(serializers.ModelSerializer):
     attempts_left = serializers.SerializerMethodField()
+    archived = serializers.SerializerMethodField()
 
     class Meta:
         model = Quiz
-        fields = ("id", "title", "description", "revision", "attempts_left")
+        fields = ("id", "title", "description", "revision", "attempts_left", "archived")
         read_only_fields = fields
 
     def get_attempts_left(self, obj) -> int | None:
+        if obj.archived_at is not None:
+            return 0
         membership = self.context.get("membership")
         return attempts_left(obj, membership) if membership else None
+
+    def get_archived(self, obj) -> bool:
+        return obj.archived_at is not None
 
 
 class QuizMemberSerializer(QuizMemberListItemSerializer):
@@ -140,7 +146,16 @@ class QuizListSerializer(CountedQuizListSerializer):
     results = QuizListItemSerializer(many=True)
 
 
-class QuizAttemptListSerializer(CountedQuizListSerializer):
+class QuizAttemptFilterSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=QuizAttempt.Status.values, required=False, allow_blank=True)
+    search = serializers.CharField(required=False, allow_blank=True, max_length=200)
+
+
+class QuizAttemptListSerializer(serializers.Serializer):
+    count = serializers.IntegerField()
+    next = serializers.CharField(allow_null=True)
+    previous = serializers.CharField(allow_null=True)
+    truncated = serializers.BooleanField(help_text="True when more results follow this page.")
     results = QuizAttemptStaffSerializer(many=True)
 
 
@@ -149,6 +164,7 @@ class MemberQuizListSerializer(CountedQuizListSerializer):
 
 
 class MemberQuizAttemptListSerializer(serializers.Serializer):
+    archived = serializers.BooleanField()
     attempts_left = serializers.IntegerField(allow_null=True)
     results = QuizAttemptMemberSerializer(many=True)
 

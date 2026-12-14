@@ -48,7 +48,7 @@ def _created(request, **scope):
     serializer.is_valid(raise_exception=True)
     row, url, delivery = workflow.create_invitation(request.user, **scope, **serializer.validated_data)
     payload = {**HostingInvitationSerializer(row).data, "invite_url": url, "delivery_status": delivery}
-    response = Response(payload, status=status.HTTP_201_CREATED)
+    response = Response(payload, status=status.HTTP_201_CREATED if url else status.HTTP_200_OK)
     response["Cache-Control"] = "no-store"
     return response
 
@@ -69,7 +69,8 @@ class MakerspaceHostingInvitationsView(APIView):
     @extend_schema(tags=TAGS, summary="Invite someone to host a makerspace on this platform",
                    description="The invitation link is returned once and never again.",
                    request=HostingInvitationCreateSerializer,
-                   responses={201: HostingInvitationCreatedSerializer, **WRITE_ERRORS})
+                   responses={200: HostingInvitationCreatedSerializer, 201: HostingInvitationCreatedSerializer,
+                              **WRITE_ERRORS})
     def post(self, request, makerspace_id):
         require_public_available()
         return _created(request, makerspace_id=makerspace_id)
@@ -102,7 +103,8 @@ class OrganizationHostingInvitationsView(APIView):
     @extend_schema(tags=TAGS, summary="Invite someone to host a makerspace with this organization",
                    description="The invitation link is returned once and never again.",
                    request=HostingInvitationCreateSerializer,
-                   responses={201: HostingInvitationCreatedSerializer, **WRITE_ERRORS})
+                   responses={200: HostingInvitationCreatedSerializer, 201: HostingInvitationCreatedSerializer,
+                              **WRITE_ERRORS})
     def post(self, request, pk):
         require_public_available()
         return _created(request, organization_id=pk)

@@ -5,14 +5,18 @@ code. Each switch off answers 404 `feature_disabled`. Nothing here returns anoth
 details, a hidden count or a PAN.
 """
 
+import json
 from decimal import Decimal
+
+from django.core.serializers.json import DjangoJSONEncoder
+from django.utils.crypto import constant_time_compare, salted_hmac
 
 from django.db.models import Q, Sum
 from django.utils import timezone
 
 from apps.makerspaces.local_time import to_local
 from django.utils.translation import gettext
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -24,9 +28,9 @@ from apps.makerspaces.platform import feature_enabled
 from apps.tenant_migration.gate_runtime import tenant_write
 
 from . import serializers_public as s
-from .gates import DONATIONS, PLEDGES, SPONSORS, donation_write, public_space, require_feature, tax_key
-from .identity import PLEDGE_SALT, STATUS_SALT, donor_for, link_token, send_code
-from .models import DonationCampaign, DonationSettings
+from .gates import DONATIONS, PLEDGES, SPONSORS, DonationRefused, donation_write, public_space, require_feature, tax_key
+from .identity import PLEDGE_SALT, STATUS_SALT, _person, donor_for, link_token, send_code
+from .models import DonationCampaign, DonationPledge, DonationSettings
 
 ERRORS = {400: OpenApiResponse(ErrorSerializer), 404: OpenApiResponse(ErrorSerializer),
           429: OpenApiResponse(ErrorSerializer)}
@@ -172,10 +176,12 @@ class PledgeCreateView(_Give, APIView):
                                "no card is stored. 400 `charges_off` before guest proof consumption; "
                                "`tax_receipts_unavailable` before collecting new tax details. Guests get a signed "
                                "manage link. Audited `pledge.created`.",
-                   request=s.PledgeCreateSerializer, responses={201: s.PledgeStatusSerializer, **ERRORS})
+                   parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER,
+                                                description="Optional unique key, at most 64 characters. Repeat with the same identity and payload.")],
+                   request=s.PledgeCreateSerializer,
+                   responses={200: s.PledgeStatusSerializer, 201: s.PledgeStatusSerializer, **ERRORS})
     def post(self, request, makerspace_slug):
         from .pledges import create_pledge
-        from .serializers_staff import pledge_status
         from .services import clean_amount, open_campaign
         from .tax_receipts import clean_request
 
@@ -183,15 +189,63 @@ class PledgeCreateView(_Give, APIView):
         payload = s.PledgeCreateSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
-        amount = clean_amount(space, data["amount"])
-        campaign = open_campaign(space, data["campaign"])
+        key = request.headers.get("Idempotency-Key", "").strip()
+        if len(key) > 64:
+            raise DonationRefused(gettext("The Idempotency-Key is too long."), "idempotency_key_invalid")
+        fingerprint = _pledge_fingerprint(request, data) if key else ""
+        # Resolve completed retries before collecting tax data or rechecking the campaign.
+        if key and DonationPledge.objects.filter(makerspace=space, idempotency_key=key).exists():
+            with donation_write(space.pk, PLEDGES, money=True) as locked:
+                prior = _prior_pledge(locked, key, fingerprint)
+                if prior is not None:
+                    return _pledge_response(prior, replay=True)
         tax = clean_request(space, data)
-        donor = _locked_donor(request, space, data, PLEDGES)
-        with tax_key(space, tax), tenant_write(space.pk):
-            pledge = create_pledge(space, donor, amount=amount, interval=data["interval"],
-                                   starts_on=data["starts_on"], campaign=campaign, tax=tax)
-        token = link_token(pledge, "manage_secret", PLEDGE_SALT) if donor.is_guest else ""
-        return Response(s.PledgeStatusSerializer(pledge_status(pledge, token=token)).data, status=201)
+        verification_error = None
+        with tax_key(space, tax), donation_write(space.pk, PLEDGES, money=True) as space:
+            pledge = _prior_pledge(space, key, fingerprint) if key else None
+            replay = pledge is not None
+            if pledge is None:
+                amount = clean_amount(space, data["amount"])
+                campaign = open_campaign(space, data["campaign"])
+                try:
+                    donor = donor_for(request, space, data)
+                except ValidationError as exc:
+                    # Persist the failed guest proof and its audit without creating a pledge.
+                    verification_error = exc
+                else:
+                    pledge = create_pledge(space, donor, amount=amount, interval=data["interval"],
+                                           starts_on=data["starts_on"], campaign=campaign, tax=tax,
+                                           idempotency_key=key, request_fingerprint=fingerprint)
+        if verification_error is not None:
+            raise verification_error
+        return _pledge_response(pledge, replay=replay)
+
+
+def _prior_pledge(space, key, fingerprint):
+    pledge = DonationPledge.objects.filter(makerspace=space, idempotency_key=key).first()
+    if pledge is not None and not constant_time_compare(pledge.request_fingerprint, fingerprint):
+        raise DonationRefused(gettext("This Idempotency-Key belongs to another pledge."), "idempotency_key_reused")
+    return pledge
+
+
+def _pledge_response(pledge, *, replay):
+    from .serializers_staff import pledge_status
+
+    token = link_token(pledge, "manage_secret", PLEDGE_SALT) if pledge.donor_id is None else ""
+    return Response(s.PledgeStatusSerializer(pledge_status(pledge, token=token)).data,
+                    status=200 if replay else 201, headers={"Cache-Control": "private, no-store"})
+
+
+def _pledge_fingerprint(request, data):
+    # A replay by a guest must prove knowledge of the original code as well as the key.
+    # A keyed digest keeps that code and the tax details out of stored replay metadata.
+    person = _person(request.user)
+    values = dict(data)
+    if person:
+        for field in ("donor_name", "donor_email", "email_code"):
+            values.pop(field, None)
+    intent = json.dumps([getattr(person, "pk", None), values], cls=DjangoJSONEncoder, sort_keys=True)
+    return salted_hmac("donation-pledge-intent", intent, algorithm="sha256").hexdigest()
 
 
 class SponsorWallView(_Read, APIView):

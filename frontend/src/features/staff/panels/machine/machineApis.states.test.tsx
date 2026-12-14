@@ -102,25 +102,32 @@ describe("maintenance mutations", () => {
     expect(invalidated()).toEqual(expect.arrayContaining([JSON.stringify(["maintenance", "logs", 4]), JSON.stringify(["machine-lockout", 4]), JSON.stringify(["machine-downtime", 4])]));
   });
 
-  it("presigns a document with a generic type when the file has none, then finalizes it", async () => {
+  it("presigns a document with a generic type when the file has none and finalizes with its original name", async () => {
     const { wrapper, invalidated } = hookHarness();
     const presign = renderHook(() => usePresignMaintenanceDocument(7), { wrapper });
     await act(() => presign.result.current.mutateAsync(new File(["x"], "manual.bin")));
     expect(JSON.parse(last()[1].body)).toEqual({ filename: "manual.bin", size: 1, content_type: "application/octet-stream" });
     const finalize = renderHook(() => useFinalizeMaintenanceDocument(4, 7), { wrapper });
-    await act(() => finalize.result.current.mutateAsync("key-1"));
-    expect(JSON.parse(last()[1].body)).toEqual({ object_key: "key-1" });
+    await act(() => finalize.result.current.mutateAsync({ object_key: "key-1", original_filename: "manual.bin" }));
+    expect(JSON.parse(last()[1].body)).toEqual({ object_key: "key-1", original_filename: "manual.bin" });
     expect(invalidated()).toContain(JSON.stringify(["maintenance", "documents", 7]));
   });
 
   it("opens a document's signed link in a new tab without leaking the opener", async () => {
-    staffRequest.mockResolvedValue({ url: "https://files.example/doc" });
-    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const replace = vi.fn();
+    const tab = { opener: window, closed: false, close: vi.fn(), location: { replace },
+      document: document.implementation.createHTMLDocument() } as unknown as Window;
+    staffRequest.mockImplementation(async () => {
+      expect(tab.opener).toBeNull();
+      expect(tab.document.head.querySelector('meta[name="referrer"]')?.getAttribute("content")).toBe("no-referrer");
+      return { url: "https://files.example/doc" };
+    });
     const { wrapper } = hookHarness();
     const { result } = renderHook(() => useMaintenanceDocumentUrl(), { wrapper });
-    await act(() => result.current.mutateAsync(3));
-    expect(open).toHaveBeenCalledWith("https://files.example/doc", "_blank", "noopener,noreferrer");
-    open.mockRestore();
+    await act(() => result.current.mutateAsync({ id: 3, tab }));
+    expect(tab.opener).toBeNull();
+    expect(tab.document.head.querySelector('meta[name="referrer"]')?.getAttribute("content")).toBe("no-referrer");
+    expect(replace).toHaveBeenCalledExactlyOnceWith("https://files.example/doc");
   });
 
   it("surfaces a refused log and does not refresh anything", async () => {

@@ -10,12 +10,12 @@ EXEMPTIONS = {
         '1f09873490ee6b640279fdebf30525f889c2ef2a88008128066f41a08d36d578',
         'add_units runs only on a product the caller already holds in its transaction: ' + _TAG),
     'apps/inventory/tracking_conversion.py::_to_individual::save#1': (
-        'ce682d57a1849e4b0e3708cbc675b819b3240723843d009c54eb899368bb727d',
+        'b2e9022d99959ec6906735923e991a9ebde24bfc0a3a46f3071ad42a3e85248d',
         'the product is the `locked` row of convert_tracking_mode (InventoryProduct.select_for_update inside transaction.atomic after '
         'require_module_locked), the writer is called only from there, and update_fields is tracking_mode and updated_at'),
     # 1290 sweep: re-pin unit retirement; reviewed guard still holds at apps/inventory/tracking_conversion.py:63 (InventoryAsset row locks)
     'apps/inventory/tracking_conversion.py::_to_quantity::save#1': (
-        'ccfbe6c63d95fe3f9b974d696660496cb4b62f4b8085a57ff4cad29826472a0b',
+        '35272dddae0f52542f3546313bbb41e734ce61560df10658e03f8a8e766fe110',
         'convert_tracking_mode holds the product row lock at apps/inventory/tracking_conversion.py:81. _to_quantity locks the live unit rows, revokes active QR codes, then retires each unit while those locks are held (apps/inventory/tracking_conversion.py:63)'),
     # 1290 sweep: remove old stock-write site; reviewed guard still holds at apps/inventory/tracking_conversion.py:81 (InventoryProduct row lock held through the moved write)
     # 1290 sweep: move stock-write proof to the availability helper; reviewed guard still holds at apps/inventory/tracking_conversion.py:81 (caller-held InventoryProduct row lock)

@@ -4,6 +4,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework import serializers
 
+from apps.machines.models_usage import MachineDocument
 from apps.machines.serializers_machines import MachineSerializer
 
 EXPECTED_BACK_HELP = "When supplied, this must be in the future (400 expected_back_not_future)."
@@ -63,10 +64,11 @@ class DocumentPresignSerializer(serializers.Serializer):
     """Declare size in bytes; PUT-only storage requires it (400 upload_size_required)."""
     size = serializers.IntegerField(required=False, min_value=1)
     filename = serializers.CharField(max_length=255)
-    content_type = serializers.CharField(max_length=100)
+    content_type = serializers.CharField(max_length=100, allow_blank=True)
+    doc_type = serializers.ChoiceField(choices=MachineDocument.DocType.choices, required=False)
 
 
 class DocumentFinalizeSerializer(serializers.Serializer):
     object_key = serializers.CharField(max_length=255)
-    doc_type = serializers.CharField(max_length=16)
+    doc_type = serializers.ChoiceField(choices=MachineDocument.DocType.choices)
     original_filename = serializers.CharField(max_length=255)

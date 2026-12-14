@@ -125,6 +125,12 @@ export function OfflineCheckInOperator({
   async function confirm() {
     if (!resolved || !state) return;
     const now = new Date();
+    if (now < new Date(state.roster.issued_at) || now < new Date(state.roster.scan_opens_at)) {
+      setError(t`Check the device time and download a current roster before recording attendance.`); return;
+    }
+    if (now > new Date(state.roster.expires_at)) {
+      setError(t`The offline roster expired. Download it again.`); return;
+    }
     if (now > new Date(state.roster.scan_closes_at)) {
       setError(t`The event check-in window has closed.`); return;
     }
@@ -168,8 +174,8 @@ export function OfflineCheckInOperator({
       await onSynchronized?.();
     } catch (cause) {
       // Only a revoked or expired lease invalidates the whole device; a refused batch (400) keeps the queue.
-      if (cause instanceof StructuredApiError && [403, 410].includes(cause.status)) {
-        await wipeOfflineState(scope); setState(null);
+      if (cause instanceof StructuredApiError && ([403, 410].includes(cause.status) || cause.code === "checkin_lease_window_changed")) {
+        await wipeOfflineState(scope); setState(null); setResolved(null); setScanning(false); setPrinting(null);
       }
       setError(cause instanceof Error ? cause.message : t`Could not synchronize check-ins.`);
       if (results.length || sentReceipts.length) void onSynchronized?.();

@@ -94,7 +94,7 @@ export function StaffWorkspace({
   // UI-TENANCY P1-1: an organization-derived entry never sees the membership-only pages the server refuses it.
   const orgDerived = !isSuperadmin && isOrganizationDerived(activeMembership);
   const moduleAllowedTabs = tabsForSpaceAuthority(
-    filterTabsByEnabledModules(allowedTabs, activeMakerspace, isSuperadmin ? undefined : actions),
+    filterTabsByEnabledModules(allowedTabs, activeMakerspace, isSuperadmin ? undefined : actions, isSuperadmin),
     isSuperadmin ? undefined : activeMembership,
   );
   const routeTab = tabFromStaffPath(location.pathname, guestOnly);

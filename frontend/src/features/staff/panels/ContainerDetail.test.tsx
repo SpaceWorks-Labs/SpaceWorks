@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ContainerDetail } from "./ContainerDetail";
 import type { Container } from "./ContainersPanel";
+import { StructuredApiError } from "../../../lib/api/errors";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../../lib/api", async (original) => ({ ...await original<typeof import("../../../lib/api")>(), staffRequest: request }));
@@ -25,10 +26,13 @@ let posts: Array<{ path: string; body: Record<string, unknown> }>;
 
 function mount(props: Partial<Parameters<typeof ContainerDetail>[0]> = {}, tab = "") {
   const onClose = vi.fn();
-  const view = render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  const draw = (next: Partial<Parameters<typeof ContainerDetail>[0]>) => <QueryClientProvider client={client}>
     <MemoryRouter initialEntries={[`/admin/containers${tab}`]}>
-      <ContainerDetail container={container} makerspaceId={7} canEditInventory kitEnabled={false} onClose={onClose} {...props} /></MemoryRouter></QueryClientProvider>);
-  return { onClose, ...view };
+      <ContainerDetail container={container} makerspaceId={7} canEditInventory kitEnabled={false} onClose={onClose} {...next} /></MemoryRouter></QueryClientProvider>;
+  const view = render(draw(props));
+  return { onClose, invalidate, ...view, update: (next: typeof props) => view.rerender(draw(next)) };
 }
 beforeEach(() => {
   contentsResult = async () => contents; historyResult = async () => history; moveError = undefined; posts = [];
@@ -37,7 +41,7 @@ beforeEach(() => {
     if (init?.method === "POST") {
       posts.push({ path, body: JSON.parse(String(init.body)) });
       if (path.endsWith("/move") && moveError) throw moveError;
-      return path.includes("/qr") ? { id: 55 } : {};
+      return path.includes("/qr") ? { id: 55 } : { ...container, ...posts.at(-1)?.body };
     }
     if (path.endsWith("/contents")) return contentsResult();
     if (path.endsWith("/history")) return historyResult();
@@ -140,6 +144,21 @@ describe("history tab", () => {
 
 describe("details tab", () => {
   const detailsTab = "?containerTab=details";
+  it("sends just the location and original timestamp after another staff member deactivates it", async () => {
+    const updated_at = "2026-11-01T10:00:00Z";
+    const { invalidate, update } = mount({ container: { ...container, updated_at } }, detailsTab);
+    update({ container: { ...container, updated_at: "2026-11-01T11:00:00Z", is_active: false } });
+    expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
+    moveError = new StructuredApiError(409, { code: "stale_container_version" });
+    fireEvent.change(screen.getByLabelText("Location"), { target: { value: "Shelf B" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText(/Someone changed this while you were editing/)).toBeVisible();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["containers", 7] });
+    expect(posts).toEqual([{ path: "/admin/containers/5/move", body: { location: "Shelf B", expected_updated_at: updated_at } }]);
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(screen.getByLabelText("Active")).not.toBeChecked();
+  });
   it("shows no save bar until something changes, then saves the trimmed values and discards on request", async () => {
     mount({}, detailsTab);
     expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();

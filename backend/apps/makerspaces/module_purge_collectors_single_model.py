@@ -25,7 +25,9 @@ def _counts(*, model_labels=(), **pairs):
 
 
 def _delete(queryset):
-    count, per_model = queryset.delete()
+    from .module_purge_operations import delete_rows
+
+    count, per_model = delete_rows(queryset)
     return count, frozenset(per_model) | _cascade_model_labels(queryset.model)
 
 
@@ -52,8 +54,8 @@ def bookings_delete(makerspace, cursor):
     from apps.integrations.models import EmailLog
     # Summaries can reference other domains: remove booking entries, then let
     # shared digest delivery rebuild the survivors; do not delete foreign mail.
-    rbac.scope_notification_policy(EmailLog.objects.all(), makerspace_id=makerspace.pk).filter(
-        source_kind__in=["booking_broadcast", "bookings.booking", "bookings.owner_mailbox", "bookings.guest_mailbox"]).delete()
+    _delete(rbac.scope_notification_policy(EmailLog.objects.all(), makerspace_id=makerspace.pk).filter(
+        source_kind__in=["booking_broadcast", "bookings.booking", "bookings.owner_mailbox", "bookings.guest_mailbox"]))
     campaigns, campaign_labels = _delete(BookingBroadcast.objects.filter(makerspace=makerspace))
     grants, grant_labels = _delete(BookingSpaceStaffGrant.objects.filter(makerspace=makerspace))
     invites, invite_labels = _delete(BookingSpaceStaffGrantInvite.objects.filter(makerspace=makerspace))

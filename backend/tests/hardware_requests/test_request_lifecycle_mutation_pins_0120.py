@@ -140,14 +140,24 @@ def test_cancel_audits_exact_meta_with_the_reason_trimmed_and_capped_at_500():
     staff = make_member("mp-cancel-meta-sm", space)
     product = make_product(space, available_quantity=3, total_quantity=3)
     accepted = workflow.accept_request(staff, submit(space, make_user("mp-cancel-a", access_status="active"), product, 2))
+    item = accepted.items.get()
     long_reason = "x" * 600
     workflow.cancel_request(staff, accepted, by_owner=False, reason=f"  {long_reason}  ")
     assert audit_meta("request.cancelled", accepted) == {
-        "from_status": "accepted", "by_owner": False, "reason": "x" * 500, "released_units": 2}
+        "from_status": "accepted", "by_owner": False, "reason": "x" * 500, "released_units": 2,
+        "items": [{"item_id": item.pk, "product_id": product.pk, "released": 2}],
+        "stock": [{"product_id": product.pk,
+                   "before": {"total_quantity": 3, "available_quantity": 1, "reserved_quantity": 2,
+                              "issued_quantity": 0, "damaged_quantity": 0, "lost_quantity": 0, "needs_fix_quantity": 0},
+                   "after": {"total_quantity": 3, "available_quantity": 3, "reserved_quantity": 0,
+                             "issued_quantity": 0, "damaged_quantity": 0, "lost_quantity": 0, "needs_fix_quantity": 0}}],
+    }
     pending = submit(space, make_user("mp-cancel-b", access_status="active"), product)
     workflow.cancel_request(staff, pending, by_owner=False, reason="  duplicate ")
     assert audit_meta("request.cancelled", pending) == {
-        "from_status": "pending_approval", "by_owner": False, "reason": "duplicate", "released_units": 0}
+        "from_status": "pending_approval", "by_owner": False, "reason": "duplicate", "released_units": 0,
+        "items": [], "stock": [],
+    }
     accepted.refresh_from_db()
     assert accepted.status == HardwareRequest.Status.CANCELLED and accepted.closed_by_id == staff.pk
     assert accepted.closed_at is not None

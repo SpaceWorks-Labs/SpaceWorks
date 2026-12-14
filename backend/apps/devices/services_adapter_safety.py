@@ -152,11 +152,23 @@ def enforce_session_limits(binding, now):
                 stop(session, actor=None, reason=MachineSession.StopReason.MAX_LENGTH, at=now)
             except SessionRefused:
                 continue
-            queue_power_off(binding, now, reason="max_session", session_id=session.pk)
             ended += 1
+            _safety_step(binding, "max_session_power_off", queue_power_off, binding, now,
+                         reason="max_session", session_id=session.pk)
         elif remaining <= timedelta(seconds=ENDING_SOON_SECONDS):
             notified += bool(notify_session_ending(binding, session, int(remaining.total_seconds() // 60) + 1))
     return ended, notified
+
+
+def _safety_step(binding, step, operation, *args, **kwargs):
+    try:
+        with transaction.atomic():
+            return operation(*args, **kwargs)
+    except Exception:
+        logger.exception("adapter_safety_step_failed", extra={"binding_id": str(binding.pk), "step": step})
+        audit.record(None, "devices.adapter_safety_failed", makerspace=binding.makerspace, target=binding.device,
+                     meta={"binding_id": str(binding.pk), "step": step})
+        return None
 
 
 def sweep_safety(*, now=None):
@@ -176,12 +188,8 @@ def sweep_safety(*, now=None):
             bindings = AdapterBinding.objects.select_related("device", "status", "machine", "makerspace").filter(
                 makerspace_id=space_id, enabled=True, status__isnull=False, device__status="active")
             for binding in bindings:
-                try:
-                    with transaction.atomic():
-                        counts["auto_off"] += power_off_if_idle(binding, now)
-                        ended, warned = enforce_session_limits(binding, now)
-                        counts["session_ended"] += ended
-                        counts["ending_soon"] += warned
-                except Exception:  # noqa: BLE001 - one binding's problem must not stop the sweep
-                    logger.warning("adapter safety sweep failed", extra={"binding_id": str(binding.pk)}, exc_info=True)
+                ended, warned = _safety_step(binding, "session_limits", enforce_session_limits, binding, now) or (0, 0)
+                counts["session_ended"] += ended
+                counts["ending_soon"] += warned
+                counts["auto_off"] += bool(_safety_step(binding, "idle_power_off", power_off_if_idle, binding, now))
     return counts

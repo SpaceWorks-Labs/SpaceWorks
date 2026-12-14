@@ -20,6 +20,7 @@ from apps.audit import services as audit
 from apps.accounts.account_obligations import lock_obligation_owner
 from apps.makerspaces.guards import require_module_locked
 from apps.makerspaces import membership_plan_types as plan_types, membership_term_history as term_history
+from apps.makerspaces.membership_renewal_credit import restore_covered_renewal
 from apps.makerspaces.models import MakerspaceMembership, MembershipTerm
 
 logger = logging.getLogger(__name__)
@@ -163,6 +164,11 @@ def cancel_terms_for_membership(actor, membership):
         membership=membership, status=MembershipTerm.Status.ACTIVE
     ):
         cancel_term(actor, term)
+    for term in MembershipTerm.objects.select_for_update(of=("self",)).filter(
+        membership=membership, status=MembershipTerm.Status.EXPIRED,
+        renewal_covered_at__isnull=False, next_term__isnull=True,
+    ).order_by("pk"):
+        restore_covered_renewal(term, actor)
 
 
 def _cancel_pending_renewal(makerspace, term, actor):
@@ -170,6 +176,7 @@ def _cancel_pending_renewal(makerspace, term, actor):
     from apps.payments.models import Payment
     from apps.payments.reconciliation import cancel_pending
 
+    restore_covered_renewal(term, actor)
     try:
         with transaction.atomic():
             cancel_pending(makerspace=makerspace, subject_type=Payment.SubjectType.MEMBERSHIP_TERM,
@@ -191,6 +198,7 @@ def _cancel_term_charges(makerspace, term, actor):
     from apps.payments.refund_cancellation import cancel_or_hold, hold_settled
 
     reason = RefundCase.ReasonCode.MEMBERSHIP_CANCELLED
+    restore_covered_renewal(term, actor)
     try:
         with transaction.atomic():
             cancel_or_hold(makerspace=makerspace, subject_type=Payment.SubjectType.MEMBERSHIP_TERM,

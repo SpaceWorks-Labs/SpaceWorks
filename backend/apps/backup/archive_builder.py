@@ -107,6 +107,11 @@ def build_archive(archive):
                     compound_capture=compound_capture,
                 )
                 manifest = compound_capture.project_readable_main(manifest)
+            if compound_capture is not None:
+                _write_json(root / "restore-facts.json", {
+                    "objects": manifest["storage"]["objects"],
+                    "settings": manifest["settings"],
+                })
             manifest["contents"] = build_content_ledger(root)
             promotion_snapshot = None
             if compound_capture is not None:

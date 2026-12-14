@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from apps.admin_api.permissions import IsActiveSuperAdmin
 from apps.openapi_errors import errors
+from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER, SubmissionKey
 
 from . import announcements, notices
 from .models import PlatformAnnouncement
@@ -29,7 +30,8 @@ class PlatformAnnouncementSerializer(serializers.ModelSerializer):
     class Meta:
         model = PlatformAnnouncement
         fields = ("id", "title", "body", "severity", "audience", "makerspaces", "starts_at", "ends_at", "send_email",
-                  "show_to_members", "email_sent_at", "email_recipient_count", "cancelled_at", "created_by",
+                  "show_to_members", "email_sent_at", "email_recipient_count", "email_failed_count", "email_skipped_at",
+                  "cancelled_at", "created_by",
                   "created_at", "status")
         read_only_fields = fields
 
@@ -71,12 +73,25 @@ class AnnouncementListCreateView(RecentReauthenticationMixin, GenericAPIView):
         return self.get_paginated_response(PlatformAnnouncementSerializer(page, many=True).data)
 
     @extend_schema(tags=TAGS, summary="Create a banner announcement (and optional email to Space Managers)",
-                   request=PlatformAnnouncementCreateSerializer, responses={201: PlatformAnnouncementSerializer, **errors(400, 401, 403)})
+                   request=PlatformAnnouncementCreateSerializer, parameters=[IDEMPOTENCY_HEADER],
+                   responses={201: PlatformAnnouncementSerializer, **errors(400, 401, 403, 409)})
     def post(self, request):
         body = PlatformAnnouncementCreateSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        row = announcements.create(request.user, body.validated_data)
+        submission = SubmissionKey.parse(request.headers.get("Idempotency-Key"), actor=request.user,
+                                         operation="platform.announcement", payload=body.validated_data)
+        row = announcements.create(request.user, body.validated_data, submission=submission)
         return Response(PlatformAnnouncementSerializer(row).data, status=status.HTTP_201_CREATED)
+
+
+class AnnouncementRetryEmailView(RecentReauthenticationMixin, APIView):
+    permission_classes = [IsActiveSuperAdmin]
+
+    @extend_schema(tags=TAGS, summary="Queue email again for failed announcement recipients", request=None,
+                   responses={200: PlatformAnnouncementSerializer, **errors(401, 403, 404, 409)})
+    def post(self, request, pk):
+        get_object_or_404(PlatformAnnouncement, pk=pk)
+        return Response(PlatformAnnouncementSerializer(announcements.retry_email(request.user, pk)).data)
 
 
 class AnnouncementDetailView(APIView):

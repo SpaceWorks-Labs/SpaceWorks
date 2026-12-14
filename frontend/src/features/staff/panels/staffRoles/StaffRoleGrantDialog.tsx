@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ErrorText, Field, Modal, SegmentedControl } from "../../../../components/ui";
 import { staffRequest } from "../../../../lib/api";
@@ -22,6 +22,7 @@ export function StaffRoleGrantDialog({ space, policy, onClose, onDone }: {
   const [person, setPerson] = useState<Person | null>(null);
   const [email, setEmail] = useState("");
   const [draft, setDraft] = useState<RoleDraft>({ roles: [], machine_type_ids: [], machine_ids: [] });
+  const submitting = useRef(false);
   const search = useDebouncedValue(query.trim());
   const members = useQuery({
     queryKey: ["staff", "member-search", space, search],
@@ -32,12 +33,18 @@ export function StaffRoleGrantDialog({ space, policy, onClose, onDone }: {
   const grant = useMutation({
     mutationFn: () => grantStaffRole(space, byEmail ? { email: email.trim(), ...draft } : { user_id: person!.id, ...draft }),
     onSuccess: result => onDone(result, byEmail ? email.trim() : person!.name),
+    onSettled: () => { submitting.current = false; },
   });
   const placed = staffRoleFormErrors(grant.error);
   const ready = validRoleSet(policy, draft.roles) && (byEmail ? email.trim().length > 0 : person !== null);
   const options = members.data?.results ?? [];
   return <Modal open size="xl" title={t`Add staff`} onClose={() => { if (!grant.isPending) onClose(); }}>
-    <form className="grid gap-4" onSubmit={e => { e.preventDefault(); if (ready && !grant.isPending) grant.mutate(); }}>
+    <form className="grid gap-4" onSubmit={event => {
+      event.preventDefault();
+      if (!ready || submitting.current) return;
+      submitting.current = true;
+      grant.mutate();
+    }}>
       <fieldset disabled={grant.isPending} className="grid min-w-0 gap-4">
         <legend className="sr-only">{t`Who gets the staff roles`}</legend>
         {policy.email_invites_available ? <SegmentedControl fullWidth label={t`Add by`} value={mode}

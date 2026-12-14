@@ -1,4 +1,4 @@
-"""One addressed reservation per intent; tenant and recipient budgets commit together."""
+"""One quota reservation per delivery; tenant and recipient budgets commit together."""
 from django.db import transaction
 from django.utils import timezone
 
@@ -13,8 +13,7 @@ def reserve(delivery):
         config = ChannelConfiguration.objects.select_for_update().filter(
             makerspace=delivery.makerspace, channel=delivery.channel).first()
         row = NotificationDelivery.objects.select_for_update().get(pk=delivery.pk)
-        addressed = row.channel in {"sms", "whatsapp"}
-        if addressed and row.quota_reserved_at:
+        if row.quota_reserved_at:
             return True
         from apps.makerspaces.local_time import to_local
         day = to_local(delivery.makerspace, timezone.now()).date().isoformat()
@@ -39,8 +38,7 @@ def reserve(delivery):
             from .operation_failure_policy import quota_warning
             quota_warning(delivery.makerspace, "integration." + row.channel, day, usage["total"], config.quotas.get("daily_limit"))
             quota_warning(delivery.makerspace, "integration." + row.channel + ".recipient", day, personal + 1, config.quotas.get("recipient_daily_limit"))
-        if addressed:
-            row.quota_reserved_at = timezone.now()
-            row.save(update_fields=["quota_reserved_at", "updated_at"])
-            delivery.quota_reserved_at = row.quota_reserved_at
+        row.quota_reserved_at = timezone.now()
+        row.save(update_fields=["quota_reserved_at", "updated_at"])
+        delivery.quota_reserved_at = row.quota_reserved_at
         return True

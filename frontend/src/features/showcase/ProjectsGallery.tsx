@@ -38,7 +38,9 @@ export function ProjectsGallery({ makerspaceId }: { makerspaceId: number }) {
     {gallery.isLoading ? <LogoLoader label={t`Loading projects…`} size={48} className="min-h-16 py-3" /> : null}
     {gallery.error ? <ErrorBlock error={gallery.error} onRetry={() => { void gallery.refetch(); }} /> : null}
     {gallery.data && !gallery.data.results.length ? <EmptyState message={filtered ? t`No projects match. Try other filters.` : t`No projects have been shared yet.`} /> : null}
-    {gallery.data?.results.length ? <ul className="grid gap-4 md:grid-cols-2">{gallery.data.results.map(project => <li key={project.id} className="min-w-0"><ProjectCard project={project} /></li>)}</ul> : null}
+    {gallery.data?.results.length ? <ul className="grid gap-4 md:grid-cols-2">{gallery.data.results.map(project => <li key={project.id} className="min-w-0">
+      <ProjectCard project={project} activeTag={tag} onTag={value => setTagText(tag === value ? "" : value)} />
+    </li>)}</ul> : null}
     {gallery.data ? <Pagination page={page} totalPages={Math.ceil(gallery.data.count / PAGE_SIZE)} onChange={setPage} count={gallery.data.count} pageSize={PAGE_SIZE} /> : null}
   </section>;
 }

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../../../lib/api";
 import type { ConsumableEntry } from "../../../machine-consumables/entries";
+import { poolQueryKey } from "./servicePools";
 import type { ConsumableDefinition } from "./typeWizard/consumablesApi";
 
 /** One recorded amount of a profile consumable on a job (decision 341). */
@@ -20,5 +21,14 @@ export function useRecordJobConsumables(makerspaceId: number, jobId: number) {
   const client = useQueryClient();
   return useMutation({ mutationFn: (body: { phase: "estimate" | "actual"; entries: ConsumableEntry[] }) =>
     staffRequest<JobConsumables>(path(makerspaceId, jobId), { method: "POST", body: JSON.stringify(body) }),
-  onSuccess: data => client.setQueryData(jobConsumablesKey(makerspaceId, jobId), data) });
+  onSuccess: (data, body) => {
+    client.setQueryData(jobConsumablesKey(makerspaceId, jobId), data);
+    if (body.phase === "actual") {
+      void Promise.all([
+        client.invalidateQueries({ queryKey: poolQueryKey(makerspaceId) }),
+        client.invalidateQueries({ queryKey: ["inventory", makerspaceId] }),
+        client.invalidateQueries({ queryKey: ["machine-job-board", makerspaceId] }),
+      ]);
+    }
+  } });
 }

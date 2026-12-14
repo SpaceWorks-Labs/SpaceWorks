@@ -13,7 +13,7 @@ from apps.apiclients.models import ApiClient
 from apps.makerspaces.models import Makerspace
 from tests.test_apiclient_usage_telemetry import FakeRedis
 
-pytestmark = pytest.mark.django_db
+pytestmark = pytest.mark.django_db(transaction=True)
 AT = datetime(2026, 11, 14, 10, 30, tzinfo=UTC)
 
 
@@ -90,12 +90,16 @@ def test_equal_timestamp_does_not_replace_the_previously_recorded_ip(clients):
     assert (server.last_seen_at, server.last_seen_ip) == (AT, "192.0.2.9")
 
 
-@pytest.mark.parametrize("failure", [redis.ResponseError("taken by another flusher"), ConnectionError("offline")])
-def test_detach_failure_leaves_bucket_for_retry(clients, failure, caplog):
+@pytest.mark.parametrize("failure,logged", [
+    (redis.ResponseError("no such key"), False),
+    (redis.ResponseError("NOPERM rename"), True),
+    (ConnectionError("offline"), True),
+])
+def test_detach_failure_leaves_bucket_for_retry(clients, failure, logged, caplog):
     server, _, _ = clients
 
     class UnavailableRedis(FakeRedis):
-        def rename(self, key, new_key):
+        def renamenx(self, key, new_key):
             raise failure
 
     fake = UnavailableRedis()
@@ -103,7 +107,7 @@ def test_detach_failure_leaves_bucket_for_retry(clients, failure, caplog):
     fake.hashes[key] = {server.client_id: payload()}
     assert telemetry.flush_usage_observations(now=AT + timedelta(minutes=1), redis_client=fake) == 0
     assert fake.hashes == {key: {server.client_id: payload()}}
-    assert ("api_client_usage_bucket_detach_failed" in caplog.text) is isinstance(failure, ConnectionError)
+    assert ("api_client_usage_bucket_detach_failed" in caplog.text) is logged
     server.refresh_from_db()
     assert server.last_seen_at is None
 

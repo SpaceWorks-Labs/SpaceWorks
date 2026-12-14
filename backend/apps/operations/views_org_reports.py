@@ -98,7 +98,9 @@ class OrganizationAnalyticsView(APIView):
             "Authorization and the owned-makerspace set are resolved server-side; a "
             "combined total is always returned together with its per-makerspace breakdown. "
             "A chart_spec projected onto the aggregation strategy's total fields accompanies "
-            "combinable charts; null means a table-only combined projection."
+            "combinable charts; null means a table-only combined projection. "
+            "Maintenance activity keeps currency in the cost row grouping. FabLab health's "
+            "maintenance_total_cost contains currency-labelled totals, or null."
         ),
         request=None,
         parameters=[

@@ -21,7 +21,7 @@ function setup(modules: string[], member = true, status = "active", features: st
   vi.mocked(memberRequest).mockImplementation(async (path) => {
     if (path === "/memberships/me") return { memberships: member ? [{ makerspace: { slug: "lab", name: "Lab" }, membership_status: status, role: "Member" }] : [], requests: [] };
     if (path === "/memberships/invitations") return { invitations: [] };
-    if (path === "/member/archived-payments" || path.endsWith("/payments")) return [];
+    if (path === "/member/archived-payments" || path.endsWith("/payments?page=1")) return [];
     if (path.endsWith("/waiver")) return { has_waiver: false };
     if (path.endsWith("/current")) return { active: false };
     if (path.endsWith("/activity")) return { notices: [], active_hardware_loans: [], event_registrations: [] };

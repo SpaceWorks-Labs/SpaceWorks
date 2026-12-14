@@ -83,7 +83,7 @@ export function MemberPortalTabs({ modules, features, active, children, workspac
       {/* Visible on every member screen, as the old header's toggle was; the user menu keeps its copy. */}
       <div className="flex justify-end"><ThemeToggle variant="icon" /></div>
       <PlatformNoticeBanners data={notices.data} space={space} surface="member" />
-      {failedChrome.length ? <ErrorText message={t`Some account details couldn't load.`} onRetry={() => { for (const query of failedChrome) void query.refetch(); }} /> : null}
+      {failedChrome.length ? <ErrorText announcement="status" message={t`Some account details couldn't load.`} onRetry={() => { for (const query of failedChrome) void query.refetch(); }} /> : null}
       {children}</div>
   </AppShell>;
 }

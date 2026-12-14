@@ -4,6 +4,7 @@ import copy
 import json
 import re
 from collections import defaultdict
+from dataclasses import replace
 from pathlib import Path
 
 from django.apps import apps
@@ -11,7 +12,9 @@ from django.apps import apps
 from apps.separability.registry import runtime_active
 
 from .datasets import DATASETS
-from .deleted_audit_targets import cleaned_evidence_targets
+from .deleted_audit_targets import (
+    DESTINATION_TARGET_TYPE, cleaned_evidence_targets, deleted_destination_targets, unavailable_audit_targets,
+)
 from .errors import ExportIntegrityError
 from .types import Fidelity
 from apps.backup.capture_managers import every_row
@@ -50,11 +53,17 @@ class ReferenceProvenanceWriter:
         self._audit_targets = AUDIT_TARGET_DISPOSITIONS
         self._unknown_audit_target = UNRECOGNISED_AUDIT_TARGET
         from apps.tenant_migration.audit_references_targets import (
-            CLEANED_EVIDENCE_AUDIT_TARGET,
+            AuditReference, CLEANED_EVIDENCE_AUDIT_TARGET,
         )
 
         self._cleaned_target = CLEANED_EVIDENCE_AUDIT_TARGET
         self._cleaned_evidence = set()
+        self._deleted_destinations = set()
+        self._unavailable_audit_targets = set()
+        self._deleted_destination = AuditReference(
+            AuditReferenceDisposition.SOURCE_LOCAL_SNAPSHOT,
+            "integrations.NotificationDestination", "audit_deleted_destination_target",
+        )
         self._normalize_audit_target = normalize_audit_target_type
         self._source_id_prefix = SOURCE_ID_PREFIX
         self._audit_disposition = AuditReferenceDisposition
@@ -79,10 +88,11 @@ class ReferenceProvenanceWriter:
         self._validate_discriminators(model_label, plain_rows)
         if model_label == "audit.AuditLog":
             self._cleaned_evidence |= cleaned_evidence_targets(self.makerspace_id, plain_rows)
-        if model_label == "payments.Payment":
-            present = self._present_payment_subjects(plain_rows)
-        else:
-            present = set()
+            self._deleted_destinations |= deleted_destination_targets(self.makerspace_id, plain_rows)
+            self._unavailable_audit_targets |= unavailable_audit_targets(
+                self.makerspace_id, plain_rows, self._audit_target_disposition,
+            )
+        present = self._present_payment_subjects(plain_rows) if model_label == "payments.Payment" else set()
         for row in plain_rows:
             self._record_row(row, present)
 
@@ -112,6 +122,10 @@ class ReferenceProvenanceWriter:
         return self._project_meta_dict(action, copy.deepcopy(value), "")
 
     def _project_meta_dict(self, action, value, prefix):
+        if isinstance(value, list):
+            return [self._project_meta_dict(action, item, f"{prefix}[]") for item in value]
+        if not isinstance(value, dict):
+            return value
         projected = {}
         key_rule = self._audit_meta.get((action, f"{prefix}.<keys>")) if prefix else None
         for key, child in value.items():
@@ -130,7 +144,7 @@ class ReferenceProvenanceWriter:
             elif self._runtime_id_name(name):
                 projected[output_key] = self._source_namespace_value(child)
             else:
-                projected[output_key] = child
+                projected[output_key] = self._project_meta_dict(action, child, path)
         return projected
 
     def _project_meta_id(self, rule, value):
@@ -165,12 +179,18 @@ class ReferenceProvenanceWriter:
         return name == "id" or name.endswith(("_id", "_ids"))
 
     def _row_target_disposition(self, row):
-        if (
-            str(row.target_id) in self._cleaned_evidence
-            and self._normalize_audit_target(row.target_type) == "evidence.evidencephoto"
-        ):
+        normalized = self._normalize_audit_target(row.target_type)
+        if str(row.target_id) in self._deleted_destinations and normalized == DESTINATION_TARGET_TYPE:
+            return self._deleted_destination
+        if str(row.target_id) in self._cleaned_evidence and normalized == "evidence.evidencephoto":
             return self._cleaned_target
-        return self._audit_target_disposition(row.target_type)
+        disposition = self._audit_target_disposition(row.target_type)
+        if (disposition.target_model_label, str(row.target_id)) in self._unavailable_audit_targets:
+            return replace(
+                disposition, disposition=self._audit_disposition.SOURCE_LOCAL_SNAPSHOT,
+                kind="audit_deleted_or_out_of_scope_target",
+            )
+        return disposition
 
     def _audit_target_disposition(self, target_type):
         normalized = self._normalize_audit_target(target_type)

@@ -43,6 +43,9 @@ class DisplayScreen(models.Model):
     makerspace = models.ForeignKey(Makerspace, on_delete=models.CASCADE, null=True, blank=True,
                                    related_name="display_screens")
     token_digest = models.CharField(max_length=64, unique=True, editable=False)
+    provision_key = models.CharField(max_length=64, blank=True, default="", db_index=True)
+    provision_payload = models.CharField(max_length=64, blank=True, default="")
+    provision_token_digest = models.CharField(max_length=64, blank=True, default="")
     pairing_code = models.CharField(max_length=8, blank=True, default="")
     code_expires_at = models.DateTimeField()
     name = models.CharField(max_length=80, blank=True, default="")

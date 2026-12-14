@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { FlowLayout } from "../../../components/layouts/FlowLayout";
-import { StructuredApiError } from "../../../lib/api";
+import { importFileError } from "../panels/BulkImportHelpers";
 import { ScreenHelp } from "../../help/HelpLink";
 import {
   lifecycleApi, lifecycleKeys, toCsv, type ImportPreview, type ImportResult,
@@ -19,8 +19,6 @@ const fields = (): [string, string][] => [
   ["gstin", t`GSTIN`], ["notes", t`Staff notes`], ["record_only", t`Record only (yes/no)`],
 ];
 type Step = "upload" | "preview" | "result";
-
-const errorText = (error: unknown) => (error instanceof StructuredApiError ? error.message : t`The file could not be read.`);
 
 type Input = { source: ImportSource; file: File | null; url: string; sheetSha?: string };
 
@@ -49,12 +47,13 @@ export function MemberImportWizard({ makerspaceId, open, onClose, sheetsEnabled 
   const [source, setSource] = useState<ImportSource>("file");
   const [url, setUrl] = useState("");
   const [mapping, setMapping] = useState<Record<string, string>>({});
+  const [mappingChanged, setMappingChanged] = useState(false);
   const [recordOnly, setRecordOnly] = useState<number[]>([]);
   const [skip, setSkip] = useState<number[]>([]);
   const [unit, setUnit] = useState<ImportUnitChoice>({ unitId: null, verify: false });
   const preview = useMutation({
     mutationFn: () => lifecycleApi.importStep(makerspaceId, "preview", form({ source, file, url }, mapping, [], [])) as Promise<ImportPreview>,
-    onSuccess: (data) => { if (!Object.keys(mapping).length) setMapping(data.mapping); setStep("preview"); },
+    onSuccess: (data) => { setMapping(data.mapping); setMappingChanged(false); setStep("preview"); },
   });
   const apply = useMutation({
     mutationFn: () => lifecycleApi.importStep(makerspaceId, "apply",
@@ -84,15 +83,15 @@ export function MemberImportWizard({ makerspaceId, open, onClose, sheetsEnabled 
     subject={sheetsEnabled ? t`CSV, Excel or a public Google Sheet, read on the server. Nobody is linked until they accept.` : t`CSV or Excel, read on the server. Nobody is linked until they accept.`}
     steps={steps} current={step} onCancel={reset} state={{ status: "ready" }}
     leaveGuard={step === "preview" ? t`Leave without importing? Nothing has been saved yet.` : undefined}
-    error={failure ? { size: "inline", tone: "danger", lead: t`Import problem`, body: errorText(failure) } : undefined}
+    error={failure ? { size: "inline", tone: "danger", lead: t`Import problem`, body: importFileError(failure) } : undefined}
     result={step === "result" && result ? { tone: "success", title: t`Import finished`,
       summary: <>{t`Invited ${result.counts.invited ?? 0}, record only ${result.counts.record_only ?? 0}, updated ${result.counts.updated ?? 0}, skipped ${result.counts.skipped ?? 0}.`}</>,
       next: { label: t`Done`, onClick: reset }, undo: { label: t`Download result CSV`, onClick: download } } : undefined}
     footer={step === "upload" ? { next: { label: t`Preview`, pending: preview.isPending, disabled: sheet ? Boolean(sheetLinkProblem(url)) : !file,
       disabledReason: sheet ? t`Paste a Google Sheets link first.` : t`Choose a file first.`, onClick: () => preview.mutate() } }
       : { back: { label: t`Back`, onClick: () => setStep("upload") },
-        next: { label: t`Import`, pending: apply.isPending, disabled: !preview.data?.counts.create && !preview.data?.counts.update,
-          disabledReason: t`Nothing to import.`, onClick: () => apply.mutate() } }}
+        next: { label: t`Import`, pending: apply.isPending, disabled: mappingChanged || preview.isPending || (!preview.data?.counts.create && !preview.data?.counts.update),
+          disabledReason: mappingChanged ? t`Check the new column mapping before importing.` : t`Nothing to import.`, onClick: () => { if (!mappingChanged && !preview.isPending) apply.mutate(); } } }}
     work={step === "upload" ? <div className="grid gap-4">
       <ScreenHelp screen="members.import" />
       <ImportIntro />
@@ -102,8 +101,8 @@ export function MemberImportWizard({ makerspaceId, open, onClose, sheetsEnabled 
       {unitsEnabled ? <ImportUnitFields makerspaceId={makerspaceId} value={unit} onChange={setUnit} /> : null}
     </div>
       : <div className="grid gap-5">
-        <ImportMapping fields={fields()} headers={preview.data?.headers ?? []} mapping={mapping} onMapping={setMapping}
+        <ImportMapping fields={fields()} headers={preview.data?.headers ?? []} mapping={mapping} onMapping={next => { setMapping(next); setMappingChanged(true); setRecordOnly([]); setSkip([]); }}
           pending={preview.isPending} onRefresh={() => preview.mutate()} />
-        <ImportPreviewTable preview={preview.data} recordOnly={recordOnly} skip={skip} onRecordOnly={setRecordOnly} onSkip={setSkip} />
+        <ImportPreviewTable preview={mappingChanged ? undefined : preview.data} recordOnly={recordOnly} skip={skip} onRecordOnly={setRecordOnly} onSkip={setSkip} />
       </div>} />;
 }

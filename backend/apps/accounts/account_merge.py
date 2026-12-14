@@ -101,7 +101,8 @@ def _merge(survivor_id, intent_id, preview_sha256, key):
     _refuse(source_refusal(source, survivor))
     # The person confirms exactly what they reviewed (before credentials are revoked,
     # which changes the source's session rows but nothing the preview shows).
-    if not preview_sha256 or build(survivor, source)["preview_sha256"] != preview_sha256:
+    approved = build(survivor, source)
+    if not preview_sha256 or approved["preview_sha256"] != preview_sha256:
         raise MergeRefused(PREVIEW_STALE, gettext("The accounts changed. Review the preview again."))
     revoke_all_credentials(source, reason="account_merge", actor=survivor)
     survivor = User.objects.select_for_update().get(pk=survivor.pk)
@@ -112,14 +113,20 @@ def _merge(survivor_id, intent_id, preview_sha256, key):
     _refuse(source_refusal(source, survivor))
     if set(_spaces(survivor.pk, source.pk)) != set(spaces):
         raise MergeRefused(PREVIEW_STALE, gettext("The accounts changed. Review the preview again."))
+    from apps.payments.models import Payment
+    charges = approved["pending_charge_cancellations"]
+    if charges:
+        list(Payment.objects.select_for_update().filter(pk__in=[charge["id"] for charge in charges]).order_by("pk"))
     preview = build(survivor, source)
+    if preview["pending_charge_cancellations"] != charges:
+        raise MergeRefused(PREVIEW_STALE, gettext("The accounts changed. Review the preview again."))
     addresses = [survivor.email, source_email(source)]
     run_id = uuid.uuid4()
     with connection.cursor() as cursor:
         cursor.execute("SELECT set_config('app.account_unification_run_id', %s, true)", [str(run_id)])
     from apps.makerspaces.account_profile_account_merge import merge_profiles
     merge_profiles(source.pk, survivor.pk)  # two profiles for one person: combine content (decision 305)
-    counts = _walk(source.pk, survivor.pk, now)
+    counts = _walk(source.pk, survivor, now)
     merged = record(survivor, source, intent, run_id, preview, counts, key, now)
     shell(source, survivor, now)
     with connection.cursor() as cursor:
@@ -152,11 +159,14 @@ def _prove_constraints():
         raise MergeRefused(MERGE_NOT_ALLOWED, gettext("These accounts cannot be linked automatically.")) from None
 
 
-def _walk(source_id, survivor_id, now):
+def _walk(source_id, survivor, now):
     """Move what may move. A row the database will not let move (a unique slot, or a guard
     on a row the registry calls mutable) stays on the shell, where ``actor_ids_for`` still
     reads it as the person's; only UNIQUE_RESOLVE losers are revoked."""
     counts = {"repointed": 0, "kept_on_shell": 0, "unique_moved": 0, "unique_kept": 0, "revoked": 0}
+    survivor_id = survivor.pk
+    from apps.makerspaces.models import MakerspaceMembership
+
     for model, column, disposition in walk.references():
         found = walk.rows(model, column, source_id)
         if disposition == walk.KEEP_ON_SHELL:
@@ -175,7 +185,10 @@ def _walk(source_id, survivor_id, now):
                 counts["unique_moved" if unique else "repointed"] += 1
                 continue
             counts["unique_kept" if unique else "kept_on_shell"] += 1
-            if unique and _savepoint(lambda: walk.revoke_loser(model, row, now)):
+            if unique and model is MakerspaceMembership and column == "user_id":
+                if walk.revoke_loser(model, row, now, actor=survivor):
+                    counts["revoked"] += 1
+            elif unique and _savepoint(lambda: walk.revoke_loser(model, row, now)):
                 counts["revoked"] += 1
     return counts
 

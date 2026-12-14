@@ -21,14 +21,17 @@ def _cancel_locked(order_id, actor):
     order = EventOrder.objects.select_for_update().get(pk=order_id)
     if order.status != EventOrder.Status.PENDING:
         raise OrderRefused("order_not_payable", gettext("Only an unpaid order can be abandoned."))
-    payment = order_payment(order)
+    payment = order_payment(order, locked=True)
+    if payment is not None and payment.status not in SETTLED:
+        payment = cancel_pending(makerspace=order.makerspace, subject_type="event_order",
+                                 subject_id=order.pk, actor=actor)
     if payment is not None and payment.status in SETTLED:
         return settle_locked(order, actor=actor)
     release_hold(EventCheckoutHold.objects.filter(order=order).first(), EventCheckoutHold.Reason.CANCELLED)
     order.status, order.closed_at = EventOrder.Status.CANCELLED, timezone.now()
     order.save(update_fields=["status", "closed_at"])
-    if payment is not None:
-        cancel_pending(makerspace=order.makerspace, subject_type="event_order", subject_id=order.pk, actor=actor)
+    from .orders_codes import release_order_uses
+    release_order_uses(order, actor)
     record(actor, "event.order_cancelled", makerspace=order.makerspace, target=order,
            meta={"order_id": order.pk, "reason": "buyer"})
     return order

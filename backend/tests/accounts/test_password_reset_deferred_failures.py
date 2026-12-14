@@ -8,7 +8,7 @@ from tests.accounts.password_reset_helpers import issue_otp
 pytestmark = pytest.mark.django_db
 
 
-def test_password_validation_failure_commits_the_attempt_before_raising(monkeypatch):
+def test_verified_code_keeps_its_attempts_when_the_new_password_fails_policy(monkeypatch):
     user = User.objects.create_user(
         username="deferred-password-validation",
         email="deferred-password-validation@example.org",
@@ -23,10 +23,10 @@ def test_password_validation_failure_commits_the_attempt_before_raising(monkeypa
         format="json",
     )
 
-    assert response.status_code == 400
+    assert (response.status_code, response.json()["code"]) == (400, "password_policy")
     assert "new_password" in response.json()
     envelope = PasswordResetEnvelope.objects.get(user=user)
-    assert envelope.attempts == 1
+    assert envelope.attempts == 0
     assert envelope.status == PasswordResetEnvelopeStatus.ISSUED
     assert envelope.consumed_at is None
     user.refresh_from_db()

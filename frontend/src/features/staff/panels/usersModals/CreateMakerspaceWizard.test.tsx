@@ -1,3 +1,5 @@
+import { i18n } from "@lingui/core";
+import { generateMessageId } from "@lingui/message-utils/generateMessageId";
 import { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -36,6 +38,22 @@ it("collects identity, profile, hours and pack/modules, deferring the first staf
   expect(submit.mock.calls[0][0]).not.toHaveProperty("organization_id");
   expect(submit.mock.calls[0][0].creation_setup.profile).toEqual({ timezone: "Asia/Kolkata", default_currency: "inr" });
 });
+it("translates the wizard step and identity validation", () => {
+  const previous = i18n.locale;
+  i18n.loadAndActivate({ locale: "fr", messages: {
+    [generateMessageId("Identity")]: "Identité",
+    [generateMessageId("Enter a name, a four-character public code and a valid slug.")]: "Vérifiez le nom, le code et le lien.",
+  } });
+  try {
+    render(<CreateMakerspaceModal open form={{ name: "", public_code: "", slug: "", location: "" }}
+      pending={false} error={null} onChange={vi.fn()} onClose={vi.fn()} onSubmit={vi.fn()} />);
+    const progress = screen.getByText(/^Step 1 of 5: Identité$/);
+    expect(progress).toHaveRole("status");
+    fireEvent.submit(screen.getByRole("dialog").querySelector("form")!);
+    expect(screen.getByRole("alert")).toHaveTextContent("Vérifiez le nom, le code et le lien.");
+  } finally { i18n.activate(previous); }
+});
+
 it("refuses incomplete identity before advancing", () => {
   const submit = vi.fn();
   render(<CreateMakerspaceModal open form={{ name: "", public_code: "", slug: "", location: "" }} pending={false} error={null} onChange={vi.fn()} onClose={vi.fn()} onSubmit={submit} />);

@@ -1,6 +1,9 @@
 """Copy-on-write object restore with an external, fsynced swap journal."""
 
-from datetime import timedelta
+from contextlib import closing, contextmanager
+from datetime import datetime, timedelta
+import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
@@ -10,13 +13,53 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.audit import services as audit
 from apps.backup import object_restore_versions, storage
+from apps.backup.digests import sha256_file
+from apps.backup.import_preflight_bundle import read_json_file
 from apps.backup.models import RestoreOperation, RestoreRollbackObject
 from apps.backup.object_restore_versions import ObjectRestoreError
 from apps.backup.object_restore_validation import safe_restore_key as _safe_key
+from apps.backup.outer_manifest import _digest_json
 from apps.makerspaces import limits
 from apps.makerspaces.models import Makerspace
 from apps.object_storage import delete_all_versions
+
+
+@contextmanager
+def audit_object_attempt(restore, *, rollback=False):
+    try:
+        yield
+    except Exception:
+        _record_object_attempt(restore, "failed", rollback=rollback)
+        raise
+    else:
+        _record_object_attempt(restore, "succeeded", rollback=rollback)
+
+
+def _record_object_attempt(restore, outcome, *, rollback):
+    if rollback:
+        audit.record(restore.requested_by, "backup.rollback_objects_attempted", target=restore,
+                     meta={"outcome": outcome})
+    else:
+        audit.record(restore.requested_by, "backup.restore_objects_attempted", target=restore,
+                     meta={"outcome": outcome})
+
+
+def authenticated_restore_objects(restore, bundle_root, manifest_path):
+    manifest = read_json_file(manifest_path, "manifest")
+    if manifest != restore.archive.manifest:
+        raise ObjectRestoreError("The restored manifest differs from the selected archive.")
+    facts = read_json_file(Path(bundle_root, "restore-facts.json"), "restore facts")
+    objects = facts.get("objects") if isinstance(facts, dict) else None
+    ledger = manifest["object_ledgers"][0]
+    if not isinstance(objects, list) or len(objects) != ledger["count"] or not hmac.compare_digest(
+        _digest_json(objects), ledger["digest"],
+    ):
+        raise ObjectRestoreError("The restored object facts differ from the signed ledger.")
+    return {"storage": {"objects": objects}}
+
+
 def restore_objects(restore, bundle_root, manifest, journal_path):
     from .cloud_operations import require_host
     require_host("deployment_restore_requires_host_supervisor")
@@ -33,6 +76,10 @@ def restore_objects(restore, bundle_root, manifest, journal_path):
         source = (root / "objects" / kind / key).resolve()
         if root not in source.parents or not source.is_file():
             raise ObjectRestoreError(f"Archive object is missing or unsafe: {key}")
+        if source.stat().st_size != item["size"] or not hmac.compare_digest(
+            sha256_file(source), item["sha256"],
+        ):
+            raise ObjectRestoreError("Extracted object bytes differ from the signed facts.")
         rollback = _prepare_rollback(restore, item, journal)
         try:
             replacement_version = _upload_replacement(item, source)
@@ -117,11 +164,28 @@ def _upload_replacement(item, source):
     kind, key = item["bucket_kind"], _safe_key(item["key"])
     bucket = _bucket(kind)
     extra = {"Metadata": item.get("metadata") or {}, **(item.get("headers") or {})}
+    if isinstance(extra.get("Expires"), str):
+        extra["Expires"] = datetime.fromisoformat(extra["Expires"])
     if item.get("content_type") and "ContentType" not in extra:
         extra["ContentType"] = item["content_type"]
+    client = storage.client()
     with source.open("rb") as handle:
-        storage.client().upload_fileobj(handle, bucket, key, ExtraArgs=extra)
-    return (_head(storage.client(), bucket, key) or {}).get("VersionId", "")
+        client.upload_fileobj(handle, bucket, key, ExtraArgs=extra)
+    response = client.get_object(Bucket=bucket, Key=key)
+    digest = hashlib.sha256()
+    size = 0
+    with closing(response["Body"]) as body:
+        while chunk := body.read(1024 * 1024):
+            size += len(chunk)
+            digest.update(chunk)
+    if (
+        size != item["size"] or response.get("ContentLength") != size
+        or not hmac.compare_digest(digest.hexdigest(), item["sha256"])
+        or any(response.get(field, {} if field == "Metadata" else None) != value
+               for field, value in extra.items())
+    ):
+        raise ObjectRestoreError("Restored object readback differs from the signed facts.")
+    return response.get("VersionId", "")
 
 
 def rollback_objects(restore):
@@ -159,25 +223,7 @@ def rollback_objects(restore):
             )
 
 
-def cleanup_rollback_objects(restore):
-    client = storage.client()
-    for row in restore.rollback_objects.select_related("makerspace"):
-        if row.copy_key:
-            delete_all_versions(
-                client, bucket=_bucket(row.bucket_kind), key=row.copy_key
-            )
-        elif row.source_version_id:
-            client.delete_object(
-                Bucket=_bucket(row.bucket_kind),
-                Key=row.source_key,
-                VersionId=row.source_version_id,
-            )
-        if row.makerspace_id and row.size_bytes:
-            limits.free_storage(row.makerspace, row.size_bytes)
-        row.delete()
-
-
-from .object_restore_cleanup import cleanup_expired_rollback_objects
+from .object_restore_cleanup import cleanup_expired_rollback_objects, cleanup_rollback_objects
 
 
 def reconcile_rollback_journal(restore, journal_path):

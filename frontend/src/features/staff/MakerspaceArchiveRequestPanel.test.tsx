@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MakerspaceArchiveRequest } from "../../generated/api";
 import { StructuredApiError } from "../../lib/api";
+import { activatePseudoLocale, pseudo } from "../../test/pseudoLocale";
 import { MakerspaceArchiveRequestPanel } from "./MakerspaceArchiveRequestPanel";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
@@ -92,9 +93,11 @@ describe("MakerspaceArchiveRequestPanel", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Request archival" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Please wait one hour after the last archive request before filing another.",
-    );
+    const copy = "Please wait one hour after the last archive request before filing another.";
+    const restore = activatePseudoLocale([copy]);
+    try {
+      expect(await screen.findByRole("alert")).toHaveTextContent(pseudo(copy));
+    } finally { restore(); }
     expect(screen.queryByText("archive_request_cooldown")).not.toBeInTheDocument();
   });
 });

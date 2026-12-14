@@ -57,7 +57,9 @@ class EventCardSheetPreviewView(APIView):
                    description=DESCRIPTION, request=SheetPreviewRequestSerializer,
                    responses={200: SheetPreviewSerializer, **errors(400, 401, 403, 404, 429)})
     def post(self, request, pk):
+        from .id_cards import require_live_output
         event = organiser_event(request.user, pk)
+        require_live_output(event)
         data = SheetPreviewRequestSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         values = data.validated_data

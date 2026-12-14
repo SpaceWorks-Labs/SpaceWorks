@@ -8,6 +8,7 @@ export function registrationStatusLabel(status: string): string {
     case "waitlisted": return t`Waitlisted`;
     case "rejected": return t`Not approved`;
     case "cancelled": return t`Cancelled`;
+    case "checked_in": return t`Checked in`;
     case "attended": return t`Attended`;
     default: return status.replace(/_/g, " ");
   }

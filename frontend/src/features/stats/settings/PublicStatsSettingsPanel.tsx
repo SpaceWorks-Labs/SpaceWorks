@@ -5,6 +5,7 @@ import { SectionOrderList } from "./SectionOrderList";
 import { usePublicStatsSettings, useSavePublicStatsSettings, type PublicStatsSettings } from "./api";
 import { PublicStatsVisibilityControls } from "./PublicStatsVisibilityControls";
 import { publicStatsPatch, statsDecision, statsEditable } from "./visibility";
+import { useTenantPath } from "../../../lib/tenant";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 
@@ -13,10 +14,11 @@ import { BoxArt } from "../../../components/BoxSpinner";
  * period, headlines and TV mode, plus visibility controls owned by each settings area.
  */
 export function PublicStatsSettingsPanel({ makerspaceId, slug, area }: { makerspaceId: number; slug: string; area?: string }) {
+  const path = useTenantPath(slug, "central");
   const query = usePublicStatsSettings(makerspaceId);
   const save = useSavePublicStatsSettings(makerspaceId);
-  const [draft, setDraft] = useState<PublicStatsSettings | null>(null);
-  useEffect(() => { setDraft(null); }, [query.data, makerspaceId, area]);
+  const [draft, setDraft] = useState<Partial<PublicStatsSettings> | null>(null);
+  useEffect(() => { setDraft(null); }, [makerspaceId, area]);
   if (!query.data) return query.error ? <p role="alert" className="py-4 text-sm text-danger">{query.error.message}</p>
     : <LogoLoader label={t`Loading public stats settings…`} size={48} className="min-h-16 py-3" />;
   const { choices } = query.data;
@@ -24,13 +26,14 @@ export function PublicStatsSettingsPanel({ makerspaceId, slug, area }: { makersp
   const canEditPage = ["enabled", "sections", "period", "headline", "tv_mode_enabled", "tv_refresh_seconds"].some(editable);
   const canEditVisibility = (choices.widgets ?? []).some(widget => (!area || widget.owner_module === area)
     && statsEditable(statsDecision(query.data!, "visibility", widget.key)));
-  const value = draft ?? query.data.settings;
-  const set = (patch: Partial<PublicStatsSettings>) => setDraft({ ...value, ...patch });
+  const settings = query.data.settings;
+  const value = { ...settings, ...draft, visibility: { ...settings.visibility, ...draft?.visibility } };
+  const set = (patch: Partial<PublicStatsSettings>) => setDraft(current => ({ ...current, ...patch }));
   const shownSections = new Set(value.sections);
   const toggleHeadline = (key: string, on: boolean) =>
     set({ headline: on ? [...value.headline, key] : value.headline.filter(item => item !== key) });
   const full = value.headline.length >= choices.max_headline;
-  const patch = draft ? publicStatsPatch(query.data, draft, area) : {};
+  const patch = draft ? publicStatsPatch(query.data, value, area) : {};
   const changed = Object.keys(patch).length > 0;
 
   return <div className="grid">
@@ -43,7 +46,7 @@ export function PublicStatsSettingsPanel({ makerspaceId, slug, area }: { makersp
         <StatusPill label={value.enabled ? t`On` : t`Off`} tone={value.enabled ? "success" : "neutral"} />
         <label className="flex min-h-11 items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={value.enabled}
           disabled={!editable("enabled")} onChange={event => set({ enabled: event.target.checked })} />{t`Publish public stats`}</label>
-        <ActionControl action={{ label: t`Preview the stats page`, href: `/m/${slug}/stats`, external: true }} />
+        <ActionControl action={{ label: t`Preview the stats page`, href: path("stats"), external: true }} />
       </div>
     </SettingsRow>
     <SettingsRow label={t`Sections and order`} helper={t`Tick the sections to show and move them into the order you want. A section whose module is off stays hidden.`}>
@@ -77,15 +80,15 @@ export function PublicStatsSettingsPanel({ makerspaceId, slug, area }: { makersp
           <input type="number" className="desk-input max-w-40" min={choices.tv_refresh_min} max={choices.tv_refresh_max}
             value={value.tv_refresh_seconds} disabled={!editable("tv_refresh_seconds")}
             onChange={event => set({ tv_refresh_seconds: Number(event.target.value) })} /></Field>
-        <ActionControl action={{ label: t`Preview TV mode`, href: `/m/${slug}/stats/tv`, external: true }} />
+        <ActionControl action={{ label: t`Preview TV mode`, href: path("stats/tv"), external: true }} />
       </div>
     </SettingsRow>
     </> : null}
     <PublicStatsVisibilityControls makerspaceId={makerspaceId} response={query.data} value={value} area={area}
-      onChange={(key, visible) => set({ visibility: { ...value.visibility, [key]: visible } })} />
+      onChange={(key, visible) => setDraft(current => ({ ...current, visibility: { ...current?.visibility, [key]: visible } }))} />
     {canEditPage || canEditVisibility ? <div className="flex flex-wrap gap-2 py-4">
       <button type="button" className="desk-button-primary" disabled={!changed || save.isPending}
-        onClick={() => changed && save.mutate(patch)}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save public stats`}</button>
+        onClick={() => changed && save.mutate(patch, { onSuccess: () => setDraft(null) })}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save public stats`}</button>
       {draft ? <button type="button" className="desk-button" onClick={() => setDraft(null)}>{t`Discard`}</button> : null}
     </div> : null}
     {save.error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}

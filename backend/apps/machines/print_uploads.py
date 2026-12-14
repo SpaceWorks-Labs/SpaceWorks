@@ -2,6 +2,7 @@
 
 from django.conf import settings
 
+from apps.maker_formats import normalise_declared_mime
 from apps.maker_file_formats import allowed_pair, extension_from_name
 
 
@@ -12,8 +13,8 @@ SCREENSHOT_MIME_BY_EXT = {
 
 
 def validate_print_upload(kind, filename, content_type):
-    content_type = content_type or "application/octet-stream"
     extension = extension_from_name(filename)
+    content_type = normalise_declared_mime(content_type, extension) or "application/octet-stream"
     if kind not in {"stl", "screenshot"}:
         raise ValueError("Invalid print upload kind.")
     if kind == "stl":

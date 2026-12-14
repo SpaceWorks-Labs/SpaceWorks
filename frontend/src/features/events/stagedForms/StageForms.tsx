@@ -1,8 +1,11 @@
 import { formatDateTime } from "../../../lib/format";
+import { LogoLoader } from "../../../components/LogoLoader";
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { ListLayout } from "../../../components/layouts";
-import { useStageAssignments } from "./api";
+import { stageKey, stagePath, useStageAssignments } from "./api";
+import { usePrivateQuery } from "./privateQueries";
+import { StageForm } from "./StageForm";
 import type { StageScope, StageAssignment } from "./types";
 import { useNow } from "./useNow";
 import { stageAssignmentStateLabel, stageBlockedActionLabel } from "./labels";
@@ -27,4 +30,19 @@ export function StageForms({ scope, onOpen }: { scope: StageScope; onOpen: (resp
       {row.blocked_actions.length ? <p className="text-sm">{t`Required before: ${row.blocked_actions.map(stageBlockedActionLabel).join(", ")}.`}</p> : null}
       <button className="desk-button min-h-11" type="button" onClick={() => onOpen(row.response_id)}>{t`Open ${row.title}`}</button>
     </article>) }} />;
+}
+
+export function LinkedStageForm({ scope, stageFormId, backHref }: {
+  scope: StageScope; stageFormId: number; backHref: string;
+}) {
+  const query = usePrivateQuery<{ id?: number }>([...stageKey(scope), "context", stageFormId],
+    `${stagePath(scope)}/stage-forms/${stageFormId}/context/`);
+  return <div className="grid gap-4">
+    <a className="desk-button justify-self-start" href={backHref}>{t`Back to stage forms`}</a>
+    {query.isPending ? <LogoLoader label={t`Loading form…`} />
+      : !query.error && query.data?.id ? <StageForm scope={scope} responseId={query.data.id} />
+      : <><p role="alert">{t`This form could not be opened.`}</p>
+        {query.error && isRetryable(query.error) ? <button type="button" className="desk-button justify-self-start"
+          onClick={() => void query.refetch()}>{t`Retry`}</button> : null}</>}
+  </div>;
 }

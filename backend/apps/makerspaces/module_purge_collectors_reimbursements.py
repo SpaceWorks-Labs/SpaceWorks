@@ -9,6 +9,7 @@ locator worker, which survives the rows that named them.
 from django.core.exceptions import ValidationError
 
 from .module_purge_collectors_single_model import _cascade_model_labels, _counts
+from .module_purge_operations import delete_rows, previewing
 
 REIMBURSEMENT_PII_LABELS = (
     "event_reimbursements.GrantRequest", "event_reimbursements.GrantAward",
@@ -21,6 +22,12 @@ STAGE_PII_LABELS = (
     "events.StageFormAssignment", "events.StageFormResponse", "events.StageFormResponseRevision",
     "events.StageFormAsset",
 )
+
+
+class ModulePurgeBlocked(ValidationError):
+    def __init__(self, code, blockers):
+        self.purge_blockers = blockers
+        super().__init__({"code": code, "blockers": blockers})
 
 
 def finance_key_context(makerspace, key):
@@ -47,13 +54,14 @@ def purge_preflight(makerspace, key):
         codes = {row["code"] for row in result["blockers"]}
         code = ("unfinished_reimbursements" if codes & {"unfinished_reimbursement_awards",
                 "unfinished_reimbursement_claims"} else sorted(codes)[0])
-        raise ValidationError({"code": code, "blockers": result["blockers"]})
+        raise ModulePurgeBlocked(code, result["blockers"])
     if key == "events":
         from apps.events.staged_forms.purge import preflight as stage_preflight
         try:
             stage_preflight(makerspace=makerspace, module_key="events")
         except ValueError as exc:
-            raise ValidationError({"code": "missing_stage_cleanup_locator"}) from exc
+            code = "missing_stage_cleanup_locator"
+            raise ModulePurgeBlocked(code, [{"code": code, "count": 1}]) from exc
     return result
 
 
@@ -63,7 +71,10 @@ def _reimbursement_rows(makerspace, cursor):
     labels = _cascade_model_labels(ReimbursementProgramme)
     if not ReimbursementProgramme.objects.filter(event__makerspace=makerspace).exists():
         return 0, labels
-    count, deleted = delete(makerspace, cursor)
+    if previewing():
+        count, deleted = delete_rows(ReimbursementProgramme.objects.filter(event__makerspace=makerspace))
+    else:
+        count, deleted = delete(makerspace, cursor)
     return count, labels | frozenset(deleted)
 
 

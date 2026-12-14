@@ -9,7 +9,7 @@ from tests.accounts.account_factories import make_staff
 
 from apps.accounts.models import User
 from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem
-from apps.inventory.models import InventoryProduct
+from apps.inventory.models import InventoryProduct, PublicAvailabilityMode
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
 
 
@@ -45,6 +45,8 @@ def current_loan():
         total_quantity=1,
         issued_quantity=1,
         is_public=True,
+        public_availability_mode=PublicAvailabilityMode.EXACT_COUNT,
+        show_public_count=True,
     )
     HardwareRequestItem.objects.create(
         request=request,

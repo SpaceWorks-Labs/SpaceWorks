@@ -10,6 +10,7 @@ import hashlib
 import io
 import logging
 import re
+from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
@@ -33,17 +34,18 @@ def request_family(family):
     if row is None or not downloads_enabled():
         return []
     pending = []
+    now = timezone.now()
     for weight in row["weights"]:
         if is_bundled(family, weight):
             continue
         font, created = CardFont.objects.get_or_create(family=family, weight=weight)
         if created:
             pending.append(weight)
-        elif font.state == CardFont.State.FAILED:
-            # Compare-and-set: only the caller that flips FAILED -> PENDING queues it, and a
-            # row a concurrent fetch already moved to PENDING/READY is never clobbered.
-            if CardFont.objects.filter(pk=font.pk, state=CardFont.State.FAILED).update(
-                state=CardFont.State.PENDING, error=""
+        elif (font.state == CardFont.State.FAILED
+              or (font.state == CardFont.State.PENDING and font.requested_at <= now - timedelta(minutes=15))):
+            # A stale pending row may have lost its dispatch. The conditional update throttles concurrent retries.
+            if CardFont.objects.filter(pk=font.pk, state=font.state, requested_at=font.requested_at).update(
+                state=CardFont.State.PENDING, error="", requested_at=now,
             ):
                 pending.append(weight)
     if pending:

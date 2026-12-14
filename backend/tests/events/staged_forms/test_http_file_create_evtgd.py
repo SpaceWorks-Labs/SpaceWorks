@@ -32,7 +32,13 @@ def test_stage_file_reservation_is_made_unless_the_event_is_cancelled(stage_uplo
         assert (response.status_code, response.data["code"]) == (409, "event_cancelled"), response.data
         assert not StageFormAsset.objects.exists() and not StageFileCleanup.objects.exists() and signed == []
         return
-    assert response.status_code == 201, response.data
+    assert response.status_code == 201, response.json()
+    assert response.json()["filename"] == "private-filename.png"
     asset = StageFormAsset.objects.get(pk=response.data["asset_id"])
     assert signed[0].staging.key == asset.staging_key != asset.object_key
     assert StageFormAsset.objects.count() == StageFileCleanup.objects.count() == 1
+    detail = client.get(reverse("member-event-stage-file-detail", kwargs={
+        "makerspace_id": env.space.pk, "pk": env.event.pk, "stage_form_id": row.pk, "asset_id": asset.pk,
+    }))
+    assert detail.status_code == 200, detail.json()
+    assert detail.json()["filename"] == "private-filename.png"

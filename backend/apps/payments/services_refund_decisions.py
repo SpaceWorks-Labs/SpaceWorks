@@ -26,7 +26,7 @@ from apps.payments.models import Payment, RefundCase
 from apps.payments.price_drop.approval import is_difference_case, require_decider
 from apps.payments.reconciliation_authority import _require_subject_authority, may_record_cash
 from apps.payments.money import quantize_money
-from apps.payments.refund_policy import precision_ok, refundable_balance
+from apps.payments.refund_policy import case_capture, has_local_capture_rail, precision_ok, refundable_balance
 from apps.payments.services_refund_cases import _lock_payment, _notify, record_case
 
 
@@ -61,9 +61,17 @@ def approve_case(case, *, actor, amount=None, reason="", note="", receipt=None, 
         from apps.payments.refund_ticket_cancel import require_cancel_tickets_allowed
         require_cancel_tickets_allowed(case)
     exhausted = False
+    term_to_end = None
     with transaction.atomic():
         payment, locked = _lock_case(case, actor)
-        balance = refundable_balance(payment)
+        if locked.area == RefundCase.Area.MEMBERSHIP and keep_membership is None:
+            raise RefundNotAllowed(gettext("Choose whether to keep the membership when approving these refunds."),
+                                   "keep_membership_required")
+        capture = case_capture(locked)
+        if locked.separate_capture and (capture is None or capture.captured_amount is None or not has_local_capture_rail(payment)):
+            raise RefundCaseConflict(gettext("This capture cannot be refunded from this charge."),
+                                     "refund_capture_unavailable")
+        balance = refundable_balance(payment, capture=capture)
         if balance <= 0:
             # Refunded outside the case already: nothing left to approve (R7).
             locked.status, locked.decided_at = RefundCase.Status.VOID, timezone.now()
@@ -72,23 +80,27 @@ def approve_case(case, *, actor, amount=None, reason="", note="", receipt=None, 
             exhausted = True
         else:
             refund = _approve_locked(payment, locked, actor=actor, amount=_amount(amount, locked, payment, balance),
-                                     reason=reason or "Refund approved", note=note, receipt=receipt)
+                                     reason=reason or "Refund approved", note=note, receipt=receipt, capture=capture)
+            if not keep_membership and not locked.separate_capture and not is_difference_case(locked):
+                from apps.payments.refund_membership_term import queue_term_end
+                term_to_end = queue_term_end(locked, payment, actor)
     if exhausted:
         raise RefundCaseConflict(gettext("Nothing is left to refund on this charge."), "refund_exceeds_balance",
                                  balance="0.00")
-    if refund.status == refund.Status.PENDING and payment.status == Payment.Status.PAID_ONLINE:
+    if refund.status == refund.Status.PENDING:
         _send_after_commit(refund, actor)
-    if not keep_membership and not is_difference_case(locked):
+    if term_to_end is not None:
         from apps.payments.refund_membership_term import end_term_after_commit
-        end_term_after_commit(locked, payment, actor)
+        end_term_after_commit(locked, actor, term_id=term_to_end)
     if cancel_tickets:
         from apps.payments.refund_ticket_cancel import cancel_tickets_after_commit
         cancel_tickets_after_commit(locked, payment, actor)
     return RefundCase.objects.select_related("payment__makerspace", "refund").get(pk=locked.pk)
 
 
-def _approve_locked(payment, case, *, actor, amount, reason, note, receipt):
-    if payment.status == Payment.Status.PAID_ONLINE:
+def _approve_locked(payment, case, *, actor, amount, reason, note, receipt, capture):
+    online = capture is not None or payment.status == Payment.Status.PAID_ONLINE
+    if online:
         from apps.separability.tombstones import app_is_tombstoned
         if app_is_tombstoned("payments_rail"):
             raise RefundCaseConflict(gettext("Online refunds are not available on this deployment; decline instead."),
@@ -103,9 +115,9 @@ def _approve_locked(payment, case, *, actor, amount, reason, note, receipt):
     case.status, case.approved_amount, case.decision_note = RefundCase.Status.APPROVED, amount, (note or "")[:500]
     case.decided_by, case.decided_at = actor, timezone.now()
     case.save(update_fields=["status", "approved_amount", "decision_note", "decided_by", "decided_at", "updated_at"])
-    if payment.status == Payment.Status.PAID_ONLINE:
+    if online:
         from apps.payments.services_refunds import open_refund_locked
-        refund = open_refund_locked(payment, amount=amount, reason=reason, actor=actor)
+        refund = open_refund_locked(payment, amount=amount, reason=reason, actor=actor, capture=capture)
     else:
         from apps.payments.services_refunds_offline import record_offline_refund
         refund = record_offline_refund(payment, amount=amount, reason=reason, receipt=receipt, actor=actor)

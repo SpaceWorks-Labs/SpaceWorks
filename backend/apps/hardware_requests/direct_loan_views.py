@@ -15,7 +15,9 @@ from apps.hardware_requests.direct_loan_serializers import (
     DirectLoanIssueSerializer, DirectLoanMemberSerializer, DirectLoanReturnSerializer, DirectLoanSerializer,
 )
 from apps.hardware_requests.models import HardwareRequestItem, PublicToolLoan
-from apps.hardware_requests.permissions import CanIssueDirectLoan, CanReturnDirectLoan
+from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER, RETURN_IDEMPOTENCY_HEADER
+from apps.hardware_requests.permissions import (CanIssueDirectLoan, CanListOrIssueDirectLoan, CanReturnDirectLoan,
+                                               scope_direct_loan_list)
 from apps.hardware_requests.view_helpers import ACTION_ERROR_RESPONSES, ERROR_503
 from apps.makerspaces.guards import require_feature
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
@@ -24,13 +26,11 @@ from apps.makerspaces.platform import module_enabled
 
 
 class DirectLoanListCreateView(generics.ListAPIView):
-    permission_classes = [CanIssueDirectLoan]
+    permission_classes = [CanListOrIssueDirectLoan]
     serializer_class = DirectLoanSerializer
 
     def get_queryset(self):
         makerspace_id = self.kwargs["makerspace_id"]
-        require_feature(makerspace_id, "inventory.self_checkout")
-        _require(self.request.user, rbac.Action.ISSUE_DIRECT_LOAN, makerspace_id)
         queryset = PublicToolLoan.objects.select_related(
             "container", "request", "request__issued_by", "requester"
         ).prefetch_related(
@@ -39,6 +39,7 @@ class DirectLoanListCreateView(generics.ListAPIView):
                 queryset=HardwareRequestItem.objects.select_related("product").order_by("product__name"),
             )
         ).filter(makerspace_id=makerspace_id, source=PublicToolLoan.Source.ADMIN_DIRECT)
+        queryset = scope_direct_loan_list(self.request.user, makerspace_id, queryset)
         status_filter = self.request.query_params.get("status")
         if status_filter:
             queryset = queryset.filter(status=status_filter)
@@ -68,10 +69,6 @@ class DirectLoanListCreateView(generics.ListAPIView):
         # UX-PRO-FIX-2 (DEEP-UX-3 A14): `?id=` narrows to one handout for a stable per-loan link; a
         # malformed id matches nothing. Kept out of get_queryset so its reviewed D04 time pin stays valid.
         queryset = super().filter_queryset(queryset)
-        # Decision 963: a unit/grouping-limited handover desk reads only the handouts of members in its scope.
-        from apps.makerspaces.member_unit_scope import narrow_user_queryset
-        queryset = narrow_user_queryset(queryset, self.request.user, self.kwargs["makerspace_id"], "requester_id",
-                                        rbac.Action.ISSUE_DIRECT_LOAN)
         loan_id = self.request.query_params.get("id")
         if loan_id is None:
             return queryset
@@ -82,7 +79,7 @@ class DirectLoanListCreateView(generics.ListAPIView):
         tags=["Admin requests"],
         summary="Issue direct handout without public request",
         description="Commits issue evidence and one source-backed hardware issued confirmation for the borrower and authorized staff. Confirmed-contact compatibility remains email-only.",
-        request=DirectLoanIssueSerializer,
+        request=DirectLoanIssueSerializer, parameters=[IDEMPOTENCY_HEADER],
         responses={201: DirectLoanSerializer, **ACTION_ERROR_RESPONSES, 503: ERROR_503},
     )
     def post(self, request, makerspace_id, *args, **kwargs):
@@ -104,6 +101,7 @@ class DirectLoanListCreateView(generics.ListAPIView):
             items=serializer.validated_data.get("items") or [],
             container_id=container_id,
             kit_checklist=serializer.validated_data["kit_checklist"],
+            idempotency_key=request.headers.get("Idempotency-Key", ""),
         )
         return Response(DirectLoanSerializer(loan).data, status=status.HTTP_201_CREATED)
 
@@ -115,7 +113,7 @@ class DirectLoanReturnView(APIView):
         tags=["Admin requests"],
         summary="Return direct handout loan",
         description="Commits return evidence, remarks and the final hardware return outcome confirmation. Refused or replayed commands create no new notification.",
-        request=DirectLoanReturnSerializer,
+        request=DirectLoanReturnSerializer, parameters=[RETURN_IDEMPOTENCY_HEADER],
         responses={200: DirectLoanSerializer, **ACTION_ERROR_RESPONSES, 503: ERROR_503},
     )
     def post(self, request, pk, *args, **kwargs):
@@ -135,7 +133,8 @@ class DirectLoanReturnView(APIView):
         if allowed is not rbac.ALL:
             queryset = queryset.filter(makerspace_id__in=allowed)
         loan = get_object_or_404(queryset, pk=pk)
-        require_feature(loan.makerspace, "inventory.self_checkout")
+        if loan.status != PublicToolLoan.Status.CHECKED_OUT:
+            require_feature(loan.makerspace, "inventory.self_checkout")
         _require(request.user, rbac.Action.RETURN_REQUEST, loan.makerspace_id)
         serializer = DirectLoanReturnSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -146,6 +145,9 @@ class DirectLoanReturnView(APIView):
             serializer.validated_data["notes"],
             serializer.validated_data["resolutions"],
             qr_payload=serializer.validated_data.get("qr_payload", ""),
+            capture_source=serializer.validated_data["capture_source"],
+            allow_partial=serializer.validated_data["allow_partial"],
+            operation_key=request.headers.get("Idempotency-Key", ""),
             kit_checklist=serializer.validated_data["kit_checklist"],
         )
         return Response(DirectLoanSerializer(returned).data)

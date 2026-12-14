@@ -165,9 +165,10 @@ rows inside a request or job bound to a makerspace, but views must still scope e
   eligible scanned/selected tool.
 - Hardware **cannot be returned** without a return photo and a return remark/notes.
 - Issued quantity cannot exceed accepted quantity without authorized workflow permission.
-- **Handover is a built-in role again.** It issues accepted requests, creates **direct handouts**, processes
-  scoped returns, uploads evidence and collects completed machine jobs through the same evidence/QR/remark/
-  audit workflow as staff. It cannot accept/reject requests, edit inventory or manage QR on its own;
+- **Handover is a fixed built-in staff role.** Grant `handover` on the person's staff-track membership
+  through `POST /api/v1/admin/makerspaces/<id>/staff-roles/`. The role issues accepted requests, creates
+  **direct handouts**, processes scoped returns, uploads evidence and collects completed machine jobs
+  through the same evidence/QR/remark/audit workflow as staff. It cannot accept/reject requests, edit inventory or manage QR on its own;
   combining it with another built-in adds that role's actions. `rbac.HANDOUT_ACTIONS` defines handover-only
   console narrowing, not a grant ceiling. The `guest-admin/` **URL paths** in `hardware_requests/urls.py`
   remain the handover API surface (module key `guest_handover`); renaming them would break clients.
@@ -334,6 +335,8 @@ rows inside a request or job bound to a makerspace, but views must still scope e
   (`python scripts/ci/check_rules.py` locally) over tracked, non-migration, non-test, non-generated files in
   `backend/apps`, `backend/config` and `frontend/src`. Django loads `config.settings`, which assembles
   the domain settings sections in order. The line-ceiling allowlist is empty.
+  **Worktree census (2026-12-14).** With the CI source types and exclusions, `backend/apps/` has 0
+  files over 300 lines and `frontend/src/` has 0. The over-ceiling file list is empty in both trees.
   `backend/tests/` is exempt from the ceiling.
   **Split an over-ceiling file in its own commit before adding to it**, and when splitting one that other
   modules import from, check for guards pinned to its path: `tests/makerspaces/test_tenant_servability_guard.py`

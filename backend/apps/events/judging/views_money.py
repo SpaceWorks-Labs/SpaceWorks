@@ -6,12 +6,12 @@ from rest_framework.response import Response
 from . import deposits, team_charges
 from .api_common import MONEY, PrivateView, paginated, schema
 from .serializers import CommandInput
-from .serializers_money import DepositSettlementRead, MissingTeamChargeRead, TeamChargeRead
+from .serializers_money import DepositSettlementRead, MissingTeamChargeRead, TeamChargeActionInput, TeamChargeRead
 
 
 class MissingTeamCharges(PrivateView):
     @schema(response=MissingTeamChargeRead(many=True), page=True,
-            description="Confirmed teams whose team charge was never raised (a failed signal). events.paid_teams.")
+            description="Confirmed teams missing a charge and closed teams whose charge still needs closing.")
     def get(self, request, pk):
         return paginated(request, team_charges.missing(pk, actor=request.user), MissingTeamChargeRead)
 
@@ -19,9 +19,9 @@ class MissingTeamCharges(PrivateView):
 class TeamChargeRaise(PrivateView):
     command_permission = "manage_hackathon"
 
-    @schema(request=CommandInput, response=TeamChargeRead,
-            description="Raise the team's missing charge on its leader now (idempotent; expected_version 0). "
-                        "404 when the team owes no charge.")
+    @schema(request=TeamChargeActionInput, response=TeamChargeRead,
+            description="Raise the team's missing charge by default. Send action=close to retry closure "
+                        "after commit for a disbanded or rejected team. A closed charge never issues a refund by itself.")
     def post(self, request, pk, team_id):
         return Response(team_charges.raise_now(pk, team_id, actor=request.user, data=request.data))
 
@@ -42,6 +42,7 @@ class DepositSettle(PrivateView):
     @schema(request=CommandInput, response=DepositSettlementRead,
             description="G10: staff approve the settlement batch once, after the event (expected_version = the "
                         "options version). Attendees get refund DUE cases staff still approve; no-shows keep the "
-                        "charge. 409 already_settled / event_not_ended.")
+                        "charge. Repeating with the current options version retries unfinished closures. "
+                        "409 already_settled / event_not_ended.")
     def post(self, request, pk):
         return Response(deposits.settle(pk, actor=request.user, data=request.data))

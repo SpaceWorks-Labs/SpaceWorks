@@ -13,11 +13,15 @@ it("renews through the staff route and refreshes queues and timeline", async () 
   const invalidate = vi.spyOn(client, "invalidateQueries");
   render(<QueryClientProvider client={client}><StaffLoanRenew makerspaceId={7} requestId={12} /></QueryClientProvider>);
   fireEvent.click(screen.getByRole("button", { name: "Renew loan" }));
-  await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/makerspace/7/loans/12/renew", { method: "POST", body: "{}" }));
+  await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/makerspace/7/loans/12/renew", { method: "POST", body: "{}",
+    headers: { "Idempotency-Key": expect.stringMatching(/^[0-9a-f-]{36}$/) } }));
   await waitFor(() => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["active", 7] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["direct-loans", 7] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["request-timeline", 12] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["ledger", 7] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["ledger", "all"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["dashboard", 7] });
   });
 });
 

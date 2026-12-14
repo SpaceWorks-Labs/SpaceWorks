@@ -25,6 +25,7 @@ admin-machine-service-file-url admin-machine-service-payment-mark-offline
 admin-machine-service-payment-waive admin-machine-service-printer-pool-adjustments
 admin-machine-service-printer-pool-detail admin-machine-service-printer-pools
 admin-machine-service-printer-typed-manual-usage admin-machine-service-report
+admin-machine-service-public-printer-queue
 admin-machine-service-request-accept admin-machine-service-request-complete
 admin-machine-service-request-fail admin-machine-service-request-reject
 admin-machine-service-request-reprint admin-machine-service-request-start admin-machine-set-status
@@ -77,7 +78,7 @@ admin-activity admin-asset-warranty admin-audit-logs admin-audit-verification-de
 admin-bookable-space-booking-rules admin-bookable-space-clone
 admin-bookable-space-deactivate admin-bookable-space-detail admin-bookable-space-image-delete
 admin-bookable-space-image-finalize admin-bookable-space-image-presign
-admin-bookable-space-list-create admin-bookable-space-photo admin-bookable-space-photo-order
+admin-bookable-space-list-create admin-bookable-space-reactivate admin-bookable-space-photo admin-bookable-space-photo-order
 admin-bookable-space-photo-presign admin-bookable-space-photos admin-booking-approve
 admin-booking-arrival-confirm admin-booking-arrival-depart admin-booking-arrival-resolve
 admin-booking-arrival-reverse admin-booking-broadcast-cancel admin-booking-broadcast-queue
@@ -120,7 +121,7 @@ admin-event-staff-invite-revoke admin-event-staff-invites admin-event-ticket-det
 admin-event-tickets admin-event-website-asset-detail admin-event-website-assets
 admin-event-website-content admin-event-website-delay admin-event-website-release admin-inventory
 admin-inventory-adjust-quantity admin-inventory-convert-tracking admin-inventory-asset-detail admin-inventory-asset-fix-status
-admin-inventory-asset-qr-history admin-inventory-assets admin-inventory-chain-of-custody
+admin-inventory-asset-qr-history admin-inventory-asset-retire admin-inventory-assets admin-inventory-chain-of-custody
 admin-inventory-detail admin-inventory-export admin-inventory-image admin-inventory-lending-history
 admin-inventory-qr-history admin-invitation-request-decline admin-invitation-request-invite
 admin-invitation-requests admin-kiosk-replay-detail admin-kiosk-replay-list
@@ -222,6 +223,8 @@ PLATFORM_ONLY_ROUTES = frozenset("""
 admin-platform-mobile-readiness platform-analytics platform-analytics-makerspaces
 platform-tenant-report-catalog platform-tenant-analytics platform-tenant-dashboard
 platform-tenant-report-export
+platform-tenant-report-estimate platform-tenant-report-job platform-tenant-report-job-detail
+platform-tenant-report-download platform-tenant-report-ticket
 admin-makerspace-restores admin-space-restore admin-space-restore-confirm admin-space-restore-abort
 admin-backup-schedule
 """.split())

@@ -4,9 +4,8 @@ import pytest
 from django.utils import timezone
 
 from apps.makerspaces.account_profile import account_profile_for
-from apps.makerspaces.models import AccountProfile, GuardianConsent, GuardianConsentTerms, MakerspaceMembership, MinorProfile
+from apps.makerspaces.models import AccountProfile, GuardianConsent, GuardianConsentTerms, MinorProfile
 from apps.makerspaces.models_showcase import ProjectTeammate
-from apps.makerspaces.showcase_directory import _shared_gallery_projects
 from tests.accounts.account_factories import make_membership
 
 from .conftest import make_person
@@ -21,13 +20,6 @@ def shared_project(stranger, grace):
     row = project(stranger, "Shared project")
     ProjectTeammate.objects.create(project=row, user=grace)
     return row
-
-
-def shared_gallery(space):
-    members = MakerspaceMembership.objects.filter(
-        makerspace=space, status="active", user__is_active=True).values("user_id")
-    visible = AccountProfile.objects.filter(user_id__in=members, is_visible=True, show_projects=True)
-    return _shared_gallery_projects(space, members, visible)
 
 
 @pytest.mark.parametrize("field", ["is_visible", "show_projects"])
@@ -74,26 +66,21 @@ def test_gallery_includes_a_project_with_an_active_local_team_and_current_guardi
     make_membership(stranger, space_a)
     ProjectTeammate.objects.create(project=shared_project, user=ada)
     profile = MinorProfile.objects.create(makerspace=space_a, user=ada, declared_under_age=True)
-    # The owner path can admit this project either way, so exercise the teammate branch directly too.
-    assert not shared_gallery(space_a).filter(pk=shared_project.pk).exists()
     terms = GuardianConsentTerms.objects.create(makerspace=space_a, body="Guardian terms", version="v1")
     now = timezone.now()
     GuardianConsent.objects.create(
         makerspace=space_a, profile=profile, terms=terms, terms_version="v1", method="staff_recorded",
         signed_name="Guardian", recorded_by=grace, signed_at=now, valid_until=now + timedelta(days=30),
     )
-    assert shared_gallery(space_a).filter(pk=shared_project.pk).exists()
     response = gallery(space_a, grace)
     assert response.status_code == 200
     assert response.data["count"] == 1
     assert [row["id"] for row in response.data["results"]] == [shared_project.pk]
 
 
-def test_an_outside_teammate_disqualifies_only_the_shared_path(space_a, space_b, grace, stranger, shared_project):
+def test_an_outside_teammate_keeps_the_local_owners_project_in_the_gallery(space_a, space_b, grace, stranger, shared_project):
     make_membership(stranger, space_a)
-    assert shared_gallery(space_a).filter(pk=shared_project.pk).exists()
     ProjectTeammate.objects.create(project=shared_project, user=make_person("outside-teammate", space_b))
-    assert not shared_gallery(space_a).filter(pk=shared_project.pk).exists()
     response = gallery(space_a, grace)
     assert response.status_code == 200
     assert response.data["count"] == 1

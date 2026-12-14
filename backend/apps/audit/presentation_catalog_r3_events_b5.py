@@ -14,6 +14,8 @@ ENTRIES = (
     P("event.series_invite.revoked", gettext_noop("Series invite list entry removed")),
     P("event.registration.pay_window_opened", gettext_noop("Payment window opened for a place")),
     P("event.registration.pay_window_expired", gettext_noop("Payment window ran out and the place was released")),
+    P("event.registration.pay_window_cleared", gettext_noop("Payment window cleared")),
+    P("event.pay_windows_cleared", gettext_noop("Payment windows cleared for the event")),
     P("event.checkin_list.reordered", gettext_noop("Check-in lists reordered")),
     P("event.checkin_list.restored", gettext_noop("Check-in list restored")),
     P("event.checkin_list.scan_undone", gettext_noop("Check-in list collection undone")),

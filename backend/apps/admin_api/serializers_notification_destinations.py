@@ -102,7 +102,7 @@ class NotificationDestinationWriteSerializer(serializers.Serializer):
         required=False, allow_blank=True, write_only=True, min_length=16, max_length=512,
         trim_whitespace=False,
     )
-    is_active = serializers.BooleanField(required=False, default=True)
+    is_active = serializers.BooleanField(required=False)
     payload_version = serializers.ChoiceField(choices=(1, 2), required=False)
     scope = DestinationScopeSerializer(required=False)
 
@@ -118,11 +118,13 @@ class NotificationDestinationWriteSerializer(serializers.Serializer):
             raise serializers.ValidationError({"label": [UniqueValidator.message]}, code="unique")
 
     def validate(self, attrs):
-        channel = attrs["channel"]
-        chat_id = (attrs.get("telegram_chat_id") or "").strip()
-        webhook = (attrs.get("webhook_url") or "").strip()
         existing = self.context.get("instance")
-        attrs.setdefault("payload_version", existing.payload_version if existing else 1)
+        channel = attrs.get("channel", existing.channel if existing else None)
+        attrs["channel"] = channel
+        if "is_active" not in self.initial_data:
+            attrs.pop("is_active", None)
+        chat_id = (attrs.get("telegram_chat_id", existing.telegram_chat_id if existing else "") or "").strip()
+        webhook = (attrs.get("webhook_url") or "").strip()
         has_stored_webhook = bool(existing.webhook_url) if existing else False
 
         if channel == ChatNotificationChannel.TELEGRAM:
@@ -164,3 +166,7 @@ class NotificationDestinationWriteSerializer(serializers.Serializer):
                 {"channel": gettext("A destination's channel cannot be changed.")}
             )
         return attrs
+
+
+class NotificationDestinationUpdateSerializer(NotificationDestinationWriteSerializer):
+    channel = serializers.ChoiceField(choices=ChatNotificationChannel.choices, required=False)

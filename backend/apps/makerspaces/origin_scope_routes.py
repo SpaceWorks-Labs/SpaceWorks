@@ -1,4 +1,5 @@
 from django.apps import apps
+from django.db import DatabaseError
 
 # Thin barrel over the route tables: every table is re-exported here, so
 # `from apps.makerspaces.origin_scope_routes import X` keeps resolving.
@@ -72,12 +73,16 @@ def request_route_targets(request, view=None):
     return url_name, target_set, invalid, route_recognized
 
 
-def authoritative_route_resolution(request, view=None):
-    """Return non-raising authoritative targets plus whether the route is known."""
+def authoritative_route_resolution(request, view=None, *, raise_database_errors=False):
+    """Resolve authoritative targets and let the source gate require a successful lookup."""
     try:
         _name, targets, invalid, recognized = _authoritative_route_targets(
             request, view
         )
+    except DatabaseError:
+        if raise_database_errors:
+            raise
+        return set(), False
     except Exception:
         return set(), False
     return (targets if recognized and not invalid else set()), recognized

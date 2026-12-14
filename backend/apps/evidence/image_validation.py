@@ -1,6 +1,6 @@
 from io import BytesIO
 
-from PIL import Image, UnidentifiedImageError
+from PIL import Image
 
 
 IMAGE_MIME_BY_FORMAT = {
@@ -12,10 +12,12 @@ IMAGE_MIME_BY_FORMAT = {
 
 def image_mime_from_bytes(data):
     try:
-        image = Image.open(BytesIO(data))
-        detected = IMAGE_MIME_BY_FORMAT.get(image.format)
-        image.verify()
-    except (OSError, UnidentifiedImageError):
+        with Image.open(BytesIO(data)) as image:
+            if Image.MAX_IMAGE_PIXELS and image.width * image.height > Image.MAX_IMAGE_PIXELS:
+                return None
+            detected = IMAGE_MIME_BY_FORMAT.get(image.format)
+            image.verify()
+    except (OSError, Image.DecompressionBombError, Image.DecompressionBombWarning):
         return None
     return detected
 

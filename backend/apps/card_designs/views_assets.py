@@ -5,9 +5,9 @@ from collections.abc import Mapping
 from django.utils.translation import gettext
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, PolymorphicProxySerializer, extend_schema
 from rest_framework import status
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -17,7 +17,8 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
 from apps.openapi_errors import errors
-from .serializers_openapi import CardAssetUploadSerializer, FontPrepareRequestSerializer, FontPrepareResultSerializer
+from .serializers_openapi import (CardAssetUploadSerializer, FontCoverageSerializer, FontPrepareRequestSerializer,
+                                 FontPrepareResultSerializer, FontSubsetManifestSerializer)
 
 from . import assets, font_fetch, font_store, fonts
 from .authority import design_for, require_edit
@@ -131,14 +132,14 @@ class CardFontFileView(APIView):
 
     @extend_schema(tags=TAGS, operation_id="admin_card_design_font_file",
                    summary="A card font file for the designer (served by this app, never Google)",
-                   request=None, responses={(200, "font/ttf"): OpenApiTypes.BINARY, **errors(401, 403, 404)})
+                   parameters=[OpenApiParameter("coverage", bool, description="Return a face's CJK coverage instead of bytes."),
+                               OpenApiParameter("subset", str, description="Subset id from the canvas-fallback/0 manifest.")],
+                   description="The canvas-fallback family at weight 0 returns the bundled Noto subset manifest or the named subset.",
+                   request=None, responses={(200, "font/ttf"): OpenApiTypes.BINARY,
+                   (200, "application/json"): PolymorphicProxySerializer(component_name="CardFontMetadata",
+                       serializers=[FontCoverageSerializer, FontSubsetManifestSerializer], resource_type_field_name=None),
+                   **errors(401, 403, 404)})
     def get(self, request, pk, family_slug, weight):
         require_edit(request.user, design_for(request.user, pk))
-        family = fonts.canonical(next((name for name in [*fonts.BRAND, *fonts.LEGACY_FAMILIES, *fonts.catalogue(),
-                                                         *fonts.bundled_noto()] if fonts.slug(name) == family_slug), None))
-        data = font_store.font_bytes(family, weight) if family else None
-        if data is None:
-            raise NotFound()
-        response = HttpResponse(data, content_type="font/ttf")
-        response["Cache-Control"] = "private, max-age=86400"
-        return response
+        return font_store.canvas_font_response(family_slug, weight, subset=request.query_params.get("subset"),
+                                               coverage=request.query_params.get("coverage") == "true")

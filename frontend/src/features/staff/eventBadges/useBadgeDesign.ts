@@ -39,7 +39,7 @@ export function useBadgeDesign(design: CardDesign, { canEdit, eventTitle, organi
   const latest = useRef(settings);
   const revision = useRef(design.revision);
   const timer = useRef<number | null>(null);
-  const inFlight = useRef(false);
+  const inFlight = useRef<Promise<void> | null>(null);
   const dirty = useRef(false);
   // False after a save the server refused or that went to the device copy instead; true once one lands.
   const lastSaveOk = useRef(true);
@@ -62,31 +62,33 @@ export function useBadgeDesign(design: CardDesign, { canEdit, eventTitle, organi
   const save = useCallback(async () => {
     if (!canEdit) return;
     if (timer.current) { window.clearTimeout(timer.current); timer.current = null; }
-    if (inFlight.current) { dirty.current = true; return; }
+    if (inFlight.current) return inFlight.current;
     if (typeof navigator !== "undefined" && navigator.onLine === false) { keepOnDevice(); return; }
-    inFlight.current = true;
     dirty.current = false;
     setStatus("saving");
-    try {
-      const saved = await saveBadge(design.id, latest.current, revision.current);
-      revision.current = saved.revision;
-      client.setQueryData(designKey(design.id), saved);
-      clearDeviceDraft(design.id);
-      lastSaveOk.current = true;
-      setError(null);
-      setConflict(false);
-      setStatus("saved");
-      inFlight.current = false;
-      if (dirty.current) schedule();
-    } catch (failure) {
-      inFlight.current = false;
-      if (!(failure instanceof StructuredApiError)) { keepOnDevice(); return; }
-      lastSaveOk.current = false;
-      writeDeviceDraft(design.id, revision.current, asDocument(latest.current));
-      setConflict(failure.status === 409);
-      setStatus("error");
-      setError(failure.status === 409 ? null : failure.message);
-    }
+    const saving = (async () => {
+      try {
+        const saved = await saveBadge(design.id, latest.current, revision.current);
+        revision.current = saved.revision;
+        client.setQueryData(designKey(design.id), saved);
+        clearDeviceDraft(design.id);
+        lastSaveOk.current = true;
+        setError(null);
+        setConflict(false);
+        if (dirty.current) schedule();
+        else setStatus("saved");
+      } catch (failure) {
+        if (timer.current) { window.clearTimeout(timer.current); timer.current = null; }
+        if (!(failure instanceof StructuredApiError)) { keepOnDevice(); return; }
+        lastSaveOk.current = false;
+        writeDeviceDraft(design.id, revision.current, asDocument(latest.current));
+        setConflict(failure.status === 409);
+        setStatus("error");
+        setError(failure.status === 409 ? null : failure.message);
+      }
+    })().finally(() => { inFlight.current = null; });
+    inFlight.current = saving;
+    return saving;
   }, [canEdit, client, design.id, keepOnDevice, schedule]);
   saveRef.current = save;
 
@@ -119,7 +121,7 @@ export function useBadgeDesign(design: CardDesign, { canEdit, eventTitle, organi
 
   /** Take a server copy as the working copy (an import, a restart, or "load their version"). */
   const adopt = useCallback((fresh: CardDesign, record = false) => {
-    if (timer.current) window.clearTimeout(timer.current);
+    if (timer.current) { window.clearTimeout(timer.current); timer.current = null; }
     if (record) history.record(latest.current);
     revision.current = fresh.revision;
     dirty.current = false;
@@ -145,10 +147,6 @@ export function useBadgeDesign(design: CardDesign, { canEdit, eventTitle, organi
     return () => window.removeEventListener("online", onOnline);
   }, [canEdit, conflict, status]);
 
-  // Leaving with a save still waiting: send it now rather than dropping it.
-  useEffect(() => () => {
-    if (timer.current) { window.clearTimeout(timer.current); void saveRef.current(); }
-  }, []);
 
   const fetchFresh = useCallback(() => client.fetchQuery({ queryKey: designKey(design.id), staleTime: 0,
     queryFn: () => staffRequest<CardDesign>(`/admin/card-designs/${design.id}`) }), [client, design.id]);
@@ -169,7 +167,11 @@ export function useBadgeDesign(design: CardDesign, { canEdit, eventTitle, organi
   const discardDevice = useCallback(() => { clearDeviceDraft(design.id); setDevice(null); }, [design.id]);
 
   /** Save now (before a publish, an import or a convert); resolves once the server has the design. */
-  const flush = useCallback(async () => { if (dirty.current || timer.current) await saveRef.current(); }, []);
+  const flush = useCallback(async () => {
+    if (inFlight.current) await inFlight.current;
+    while (timer.current) await saveRef.current();
+  }, []);
+  useEffect(() => () => { void flush(); }, [flush]);
   /** After `flush`: true when the server holds exactly the working copy (nothing waiting, last save landed). */
   const isSaved = useCallback(() => lastSaveOk.current && !dirty.current && !timer.current && !inFlight.current, []);
 

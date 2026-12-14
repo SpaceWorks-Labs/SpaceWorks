@@ -66,6 +66,7 @@ class LedgerEntry(models.Model):
                                      related_name="+")
     machine_type_label = models.CharField(max_length=120, blank=True, default="")
     event = models.ForeignKey("events.Event", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    event_id_snapshot = models.PositiveBigIntegerField(null=True, blank=True, editable=False)
     category = models.CharField(max_length=48, validators=[slug_validator])
     method = models.CharField(max_length=16, choices=Method.choices)
     account = models.CharField(max_length=8, choices=Account.choices)
@@ -111,10 +112,13 @@ class LedgerEntry(models.Model):
 
     def save(self, *args, **kwargs):
         if self.pk:
-            original = type(self).objects.filter(pk=self.pk).values("voided_at").first()
+            original = type(self).objects.filter(pk=self.pk).values("voided_at", "event_id_snapshot").first()
             if original and original["voided_at"] is not None:
                 raise ValidationError(gettext("A voided ledger entry is final."))
+            if original and original["event_id_snapshot"] != self.event_id_snapshot:
+                raise ValidationError(gettext("The ledger entry's event snapshot is final."))
         else:
+            self.event_id_snapshot = self.event_id
             self.full_clean()
         return super().save(*args, **kwargs)
 

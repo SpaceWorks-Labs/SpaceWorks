@@ -45,6 +45,9 @@ class EventVenueFee(models.Model):
                                  validators=[MinValueValidator(0)])
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.CONFIGURED)
     charged_at = models.DateTimeField(null=True, blank=True)
+    charge_attempts = models.PositiveIntegerField(default=0)
+    last_charge_error = models.CharField(max_length=64, blank=True, default="")
+    charge_retry_blocked = models.BooleanField(default=False)
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
                                    related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)

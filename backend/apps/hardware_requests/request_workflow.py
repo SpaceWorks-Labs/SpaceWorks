@@ -13,10 +13,10 @@ from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.workflow_errors import (
     InvalidTransition,
     RequestValidationError,
-    RequesterBlocked,
 )
-from apps.hardware_requests.workflow_utils import locked_request
+from apps.hardware_requests.workflow_utils import lock_active_borrower, locked_request
 from apps.inventory import availability
+from apps.inventory.availability_stock import product_stock, stock_changes
 from apps.makerspaces.models import Makerspace
 
 
@@ -50,6 +50,7 @@ def submit_request(
     pickup_from=None,
     pickup_until=None,
     waitlist_entry_id=None,
+    submission_key=None,
 ):
     require_member_account(requester_principal)
     with transaction.atomic():
@@ -59,20 +60,28 @@ def submit_request(
         assert_write_allowed(makerspace.id)
         assert_mapped_write_allowed(makerspace.id)
         makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        if submission_key is not None:
+            prior = submission_key.replay(makerspace)
+            if prior is not None:
+                return prior
         from apps.managed_hosting.extra_quotas import check_extra_quota
         check_extra_quota(makerspace, "hardware_requests_monthly")  # decision 328a: refuses only a NEW request
         requester_principal = lock_obligation_owner(requester_principal)
         from apps.hardware_requests.request_submission_locked import submit_locked
-        return submit_locked(
+        request = submit_locked(
             makerspace, items, requested_for, requester_principal=requester_principal,
             contact_snapshot=contact_snapshot, audit_actor=audit_actor,
             account_less_marker=account_less_marker, contact_key=contact_key,
             pickup_from=pickup_from, pickup_until=pickup_until, waitlist_entry_id=waitlist_entry_id,
         )
+        if submission_key is not None:
+            submission_key.record(request)
+        return request
 
 
 def accept_request(actor, request, accepted=None):
     with transaction.atomic():
+        Makerspace.objects.select_for_update().get(pk=request.makerspace_id)
         locked = locked_request(request)
         if locked.status != HardwareRequest.Status.PENDING_APPROVAL:
             raise InvalidTransition(
@@ -80,6 +89,7 @@ def accept_request(actor, request, accepted=None):
                     status=gettext(locked.get_status_display()).lower())
             )
 
+        lock_active_borrower(locked.makerspace, locked.requester)
         items = list(locked.items.select_related("product").order_by("product_id"))
         if accepted is not None:
             unknown = set(accepted) - {item.pk for item in items}
@@ -113,6 +123,9 @@ def accept_request(actor, request, accepted=None):
         # transaction (release then reserve under the same product lock).
         from apps.hardware_requests import waitlist
         waitlist.convert_claim(locked)
+        stock_before = product_stock(
+            locked.makerspace_id, [item.product_id for item in items if item.accepted_quantity], lock=True,
+        )
         # reserve_for_request now runs the individual-asset guard under its own
         # product row lock, so the check and the reservation can't race apart.
         availability.reserve_for_request(locked)
@@ -130,7 +143,14 @@ def accept_request(actor, request, accepted=None):
             "request.accepted",
             makerspace=locked.makerspace,
             target=locked,
-            meta={"accepted": {item.pk: item.accepted_quantity for item in items}},
+            meta={
+                "accepted": {item.pk: item.accepted_quantity for item in items},
+                "items": [
+                    {"item_id": item.pk, "product_id": item.product_id, "accepted": item.accepted_quantity}
+                    for item in items
+                ],
+                "stock": list(stock_changes(locked.makerspace_id, stock_before).values()),
+            },
         )
         notifications.notify_request_accepted(locked)
         return locked

@@ -17,6 +17,9 @@ from apps.accounts.models import User
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.views_membership_l4_common import staff_space
 from apps.admin_api.views_roles import ERRORS
+from apps.core.ascii_int import ascii_int
+from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER, SubmissionKey
+from apps.hardware_requests.workflow_errors import RequestValidationError
 from apps.makerspaces import volunteer_credit, volunteer_hours
 from apps.makerspaces.models import MakerspaceMembership, VolunteerCredit, VolunteerHourEntry
 from apps.makerspaces.serializers_community import (
@@ -33,13 +36,23 @@ class _Pager(PageNumberPagination):
     page_size = 24
 
 
+def _member_filter(rows, request):
+    raw = request.query_params.get("member_id")
+    if raw is None or raw == "":
+        return rows
+    member_id = ascii_int(raw)
+    if member_id is None:
+        raise RequestValidationError(gettext("Give a valid member id."), code="invalid_member_id")
+    return rows.filter(member_id=member_id)
+
+
 class VolunteerHoursListView(APIView):
     permission_classes = [IsActiveStaff]
     pagination_class = _Pager
 
     @extend_schema(tags=[TAG], summary="List volunteer hour entries",
                    description="Requires manage_members and membership.volunteer_credit. Filter by `status` "
-                               "(pending, approved, rejected) or `member_id`.",
+                               "(pending, approved, rejected) or `member_id`. Invalid IDs return 400 `invalid_member_id`.",
                    parameters=[OpenApiParameter("status", str), OpenApiParameter("member_id", int)],
                    responses={200: VolunteerEntrySerializer(many=True), **ERRORS})
     def get(self, request, makerspace_id):
@@ -47,16 +60,16 @@ class VolunteerHoursListView(APIView):
         rows = VolunteerHourEntry.objects.filter(makerspace=space).select_related("member")
         if request.query_params.get("status") in VolunteerHourEntry.Status.values:
             rows = rows.filter(status=request.query_params["status"])
-        if request.query_params.get("member_id", "").isdigit():
-            rows = rows.filter(member_id=int(request.query_params["member_id"]))
+        rows = _member_filter(rows, request)
         pager = _Pager()
         return pager.get_paginated_response(
             VolunteerEntrySerializer(pager.paginate_queryset(rows, request), many=True).data)
 
     @extend_schema(tags=[TAG], summary="Log volunteer hours for a member",
                    description="Staff-logged hours are approved at once and may convert into a credit. The "
-                               "member must hold an active membership. Audited.",
-                   request=VolunteerLogInputSerializer, responses={201: VolunteerEntrySerializer, **ERRORS})
+                               "member must hold an active membership. A matching key replays with 200. Audited.",
+                   parameters=[IDEMPOTENCY_HEADER], request=VolunteerLogInputSerializer,
+                   responses={200: VolunteerEntrySerializer, 201: VolunteerEntrySerializer, **ERRORS})
     def post(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, FEATURE)
         data = VolunteerLogInputSerializer(data=request.data)
@@ -65,8 +78,11 @@ class VolunteerHoursListView(APIView):
         member = User.objects.filter(pk=values.pop("member_id", None), pk__in=MakerspaceMembership.objects.filter(makerspace=space, status="active").values("user_id")).first()  # gmem3: no account oracle
         if member is None:
             raise NotFound(gettext("No account matches that member."))
-        entry = volunteer_hours.log_hours(request.user, space, member, by_staff=True, **values)
-        return Response(VolunteerEntrySerializer(entry).data, status=status.HTTP_201_CREATED)
+        key = SubmissionKey.parse(request.headers.get("Idempotency-Key"), actor=request.user,
+                                  operation="volunteer_hours_log", payload={**values, "member_id": member.pk})
+        entry, replayed = volunteer_hours.log_staff_hours(request.user, space, member, key=key, **values)
+        return Response(VolunteerEntrySerializer(entry).data,
+                        status=status.HTTP_200_OK if replayed else status.HTTP_201_CREATED)
 
 
 class VolunteerHoursDecideView(APIView):
@@ -104,14 +120,14 @@ class VolunteerCreditListView(APIView):
     pagination_class = _Pager
 
     @extend_schema(tags=[TAG], summary="List volunteer credits",
-                   description="Requires manage_members and membership.volunteer_credit. Filter by `member_id`.",
+                   description="Requires manage_members and membership.volunteer_credit. Filter by `member_id`. "
+                               "Invalid IDs return 400 `invalid_member_id`.",
                    parameters=[OpenApiParameter("member_id", int)],
                    responses={200: VolunteerCreditSerializer(many=True), **ERRORS})
     def get(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, FEATURE)
         rows = VolunteerCredit.objects.filter(makerspace=space).select_related("member").order_by("-created_at", "-pk")
-        if request.query_params.get("member_id", "").isdigit():
-            rows = rows.filter(member_id=int(request.query_params["member_id"]))
+        rows = _member_filter(rows, request)
         pager = _Pager()
         return pager.get_paginated_response(
             VolunteerCreditSerializer(pager.paginate_queryset(rows, request), many=True).data)

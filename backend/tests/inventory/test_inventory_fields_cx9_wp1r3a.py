@@ -77,7 +77,7 @@ def test_every_quantity_adjustment_delta_combination_has_exact_buckets_receipt_a
     product = make_product(space, total_quantity=12, available_quantity=2, reserved_quantity=2,
                            issued_quantity=2, damaged_quantity=2, lost_quantity=2, needs_fix_quantity=2)
     fields = InventoryQuantityAdjustmentSerializer().fields
-    deltas = tuple(name for name, field in fields.items() if isinstance(field, serializers.IntegerField))
+    deltas = tuple(name for name, field in fields.items() if isinstance(field, serializers.IntegerField) and name.startswith("delta_"))
     assert set(deltas) == {"delta_available", "delta_damaged", "delta_lost"}
     for values in cartesian((-3, -2, 0, 1), repeat=len(deltas)):
         with rolled_back():

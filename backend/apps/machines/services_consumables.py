@@ -10,6 +10,20 @@ from apps.inventory import availability
 from apps.inventory.models import InventoryProduct, TrackingMode
 from apps.machines import access
 from apps.machines.models import Machine, MachineConsumable
+from apps.machines.service_errors import ConsumableProductUnavailable
+
+
+def count_product_usable(product):
+    return product is not None and not product.is_archived and product.tracking_mode == TrackingMode.QUANTITY
+
+
+def lock_count_product(product_id, makerspace_id):
+    product = InventoryProduct.objects.select_for_update().filter(
+        pk=product_id, makerspace_id=makerspace_id,
+    ).first()
+    if not count_product_usable(product):
+        raise ConsumableProductUnavailable()
+    return product
 
 
 def _audit(machine, actor, action, meta):
@@ -150,7 +164,6 @@ def log_consumption(machine, actor, consumable, quantity):
     _active(machine)
     row = (
         MachineConsumable.objects.select_for_update(of=("self",))
-        .select_related("product")
         .filter(pk=consumable.pk, machine=machine)
         .first()
     )
@@ -164,7 +177,7 @@ def log_consumption(machine, actor, consumable, quantity):
         if quantity != quantity.to_integral_value():
             raise ValidationError({"quantity": gettext("Count consumption must be a whole number.")})
         row.product = availability.consume_available(
-            row.product,
+            lock_count_product(row.product_id, machine.makerspace_id),
             int(quantity),
             reason=f"Consumed by machine {machine.pk}: {machine.name}",
             actor=actor,

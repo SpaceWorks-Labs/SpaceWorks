@@ -28,6 +28,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
+from apps.core.ascii_int import ascii_int
 from apps.accounts import rbac
 
 # Term-derived chips (computed like the register's `standing` column) and request-derived chips.
@@ -145,10 +146,10 @@ def apply_member_filters(queryset, params, space, *, actor=None, action=rbac.Act
     queryset = apply_roster_filters(_more_roster_filters(queryset, rest), rest, space)
     if params.get("status"):
         queryset = queryset.filter(status=params["status"])
-    if str(params.get("title", "")).isdigit():
-        queryset = queryset.filter(title_assignments__title_id=int(params["title"]))
-    if str(params.get("unit", "")).isdigit() and membership_feature_on(space, "units"):
-        unit = MemberUnit.objects.filter(makerspace=space, pk=int(params["unit"])).first()
+    if (title_id := ascii_int(params.get("title"))) is not None:
+        queryset = queryset.filter(title_assignments__title_id=title_id)
+    if (unit_id := ascii_int(params.get("unit"))) is not None and membership_feature_on(space, "units"):
+        unit = MemberUnit.objects.filter(makerspace=space, pk=unit_id).first()
         queryset = (queryset.filter(unit_assignment__unit__path__startswith=unit.path) if unit is not None
                     else queryset.none())
     queryset = _apply_groupings(queryset, params, space)

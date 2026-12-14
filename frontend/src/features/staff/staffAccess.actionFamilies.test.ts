@@ -34,6 +34,12 @@ describe("inventory edit matrix by action family (decisions 1092, 1094)", () => 
     for (const tab of EDIT_ONLY_TABS) expect(access.allowedTabs).not.toContain(tab);
   });
 
+  it.each(["manage_qr", "issue_direct_loan"])("includes inventory reads for a standalone %s grant", (action) => {
+    const access = getStaffAccess([action], false, false);
+    expect(access.canViewInventory).toBe(true);
+    expect(access.canEditInventory).toBe(false);
+  });
+
   it("the handover desk never reaches catalogue editing, conversion, archive or adjustment", () => {
     const access = getStaffAccess(["view_inventory", "assign_box", "issue_request", "issue_direct_loan", "return_request", "upload_evidence"], false, false);
     expect(access.handoutOnly).toBe(true);

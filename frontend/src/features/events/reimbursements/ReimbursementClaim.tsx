@@ -14,28 +14,29 @@ import { claimDraftLines } from "./claimPayload";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
 
-export function ReimbursementClaim({ scope, onDirtyChange }: { scope: ReimbursementScope; onDirtyChange?: (dirty: boolean) => void }) {
+export function ReimbursementClaim({ scope, onDirtyChange, backHref }: { scope: ReimbursementScope; onDirtyChange?: (dirty: boolean) => void; backHref?: string }) {
   const query = useReimbursement(scope);
   const start = useApplicantCommand(scope);
   const row = query.data;
-  if (!row) return <div>{query.error ? <p role="alert">{commandError(query.error)}</p> : <LogoLoader label={t`Loading claim…`} size={48} className="min-h-16 py-3" />}
+  const back = backHref ? <a className="desk-button justify-self-start" href={backHref}>{t`Back to travel support`}</a> : null;
+  if (!row) return <div>{back}{query.error ? <p role="alert">{commandError(query.error)}</p> : <LogoLoader label={t`Loading claim…`} size={48} className="min-h-16 py-3" />}
     {query.error ? (isRetryable(query.error) ? <button type="button" className="desk-button" onClick={() => void query.refetch()}>{t`Retry`}</button> : null) : null}</div>;
   const categories: Category[] = row.programme.allowed_categories?.length ? row.programme.allowed_categories : CATEGORIES;
   const currency = row.award?.currency ?? row.programme.currency ?? "";
   if (!row.claim) {
     // The first save opens the claim (an empty draft), so receipts can be uploaded against it.
-    return <div className="grid gap-4">{row.allowed_actions.includes("create_claim") ? <>
+    return <div className="grid gap-4">{back}{row.allowed_actions.includes("create_claim") ? <>
       <p>{t`Start your expense claim, then add each expense with its receipt. Nothing is sent to finance until you submit.`}</p>
       <button type="button" className="desk-button-primary justify-self-start" disabled={start.isPending} onClick={() => start.mutate({
         path: `${reimbursementPath(scope)}claim/`, method: "PUT", body: { expected_version: 0, lines: [] } })}>{t`Start expense claim`}</button>
       {start.error ? <p role="alert">{commandError(start.error)}</p> : null}</>
       : <p role="status">{t`An expense claim opens after you accept an award and the event has ended.`}</p>}</div>;
   }
-  return <ClaimEditor key={row.claim.version} scope={scope} claim={row.claim} categories={categories} currency={currency} onDirtyChange={onDirtyChange} />;
+  return <ClaimEditor key={row.claim.version} scope={scope} claim={row.claim} categories={categories} currency={currency} onDirtyChange={onDirtyChange} backHref={backHref} />;
 }
 
-function ClaimEditor({ scope, claim, categories, currency, onDirtyChange }: { scope: ReimbursementScope; claim: ClaimSummary;
-  categories: Category[]; currency: string; onDirtyChange?: (dirty: boolean) => void }) {
+function ClaimEditor({ scope, claim, categories, currency, onDirtyChange, backHref }: { scope: ReimbursementScope; claim: ClaimSummary;
+  categories: Category[]; currency: string; onDirtyChange?: (dirty: boolean) => void; backHref?: string }) {
   const [lines, setLines] = useState(claim.draft?.lines ?? []);
   const [dirty, setDirty] = useState(false);
   const [validation, setValidation] = useState("");
@@ -55,6 +56,7 @@ function ClaimEditor({ scope, claim, categories, currency, onDirtyChange }: { sc
     } catch (error) { setValidation(error instanceof Error ? error.message : t`Check your claim fields.`); }
   };
   return <FormPageLayout header={{ title: t`Your expense claim`, subtitle: t`Due ${formatDateTime(due)}` }} state={{ status: "ready" }}
+    back={backHref ? { label: t`Back to travel support`, href: backHref } : undefined}
     submit={{ label: t`Submit saved claim`, pending: mutation.isPending, disabled: !canSubmit || dirty || uploads.busy,
       disabledReason: dirty ? t`Save your draft before submitting it.` : uploads.busy ? t`Wait for files to finish checking.` : !lines.length ? t`Add at least one expense.` : t`Claim submission is closed.`,
       onClick: () => mutation.mutate({ path: `${reimbursementPath(scope)}claim/submit/`, body: { expected_version: claim.version, current_revision: claim.current_revision } }) }}

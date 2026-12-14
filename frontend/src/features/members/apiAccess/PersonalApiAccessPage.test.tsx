@@ -38,6 +38,20 @@ describe("PersonalApiAccessPage", () => {
     expect(screen.getByText("No apps are connected to your account.")).toBeVisible();
   });
 
+  it("explains the live-token cap and refreshes the list so the person can choose a token to revoke", async () => {
+    serve({
+      "POST /auth/access-tokens": () => Promise.reject(new StructuredApiError(409, { code: "token_limit_reached" })),
+      "GET /auth/access-token-scopes": () => Promise.resolve({ scopes: [{ value: "member:read", label: "Read account" }], staff_spaces: [] }),
+    });
+    mount();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Read account" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "New token" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create token" }));
+    expect(await screen.findByText("You have reached the limit for active tokens. Revoke an existing token before creating another.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Revoke" })).toBeVisible();
+    await waitFor(() => expect(memberRequest.mock.calls.filter(([path, init]) => path === "/auth/access-tokens" && !init?.method)).toHaveLength(2));
+  });
+
   it("keeps the revoke dialog open with the refusal when revoking fails", async () => {
     serve({ "DELETE /auth/access-tokens/5": () => Promise.reject(new StructuredApiError(503, { detail: "Try again in a moment." })) });
     mount();

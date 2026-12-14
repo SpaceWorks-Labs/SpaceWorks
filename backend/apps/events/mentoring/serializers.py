@@ -73,6 +73,9 @@ class BookingSerializer(AggregateSerializer):
     state = serializers.ChoiceField(choices=["booked", "cancelled"])
     team_id = serializers.IntegerField(allow_null=True)
     slot_id = serializers.IntegerField()
+    slot_task = serializers.CharField()
+    slot_starts_at = serializers.DateTimeField()
+    slot_ends_at = serializers.DateTimeField()
 
 
 class ManualAssignmentSerializer(StrictSerializer):

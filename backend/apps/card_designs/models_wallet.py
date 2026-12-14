@@ -27,6 +27,7 @@ class WalletPass(HolderCardMixin):
     created_at = models.DateTimeField(auto_now_add=True)
     last_updated_at = models.DateTimeField(auto_now_add=True)
     voided_at = models.DateTimeField(null=True, blank=True)
+    last_push_failed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [

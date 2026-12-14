@@ -41,7 +41,7 @@ def replace_modules(makerspace, modules, actor=None):
     if set(modules) - BY_KEY.keys() or any(not module_available(key) for key in modules):
         raise ModuleInstallError(gettext("Unknown or unavailable module."))
     with transaction.atomic():
-        locked = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        locked = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
         _apply(locked, set(modules), actor)
     makerspace.refresh_from_db()
 
@@ -117,13 +117,7 @@ def _tracking_defaults(modules):
                   and definition.parent_module in set(modules))
 
 
-def uninstall_module(makerspace, key, actor=None):
-    """Disable `key`, keeping its data. Refuses core and depended-on modules.
-
-    A retired key is refused rather than mapped: switching off `printing` used to leave the
-    rest of machine service running, so reading it as "uninstall machine_service" would
-    switch off far more than the caller asked for.
-    """
+def _uninstall_target(makerspace, key):
     if key in RETIRED_MODULE_ALIASES:
         raise ModuleInstallError(
             gettext("{key} is no longer a separate module; it is part of {replacement}. "
@@ -135,21 +129,37 @@ def uninstall_module(makerspace, key, actor=None):
         raise ModuleInstallError(
             gettext("{key} is a core module and cannot be uninstalled.").format(key=key)
         )
+    before = set(makerspace.enabled_modules or [])
+    if key not in canonical_module_keys(before):
+        return None
+    aliases = {alias for alias, live in RETIRED_MODULE_ALIASES.items() if live == key}
+    remaining = before - {key} - aliases
+    blockers = dependents_of(key, set(canonical_module_keys(remaining)))
+    if blockers:
+        raise ModuleInstallError(
+            gettext("{key} is required by {blockers}. Uninstall those first.").format(
+                key=key, blockers=", ".join(blockers))
+        )
+    return remaining
+
+
+def uninstall_precheck(makerspace, key, actor=None):
+    """Run the uninstall guards without changing modules or features."""
+    modules = _uninstall_target(makerspace, key)
+    if modules is None:
+        return {"installed": False, "features_removed": []}
+    _, _, dropped = _validate_change(makerspace, modules)
+    return {"installed": True, "features_removed": dropped}
+
+
+def uninstall_module(makerspace, key, actor=None):
+    """Disable a module after recomputing its uninstall plan under lock."""
     with transaction.atomic():
-        locked = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
-        before = set(locked.enabled_modules or [])
-        if key not in before:
+        locked = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
+        modules = _uninstall_target(locked, key)
+        if modules is None:
             return []
-        blockers = dependents_of(key, before - {key})
-        if blockers:
-            raise ModuleInstallError(
-                gettext("{key} is required by {blockers}. Uninstall those first.").format(
-                    key=key, blockers=", ".join(blockers))
-            )
-        # A stored retired alias of `key` (e.g. `printing` for `machine_service`) reads as `key`,
-        # so leaving it behind would canonicalize the module straight back on (decision 340b).
-        aliases = {alias for alias, live in RETIRED_MODULE_ALIASES.items() if live == key}
-        _apply(locked, before - {key} - aliases, actor)
+        _apply(locked, modules, actor)
     makerspace.refresh_from_db(fields=["enabled_modules"])
     return [key]
 
@@ -161,7 +171,7 @@ def apply_profile(makerspace, profile, actor=None):
     # wizard unusable on a tombstoned build.
     keys = {key for key in profile_modules(profile) if module_available(key)}
     with transaction.atomic():
-        locked = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        locked = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
         # Unknown legacy keys are preserved: `_canonical_modules` keeps them and a
         # profile must not silently strip a capability the registry has not learned yet.
         unknown = {key for key in (locked.enabled_modules or []) if key not in BY_KEY}
@@ -180,15 +190,7 @@ def apply_profile(makerspace, profile, actor=None):
     return sorted(keys | unknown)
 
 
-def _apply(locked, modules, actor, add_features=()):
-    before = sorted(set(locked.enabled_modules or []))
-    before_features = sorted(set(locked.enabled_features or []))
-    # Installing `membership` FORCES account-less requests off inside `Makerspace.save()`
-    # below, because the pair is impossible. That flip is a change of who may submit a
-    # borrow request, so it has to be audited -- and it can only be audited here: `save()`
-    # has no actor, and the capability meta records module and feature lists only, which
-    # cannot distinguish a previous `anyone` policy from `accounts`.
-    before_request_access = effective_policy(locked)
+def _validate_change(locked, modules, add_features=()):
     # Drop features whose modules are going away BEFORE validating, or the validation
     # refuses the change outright -- see `prune_features` for why this is a removal
     # rather than an error or a silent keep.
@@ -199,9 +201,27 @@ def _apply(locked, modules, actor, add_features=()):
     )
     from apps.makerspaces.switch_off_guards import validate_switch_off_allowed
     validate_switch_off_allowed(locked.pk, canonical_features)  # never silently lift a tag-out or a pause
+    return canonical_modules, canonical_features, dropped_features
+
+
+def _apply(locked, modules, actor, add_features=()):
+    before = sorted(set(locked.enabled_modules or []))
+    before_features = sorted(set(locked.enabled_features or []))
+    # Installing `membership` FORCES account-less requests off inside `Makerspace.save()`
+    # below, because the pair is impossible. That flip is a change of who may submit a
+    # borrow request, so it has to be audited -- and it can only be audited here: `save()`
+    # has no actor, and the capability meta records module and feature lists only, which
+    # cannot distinguish a previous `anyone` policy from `accounts`.
+    before_request_access = effective_policy(locked)
+    canonical_modules, canonical_features, dropped_features = _validate_change(locked, modules, add_features)
     locked.enabled_modules = canonical_modules
     locked.enabled_features = canonical_features
     locked.save(update_fields=["enabled_modules", "enabled_features"])
+    reimbursement_was_on = "event_reimbursements" in before
+    reimbursement_is_on = "event_reimbursements" in canonical_modules
+    if reimbursement_was_on != reimbursement_is_on and module_available("event_reimbursements"):
+        from apps.event_reimbursements.programme_workflow import module_clock_changed
+        module_clock_changed(locked, enabled=reimbursement_is_on, actor=actor)
     after_request_access = effective_policy(locked)
     request_access_changed = before_request_access != after_request_access
     if (

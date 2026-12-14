@@ -29,7 +29,8 @@ def next_period(day, interval):
 
 
 @transaction.atomic
-def create_pledge(space, donor, *, amount, interval, starts_on=None, campaign=None, tax=(False, "", "")):
+def create_pledge(space, donor, *, amount, interval, starts_on=None, campaign=None, tax=(False, "", ""),
+                  idempotency_key="", request_fingerprint=""):
     from apps.tenant_migration.gate_runtime import assert_write_allowed
 
     from .services import space_currency, tax_detail_for
@@ -45,7 +46,7 @@ def create_pledge(space, donor, *, amount, interval, starts_on=None, campaign=No
         makerspace=space, campaign=campaign, donor=donor.account, donor_name=donor.name, donor_email=donor.email,
         amount=amount, currency=space_currency(space), interval=interval, starts_on=starts_on,
         next_due_on=starts_on, wants_tax_receipt=wants, tax_detail=tax_detail_for(space, pan, address) if wants else None,
-        created_by=donor.actor)
+        created_by=donor.actor, idempotency_key=idempotency_key, request_fingerprint=request_fingerprint)
     pledge.save()
     audit.record(donor.account, "pledge.created", makerspace=space, target=pledge, meta={
         "pledge_id": pledge.pk, "amount": str(amount), "currency": pledge.currency, "interval": interval,

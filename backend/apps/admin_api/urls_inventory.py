@@ -1,6 +1,7 @@
 from django.urls import path
 
 from apps.admin_api import views
+from apps.admin_api.views_assets import InventoryAssetRetireView
 from apps.inventory.reorder_views import ReorderSuggestionsView, ReorderDraftView
 from apps.inventory.views_consumables import ConsumableListView, ConsumableUseView
 from apps.inventory.views_consumable_sources import ConsumableSourceListView
@@ -31,6 +32,7 @@ urlpatterns = [
     path("inventory/<int:product_pk>/assets", views.InventoryAssetListView.as_view(), name="admin-inventory-assets"),
     path("assets/<int:pk>", views.InventoryAssetDetailView.as_view(), name="admin-inventory-asset-detail"),
     path("assets/<int:pk>/fix-status", views.InventoryAssetStatusActionView.as_view(), name="admin-inventory-asset-fix-status"),
+    path("assets/<int:pk>/retire", InventoryAssetRetireView.as_view(), name="admin-inventory-asset-retire"),
     path("assets/<int:pk>/qr-history", views.AssetQrHistoryView.as_view(), name="admin-inventory-asset-qr-history"),
     path(
         "inventory/<int:pk>/image",

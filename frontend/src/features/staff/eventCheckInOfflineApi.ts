@@ -35,7 +35,7 @@ export type QueuedCheckIn = {
 export type SyncOutcome = {
   operation_id: string;
   outcome: "applied" | "duplicate_operation" | "already_attended" |
-    "registration_changed" | "event_unavailable" | "invalid_token" | "outside_window" | "stage_incomplete";
+    "registration_changed" | "event_unavailable" | "invalid_token" | "outside_window" | "stage_incomplete" | "stage_policy_invalid";
   registration_id?: number;
   attended_at?: string;
 };
@@ -79,6 +79,10 @@ export function startStationSession(token: string, pin: string) {
   return stationRequest<void>(`/event-checkin-stations/${token}/session/`, {
     method: "POST", body: JSON.stringify({ pin }),
   });
+}
+
+export function resumeStationSession(token: string) {
+  return stationRequest<void>(`/event-checkin-stations/${token}/session/`);
 }
 
 export function endStationSession(token: string) {

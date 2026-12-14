@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ModulesPanel } from "./ModulesPanel";
 import { clearToasts, toastStore, undoToast } from "../../components/ui/toastStore";
+import { StructuredApiError } from "../../lib/api";
 import { modulesData, rolesData, settingsData } from "./modules/test/moduleFixtures";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
@@ -16,7 +17,7 @@ beforeEach(() => {
     if (init?.method) return {};
     if (path.endsWith("/modules")) return modulesData;
     if (path.endsWith("/roles")) return rolesData;
-    return settingsData;
+    return { ...settingsData, features_version: "v1" };
   });
 });
 
@@ -67,6 +68,20 @@ describe("modules by area", () => {
 });
 
 describe("dependency prompts", () => {
+  it("surfaces an uninstall precheck refusal before making any module write", async () => {
+    const respond = request.getMockImplementation()!;
+    request.mockImplementation(async (path: string, options?: { method?: string }) => {
+      if (path.endsWith("/uninstall?key=event_reimbursements")) {
+        throw new StructuredApiError(409, { code: "pauses_active", detail: "Resume paused memberships first." });
+      }
+      return respond(path, options);
+    });
+    show();
+    fireEvent.click(await screen.findByRole("switch", { name: "Events" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Switch off" }));
+    expect(await screen.findByText("Resume paused memberships first.")).toBeVisible();
+    expect(calls()).toEqual([]);
+  });
   it("confirms before switching off a parent, listing dependents, then switches dependents off first", async () => {
     show();
     fireEvent.click(await screen.findByRole("switch", { name: "Events" }));
@@ -92,7 +107,7 @@ describe("dependency prompts", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/only works while Bookings is on/)).toBeVisible();
     fireEvent.click(within(dialog).getByRole("button", { name: "Switch on both" }));
-    await waitFor(() => expect(calls().some(call => call.includes("PATCH") && call.includes("bookings.recurring"))).toBe(true));
+    await waitFor(() => expect(calls()).toContain('PATCH /admin/makerspaces/7 {"expected_features_version":"v1","enabled_features_add":["bookings.recurring"],"enabled_features_remove":[]}'));
     expect(calls()[0]).toContain("/modules/install");
   });
   it("bulk switches an area off after a confirm that lists what changes", async () => {

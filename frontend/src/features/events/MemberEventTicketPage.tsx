@@ -63,11 +63,11 @@ export function MemberEventTicketPage() {
   });
   const download = useMutation({ mutationFn: async () => {
     const blob = await memberRequestBlob(`${base}/ticket.png`);
-    saveTicketBlob(blob, ticket.data?.event.title ?? "event");
+    saveTicketBlob(blob, ticket.data?.event.title ?? "", ticket.data?.event.id);
   } });
   const calendar = useMutation({ mutationFn: async () => {
     const blob = await memberRequestBlob(`${base}/calendar.ics`);
-    saveCalendarBlob(blob, "registration");
+    saveCalendarBlob(blob, ticket.data?.event.title ?? "", ticket.data?.event.id);
   } });
   const authError = identity.error || ticket.error;
   const unauthenticated = authError instanceof StructuredApiError && authError.status === 401;
@@ -79,21 +79,22 @@ export function MemberEventTicketPage() {
   if (unauthenticated) return <MemberAuthPanel makerspaceSlug={makerspaceSlug}
     tenantBrand={space ? { name: spaceName, logo: space.branding?.logo_url || space.makerspace.logo_url || undefined } : undefined}
     onAuthenticated={() => { void identity.refetch(); }} />;
-  const canDownload = Boolean(current?.ticket_png_available && confirmed(current.status));
+  const eventHasTickets = current && ["published", "completed"].includes(current.event.status);
+  const canDownload = Boolean(current && eventHasTickets && current.ticket_png_available && confirmed(current.status));
   const allEvents = { label: t`All events`, href: tenantPath("events") };
   return <AppShell variant="member" compactNav="drawer" activeKey="ticket" nav={[{ key: 'events', items: [
     { key: 'events', label: t`Events`, href: tenantPath('events'), icon: CalendarDays },
     { key: 'ticket', label: t`Tickets and certificates`, href: tenantPath('member/events/history'), icon: CalendarDays },
   ] }]} user={{ name: t`Your account`, menu: [{ label: t`Account`, href: tenantPath('member/account') }] }}><CenteredCardLayout standalone={false} width={480} eyebrow={spaceName} title={t`Your event ticket`}
     state={restoring || identity.isLoading || ticket.isLoading || bootstrap.isLoading ? { status: "loading" } : { status: "ready" }}
-    body={!current ? t`This ticket is not available right now.`
+    body={current?.event.status === "cancelled" ? t`This event was cancelled.` : !eventHasTickets ? t`This ticket is not available right now.`
       : canDownload ? t`Download your ticket and bring it to event check-in.` : t`A ticket download is available once your registration is confirmed.`}
     content={<div className="grid gap-4">
       {authError ? <ErrorText message={authError instanceof StructuredApiError && authError.status === 404 ? t`Ticket not found.` : authError.message} onRetry={isRetryable(authError) ? () => { void (identity.error ? identity.refetch() : ticket.refetch()); } : undefined} /> : null}
       {/* Decision 588: Retry only for an outage; "Ticket not found." and other refusals keep the nav and All events way out. */}
       {bootstrap.error ? <ErrorText message={isRetryable(bootstrap.error) ? (t`Unable to load this makerspace.`) : (bootstrap.error instanceof Error ? bootstrap.error.message : t`This content is no longer available for your access.`)} onRetry={isRetryable(bootstrap.error) ? () => { void bootstrap.refetch(); } : undefined} /> : null}
       {current ? <>
-        <LiveTicketState status={current.status} attendedAt={current.attended_at} />
+        {eventHasTickets ? <LiveTicketState status={current.status} attendedAt={current.attended_at} /> : null}
         <PayByNotice payBy={current.pay_by} audience="guest" />
         {/* Parity D17: the space's designed ticket while the place is confirmed and not yet used. */}
         <DesignedTicket registrationId={current.registration_id} eventTitle={current.event.title}
@@ -111,9 +112,9 @@ export function MemberEventTicketPage() {
           ]}
           qr={<div className={`grid h-full place-items-center rounded-xl ${canDownload ? "bg-success-soft text-success-ink" : "bg-warn-soft text-warn-ink"}`}>
             <Icon name={canDownload ? "CheckCircle" : "Clock"} className="h-16 w-16" /></div>}
-          caption={canDownload ? t`Your check-in code is on the downloadable ticket.` : t`Your check-in code appears once the makerspace confirms your place.`} />} />
+          caption={canDownload ? t`Your check-in code is on the downloadable ticket.` : eventHasTickets ? t`Your check-in code appears once the makerspace confirms your place.` : t`Ticket downloads are closed.`} />} />
         <div className="flex flex-wrap gap-2">
-          {confirmed(current.status) && ["published", "completed"].includes(current.event.status) ? <a className="desk-button flex-1" href={googleCalendarUrl(current.event)} target="_blank" rel="noopener noreferrer">{t`Add to Google Calendar`}</a> : null}
+          {confirmed(current.status) && eventHasTickets ? <a className="desk-button flex-1" href={googleCalendarUrl(current.event)} target="_blank" rel="noopener noreferrer">{t`Add to Google Calendar`}</a> : null}
           <button className="desk-button flex-1" type="button" disabled={calendar.isPending} onClick={() => calendar.mutate()}>{t`Download registration calendar`}</button>
         </div>
         {makerspaceId ? <TicketManageActions makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} registrationId={current.registration_id} status={current.status} event={current.event}

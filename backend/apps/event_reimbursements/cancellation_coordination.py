@@ -49,7 +49,7 @@ class CancellationPrefix:
 
     def close_locked(self, *, obligation, revision, actor, operation_id):
         release_locked(self.pool, self.reservation, operation_id=operation_id, actor=actor,
-                       reason_code="finance_cancelled", cancel_committed=True)
+                       reason_code="finance_cancelled", cancel_committed=True, retain_committed=revision.approved_minor)
         from .claim_workflow import close_by_cancellation_locked
         close_by_cancellation_locked(self.claim, cancellation_revision=revision, terminal_at=obligation.terminal_financial_at)
 

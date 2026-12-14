@@ -18,7 +18,7 @@ from apps.makerspaces.limits import charge_upload, check_upload_headroom, check_
 
 from .images import MAX_UPLOAD_BYTES, normalise
 from .models import CardPhotoRequest
-from .storage import delete_quietly, presign_staging, put_bytes, take_staging
+from .storage import delete_quietly, discard_staging_on_commit, presign_staging, put_bytes, take_staging
 
 CONSENT_VERSION = "2026-11"
 REMINDER_AFTER = timedelta(days=7)
@@ -43,7 +43,7 @@ def presign(card, content_type, size=None):
     return {"object_key": key, "content_type": content_type, **presign_staging(key, content_type, MAX_UPLOAD_BYTES, **({"exact_bytes": size} if size is not None else {}))}
 
 
-def attach_bytes(actor, kind, card, data, *, consent, is_upload=True, upload_key=None):
+def attach_bytes(actor, kind, card, data, *, consent, is_upload=True, upload_key=None, object_key=None):
     """Store already-validated bytes as the card's photo; frees the old object."""
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(card.makerspace_id)
@@ -53,7 +53,7 @@ def attach_bytes(actor, kind, card, data, *, consent, is_upload=True, upload_key
     if is_upload:
         check_upload_size(card.makerspace, len(data))
     png, _w, _h, _mean = normalise(data, max_edge=1200, keep_alpha=False)
-    key = final_key(card)
+    key = object_key or final_key(card)
     if upload_key:
         from apps.makerspaces.storage_reservations import record_final_key
         key = record_final_key(upload_key, key) or key
@@ -92,12 +92,26 @@ def _purge_stale_cutout(kind, card):
     purge_if_stale(kind, card)
 
 
+@transaction.atomic
 def finalize(actor, kind, card, *, object_key, consent):
+    from apps.makerspaces.models import Makerspace
+    from apps.makerspaces.models_storage_reservations import StorageQuotaReservation
+    from .holder_access import own_card
+
     _valid_key(card, object_key)
+    Makerspace.objects.select_for_update(no_key=True).get(pk=card.makerspace_id)
+    _spec, card = own_card(actor, kind, card.pk, write=True)
+    if consent and card.photo_object_key:
+        if card.photo_object_key == object_key or StorageQuotaReservation.objects.filter(
+                makerspace_id=card.makerspace_id, object_key=object_key,
+                final_key=card.photo_object_key, converted=True).exists():
+            return card
     data = take_staging(object_key, MAX_UPLOAD_BYTES)
     if data is None:
         raise ValidationError({"object_key": gettext("Upload not found; upload the photo first.")})
-    return attach_bytes(actor, kind, card, data, consent=consent, upload_key=object_key)
+    row = attach_bytes(actor, kind, card, data, consent=consent, upload_key=object_key, object_key=object_key)
+    discard_staging_on_commit(object_key)
+    return row
 
 
 def remove(actor, kind, card):

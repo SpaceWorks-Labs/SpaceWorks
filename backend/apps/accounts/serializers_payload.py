@@ -106,6 +106,13 @@ def user_payload(user, request=None, *, session_authority=None):
         from apps.accounts.native_event_grants import native_event_grant_entries
         resource_grants = native_event_grant_entries(user, getattr(request, "device_grant", None))
     person = is_person(user)
+    platform = is_platform(user)
+    platform_payments = False
+    if platform and is_superadmin:
+        from apps.makerspaces.domain_verification import hosts_other_spaces
+        from apps.separability.tombstones import app_is_tombstoned
+
+        platform_payments = not app_is_tombstoned("payments_rail") and hosts_other_spaces()
     return {
         **resource_grants,
         "session_authority": _session_authority(user, request, session_authority),
@@ -120,7 +127,8 @@ def user_payload(user, request=None, *, session_authority=None):
         "is_superuser": user.is_superuser,
         "must_change_password": user.must_change_password,
         "kind": payload_kind(user),
-        "is_platform": is_platform(user),
+        "is_platform": platform,
+        **({"platform_stripe_connect_available": platform_payments} if platform and is_superadmin else {}),
         # Decision 361: a restricted or suspended person signs in to pay what they owe.
         "account_status": _account_status(user),
         "has_staff_role": person and has_staff_role(user),

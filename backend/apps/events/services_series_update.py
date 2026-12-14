@@ -2,20 +2,31 @@
 
 from django.utils.translation import gettext
 from django.utils import timezone
+from django.db import transaction
+from django.db.models import Count, Q
 from rest_framework import serializers
 from apps.audit import services as audit
 from apps.makerspaces.guards import require_module_locked
 from . import services
 from .exceptions import EventInvalidTransition
 from .models import Event, EventSeries
+from .services_recurrence import normalize_rule
 from .services_write_boundary import event_write
 from .services_calendar import CALENDAR_SERIES_FIELDS, calendar_series_changed
 from .services_series_templates import (SERIES_FIELDS, RECURRENCE_FIELDS, _validate,
-                              _apply_template, _materialize_locked)
+                              _apply_template, _materialize_locked, pending_occurrences)
 
-@event_write
-def update_series(series, *, actor, effective_from=None, **changes):
-    locked = EventSeries.objects.select_for_update().get(pk=series.pk)
+def _rule_parts(value):
+    normalized = normalize_rule(value)
+    parts = [part.split("=", 1) for part in normalized.split(";")]
+    if len({name for name, _ in parts}) != len(parts):
+        return normalized
+    values = {"INTERVAL": ("1",)}
+    values.update((name, tuple(sorted(value.split(",")))) for name, value in parts)
+    return values
+
+
+def _prepare_edit(locked, actor, effective_from, changes):
     if locked.status not in (EventSeries.Status.DRAFT, EventSeries.Status.PUBLISHED):
         raise EventInvalidTransition("Terminal series cannot be updated.")
     unknown = set(changes) - SERIES_FIELDS
@@ -28,10 +39,58 @@ def update_series(series, *, actor, effective_from=None, **changes):
         require(actor, locked, "edit_details")
     if "payment_amount" in changes:
         require(actor, locked, None)
-    recurrence_changed = bool(set(changes) & RECURRENCE_FIELDS)
+    changes = dict(changes)
+    for field in RECURRENCE_FIELDS & changes.keys():
+        before, after = getattr(locked, field), changes[field]
+        if field == "recurrence_rule":
+            before, after = _rule_parts(before), _rule_parts(after)
+        if before == after:
+            del changes[field]
+    recurrence_changed = bool(RECURRENCE_FIELDS & changes.keys())
     if recurrence_changed and locked.status == EventSeries.Status.PUBLISHED and effective_from is None:
         raise serializers.ValidationError({"effective_from": gettext("Required for a published schedule change.")})
-    cutoff = effective_from or timezone.now()
+    return changes, recurrence_changed
+
+
+def _future_occurrences(series, cutoff):
+    return Event.objects.filter(
+        series=series, starts_at__gte=cutoff,
+        status__in=(Event.Status.DRAFT, Event.Status.PUBLISHED),
+    )
+
+
+@transaction.atomic
+def preview_series(series, *, actor, effective_from=None, **changes):
+    locked = EventSeries.objects.select_for_update().get(pk=series.pk)
+    changes, recurrence_changed = _prepare_edit(locked, actor, effective_from, changes)
+    if not recurrence_changed:
+        return {"added_dates": [], "cancelled_dates": [], "live_registration_count": 0}
+    from .notification_envelopes import OWNER_FANOUT_STATUSES
+    now = timezone.now()
+    future = _future_occurrences(locked, effective_from or now)
+    cancelled = list(future.order_by("starts_at", "pk").values_list("starts_at", flat=True))
+    live_count = future.filter(status=Event.Status.PUBLISHED).aggregate(
+        count=Count("registrations", filter=Q(registrations__status__in=OWNER_FANOUT_STATUSES["cancelled"])),
+    )["count"]
+    for field, value in changes.items():
+        setattr(locked, field, value)
+    locked.revision += 1
+    _validate(locked)
+    return {
+        "added_dates": [item.starts_at for item in pending_occurrences(locked, now=now)],
+        "cancelled_dates": cancelled,
+        "live_registration_count": live_count,
+    }
+
+
+@event_write
+def update_series(series, *, actor, effective_from=None, **changes):
+    locked = EventSeries.objects.select_for_update().get(pk=series.pk)
+    changes, recurrence_changed = _prepare_edit(locked, actor, effective_from, changes)
+    if not changes:
+        return locked, [], []
+    now = timezone.now()
+    cutoff = effective_from or now
     old_revision = locked.revision
     old_audience = locked.registration_audience
     if "registration_audience" in changes:
@@ -57,13 +116,11 @@ def update_series(series, *, actor, effective_from=None, **changes):
     if set(changes) & CALENDAR_SERIES_FIELDS:
         calendar_series_changed(locked)
 
-    future = list(Event.objects.select_for_update().filter(
-        series=locked, starts_at__gte=cutoff,
-        status__in=(Event.Status.DRAFT, Event.Status.PUBLISHED),
-    ).order_by("pk"))
+    future = list(_future_occurrences(locked, cutoff).select_for_update().order_by("pk"))
     require_module_locked(locked.makerspace_id, "events")
     removed = []
     if recurrence_changed:
+        from .notification_envelopes import OWNER_FANOUT_STATUSES
         for event in future:
             # Immutable designs and owned artwork must survive recurrence edits.
             # Keep those old occurrences as cancelled history; never cascade-delete
@@ -76,7 +133,10 @@ def update_series(series, *, actor, effective_from=None, **changes):
                           or event.hackathon_applications.exists() or event.eventroleassignment_set.exists()
                           or event.registrations.exists() or bool(website and website.revisions.exists()))
             if event.status == Event.Status.PUBLISHED:
-                services.cancel(event, actor=actor, notify=False)
+                has_live_registrations = event.registrations.filter(
+                    status__in=OWNER_FANOUT_STATUSES["cancelled"],
+                ).exists()
+                services.cancel(event, actor=actor, notify=has_live_registrations)
             elif keep_history:
                 event.status = Event.Status.CANCELLED
                 event.version += 1
@@ -105,7 +165,8 @@ def update_series(series, *, actor, effective_from=None, **changes):
     else:
         for event in future:
             _apply_template(locked, event, set(changes), actor=actor)
-    created = _materialize_locked(locked, actor=actor, now=timezone.now())
+    # Details edits also fill previously unmaterialized dates and enforce the same budgets.
+    created = _materialize_locked(locked, actor=actor, now=now)
     audit.record(
         actor, "event.series_updated", makerspace=locked.makerspace, target=locked,
         meta={

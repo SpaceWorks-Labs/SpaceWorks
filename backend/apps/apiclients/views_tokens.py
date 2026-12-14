@@ -3,20 +3,25 @@
 These are /api/v1/auth/ routes, which no token can ever reach (person_scopes), so a
 token cannot mint, list or revoke tokens: only the person's own signed-in session can.
 """
+from hashlib import sha256
+
 from django.utils.translation import gettext
 from django.db import transaction
+from django.db.models import Case, When
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from drf_spectacular.utils import OpenApiExample, extend_schema
+from drf_spectacular.utils import OpenApiExample, OpenApiParameter, PolymorphicProxySerializer, extend_schema
 from rest_framework import serializers, status
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
+from apps.accounts.models import User
 from apps.audit import services as audit
+from apps.audit.models import AuditLog
 from apps.openapi_errors import errors
 
 from . import person_scopes
@@ -86,6 +91,25 @@ class PersonScopeCatalogView(APIView):
         return Response({"scopes": person_scopes.catalog(), "staff_spaces": spaces})
 
 
+class AccessTokenReplaySerializer(serializers.Serializer):
+    code = serializers.ChoiceField(choices=["token_already_created"])
+    detail = serializers.CharField()
+    token_id = serializers.IntegerField()
+
+
+class AccessTokenLimitSerializer(serializers.Serializer):
+    code = serializers.ChoiceField(choices=["token_limit_reached"])
+    detail = serializers.CharField()
+
+
+class TokenAlreadyCreated(APIException):
+    status_code = 409
+
+    def __init__(self, token_id):
+        self.detail = {"code": "token_already_created", "token_id": int(token_id),
+                       "detail": gettext("This token was already created. If you did not receive it, revoke it before creating a replacement.")}
+
+
 class AccessTokenListCreateView(RecentReauthenticationMixin, APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [ScopedRateThrottle]
@@ -95,12 +119,20 @@ class AccessTokenListCreateView(RecentReauthenticationMixin, APIView):
                    responses={200: AccessTokenSerializer(many=True), **errors(401, 403, 429)})
     def get(self, request):
         require_person(request.user)
-        rows = PersonalAccessToken.objects.filter(user=request.user)[:200]
+        rows = PersonalAccessToken.objects.filter(user=request.user).order_by(
+            Case(When(revoked_at__isnull=True, expires_at__gt=timezone.now(), then=0), default=1),
+            "-created_at", "-pk",
+        )[:200]
         return Response(AccessTokenSerializer(rows, many=True).data)
 
     @extend_schema(
         tags=TAGS, summary="Create a personal access token (needs a recent re-authentication)",
-        request=AccessTokenCreateSerializer, responses={201: AccessTokenCreatedSerializer, **errors(400, 401, 403, 429)},
+        parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER,
+                                     description="Optional operation reference, up to 64 characters. A replay never reveals the token again.")],
+        request=AccessTokenCreateSerializer, responses={201: AccessTokenCreatedSerializer,
+            409: PolymorphicProxySerializer(component_name="AccessTokenConflict",
+                serializers=[AccessTokenReplaySerializer, AccessTokenLimitSerializer],
+                resource_type_field_name=None), **errors(400, 401, 403, 429)},
         examples=[OpenApiExample("Read my own account for 30 days", request_only=True, value={
             "name": "Calendar sync", "scopes": ["account:read"], "expires_in_days": 30})],
     )
@@ -119,12 +151,24 @@ class AccessTokenListCreateView(RecentReauthenticationMixin, APIView):
         except ValueError as exc:
             raise ValidationError({"scopes": str(exc)}) from exc
         claims = {key: request.auth.get(key) for key in MFA_CLAIM_KEYS if hasattr(request.auth, "get")}
+        key = request.headers.get("Idempotency-Key", "").strip()
+        if len(key) > 64:
+            raise ValidationError({"detail": gettext("The Idempotency-Key is too long."), "code": "idempotency_key_invalid"})
+        key = sha256(key.encode()).hexdigest() if key else ""
         with transaction.atomic():
+            if key:
+                User.objects.select_for_update(no_key=True).get(pk=request.user.pk)
+                receipt = AuditLog.objects.filter(actor=request.user, action="access_token.created",
+                                                  meta__token_creation_key=key).first()
+                if receipt is not None:
+                    raise TokenAlreadyCreated(receipt.target_id)
             row, raw = PersonalAccessToken.issue(user=request.user, name=values["name"], scopes=scopes,
                                                  makerspace=makerspace, days=values["expires_in_days"],
                                                  mfa_claims=claims)
-            audit.record(request.user, "access_token.created", makerspace=makerspace, target=row,
-                         meta={"scopes": scopes, "expires_at": row.expires_at.isoformat()})
+            meta = {"scopes": scopes, "expires_at": row.expires_at.isoformat()}
+            if key:
+                meta["token_creation_key"] = key
+            audit.record(request.user, "access_token.created", makerspace=makerspace, target=row, meta=meta)
         response = Response({**AccessTokenSerializer(row).data, "token": raw}, status=status.HTTP_201_CREATED)
         response["Cache-Control"] = "private, no-store"  # a one-time secret: never cached
         return response

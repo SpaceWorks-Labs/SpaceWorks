@@ -58,7 +58,8 @@ class ApplicationWithdrawView(MemberCommandView):
 
 
 class ApplicationRsvpView(MemberCommandView):
-    @extend_schema(tags=["Event programme"], request=RsvpInput, responses={200: ApplicationSerializer, **ERRORS})
+    @extend_schema(tags=["Event programme"], request=RsvpInput, responses={200: ApplicationSerializer, **ERRORS},
+                   description="Accepting can return 409 stage_incomplete or stage_policy_invalid.")
     def post(self, request, makerspace_id, pk):
         event, config = self.member_target(request, makerspace_id, pk)
         admission_rsvp.rsvp(event_id=pk, actor=request.user, data=self.command_data(request, RsvpInput))

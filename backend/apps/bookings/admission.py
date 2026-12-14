@@ -14,12 +14,11 @@ def admission_status(space):
             else Booking.Status.PENDING)
 
 
-def validate_admission(space, booking, *, now, actor, override_reason="", check_conflict=None):
+def validate_admission(space, booking, *, now, actor, override_reason="", check_conflict=None, at_approval=False):
     """Share creation policy with edits/undo without repricing an existing subject.
 
-    Approval deliberately keeps its established, narrower validation semantics.
     Pending admissions occupy no window; a caller may request a conflict check
-    when moving a pending reservation, matching the existing reschedule contract.
+    when approving or moving a pending reservation.
     """
     from .services_bookings import _require_certification, _validate
     from .services_rules import enforce_booking_rules
@@ -37,8 +36,11 @@ def validate_admission(space, booking, *, now, actor, override_reason="", check_
         require_booking_account(booking.member, space.makerspace)
         _require_machine_person(space, booking, now)
     _require_certification(space, booking.member, actor, override_reason)
-    _validate(booking)
-    enforce_booking_rules(space, booking.starts_at, booking.ends_at, now)
+    if not at_approval:
+        _validate(booking)
+    # The request had to meet the lead/advance window when submitted. Approval
+    # rechecks the rules that govern whether the reserved time is still usable.
+    enforce_booking_rules(space, booking.starts_at, booking.ends_at, now, check_request_window=not at_approval)
     if booking.ends_at <= now:
         raise ValidationError({"ends_at": gettext("End time must be in the future.")})
     if check_conflict is None:

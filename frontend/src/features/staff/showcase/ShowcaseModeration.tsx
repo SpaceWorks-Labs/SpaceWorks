@@ -2,9 +2,9 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { LogoLoader } from "../../../components/LogoLoader";
-import { EmptyState, ErrorBlock } from "../../../components/ui";
+import { EmptyState, ErrorBlock, Modal } from "../../../components/ui";
 import { Pagination } from "../../../components/ui/Pagination";
-import { useHideMutations, useStaffProjects, useStaffSkills, type HideTarget } from "../../showcase/api";
+import { useHideMutations, useHideReason, useStaffProjects, useStaffSkills, type HideTarget } from "../../showcase/api";
 import { errorText } from "../../showcase/errorText";
 import { ProjectCard } from "../../showcase/ProjectCard";
 import { MemberSkillRow } from "../../showcase/SkillsDirectory";
@@ -17,6 +17,8 @@ export function ShowcaseModeration({ makerspaceId }: { makerspaceId: number }) {
   const [text, setText] = useState("");
   const [page, setPage] = useState(1);
   const [reason, setReason] = useState("");
+  const [selectedHide, setSelectedHide] = useState<number>();
+  const hideReason = useHideReason(makerspaceId, selectedHide);
   const skills = useStaffSkills(makerspaceId, q, page, kind === "skills");
   const projects = useStaffProjects(makerspaceId, q, page, kind === "projects");
   const { hide, restore } = useHideMutations(makerspaceId);
@@ -26,7 +28,10 @@ export function ShowcaseModeration({ makerspaceId }: { makerspaceId: number }) {
     onSuccess: () => setReason(current => current === reason ? "" : current),
   });
   const toggle = (hidden: boolean | undefined, hideId: number | undefined, target: HideTarget, label: string) => hidden
-    ? (hideId !== undefined ? <button type="button" className="desk-button" disabled={restore.isPending} onClick={() => restore.mutate(hideId)}>{t`Restore ${label}`}</button> : <span className="chip">{t`Hidden`}</span>)
+    ? (hideId != null ? <div className="flex flex-wrap gap-2">
+      <button type="button" className="desk-button" onClick={() => setSelectedHide(hideId)}>{t`View hide reason for ${label}`}</button>
+      <button type="button" className="desk-button" disabled={restore.isPending} onClick={() => restore.mutate(hideId)}>{t`Restore ${label}`}</button>
+    </div> : <span className="chip">{t`Hidden`}</span>)
     : <button type="button" className="desk-button-danger" disabled={hide.isPending} onClick={() => act(target)}>{t`Hide ${label}`}</button>;
   return <section className="desk-panel grid gap-4 p-5" aria-label={t`Skills and projects moderation`}>
     <div><h2 className="title-panel">{t`Skills and projects`}</h2>
@@ -51,5 +56,10 @@ export function ShowcaseModeration({ makerspaceId }: { makerspaceId: number }) {
       <ProjectCard project={project} badges={project.hidden ? <span className="chip">{t`Hidden`}</span> : null}
         actions={<div>{toggle(project.hidden, project.hide_id, { kind: "project", project_id: project.id! }, project.title)}</div>} /></li>)}</ul> : null}
     <Pagination page={page} totalPages={Math.ceil(count / PAGE_SIZE)} onChange={setPage} count={count} pageSize={PAGE_SIZE} />
+    <Modal open={selectedHide !== undefined} onClose={() => setSelectedHide(undefined)} title={t`Hide reason`}>
+      {hideReason.isLoading ? <LogoLoader label={t`Loading hide reason…`} size={48} /> : null}
+      {hideReason.error ? <ErrorBlock error={hideReason.error} onRetry={() => { void hideReason.refetch(); }} /> : null}
+      {hideReason.data ? <p className="whitespace-pre-wrap break-words">{hideReason.data.reason || t`No reason was recorded.`}</p> : null}
+    </Modal>
   </section>;
 }

@@ -3,6 +3,7 @@
 
 from django.utils.translation import gettext
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
@@ -35,7 +36,9 @@ def cancel_renewal(actor, makerspace_id, reason):
         # debt should remain collectible after an explicit do-not-renew request.
         from apps.makerspaces.membership_plan_services import _cancel_pending_renewal
         terms = rbac.scope_by_makerspace(
-            actor, MembershipTerm.objects.filter(membership=membership, renewal_payment__isnull=False),
+            actor, MembershipTerm.objects.filter(membership=membership).filter(
+                Q(renewal_payment__isnull=False) | Q(renewal_covered_at__isnull=False),
+            ).select_for_update(),
             makerspace_field="membership__makerspace_id",
         )
         for term in terms:

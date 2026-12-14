@@ -68,6 +68,18 @@ it("stays hidden once routing is verified, and never asks for context without th
   expect(memberRequest).not.toHaveBeenCalled();
 });
 
+it.each([["bank.pdf", "", "application/pdf"], ["bank.jpg", "image/jpg", "image/jpeg"]])(
+  "uploads %s with a canonical type for both presign and storage", async (filename, type, mime) => {
+    mount();
+    fireEvent.change(await screen.findByLabelText("Upload a routing document"), {
+      target: { files: [new File(["abc"], filename, { type })] },
+    });
+    expect(await screen.findByText("bank.pdf · Ready for finance review")).toBeInTheDocument();
+    expect(bodyOf(base, "POST")).toMatchObject({ filename, mime, bytes: 3 });
+    expect((fetchMock.mock.calls[0][1].body as FormData).get("file")).toMatchObject({ name: filename, type: mime });
+  },
+);
+
 it("refuses an unsupported file type before contacting the server", async () => {
   mount();
   fireEvent.change(await screen.findByLabelText("Upload a routing document"), { target: { files: [new File(["x"], "a.txt", { type: "text/plain" })] } });

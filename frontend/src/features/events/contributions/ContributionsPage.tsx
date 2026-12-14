@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { formatDateTime, formatTime } from "../../../lib/format";
 import { useState } from 'react'
 import { HandHeart, Clock3, GraduationCap } from 'lucide-react'
 import { ListLayout } from '../../../components/layouts'
@@ -41,7 +42,8 @@ export function ContributionsPage({ scope, onApply, onOpenApplication, onDesk }:
           <div className="flex flex-wrap gap-3"><ActionControl action={{ label: t`View application`, onClick: () => onOpenApplication(row) }} />
             {onDesk && row.state === 'approved' && row.entitlement_active && ['mentor', 'judge', 'sponsor_rep'].includes(row.role) ? <ActionControl action={{ label: t`Open assigned desk`, onClick: () => onDesk(row) }} /> : null}</div></div></Card>) : null}
       {tab === 'shifts' ? shifts.data?.results.map(row => <Card key={row.id}>
-        <div className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="title-section flex items-center gap-2"><Clock3 aria-hidden="true" className="size-5" />{t`Shift ${row.shift_id}`}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="title-section flex items-center gap-2"><Clock3 aria-hidden="true" className="size-5" />{row.shift_task || t`Volunteer shift`}</h2>
+          {row.shift_starts_at && row.shift_ends_at ? <p className="text-sm text-muted">{formatDateTime(row.shift_starts_at)} – {formatTime(row.shift_ends_at)}</p> : null}
           <p className="text-sm text-muted">{row.attendance ? shiftAttendanceLabel(row.attendance) : contributionStateLabel(row.state)}{row.verified_minutes !== null ? t` · ${row.verified_minutes} verified minutes` : ''}</p></div>
           <div className="flex flex-wrap gap-2">{row.allowed_actions.map(action => <ActionControl key={action} action={{
             label: shiftActionLabel(action), pending: command.isPending,

@@ -53,7 +53,7 @@ def ordinary_form(function):
         member = values.get("member") or getattr(values.get("registration"), "member", None)
         if member is None:
             raise ValidationError({"code": "member_required"})
-        existing = values.get("registration") or EventRegistration.objects.filter(event=target, member=member).first()
+        existing = values.get("registration") or EventRegistration.objects.filter(event=target, member=member).order_by("-created_at", "-pk").first()
         if (values.get("repair_duplicate") and existing and existing.status in
                 ("registered", "waitlisted", "pending_approval")):
             return function(*args, **kwargs)

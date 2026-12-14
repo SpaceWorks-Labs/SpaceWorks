@@ -101,7 +101,7 @@ _NAMES = {
     "repairs": ("public-issue-report", "public-issue-photo-upload"),
     "hosting": (
         "public-hosting-request-submit", "public-hosting-request-open", "public-hosting-invitation-resolve",
-        "public-hosting-invitation-submit", "public-hosting-request-resubmit",
+        "public-hosting-invitation-submit", "public-hosting-request-resubmit", "public-hosting-request-resend-confirmation",
     ),
 }
 _BY_NAME = {name: area for area, names in _NAMES.items() for name in names}

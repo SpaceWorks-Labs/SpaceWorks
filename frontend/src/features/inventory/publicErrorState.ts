@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import type { QueryState } from "../../components/ui/types";
 import { StructuredApiError, isRetryable, isSurfaceOff } from "../../lib/api/errors";
 
-type Surface = "bookings" | "events" | "machines" | "stats";
+type Surface = "bookings" | "events" | "machines" | "stats" | "makerspace";
 type Copy = { surface: Surface; missing?: string };
 
 // Whole sentences per surface, so a translator never has to inflect a borrowed noun.
@@ -11,6 +11,7 @@ function surfaceCopy(surface: Surface) {
     case "bookings": return { off: t`Bookings aren't turned on at this makerspace.`, failed: t`Couldn't load bookings. Try again.` };
     case "events": return { off: t`Events aren't turned on at this makerspace.`, failed: t`Couldn't load events. Try again.` };
     case "machines": return { off: t`Machines aren't turned on at this makerspace.`, failed: t`Couldn't load machines. Try again.` };
+    case "makerspace": return { off: t`This public page is unavailable.`, failed: t`Couldn't load this space. Try again.` };
     case "stats": return { off: t`Public stats aren't turned on at this makerspace.`, failed: t`Couldn't load public stats. Try again.` };
   }
 }

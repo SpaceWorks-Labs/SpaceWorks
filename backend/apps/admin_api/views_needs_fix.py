@@ -10,14 +10,18 @@ from apps.accounts import rbac
 from apps.accounts.staff_identity import has_staff_role
 from apps.admin_api.permissions import IsActiveStaff, deny_local, gate_local_action
 from apps.admin_api.serializers_inventory import InventoryProductAdminSerializer
+from apps.admin_api.serializers_inventory_assets import ExpectedStockCountsSerializer
 from apps.admin_api.views_inventory import InventoryPagination
 from apps.audit import services as audit
 from apps.inventory import availability
+from apps.inventory.availability_quantities import check_expected_counts
+from apps.inventory.availability_types import MAX_STOCK_QUANTITY, StaleStockCount
 from apps.inventory.models import InventoryProduct
 from apps.inventory.tracking_conversion_blockers import TrackingConversionRefused
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.models import Makerspace
 from apps.openapi_errors import errors
+from apps.operations.exceptions import OperationsInvalidTransition
 
 
 def _require_inventory(space_or_id):
@@ -56,9 +60,9 @@ class NeedsFixShelfListView(generics.ListAPIView):
         return rbac.scope_by_action(actor, action, qs).order_by("name")
 
 
-class NeedsFixActionSerializer(serializers.Serializer):
+class NeedsFixActionSerializer(ExpectedStockCountsSerializer):
     action = serializers.ChoiceField(choices=["repair", "scrap", "shelve"])
-    quantity = serializers.IntegerField(min_value=1)
+    quantity = serializers.IntegerField(min_value=1, max_value=MAX_STOCK_QUANTITY)
 
 
 class NeedsFixActionView(APIView):
@@ -70,6 +74,7 @@ class NeedsFixActionView(APIView):
         tags=["Admin inventory"],
         summary="Move inventory units to, from, or out of the to-be-fixed shelf",
         request=NeedsFixActionSerializer,
+        description="Returns 409 stale_count if any supplied expected count has changed.",
         responses={200: InventoryProductAdminSerializer, **errors(400, 401, 403, 404, 409)},
     )
     def post(self, request, pk, *args, **kwargs):
@@ -85,6 +90,8 @@ class NeedsFixActionView(APIView):
         data = serializer.validated_data
         try:
             with transaction.atomic():
+                product = InventoryProduct.objects.select_for_update().get(pk=product.pk, makerspace_id=product.makerspace_id)
+                check_expected_counts(product, serializer.expected_counts)
                 if data["action"] == "repair":
                     locked = availability.repair_from_needs_fix(product, data["quantity"])
                 elif data["action"] == "shelve":
@@ -98,6 +105,8 @@ class NeedsFixActionView(APIView):
                     target=locked,
                     meta={"quantity": data["quantity"]},
                 )
+        except StaleStockCount as exc:
+            raise OperationsInvalidTransition(str(exc), code="stale_count") from exc
         except availability.UnitOwnedStock as exc:
             # Decision 1091: an individual item's counts are its units; point at the per-unit fix-shelf action.
             raise TrackingConversionRefused("individual_stock_is_unit_owned", str(exc)) from exc

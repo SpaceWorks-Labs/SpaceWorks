@@ -18,7 +18,7 @@ FIELD_NAMES = {
                                  "is_active is_public created_by created_at updated_at",
     "payments.DonationPledge": "id makerspace campaign donor donor_name donor_email amount currency interval starts_on "
                                "next_due_on ends_on status wants_tax_receipt tax_detail manage_secret "
-                               "created_by created_at updated_at cancelled_at last_reminded_on",
+                               "created_by created_at updated_at cancelled_at last_reminded_on idempotency_key request_fingerprint",
     "payments.Donation": "id makerspace campaign pledge period_start donor donor_name donor_email donor_note amount "
                          "currency source status wants_tax_receipt tax_detail tax_receipt access_secret "
                          "created_by created_at paid_at cancelled_at recognize_publicly",

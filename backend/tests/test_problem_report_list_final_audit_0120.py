@@ -66,10 +66,11 @@ def test_roles_without_edit_inventory_are_refused():
     assert authenticated_client(handout).get(_url(makerspace)).status_code in {403, 404}
 
 
-def test_reports_module_off_refuses_like_triage():
+def test_request_workflow_module_off_refuses_like_triage():
+    # fx-a REQ-08: the queue follows request_workflow; switching Reports off no longer hides open reports.
     makerspace = make_space("problem-list-module-off")
     manager = make_member("problem-list-module-off-user", makerspace)
-    makerspace.enabled_modules = [module for module in makerspace.enabled_modules if module != "reports"]
+    makerspace.enabled_modules = [module for module in makerspace.enabled_modules if module != "request_workflow"]
     makerspace.save(update_fields=["enabled_modules"])
 
     assert authenticated_client(manager).get(_url(makerspace)).status_code in {403, 404}

@@ -67,17 +67,22 @@ def flag_terminal_capture(payment, *, provider, capture_id, event_id, minor=0, c
     Waived charges keep their release-1 correction (promotion to paid_online with a
     receipt), so only these three states are flagged.
     """
-    if not flags_on(payment):
-        return None  # Release-1 behaviour: the audit-only paths in terminal_settlement.
     prior = payment.status
+    hold_receipt = flags_on(payment)
+    if prior not in (Payment.Status.CANCELED, Payment.Status.PAID_ONLINE) and not hold_receipt:
+        return None
     if prior == Payment.Status.PAID_ONLINE and not (
             capture_id and {payment.external_payment_id, payment.stripe_payment_intent_id} - {None, ""}
             and capture_id not in {payment.external_payment_id, payment.stripe_payment_intent_id}):
         return None
     if prior not in (Payment.Status.CANCELED, Payment.Status.PAID_OFFLINE, Payment.Status.PAID_ONLINE):
         return None
+    if prior == Payment.Status.PAID_ONLINE:
+        late = payment.capture_flags.filter(kind=PaymentCaptureFlag.Kind.LATE, prior_status=Payment.Status.CANCELED)
+        if late.filter(provider=provider, provider_payment_id=capture_id).exists() or (not hold_receipt and not late.exists()):
+            return None
     return flag_after_terminal(payment, provider=provider, provider_payment_id=capture_id or "", event_id=event_id,
-                               minor=minor, currency=currency, prior_status=prior)
+                               minor=minor, currency=currency, prior_status=prior, hold_receipt=hold_receipt)
 
 
 def fill_method_label(payment, label):

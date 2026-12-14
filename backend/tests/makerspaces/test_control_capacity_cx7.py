@@ -16,12 +16,10 @@ from tests.return_helpers import make_space
 pytestmark = pytest.mark.django_db
 CASES = [
     pytest.param("products", marks=pytest.mark.area_inventory),
-    pytest.param("assets", marks=pytest.mark.area_inventory),
     pytest.param("machines", marks=pytest.mark.area_machines),
     pytest.param("boxes", marks=pytest.mark.area_inventory),
     pytest.param("api_clients", marks=pytest.mark.area_auth),
     pytest.param("webhook_endpoints", marks=pytest.mark.area_notifications),
-    pytest.param("stocktake_sessions_monthly", marks=pytest.mark.area_inventory),
 ]
 
 

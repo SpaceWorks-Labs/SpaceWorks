@@ -166,3 +166,4 @@ from apps.makerspaces.models_member_card_settings import MemberCardSettings  # n
 
 # Decision 989: the private store behind application-form file questions.
 from apps.makerspaces.models_application_files import MembershipApplicationFile  # noqa: E402,F401
+from .models_purge_receipts import TenantPurgeObjectReceipt  # noqa: E402,F401

@@ -1,16 +1,13 @@
 """Audited workflow services for machine mutations."""
 from django.utils.translation import gettext
-from decimal import Decimal
-
 from django.db import transaction
-from django.db.models import Sum
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.audit.services import record
 from apps.inventory import public_image_storage
 from apps.machines import access, storage
 from apps.machines.models import (
-    Machine, MachineDocument, MachineErrorLog, MachineOperator, MachineUsageEntry,
+    Machine, MachineDocument, MachineErrorLog, MachineOperator, MachineServiceRequest, MachineUsageEntry,
 )
 from apps.makerspaces import limits
 from apps.makerspaces.guards import require_module_locked
@@ -36,7 +33,9 @@ def set_status(machine, actor, status, *, reason="", expected_back_at=None):
     _retired(machine)
     machine = Machine.objects.select_for_update().get(pk=machine.pk)
     _retired(machine)
-    from .status_tracking import change_status
+    from .status_tracking import change_status, require_no_running_job
+    if status != Machine.Status.RUNNING:
+        require_no_running_job(machine)
     change_status(machine, status, source="manual", actor=actor, reason=reason, expected_back_at=expected_back_at)
     return machine
 
@@ -63,7 +62,10 @@ def log_usage(machine, actor, hours, note="", *, member=None, started_at=None):
 
 
 def machine_usage_total(machine):
-    return machine.usage_entries.aggregate(total=Sum("hours"))["total"] or Decimal("0")
+    from apps.machines.usage_totals import annotate_machine_usage
+
+    machines = Machine.objects.filter(pk=machine.pk, makerspace_id=machine.makerspace_id)
+    return annotate_machine_usage(machines).values_list("usage_total", flat=True).get()
 
 
 @transaction.atomic
@@ -169,17 +171,17 @@ def remove_operator(machine, actor, user):
 
 def _require_no_live_work(machine):
     from django.utils import timezone
-    from apps.machines.models import MachineServiceRequest
     from apps.machines.service_errors import MachineHasLiveWork
     from apps.separability.registry import runtime_active
+    from .status_tracking import assigned_jobs
     booking_ids = []
     if runtime_active("bookings"):
         from apps.bookings.models import Booking
         booking_ids = list(Booking.objects.filter(
             space__machine_id=machine.pk, status__in=(Booking.Status.PENDING, Booking.Status.CONFIRMED),
             ends_at__gt=timezone.now()).order_by("starts_at", "pk").values_list("pk", flat=True)[:20])
-    request_ids = list(MachineServiceRequest.objects.filter(
-        assigned_machine_id=machine.pk, status=MachineServiceRequest.Status.ACCEPTED,
+    request_ids = list(assigned_jobs(machine).filter(
+        status__in=(MachineServiceRequest.Status.ACCEPTED, MachineServiceRequest.Status.IN_PROGRESS),
     ).order_by("pk").values_list("pk", flat=True)[:20])
     if booking_ids or request_ids:
         raise MachineHasLiveWork(booking_ids, request_ids)

@@ -100,11 +100,19 @@ class BookingApproveView(_BookingActionView):
     @extend_schema(
         tags=['Admin bookings'],
         summary='Approve a pending booking',
+        description='Rechecks current booking admission and conflicts before confirming at the original quoted price.',
         request=EmptyActionSerializer,
         responses={
             200: BookingAdminSerializer,
             **VALIDATED_ERROR_RESPONSES,
-            409: BOOKING_409,
+            403: OpenApiResponse(ErrorSerializer, description=(
+                "Staff authority, account standing, waiver, or machine admission refusal, including "
+                "`no_machine_access`, `machine_access_expired` and `machine_quiz_required`.")),
+            404: OpenApiResponse(ErrorSerializer, description=(
+                "Booking hidden or missing, its module is off, or `machines.time_booking` is disabled.")),
+            409: OpenApiResponse(ErrorSerializer, description=(
+                'Status, booking window, room outage or machine safety conflict. '
+                'Machine access and member eligibility refusals are returned as 403.')),
         },
     )
     def post(self, request, pk, *args, **kwargs):

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { ConfirmDialog, ErrorBlock } from "../../components/ui";
+import { invalidateInventoryViews } from "../staff/queryInvalidation";
 import { memberRequest } from "../../lib/api";
 
 export const WITHDRAWABLE = ["pending_approval", "accepted"];
@@ -16,9 +17,7 @@ export function MemberRequestWithdraw({ makerspaceId, makerspaceSlug, requestId 
       `/member/makerspaces/${makerspaceId}/requests/${requestId}/withdraw`, { method: "POST", body: JSON.stringify({}) }),
     onSuccess: () => {
       setConfirming(false);
-      void client.invalidateQueries({ queryKey: ["member", makerspaceSlug, "activity"] });
-      // The account-only borrowing history page lists the same request.
-      void client.invalidateQueries({ queryKey: ["member", "borrowing-history"] });
+      void invalidateInventoryViews(client, makerspaceId, makerspaceSlug);
     },
   });
   if (withdraw.isSuccess) return <p role="status" className="text-sm text-muted">{t`Request withdrawn.`}</p>;

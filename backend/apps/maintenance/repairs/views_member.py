@@ -5,6 +5,11 @@ A member reports from their own loan, booking, machine job or machine session; a
 never see staff notes, technicians, quotes or who works the job -- only the state.
 """
 
+import json
+from hashlib import sha256
+
+from django.core.serializers.json import DjangoJSONEncoder
+from django.utils.crypto import salted_hmac
 from django.utils.translation import gettext
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
@@ -89,7 +94,10 @@ class MemberIssueListView(APIView):
         return Response(MemberIssueReportSerializer(visible, many=True).data)
 
     @extend_schema(tags=TAGS, summary="Report a problem with my loan, booking, machine job or machine session",
-                   request=IssueReportCreateSerializer, responses={201: IssueReportCreatedSerializer, **ERRORS})
+                   parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER,
+                                                description="Optional replay key for this report, at most 64 characters.")],
+                   request=IssueReportCreateSerializer,
+                   responses={200: IssueReportCreatedSerializer, 201: IssueReportCreatedSerializer, **ERRORS})
     def post(self, request):
         user = _require_owner_session(request)
         body = IssueReportCreateSerializer(data=request.data)
@@ -99,11 +107,21 @@ class MemberIssueListView(APIView):
             raise serializers.ValidationError({"makerspace_id": gettext("Name the makerspace.")})
         space = _space(data.get("makerspace_id"), data.get("makerspace_slug"))
         source, origin, subject_type, subject = report_subject(space, data, member=user)
+        areas.require(space, areas.REPORTING[areas.SUBJECT_AREA[subject_type]])
+        key = request.headers.get("Idempotency-Key", "").strip()
+        if len(key) > 64:
+            raise serializers.ValidationError({"detail": gettext("The Idempotency-Key is too long."), "code": "idempotency_key_invalid"})
+        operation = sha256(key.encode()).hexdigest() if key else ""
+        fingerprint = (salted_hmac("member-issue-report", json.dumps(data, cls=DjangoJSONEncoder, sort_keys=True),
+                                   algorithm="sha256").hexdigest() if operation else "")
+        prior = svc.replayed_report(space, user, operation, fingerprint)
+        if prior is not None:
+            return Response({"id": prior.pk, "state": prior.state})
         validated = photos.validate(space, data["photos"], photos.owner_for_user(user))
         issue = svc.file_report(space, reporter=user, source=source, origin=origin, subject_type=subject_type,
                                 subject=subject, title=data["title"], description=data["description"],
                                 validated=validated, reporter_name=user.display_name or user.get_full_name(),
-                                reporter_email="")
+                                reporter_email="", operation=operation, fingerprint=fingerprint)
         return Response({"id": issue.pk, "state": issue.state}, status=status.HTTP_201_CREATED)
 
 

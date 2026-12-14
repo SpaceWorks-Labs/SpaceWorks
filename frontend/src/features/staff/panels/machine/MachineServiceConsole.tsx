@@ -2,20 +2,20 @@ import { t } from "@lingui/core/macro";
 import { UsageAttributionFields } from "./UsageAttributionFields";
 import { machineStatusLabel } from "./machineStatusLabel";
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 
 import type { MachineServiceRequest, PrinterPool, TypedManualUsageResponse } from "../../../../generated/api";
 import { ErrorBlock, ListRow, StatusBadge, OverflowMenu, Modal, EmptyState } from "../../../../components/ui";
 import { ServiceConsoleSections, ServiceQueueTabs } from "./ServiceConsoleSections";
 import { staffRequest } from "../../../../lib/api";
-import { machineKeys } from "../../machinesApi";
+import { useJobInvalidation } from "./machineJobsApi";
 import { CancelNotice, ServiceEtaLine } from "./ServiceEtaLine";
 import type { Machine, MachineType, MeteringUnit } from "../../machinesApi";
 import { useStaffGet } from "../shared";
-import { clearedActionDraft, serviceActionLabel } from "./serviceDrafts";
+import { blankServiceDraft, clearedActionDraft, serviceActionLabel } from "./serviceDrafts";
 import { cancelBody, openAction } from "./cancelEstimate";
 import type { ServiceActionName, ServiceDraft } from "./serviceDrafts";
-import { poolQueryKey, poolUnits, unitLabels, usablePools } from "./servicePools";
+import { poolUnits, unitLabels, usablePools } from "./servicePools";
 import { LogoLoader } from "../../../../components/LogoLoader";
 
 type Props = {
@@ -40,7 +40,7 @@ export function MachineServiceConsole({ makerspaceId, canManage, machineType, ma
   const [ownLogging, setOwnLogging] = useState(false);
   const logging = liftedLogging ?? ownLogging;
   const setLogging = setLiftedLogging ?? setOwnLogging;
-  const queryClient = useQueryClient();
+  const invalidate = useJobInvalidation(makerspaceId, machineType.id);
   const meteringUnit = (machineType.capability_config?.metering_unit ?? "count") as MeteringUnit;
   const unitLabel = unitLabels[meteringUnit];
   const poolUnit = poolUnits[meteringUnit];
@@ -61,16 +61,6 @@ export function MachineServiceConsole({ makerspaceId, canManage, machineType, ma
   const actionPools = usablePools(pools, poolUnit, draft.actionValues.machine_id, machines, makerspaceId);
   const manualPools = usablePools(pools, poolUnit, draft.manual.machine_id, machines, makerspaceId);
 
-  const invalidate = () => void Promise.all([
-    queryClient.invalidateQueries({ queryKey: ["machine-service-requests", makerspaceId, machineType.id] }),
-    queryClient.invalidateQueries({ queryKey: ["machine-service-manual", makerspaceId, machineType.id] }),
-    queryClient.invalidateQueries({ queryKey: ["operations-report"] }),
-    queryClient.invalidateQueries({ queryKey: poolQueryKey(makerspaceId) }),
-    // Service transitions change the assigned machine's status, and manual usage its
-    // usage hours; without this the integrated machine row and the status filter
-    // stay stale until an unrelated refetch.
-    queryClient.invalidateQueries({ queryKey: machineKeys.list(makerspaceId) }),
-  ]);
   const submitManual = useMutation({
     mutationFn: () => staffRequest(`/admin/makerspaces/${makerspaceId}/machine-service/typed-manual-usage`, {
       method: "POST",
@@ -80,6 +70,7 @@ export function MachineServiceConsole({ makerspaceId, canManage, machineType, ma
         started_at: draft.manual.started_at ? new Date(draft.manual.started_at).toISOString() : undefined,
         consumable_pool_id: poolUnit && draft.manual.consumable_pool_id ? Number(draft.manual.consumable_pool_id) : null,
         duration_minutes: Number(draft.manual.duration_minutes),
+        price: draft.manual.price || undefined,
         quantity: poolUnit && draft.manual.quantity ? draft.manual.quantity : undefined,
         metering_unit: meteringUnit,
         outcome: draft.manual.outcome,
@@ -89,22 +80,23 @@ export function MachineServiceConsole({ makerspaceId, canManage, machineType, ma
       }),
     }),
     onSuccess: () => {
-      setDraft((current) => ({ ...current, manual: { ...current.manual, member: "", started_at: "", machine_id: "", consumable_pool_id: "", duration_minutes: "", quantity: "", outcome: "success", percent_complete: "100", reason: "", note: "" } }));
+      setDraft((current) => ({ ...current, manual: blankServiceDraft().manual }));
       setLogging(false);
-      invalidate();
+      void invalidate([], Number(draft.manual.machine_id) || undefined);
     },
   });
   const runAction = useMutation({
     mutationFn: () => {
       if (!draft.action) throw new Error(t`Choose an action.`);
-      return staffRequest(`/admin/machine-service/requests/${draft.action.id}/${draft.action.name}`, {
+      return staffRequest<MachineServiceRequest>(`/admin/machine-service/requests/${draft.action.id}/${draft.action.name}`, {
         method: "POST",
         body: JSON.stringify(actionBody(draft.action.name, draft.actionValues, !!poolUnit)),
       });
     },
-    onSuccess: () => {
+    onSuccess: (job) => {
+      const previous = requests.data?.find(row => row.id === job.id)?.assigned_machine?.id;
       setDraft(clearedActionDraft);
-      invalidate();
+      void invalidate([job], previous);
     },
   });
 
@@ -169,7 +161,7 @@ function ServiceActionForm({ action, values, setValues, machines, pools, unitLab
 function ManualUsageForm({ draft, setDraft, machines, pools, unitLabel, hasPool, pending, onSubmit, error }: { draft: ServiceDraft; setDraft: Props["setDraft"]; machines: Machine[]; pools: PrinterPool[]; unitLabel: string; hasPool: boolean; pending: boolean; onSubmit: () => void; error?: unknown }) {
   const manual = draft.manual;
   const update = (patch: Partial<typeof manual>) => setDraft((current) => ({ ...current, manual: { ...current.manual, ...patch } }));
-  return <div className="grid gap-2 sm:grid-cols-2"><select aria-label={t`Manual usage machine`} className={`desk-input ${focusRing}`} value={manual.machine_id} onChange={(event) => update({ machine_id: event.target.value, consumable_pool_id: "" })}><option value="">{t`Machine`}</option>{machines.map((machine) => <option key={machine.id} value={machine.id}>{machine.name}</option>)}</select>{hasPool ? <select aria-label={t`Manual usage pool`} className={`desk-input ${focusRing}`} value={manual.consumable_pool_id} onChange={(event) => update({ consumable_pool_id: event.target.value })}><option value="">{t`No pool`}</option>{pools.map((pool) => <option key={pool.id} value={pool.id}>{pool.material} {pool.color}</option>)}</select> : null}<input aria-label={t`Manual usage minutes`} className={`desk-input ${focusRing}`} type="number" min="0" placeholder={t`Minutes`} value={manual.duration_minutes} onChange={(event) => update({ duration_minutes: event.target.value })} />{hasPool ? <input aria-label={t`Manual usage ${unitLabel}`} className={`desk-input ${focusRing}`} type="number" min="0" placeholder={unitLabel} value={manual.quantity} onChange={(event) => update({ quantity: event.target.value })} /> : null}<select aria-label={t`Manual usage outcome`} className={`desk-input ${focusRing}`} value={manual.outcome} onChange={(event) => update({ outcome: event.target.value })}><option value="success">{t`Success`}</option><option value="failed">{t`Failed`}</option></select>{manual.outcome === "failed" ? <input aria-label={t`Failure reason`} className={`desk-input ${focusRing}`} placeholder={t`Failure reason`} value={manual.reason} onChange={(event) => update({ reason: event.target.value })} /> : null}<UsageAttributionFields machineId={Number(manual.machine_id)} member={manual.member ?? ""} startedAt={manual.started_at ?? ""} onChange={update} /><input aria-label={t`Manual usage note`} className={`desk-input ${focusRing}`} placeholder={t`Note`} value={manual.note} onChange={(event) => update({ note: event.target.value })} /><button className="desk-button-primary sm:col-span-2 sm:justify-self-end" disabled={!manual.machine_id || !manual.duration_minutes || pending} onClick={onSubmit}>{pending ? t`Logging…` : t`Log usage`}</button><div className="sm:col-span-2"><ErrorBlock error={error} /></div></div>;
+  return <div className="grid gap-2 sm:grid-cols-2"><select aria-label={t`Manual usage machine`} className={`desk-input ${focusRing}`} value={manual.machine_id} onChange={(event) => update({ machine_id: event.target.value, consumable_pool_id: "" })}><option value="">{t`Machine`}</option>{machines.map((machine) => <option key={machine.id} value={machine.id}>{machine.name}</option>)}</select>{hasPool ? <select aria-label={t`Manual usage pool`} className={`desk-input ${focusRing}`} value={manual.consumable_pool_id} onChange={(event) => update({ consumable_pool_id: event.target.value })}><option value="">{t`No pool`}</option>{pools.map((pool) => <option key={pool.id} value={pool.id}>{pool.material} {pool.color}</option>)}</select> : null}<input aria-label={t`Manual usage minutes`} className={`desk-input ${focusRing}`} type="number" min="0" placeholder={t`Minutes`} value={manual.duration_minutes} onChange={(event) => update({ duration_minutes: event.target.value })} />{hasPool ? <input aria-label={t`Manual usage ${unitLabel}`} className={`desk-input ${focusRing}`} type="number" min="0" placeholder={unitLabel} value={manual.quantity} onChange={(event) => update({ quantity: event.target.value })} /> : null}<select aria-label={t`Manual usage outcome`} className={`desk-input ${focusRing}`} value={manual.outcome} onChange={(event) => update({ outcome: event.target.value })}><option value="success">{t`Success`}</option><option value="failed">{t`Failed`}</option></select>{manual.outcome === "failed" ? <input aria-label={t`Failure reason`} className={`desk-input ${focusRing}`} placeholder={t`Failure reason`} value={manual.reason} onChange={(event) => update({ reason: event.target.value })} /> : null}<UsageAttributionFields machineId={Number(manual.machine_id)} member={manual.member ?? ""} startedAt={manual.started_at ?? ""} onChange={update} /><label className="grid gap-1 text-sm">{t`Price (optional)`}<input className="desk-input" type="number" min="0" step="0.001" value={manual.price ?? ""} onChange={(event) => update({ price: event.target.value })} /></label><input aria-label={t`Manual usage note`} className={`desk-input ${focusRing}`} placeholder={t`Note`} value={manual.note} onChange={(event) => update({ note: event.target.value })} /><button className="desk-button-primary sm:col-span-2 sm:justify-self-end" disabled={!manual.machine_id || !manual.duration_minutes || pending} onClick={onSubmit}>{pending ? t`Logging…` : t`Log usage`}</button><div className="sm:col-span-2"><ErrorBlock error={error} /></div></div>;
 }
 
 function Subsection({ title, children }: { title: string; children: React.ReactNode }) {

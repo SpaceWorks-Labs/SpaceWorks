@@ -1,4 +1,5 @@
 """Finance-only originals, no reusable download URL or owner byte-read route."""
+from pathlib import PurePath
 from urllib.parse import quote
 from django.http import HttpResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404
@@ -9,7 +10,7 @@ from apps.makerspaces.models import Makerspace
 from apps.makerspaces.private_upload_transport import ObjectLocator, resolve_range, stream_private, bounded_not_after, PrivateTransportError
 from apps.tenant_migration.gate_runtime import assert_write_allowed, boundary_tenant_write
 from .attachment_models import FinanceAttachment
-from .attachment_policy import PURPOSES
+from .attachment_policy import EXTENSION_MIMES, MIME_EXTENSIONS, PURPOSES
 from .attachment_storage import FinanceStorage, asset_bucket
 from .authority import authorize
 from .errors import require
@@ -65,7 +66,14 @@ def response(*, request, makerspace_id, asset_id, storage=None):
         result["Accept-Ranges"] = "bytes"
         if selected.partial:
             result["Content-Range"] = selected.content_range
-        result["Content-Disposition"] = "attachment; filename=finance-document; filename*=UTF-8''" + quote(row.original_filename, safe="")
+        extension = MIME_EXTENSIONS.get(row.canonical_mime, "")
+        name = PurePath(row.original_filename.replace(chr(92), "/")).name
+        suffix = PurePath(name).suffix
+        if EXTENSION_MIMES.get(suffix.lower()) != row.canonical_mime:
+            name = (PurePath(name).stem or "finance-document") + extension
+        result["Content-Disposition"] = (
+            f"attachment; filename=finance-document{extension}; filename*=UTF-8''" + quote(name, safe="")
+        )
     result["Cache-Control"] = "private, no-store"
     result["X-Content-Type-Options"] = "nosniff"
     result["Content-Security-Policy"] = "sandbox; default-src 'none'"

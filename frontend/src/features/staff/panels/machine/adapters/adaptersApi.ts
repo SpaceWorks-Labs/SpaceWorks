@@ -82,8 +82,10 @@ export const adaptersApi = {
   unbind: (binding: string) => staffRequest<undefined>(`/admin/adapter-bindings/${binding}`, send("DELETE")),
   commands: (id: string) => staffRequest<AdapterCommand[]>(`/admin/adapters/${id}/commands`),
   events: (id: string) => staffRequest<AdapterEvent[]>(`/admin/adapters/${id}/events`),
-  command: (binding: string, capability: string, command: string, params: Record<string, unknown> = {}) =>
-    staffRequest<AdapterCommand>(`/admin/adapter-bindings/${binding}/commands`, send("POST", { capability, command, params })),
+  command: (binding: string, capability: string, command: string, params: Record<string, unknown>, operation: string) =>
+    staffRequest<AdapterCommand>(`/admin/adapter-bindings/${binding}/commands`, {
+      ...send("POST", { capability, command, params }), headers: { "Idempotency-Key": operation },
+    }),
   control: (binding: string, command: ControlCommand, params: Record<string, unknown> = {}) =>
     staffRequest<AdapterCommand>(`/admin/adapter-bindings/${binding}/commands`, send("POST", { capability: "control", command, params })),
   setConfig: (binding: string, config: SafetyConfig) => staffRequest<{ id: string; config: SafetyConfig; effective_config: EffectiveConfig }>(`/admin/adapter-bindings/${binding}/config`, send("PUT", config)),
@@ -107,7 +109,9 @@ export const adaptersApi = {
   disableCredential: (id: string) => staffRequest<Credential>(`/admin/adapter-credentials/${id}`, send("DELETE")),
   startWatch: (binding: string, reason: string, record = false, audio: WatchAudio = {}) => staffRequest<Watch>(`/admin/adapter-bindings/${binding}/watch`, send("POST", { ...(reason ? { reason } : {}), ...(record ? { record: true } : {}),
     ...(audio.listen || audio.talk ? { audio: true } : {}), ...(audio.talk ? { talk: true } : {}), ...(audio.noticeAck ? { notice_ack: true } : {}) })),
-  snapshot: (watch: string) => staffRequest<AdapterCommand>(`/admin/adapter-watches/${watch}/snapshot`, send("POST")),
+  snapshot: (watch: string, operation: string) => staffRequest<AdapterCommand>(`/admin/adapter-watches/${watch}/snapshot`, {
+    ...send("POST"), headers: { "Idempotency-Key": operation },
+  }),
   endWatch: (watch: string) => staffRequest<Watch>(`/admin/adapter-watches/${watch}`, send("DELETE")),
   // The viewer routes serve whoever opened the watch: staff here, a job owner on the member job page (`memberRequest`, see MemberJobWatch).
   webhook: (id: string) => staffRequest<Webhook>(`/admin/adapters/${id}/webhook`),

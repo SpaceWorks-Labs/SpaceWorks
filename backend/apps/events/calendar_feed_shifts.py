@@ -7,7 +7,9 @@ are not drafts. An entry carries the shift's task, zone and times and the event'
 never another volunteer, a requirement answer or a contact.
 """
 
-from datetime import timezone as dt_timezone
+from datetime import timedelta, timezone as dt_timezone
+
+from django.utils import timezone
 
 KIND_FEATURES = {"volunteer": "events.volunteering", "office_hours": "events.mentoring"}
 LIMIT = 500
@@ -20,7 +22,8 @@ def shift_signups(space, user):
     from .models import Event
 
     kinds = [kind for kind, key in KIND_FEATURES.items() if feature_enabled(space, key)]
-    return (EventShiftSignup.objects.filter(makerspace=space, member=user, state="approved", shift__kind__in=kinds)
+    return (EventShiftSignup.objects.filter(makerspace=space, member=user, state="approved", shift__kind__in=kinds,
+                                           shift__ends_at__gte=timezone.now() - timedelta(days=90))
             .exclude(shift__event__status=Event.Status.DRAFT)
             .select_related("shift", "shift__event").order_by("shift__starts_at", "pk"))
 

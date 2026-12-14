@@ -36,7 +36,7 @@ export function useBookingStaffGrantActions(target: StaffGrantTarget) {
     client.invalidateQueries({ queryKey: ["booking-space", target.id] }),
   ]); };
   const invite = useMutation({ mutationFn: (payload: { email: string; send_email: boolean; permissions: BookingPermission[] }) =>
-    staffRequest<BookingStaffInvite & { token: string }>(`${base(target)}/staff-invites/`, {
+    staffRequest<BookingStaffInvite & { token: string; email_sent?: boolean }>(`${base(target)}/staff-invites/`, {
       method: "POST", body: JSON.stringify(payload),
     }), onSuccess: invalidate });
   const update = useMutation({ mutationFn: ({ id, permissions }: { id: number; permissions: BookingPermission[] }) =>

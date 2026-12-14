@@ -13,6 +13,7 @@ from apps.backup.artifact_ledger import (
     mark_staging_verified,
 )
 from apps.backup.models import BackupArchive, BackupArtifactLedger
+from apps.backup.operation_lock import OperationLockUnavailable, deployment_operation_lock
 from apps.backup.promotion import promote_verified_artifact
 from apps.backup.services_archive_failures import _fail_archive
 
@@ -21,6 +22,19 @@ logger = logging.getLogger(__name__)
 
 
 def reconcile_artifact_uploads(limit=50):
+    acquired = False
+    try:
+        with deployment_operation_lock(blocking=False):
+            acquired = True
+            return _reconcile_artifact_uploads(limit)
+    except OperationLockUnavailable:
+        if acquired:
+            raise
+        logger.info("backup_artifact_reconciliation_deferred_operation_lock")
+        return 0
+
+
+def _reconcile_artifact_uploads(limit):
     limit = bounded.limit(limit)
     ids = list(
         BackupArtifactLedger.objects.filter(
@@ -87,7 +101,10 @@ def _reconcile_pending(artifact_id):
             expected_sha256=row.outer_sha256,
         )
         mark_staging_verified(row.artifact_id, staging_size, staging_sha256)
-        storage.create_final_from_staging(row.staging_locator, row.final_locator)
+        storage.create_final_from_staging(
+            row.staging_locator, row.final_locator,
+            expected_size=row.expected_size_bytes, expected_sha256=row.outer_sha256,
+        )
         final_size, final_sha256 = storage.stream_verify(
             row.final_locator,
             expected_size=row.expected_size_bytes,

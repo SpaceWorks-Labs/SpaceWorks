@@ -134,6 +134,7 @@ def build_dashboard(
         try:
             counts["low_stock"] = scope(InventoryProduct.objects.filter(
                 makerspace=makerspace,
+                is_archived=False,
                 available_quantity=0,
             )).count()
             counts.update(stock_health_counts(actor, makerspace))
@@ -150,13 +151,7 @@ def build_dashboard(
             # (a laser- or CNC-scoped Machine Manager saw zero). The tile keys keep their
             # historic `*_prints` names so the client contract does not move.
             printers = scope(MachineServiceRequest.objects.filter(makerspace=makerspace))
-            prints = printers.filter(
-                role_scope.scope_q_for(
-                    machine_scope,
-                    machine_id_paths=role_scope.SERVICE_REQUEST_MACHINE_PATHS,
-                    type_id_paths=role_scope.SERVICE_REQUEST_TYPE_PATHS,
-                )
-            ).distinct()
+            prints = printers.filter(role_scope.service_request_scope_q(machine_scope)).distinct()
             counts["pending_prints"] = prints.filter(status=MachineServiceRequest.Status.PENDING).count()
             counts["active_prints"] = prints.filter(status=MachineServiceRequest.Status.IN_PROGRESS).count()
             # Awaiting collection follows COLLECTION authority, which is cumulative and

@@ -12,11 +12,15 @@ export function googleCalendarUrl(event: CalendarFields) {
   return `https://calendar.google.com/calendar/render?${query}`;
 }
 
-export function saveTicketBlob(blob: Blob, title: string) {
+export function eventFileName(title: string, id?: number | string) {
+  return title.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[._-]+|[._-]+$/g, "") || (id ? `event-${id}` : "event");
+}
+
+export function saveTicketBlob(blob: Blob, title: string, eventId?: number) {
   const url = URL.createObjectURL(blob);
   try {
     const link = document.createElement("a"); link.href = url;
-    link.download = `${title.replace(/[^A-Za-z0-9._-]+/g, "-") || "event"}-ticket.png`;
+    link.download = `${eventFileName(title, eventId)}-ticket.png`;
     link.click();
-  } finally { URL.revokeObjectURL(url); }
+  } finally { window.setTimeout(() => URL.revokeObjectURL(url), 1000); }
 }

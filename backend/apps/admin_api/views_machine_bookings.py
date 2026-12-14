@@ -13,6 +13,7 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.ascii_int import ascii_int
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.hardware_requests.exceptions import ErrorSerializer
@@ -39,6 +40,13 @@ class MachineBookingSerializer(serializers.Serializer):
     status = serializers.CharField()
 
 
+class MachineBookingPageSerializer(serializers.Serializer):
+    count = serializers.IntegerField()
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+    results = MachineBookingSerializer(many=True)
+
+
 class _Pager(PageNumberPagination):
     page_size = 50
 
@@ -58,11 +66,12 @@ class MachineBookingListView(APIView):
 
     @extend_schema(
         tags=["Admin machines"], summary="Machine-time bookings (read-only, narrowed to the machines you manage)",
-        description="Requires manage_machines and `machines.time_booking`. Filters: `machine` (id), `from`, `to` "
+        description="Lists bookings across all machines in the caller's machine scope, 50 per page. "
+                    "Requires manage_machines and `machines.time_booking`. Filters: `machine` (id), `from`, `to` "
                     "(ISO 8601). Newest first. Deciding a booking stays with manage_bookings.",
         parameters=[OpenApiParameter("machine", int), OpenApiParameter("from", str), OpenApiParameter("to", str),
                     OpenApiParameter("page", int)],
-        responses={200: MachineBookingSerializer(many=True), 400: ErrorSerializer, 401: ErrorSerializer,
+        responses={200: MachineBookingPageSerializer, 400: ErrorSerializer, 401: ErrorSerializer,
                    403: ErrorSerializer, 404: ErrorSerializer},
     )
     def get(self, request, makerspace_id):
@@ -78,8 +87,11 @@ class MachineBookingListView(APIView):
         fleet = scope_machines_for_actor(request.user, Machine.objects.filter(makerspace=space))
         rows = Booking.objects.filter(space__makerspace=space, space__machine__in=fleet).select_related(
             "space__machine", "member").order_by("-starts_at", "-pk")
-        if str(request.query_params.get("machine", "")).isdigit():
-            rows = rows.filter(space__machine_id=int(request.query_params["machine"]))
+        if "machine" in request.query_params:
+            machine_id = ascii_int(request.query_params["machine"])
+            if machine_id is None or not 1 <= machine_id <= 2**63 - 1:
+                raise ValidationError({"detail": gettext("Enter a valid machine ID."), "code": "machine_filter_invalid"})
+            rows = rows.filter(space__machine_id=machine_id)
         if (start := _bound(request, "from")) is not None:
             rows = rows.filter(ends_at__gte=start)
         if (end := _bound(request, "to")) is not None:

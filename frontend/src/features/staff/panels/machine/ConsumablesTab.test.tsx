@@ -51,6 +51,18 @@ async function openUnlink(name: string, index: number) {
 beforeEach(() => { request.mockReset(); resinLeft = "120.50"; });
 
 describe("machine consumables tab", () => {
+  it("warns when a linked product can no longer debit inventory and hides logging for it", async () => {
+    request.mockImplementation(async (path: string) => path.endsWith("/consumables")
+      ? [{ ...spool, available: null, can_log: false }, { ...resin, can_log: true }]
+      : []);
+    setup();
+    expect(await screen.findByText("The linked product is unavailable. Use an active quantity-tracked product.")).toBeVisible();
+    expect(screen.getByText("PLA spool")).toBeVisible();
+    expect(screen.queryByLabelText("Use (count)")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Use (grams)")).toBeVisible();
+    expect(screen.getAllByRole("button", { name: "Log consumption" })).toHaveLength(1);
+  });
+
   it("asks before unlinking and says the inventory stock does not change", async () => {
     routes();
     setup();

@@ -59,7 +59,7 @@ def _open(token, makerspace_slug, *, lock=False):
 
 def _require_redeemer(user, row):
     if not (is_person(user) and user.is_active and user.access_status == User.AccessStatus.ACTIVE
-            and not user.is_walk_in and not user.is_tenant_dump_stub):
+            and not user.is_walk_in and not user.is_tenant_dump_stub and not user.deletion_requested_at):
         raise PermissionDenied(gettext("Sign in to your own account to accept a staff invitation."))
     if not user.email or user.email.strip().lower() != row.email.strip().lower():
         raise StaffRoleRefused(INVITE_EMAIL_MISMATCH,
@@ -118,6 +118,8 @@ def _complete(user, token, makerspace_slug, code):
     row, failed = _open(token, makerspace_slug), False
     with staff_write(row.makerspace_id):
         row = _lock_redeemable(user, token, makerspace_slug, row.makerspace_id)
+        user = User.objects.select_for_update().get(pk=user.pk)
+        _require_redeemer(user, row)
         challenge = (EmailVerificationChallenge.objects.select_for_update()
                      .filter(user=user, email=_key(row), consumed_at__isnull=True,
                              failed_attempts__lt=MAX_FAILURES, expires_at__gt=timezone.now())

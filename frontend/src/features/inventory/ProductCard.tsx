@@ -13,6 +13,7 @@ type ProductCardProps = {
   detailUrl?: string;
   /** Decision 228a: with Events off an event-only item is simply not lendable. */
   eventsOn?: boolean;
+  requestable?: boolean;
 };
 
 function isUnavailable(product: Product): boolean {
@@ -27,6 +28,7 @@ export function ProductCard({
   onOpenDetails,
   detailUrl,
   eventsOn = true,
+  requestable = true,
 }: ProductCardProps) {
   const disabled = isUnavailable(product);
   const idLabel = `ID: ${String(product.id).padStart(4, "0")}`;
@@ -79,7 +81,7 @@ export function ProductCard({
         ) : null}
 
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4">
-          {product.event_only ? <p className="text-sm text-muted">{eventsOn ? t`Lent at events only` : t`Not available to borrow right now`}</p> : <div className="flex items-center rounded-lg border border-line bg-bg">
+          {product.event_only ? <p className="text-sm text-muted">{eventsOn ? t`Lent at events only` : t`Not available to borrow right now`}</p> : requestable ? <div className="flex items-center rounded-lg border border-line bg-bg">
             <button
               aria-label={t`Remove ${product.name}`}
               className="h-11 w-11 tabular-nums text-lg font-semibold text-ink transition hover:bg-surface hover:text-ink disabled:cursor-not-allowed disabled:text-muted"
@@ -101,7 +103,7 @@ export function ProductCard({
             >
               +
             </button>
-          </div>}
+          </div> : null}
           <button
             className="inline-flex min-h-11 min-w-0 items-center break-words px-1 text-sm font-semibold text-brand-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             type="button"

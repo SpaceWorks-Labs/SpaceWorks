@@ -1,5 +1,4 @@
 """Age never authorizes deleting recovery material from an uncertain restore."""
-from contextlib import nullcontext
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -28,20 +27,24 @@ def recovery_row(stage, *, terminal=True):
 # restores (tests/backup/test_archive_retention_purge.py); only in-flight restores
 # keep their aged recovery material.
 @pytest.mark.parametrize("stage", [RestoreOperation.Stage.ROLLING_BACK, RestoreOperation.Stage.OBJECTS_RESTORING])
-def test_aged_inflight_restore_is_preserved(monkeypatch, stage):
+def test_aged_inflight_restore_is_preserved(monkeypatch, settings, tmp_path, stage):
+    from apps.backup import storage
+
+    settings.BACKUP_OPS_DIR = tmp_path / "ops" / "work"
     _restore, row = recovery_row(stage)
     DeploymentRecoveryState.objects.update_or_create(pk=1, defaults={"mode": "normal", "active_restore": None})
-    monkeypatch.setattr(cleanup, "deployment_operation_lock", lambda: nullcontext(object()))
+    monkeypatch.setattr(storage, "client", lambda: pytest.fail("an in-flight restore reached storage"))
     assert cleanup.cleanup_expired_rollback_objects() == 0
     assert RestoreRollbackObject.objects.filter(pk=row.pk).exists()
 
 
-def test_terminal_cleanup_requires_no_active_recovery_and_deletes_once(monkeypatch):
+def test_terminal_cleanup_requires_no_active_recovery_and_deletes_once(monkeypatch, settings, tmp_path):
     from apps.backup import storage
+
+    settings.BACKUP_OPS_DIR = tmp_path / "ops" / "work"
     restore, row = recovery_row(RestoreOperation.Stage.COMPLETED)
     DeploymentRecoveryState.objects.update_or_create(pk=1, defaults={"mode": "quiesced", "active_restore": restore})
     deleted = []
-    monkeypatch.setattr(cleanup, "deployment_operation_lock", lambda: nullcontext(object()))
     monkeypatch.setattr(storage, "client", lambda: SimpleNamespace())
     monkeypatch.setattr("apps.backup.object_restore.delete_all_versions", lambda _client, **values: deleted.append(values))
     assert cleanup.cleanup_expired_rollback_objects() == 0
@@ -49,5 +52,5 @@ def test_terminal_cleanup_requires_no_active_recovery_and_deletes_once(monkeypat
     DeploymentRecoveryState.objects.filter(pk=1).update(mode="normal", active_restore=None)
     assert cleanup.cleanup_expired_rollback_objects() == 1
     assert cleanup.cleanup_expired_rollback_objects() == 0
-    assert len(deleted) == 1
+    assert deleted == [{"bucket": settings.AWS_STORAGE_BUCKET_NAME, "key": row.copy_key}]
     assert not RestoreRollbackObject.objects.filter(pk=row.pk).exists()

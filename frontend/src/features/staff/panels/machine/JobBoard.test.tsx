@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MachineType } from "../../machinesApi";
+import { persistSelectedMakerspace, readStoredMakerspace } from "../../staffTabs";
 import { JobBoard } from "./JobBoard";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
@@ -45,6 +46,22 @@ describe("JobBoard", () => {
     expect(screen.getByText("Waiting over 14 days")).toBeVisible();
     expect(screen.getAllByText("Member has missed pickups before").length).toBeGreaterThan(0);
     expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/1/machine-service/board?machine_type_id=7");
+  });
+
+  it("uses the board's space for an added event link even when local storage points elsewhere", async () => {
+    const previous = readStoredMakerspace();
+    persistSelectedMakerspace(99);
+    try {
+      staffRequest.mockImplementation(async (path: string) => path.includes("/board?")
+        ? board : { event: null, options: [], locked: false });
+      renderBoard();
+      const card = (await screen.findByText("Coasters")).closest("li")!;
+      fireEvent.click(within(card).getByRole("button", { name: "Event" }));
+      await waitFor(() => expect(staffRequest).toHaveBeenCalledWith(
+        "/admin/makerspace/1/machine-use/request/1/event",
+      ));
+      expect(staffRequest.mock.calls.some(([path]) => String(path).includes("/makerspace/99/"))).toBe(false);
+    } finally { persistSelectedMakerspace(previous); }
   });
 
   it("reorders with accessible move buttons", async () => {

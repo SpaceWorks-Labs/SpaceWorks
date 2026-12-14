@@ -1,4 +1,4 @@
-import { formatLocale } from "../../../lib/format";
+import { formatLocale, formatNumber } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
 import { useContext, type ReactNode } from "react";
 import { DetailLayout } from "../../../components/layouts";
@@ -49,7 +49,9 @@ export function RequestDetail({ row, canViewAudit, primary, secondary, menu, ext
       {next ? <p className="rounded-xl border border-line bg-surface p-4 text-sm text-ink"><span className="font-semibold">{t`Next step:`}</span> {next}</p> : null}
       <section aria-label={t`Items`}><h2 className="title-panel mb-3">{t`Items`}</h2><div className="grid gap-3">{row.items.map(item => <ListRow key={item.id} title={item.product_name} href={item.product_id ? link("inventory", { item: item.product_id }) : undefined}
         meta={<>{item.storage_location ? t`Shelf: ${item.storage_location} · ` : ""}{item.requires_asset_qr ? t`QR-tracked` : t`Quantity-tracked`}</>}
-        right={<span className="tabular-nums">{row.status === "pending_approval" ? item.requested_quantity : row.status === "accepted" ? item.accepted_quantity : item.issued_quantity} / {item.requested_quantity}</span>} />)}</div></section>
+        right={<span className="tabular-nums">{item.issued_quantity !== item.accepted_quantity && ["issued", "partially_returned", "returned", "closed_with_issue"].includes(row.status)
+          ? t`Issued ${formatNumber(item.issued_quantity)} of ${formatNumber(item.accepted_quantity)} accepted`
+          : <>{row.status === "pending_approval" ? item.requested_quantity : row.status === "accepted" ? item.accepted_quantity : item.issued_quantity} / {item.requested_quantity}</>}</span>} />)}</div></section>
       {row.status === "rejected" && row.rejection_reason ? <p className="rounded-xl border border-danger-line p-4 text-danger">{t`Rejected: ${row.rejection_reason}`}</p> : null}
       {row.items.some(item => item.damaged_quantity || item.missing_quantity || item.needs_fix_quantity) ? <div className="rounded-xl border border-danger-line p-4 text-danger"><h2 className="title-section">{t`Items needing attention`}</h2>
         {row.items.filter(item => item.damaged_quantity || item.missing_quantity || item.needs_fix_quantity).map(item => <p key={item.id}>{t`${item.product_name}: ${item.damaged_quantity} damaged · ${item.missing_quantity} missing · ${item.needs_fix_quantity} to-fix`}</p>)}</div> : null}

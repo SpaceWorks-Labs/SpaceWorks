@@ -17,7 +17,7 @@ export const ROOT = frontendRoot();
 export const SRC = resolve(ROOT, "src");
 export type Mode = "single" | "central";
 export type RouteCase = { id: string; file: string; line: number; pattern: string;
-  screen: string; mode: Mode; path: string; leaves?: string[]; platform?: boolean; memberTab?: string };
+  screen: string; mode: Mode; path: string; leaves?: string[]; platform?: boolean; memberTab?: string; search?: Record<string, string> };
 type Env = Record<string, unknown>;
 const parsed = new Map<string, ts.SourceFile>();
 export function source(file: string) {
@@ -248,6 +248,10 @@ export function routeInventory(): RouteCase[] {
     const pattern = parent.pattern.replace(/\*$/, aliases[tab] ?? tab);
     output.push({ ...parent, pattern, path: concrete(pattern), screen: `StaffApp/${tab}`, id: `${parent.id}/${tab}`,
       leaves: leaves[tab] ?? [], platform: platformOnly.includes(tab) || tab === "migration" });
+    if (tab === "machines" && parent.mode === "central" && pattern.startsWith("/m/")) {
+      output.push({ ...parent, pattern, path: concrete(pattern), screen: "StaffApp/machine-bookings",
+        id: `${parent.id}/machine-bookings`, leaves: ["MachineBookingsScreen"], search: { view: "machine-bookings" } });
+    }
   }
   const memberTabs = binding("MEMBER_TABS", resolve(SRC, "features/members/MemberPortalTabs.tsx"), {}) as string[];
   for (const parent of output.filter(row => row.screen === "MemberTabRoute")) for (const tab of memberTabs) {

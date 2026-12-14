@@ -131,6 +131,10 @@ OMITTED_MODELS = {
         "Source-local reminder claims do not travel; target sources rebuild from domain rows."
     ),
     "operations.ReportDelivery": "Report delivery telemetry and a short-lived download coordination key; not rebuild data.",
+    "operations.ReportExportJob": "Private prepared reports, request owners and download tickets expire on the source deployment.",
+    "bookings.BookingSubmission": "Deployment-local booking replay receipt whose result contains source object IDs.",
+    "makerspaces.TenantPurgeObjectReceipt": "A source storage deletion journal that continues independently of tenant portability.",
+    "operations.ReportFileCleanup": "Source deployment journal for removing private report objects.",
     "operations.ReportRollupCursor": "Rebuildable report rollup coordination and retention-fence state.",
     "events.EventOrganizer": (
         "It references a deployment-global organization that does not travel with "
@@ -222,6 +226,7 @@ OMITTED_MODELS.update({
     'operations.CloudEmailReservation': "Deployment-local cloud coordination or delivery telemetry.",
     'operations.StorageCapabilityState': "Deployment-local cloud coordination or delivery telemetry.",
     'operations.CloudUsageSample': "Deployment-local cloud coordination or delivery telemetry.",
+    "operations.AssetGenerationReceipt": "Deployment-local command replay state; asset identifiers are remapped on import.",
     'operations.CloudObjectUsageReceipt': "Deployment-local cloud coordination or delivery telemetry.",
     'integrations.EmailProviderWebhookReceipt': "Deployment-local cloud coordination or delivery telemetry.",
 })

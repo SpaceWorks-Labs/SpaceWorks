@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { ScanWorkbench } from "../../components/ui";
-import { runOnlineCommand, type KioskLease } from "./kioskApi";
+import { kioskOperationError, runOnlineCommand, type KioskLease } from "./kioskApi";
 
 // All QR lookup still goes through the station-scoped, lease-checked command.
 export function KioskOnlineScanner({ token, lease }: { token: string; lease: KioskLease }) {
@@ -18,7 +18,7 @@ export function KioskOnlineScanner({ token, lease }: { token: string; lease: Kio
         token, lease.lease_token, "resolve_qr", { payload: value.trim() },
       );
       setResult(response.result.target.label ?? response.result.target.name ?? t`Resolved`);
-    } catch { setError(t`That QR code is not known here, or your lease no longer allows it.`); }
+    } catch (failure) { setError(kioskOperationError(failure, t`That QR code is not known here.`)); }
     finally { setPending(false); }
   }
 

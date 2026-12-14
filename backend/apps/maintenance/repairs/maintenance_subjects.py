@@ -50,7 +50,10 @@ def create_schedule(actor, space, *, subject_type, subject, description, interva
     if subject_type not in FIELDS:
         raise ValidationError({"subject_type": gettext("Items, units and rooms only; machines keep their own schedules.")})
     _require_switch(space, subject_type)
-    if subject.makerspace_id != space.pk:
+    if subject_type == "inventory_asset":
+        from apps.maintenance.asset_moves import locked_asset_subject
+        subject = locked_asset_subject(space.pk, subject.pk)
+    if subject is None or subject.makerspace_id != space.pk:
         raise ValidationError({"subject_id": gettext("The subject must belong to this makerspace.")})
     if not areas.manager_may(actor, space.pk, subject_type, subject):
         raise PermissionDenied()
@@ -71,6 +74,10 @@ def update_schedule(actor, schedule, *, description=None, interval_days=None, ne
     _require_switch(schedule.makerspace, schedule.subject_type)
     if not areas.manager_may(actor, schedule.makerspace_id, schedule.subject_type, _subject(schedule)):
         raise PermissionDenied()
+    if is_active and schedule.asset_id is not None:
+        from apps.inventory.models import InventoryAsset
+        if not InventoryAsset.objects.filter(pk=schedule.asset_id, makerspace_id=schedule.makerspace_id).exists():
+            raise ValidationError({"schedule": gettext("This unit has moved to another makerspace.")})
     changed = []
     for name, value in (("description", description), ("next_due", next_due), ("is_active", is_active)):
         if value is not None:

@@ -1,12 +1,16 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createElement } from "react";
-import { render } from "@testing-library/react";
+import { render, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { PT_TO_MM } from "./cardGeometry";
-import type { Layer } from "./cardTypes";
+import type { CardDocument, Layer } from "./cardTypes";
 import { SealLayerView, SignatureLayerView, SEAL_GEOMETRY, SIGNATURE_FRACTIONS, sealPoints, signatureCells } from "./layerViewsCertificate";
+import { useCardFonts } from "./useCardFonts";
+
+const { staffRequestBlob } = vi.hoisted(() => ({ staffRequestBlob: vi.fn<(path: string) => Promise<Blob>>() }));
+vi.mock("../../lib/api", async (original) => ({ ...await original<typeof import("../../lib/api")>(), staffRequestBlob }));
 
 vi.mock("./textFit", async (importOriginal) => ({
   ...await importOriginal<typeof import("./textFit")>(),
@@ -20,11 +24,53 @@ type Case =
   | { id: string; kind: "template" };
 const { cases } = JSON.parse(readFileSync(resolve(__dirname, "../../../../backend/apps/card_designs/fixtures/certificate_plan_cases.json"),
   "utf8")) as { cases: Case[] };
+const { font_fallback: fallback } = JSON.parse(readFileSync(resolve(__dirname,
+  "../../../../backend/apps/card_designs/fixtures/render_parity_cases.json"), "utf8")) as {
+  font_fallback: { manifest: unknown; cases: { id: string; text: string; primary: [number, number][]; expected: string[] }[] };
+};
 
 const layer = (extra: Partial<Layer> = {}): Layer => ({ id: "certificate-layer", kind: "signature", name: "", x_mm: 0, y_mm: 0,
   w_mm: 40, h_mm: 28, opacity: 100, rotation: 0, locked: false, hidden: false, ...extra });
 
 describe("certificate_plan_cases.json", () => {
+  it("uses the event-scoped draft font path and loads only subsets for the merged recipient name", async () => {
+    const draft = fallback.cases.find(({ id }) => id === "certificate-draft")!;
+    const eventPath = "/admin/events/42/certificate-template/";
+    const fontPath = `${eventPath}?font=noto-sans-jp&weight=700`;
+    const manifestPath = `${eventPath}?font=canvas-fallback&weight=0`;
+    const subsetPaths = draft.expected.map((id) => `${eventPath}?subset=${id}&font=canvas-fallback&weight=0`);
+    staffRequestBlob.mockImplementation(async (path) => ({
+      arrayBuffer: async () => new ArrayBuffer(8),
+      text: async () => JSON.stringify(path === manifestPath ? fallback.manifest : { ranges: draft.primary }),
+    }) as Blob);
+    const previousFonts = Object.getOwnPropertyDescriptor(document, "fonts");
+    const fonts = Object.assign(new EventTarget(), { add: vi.fn() });
+    Object.defineProperty(document, "fonts", { configurable: true, value: fonts });
+    const Font = vi.fn();
+    vi.stubGlobal("FontFace", class {
+      constructor(...args: ConstructorParameters<typeof FontFace>) { Font(...args); }
+      async load() { return this; }
+    });
+    const layers = [layer({ kind: "text", text: "{{name}}", font_family: "Noto Sans JP", font_weight: 700 })];
+    const documents = [{ front: { layers }, back: { layers: [] } } as unknown as CardDocument];
+    const hook = renderHook(({ name }) => useCardFonts(0, documents, { name }, 42), { initialProps: { name: "Alex" } });
+    try {
+      expect(staffRequestBlob.mock.calls.flat()).toEqual([fontPath]);
+      hook.rerender({ name: draft.text });
+      await waitFor(() => expect(fonts.add).toHaveBeenCalledTimes(1 + draft.expected.length));
+      expect(staffRequestBlob.mock.calls.flat().sort()).toEqual([fontPath,
+        `${eventPath}?coverage=true&font=noto-sans-jp&weight=700`, manifestPath, ...subsetPaths].sort());
+      expect(Font.mock.calls.slice(1)).toEqual(draft.expected.map(() => ["SW Card CJK bold", expect.any(ArrayBuffer),
+        { weight: "100 900", unicodeRange: expect.stringContaining("U+") }]));
+    } finally {
+      hook.unmount();
+      vi.unstubAllGlobals();
+      if (previousFonts) Object.defineProperty(document, "fonts", previousFonts);
+      else Reflect.deleteProperty(document, "fonts");
+      staffRequestBlob.mockReset();
+    }
+  });
+
   it("covers signature rows, signature fractions, and seal geometry", () => {
     expect([...new Set(cases.map((item) => item.kind))].sort()).toEqual(["seal", "signature_fractions", "signature_row", "template"]);
   });

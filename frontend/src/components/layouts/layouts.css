@@ -65,7 +65,12 @@
 /* A drawer stays narrow even when its containing browser is desktop-sized. */
 .sw-detail-drawer .sw-detail-columns { grid-template-columns: minmax(0, 1fr); }
 .sw-detail-drawer .sw-detail-start > :is(div, aside) { grid-column: auto; grid-row: auto; }
-.sw-public-detail { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+@media (max-width: 767px) {
+  :root:has(.sw-public-mobile-bar) { scroll-padding-bottom: var(--public-mobile-action-height, 0px); }
+  body:has(.sw-public-mobile-bar) { padding-bottom: var(--public-mobile-action-height, 0px); }
+  /* PublicLayout's inline aside also used to reserve a fixed amount after its footer. */
+  div:has(> :is(main, div) > .sw-public-columns > .sw-public-mobile-bar):has(> footer) { padding-bottom: 0; }
+}
 @media (min-width: 768px) { .sw-public-detail { padding-bottom: 32px; } }
 
 @media (min-width: 768px) { .sw-settings-row > [role="group"] { grid-template-columns: 220px minmax(0, 1fr); } }

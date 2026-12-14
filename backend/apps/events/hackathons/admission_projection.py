@@ -103,6 +103,7 @@ def project_owner(application, *, event, actor, form, coc=None, request=None):
             "optional_consent_purposes": ["mlh_data_sharing"] if event.hackathon_config.optional_mlh_schema else [],
             "optional_consents": application.optional_consents,
             "rsvp_due_at": application.rsvp_due_at, "rsvp_accepted_at": application.rsvp_accepted_at,
+            "cohort_size": application.cohort.applications.count() if application.cohort_id else 1,
             "coc": coc,
             "admission_requirements": requirements,
             "admission": owner_admission_projection(application, actor=actor),

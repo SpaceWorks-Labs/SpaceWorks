@@ -73,7 +73,7 @@ export function AbandonedUploadCleanupSection({ policy, preview, pending, onChan
       {preview ? (
         <p className="mt-2 text-sm">
           <span className="font-semibold">{t`Abandoned uploads:`}</span>
-          {` ${preview.abandoned_upload_candidates} never-used uploads are eligible.`}
+          {t` ${preview.abandoned_upload_candidates} never-used uploads are eligible.`}
           {preview.abandoned_upload_has_more ? t` Cleanup continues in bounded batches.` : ""}
           {t` Late-write receipts: ${preview.late_write_receipts} (${preview.late_write_receipts_due} due).`}
         </p>

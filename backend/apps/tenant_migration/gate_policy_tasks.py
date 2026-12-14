@@ -193,6 +193,9 @@ TASK_INTERNAL_PARTICIPANTS = {
         "Each due schedule runs inside its own skip-and-count tenant boundary; the "
         "due queryset is filtered to report-eligible (servable) makerspaces first."
     ),
+    "apps.operations.tasks_report_schedules.run_report_export_task": (
+        "The worker re-enters its job's tenant boundary; deployment aggregates have no tenant write."
+    ),
     "apps.makerspaces.tasks.refresh_github_contributions_task": (
         "Each profile refresh uses the skip-and-count tenant boundary."
     ),

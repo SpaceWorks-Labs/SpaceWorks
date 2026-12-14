@@ -11,31 +11,83 @@ Money moves only through the approved `RefundCase`, never here.
 """
 import logging
 
+from datetime import timedelta
+
 from django.db import transaction
+from django.db.models import Exists, OuterRef
+from django.utils import timezone
+
+from apps.audit.models import AuditLog
+from apps.audit.services import record
 
 from apps.payments.models import RefundCase
 
 logger = logging.getLogger(__name__)
 
 
-def end_term_after_commit(case, payment, actor):
+def end_term_after_commit(case, actor, *, term_id):
+    transaction.on_commit(lambda: finish_term_end(case, term_id, actor))
+
+
+def queue_term_end(case, payment, actor):
     if case.area != RefundCase.Area.MEMBERSHIP:
-        return
+        return None
     from apps.payments.refund_policy_membership import term_for_payment
     term = term_for_payment(payment)
     if term is None or term.status != "active":
-        return
+        return None
+    record(actor, "payment.refund_case_term_end_queued", makerspace=payment.makerspace, target=case,
+           meta={"term_id": term.pk})
+    return term.pk
 
-    def end():
-        from apps.audit import services as audit
-        from apps.makerspaces.membership_plan_services import cancel_term
-        try:
-            with transaction.atomic():
-                ended = cancel_term(actor, term, reason="Membership refund approved", hold_charges=False)
-                audit.record(actor, "payment.refund_case_term_ended", makerspace=payment.makerspace,
-                             target=payment, meta={"case_id": case.pk, "payment_id": payment.pk,
-                                                   "term_id": ended.pk})
-        except Exception:  # noqa: BLE001 - the approved refund stands; staff can cancel the term by hand
-            logger.exception("refund_case_term_end_failed", extra={"case_id": case.pk, "term_id": term.pk})
 
-    transaction.on_commit(end)
+def finish_term_end(case, term_id, actor):
+    from apps.makerspaces.membership_plan_services import cancel_term
+    from apps.makerspaces.models import MembershipTerm
+    from apps.payments.services_refund_cases import record_case
+    from apps.tenant_migration.gate_runtime import tenant_write
+
+    space_id = case.payment.makerspace_id
+    statuses = _term_end_log(space_id, str(case.pk))
+    try:
+        with tenant_write(space_id), transaction.atomic():
+            term = MembershipTerm.objects.select_for_update().filter(pk=term_id, membership__makerspace_id=space_id).first()
+            if statuses.filter(action="payment.refund_case_term_end_completed").exists():
+                return False
+            if term is not None and term.status == MembershipTerm.Status.ACTIVE:
+                cancel_term(actor, term, reason="Membership refund approved", hold_charges=False)
+                record_case(actor, "payment.refund_case_term_ended", case, term_id=term_id)
+            record(actor, "payment.refund_case_term_end_completed", makerspace=case.payment.makerspace,
+                   target=case, meta={"term_id": term_id})
+            return True
+    except Exception:
+        logger.exception("refund_case_term_end_failed", extra={"case_id": case.pk, "term_id": term_id})
+        from apps.tenant_migration.gate_runtime import fanout_tenant_write
+        with fanout_tenant_write(space_id, operation="refund_term_end_failure", counts={}) as allowed:
+            if allowed:
+                record_case(actor, "payment.refund_case_term_end_failed", case, term_id=term_id)
+                record(actor, "payment.refund_case_term_end_deferred", makerspace=case.payment.makerspace,
+                       target=case, meta={"term_id": term_id})
+        return False
+
+
+def _term_end_log(space_id, case_id):
+    return AuditLog.objects.filter(makerspace_id=space_id, target_type="payments.refundcase", target_id=case_id)
+
+
+def retry_term_ends(space, *, limit):
+    from apps.operations.cloud_jobs import bounded
+
+    now = timezone.now()
+    log = _term_end_log(space.pk, OuterRef("target_id"))
+    queued = AuditLog.objects.filter(
+        makerspace=space, target_type="payments.refundcase", action="payment.refund_case_term_end_queued",
+    ).exclude(Exists(log.filter(action="payment.refund_case_term_end_completed"))).exclude(
+        Exists(log.filter(action="payment.refund_case_term_end_deferred", created_at__gt=now - timedelta(minutes=15))),
+    ).order_by("pk")
+    for row in bounded.page(queued[:limit], f"membership-refund-term-ends:{space.pk}"):
+        case = RefundCase.objects.select_related("payment__makerspace").filter(
+            pk=row.target_id, payment__makerspace=space,
+        ).first()
+        if case is not None:
+            finish_term_end(case, row.meta["term_id"], row.actor)

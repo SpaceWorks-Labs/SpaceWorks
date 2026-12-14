@@ -49,6 +49,16 @@ describe("booking staff access management", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Revoke" }));
     await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/booking-staff-grants/7/revoke/", expect.objectContaining({ method: "POST" })));
   });
+  it("keeps the created link available when the invitation email fails", async () => {
+    setup();
+    await screen.findByText("Account #42");
+    request.mockResolvedValueOnce({ id: 9, token: "copy-this-link", email_sent: false });
+    fireEvent.change(screen.getByLabelText("Invite email"), { target: { value: "staff@example.test" } });
+    fireEvent.click(screen.getByLabelText("Check in"));
+    fireEvent.click(screen.getByRole("button", { name: "Invite staff" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The invitation was created, but its email could not be sent.");
+    expect(screen.getByDisplayValue(/#token=copy-this-link$/)).toHaveAccessibleName("Invitation link (shown once)");
+  });
   it("has accessible permission fields and management controls", async () => {
     setup(); await screen.findByText("Account #42");
     await expectNoA11yViolations(screen.getByRole("region", { name: "Staff access" }));

@@ -105,8 +105,10 @@ export const adminDisplayApi = {
     staffRequest<AdminDisplay>(adminBase(id), { method: "POST", body: JSON.stringify(input) }),
   update: (id: number, displayId: number, input: DisplayConfigInput) =>
     staffRequest<AdminDisplay>(`${adminBase(id)}/${displayId}`, { method: "PATCH", body: JSON.stringify(input) }),
-  provision: (id: number, input: DisplayConfigInput) =>
-    staffRequest<AdminDisplay>(`${adminBase(id)}/link`, { method: "POST", body: JSON.stringify(input) }),
+  provision: (id: number, input: DisplayConfigInput, operation: string) =>
+    staffRequest<AdminDisplay>(`${adminBase(id)}/link`, {
+      method: "POST", headers: { "Idempotency-Key": operation }, body: JSON.stringify(input),
+    }),
   rotateLink: (id: number, displayId: number) => staffRequest<AdminDisplay>(`${adminBase(id)}/${displayId}/link`, { method: "POST" }),
   unpair: (id: number, displayId: number) => staffRequest<void>(`${adminBase(id)}/${displayId}`, { method: "DELETE" }),
 };

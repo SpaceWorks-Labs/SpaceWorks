@@ -35,6 +35,7 @@ from apps.bookings.views_admin_booking_availability import StaffBookingAvailabil
 from apps.bookings.views_admin_machine_types import BookingMachineTypeListView
 from apps.bookings.views_admin_spaces import (
     BookableSpaceDeactivateView,
+    BookableSpaceReactivateView,
     BookableSpaceDetailView,
     BookableSpaceImageDeleteView,
     BookableSpaceImageFinalizeView,
@@ -92,6 +93,7 @@ urlpatterns = [
         BookableSpaceDeactivateView.as_view(),
         name='admin-bookable-space-deactivate',
     ),
+    path('spaces/<int:pk>/reactivate/', BookableSpaceReactivateView.as_view(), name='admin-bookable-space-reactivate'),
     path(
         'spaces/<int:pk>/image/presign/',
         BookableSpaceImagePresignView.as_view(),

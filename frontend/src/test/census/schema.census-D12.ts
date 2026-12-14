@@ -135,6 +135,13 @@ export function emptyResponse(path: string, method = "GET"): { status: number; b
       (body.routes as Record<string, unknown>)[name] = null;
     return { status, body };
   }
+  if (method === "GET" && /^\/member\/makerspaces\/\d+\/events\/\d+\/stage-forms\/\d+\/context$/.test(path)) {
+    const virtual = (schema.oneOf ?? schema.anyOf)?.map(item => dereference(item))
+      .find(item => item.properties?.stage_form_id && item.properties?.response_id);
+    if (!virtual) throw new Error(`D12 needs the virtual stage context for ${path}`);
+    return { status, body: { ...zeroValue(virtual, path) as object,
+      stage_form_id: Number(path.split("/").at(-2)), stage_form_version: 1, event_date_revision: 1, response_id: null } };
+  }
   // A platform override may deliberately be blank (legal_pages.py:44-46,
   // set_platform_page accepts blank); this is a projection, not a missing slug.
   if (schema.properties?.markdown && path.startsWith("/discover/legal/")) return {

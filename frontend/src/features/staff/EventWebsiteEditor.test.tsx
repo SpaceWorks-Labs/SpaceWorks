@@ -222,6 +222,36 @@ describe("private website images", () => {
     expect(form.get("revision")).toBe("4");
     expect(form.get("replace_id")).toBe("7");
     expect((form.get("file") as File).name).toBe("n.png");
+    await waitFor(() => expect(screen.getByLabelText("Replace image")).toHaveValue(""));
+    expect(screen.getByLabelText("Image description")).toHaveValue("");
+  });
+  it("keeps the upload input after 400 website_image_limit", async () => {
+    writeError = new StructuredApiError(400, { code: "website_image_limit", detail: "Image limit exceeded." });
+    show();
+    const description = await screen.findByLabelText("Image description");
+    fireEvent.change(description, { target: { value: "New art" } });
+    fireEvent.change(screen.getByLabelText("Image file"), { target: { files: [new File(["x"], "art.png", { type: "image/png" })] } });
+    fireEvent.submit(description.closest("form")!);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveAttribute("data-error-code", "website_image_limit");
+    expect(alert).toHaveTextContent("This website has reached its image limit.");
+    expect(description).toHaveValue("New art");
+  });
+  it("blocks replacement when another edit removes the selected image", async () => {
+    remote = withAssets();
+    const { client } = show();
+    const replace = await screen.findByLabelText("Replace image");
+    fireEvent.change(replace, { target: { value: "7" } });
+    fireEvent.change(screen.getByLabelText("Image file"), { target: { files: [new File(["x"], "art.png", { type: "image/png" })] } });
+    remote = { ...remote, revision: 5, assets: remote.assets?.filter(image => image.id !== 7) };
+    await act(async () => { await client.invalidateQueries({ queryKey: ["event-website", 3, "events", 5] }); });
+    const upload = screen.getByRole("button", { name: "Upload image (up to 5 MB)" });
+    expect(await screen.findByText(/The selected image is no longer available/)).toBeVisible();
+    expect(upload).toBeDisabled();
+    fireEvent.submit(upload.closest("form")!);
+    expect(calls.some(c => c.method === "POST")).toBe(false);
+    fireEvent.change(replace, { target: { value: "" } });
+    expect(upload).toBeEnabled();
   });
   it("uploads a new image without replace_id and ignores a submit with no file", async () => {
     show();

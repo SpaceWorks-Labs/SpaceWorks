@@ -24,11 +24,12 @@ export function SectionEntryForms({ section, assets, onChange }: { section: Entr
     </div>)}<button type="button" className="desk-button justify-self-start" disabled={entries.length >= 20} onClick={() => onChange({ ...section, payload: { ...section.payload, entries: [...entries, { id: crypto.randomUUID(), quote: "", attribution: "" }] } })}>{t`Add testimonial`}</button></div>;
   }
   if (section.type === "links") {
+    const platforms = { website: t`Website`, github: "GitHub", linkedin: "LinkedIn", instagram: "Instagram", youtube: "YouTube", x: "X", other: t`Other` };
     const entries = section.payload.entries;
     const change = (index: number, patch: Partial<typeof entries[number]>) => onChange({ ...section, payload: { ...section.payload, entries: entries.map((entry, n) => n === index ? { ...entry, ...patch } : entry) } });
     return <div className="grid gap-3">{entries.map((entry, index) => <div key={entry.id} className="grid gap-2 rounded-xl border border-line p-3">
       <label className={pageLabel}>{t`Link label ${index + 1}`}<input className={pageInput} required maxLength={80} value={entry.label} onChange={e => change(index, { label: e.target.value })} /></label>
-      <label className={pageLabel}>{t`Platform`}<select className={pageInput} value={entry.platform} onChange={e => change(index, { platform: e.target.value as typeof entry.platform })}>{["website", "github", "linkedin", "instagram", "youtube", "x", "other"].map(platform => <option key={platform}>{platform}</option>)}</select></label>
+      <label className={pageLabel}>{t`Platform`}<select className={pageInput} value={entry.platform} onChange={e => change(index, { platform: e.target.value as typeof entry.platform })}>{Object.entries(platforms).map(([platform, label]) => <option key={platform} value={platform}>{label}</option>)}</select></label>
       <label className={pageLabel}>{t`HTTPS URL`}<input className={pageInput} required type="url" pattern="https://.*" maxLength={500} value={entry.url ?? ""} onChange={e => change(index, { url: e.target.value })} /></label>
       <button type="button" className="desk-button" onClick={() => onChange({ ...section, payload: { ...section.payload, entries: entries.filter((_, n) => n !== index) } })}>{t`Remove link ${index + 1}`}</button>
     </div>)}<button type="button" className="desk-button justify-self-start" disabled={entries.length >= 20} onClick={() => onChange({ ...section, payload: { ...section.payload, entries: [...entries, { id: crypto.randomUUID(), label: "", platform: "website", url: "" }] } })}>{t`Add link`}</button></div>;

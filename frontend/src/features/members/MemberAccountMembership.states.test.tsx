@@ -43,6 +43,14 @@ describe("MemberAccountMembership states", () => {
     expect(buttons.every(button => button.hasAttribute("disabled") || button.getAttribute("aria-disabled") === "true")).toBe(true);
   });
 
+  it("shows pending credit review before announcing a completed cancellation", async () => {
+    memberRequest.mockResolvedValue({ ...active, renewal_cancelled_at: "2026-11-01T00:00:00Z", renewal_credit_review_pending: true });
+    show();
+    expect(await screen.findByText(/Renewal cancellation is pending/)).toHaveAttribute("role", "status");
+    expect(screen.queryByText(/Renewal is cancelled\./)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Cancel renewal/ })).toBeDisabled();
+  });
+
   it("cancel renewal needs a reason before it can be confirmed, then posts it once", async () => {
     memberRequest.mockImplementation((_path: string, init?: { method?: string }) => Promise.resolve(init?.method === "POST"
       ? { ...active, renewal_cancelled_at: "2026-11-02T00:00:00Z" } : active));

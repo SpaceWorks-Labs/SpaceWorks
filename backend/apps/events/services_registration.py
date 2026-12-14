@@ -169,24 +169,27 @@ def register(
     status = fresh_registration_status(locked, ticket)
     from apps.managed_hosting.extra_quota_counters import month_start
     from apps.managed_hosting.extra_quotas import check_extra_quota
-    # Decision 284: a cancelled row from this month is already counted when it registers again.
-    check_extra_quota(locked.makerspace, "event_registrations_monthly",
-                      adding=0 if existing and existing.created_at >= month_start() else 1)
-    if existing and existing.status == EventRegistration.Status.CANCELLED:
-        if member is None:
-            existing.member = lock_obligation_owner(existing.member)
-        # The unique payment subject preserves historical money. Reusing a cancelled
-        # paid row would find its terminal charge and silently provide a free place.
+    reuse = existing is not None
+    if reuse:
         from apps.payments.models import Payment
 
-        if locked.payment_amount > 0 or (ticket and ticket.amount > 0) or (existing.quoted_amount and existing.quoted_amount > 0) or Payment.objects.filter(
-            makerspace=locked.makerspace,
-            subject_type=Payment.SubjectType.EVENT_REGISTRATION,
-            subject_id=existing.pk,
-        ).exists():
-            raise EventInvalidTransition(
-                "A cancelled paid registration cannot be registered again. Contact staff."
-            )
+        # A new sale needs its own payment subject, with the previous charge and case intact.
+        reuse = not (
+            locked.payment_amount > 0 or (ticket and ticket.amount > 0)
+            or (existing.quoted_amount and existing.quoted_amount > 0)
+            or hasattr(existing, "order_seat")
+            or Payment.objects.filter(
+                makerspace=locked.makerspace,
+                subject_type__in=(Payment.SubjectType.EVENT_REGISTRATION, Payment.SubjectType.EVENT_DEPOSIT),
+                subject_id=existing.pk,
+            ).exists()
+        )
+    # Decision 284: a reused row from this month was already counted.
+    check_extra_quota(locked.makerspace, "event_registrations_monthly",
+                      adding=0 if reuse and existing.created_at >= month_start() else 1)
+    if reuse:
+        if member is None:
+            existing.member = lock_obligation_owner(existing.member)
         quote = _quote(locked, member, ticket, invite_code, promo_code, actor=actor)
         for field, value in quote.items():
             setattr(existing, field, value)

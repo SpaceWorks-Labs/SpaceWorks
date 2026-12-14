@@ -755,14 +755,20 @@ application authority.
 single soft-delete flag; archive scoping is threaded through central rbac + all aggregates + public +
 token-status surfaces (archived is invisible everywhere but `/control/`). `lifecycle.py` is the single
 lifecycle source. Its public decision services independently require an active platform superadmin.
-Unarchive still refuses an active migrated-out handoff. **Purge** is break-glass: collects S3 keys, writes a platform-scoped audit, then in
-one `transaction.atomic()` suspends immutability triggers **transaction-scoped** and deletes the full
-`PROTECT` object graph in verified dependency order, then best-effort deletes S3.
+Unarchive still refuses an active migrated-out handoff. **Purge** is break-glass. One
+`transaction.atomic()` records permanent, FK-free `TenantPurgeObjectReceipt` rows for exact
+object locators, deletes the full `PROTECT` graph in dependency order and writes both
+platform-scoped purge audits. A failed audit rolls back the graph and its receipts.
+After commit and on the scheduled storage sweep, receipts delete all exact-key versions and
+verify absence. Failures become due again after one hour. Successful receipts recheck every
+six hours to catch late presigned writes. The importer reserves those keys against reuse.
+An endpoint change or deployment recovery pauses deletion until the original storage is
+reachable under normal recovery state.
 - Self-host: `SET LOCAL session_replication_role='replica'` (all triggers off; FK off — ORM does
   CASCADE/SET_NULL in Python).
 - Managed Postgres (`MANAGED_POSTGRES=True`, e.g. Supabase forbids `session_replication_role`):
   `SET LOCAL app.allow_immutable_delete='on'` (only OUR immutability triggers bypass; FK stays on).
-- **Every append-only/immutability trigger is purge-aware**: DELETE allowed only under GUC
+- **Tenant-owned append-only/immutability triggers are purge-aware**: DELETE allowed only under GUC
   `current_setting('app.allow_immutable_delete', true)='on'`; UPDATE always blocked (audit/0003 style).
   A new PROTECT-FK + immutable model must add itself to the purge graph **and** the drift-guard.
 - **The evidence-photo guard has exactly one other DELETE path** (phase 11): abandoned-upload
@@ -801,9 +807,9 @@ every write, audited (`space_control.*`), the web console primary and `/control/
     (`pending`: it admits only the middleware's own boundary check); the authenticated late DRF guard
     (`assert_request_write_allowed(request, user=...)`) confirms it or revokes it; `/control/` is
     confirmed by `AdminSourceGateMixin`. A Celery job queued by a confirmed superadmin action carries
-    the actor in a publish header and re-verifies it on the worker. Everyone else is refused exactly as
-    before. The web console shows a warning banner and confirms before the first write (once per space
-    every ten minutes).
+    the actor in a publish header and re-verifies it on the worker. Locked HTTP refusals follow the
+    admission rules below. The web console shows a warning banner and confirms before the first write
+    (once per space every ten minutes).
   - **Reads: a paused space is servable for the superadmin only.** `servability.admit_superadmin(user)`
     runs in the authenticated late gate (`accounts.authentication._assert_source_gate`) and for a Celery
     job inheriting a confirmed bypass; `ServabilityScopeMiddleware` / `request_scope()` bound it to one
@@ -828,6 +834,23 @@ every write, audited (`space_control.*`), the web console primary and `/control/
 - **Data.** Every new model is OMITTED from tenant export and dumps; user FKs are `SET_NULL` and in the
   merge registry; RLS polices the per-space rows through their direct makerspace FK.
 
+**Locked tenant HTTP writes default to concealment (decision 1672).** The HTTP tenant registry
+(`tenant_migration/http_tenant_registry.py`) declares how to resolve ownership before dispatch or why
+an API route has no tenant. When the gate refuses a write with a resolvable tenant and no route/method
+write-authority declaration, the default admission path limits the 423 lock notice to a live platform
+superadmin or an active person with `manage_makerspace` in every target space who passes route admission.
+A declared operation can show the notice to a narrower role after checking its action and relevant object
+scope. Other callers receive the same response bytes as for a nonexistent target. `locked_request` runs
+admission and the refusal before the handler, without writing the target or recording session or
+credential activity.
+
+The Django URL checks and coverage command use the active URLconf. `tenant_migration.E010` catches a
+missing API tenant declaration, `E011` catches `parity_pending`, `E012` catches a declared action check
+that cannot run before dispatch, and `E013` catches a tenant write whose ownership cannot be resolved
+before dispatch. `manage.py tenant_route_coverage` prints `DECLARED`, `DEFAULT_CONCEALED`, `UNRESOLVABLE`
+and `UNCOVERED`. The last two count unresolvable operations. The generated parity test uses a sentinel
+handler for each enumerated write to verify that concealment answers like a missing target before dispatch.
+
 **Managed hosting (off by default; #187A, `apps/managed_hosting/`).** `MANAGED_PLANS_ENABLED` (default
 false) AND a managed deployment are both required; `MANAGED_BILLING_ONLINE_ENABLED` (also false) adds
 online checkout. **With the switch off nothing is visible or enforced** (#187B): every route 404s,
@@ -839,6 +862,11 @@ any query.
   `events_monthly`) are enforced at the seams the daily caps use; `allowed_modules` at
   `module_install.install_module`. At 100 % the refusal is `plan_limit_reached` (DRF 400 with `limit`);
   from 80 % the Space Manager's usage shows `warning`.
+- **The `boxes` quota counts active boxes (decision 1657).** Creation and reactivation take the
+  makerspace row lock before counting and hold it through the write, so concurrent callers cannot both
+  claim the last slot. The QR API returns HTTP 409 `boxes_quota_reached` at capacity. `/control/` uses
+  `CapacityAdminMixin` to surface the same code as a form error before saving. Deactivation and edits
+  that consume no new slot remain possible at capacity.
 - **Trials and non-payment reuse #185's read-only mode** with `source=trial_expired` /
   `payment_overdue`; an automatic lift undoes only its own source, never a manual read-only.
   Non-payment enforcement runs only while the superadmin's `auto_enforce_enabled` is on (default off).
@@ -1304,6 +1332,17 @@ the private bucket under `reports/<makerspace_id>/…`, recipients get a signed 
 read-only), the object is swept after expiry, email delivery is link-only, and `ReportSchedule` is a Lane D
 DROP like every other live disclosure rule. `recipient_emails` is staff-entered contact data and is NOT in
 the encryption registry (no existing JSON-list email column to mirror) — an owner call if that should change.
+
+**Queued report exports are private, owner-scoped and temporary.** `ReportExportJob` prepares tenant
+and deployment exports in the report's registered formats, including PDF where supported. The worker
+renders with the requesting actor's live report authority and stores a private object. The download
+uses the job's original filters and rechecks the requesting owner, live session, role and report scope,
+including machine scope and applicable PII windows. A changed disclosure scope returns HTTP 409
+`report_export_scope_changed` and requires a fresh export. Jobs expire and the retention sweep removes
+the files. Browsers without a native file writer can POST a path-bound, 45-second one-use ticket to the
+attachment endpoint. Redemption revalidates the browser session and export access and clears the ticket
+under the job row lock. Ticket issuance and download are audited.
+
 **Scoped PII encryption (Part H, `apps/encryption/`; dormant unless enabled).** Per-makerspace DEK via a
 key broker (local/AWS-KMS), AAD-authenticated envelope crypto, `ScopedPiiModelMixin` on the 6 PII-holding
 models with a save-boundary that single-INSERTs envelopes + dual-read cache.
@@ -1501,7 +1540,8 @@ owns no data or is listed in `NOT_SEPARABLE` with the reason (core modules, and 
 host warranty, consumables and service history). **NO MODULE PURGE DELETES A `Payment` — reversed
 deliberately on 2026-08-11, and `payment_subjects` is gone from `ModulePurgePlan` entirely.** Switching a
 module off and purging its rows is not grounds to destroy the record of money that really changed hands: a
-receipt must stay visible and a pending charge payable, which is the same reasoning that always retained
+receipt must stay visible. Shop purge voids and audits pending shop charges before removing their orders.
+Other pending charges stay payable, which is the same reasoning that always retained
 membership dues. A `Payment` is **payments**-module data; its subject vanishing is not its business. Three
 things this required, and the first two are what made it safe rather than reckless:
 - **`Payment.clean()` had to learn to tolerate a missing subject**, because `save()` calls `full_clean()`
@@ -1817,6 +1857,9 @@ membership staff summaries retain their membership category and gates.
 
 **Membership lifecycle (release 2 lane L4, 2026-10-31).** Fourteen `membership.*` switches, all off by
 default, 404 their routes when off and keep their rows (#95, #128 C-8). These hold regardless of them:
+- **Staff revocation requires staff approval for rejoin.** Open joins and peer claims wait for a
+  staff decision after a revocation by someone else, including old rows with no revoking actor.
+  A voluntary departure keeps the space's usual admission policy.
 - **Financial year.** `makerspaces/financial_year.py` is the only place that decides which financial year
   a date is in; `fy_bounds(makerspace, on_date) -> (start, end)` (inclusive dates) and
   `fy_label(makerspace, on_date)` have fixed signatures other lanes (L5) call. The start month is a
@@ -1871,6 +1914,17 @@ the plan's `auto_renew` opens exactly one successor after settlement/waiver, or 
 charge tracking for a free renewal. `renewed_from` is one-to-one and remapped on import.
 Promised `grace_until` survives policy changes and import; expiry never auto-revokes.
 Cancellation stops renewal in the current lifecycle; a fresh audited admission resets it.
+
+**Credit-only renewal cancellation (F-07).** `membership_renewal_credit` restores the exact applied
+volunteer credit once under the term and credit locks. For historical renewals, migrations `0168`–`0169`
+and the cancellation service use the same tenant- and member-scoped evidence from retained credit rows
+and immutable audit records. Automatic restoration uses the historical applied amount and currency.
+Ambiguous cases open an audited review, surface a pending notice to the member and hold automatic
+renewal. Staff resolution requires member-management scope plus `manage_makerspace` and `record_payment`.
+It rechecks candidate credits under lock, requires a single application batch and verifies the submitted
+currency against available evidence. It audits restoration and resolution. Ledger-backed renewals and terms with a successor are
+outside this credit-only recovery path.
+
 **Plan payment mode and renewal conditions (FEAT-RENEWAL, decision 960).** `MembershipPlan.payment_mode` is
 `free` / `online_or_hand` / `hand_only`, read ONLY through `membership_plan_payment_mode` and enforced server-side at every
 seam that raises a plan charge or checkout (`charge_admission`, `raise_term_start`, `raise_renewal`, `attempt_checkout`,
@@ -1967,7 +2021,8 @@ webhook and never blocks deletion as a pending refund does. The ONLY path from a
 `services_refund_decisions.approve_case`, a staff action, which creates the `Refund` under the lock order
 domain row -> Payment -> RefundCase -> Refund (the same Payment-first order as `settle_refund`). Rules:
 - **One active case per payment** (`open`/`approval_failed`, DB-conditional unique) and at most one
-  policy assessment (`kind=due`) per payment. Every writer locks the Payment first and decides both rules
+  ordinary policy assessment (`kind=due`) per payment. Each separate capture after cancellation can open its own
+  review case. Every writer locks the Payment first and decides both rules
   under that lock, so a booking cancellation never raises an IntegrityError: a cancel UPGRADES an active
   member request in place, and a member asking on an open due case adds their reason to it.
 - **A case opens only when something is owed** (R5): a cancellation whose due is zero opens nothing; a
@@ -4037,6 +4092,7 @@ RBAC action `view_analytics`. The view list and its version are in [analytics-vi
   module and `loans.enabled` checks. Workflow-backed current loans, popularity and loan period
   figures also require `request_workflow`; when only it is off, eligible product counts/lists
   remain available and request history is neither built nor published.
+  Current loans and popular items include only public items with exact counts enabled.
 
 ## Pricing: paid and free everywhere (release 2, lane L15; #84, #85)
 
@@ -4765,20 +4821,18 @@ under their own retention. The operator-facing
 
 ## Handover roles and the retired Guest Admin
 
-**The Technician (release 2 L16) is the 8th fixed built-in**, combinable with every staff role; see
-[Repairs and technicians](#repairs-and-technicians). **Handover is a fixed built-in again** (`makerspaces/0092_fixed_roles_data`, after schema `0091`
-and before constraint `0093`), combinable with Inventory, Machine,
-Event and Booking Manager. Its grants are `view_inventory`, `assign_box`, `issue_request`,
-`issue_direct_loan`, `return_request`, `upload_evidence` and `collect_service_request`. On its own
-it cannot accept/reject requests, edit inventory or manage QR. Evidence, scans, remarks and audit
-requirements are unchanged. `rbac.HANDOUT_ACTIONS`/`is_handout_only` decide narrow console presentation;
-they do not cap a combined membership's authority.
+**Handover is a fixed, combinable staff role** in `makerspaces/role_catalog.py`. Grant `handover`
+through `POST /api/v1/admin/makerspaces/<id>/staff-roles/`, which assigns staff authority through the
+person's staff-track membership. It combines with the other combinable roles in the catalogue.
+Its grants are `view_inventory`, `assign_box`, `issue_request`, `issue_direct_loan`, `return_request`,
+`upload_evidence` and `collect_service_request`. On its own it cannot accept or reject requests, edit
+inventory or manage QR. It follows the shared evidence, scan, remark and audit rules. `rbac.HANDOUT_ACTIONS`
+and `is_handout_only` select the narrow counter console. Combined roles retain the union of their grants.
 
-Historically `0052`–`0054` and `accounts/0009`–`0010` retired Guest Admin and converted it to editable
-handover roles. Fixed-role migration maps those rows to the canonical catalogue using the raw-grant
-rules and E2 above. Guest Admin remains retired; it is not a new enum or a second handover role.
-The `guest-admin/` **URL paths** in `hardware_requests/urls.py` remain the handover API surface
-(module key `guest_handover`); changing them would break clients.
+Migrations `0052`–`0054` and `accounts/0009`–`0010` retired Guest Admin. The fixed-role migration
+`makerspaces/0092_fixed_roles_data` mapped the old editable grants to the canonical catalogue using the
+raw-grant rules and E2 above. Clients still use the `guest-admin/` URL paths in `hardware_requests/urls.py`
+for the `guest_handover` module.
 
 Print Manager remains retired (`makerspaces/0046` reassigned it to Machine Manager). Its string
 survives only in `_MEMBERSHIP_ROLE_ACTIONS` as the frozen null-primary legacy fallback.
@@ -4794,6 +4848,8 @@ The fixed catalogue's stored grants are unchanged by #217 and pinned, with their
   `manage_makerspace`, `manage_members` or `manage_devices`. Area money stays domain-scoped
   (`payments/finance_scope.py`, #100) and refund/settlement authority stays per charge subject
   (`reconciliation_authority.SUBJECT_ACTIONS`).
+- **Inventory reads are implied by inventory mutations.** An effective grant of `edit_inventory`,
+  `manage_qr` or `issue_direct_loan` includes `view_inventory`, including organization-derived grants.
 - **Area roles do not cross.** Event, Booking, Machine, Technician and Shop roles hold no lending
   action (#214b); Handover holds no decision, catalogue or QR administration; the Inventory Manager
   never resolves a person from a member card. Combining roles is how a person gets both.
@@ -7495,6 +7551,14 @@ responsibility; local purges never delete shared global organizations or foreign
   unknown codes return null so each surface keeps its fallback. Server behaviour is unchanged --
   never move a decision into this helper.
 
+### Event sponsor management
+
+Staff with authority for the event can create, edit, deactivate and delete its sponsor records in Event
+Settings. Sponsor and track lookups stay inside the event and its makerspace. Writes recheck live event
+authority inside the programme transaction and use an expected version, an idempotent command receipt
+and an audit entry. Deleting a sponsor with a protected programme reference or a linked finance sponsor
+returns HTTP 409 `sponsor_in_use`. Deactivate the sponsor to preserve those references.
+
 ### Donations, sponsors and calendar sync (release 2 L18; #94, #96, #128 C-14)
 
 - **A gift is a charge on the core ledger, never a second ledger.** Each `Donation` (one-off or one
@@ -8879,6 +8943,23 @@ object key or purge ownership is introduced by these adapters.
 
 ## Container / deployment invariants
 
+**Forward migration repairs earlier 1.0 source builds.** The PostgreSQL `pre_migrate` hook uses the
+recorded application of `makerspaces.0152`, `machines.0039` and `machines.0040` to select eligible
+repairs, then checks the actual database. Under one advisory lock and transaction it restores missing
+account-profile schema and legacy-compatible handle ownership constraints, corrects the active grant
+indexes to include makerspace, and reconciles provable earlier certification conversions. Existing
+legacy handle references, correct schema objects and subsequent staff grant decisions are preserved.
+Repair audits commit with the changes, and the updater prints the committed `SpaceWorks pre-1.0 repair:`
+summaries before removing the migration service container. A reverse migration plan skips this hook.
+
+**Explicit update rollback restores the database and release together.** `update.sh --rollback` and
+installer option 8 verify the recorded pre-update database backup and host snapshot under the host
+operation lock. The rollback stops local writers, saves a separate pre-rollback dump, restores the
+verified PostgreSQL backup in one transaction, restores host configuration and starts the prior pinned
+images. A durable record in `deployment.log` tracks progress and supports resuming an interrupted
+rollback. The automatic failed-update fallback can restart older images while leaving forward migrations
+applied. See [database recovery](update-recovery.md) for operator steps.
+
 **`ffprobe` in the backend image is source-built, pinned and bumped with releases (#222b).** `backend/Dockerfile` compiles a static, minimal `ffprobe` in the `ffprobe-build` stage from an FFmpeg release tarball pinned by `FFMPEG_VERSION` and verified by `FFMPEG_SHA256`, and copies only that binary to `/usr/local/bin/ffprobe`. The image must never `apt-get install ffmpeg` (or any `libav*`/`libxml2` consumer of it) again: that returned ~150 packages and the libxml2 critical finding. The configure line is `--disable-everything --disable-autodetect --disable-network` plus only the mov and matroska demuxers, the file and pipe protocols and the codec parsers; widening it needs the probe's `-format_whitelist`/`-protocol_whitelist` in `events/submissions/probing.py` and `probe_sandbox.py` to still match. Bump the version and checksum together on every release and record it in `docs/security/backend-image-cve-notes-0.12.0.md`; `tests/test_ffprobe_dockerfile_guard.py` pins these rules. There is no `ffmpeg` binary in the image, so nothing may probe for one.
 
 **Django enforces the server-only default itself (#189 as revised by #191).** `config.control_plane_access.ControlPlaneReachMiddleware` runs before sessions and logins and answers a plain 404 for `/control`, `/control/*`, `/mfa/control/*` and `/mfa/reauth/*` unless `CONTROL_PLANE_PROXY` is true, the peer is loopback with no `X-Forwarded-For`/`X-Real-IP`/`Forwarded` header, or the request carries `X-SpaceWorks-Control-Tunnel: 1` from a private peer while `CONTROL_PLANE_TUNNEL=on` (set only by `docker/compose.control-tunnel.yml`). Only `control-tunnel-on.caddy` may stamp that header; the opt-in website route strips a client's copy. With the route off, `control-plane-false.caddy` and the website nginx answer 404 for the same paths instead of serving the SPA. `CONTROL_PLANE_PROXY=true` keeps the website route exactly as before (no forced migration). The superadmin, MFA, re-authentication and axes checks behind it never change.
@@ -9788,10 +9869,12 @@ English is the only catalogue, and every screen is ready for translation. The co
   field names only. Consent text is versioned like `MakerspaceWaiver` and a consent counts only for the CURRENT version. A guardian consent
   row is never deleted by a request path; only a purge removes it.
 - **Self check-in.** When `guardian_must_be_present` is set a minor never checks themselves in: the staff desk check-in is the attestation.
-- **Volunteer credit is a recorded reduction, never a silent price change.** `volunteer_credit.reduce_charge` runs inside the two membership
-  charge seams (`membership_term_charges`, `membership_renewal_charges`) before the debt is recorded; each used credit is stamped with the
-  payment and audited. A renewal keeps a minimum charge (the sweep reads "no renewal payment" as "not charged yet"). Free days apply as a
-  prorated reduction, not a date change.
+- **Volunteer credit is a recorded reduction.** `volunteer_credit.reduce_charge` runs inside the two
+  membership charge seams (`membership_term_charges`, `membership_renewal_charges`) before the debt is
+  recorded. Each used credit is stamped and audited. If credits cover the whole renewal, the term's
+  `renewal_covered_at` marker tells the sweep the renewal is already covered, and the used credits
+  carry the renewal term and currency. A partial reduction leaves a payment for the remainder.
+  Free days apply as a prorated reduction in the charge.
 - **Join funnel.** The converted link (`GuestPass.converted_membership`) is written only by `guest_pass_lifecycle.mark_converted`, called from
   membership activation. The funnel report counts distinct people, so it is excluded from the organization aggregate.
 - **Organization bookings.** Organizations have no ledger account: the booking is made for the organization's contact member and linked by

@@ -1,6 +1,7 @@
 from unittest.mock import Mock
 
 import pytest
+from django.db import transaction
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -13,6 +14,7 @@ from apps.hardware_requests.models import (
     PublicToolLoan,
     RequesterAccountability,
 )
+from apps.inventory import availability
 from apps.inventory.models import InventoryAsset, TrackingMode
 from apps.makerspaces.models import MakerspaceMembership
 from tests.return_helpers import authenticated_client, make_member, make_product, make_space, make_user
@@ -25,8 +27,15 @@ def _triage_url(makerspace, report):
     return f"/api/v1/admin/makerspace/{makerspace.id}/problem-reports/{report.id}/triage"
 
 
-def _returned_report(makerspace, product, requester=None, *, quantity=1, asset_ids=None):
+def _returned_report(makerspace, product, requester=None, *, quantity=1, asset_ids=None, quarantined=True):
     requester = requester or make_user(f"problem-requester-{makerspace.slug}", access_status=User.AccessStatus.ACTIVE)
+    if quarantined and asset_ids:
+        with transaction.atomic():
+            assets = InventoryAsset.objects.select_for_update().filter(
+                makerspace=makerspace, product=product, pk__in=asset_ids, status=InventoryAsset.Status.AVAILABLE,
+            )
+            for asset in assets:
+                availability.move_asset_status(asset, InventoryAsset.Status.MAINTENANCE)
     request = HardwareRequest.objects.create(
         makerspace=makerspace,
         requester=requester,
@@ -42,6 +51,7 @@ def _returned_report(makerspace, product, requester=None, *, quantity=1, asset_i
         accepted_quantity=quantity,
         issued_quantity=quantity,
         returned_quantity=quantity,
+        quarantined_quantity=quantity if quarantined else 0,
     )
     loan = PublicToolLoan.objects.create(
         makerspace=makerspace,
@@ -72,10 +82,10 @@ def _payload(outcome, item, quantity=1):
     }
 
 
-def test_damaged_triage_moves_quantity_stock_available_to_damaged():
+def test_damaged_triage_moves_quantity_stock_from_quarantine_to_damaged():
     makerspace = make_space("problem-damaged")
     manager = make_member("problem-damaged-manager", makerspace)
-    product = make_product(makerspace, total_quantity=1, available_quantity=1, damaged_quantity=0)
+    product = make_product(makerspace, total_quantity=1, available_quantity=0, needs_fix_quantity=1, damaged_quantity=0)
     report, item = _returned_report(makerspace, product)
 
     response = authenticated_client(manager).post(_triage_url(makerspace, report), _payload("damaged", item), format="json")
@@ -93,7 +103,7 @@ def test_damaged_triage_moves_quantity_stock_available_to_damaged():
 def test_needs_fix_triage_moves_quantity_stock_to_needs_fix_shelf():
     makerspace = make_space("problem-needs-fix")
     manager = make_member("problem-needs-fix-manager", makerspace)
-    product = make_product(makerspace, total_quantity=1, available_quantity=1, needs_fix_quantity=0)
+    product = make_product(makerspace, total_quantity=1, available_quantity=0, needs_fix_quantity=1)
     report, item = _returned_report(makerspace, product)
 
     response = authenticated_client(manager).post(_triage_url(makerspace, report), _payload("needs_fix", item), format="json")
@@ -108,7 +118,7 @@ def test_needs_fix_triage_moves_quantity_stock_to_needs_fix_shelf():
 def test_missing_triage_moves_quantity_stock_to_lost_and_creates_accountability():
     makerspace = make_space("problem-missing")
     manager = make_member("problem-missing-manager", makerspace)
-    product = make_product(makerspace, total_quantity=1, available_quantity=1, lost_quantity=0)
+    product = make_product(makerspace, total_quantity=1, available_quantity=0, needs_fix_quantity=1, lost_quantity=0)
     requester = make_user("problem-missing-requester", access_status=User.AccessStatus.ACTIVE)
     report, item = _returned_report(makerspace, product, requester=requester)
 
@@ -130,7 +140,7 @@ def test_problem_report_evidence_is_finalized_in_post_mode(monkeypatch, settings
     settings.STORAGE_PRESIGN_METHOD = "post"
     makerspace = make_space("problem-evidence-finalize")
     manager = make_member("problem-evidence-finalize-manager", makerspace)
-    product = make_product(makerspace, total_quantity=1, available_quantity=1)
+    product = make_product(makerspace, total_quantity=1, available_quantity=0, needs_fix_quantity=1)
     report, item = _returned_report(makerspace, product)
     evidence = EvidencePhoto.objects.create(
         makerspace=makerspace,
@@ -160,7 +170,7 @@ def test_no_issue_triage_with_evidence_still_marks_it_consumed(monkeypatch, sett
     settings.STORAGE_PRESIGN_METHOD = "post"
     makerspace = make_space("problem-no-issue-evidence")
     manager = make_member("problem-no-issue-evidence-manager", makerspace)
-    product = make_product(makerspace, total_quantity=1, available_quantity=1)
+    product = make_product(makerspace, total_quantity=1, available_quantity=0, needs_fix_quantity=1)
     report, _item = _returned_report(makerspace, product)
     evidence = EvidencePhoto.objects.create(
         makerspace=makerspace,
@@ -186,10 +196,10 @@ def test_no_issue_triage_with_evidence_still_marks_it_consumed(monkeypatch, sett
     assert not RequesterAccountability.objects.exists()
 
 
-def test_no_issue_triage_moves_no_stock_and_creates_no_accountability():
+def test_no_issue_triage_releases_stock_and_creates_no_accountability():
     makerspace = make_space("problem-no-issue")
     manager = make_member("problem-no-issue-manager", makerspace)
-    product = make_product(makerspace, total_quantity=1, available_quantity=1)
+    product = make_product(makerspace, total_quantity=1, available_quantity=0, needs_fix_quantity=1)
     report, _item = _returned_report(makerspace, product)
 
     response = authenticated_client(manager).post(
@@ -213,7 +223,7 @@ def test_no_issue_triage_moves_no_stock_and_creates_no_accountability():
 def test_retriaging_resolved_report_is_rejected_without_double_movement():
     makerspace = make_space("problem-idempotent")
     manager = make_member("problem-idempotent-manager", makerspace)
-    product = make_product(makerspace, total_quantity=1, available_quantity=1, damaged_quantity=0)
+    product = make_product(makerspace, total_quantity=1, available_quantity=0, needs_fix_quantity=1, damaged_quantity=0)
     report, item = _returned_report(makerspace, product)
     client = authenticated_client(manager)
 
@@ -221,7 +231,7 @@ def test_retriaging_resolved_report_is_rejected_without_double_movement():
     second = client.post(_triage_url(makerspace, report), {"outcome": "no_issue"}, format="json")
 
     assert first.status_code == 200
-    assert second.status_code == 409
+    assert second.status_code == 409 and second.data["code"] == "invalid_transition"
     product.refresh_from_db()
     assert product.available_quantity == 0
     assert product.damaged_quantity == 1
@@ -231,14 +241,15 @@ def test_retriaging_resolved_report_is_rejected_without_double_movement():
 def test_triage_over_issued_quantity_is_rejected_with_clean_400():
     makerspace = make_space("problem-overage")
     manager = make_member("problem-overage-manager", makerspace)
-    product = make_product(makerspace, total_quantity=1, available_quantity=1)
+    product = make_product(makerspace, total_quantity=1, available_quantity=0, needs_fix_quantity=1)
     report, item = _returned_report(makerspace, product)
 
     response = authenticated_client(manager).post(_triage_url(makerspace, report), _payload("damaged", item, quantity=2), format="json")
 
-    assert response.status_code == 400
+    assert response.status_code == 400 and response.data["code"] == "return_validation_error"
     product.refresh_from_db()
-    assert product.available_quantity == 1
+    assert product.available_quantity == 0
+    assert product.needs_fix_quantity == 1
     assert product.damaged_quantity == 0
     assert not RequesterAccountability.objects.exists()
 
@@ -248,14 +259,14 @@ def test_triage_rbac_wrong_role_403_and_cross_tenant_404():
     other = make_space("problem-rbac-other")
     guest = make_handout_member("problem-rbac-guest", makerspace)
     other_manager = make_member("problem-rbac-other-manager", other)
-    product = make_product(makerspace, total_quantity=1, available_quantity=1)
+    product = make_product(makerspace, total_quantity=1, available_quantity=0, needs_fix_quantity=1)
     report, item = _returned_report(makerspace, product)
 
     wrong_role = authenticated_client(guest).post(_triage_url(makerspace, report), _payload("damaged", item), format="json")
     cross_tenant = authenticated_client(other_manager).post(_triage_url(makerspace, report), _payload("damaged", item), format="json")
 
-    assert wrong_role.status_code == 403
-    assert cross_tenant.status_code == 404
+    assert wrong_role.status_code == 403 and wrong_role.data["code"] == "permission_denied"
+    assert cross_tenant.status_code == 404 and cross_tenant.data["code"] == "not_found"
 
 
 @pytest.mark.parametrize(
@@ -268,14 +279,15 @@ def test_individual_tracked_triage_flips_returned_asset_status(outcome, target_s
     product = make_product(
         makerspace,
         total_quantity=1,
-        available_quantity=1,
+        available_quantity=0,
+        needs_fix_quantity=1,
         tracking_mode=TrackingMode.INDIVIDUAL,
     )
     asset = InventoryAsset.objects.create(
         makerspace=makerspace,
         product=product,
         asset_tag=f"ASSET-{outcome}",
-        status=InventoryAsset.Status.AVAILABLE,
+        status=InventoryAsset.Status.MAINTENANCE,
     )
     report, item = _returned_report(makerspace, product, asset_ids=[asset.id])
 

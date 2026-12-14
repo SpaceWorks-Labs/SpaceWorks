@@ -95,11 +95,12 @@ class ToBuyReceiptPresignView(APIView):
         serializer = ToBuyReceiptPresignSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        ext = storage.ext_for(data["content_type"], data["filename"])
+        content_type = storage.canonical_mime(data["content_type"], data["filename"])
+        ext = storage.ext_for(content_type, data["filename"])
         object_key = storage.receipt_object_key(item.makerspace_id, ext)
         limits.check_upload_headroom(item.makerspace)
         try:
-            upload = storage.presigned_upload(object_key, data["content_type"], **({"exact_bytes": serializer.validated_data.get("size")} if serializer.validated_data.get("size") is not None else {}))
+            upload = storage.presigned_upload(object_key, content_type, **({"exact_bytes": serializer.validated_data.get("size")} if serializer.validated_data.get("size") is not None else {}))
         except StorageUnavailable:
             return storage_unavailable_response()
         return Response(
@@ -149,6 +150,7 @@ class ToBuyReceiptListCreateView(APIView):
                 receipt = ToBuyReceipt.objects.create(
                     to_buy_item=item,
                     object_key=object_key,
+                    size_bytes=result.size,
                     uploaded_by=request.user,
                 )
                 audit.record(
@@ -178,7 +180,7 @@ class ToBuyReceiptUrlView(APIView):
     def get(self, request, pk, *args, **kwargs):
         receipt = resolve_receipt(request.user, pk)
         try:
-            url = storage.presigned_get_url(receipt.object_key)
+            url = storage.presigned_get_url(receipt.object_key, filename=f"procurement-receipt-{receipt.pk}")
         except StorageUnavailable:
             return storage_unavailable_response()
         return Response({"url": url})
@@ -192,15 +194,29 @@ class ToBuyReceiptDeleteView(APIView):
         summary="Delete a procurement receipt",
         responses={204: None, **PROCUREMENT_ERROR_RESPONSES},
     )
+    @transaction.atomic
     def delete(self, request, pk, *args, **kwargs):
+        from apps.procurement.services_bought import purchase_recorded
+        from apps.procurement.views_items import _refuse_if_settled
+
+        from apps.makerspaces.models import Makerspace
+
         receipt = resolve_receipt(request.user, pk)
-        item = receipt.to_buy_item
+        Makerspace.objects.select_for_update(no_key=True).only("pk").get(pk=receipt.to_buy_item.makerspace_id)
+        item = get_object_or_404(ToBuyItem.objects.select_for_update(), pk=receipt.to_buy_item_id,
+                                 makerspace_id=receipt.to_buy_item.makerspace_id)
+        resolve_item(request.user, item.pk)
         assert_can_manage(request.user, item)
+        if (item.status == ToBuyItem.Status.RECEIVED or item.moved_to_inventory_at is not None
+                or purchase_recorded(item, lock=True)):
+            _refuse_if_settled(item, "purchase_receipt_locked", "receipt", force=True)
+        receipt = get_object_or_404(ToBuyReceipt.objects.select_for_update(), pk=pk, to_buy_item=item)
         audit.record(
             request.user,
             "procurement.receipt_removed",
             makerspace=item.makerspace,
             target=receipt,
+            meta={"object_key": receipt.object_key},
         )
         receipt.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)

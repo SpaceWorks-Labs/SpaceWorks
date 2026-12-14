@@ -132,7 +132,7 @@ type TabCapabilities = Pick<
 >;
 
 /** `actions` (optional, the actor's effective actions) narrows shared tabs to the actor's areas. */
-export function filterTabsByEnabledModules(tabs: readonly string[], makerspace?: TabCapabilities, actions?: readonly string[]) {
+export function filterTabsByEnabledModules(tabs: readonly string[], makerspace?: TabCapabilities, actions?: readonly string[], isSuperadmin = false) {
   const unavailable = new Set(makerspace?.unavailable_apps ?? []);
   // Checked before the module gate and outside the early return below: an app the
   // deployment does not ship is unreachable no matter what the tenant enabled, and a
@@ -144,6 +144,7 @@ export function filterTabsByEnabledModules(tabs: readonly string[], makerspace?:
   if (!modules) return shipped;
   const enabled = new Set(modules);
   return shipped.filter((tabName) => {
+    if (tabName === "direct" && (isSuperadmin || actions?.includes("return_request"))) return true;
     if (LOAN_TABS.has(tabName) && !(tabName === "warranty" && enabled.has("machines")) && makerspace.enabled_features !== undefined
       && !featureEnabled(makerspace.enabled_features, "loans.enabled")) return false;
     if (tabName === "direct") {

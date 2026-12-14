@@ -21,7 +21,7 @@ class Migration(migrations.Migration):
     operations = [
         migrations.AddField(
             model_name="shoporder", name="request_fingerprint",
-            field=models.CharField(max_length=64, blank=True, default="", editable=False),
+            field=models.CharField(max_length=64, blank=True, default="", db_default="", editable=False),
         ),
         migrations.RunSQL(
             GUARD.format(fingerprint_guard="OR NEW.request_fingerprint IS DISTINCT FROM OLD.request_fingerprint"),

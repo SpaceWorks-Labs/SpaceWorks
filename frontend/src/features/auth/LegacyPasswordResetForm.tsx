@@ -2,13 +2,14 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { CenteredCardLayout } from "../../components/layouts";
 import { NewPasswordFields } from "./NewPasswordFields";
-import { CONFIRM_FAILURE_MESSAGE, confirmLegacyPasswordReset } from "./passwordRecovery";
+import { confirmationFailure, confirmLegacyPasswordReset } from "./passwordRecovery";
 
 export function LegacyPasswordResetForm({ uid, token }: { uid: string; token: string }) {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [passwordError, setPasswordError] = useState("");
   const [updated, setUpdated] = useState(false);
   const canSubmit = newPassword.length >= 8
     && newPassword === confirmPassword
@@ -16,11 +17,14 @@ export function LegacyPasswordResetForm({ uid, token }: { uid: string; token: st
   const submit = async () => {
     setPending(true);
     setError("");
+    setPasswordError("");
     try {
       await confirmLegacyPasswordReset({ uid, token, new_password: newPassword });
       setUpdated(true);
-    } catch {
-      setError(CONFIRM_FAILURE_MESSAGE);
+    } catch (error) {
+      const failure = confirmationFailure(error);
+      setError(failure.general);
+      setPasswordError(failure.password);
     } finally {
       setPending(false);
     }
@@ -35,7 +39,8 @@ export function LegacyPasswordResetForm({ uid, token }: { uid: string; token: st
       onClick: () => (document.getElementById("legacy-reset-form") as HTMLFormElement)?.requestSubmit(),
     }} content={!updated ? <form id="legacy-reset-form" onSubmit={(event) => { event.preventDefault(); if (canSubmit) void submit(); }}>
       <NewPasswordFields idPrefix="legacy-reset" newPassword={newPassword} confirmPassword={confirmPassword}
-        onNewPasswordChange={setNewPassword} onConfirmPasswordChange={setConfirmPassword} />
+        passwordError={passwordError} onNewPasswordChange={(value) => { setNewPassword(value); setPasswordError(""); }}
+        onConfirmPasswordChange={setConfirmPassword} />
       {error ? <p className="mt-3 text-sm text-danger" role="alert">{error}</p> : null}
     <button type="submit" disabled={!canSubmit} hidden aria-hidden="true" tabIndex={-1} />
     </form> : undefined} />;

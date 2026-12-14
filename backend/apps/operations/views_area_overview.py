@@ -35,7 +35,7 @@ ERRORS = {code: OpenApiResponse(ErrorSerializer) for code in (400, 401, 403, 404
 
 
 class AreaMoneySerializer(serializers.Serializer):
-    currency = serializers.CharField(allow_blank=True, help_text="Blank for To-Buy costs, which carry no currency.")
+    currency = serializers.CharField(help_text="Currency of this total. To-Buy totals include only costs with a recorded currency.")
     amount = MoneyField(max_digits=17, decimal_places=3)
 
 

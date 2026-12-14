@@ -20,15 +20,18 @@ export function HelpDetail({ scope, helpId, surface = 'member', onClose }: {
     queryFn: () => requestFor(surface)<Page<HelpComment>>(`${basePath(scope, surface)}${path}comments/?page=${page}`),
     enabled: Boolean(query.data), retry: false, gcTime: 0 })
   const [body, setBody] = useState('')
-  const [note, setNote] = useState('')
+  const [notes, setNotes] = useState({ resolve: '', reopen: '' })
   const command = useProgrammeCommand(scope, surface)
   const row = query.data
   const perform = (action: string) => {
     if (!row) return
-    const fields = action === 'resolve' ? { resolution_note: note } : action === 'reopen' ? { reason: note }
+    const fields = action === 'resolve' ? { resolution_note: notes.resolve.trim() } : action === 'reopen' ? { reason: notes.reopen.trim() }
       : action === 'renew' ? { claim_uuid: row.claim_uuid, claim_generation: row.claim_generation } : {}
     command.mutate({ path: `${path}${action}/`, version: row.version, fields },
-      { onSuccess: () => { if (['release', 'resolve'].includes(action) && surface === 'admin') onClose() } })
+      { onSuccess: () => {
+        if (action === 'resolve' || action === 'reopen') setNotes({ resolve: '', reopen: '' })
+        if (['release', 'resolve'].includes(action) && surface === 'admin') onClose()
+      } })
   }
   return <DetailLayout title={row?.category ?? t`Help request`} back={{ label: t`Back to queue`, onClick: onClose }}
     status={row ? <StatusPill label={helpStateLabel(row.state)} tone={row.state === 'resolved' ? 'success' : 'neutral'} /> : undefined}
@@ -38,12 +41,14 @@ export function HelpDetail({ scope, helpId, surface = 'member', onClose }: {
       {row?.claim_expires_at ? <p role="status" className="mt-3 text-sm text-muted">{t`Claim expires ${formatTime(row.claim_expires_at)}`}</p> : null}
       {row?.organizer_contact_action ? <p className="mt-3 whitespace-pre-wrap text-sm">{row.organizer_contact_action}</p> : null}</Card>
       {command.error ? <p role="alert" className="text-danger">{errorText(command.error)}</p> : null}
-      {row?.allowed_actions.some(x => ['resolve', 'reopen'].includes(x)) ? <Field label={t`Resolution or follow-up note`}>
-        <textarea className="desk-input min-h-24" maxLength={2000} value={note} onChange={event => setNote(event.target.value)} /></Field> : null}
+      {(['resolve', 'reopen'] as const).filter(action => row?.allowed_actions.includes(action)).map(action =>
+        <Field key={action} label={action === 'resolve' ? t`Resolution note` : t`Reason for reopening`}>
+          <textarea className="desk-input min-h-24" maxLength={2000} value={notes[action]} disabled={command.isPending}
+            onChange={event => setNotes({ ...notes, [action]: event.target.value })} /></Field>)}
       <div className="flex flex-wrap gap-2">{['release', 'resolve', 'reopen', 'cancel', 'renew'].filter(action => row?.allowed_actions.includes(action)).map(action =>
         <ActionControl key={action} action={{ label: helpActionLabel(action),
-          pending: command.isPending, disabled: ['resolve', 'reopen'].includes(action) && !note.trim(),
-          disabledReason: ['resolve', 'reopen'].includes(action) && !note.trim() ? t`Add a short note first.` : undefined,
+          pending: command.isPending, disabled: (action === 'resolve' || action === 'reopen') && !notes[action].trim(),
+          disabledReason: (action === 'resolve' || action === 'reopen') && !notes[action].trim() ? t`Add a short note first.` : undefined,
           confirm: action === 'cancel' ? { title: t`Cancel this help request?`, message: t`A claimed mentor will be released. Your team stays together.` } : undefined,
           onClick: () => perform(action) }} />)}</div>
       <section aria-label={t`Comments`} className="grid gap-3"><h2 className="title-section">{t`Conversation`}</h2>

@@ -25,7 +25,10 @@ export function DepositsPanel({ scope }: { scope: Scope }) {
   if (!summary.data) return <ErrorBlock error={summary.error} onRetry={isRetryable(summary.error) ? () => void summary.refetch() : undefined} />;
   const data = summary.data;
   const count = (kind: DepositRow['outcome']) => data.rows.filter(row => row.outcome === kind).length;
-  const blocked = !data.event_ended || Boolean(data.settled_at) || !options || !data.amount;
+  const retryCount = data.retry_count ?? 0;
+  const retrying = Boolean(data.settled_at) && retryCount > 0;
+  const blocked = !data.event_ended || (Boolean(data.settled_at) && !retrying) || !options || !data.amount;
+  const confirmLabel = retrying ? t`Retry unfinished deposits` : t`Approve settlement`;
   return <section className="grid gap-4" aria-label={t`Deposits`}>
     <h3 className="title-section">{t`Refundable deposits`}</h3>
     <ErrorBlock error={settle.error} />
@@ -39,10 +42,14 @@ export function DepositsPanel({ scope }: { scope: Scope }) {
         <StatusPill label={OUTCOMES()[row.outcome][0]} tone={OUTCOMES()[row.outcome][1]} /></li>)}</ul>
       : <p className="text-sm text-muted">{t`No deposits were charged.`}</p>}
     {!data.event_ended && !data.settled_at ? <p className="text-sm text-muted" role="status">{t`Settle deposits after the event ends.`}</p> : null}
+    {retrying ? <p className="text-sm text-danger" role="status">{t`Some deposits still need to be closed.`}</p> : null}
     <button type="button" className="desk-button-primary min-h-11 justify-self-start" disabled={blocked || settle.isPending}
-      onClick={() => setConfirming(true)}>{settle.isPending ? t`Approving…` : t`Approve settlement`}</button>
-    <ConfirmDialog open={confirming} pending={settle.isPending} title={t`Approve the deposit settlement?`} confirmLabel={t`Approve settlement`}
-      message={t`This opens a refund case for every deposit to return and keeps the no-shows' charges. It runs once for this event and cannot be undone; each refund is still approved in the refunds queue.`}
+      onClick={() => setConfirming(true)}>{settle.isPending ? t`Processing…` : confirmLabel}</button>
+    <ConfirmDialog open={confirming} pending={settle.isPending}
+      title={retrying ? t`Retry the unfinished deposit closures?` : t`Approve the deposit settlement?`}
+      confirmLabel={confirmLabel}
+      message={retrying ? t`This retries the approved closures that are still pending. Staff approve any refund in the refunds queue.`
+        : t`This opens a refund case for every deposit to return and keeps the no-shows' charges. It runs once for this event and cannot be undone; each refund is still approved in the refunds queue.`}
       onCancel={() => setConfirming(false)} onConfirm={() => { if (options) settle.mutate(options.version, { onSettled: () => setConfirming(false) }); }} />
   </section>;
 }

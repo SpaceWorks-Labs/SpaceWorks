@@ -100,6 +100,9 @@ export function AnalyticsSettings({ scope }: { scope: AnalyticsScope }) {
       <section className="grid gap-2" aria-label={t`Database login`}>
         <h2 className="title-section">{t`Read-only database login`}</h2>
         <p className="text-sm text-muted">{t`Views version ${data.views_version}. Metabase and Grafana see only the curated views in schema ${data.database.schema}.`}</p>
+        {data.views_failed?.length ? <div role="alert">
+          <Callout size="inline" tone="warn" lead={t`Some analytics views could not be rebuilt.`} body={data.views_failed.join(", ")} />
+        </div> : null}
         <AnalyticsLoginCard scope={scope} connection={data} />
       </section>
     </div>

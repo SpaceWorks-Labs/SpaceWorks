@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { localDateIn } from "../../../lib/format";
 import { formatMinorMoney } from "../../../lib/money";
 import { useState } from "react";
 import { Field } from "../../../components/ui/Field";
@@ -65,7 +66,7 @@ function BookingModal({ scope, row, cancel, onClose }: { scope: EventScope; row:
   const record = usePrivateCommand<BookingCommand>(reimbursementAdminKey(scope), true);
   const undo = usePrivateCommand<CancelCommand>(reimbursementAdminKey(scope), true);
   const [amount, setAmount] = useState<number | null>(null); const [vendor, setVendor] = useState("");
-  const [bookedOn, setBookedOn] = useState(new Date().toISOString().slice(0, 10)); const [method, setMethod] = useState("bank_transfer");
+  const [bookedOn, setBookedOn] = useState(() => localDateIn()); const [method, setMethod] = useState("bank_transfer");
   const [reference, setReference] = useState(""); const [reason, setReason] = useState("");
   const base = `${reimbursementAdminPath(scope)}requests/${row.id}/direct-booking/`;
   const poolVersion = row.budget?.pool_version ?? 0;

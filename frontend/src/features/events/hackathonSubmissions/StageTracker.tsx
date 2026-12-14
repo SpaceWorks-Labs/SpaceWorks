@@ -1,7 +1,8 @@
 import { t } from "@lingui/core/macro";
 import { Field, StatusPill } from "../../../components/ui";
 import { Countdown, deadlineText } from "../stageTime";
-import { BLOCKED, checklist, stageAnswers, answerKey, type ParticipantStage } from "./stageRules";
+import { BLOCKED, checklist, stageAnswers, answerKey, videoHostLabel, type ParticipantStage } from "./stageRules";
+import { assetKindLabel } from "./kindLabels";
 import type { Project } from "./types";
 
 const STATUS = () => ({ upcoming: t`Upcoming`, open: t`Open`, late: t`Open (late work is flagged)`, closed: t`Closed` });
@@ -32,8 +33,8 @@ export function StageChecklist({ stage, project }: { stage: ParticipantStage; pr
   return <section className="grid gap-2" aria-label={t`Requirements for ${stage.name}`}><h3 className="font-semibold text-ink">{t`Before you submit ${stage.name}`}</h3>
     <ul className="grid gap-1">{items.map(item => <li key={item.label} className={`text-sm ${item.met ? "text-success-ink" : "text-ink"}`}>
       {item.met ? t`Done: ${item.label}` : t`To do: ${item.label}`}</li>)}</ul>
-    {stage.rules.accepted_families.length ? <p className="text-sm text-muted">{t`Accepted file types: ${stage.rules.accepted_families.join(", ")}.`}</p> : null}
-    {stage.rules.video_hosts.length ? <p className="text-sm text-muted">{t`Video links must be on: ${stage.rules.video_hosts.join(", ")}.`}</p> : null}
+    {stage.rules.accepted_families.length ? <p className="text-sm text-muted">{t`Accepted file types: ${stage.rules.accepted_families.map(assetKindLabel).join(", ")}.`}</p> : null}
+    {stage.rules.video_hosts.length ? <p className="text-sm text-muted">{t`Video links must be on: ${stage.rules.video_hosts.map(videoHostLabel).join(", ")}.`}</p> : null}
   </section>;
 }
 

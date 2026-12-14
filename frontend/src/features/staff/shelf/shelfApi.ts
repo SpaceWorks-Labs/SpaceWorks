@@ -34,6 +34,6 @@ export const shelfApi = {
   locations: (makerspace: number, prefix: string) =>
     staffRequest<ShelfLocation[]>(`${space(makerspace)}/shelf-pointer/locations?prefix=${encodeURIComponent(prefix)}`),
   checks: (makerspace: number) => staffRequest<ShelfCheckPage>(`${space(makerspace)}/shelf-checks`),
-  saveCheck: (makerspace: number, body: { scope_label: string; entries: ShelfCheckEntry[] }) =>
-    staffRequest<ShelfCheckDetail>(`${space(makerspace)}/shelf-checks`, post(body)),
+  saveCheck: (makerspace: number, body: { scope_label: string; entries: ShelfCheckEntry[] }, operation: string) =>
+    staffRequest<ShelfCheckDetail>(`${space(makerspace)}/shelf-checks`, { ...post(body), headers: { "Idempotency-Key": operation } }),
 };

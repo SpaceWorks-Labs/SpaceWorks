@@ -38,6 +38,7 @@ class AdapterArtifact(models.Model):
     completed_at = models.DateTimeField(null=True, blank=True)
     expires_at = models.DateTimeField()
     purged_at = models.DateTimeField(null=True, blank=True)
+    purge_attempted_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ("-created_at",)

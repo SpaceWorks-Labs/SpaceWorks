@@ -1,6 +1,6 @@
 """Member side of tests: take an attempt, and staff grading of open answers. Every write is audited.
 
-Decision 978: a pass grants nothing (no certification, no induction); it is only a recorded, graded result.
+A pass is a recorded result. A configured machine prerequisite can require it alongside ordinary machine access.
 
 Concurrency: the membership row is locked for the whole submit, so two simultaneous submits cannot both read
 "attempt 2 of 3" and both write attempt 3. An attempt is graded against the `FormVersion` of the revision the member
@@ -10,6 +10,7 @@ import json
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from django.utils.translation import gettext
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 
@@ -51,15 +52,29 @@ def attempts_left(quiz, membership):
 
 
 @transaction.atomic
-def submit_attempt(user, quiz, answers, revision=None):
+def submit_attempt(user, quiz, answers, revision=None, *, operation_id=None):
     require_member_account(user)
-    quiz = Quiz.objects.select_related("makerspace").get(pk=quiz.pk)
-    space = require_membership_feature_locked(quiz.makerspace, "quizzes")
+    space = require_membership_feature_locked(quiz.makerspace_id, "quizzes")
+    quiz = Quiz.objects.select_for_update().filter(pk=quiz.pk, makerspace=space, archived_at__isnull=True).first()
+    if quiz is None:
+        raise NotFound()
     membership = MakerspaceMembership.objects.select_for_update().filter(
         makerspace=space, user=user, status="active").first()
-    if membership is None or quiz.archived_at is not None or user.access_status != "active":
+    if membership is None or user.access_status != "active":
         raise NotFound()
-    quiz = Quiz.objects.select_for_update().get(pk=quiz.pk)
+    operation_digest = ""
+    if operation_id:
+        operation_digest = salted_hmac("forms_quiz.attempt",
+            json.dumps([space.pk, quiz.pk, membership.pk, revision, answers], sort_keys=True),
+            algorithm="sha256").hexdigest()
+        previous = QuizAttempt.objects.filter(quiz=quiz, membership=membership, operation_id=operation_id).first()
+        if previous:
+            if previous.operation_digest != operation_digest:
+                conflict = APIException({"code": "idempotency_conflict",
+                                         "detail": gettext("This operation ID was already used.")})
+                conflict.status_code = 409
+                raise conflict
+            return previous
     if QuizAttempt.objects.filter(quiz=quiz, membership=membership, status=QuizAttempt.Status.PENDING_REVIEW).exists():
         raise AwaitingReview()
     if revision is not None and revision != quiz.revision:
@@ -74,6 +89,7 @@ def submit_attempt(user, quiz, answers, revision=None):
     number = QuizAttempt.objects.filter(quiz=quiz, membership=membership).count() + 1
     attempt = QuizAttempt(makerspace=space, quiz=quiz, membership=membership, number=number,
                           quiz_revision=quiz.revision, result=result, status=_STATUS[result["status"]],
+                          operation_id=operation_id, operation_digest=operation_digest,
                           answers=json.dumps(snapshot["answers"], ensure_ascii=False, sort_keys=True))
     attempt.save()
     record(user, "quiz.attempt_submitted", makerspace=space, target=attempt, meta={
@@ -91,8 +107,10 @@ def attempt_schema(attempt):
 
 @transaction.atomic
 def grade_attempt(actor, attempt, scores):
-    attempt = QuizAttempt.objects.select_for_update().select_related("quiz", "makerspace").get(pk=attempt.pk)
-    space = require_membership_feature_locked(attempt.makerspace, "quizzes")
+    space = require_membership_feature_locked(attempt.makerspace_id, "quizzes")
+    attempt = QuizAttempt.objects.select_for_update(of=("self",)).select_related("quiz", "makerspace").get(
+        pk=attempt.pk, makerspace=space,
+    )
     if not can_manage(actor, space.pk):
         raise PermissionDenied()
     if attempt.status != QuizAttempt.Status.PENDING_REVIEW:

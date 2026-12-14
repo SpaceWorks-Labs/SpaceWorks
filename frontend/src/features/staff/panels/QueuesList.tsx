@@ -3,13 +3,33 @@ import { useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ActionControl, EmptyState, ListRow, OverflowMenu, RelativeTime, StatusBadge, StatusPill, type Action } from "../../../components/ui";
 import { requestStatusLabel } from "../../../components/ui/StatusStepper";
-import type { HardwareRequest } from "./Queues";
+import { formatNumber } from "../../../lib/format";
+import { remaining } from "../handover/HandoverItems";
+import type { HardwareRequest, RequestItem } from "./Queues";
 import { RequestDetail } from "./RequestDetail";
 import { LoanContextPanel } from "../loanContext/LoanContextPanel";
 import type { Makerspace } from "./shared";
 
 // Only a request still holding hardware has a return deadline worth showing; a returned or closed one does not.
 const OPEN_LOAN = new Set(["issued", "partially_returned"]);
+
+function itemQuantityText(item: RequestItem, status: string) {
+  const requested = formatNumber(item.requested_quantity);
+  if (status === "accepted") {
+    const accepted = formatNumber(item.accepted_quantity);
+    return item.accepted_quantity === item.requested_quantity ? `×${accepted}` : t`×${accepted} of ${requested} requested`;
+  }
+  if (OPEN_LOAN.has(status)) {
+    const out = Math.max(0, remaining(item));
+    const quantity = formatNumber(out);
+    const issued = formatNumber(item.issued_quantity);
+    return out === item.issued_quantity ? t`×${quantity} out` : t`×${quantity} of ${issued} still out`;
+  }
+  if (status === "returned" || status === "closed_with_issue") {
+    return t`×${formatNumber(item.returned_quantity)} returned`;
+  }
+  return `×${requested}`;
+}
 
 /** "2 damaged · 1 missing" across the request, so problem loans stand out without opening each one. */
 function itemFlags(row: HardwareRequest) {
@@ -63,7 +83,7 @@ export function RequestList({ makerspace, rows, canViewAudit = false, actions, p
     ];
     return <article key={row.id} aria-label={t`Request #${row.id}`}>
       <ListRow title={row.requester_display || row.requester_username} identity={identity} onClick={() => open(row)}
-        meta={<><span>#{row.id} · {plural(row.items.length, { one: "# item", other: "# items" })} · {row.items.slice(0, 2).map(item => `${item.product_name} ×${item.requested_quantity}`).join(", ")}{row.items.length > 2 ? t` · +${row.items.length - 2} more` : ""}</span>
+        meta={<><span>#{row.id} · {plural(row.items.length, { one: "# item", other: "# items" })} · {row.items.slice(0, 2).map(item => `${item.product_name} ${itemQuantityText(item, row.status)}`).join(", ")}{row.items.length > 2 ? t` · +${row.items.length - 2} more` : ""}</span>
           {row.requested_for ? <span className="mt-1 block break-words">{row.requested_for}</span> : null}
           {shelf.length ? <span className="mt-1 block break-words">{t`Shelf: ${shelf.join(", ")}`}</span> : null}
           {row.rejection_reason ? <span className="mt-1 block break-words">{t`Rejected: ${row.rejection_reason}`}</span> : null}

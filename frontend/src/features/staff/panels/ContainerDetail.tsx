@@ -5,8 +5,9 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { DetailLayout } from "../../../components/layouts";
-import { OverflowMenu, RelativeTime, SettingsActions, StatusPill } from "../../../components/ui";
+import { ErrorText, OverflowMenu, RelativeTime, SettingsActions, StatusPill } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
+import { isVersionConflict } from "../../../lib/api/errors";
 import { WarrantySection } from "../WarrantySection";
 import { ShowOnShelf } from "../shelf/ShowOnShelf";
 import { invalidateContainerViews } from "../queryInvalidation";
@@ -15,6 +16,7 @@ import { assetStatusLabel } from "./InventoryPanelShared";
 import { QrImage } from "./QrImage";
 import { KitDefinitionEditor } from "../../inventory/KitChecklist";
 import { inventoryQueryState } from "./inventoryPresentation";
+import { inventoryRefusalText } from "./inventoryRefusals";
 import type { Container } from "./ContainersPanel";
 import { LogoLoader } from "../../../components/LogoLoader";
 type Contents = {
@@ -28,26 +30,41 @@ export function ContainerDetail({ container, makerspaceId, canEditInventory, kit
   const queryClient = useQueryClient();
   const [params] = useSearchParams();
   const panel = params.get("containerTab") ?? "contents";
+  const [snapshot, setSnapshot] = useState(container);
   const [label, setLabel] = useState(container.label);
   const [location, setLocation] = useState(container.location ?? "");
   const [isActive, setIsActive] = useState(container.is_active ?? true);
   const [components, setComponents] = useState(container.kit_components ?? []);
+  const changes = {
+    ...(label.trim() !== snapshot.label.trim() ? { label: label.trim() } : {}),
+    ...(location.trim() !== (snapshot.location ?? "").trim() ? { location: location.trim() } : {}),
+    ...(isActive !== (snapshot.is_active ?? true) ? { is_active: isActive } : {}),
+    ...(kitEnabled && JSON.stringify(components) !== JSON.stringify(snapshot.kit_components ?? []) ? { kit_components: components } : {}),
+  };
+  const resetDraft = (latest: Container) => {
+    setSnapshot(latest);
+    setLabel(latest.label);
+    setLocation(latest.location ?? "");
+    setIsActive(latest.is_active ?? true);
+    setComponents(latest.kit_components ?? []);
+  };
 
   const contents = useStaffGet<Contents>(["container-contents", container.id], `/admin/containers/${container.id}/contents`, panel === "contents");
   const history = useStaffGet<History>(["container-history", container.id], `/admin/containers/${container.id}/history`, panel === "history");
 
   const save = useMutation({
     mutationFn: () =>
-      staffRequest(`/admin/containers/${container.id}/move`, {
+      staffRequest<Container>(`/admin/containers/${container.id}/move`, {
         method: "POST",
-        body: JSON.stringify({ label: label.trim(), location: location.trim(), is_active: isActive,
-          ...(kitEnabled ? { kit_components: components } : {}) }),
+        body: JSON.stringify({ ...changes, expected_updated_at: snapshot.updated_at }),
       }),
-    onSuccess: () => {
+    onSuccess: (updated) => {
+      resetDraft(updated);
       invalidateContainerViews(queryClient, makerspaceId, container.id);
     },
+    onError: error => isVersionConflict(error)
+      ? queryClient.invalidateQueries({ queryKey: ["containers", makerspaceId] }) : undefined,
   });
-  const saveError = save.error instanceof Error ? save.error.message : undefined;
   const href = (key: string) => { const next = new URLSearchParams(params); next.set("containerTab", key); return `?${next}`; };
   const query = panel === "contents" ? contents : panel === "history" ? history : null;
   return <InventoryDetailNavigation><DetailLayout presentation="drawer" open onClose={onClose} title={container.label} identity={{ kind: "code", code: container.code || String(container.id) }} meta={[container.code ?? "", container.location ?? ""]}
@@ -64,9 +81,9 @@ export function ContainerDetail({ container, makerspaceId, canEditInventory, kit
           
         </div>
       ) : null}
-      {saveError ? <p className="mt-2 text-danger">{saveError}</p> : null}
+      <ErrorText message={inventoryRefusalText(save.error)} />
       {panel === "details" && kitEnabled ? <KitDefinitionEditor value={components} onChange={setComponents} /> : null}
-      {panel === "details" && (label !== container.label || location !== (container.location ?? "") || isActive !== (container.is_active ?? true) || JSON.stringify(components) !== JSON.stringify(container.kit_components ?? [])) ? <SettingsActions pending={save.isPending} disabled={!label.trim()} onSave={() => save.mutate()} onDiscard={() => { setLabel(container.label); setLocation(container.location ?? ""); setIsActive(container.is_active ?? true); setComponents(container.kit_components ?? []); }} /> : null}
+      {panel === "details" && Object.keys(changes).length > 0 ? <SettingsActions pending={save.isPending} disabled={!label.trim() || isVersionConflict(save.error)} onSave={() => save.mutate()} onDiscard={() => { resetDraft(container); save.reset(); }} /> : null}
       {panel === "contents" ? (
         <div className="mt-3 grid gap-2 rounded-md border border-line bg-bg p-2">
           {contents.isLoading ? <LogoLoader label={t`Loading…`} size={48} className="min-h-16 py-3" /> : null}

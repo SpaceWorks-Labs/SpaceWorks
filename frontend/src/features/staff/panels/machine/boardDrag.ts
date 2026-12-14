@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import { useState, type DragEvent } from "react";
 
 import { dropPosition } from "./boardOrder";
@@ -46,7 +47,7 @@ export function useQueueDrag(board: JobBoard | undefined, onMove: (job: StaffJob
         reset();
         if (!from || place === null) return;
         onMove(from, place);
-        setAnnouncement(`Moved ${from.title} to place ${column.findIndex(row => row.id === job.id) + 1} in the queue.`);
+        setAnnouncement(t`Moved ${from.title} to place ${column.findIndex(row => row.id === job.id) + 1} in the queue.`);
       },
       onDragEnd: reset,
     };

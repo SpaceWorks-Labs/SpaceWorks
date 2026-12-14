@@ -27,6 +27,7 @@ from .request_workflow import expire_locked
 from .work_items import schedule_award_locked, schedule_claim_locked
 
 logger = logging.getLogger(__name__)
+MAX_DEADLINE_ATTEMPTS = 6
 
 
 @strict_entry
@@ -134,12 +135,19 @@ def sweep_deadlines_task(limit=100):
             defer_failed_work(item["pk"])
     # Recover legacy/missed hooks and participant/event cancellation independently
     # of the due queue; never change a submitted claim for mere clock expiry.
-    from django.db.models import Q, Exists, OuterRef
+    from django.db.models import CharField, Q, Exists, OuterRef
+    from django.db.models.functions import Cast
+    from apps.audit.models import AuditLog
+
+    grant_logs = AuditLog.objects.filter(makerspace_id=OuterRef("event__makerspace_id"),
+        target_type=GrantRequest._meta.label_lower, target_id=Cast(OuterRef("pk"), CharField()))
+    exhausted_award = ReimbursementWorkItem.objects.filter(award_id=OuterRef("award__pk"), state="failed")
+    exhausted_claim = ReimbursementWorkItem.objects.filter(claim_id=OuterRef("award__claim__pk"), state="failed")
     pending_award = ReimbursementWorkItem.objects.filter(award_id=OuterRef("award__pk"), state="pending")
     pending_claim = ReimbursementWorkItem.objects.filter(claim_id=OuterRef("award__claim__pk"), state="pending")
     from apps.payments.event_payouts.obligation_models import EventPayoutObligation
     held = EventPayoutObligation.objects.filter(source_kind="event_reimbursement",
-        source_uuid=OuterRef("award__claim__uuid"), eligibility_status="held")
+        source_uuid=OuterRef("award__claim__uuid")).filter(Q(eligibility_status="held") | Q(state="settled"))
     candidates = GrantRequest.objects.filter(spaces, **gates).exclude(event__makerspace_id__in=closed).annotate(
         award_pending=Exists(pending_award), claim_pending=Exists(pending_claim), core_held=Exists(held)).filter(
         Q(event__status="cancelled", award__state__in=("offered", "accepted")) |
@@ -151,6 +159,10 @@ def sweep_deadlines_task(limit=100):
             award__claim__domain_closed_at__isnull=True, claim_pending=False) |
         (Q(award__claim__state="returned_for_info", claim_pending=False) &
             (Q(award__claim__info_due_at__gt=timezone.now()) | Q(core_held=False))))
+    candidates = candidates.exclude(Exists(exhausted_award)).exclude(Exists(exhausted_claim)).exclude(
+        Exists(grant_logs.filter(action="event.reimbursement.deadline_failed")),
+    ).exclude(Exists(grant_logs.filter(action="event.reimbursement.deadline_deferred",
+                                      created_at__gt=timezone.now() - timedelta(minutes=15))))
     for row in bounded.items(candidates.order_by("updated_at", "pk").distinct()[:limit]):
         try:
             processed += bool(sweep_one(event_id=row.event_id, request_id=row.pk))
@@ -177,8 +189,14 @@ def defer_failed_work(work_id):
             work = ReimbursementWorkItem.objects.select_for_update().filter(pk=work_id, state="pending").first()
             if work:
                 work.attempts += 1
-                work.due_at = timezone.now() + timedelta(minutes=min(60, 5 * 2 ** min(work.attempts, 4)))
-                work.save(update_fields=["attempts", "due_at"])
+                if work.attempts >= MAX_DEADLINE_ATTEMPTS:
+                    work.state = "failed"
+                    from apps.audit.services import record
+                    record(None, "event.reimbursement.deadline_failed", makerspace=event.makerspace, target=work,
+                           meta={"event_id": event.pk, "attempts": work.attempts, "kind": work.kind})
+                else:
+                    work.due_at = timezone.now() + timedelta(minutes=min(60, 5 * 2 ** min(work.attempts, 4)))
+                work.save(update_fields=["attempts", "due_at", "state"])
     except Exception:
         logger.warning("reimbursement_retry_deferred_by_gate", extra={"work_id": work_id})
 
@@ -196,8 +214,16 @@ def defer_failed_grant(request_id):
                 EventSeries.objects.select_for_update().get(pk=seed.event.series_id)
             event = Event.objects.select_for_update().get(pk=seed.event_id)
             require_module_locked(event.makerspace_id, "event_reimbursements")
-            # Coordination timestamp only. No PII reads, broker I/O, state change
-            # or fictional decision is needed to advance the discovery cursor.
-            GrantRequest.objects.filter(pk=seed.pk, event=event).update(updated_at=timezone.now())
+            from apps.audit.models import AuditLog
+            from apps.audit.services import record
+
+            attempts = AuditLog.objects.filter(
+                makerspace_id=event.makerspace_id, target_type=seed._meta.label_lower, target_id=str(seed.pk),
+                action="event.reimbursement.deadline_deferred",
+            ).count() + 1
+            action = ("event.reimbursement.deadline_failed" if attempts >= MAX_DEADLINE_ATTEMPTS
+                      else "event.reimbursement.deadline_deferred")
+            record(None, action, makerspace=event.makerspace, target=seed,
+                   meta={"event_id": event.pk, "request_id": seed.pk, "attempts": attempts})
     except Exception:
         logger.warning("reimbursement_reconciliation_deferred_by_gate", extra={"request_id": request_id})

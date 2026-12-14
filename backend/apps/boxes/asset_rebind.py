@@ -1,5 +1,7 @@
 from django.utils.translation import gettext
+from django.apps import apps
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.accounts import rbac
@@ -8,20 +10,15 @@ from apps.audit import services as audit
 from apps.boxes.exceptions import Conflict
 from apps.boxes.models import QrCode, QrScanEvent
 from apps.boxes.rebind_results import QrRebindResult
-from apps.hardware_requests.models import HardwareRequest, PublicToolLoan
+from apps.hardware_requests.models import PublicToolLoan
 from apps.hardware_requests.asset_link_models import HardwareRequestItemAsset
 from apps.hardware_requests.self_checkout_workflow import qr_has_active_loan
 from apps.inventory import availability
 from apps.inventory.availability import InsufficientStock
 from apps.inventory.models import InventoryAsset, InventoryProduct, TrackingMode
+from apps.inventory.tracking_conversion_blockers import OPEN_REQUEST_STATUSES
 from apps.makerspaces import limits
 from apps.makerspaces.guards import require_module_locked
-
-
-OUTSTANDING_REQUEST_STATUSES = (
-    HardwareRequest.Status.ISSUED,
-    HardwareRequest.Status.PARTIALLY_RETURNED,
-)
 
 
 def move_asset_across_makerspaces(
@@ -38,8 +35,12 @@ def move_asset_across_makerspaces(
         raise ValidationError(gettext("Destination makerspace must be different."))
 
     dest_makerspace = require_module_locked(dest_makerspace_id, "qr_management")
-    asset = InventoryAsset.objects.select_for_update().get(pk=qr.target_id)
+    asset = InventoryAsset.objects.select_for_update().get(pk=qr.target_id, makerspace_id=source_makerspace_id)
     _guard_asset_is_movable(asset, qr)
+    schedule_ids = []
+    if apps.is_installed("apps.maintenance"):
+        from apps.maintenance.asset_moves import prepare_asset_move
+        schedule_ids = prepare_asset_move(asset)
     limits.check_quota(dest_makerspace, "assets", adding=1)
 
     source_product_id = asset.product_id
@@ -112,6 +113,7 @@ def move_asset_across_makerspaces(
     except InsufficientStock as exc:
         raise Conflict(str(exc)) from exc
 
+    warranty_id = _move_asset_warranty(asset, source_makerspace_id)
     QrScanEvent.objects.create(
         makerspace=dest_makerspace,
         qr_code=qr,
@@ -130,9 +132,26 @@ def move_asset_across_makerspaces(
             "dest_product_id": dest_product.id,
             "old_tag": old_tag,
             "new_tag": final_tag,
+            **({"deactivated_maintenance_schedule_ids": schedule_ids} if schedule_ids else {}),
+            **({"warranty_id": warranty_id} if warranty_id is not None else {}),
         },
     )
     return QrRebindResult(qr=qr)
+
+
+def _move_asset_warranty(asset, source_makerspace_id):
+    if not apps.is_installed("apps.warranty"):
+        return None
+    Warranty = apps.get_model("warranty", "Warranty")
+    warranty = Warranty.objects.select_for_update().filter(asset=asset, makerspace_id=source_makerspace_id).first()
+    if warranty is None:
+        return None
+    # Document ownership is through the warranty. Their stored keys remain valid:
+    # only new uploads are validated against the current makerspace's prefix.
+    warranty.makerspace_id = asset.makerspace_id
+    warranty.vendor_id = None
+    warranty.save(update_fields=["makerspace", "vendor", "updated_at"])
+    return warranty.pk
 
 
 def _require_transfer_permission(user, source_makerspace_id, dest_makerspace_id):
@@ -150,18 +169,28 @@ def _guard_asset_is_movable(asset, qr):
         raise Conflict(gettext("asset is not available to move"))
     if qr_has_active_loan(qr.makerspace, qr):
         raise Conflict(gettext("Cannot move an asset with an outstanding loan."))
-    if HardwareRequestItemAsset.objects.filter(
+    if asset_has_open_reviewed_request(asset):
+        raise Conflict(gettext("Cannot move an asset linked to an outstanding request."))
+    if asset_has_active_public_loan(asset):
+        raise Conflict(gettext("Cannot move an asset with an outstanding loan."))
+
+
+def asset_has_open_reviewed_request(asset):
+    return HardwareRequestItemAsset.objects.filter(
         asset=asset,
         outcome=HardwareRequestItemAsset.Outcome.ISSUED,
-        request_item__request__status__in=OUTSTANDING_REQUEST_STATUSES,
-    ).exists():
-        raise Conflict(gettext("Cannot move an asset linked to an outstanding request."))
-    if PublicToolLoan.objects.filter(
-        makerspace=qr.makerspace,
+        request_item__request__makerspace_id=asset.makerspace_id,
+        request_item__request__status__in=OPEN_REQUEST_STATUSES,
+    ).exists()
+
+
+def asset_has_active_public_loan(asset):
+    return PublicToolLoan.objects.filter(
+        makerspace_id=asset.makerspace_id,
         status=PublicToolLoan.Status.CHECKED_OUT,
-        asset_ids__contains=[asset.id],
-    ).exists():
-        raise Conflict(gettext("Cannot move an asset with an outstanding loan."))
+    ).filter(
+        Q(asset_ids__contains=[asset.id]) | Q(target_type=QrCode.TargetType.ASSET, target_id=asset.id),
+    ).exists()
 
 
 def _destination_candidate_ids(product_name, dest_makerspace_id, destination_product_id):

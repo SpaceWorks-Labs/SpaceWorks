@@ -152,9 +152,12 @@ def test_invitation_challenge_obeys_the_resolved_source_gate(space, codes, monke
         return original(makerspace_id)
 
     monkeypatch.setattr(gate_runtime, "assert_write_allowed", refuse_target)
+    api = signed_in(invitee)
     with django_capture_on_commit_callbacks(execute=True):
-        response = signed_in(invitee).post(URL, {"token": raw, "makerspace_slug": space.slug}, format="json")
-    assert response.status_code == 423 and response.data["code"] == "tenant_gated"
+        response = api.post(URL, {"token": raw, "makerspace_slug": space.slug}, format="json")
+        missing = api.post(URL, {"token": raw, "makerspace_slug": "missing-invite-space"}, format="json")
+    assert (missing.status_code, missing.json()["code"]) == (400, "invalid")
+    assert (response.status_code, response.json()["code"], response.content) == (400, "invalid", missing.content)
     assert codes == []
     assert not EmailVerificationChallenge.objects.filter(user=invitee).exists()
     assert not MakerspaceMembership.staff_tracks.filter(user=invitee).exists()

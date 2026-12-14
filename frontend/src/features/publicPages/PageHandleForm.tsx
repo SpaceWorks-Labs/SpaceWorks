@@ -32,7 +32,8 @@ export function PageHandleForm({ state, owner, disabled, run }: { state: EditorS
         setReleaseVersion(null);
         run({ action: "release_handle", version: releaseVersion });
       }} />
-    {availability.data ? <p role="status" className="text-sm">/{availability.data.handle} is {availability.data.available ? t`available. Claiming checks availability again.` : "unavailable."}</p> : null}
+    {availability.data ? <p role="status" className="text-sm">{availability.data.available ? t`/${availability.data.handle} is available. Claiming checks availability again.`
+      : t`/${availability.data.handle} is unavailable.`}</p> : null}
     {availability.error ? <ErrorBlock error={availability.error}
       onRetry={!disabled && !availability.isPending ? () => availability.mutate(handle) : undefined} /> : null}
   </section>;

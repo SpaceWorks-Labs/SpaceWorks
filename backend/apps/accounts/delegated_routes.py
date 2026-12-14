@@ -110,6 +110,14 @@ ROUTE_CLASSES = MappingProxyType({
     "browser-firebase-confirm": MEMBER_ONLY,
     # Anonymous first-party session-presence metadata, never identity or a token.
     "auth-browser-state": SHARED_ACCOUNT_UTILITY,
+    "admin-machine-required-quiz": MEMBERSHIP_ONLY,
+    "admin-quiz-attempts-export": MEMBERSHIP_ONLY,
+    **dict.fromkeys((
+        "report-export-estimate", "report-export-job", "report-export-job-detail",
+        "report-export-job-download", "report-export-job-ticket",
+        "report-export-estimate-aggregate", "report-export-job-aggregate", "report-export-job-detail-aggregate",
+        "report-export-job-download-aggregate", "report-export-job-ticket-aggregate",
+    ), DELEGABLE),
 })
 
 

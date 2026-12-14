@@ -23,6 +23,8 @@ import { useCachedQueryData } from "../../lib/useCachedQueryData";
 import { staffBottomNav } from "./staffBottomNav";
 import { nounOf, nounTitleOf, spaceKindOf } from "../../lib/spaceNoun";
 import { spaceRoleLabel, switcherLabel, tabCarriesSpace, withSpaceHint } from "./spaceAuthority";
+import { Modal } from "../../components/ui";
+import { StaffScreenPrivacy } from "../spaceDisplay/StaffScreenPrivacy";
 
 type Props = { activeMakerspace?: Makerspace; allowedTabs: readonly string[]; activeTab: string;
   guestOnly: boolean; singleTenantLocked: boolean; handoutOnly: boolean; grantOnly?: boolean; user: StaffAuthUser;
@@ -32,6 +34,10 @@ type Props = { activeMakerspace?: Makerspace; allowedTabs: readonly string[]; ac
 export function StaffShell(props: Props) {
   const { activeMakerspace: space, allowedTabs, activeTab, guestOnly, singleTenantLocked, user } = props;
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [privacySpaceId, setPrivacySpaceId] = useState<number>();
+  const screenPrivacy = space?.enabled_modules?.includes("presence") &&
+    (user.staff_roles?.some(role => role.makerspace.id === space.id)
+      || user.makerspaces.some(entry => entry.id === space.id && entry.tracks?.includes("staff"))) ? space : undefined;
   const location = useLocation();
   const unreadQuery = useUnreadNotificationsQuery(space?.id, !!space && allowedTabs.includes("notifications"));
   const unread = unreadQuery.isError ? 0 : Math.max(0, unreadQuery.data?.count ?? 0);
@@ -134,6 +140,7 @@ export function StaffShell(props: Props) {
       user={{ name: user.username, role: props.roleName, menu: [{ label: t`Account & two-step sign-in`, href: `/mfa?context=${encodeURIComponent(currentSessionContext())}` },
         // Personal delivery channels belong with the account, not the space's menu (1.0.0 row 10).
         ...(space && tabs.includes("channels") ? [{ label: t`My notification channels`, href: path("channels") }] : []),
+        ...(screenPrivacy && !props.isSuperadmin ? [{ label: t`My screen privacy`, onClick: () => setPrivacySpaceId(screenPrivacy.id) }] : []),
         // #196: platform accounts cannot hold personal tokens, so only people get the link.
         ...(props.isSuperadmin ? [] : [{ label: t`API access & connected apps`, href: "/account/api-access" }]), ...(!singleTenantLocked && props.isSuperadmin && props.makerspaces.length === 1 ? [{ label: switchLabel, onClick: () => props.setSelected(null) }] : [])], onSignOut: () => void props.signOut() }}>
       {/* Below lg the sidebar (and its job pill) lives in the drawer, so running jobs surface here.
@@ -144,6 +151,9 @@ export function StaffShell(props: Props) {
       <QueryErrors queries={[unreadQuery, hubQuery]} />
       {props.children}
     </AppShell>
+    {screenPrivacy && privacySpaceId === screenPrivacy.id ? <Modal open onClose={() => setPrivacySpaceId(undefined)} title={t`My screen privacy`}>
+      <StaffScreenPrivacy key={screenPrivacy.id} makerspaceId={screenPrivacy.id} slug={screenPrivacy.slug} accountId={user.id} />
+    </Modal> : null}
     {makerspaceTools && space ? <CommandPalette key={space.id} makerspaceId={space.id} makerspaceSlug={space.slug} allowedTabs={allowedTabs}
       guestOnly={guestOnly} singleTenantLocked={singleTenantLocked} ownerName={user.username} actions={props.actions}
       isSuperadmin={props.isSuperadmin} space={space} platformHosting={Boolean(space.platform_hosting)} open={paletteOpen} onOpenChange={setPaletteOpen} />

@@ -1,7 +1,10 @@
+import { invalidateRefundViews } from "./refunds/refundsApi";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 
 import type { ApiPath } from "../../generated/api";
 import { staffRequest } from "../../lib/api";
+import { isRetryable } from "../../lib/api/errors";
 import { organizedEventKeys } from "./organizedEventsApi";
 import {
   CHECK_IN_RESOLVE_PATH,
@@ -80,11 +83,23 @@ export function useEventInvalidation(makerspaceId: number, eventId?: number) {
 
 export function useCreateEvent(makerspaceId: number) {
   const queryClient = useQueryClient();
+  const pendingKeys = useRef(new Map<string, string>());
   return useMutation({
-    mutationFn: (payload: EventCreatePayload) => staffRequest<StaffEvent>(
-      staffPath(EVENT_LIST_PATH, { makerspace_id: makerspaceId }),
-      { method: "POST", body: JSON.stringify(payload) },
-    ), onSuccess: async (created) => { await Promise.all([
+    mutationFn: async (payload: EventCreatePayload) => {
+      const body = JSON.stringify(payload);
+      const path = staffPath(EVENT_LIST_PATH, { makerspace_id: makerspaceId });
+      const intent = JSON.stringify([path, body]);
+      const key = pendingKeys.current.get(intent) ?? crypto.randomUUID();
+      pendingKeys.current.set(intent, key);
+      try {
+        const draft = await staffRequest<StaffEvent>(path, { method: "POST", body, headers: { "Idempotency-Key": key } });
+        pendingKeys.current.delete(intent);
+        return draft;
+      } catch (error) {
+        if (!isRetryable(error)) pendingKeys.current.delete(intent);
+        throw error;
+      }
+    }, onSuccess: async (created) => { await Promise.all([
       queryClient.invalidateQueries({ queryKey: eventKeys.list(makerspaceId) }),
       queryClient.invalidateQueries({ queryKey: eventKeys.detail(created.id) }),
       queryClient.invalidateQueries({ queryKey: organizedEventKeys.all }),
@@ -143,10 +158,14 @@ export function usePublishEvent(makerspaceId: number, eventId: number) {
     onSuccess: invalidate });
 }
 export function useCancelEvent(makerspaceId: number, eventId: number) {
+  const client = useQueryClient();
   const invalidate = useEventInvalidation(makerspaceId, eventId);
   return useMutation({ mutationFn: () => staffRequest<EventWithOffers>(staffPath(EVENT_CANCEL_PATH, { id: eventId }), {
     method: "POST", body: JSON.stringify({}),
-  }), onSuccess: invalidate });
+  }), onSuccess: () => {
+    invalidateRefundViews(client, makerspaceId);
+    return Promise.all([invalidate(), client.invalidateQueries({ queryKey: ["event-id-cards", eventId] })]);
+  } });
 }
 export function useCompleteEvent(makerspaceId: number, eventId: number) {
   return useLifecycle(makerspaceId, eventId, EVENT_COMPLETE_PATH);

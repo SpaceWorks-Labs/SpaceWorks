@@ -57,7 +57,7 @@ def find_membership(plan):
     for term in upcoming:
         subject_type, subject_id = _charge_for(term)
         payment = _paid(makerspace, subject_type, subject_id) if subject_type else None
-        if payment is None or payment.currency != (term.currency or payment.currency):
+        if payment is None or payment.currency != plan.currency or payment.currency != (term.currency or payment.currency):
             continue
         row = _affected(plan, payment, term.price, price_for(plan, term.kind), term.starts_at, term.pk)
         if row is not None:
@@ -66,7 +66,7 @@ def find_membership(plan):
                                             ends_at__gt=now, next_term__isnull=True)
     for term in running.order_by("ends_at", "pk"):
         payment = _paid(makerspace, MT, term.pk)
-        if payment is None:
+        if payment is None or payment.currency != plan.currency:
             continue
         row = _affected(plan, payment, payment.amount, plan.renewal_price, term.ends_at, None)
         if row is not None:

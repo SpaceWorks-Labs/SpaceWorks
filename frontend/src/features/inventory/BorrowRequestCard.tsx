@@ -131,6 +131,6 @@ function Notice({ text, tone }: { text: string; tone: "danger" | "success" }) {
   const colors =
     tone === "success"
       ? "border-success bg-success text-on-success"
-      : "border-danger/40 bg-panel text-danger";
+      : "border-danger-line bg-panel text-danger";
   return <p className={`rounded-lg border px-3 py-2 text-sm ${colors}`}>{text}</p>;
 }

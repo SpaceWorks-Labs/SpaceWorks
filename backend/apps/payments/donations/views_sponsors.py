@@ -1,7 +1,6 @@
 """Staff sponsors: sponsors, tiers, perk checklists, sponsorship charges and event links.
 
-Finance staff only, like donations (#100): reading needs `view_finance`, every write also
-`record_payment`. Contact fields are scoped PII, masked for a superadmin without a window.
+Like donations, sponsors use finance or fundraising authority. Contact fields are scoped PII.
 """
 
 from django.utils.translation import gettext
@@ -15,7 +14,6 @@ from apps.admin_api.permissions import IsActiveStaff
 from apps.audit import services as audit
 from apps.hardware_requests.exceptions import ErrorSerializer
 from .gates import donation_write as tenant_write
-
 from . import serializers_sponsors as s
 from . import sponsors
 from .gates import SPONSORS, scoped, staff_space
@@ -180,7 +178,8 @@ class ChargeListView(APIView):
                                                                              **ERRORS})
     def get(self, request, makerspace_id, pk):
         sponsor = _row(request, Sponsor, makerspace_id, pk)
-        return Response(s.ChargeSerializer(sponsor.charges.all(), many=True).data)
+        rows = sponsor.charges.filter(makerspace_id=makerspace_id).select_related("event")
+        return Response(s.ChargeSerializer(rows, many=True).data)
 
     @extend_schema(tags=TAG, summary="Record what a sponsor agreed to pay",
                    description="Raises one account-less charge (subject `sponsorship`) staff settle offline or send "
@@ -193,6 +192,31 @@ class ChargeListView(APIView):
         with tenant_write(sponsor.makerspace_id, key=SPONSORS):
             charge, _payment = sponsors.raise_charge(sponsor, actor=request.user, **payload.validated_data)
         return Response(s.ChargeSerializer(charge).data, status=201)
+
+
+class ChargeEventOptionsView(APIView):
+    permission_classes = [IsActiveStaff]
+
+    @extend_schema(tags=TAG, summary="Events available for a sponsorship charge",
+                   parameters=[s.ChargeEventOptionsQuery], responses={200: s.ChargeEventOptionsPage, 401: OpenApiResponse(ErrorSerializer), **ERRORS})
+    def get(self, request, makerspace_id, pk):
+        from django.db.models import Case, F, Value, When
+        from django.utils import timezone
+        from apps.admin_api.list_options import StaffListPagination
+        from apps.events.models import Event
+
+        _row(request, Sponsor, makerspace_id, pk)
+        query = s.ChargeEventOptionsQuery(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        rows = scoped(request.user, Event, makerspace_id)
+        if query.validated_data.get("q"):
+            rows = rows.filter(title__icontains=query.validated_data["q"])
+        future = {"starts_at__gte": timezone.now()}
+        rows = rows.order_by(Case(When(**future, then=Value(0)), default=Value(1)),
+                            Case(When(**future, then=F("starts_at"))).asc(nulls_last=True), "-starts_at", "pk")
+        pager = StaffListPagination()
+        page = pager.paginate_queryset(rows, request, view=self)
+        return pager.get_paginated_response(s.ChargeEventOptionSerializer(page, many=True).data)
 
 
 class ChargeReturnSerializer(serializers.Serializer):

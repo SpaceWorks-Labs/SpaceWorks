@@ -19,47 +19,69 @@ from apps.hardware_requests.loan_charges_common import (
     _schedule_checkout,
     fee_exempt,
     loans_enabled,
-    logger,
 )
+from apps.hardware_requests.loan_charges_issue import charge_stage
 from apps.hardware_requests.models import HardwareRequest
-from apps.payments.models import Payment
+from apps.payments.models import Payment, RefundCase
 from apps.payments.reconciliation import cancel_pending
 
 
 def on_request_closed(request_id, actor, now=None):
     """Post-commit: rental (at return), the late fee, then release an uncollected deposit."""
-    try:
-        request = HardwareRequest.objects.select_related("makerspace").get(pk=request_id)
-        if request.status not in CLOSED_STATUSES:
-            return None
-        # Use the recorded return time: delayed post-commit work must not add late
-        # days after the borrower has already handed the tool back.
-        closed_at = now or request.closed_at or timezone.now()
-        _rental_at_return(request, actor, closed_at)
-        fee = raise_late_fee(request, actor, closed_at)
-        # A deposit nobody paid secures nothing once the loan is over, whether or not a
-        # fee was raised -- the fee is its own charge. A PAID deposit stays on the
-        # ledger for staff to refund (or keep against the fee) through the refund path.
-        cancel_pending(
-            makerspace=request.makerspace,
-            subject_type=Payment.SubjectType.LOAN_DEPOSIT,
-            subject_id=request.pk,
-            actor=actor,
-        )
-        return fee
-    except Exception:
-        logger.exception("loan_close_payments_failed", extra={"request_id": request_id})
+    request = HardwareRequest.objects.select_related("makerspace").filter(pk=request_id).first()
+    if request is None or request.status not in CLOSED_STATUSES:
         return None
+    # A retry uses the recorded return time so delays cannot add late days.
+    closed_at = now or request.closed_at or timezone.now()
+    _rental_at_return(request, actor, closed_at)
+    fee = None
+    with charge_stage(request, actor, "return", Payment.SubjectType.LOAN_LATE_FEE):
+        fee = raise_late_fee(request, actor, closed_at)
+    void_uncollected_deposit(request, actor, stage="return")
+    return fee
+
+
+def void_uncollected_deposit(request, actor, *, stage):
+    """Void an unpaid deposit or record what is owed back when pickup closes."""
+    # Run independently of fee pricing and of the current charge-tracking switch.
+    with charge_stage(request, actor, stage, Payment.SubjectType.LOAN_DEPOSIT):
+        payment = cancel_pending(makerspace=request.makerspace, subject_type=Payment.SubjectType.LOAN_DEPOSIT,
+                                 subject_id=request.pk, actor=actor, pending_only=stage != "pickup_close")
+        if stage == "pickup_close" and payment is not None:
+            from apps.audit.models import AuditLog
+            from apps.payments.services_refund_cases import SETTLED, open_due_case
+
+            if payment.status not in SETTLED:
+                return
+            facts = {"request_id": request.pk, "stage": stage, "subject_type": Payment.SubjectType.LOAN_DEPOSIT,
+                     "deposit_release_assessed": True}
+            if AuditLog.objects.filter(makerspace_id=request.makerspace_id, target_type=request._meta.label_lower,
+                                       target_id=str(request.pk), action="loan.charge_checked", meta__contains=facts).exists():
+                return
+            open_due_case(payment, reason_code=RefundCase.ReasonCode.LOAN_NOT_COLLECTED,
+                          actor=actor, cancelled_at=request.closed_at)
+            audit.record(actor, "loan.charge_checked", makerspace=request.makerspace, target=request, meta=facts)
 
 
 def _rental_at_return(request, actor, closed_at):
-    from apps.hardware_requests.loan_charges_rental import raise_rental
+    from apps.audit.models import AuditLog
+    from apps.hardware_requests.loan_charges_rental import DEFERRED, raise_rental
 
-    try:
-        return raise_rental(request, actor, at="return", now=closed_at)
-    except Exception:
-        logger.exception("loan_rental_raise_failed", extra={"request_id": request.pk})
+    if not loans_enabled(request.makerspace) or fee_exempt(request):
         return None
+    issue_log = AuditLog.objects.filter(makerspace_id=request.makerspace_id, target_type=request._meta.label_lower,
+                                       target_id=str(request.pk))
+    checked = issue_log.filter(action="loan.charge_checked", meta__stage="issue", meta__subject_type="loan_rental")
+    if not checked.exists() and not issue_log.filter(action=DEFERRED).exists():
+        # The loan can close before a missed issue hook was recovered. Re-enter its
+        # checkout pricing seam first, which will also record any return-time deferral.
+        with charge_stage(request, actor, "issue", Payment.SubjectType.LOAN_RENTAL):
+            raise_rental(request, actor, at="checkout")
+        if not checked.exists():
+            return None
+    with charge_stage(request, actor, "return", Payment.SubjectType.LOAN_RENTAL):
+        return raise_rental(request, actor, at="return", now=closed_at)
+    return None
 
 
 @transaction.atomic
@@ -94,7 +116,8 @@ def raise_late_fee(request, actor, now):
     if created:
         audit.record(
             actor, "loan.late_fee_raised", makerspace=request.makerspace, target=request,
-            meta={"request_id": request.pk, "payment_id": payment.pk},
+            meta={"request_id": request.pk, "payment_id": payment.pk, "amount": str(payment.amount),
+                  "currency": payment.currency, "days_late": priced.lines[0].detail["days_late"]},
         )
         if owner is not None and owner.deletion_requested_at is not None:
             audit.record(

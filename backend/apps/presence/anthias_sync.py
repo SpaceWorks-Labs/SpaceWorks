@@ -25,10 +25,13 @@ ASSET_YEARS = 10
 SYNC_LOCK_NAMESPACE = 0x414E5448  # "ANTH": advisory-lock namespace for one player's sync
 
 
-def _claim_player_sync(player):
+def _claim_player_sync(player, *, wait=False):
     """Transaction-scoped advisory lock per player: a second overlapping sync backs off instead of racing the
     first one into duplicate remote assets and a duplicate link row (fix839)."""
     with connection.cursor() as cursor:
+        if wait:
+            cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", [SYNC_LOCK_NAMESPACE, player.pk])
+            return True
         cursor.execute("SELECT pg_try_advisory_xact_lock(%s, %s)", [SYNC_LOCK_NAMESPACE, player.pk])
         return bool(cursor.fetchone()[0])
 
@@ -74,11 +77,11 @@ def _hash(payload):
 def _push_screen(client, player, row, order, now):
     payload = asset_payload(row, order, now)
     if not payload["uri"]:
-        raise AnthiasError("no_link")
+        return False
     digest = _hash(payload)
     link = AnthiasAssetLink.objects.filter(player=player, display=row).first()
     if link and link.synced_hash == digest:
-        return
+        return True
     uri_hash = hashlib.sha256(payload["uri"].encode()).hexdigest()
     if link and link.uri_hash != uri_hash:
         # Anthias's update serializer takes no `uri` (src/anthias_server/api/serializers/__init__.py), so a new
@@ -96,16 +99,18 @@ def _push_screen(client, player, row, order, now):
         link = AnthiasAssetLink(player=player, display=row, asset_id=client.create(payload))
     link.synced_hash, link.uri_hash = digest, uri_hash
     link.save()
+    return True
 
 
-def _finish(player, actor, *, error=""):
+def _finish(player, actor, *, error="", skipped=()):
     player.status = AnthiasPlayer.Status.ERROR if error else AnthiasPlayer.Status.OK
     player.last_error = error
+    player.skipped_display_ids = list(skipped)
     if not error:
         player.last_synced_at = timezone.now()
     player.save(update_fields=["status", "last_error", "last_synced_at", "api_version", "anthias_version"])
     audit.record(actor, "presence.anthias_synced", makerspace=player.makerspace, target=player,
-                 meta={"ok": not error, "error": error})
+                 meta={"ok": not error, "error": error, "skipped_display_ids": list(skipped)})
 
 
 def sync_player(player, actor=None):
@@ -116,21 +121,29 @@ def sync_player(player, actor=None):
             return player
         if not _claim_player_sync(player):
             return player  # another sync of this player is running; it brings the player in step
+        player = AnthiasPlayer.objects.filter(pk=player.pk, makerspace=space).first()
+        if player is None:
+            from rest_framework.exceptions import NotFound
+            raise NotFound()
+        player.makerspace = space
+        keep, skipped = set(), []
         try:
             client = AnthiasClient(player)
             player.api_version, player.anthias_version = client.detect()
             wanted = list(player.screens.select_related("makerspace").filter(revoked_at__isnull=True).order_by("pk"))
             now = timezone.now()
-            for order, row in enumerate(wanted):
-                _push_screen(client, player, row, order, now)
-            keep = {row.pk for row in wanted}
+            for row in wanted:
+                if _push_screen(client, player, row, len(keep), now):
+                    keep.add(row.pk)
+                else:
+                    skipped.append(row.pk)
             for link in list(player.links.exclude(display_id__in=keep)):
                 client.delete(link.asset_id)
                 link.delete()
         except AnthiasError as exc:
-            _finish(player, actor, error=exc.reason)
+            _finish(player, actor, error=exc.reason, skipped=skipped)
         else:
-            _finish(player, actor)
+            _finish(player, actor, error="no_link" if skipped else "", skipped=skipped)
         return player
 
 
@@ -146,14 +159,22 @@ def test_player(player):
 
 
 def remove_player_assets(player):
-    """Delete the assets SpaceWorks made on a player before its row goes; best effort, never raises."""
+    """Attempt every remote delete and return the links whose deletion was unconfirmed."""
+    links = list(player.links.order_by("pk"))
+    if not links:
+        return []
     try:
         client = AnthiasClient(player)
         client.detect()
-        for link in player.links.all():
-            client.delete(link.asset_id)
     except AnthiasError:
-        logger.warning("anthias_cleanup_failed")
+        return links
+    failed = []
+    for link in links:
+        try:
+            client.delete(link.asset_id)
+        except AnthiasError:
+            failed.append(link)
+    return failed
 
 
 def schedule_sync(row):

@@ -32,7 +32,7 @@ export function stageAnswers(project: Project, stage: ParticipantStage): Record<
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, string> : {};
 }
 
-function videoHostLabel(host: string): string {
+export function videoHostLabel(host: string): string {
   switch (host) {
     case "google": return t`Google`;
     case "loom": return t`Loom`;

@@ -3,6 +3,8 @@ from django.apps import apps
 from django.db import IntegrityError, connection, transaction
 from django.db.models import F
 
+from .module_purge_operations import delete_rows, previewing
+
 
 def _decision_model():
     if not apps.is_installed("apps.events"):
@@ -23,6 +25,8 @@ def _perform(makerspace, *, detach):
         rows = rows.filter(booking__isnull=False)
         if rows.exclude(booking__space__makerspace_id=F("makerspace_id")).exists():
             raise IntegrityError("Invalid retained booking ownership.")
+    if previewing():
+        return 0 if detach else delete_rows(rows)[0]
     ids = rows.order_by("pk").values_list("pk", flat=True).iterator(chunk_size=128)
     count = 0
     for pk in ids:

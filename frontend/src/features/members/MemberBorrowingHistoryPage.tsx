@@ -15,7 +15,9 @@ import { BorrowingHistoryList } from "./BorrowingHistoryList";
 import { MemberWaitlist } from "./MemberWaitlist";
 import { useOwnBorrowingHistory, type BorrowingPeriod } from "./borrowingHistoryApi";
 import { RouteLink } from "../../components/ui/RouteLink";
-import { isRetryable } from "../../lib/api/errors";
+import { accountStatusRefusal, isRetryable } from "../../lib/api/errors";
+import { getSessionOwner } from "../../lib/api/sessionTokens";
+import { eligibilityMessage } from "../../lib/eligibilityCopy";
 
 /** Account-only owner history, independent of the optional membership dashboard and payment rail. */
 export function MemberBorrowingHistoryPage() {
@@ -37,35 +39,42 @@ export function MemberBorrowingHistoryPage() {
     return () => { active = false; };
   }, [restoring]);
   const identity = useQuery({ queryKey: ["member", "borrowing-account", personalRecipientKey()],
-    queryFn: () => memberRequest<{ id: number }>("/auth/me"), enabled: !restoring && available,
+    queryFn: () => memberRequest<{ id: number }>("/auth/me"), enabled: !restoring && Boolean(bootstrap),
     retry: false, staleTime: 0, gcTime: 0 });
-  const history = useOwnBorrowingHistory(bootstrap?.makerspace.id, identity.data?.id, period, page,
-    available && !restoring && Boolean(identity.data?.id));
-  const error = identity.error || history.error || bootstrapQuery.error;
-  if (error instanceof StructuredApiError && error.status === 401) return <MemberAuthPanel makerspaceSlug={spaceSlug}
+  const restricted = accountStatusRefusal(identity.error) === "restricted";
+  const actorId = restricted ? Number(getSessionOwner("person")) : identity.data?.id;
+  const currentOnly = restricted || !available;
+  const history = useOwnBorrowingHistory(bootstrap?.makerspace.id, actorId, currentOnly ? "current" : period, page,
+    !restoring && Boolean(actorId));
+  const accessError = accountStatusRefusal(identity.error) ? identity.error : accountStatusRefusal(history.error) ? history.error : null;
+  const error = (accessError ? null : identity.error) || (accountStatusRefusal(history.error) ? null : history.error) || bootstrapQuery.error;
+  if (error instanceof StructuredApiError && error.status === 401 && !accountStatusRefusal(error)) return <MemberAuthPanel makerspaceSlug={spaceSlug}
     tenantBrand={bootstrap ? { name: bootstrap.branding.display_name || bootstrap.makerspace.name, logo: bootstrap.makerspace.logo_url || undefined } : undefined}
     onAuthenticated={() => { client.removeQueries({ queryKey: ["member", "borrowing-history"] }); void identity.refetch(); }} />;
   const busy = restoring || bootstrapQuery.isLoading || identity.isLoading || history.isLoading;
-  const unavailable = Boolean(bootstrap && !available);
+  const unavailable = Boolean(bootstrap && !available && !history.data?.results.length);
   return <CenteredCardLayout width="wide" eyebrow={bootstrap?.branding.display_name || bootstrap?.makerspace.name}
-    title={t`Your borrowing history`} body={unavailable ? t`Borrowing history is unavailable for this space.` : t`Your requests, handovers and returns in this space.`}
-    state={busy ? { status: "loading" } : { status: "ready" }}
+    title={currentOnly && !unavailable ? t`Your current loans` : t`Your borrowing history`} body={unavailable ? t`Borrowing history is unavailable for this space.` : t`Your requests, handovers and returns in this space.`}
+    state={busy && !accessError ? { status: "loading" } : { status: "ready" }}
     content={<div className="grid min-w-0 gap-5">
+      {accessError ? <p role="status" className="text-sm text-ink">{eligibilityMessage(accessError)}</p> : null}
       {error ? <ErrorBlock error={error} onRetry={[bootstrapQuery.error, identity.error, history.error].filter(Boolean).some(isRetryable) ? () => {
         if (bootstrapQuery.error) void bootstrapQuery.refetch();
         if (identity.error) void identity.refetch();
-        if (history.error && available && identity.data?.id) void history.refetch();
+        if (history.error && actorId) void history.refetch();
       } : undefined} /> : null}
-      {available && !error ? <>
-        <Field label={t`Borrowing view`}><select className="desk-input w-full" value={period} onChange={event => { setPeriod(event.target.value as BorrowingPeriod); setPage(1); }}>
+      {(available || history.data) && !error && (!accessError || restricted && history.isSuccess) ? <>
+        {!currentOnly ? <Field label={t`Borrowing view`}><select className="desk-input w-full" value={period} onChange={event => { setPeriod(event.target.value as BorrowingPeriod); setPage(1); }}>
           <option value="all">{t`All borrowing`}</option><option value="current">{t`Requests and current loans`}</option><option value="history">{t`Closed requests and returns`}</option>
-        </select></Field>
+        </select></Field> : null}
         {/* The only waitlist screen an account-only borrower has: the member area's Loans tab needs the membership module. */}
-        {bootstrap?.features.includes("loans.waitlist") && identity.data?.id ? <MemberWaitlist makerspaceId={bootstrap.makerspace.id} makerspaceSlug={spaceSlug} /> : null}
+        {!currentOnly && bootstrap?.features.includes("loans.waitlist") && identity.data?.id ? <MemberWaitlist makerspaceId={bootstrap.makerspace.id} makerspaceSlug={spaceSlug} /> : null}
         {history.data ? <><BorrowingHistoryList rows={history.data.results} space={bootstrap ? { makerspaceId: bootstrap.makerspace.id, makerspaceSlug: spaceSlug } : undefined}
-          withdraw={bootstrap?.features.includes("loans.withdrawals") ? { makerspaceId: bootstrap.makerspace.id, makerspaceSlug: spaceSlug } : undefined} /><Pagination page={page} count={history.data.count} pageSize={24}
+          withdraw={!currentOnly && bootstrap?.features.includes("loans.withdrawals") ? { makerspaceId: bootstrap.makerspace.id, makerspaceSlug: spaceSlug } : undefined} /><Pagination page={page} count={history.data.count} pageSize={24}
           totalPages={Math.max(1, Math.ceil(history.data.count / 24))} onChange={setPage} disabled={history.isFetching} /></> : null}
       </> : null}
+      {history.data?.results.some(row => row.source === "public_self_checkout" && ["issued", "partially_returned"].includes(row.status))
+        ? <RouteLink className="desk-button w-fit" href={`${path("checkout")}?mode=return`}>{t`Return a tool`}</RouteLink> : null}
       <nav aria-label={t`Related account history`} className="flex flex-wrap gap-3">
         <RouteLink className="desk-button" href={path("member/payments")}>{t`Payments & receipts`}</RouteLink>
         <RouteLink className="desk-button" href={path("member/account")}>{t`Your account`}</RouteLink>

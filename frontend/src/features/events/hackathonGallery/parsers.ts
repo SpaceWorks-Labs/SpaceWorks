@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import type { GalleryConsent, GalleryEntry, GalleryFieldFilter, Page, PublicResults, SponsorConsent } from './types';
+import type { GalleryConsent, GalleryConsentItem, GalleryEntry, GalleryFieldFilter, Page, PublicResults, SponsorConsent } from './types';
 
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(t`Invalid event response. Reload to try again.`);
@@ -72,9 +72,21 @@ export function galleryConsent(value: unknown): GalleryConsent {
   if (typeof row.metadata_public !== 'boolean') throw new Error(t`Invalid publication choice.`);
   array(row.asset_ids); array(row.link_ids); row.asset_ids.forEach(integer); row.link_ids.forEach(integer);
   if (row.publication_state && !['published', 'unpublished', 'amendment_required'].includes(String(row.publication_state))) throw new Error(t`Invalid publication state.`);
-  return { team_id: row.team_id, version: row.version, metadata_public: row.metadata_public,
+  return { team_id: row.team_id, version: row.version, metadata_public: row.metadata_public, items: galleryItems(row.items),
     asset_ids: row.asset_ids as number[], link_ids: row.link_ids as number[],
     publication_state: row.publication_state as GalleryConsent['publication_state'], state: row.state as string | undefined };
+}
+function galleryItems(raw: unknown): GalleryConsentItem[] | undefined {
+  if (raw === undefined) return undefined;
+  array(raw);
+  return raw.map(value => {
+    const item = object(value);
+    integer(item.id); text(item.label);
+    if ((item.kind !== "asset" && item.kind !== "link") || typeof item.selectable !== "boolean") {
+      throw new Error(t`Invalid publication item.`);
+    }
+    return { id: item.id, kind: item.kind, label: item.label, selectable: item.selectable };
+  });
 }
 export function sponsorConsent(value: unknown): SponsorConsent {
   const row = object(value);
@@ -83,7 +95,8 @@ export function sponsorConsent(value: unknown): SponsorConsent {
   if (row.purpose !== 'recruiting' || !['granted', 'revoked'].includes(String(row.state))) throw new Error(t`Invalid résumé consent.`);
   if (row.expires_at !== null) text(row.expires_at);
   return { id: Number(row.id), sponsor_id: Number(row.sponsor_id), asset_id: Number(row.asset_id), version: Number(row.version),
-    sponsor_name: row.sponsor_name, purpose: 'recruiting', state: row.state as SponsorConsent['state'],
+    sponsor_name: row.sponsor_name, filename: typeof row.filename === 'string' ? row.filename : undefined,
+    purpose: 'recruiting', state: row.state as SponsorConsent['state'],
     consented_at: row.consented_at, expires_at: row.expires_at as string | null };
 }
 export function publicResults(value: unknown): PublicResults {

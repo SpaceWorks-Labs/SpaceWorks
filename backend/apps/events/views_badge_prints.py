@@ -42,10 +42,13 @@ class EventBadgeDeskView(APIView):
             "status_set", str, enum=list(badge_desk.STATUS_SETS))],
         request=None, responses={200: BadgeDeskSerializer, **errors(400, 401, 403, 404, 409)})
     def get(self, request, pk):
+        from .id_cards import require_live_output
         event = desk_event(request.user, pk)
         registration, status_set = None, request.query_params.get("status_set") or None
         if status_set is not None and status_set not in badge_desk.STATUS_SETS:
             raise ValidationError({"status_set": gettext("Unknown status set.")})
+        if status_set or request.query_params.get("registration_id"):
+            require_live_output(event)
         if request.query_params.get("registration_id"):
             try:
                 registration_id = int(request.query_params["registration_id"])

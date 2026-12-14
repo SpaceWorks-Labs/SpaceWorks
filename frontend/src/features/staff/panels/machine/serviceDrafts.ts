@@ -35,6 +35,7 @@ export type ServiceDraft = {
   manual: {
     member?: string;
     started_at?: string;
+    price?: string;
     machine_id: string;
     consumable_pool_id: string;
     duration_minutes: string;

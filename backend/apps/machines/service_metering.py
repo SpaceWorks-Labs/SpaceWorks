@@ -55,7 +55,7 @@ def _apply(pool, actor, *, kind, delta, service_request=None, usage_entry=None, 
                  meta={"pool_id": pool.pk, "adjustment_id": row.pk, "quantity_delta": str(delta),
                        "remaining_grams": str(after), "request_id": getattr(service_request, "pk", None),
                        "usage_entry_id": getattr(usage_entry, "pk", None)})
-    if delta < 0:
+    if delta < 0 and kind != MachineConsumableAdjustment.Kind.RETIRE:
         from apps.machines.low_stock import maybe_flag_low_stock
         maybe_flag_low_stock(actor, pool)
     return row
@@ -63,12 +63,11 @@ def _apply(pool, actor, *, kind, delta, service_request=None, usage_entry=None, 
 
 def clamp_reconcile_delta(pool, actor, delta, *, service_request):
     """Flow audit (MACH): a completion/failure reconcile must never refuse, because the material is
-    already physically used or returned (decision 341). If staff emptied, corrected or retired the pool
-    while the job ran, an overrun is drawn only down to zero and a refund only up to the pool's initial
-    amount; the clipped remainder is audited so staff can correct it."""
+    already physically used or returned (decision 341). A retired pool stays closed. For a live
+    pool, apply only the delta that fits its stock bounds and audit any clipped remainder."""
     delta = Decimal(delta)
     lowest, highest = -pool.remaining_grams, pool.initial_grams - pool.remaining_grams
-    clamped = min(max(delta, lowest), highest)
+    clamped = min(max(delta, lowest), highest) if pool.is_active else Decimal("0")
     if clamped != delta:
         audit.record(actor, "machine_consumable_pool.reconcile_clamped", makerspace=pool.makerspace,
                      target=service_request, meta={"pool_id": pool.pk, "requested_delta": str(delta),

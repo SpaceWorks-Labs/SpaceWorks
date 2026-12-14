@@ -236,12 +236,22 @@ def validate_evidence_object(object_key):
         )
     return EvidenceValidationResult(size=size, content_type=content_type)
 
-def presigned_get_url(object_key):
+def presigned_get_url(object_key, *, filename=None, content_type=None):
+    params = {"Bucket": settings.AWS_STORAGE_BUCKET_NAME, "Key": object_key}
+    if filename is not None:
+        from django.utils.http import content_disposition_header
+
+        receipt_extensions = {
+            "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
+        }
+        extension = receipt_extensions.get(content_type)
+        params["ResponseContentDisposition"] = content_disposition_header(True, f"{filename}.{extension or 'bin'}")
+        params["ResponseContentType"] = content_type if extension else "application/octet-stream"
     try:
         _client()  # verify the private role using the backend API identity
         return _public_client().generate_presigned_url(
             "get_object",
-            Params={"Bucket": settings.AWS_STORAGE_BUCKET_NAME, "Key": object_key},
+            Params=params,
             ExpiresIn=settings.EVIDENCE_URL_TTL_SECONDS,
         )
     except (BotoCoreError, ClientError) as exc:

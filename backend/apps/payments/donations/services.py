@@ -178,9 +178,19 @@ def cancel_gift(donation, *, actor, reason=""):
 
     require_fundraising_locked(donation.makerspace_id)
     locked = Donation.objects.select_for_update().get(pk=donation.pk)
+    if locked.status == Donation.Status.PAID:
+        return locked
     if locked.status != Donation.Status.PENDING:
         raise DonationRefused(gettext("Only a gift waiting for payment can be cancelled."), "donation_not_pending")
-    cancel_pending(makerspace=locked.makerspace, subject_type="donation", subject_id=locked.pk, actor=actor)
+    payment = cancel_pending(makerspace=locked.makerspace, subject_type="donation", subject_id=locked.pk, actor=actor)
+    if payment is not None and payment.status in ("paid_online", "paid_offline"):
+        from apps.payments.models import RefundCase
+        from apps.payments.services_refund_partial import add_due_share
+        from .settlement import mark_gift
+
+        received = mark_gift(locked.pk, payment.status)
+        add_due_share(payment, amount=payment.amount, reason_code=RefundCase.ReasonCode.DONATION_RETURNED, actor=actor)
+        return received
     locked.status, locked.cancelled_at = Donation.Status.CANCELLED, timezone.now()
     locked.save(update_fields=["status", "cancelled_at"])
     audit.record(actor, "donation.cancelled", makerspace=locked.makerspace, target=locked,

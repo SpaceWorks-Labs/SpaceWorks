@@ -4,6 +4,7 @@ Member-card photos keep `member/makerspaces/<id>/member-card/photo`; the clean-u
 wallet routes serve all three kinds.
 """
 from django.utils.translation import gettext
+from django.db import transaction
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers, status
 from rest_framework.exceptions import NotFound, ValidationError
@@ -16,6 +17,7 @@ from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
 from apps.openapi_errors import errors
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.makerspaces.models import Makerspace
 
 from .serializers_openapi import PhotoDecisionResultSerializer, PhotoSetSerializer, PhotoUploadSerializer
 
@@ -61,10 +63,11 @@ class MyCardPhotoView(APIView):
     def _card(self, request, kind, card_id):
         if kind not in PHOTO_ACTIONS:
             raise NotFound()
-        return own_card(request.user, kind, card_id)[1]
+        return _locked_holder(request.user, kind, card_id)
 
     @extend_schema(tags=TAGS, summary="Start a card photo upload (staging presign only)",
                    request=PhotoPresignSerializer, responses={201: PhotoUploadSerializer, **errors(401, 404, 503), **UPLOAD_ERRORS})
+    @transaction.atomic
     def post(self, request, kind, card_id):
         card = self._card(request, kind, card_id)
         data = PhotoPresignSerializer(data=request.data)
@@ -76,6 +79,7 @@ class MyCardPhotoView(APIView):
 
     @extend_schema(tags=TAGS, summary="Attach the uploaded photo (needs consent; re-encoded, metadata stripped)",
                    request=PhotoFinalizeSerializer, responses={200: PhotoSetSerializer, **errors(401, 404, 503), **UPLOAD_ERRORS})
+    @transaction.atomic
     def put(self, request, kind, card_id):
         card = self._card(request, kind, card_id)
         data = PhotoFinalizeSerializer(data=request.data)
@@ -89,10 +93,17 @@ class MyCardPhotoView(APIView):
 
     @extend_schema(tags=TAGS, summary="Remove my card photo", request=None,
                    responses={200: PhotoSetSerializer, **errors(401, 404)})
+    @transaction.atomic
     def delete(self, request, kind, card_id):
         card = self._card(request, kind, card_id)
         photos.remove(request.user, kind, card)
         return Response({"photo_set": False})
+
+
+def _locked_holder(actor, kind, card_id):
+    _spec, card = own_card(actor, kind, card_id)
+    Makerspace.objects.select_for_update(no_key=True).get(pk=card.makerspace_id)
+    return own_card(actor, kind, card_id, write=True)[1]
 
 
 class MyCardPhotoCleanupView(APIView):
@@ -100,8 +111,9 @@ class MyCardPhotoCleanupView(APIView):
 
     @extend_schema(tags=TAGS, summary="Ask for a background clean-up of my photo (a job; nothing changes yet)",
                    request=None, responses={201: CardJobSerializer, **errors(400, 401, 404)})
+    @transaction.atomic
     def post(self, request, kind, card_id):
-        _spec, card = own_card(request.user, kind, card_id)
+        card = _locked_holder(request.user, kind, card_id)
         return Response(CardJobSerializer(photo_cleanup.request(request.user, kind, card)).data, status=201)
 
 
@@ -110,9 +122,11 @@ class MyCardPhotoDecisionView(APIView):
     accept = True
 
     @extend_schema(tags=TAGS, summary="Use the cleaned photo (the original is deleted)", request=JobRefSerializer,
-                   responses={200: PhotoDecisionResultSerializer, **errors(400, 401, 404)})
+                   responses={200: PhotoDecisionResultSerializer, **errors(400, 401, 404),
+                              409: OpenApiResponse(ErrorSerializer, description="card_photo_changed.")})
+    @transaction.atomic
     def post(self, request, kind, card_id):
-        _spec, card = own_card(request.user, kind, card_id)
+        card = _locked_holder(request.user, kind, card_id)
         data = JobRefSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         job = jobs.get_any(request.user, data.validated_data["job_id"])
@@ -122,7 +136,10 @@ class MyCardPhotoDecisionView(APIView):
         if self.accept:
             photo_cleanup.accept(request.user, kind, card, job)
         else:
-            photo_cleanup.discard(request.user, job)
+            try:
+                photo_cleanup.discard(request.user, job)
+            except StorageUnavailable:
+                return storage_unavailable_response()
         return Response({"accepted": self.accept})
 
 
@@ -130,7 +147,7 @@ class MyCardPhotoDiscardView(MyCardPhotoDecisionView):
     accept = False
 
     @extend_schema(tags=TAGS, summary="Keep my original photo and discard the cleaned one", request=JobRefSerializer,
-                   responses={200: PhotoDecisionResultSerializer, **errors(400, 401, 404)})
+                   responses={200: PhotoDecisionResultSerializer, **errors(400, 401, 404, 503)})
     def post(self, request, kind, card_id):
         return super().post(request, kind, card_id)
 

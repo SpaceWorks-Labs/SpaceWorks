@@ -140,7 +140,7 @@ def close_locked(obligation, *, terminal_at, reason_code):
                 meta={"payee_revision_id": str(row.pk), "reason_code": reason_code})
 
 
-def purge_locked(obligation, *, row, now):
+def purge_locked(obligation, *, row, now, actor=None):
     from .eligibility_workflow import retention_held
     from .queries import paid
     require(row.obligation_id == obligation.pk, "invalid_payee_binding")
@@ -151,8 +151,8 @@ def purge_locked(obligation, *, row, now):
             "payee_retention_active", status=423)
     row.details, row.state, row.purged_at, row.version = "", "purged", now, row.version + 1
     row.save()
-    record(None, "finance.event_payout.payee_purged", makerspace=obligation.makerspace, target=row,
-           meta={"payee_revision_id": str(row.pk)})
+    record(actor, "finance.event_payout.payee_purged", makerspace=obligation.makerspace, target=row,
+           meta={"payee_revision_id": str(row.pk), "trigger": "owner" if actor is not None else "retention"})
 
 
 def delete(*, request, obligation_id, data):
@@ -162,7 +162,7 @@ def delete(*, request, obligation_id, data):
         ctx.cas()
         row = current(ctx.obligation, lock=True)
         if row:
-            purge_locked(ctx.obligation, row=row, now=timezone.now())
+            purge_locked(ctx.obligation, row=row, now=timezone.now(), actor=ctx.actor)
         ctx.obligation.version += 1
         ctx.obligation.save(update_fields=["version"])
         return ctx.finish()

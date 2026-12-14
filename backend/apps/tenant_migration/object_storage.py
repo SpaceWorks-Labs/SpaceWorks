@@ -113,7 +113,11 @@ def object_exists(bucket_kind, object_key):
 
 
 def _receipt_reserved(bucket_kind, key):
-    """A cleaned upload's receipt owns its private key forever, even while absent."""
+    """A cleanup receipt can delete its reserved locator even while bytes are absent."""
+    from apps.makerspaces.models_purge_receipts import TenantPurgeObjectReceipt
+
+    if TenantPurgeObjectReceipt.objects.filter(bucket=bucket_name(bucket_kind), object_key=key).exists():
+        return True
     if bucket_kind != "private":
         return False
     from apps.evidence.models import EvidenceAbandonedUploadReceipt

@@ -87,7 +87,7 @@ class EvidenceRetentionPreviewView(APIView):
         request=EvidenceRetentionPreviewRequestSerializer,
         responses={
             200: EvidenceRetentionPreviewResponseSerializer,
-            400: OpenApiResponse(description="Preview limit is invalid."),
+            400: OpenApiResponse(description="Preview limit or draft object retention days are invalid."),
             **AUTH_ERRORS,
         },
     )
@@ -95,8 +95,5 @@ class EvidenceRetentionPreviewView(APIView):
         makerspace = _manageable_makerspace(request.user, makerspace_id)
         serializer = EvidenceRetentionPreviewRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        payload = preview_object_expiry(
-            makerspace,
-            limit=serializer.validated_data["limit"],
-        )
+        payload = preview_object_expiry(makerspace, **serializer.validated_data)
         return Response(EvidenceRetentionPreviewResponseSerializer(payload).data)

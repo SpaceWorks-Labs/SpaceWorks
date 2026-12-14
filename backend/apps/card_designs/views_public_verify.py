@@ -5,7 +5,6 @@ answer out of caches, search engines and referrers.
 """
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
-from rest_framework.exceptions import NotFound
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -61,11 +60,10 @@ class CardVerificationView(APIView):
                                "Every hidden case answers the same 404. Never the desk QR, never any extra.",
                    responses={200: CardVerificationSerializer, **errors(404, 429)})
     def get(self, request, token):
-        try:
-            data = CardVerificationSerializer(check(token, request)).data
-            response = Response(data)
-        except NotFound as exc:
-            response = self.handle_exception(exc)  # the standard error body, plus the same headers
+        return Response(CardVerificationSerializer(check(token, request)).data)
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
         for name, value in HEADERS.items():
             response[name] = value
         return response

@@ -42,7 +42,7 @@ export function CanvasLayer({ layer, scale, selected, textPlan, signature, onPoi
     style={{ left: layer.x_mm * scale, top: layer.y_mm * scale, width: layer.width_mm * scale, height: layer.height_mm * scale,
       transform: `rotate(${layer.rotation}deg)`, opacity: layer.opacity ?? 1 }}>
     <div role="button" tabIndex={0} aria-pressed={selected}
-      aria-label={`${layerLabel(layer)}${layer.locked ? ", locked" : ""}. Arrow keys move, Ctrl+arrows resize, [ and ] rotate, Delete removes.`}
+      aria-label={layer.locked ? t`${layerLabel(layer)}, locked` : t`${layerLabel(layer)}. Arrow keys move, Ctrl+arrows resize, [ and ] rotate, Delete removes.`}
       className={`h-full w-full overflow-hidden outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${selected ? "ring-2 ring-focus" : "ring-1 ring-line/60 hover:ring-outline"}`}
       onPointerDown={(event) => { onSelect(); if (!layer.locked) onPointerDown(event, "move"); }}
       onFocus={onSelect} onKeyDown={onKeyDown}>

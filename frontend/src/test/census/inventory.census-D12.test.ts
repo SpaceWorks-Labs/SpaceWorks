@@ -12,8 +12,8 @@ import { STATE_DEFECTS } from "./stateDefects.census-D12";
 import { stateCopyFor } from "./presentation.census-D12";
 
 const routes = routeInventory();
-const semantic = routes.map(({ file, pattern, screen, mode, leaves, platform, memberTab }) =>
-  [file, pattern, screen, mode, leaves ?? [], platform ?? false, memberTab ?? ""])
+const semantic = routes.map(({ file, pattern, screen, mode, leaves, platform, memberTab, search }) =>
+  [file, pattern, screen, mode, leaves ?? [], platform ?? false, memberTab ?? "", search ?? {}])
   .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
 
 describe("D12 source-derived route and exemption drift guards", () => {
@@ -22,11 +22,11 @@ describe("D12 source-derived route and exemption drift guards", () => {
     expect(existsSync(resolve(ROOT, "openapi-schema.json"))).toBe(true);
   });
   it("pins every JSX route, mapped route, conditional element and staff-registry screen", () => {
-    expect(routes).toHaveLength(714);
-    expect(new Set(routes.map(row => row.id)).size).toBe(714);
+    expect(routes).toHaveLength(715);
+    expect(new Set(routes.map(row => row.id)).size).toBe(715);
     expect(new Set(routes.map(row => row.pattern)).size).toBe(436);
     expect(createHash("sha256").update(JSON.stringify(semantic)).digest("hex"))
-      .toBe("d2376c817d10ba1d16089d154685f486fa7380a813da315687c4e00d369115b1");
+      .toBe("dbb3b8731423a7aa9c5add0f681cc0fed2c34d30e8e4f22d7b67ab44d283d7f7");
   });
   it("requires every staff screen to have a source-derived mounted-leaf obligation", () => {
     expect(routes.filter(row => row.leaves?.length === 0).map(row => row.id)).toEqual([]);

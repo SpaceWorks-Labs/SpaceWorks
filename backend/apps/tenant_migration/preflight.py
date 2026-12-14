@@ -11,7 +11,7 @@ from apps.encryption import services
 from apps.encryption.crypto import parse_envelope
 from apps.encryption.models import MakerspaceEncryptionKey
 from apps.encryption.registry import all_fields
-from apps.payments.models import Payment
+from apps.payments.models import Payment, Refund
 from apps.backup.capture_managers import every_row
 
 
@@ -47,6 +47,7 @@ def run_source_preflight(makerspace):
     carried = [key for key in keys if key.status != key.Status.DISABLED]
     _check_brokers(carried)
     _check_live_checkouts(makerspace)
+    check_pending_provider_refunds(makerspace.pk)
     try:
         storage_mode = {
             "private": storage.ensure_versioning_or_quiescence(
@@ -139,6 +140,15 @@ def _check_live_checkouts(makerspace):
     # collect the same debt the source is still able to collect.
     if live.exists():
         _fail("unresolved_live_checkout", "A pending payment has a live payment rail.")
+
+
+def check_pending_provider_refunds(makerspace_id, *, using="default"):
+    if Refund.objects.using(using).filter(
+        payment__makerspace_id=makerspace_id,
+        status=Refund.Status.PENDING,
+        provider__in=(Refund.Provider.STRIPE, Refund.Provider.RAZORPAY),
+    ).exists():
+        _fail("unresolved_pending_refund", "A provider refund is awaiting settlement.")
 
 
 def _fail(check, detail):

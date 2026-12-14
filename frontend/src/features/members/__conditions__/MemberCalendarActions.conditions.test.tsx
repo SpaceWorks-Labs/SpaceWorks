@@ -33,6 +33,30 @@ function show() {
 
 beforeEach(() => { session.owner = "one"; request.mockReset(); requestBlob.mockReset(); });
 
+it("P4-19 shows clipboard failure and keeps the private link available", async () => {
+  const original = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error("Clipboard denied")) },
+  });
+  request.mockImplementation(async (_path, init) => init?.method === "POST"
+    ? { feed_url: secret, token_hint: "private.ics" } : { enabled: false, token_hint: null });
+  try {
+    show();
+    const create = await screen.findByRole("button", { name: "Create subscription link" });
+    await waitFor(() => expect(create).toBeEnabled());
+    fireEvent.click(create);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Yes, create link" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Copy link" }));
+
+    expect(await screen.findByText(/Couldn't copy the link/)).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Private calendar subscription link" })).toHaveValue(secret);
+    expect(screen.queryByText("Link copied")).not.toBeInTheDocument();
+  } finally {
+    if (original) Object.defineProperty(navigator, "clipboard", original);
+    else Reflect.deleteProperty(navigator, "clipboard");
+  }
+});
+
 it("downloads the account calendar without changing its subscription", async () => {
   request.mockResolvedValue({ enabled: false, token_hint: null });
   const blob = new Blob(["BEGIN:VCALENDAR"], { type: "text/calendar" });

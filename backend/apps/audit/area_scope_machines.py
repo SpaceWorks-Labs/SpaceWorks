@@ -54,6 +54,7 @@ def machines_q(actor, space, base):
         MachineType,
         MakerspaceMachineTypePolicy,
         MakerspaceMachineTypePricing,
+        ServiceQueue,
     )
     from apps.maintenance.models import (
         MaintenanceLog,
@@ -63,15 +64,14 @@ def machines_q(actor, space, base):
     machine_ids = sorted(scope_machines_for_actor(actor, Machine.objects.filter(makerspace=space))
                          .values_list("pk", flat=True))
     type_ids = _type_ids(actor, space, scope)
-    # The same lookup paths as `role_scope.scoped_service_requests`.
     jobs = MachineServiceRequest.objects.filter(makerspace=space).filter(
-        Q(assigned_machine_id__in=machine_ids) | Q(bucket__machine_id__in=machine_ids)
-        | Q(assigned_machine__machine_type_id__in=type_ids) | Q(bucket__machine__machine_type_id__in=type_ids)
-        | Q(queue__machine_type_id__in=type_ids))
+        role_scope.service_request_scope_q((type_ids, machine_ids)),
+    )
     allowed = (
         _target(Machine, Machine.objects.filter(pk__in=machine_ids))
         | _target(MachineType, MachineType.objects.filter(pk__in=type_ids))
         | _target(MachineServiceRequest, jobs)
+        | _target(ServiceQueue, ServiceQueue.objects.filter(makerspace=space, machine_type_id__in=type_ids))
         | _target(MachineSession, MachineSession.objects.filter(machine_id__in=machine_ids))
         | _target(MachineDowntime, MachineDowntime.objects.filter(machine_id__in=machine_ids))
         | _target(MachineConsumablePool, MachineConsumablePool.objects.filter(

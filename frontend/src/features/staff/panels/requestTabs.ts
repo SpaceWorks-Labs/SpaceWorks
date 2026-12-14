@@ -17,13 +17,12 @@ export const requestTabGuidance: Record<RequestView, string> = {
   all: t`Every queue you can work in, newest first. Open a queue to page through it.`,
 };
 // Mirrors the list endpoints' own authority (hardware_requests/queue_views.py): pending-requests is
-// scoped by ACCEPT_REQUEST, and accepted-requests, active-loans and request-history all by
-// ISSUE_REQUEST. A tab the server would 404 is never shown, so a reviewer is not probed into errors.
+// scoped by ACCEPT_REQUEST. Active and overdue loans also admit RETURN_REQUEST.
 const TAB_ACTIONS: Record<RequestTab, readonly string[]> = {
   pending: ["accept_request"],
   accepted: ["issue_request"],
-  active: ["issue_request"],
-  overdue: ["issue_request"],
+  active: ["issue_request", "return_request"],
+  overdue: ["issue_request", "return_request"],
   history: ["issue_request"],
 };
 /** Sort choices per queue; each value is in that endpoint's `ordering_fields`. */

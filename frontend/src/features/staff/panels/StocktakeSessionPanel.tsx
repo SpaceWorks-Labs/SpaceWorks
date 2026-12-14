@@ -18,6 +18,7 @@ import { stocktakeStatusLabel } from "./operationsLabels";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { ShelfChecksPanel } from "../shelf/ShelfChecksPanel";
 
+type SkippedLine = { line_id: number; code: string; reason: string };
 type ContainerOption = { id: number; label: string; location?: string };
 type StocktakeRow = { variance_threshold?: number | null; approval_required?: boolean; id: number; status: string; notes: string; container: number | null; started_at?: string; blind?: boolean; lines?: { variance_quantity: number | null }[] };
 export function StocktakePanel({ makerspace, isSuperadmin = false, canConfigure = false }: { makerspace: Makerspace; isSuperadmin?: boolean; canConfigure?: boolean }) {
@@ -29,6 +30,7 @@ export function StocktakePanel({ makerspace, isSuperadmin = false, canConfigure 
   const [checksOpen, setChecksOpen] = useState(false);
   const shelfChecks = Boolean(makerspace.enabled_features?.includes("machines.integrations"));
   const [applyTarget, setApplyTarget] = useState<number | null>(null);
+  const [skippedLines, setSkippedLines] = useState<SkippedLine[]>([]);
   const [blind, setBlind] = useState("");
   const discipline = makerspace.enabled_features?.includes("stocktake.discipline");
   const [createNotes, setCreateNotes] = useState("Cycle count");
@@ -57,14 +59,14 @@ export function StocktakePanel({ makerspace, isSuperadmin = false, canConfigure 
     onSuccess: created => { setCreateOpen(false); setParams(current => { current.set("session", String(created.id)); return current; }); queryClient.invalidateQueries({ queryKey: ["stocktakes", makerspace.id] }); },
   });
   const action = useMutation({
-    mutationFn: (path: string) => staffRequest(path, { method: "POST", body: JSON.stringify({}) }),
-    onSuccess: (_data, path) => {
+    mutationFn: (path: string) => staffRequest<{ skipped_lines?: SkippedLine[] }>(path, { method: "POST", body: JSON.stringify({}) }),
+    onSuccess: (data, path) => {
       setApplyTarget(null);
       if (openId) queryClient.invalidateQueries({ queryKey: ["stocktake-detail", openId] });
       queryClient.invalidateQueries({ queryKey: ["stocktakes", makerspace.id] });
       if (path.endsWith("/apply-adjustments")) {
-        invalidateInventoryViews(queryClient, makerspace.id);
-        queryClient.invalidateQueries({ queryKey: ["needs-fix-shelf", makerspace.id] });
+        invalidateInventoryViews(queryClient, makerspace.id, makerspace.slug);
+        setSkippedLines(data?.skipped_lines ?? []);
       }
     },
   });
@@ -76,8 +78,8 @@ export function StocktakePanel({ makerspace, isSuperadmin = false, canConfigure 
   const selected = session.data ?? stocktakes.results.find(row => row.id === openId);
   const nextAction = (row: StocktakeRow) => {
     if (row.status === "counting") return { label: t`Complete count`, pending: action.isPending, onClick: () => action.mutate(`/admin/stocktakes/${row.id}/complete`) };
-    if ((isSuperadmin || (canConfigure && row.variance_threshold != null)) && row.status === "completed") return { label: t`Approve`, pending: action.isPending, onClick: () => action.mutate(`/admin/stocktakes/${row.id}/approve`) };
-    if ((isSuperadmin || row.approval_required === false || (canConfigure && row.variance_threshold != null)) && row.status === "approved") return { label: t`Apply adjustments`, confirms: true, pending: action.isPending, onClick: () => setApplyTarget(row.id) };
+    if ((isSuperadmin || canConfigure) && row.status === "completed") return { label: t`Approve`, pending: action.isPending, onClick: () => action.mutate(`/admin/stocktakes/${row.id}/approve`) };
+    if ((isSuperadmin || canConfigure || row.approval_required === false) && row.status === "approved") return { label: t`Apply adjustments`, confirms: true, pending: action.isPending, onClick: () => setApplyTarget(row.id) };
     return undefined;
   };
   const add = { label: t`Start count`, onClick: () => setCreateOpen(true) };
@@ -90,6 +92,9 @@ export function StocktakePanel({ makerspace, isSuperadmin = false, canConfigure 
     {shelfChecks ? <DetailDrawer open={checksOpen} onClose={() => setChecksOpen(false)} title={t`Check shelves`}><ShelfChecksPanel makerspaceId={makerspace.id} /></DetailDrawer> : null}
     {discipline && canConfigure ? <DetailDrawer open={policyOpen} onClose={() => setPolicyOpen(false)} title={t`Count policy and schedule`}><StocktakeDiscipline makerspaceId={makerspace.id} /></DetailDrawer> : null}
     <ConfirmDialog open={applyTarget !== null} title={selected?.lines ? t`Apply ${selected.lines.filter(line => line.variance_quantity != null && line.variance_quantity !== 0).length} adjustments?` : t`Apply adjustments?`} message={t`Inventory numbers will change to match this approved count. This can't be undone here; a later count corrects any mistake.`} confirmLabel={t`Apply adjustments`} pending={action.isPending} error={action.error} onCancel={() => setApplyTarget(null)} onConfirm={() => { if (applyTarget) action.mutate(`/admin/stocktakes/${applyTarget}/apply-adjustments`); }} />
+    <Modal open={skippedLines.length > 0} onClose={() => setSkippedLines([])} title={t`Skipped stocktake lines`}>
+      <ul className="grid gap-2">{skippedLines.map(line => <li key={line.line_id}>{t`Line ${line.line_id}`}. {line.reason}</li>)}</ul>
+    </Modal>
     {applyTarget === null ? <ErrorText message={actionError} /> : null}
   </>;
   if (openId) return <><DetailLayout title={selected?.notes || t`Stocktake session`} back={{ label: t`All counts`, onClick: close }}

@@ -199,7 +199,7 @@ def test_locked_writer_module_changes_lock_notice_to_missing_target(key, setting
 
 
 @pytest.mark.area_tenant_migration
-def test_locked_pledge_checks_recurring_donations_before_lock_notice(settings):
+def test_locked_pledge_conceals_the_lock_from_the_donor_and_checks_the_feature_for_admins(settings):
     from apps.payments.donations.models import DonationPledge
 
     assert connection.get_autocommit()
@@ -211,10 +211,20 @@ def test_locked_pledge_checks_recurring_donations_before_lock_notice(settings):
         makerspace=space, donor=donor, donor_name="D13 donor", amount="10.00", currency="inr",
         starts_on=timezone.localdate(), next_due_on=timezone.localdate(), created_by=donor,
     )
-    client = bearer_client(donor)
     path = reverse("member-pledge", args=[space.pk, pledge.pk])
+    body = {"action": "pause"}
+    donor_client = bearer_client(donor)
+    admin = bearer_client(make_member("d13-locked-pledge-admin", space), recent=True)
+    missing_path = reverse("member-pledge", args=[2_147_483_647, pledge.pk])
+    missing = donor_client.post(missing_path, body, format="json")
+    assert (missing.status_code, missing.json()["code"]) == (404, "not_found")
+    concealed = _post_while_frozen(space, donor_client, path, body)
+    assert concealed == (404, "not_found", missing.json())
+    pledge.refresh_from_db()
+    assert pledge.status == "active"
+
     reader_cycle(
-        space, "feature:" + key, lambda: _post_while_frozen(space, client, path, {"action": "pause"}),
+        space, "feature:" + key, lambda: _post_while_frozen(space, admin, path, body),
         expected_on=FROZEN_RESPONSE,
         expected_off=(404, "feature_disabled", {
             "detail": "This feature is turned off here.", "code": "feature_disabled", "key": key,

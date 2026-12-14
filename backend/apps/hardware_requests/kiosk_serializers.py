@@ -113,6 +113,8 @@ class KioskEvidencePrepareSerializer(serializers.Serializer):
     size_bytes = serializers.IntegerField(required=False, allow_null=True, min_value=0)
 
     def validate_content_type(self, value):
+        from apps.maker_formats import normalise_declared_mime
+        value = normalise_declared_mime(value)
         from django.conf import settings
 
         if value not in settings.EVIDENCE_ALLOWED_MIME:

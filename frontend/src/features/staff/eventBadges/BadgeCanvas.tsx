@@ -85,8 +85,9 @@ export function BadgeCanvas({ settings, values, pxPerMm, designId, qrValue = nul
   images?: BadgeImages; interaction?: BadgeInteraction; fieldLabels?: Record<string, string>; eventAccent?: string | null;
 }) {
   const compiled = useMemo(() => compileBadge(settings, { eventAccent, fieldLabels }), [settings, eventAccent, fieldLabels]);
-  const fontDocument = useMemo(() => [{ front: { layers: compiled.layers }, back: { layers: [] } } as unknown as CardDocument], [compiled.layers]);
-  useCardFonts(designId, fontDocument);
+  const fontDocument = useMemo(() => [{ front: { layers: compiled.layers }, back: { layers: [] },
+    watermark: compiled.watermark } as unknown as CardDocument], [compiled.layers, compiled.watermark]);
+  useCardFonts(designId, fontDocument, values);
   const qr = useQrImage(settings.showQr ? qrValue : null);
   const [drag, setDrag] = useState<{ element: BadgeElement; x: number; y: number; origin: { xMm: number; yMm: number } } | null>(null);
   const px = pxPerMm;

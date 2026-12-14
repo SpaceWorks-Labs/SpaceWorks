@@ -51,7 +51,9 @@ def stock_fell(variant_id):
             variant = ShopVariant.objects.select_related("makerspace", "product").select_for_update(
                 of=("self",)).get(pk=variant_id)
             space = variant.makerspace
-            if not feature_enabled(space, "shop.reorder") or variant.on_hand > variant.reorder_point:
+            if (not feature_enabled(space, "shop.reorder") or variant.on_hand > variant.reorder_point
+                    or variant.archived_at or not variant.is_active
+                    or variant.product.archived_at or not variant.product.is_active):
                 return None
             made = _draft(space, variant)
             if made is None:
@@ -59,5 +61,9 @@ def stock_fell(variant_id):
                              text=f"{variant.product.name} is down to {variant.on_hand} in the shop.")
             return made
     except Exception as exc:  # noqa: BLE001 - never fails the stock change
+        variant = ShopVariant.objects.select_related("makerspace").filter(pk=variant_id).first()
+        if variant is not None:
+            audit.record(None, "shop.reorder_failed", makerspace=variant.makerspace, target=variant,
+                         meta={"failure_type": type(exc).__name__})
         logger.warning("shop_reorder_failed", extra={"variant_id": variant_id, "failure_type": type(exc).__name__})
         return None

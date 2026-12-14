@@ -1,11 +1,13 @@
 """Staff API for a space's Anthias players (decision 325c). Needs manage_makerspace and display.anthias_push."""
 import logging
+import secrets
 
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
+from rest_framework import serializers
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
@@ -17,8 +19,9 @@ from apps.makerspaces.models import Makerspace
 from apps.tenant_migration.gate_runtime import tenant_write
 from . import anthias_sync
 from .anthias_client import AnthiasError, clean_host
-from .display_pairing import display_enabled, set_players
+from .display_pairing import display_enabled, rotate_locked_link, set_players
 from .models_anthias import AnthiasPlayer
+from .models_display import DisplayScreen
 from .policy import PresenceError, require_staff
 from .schema import ERRORS as PRESENCE_ERRORS
 from .serializers_anthias import (
@@ -51,10 +54,13 @@ def coarse_reason(reason):
 
 
 def _player_row(player):
-    return {"id": player.pk, "name": player.name, "host_url": player.host_url, "username": player.username,
+    result = {"id": player.pk, "name": player.name, "host_url": player.host_url, "username": player.username,
             "has_password": bool(player.password_enc), "api_version": player.api_version,
             "anthias_version": player.anthias_version, "status": player.status,
             "last_error": coarse_reason(player.last_error), "last_synced_at": player.last_synced_at}
+    if hasattr(player, "skipped_display_ids"):
+        result["skipped_display_ids"] = player.skipped_display_ids
+    return result
 
 
 def _space(request, makerspace_id):
@@ -142,18 +148,30 @@ class AnthiasPlayerDetailView(StaffPresenceView):
                          meta={"fields": sorted(data)})
         return Response(_player_row(player))
 
-    @extend_schema(tags=["Space displays"], request=None, responses={204: None, **ERRORS},
-                   description="Removes the player and, best effort, the web assets SpaceWorks created on it.")
+    @extend_schema(tags=["Space displays"], request=None, responses={204: None, 200: inline_serializer(
+        "AnthiasRemoval", fields={"cleanup_failed_count": serializers.IntegerField(min_value=1)}), **ERRORS},
+        description="Removes the player. If remote cleanup is incomplete, returns a count and invalidates exposed links.")
     def delete(self, request, makerspace_id, pk):
         space = _space(request, makerspace_id)
         with tenant_write(space.pk):
             require_staff(request.user, space, settings=True)
             player = _player(space, pk)
-            anthias_sync.remove_player_assets(player)
-            with transaction.atomic():
-                audit.record(request.user, "presence.anthias_player_removed", makerspace=space, target=player,
-                             meta={"name": player.name})
-                player.delete()
+            anthias_sync._claim_player_sync(player, wait=True)
+            player = _player(space, pk)
+            failed = anthias_sync.remove_player_assets(player)
+            screen_ids = {link.display_id for link in failed}
+            screens = list(DisplayScreen.objects.select_for_update().filter(
+                makerspace=space, pk__in=screen_ids, revoked_at__isnull=True,
+            ).exclude(link_secret_enc="").order_by("pk"))
+            for screen in screens:
+                rotate_locked_link(request.user, screen, secrets.token_urlsafe(32))
+            audit.record(request.user, "presence.anthias_player_removed", makerspace=space, target=player,
+                         meta={"name": player.name, "cleanup_failed_asset_ids": [link.asset_id for link in failed]})
+            player.delete()
+            for screen in screens:
+                anthias_sync.schedule_sync(screen)
+        if failed:
+            return Response({"cleanup_failed_count": len(failed)}, status=200)
         return Response(status=204)
 
 

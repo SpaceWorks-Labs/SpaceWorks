@@ -17,7 +17,7 @@ from django.conf import settings
 from django.db import DatabaseError, connections, transaction
 
 from .db_functions import DROP_LOGIN, ENSURE_LOGIN
-from .db_names import ADMIN_SCHEMA, PLATFORM_SCHEMA, SPACE_SCHEMA, login_name
+from .db_names import ADMIN_SCHEMA, LOGIN_PREFIX, PLATFORM_SCHEMA, SPACE_SCHEMA, login_name, tag
 
 logger = logging.getLogger(__name__)
 SCRAM_ITERATIONS = 4096
@@ -89,22 +89,65 @@ def generate_login_name(makerspace_id, using="default"):
 def ensure_login(role, password, makerspace_id, using="default"):
     """Create the login, or reset an existing one's password (also recreates a login a
     database restore left without its role)."""
-    _call(f"SELECT {ADMIN_SCHEMA}.ensure_login(%s, %s, %s)",
-          [role, scram_verifier(password), makerspace_id], using)
+    with transaction.atomic(using=using), connections[using].cursor() as cursor:
+        _lock_login(cursor, role)
+        _call(f"SELECT {ADMIN_SCHEMA}.ensure_login(%s, %s, %s)",
+              [role, scram_verifier(password), makerspace_id], using)
 
 
 def drop_login(role, using="default"):
     _call(f"SELECT {ADMIN_SCHEMA}.drop_login(%s)", [role], using)
 
 
-def drop_login_quietly(role, using="default"):
-    """For deletes and purges: never raises; a leftover login is reported, not fatal."""
+def _lock_login(cursor, role):
+    cursor.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", ["analytics-login:" + role])
+
+
+def _active_login(role, using):
+    from .models import AnalyticsConnection, PlatformAnalyticsConnection
+
+    return any(model.objects.using(using).filter(login_role=role).exists()
+               for model in (AnalyticsConnection, PlatformAnalyticsConnection))
+
+
+def drop_login_quietly(role, using="default", *, makerspace_id=None, recovery=False):
+    """Revoke the login after commit; failed drops are retried by analytics sync."""
     if not role:
-        return
+        return False
+    from apps.audit.services import record
+    from apps.makerspaces.models import Makerspace
+
     try:
-        drop_login(role, using)
-    except ProvisioningFailed:
+        with transaction.atomic(using=using), connections[using].cursor() as cursor:
+            _lock_login(cursor, role)
+            if _active_login(role, using):
+                return False
+            drop_login(role, using)
+            if recovery:
+                record(None, "analytics.orphan_login_revoked", meta={"role": role}, using=using)
+        return True
+    except (DatabaseError, ProvisioningFailed):
         logger.warning("analytics_login_left_behind")
+        try:
+            with transaction.atomic(using=using):
+                space = Makerspace.objects.using(using).filter(pk=makerspace_id).first() if makerspace_id else None
+                record(None, "analytics.login_drop_failed", makerspace=space,
+                       meta={"role": role, "recovery": recovery}, using=using)
+        except DatabaseError:
+            logger.warning("analytics_login_drop_audit_failed")
+        return False
+
+
+def sweep_orphan_logins(cursor, *, using="default"):
+    """Only this database's application logins, rechecked against connections under the role lock."""
+    pattern = rf"^{LOGIN_PREFIX}{tag(_database_name(cursor))}_(p|s[0-9]+)_[0-9a-f]{{6}}$"
+    cursor.execute(
+        "SELECT rolname FROM pg_roles WHERE rolname ~ %s "
+        "UNION SELECT role_name FROM tenant_rls_fixedrolescope WHERE role_name ~ %s",
+        [pattern, pattern],
+    )
+    for (role,) in cursor.fetchall():
+        drop_login_quietly(role, using, recovery=True)
 
 
 def login_exists(role, using="default"):

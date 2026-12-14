@@ -24,9 +24,10 @@ from apps.makerspaces.guards import feature_off, require_module
 from apps.makerspaces.platform import feature_enabled
 
 from . import access
+from .access_grants import quiz_requirement_met, require_quiz_pass
 from .induction import holds_certification
 from .lockout import require_not_locked_out
-from .models import MachineSession, SupervisedParticipant, SupervisedSession, SupervisedUse
+from .models import Machine, MachineSession, SupervisedParticipant, SupervisedSession, SupervisedUse
 from .sessions_rules import DOWN, SessionRefused
 
 FEATURE = "machines.supervised_sessions"
@@ -61,6 +62,8 @@ def open_session_for(machine):
 def may_use_supervised(user, machine, at=None):
     """True while `user` is an active supervisee of an open session on `machine` at `at`."""
     if user is None or machine is None or not getattr(user, "pk", None) or not supervised_on(machine.makerspace):
+        return False
+    if not quiz_requirement_met(user, machine):
         return False
     moment = at or timezone.now()
     return SupervisedParticipant.objects.filter(
@@ -116,6 +119,7 @@ def _require_adult_instructor(instructor, makerspace):
 @transaction.atomic
 def open_session(machine, instructor, *, event=None, note=""):
     require_supervised(machine.makerspace)
+    machine = Machine.objects.select_for_update(no_key=True).get(pk=machine.pk, makerspace_id=machine.makerspace_id)
     if not may_instruct(instructor, machine):
         raise PermissionDenied(gettext("Only a certified instructor can open a supervised session."))
     _require_adult_instructor(instructor, machine.makerspace)
@@ -216,6 +220,7 @@ def start_use(session, user, *, actor, note=""):
     if not SupervisedParticipant.objects.filter(session=session, user=user, removed_at__isnull=True).exists():
         raise SessionRefused("not_supervised", gettext("Add this person to the session first."), status_code=403)
     _require_supervisee_rules(user, session.makerspace, timezone.now())
+    require_quiz_pass(user, session.machine)
     _require_machine_usable(session.machine)
     if SupervisedUse.objects.filter(session=session, user=user, ended_at__isnull=True).exists():
         raise SessionRefused("use_already_open", gettext("This person already has a use in progress."))

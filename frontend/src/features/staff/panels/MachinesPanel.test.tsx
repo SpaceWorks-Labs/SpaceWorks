@@ -216,7 +216,8 @@ describe("MachinesPanel index and per-type subpages", () => {
   });
 
   it("creates consumables from a type page with that type scope", async () => {
-    renderPanel({ types: [printerType], machines: [machine(2, "Printer One", printerType)] });
+    const managedPrinter = { ...printerType, can_create_machine: true };
+    renderPanel({ types: [managedPrinter], machines: [machine(2, "Printer One", managedPrinter)] });
     await screen.findByText("Printer One", { selector: "strong" });
 
     await typeTab("Consumables");

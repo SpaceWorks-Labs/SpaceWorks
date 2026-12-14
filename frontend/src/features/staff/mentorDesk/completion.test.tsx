@@ -109,10 +109,16 @@ it('keeps invitation decline on the owner member surface', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Decline role invitation' }))
   // Decision 1121: declining confirms first; nothing is sent before that.
   expect(request).not.toHaveBeenCalled()
-  fireEvent.click(within(screen.getByRole('dialog', { name: 'Decline this role?' })).getByRole('button', { name: 'Decline role invitation' }))
+  const dialog = within(screen.getByRole('dialog', { name: 'Decline this role?' }))
+  const decline = dialog.getByRole('button', { name: 'Decline role invitation' })
+  expect(decline).toBeDisabled()
+  fireEvent.change(dialog.getByLabelText('Reason'), { target: { value: 'My availability changed' } })
+  fireEvent.click(decline)
   await waitFor(() => expect(request).toHaveBeenCalledTimes(1))
   expect(request.mock.calls[0][0]).toBe('/member/makerspaces/9/events/42/role-applications/81/decline/')
-  expect(JSON.parse(request.mock.calls[0][1].body)).not.toHaveProperty('member_id')
+  const body = JSON.parse(request.mock.calls[0][1].body)
+  expect(body).toEqual({ expected_version: 4, operation_id: expect.any(String), reason: 'My availability changed' })
+  expect(new Headers(request.mock.calls[0][1].headers).get('Idempotency-Key')).toBe(body.operation_id)
 })
 
 it('activates a proposed mapping with its own version', async () => {

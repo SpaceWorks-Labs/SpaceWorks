@@ -16,6 +16,7 @@ from apps.makerspaces.platform import feature_enabled
 from apps.openapi import PUBLIC_API_AUTH_PARAMETERS
 from .models import Machine
 from .serializers_public_detail import PublicMachineDetailSerializer
+from .usage_totals import annotate_machine_usage
 
 
 ERRORS = {code: ErrorSerializer for code in (400, 401, 403, 404, 429)}
@@ -36,10 +37,10 @@ class PublicMachineDetailMixin:
             raise feature_off("machines.public_detail", "Public machine details are turned off.")
         if not getattr(space, "public_site_enabled", space.public_inventory_enabled):
             raise ValidationError({"detail": gettext("Public site is disabled.")})
-        return rbac.scope_public_catalogue(
+        machines = rbac.scope_public_catalogue(
             Machine.objects.select_related("machine_type", "makerspace"), space,
         ).filter(is_public=True, is_active=True).order_by("name", "pk")
-
+        return annotate_machine_usage(machines)
 
     def get_serializer(self, *args, **kwargs):
         from .public_detail import queue_summaries

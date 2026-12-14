@@ -54,11 +54,11 @@ def test_a_primary_copy_reappearing_after_admission_is_never_overwritten(offsite
     real_promote = storage.create_final_from_staging
     attempted_keys = []
 
-    def race(staging, final):
+    def race(staging, final, **expected):
         attempted_keys.append(staging)
         storage.client().put_object(Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=final,
                                     Body=b"concurrently restored bytes")
-        return real_promote(staging, final)
+        return real_promote(staging, final, **expected)
 
     monkeypatch.setattr(storage, "create_final_from_staging", race)
 

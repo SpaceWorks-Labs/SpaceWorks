@@ -40,7 +40,7 @@ it("sends one approval on a double click, reloads the record, then withdraws it"
   finish(undefined);
   const withdraw = await screen.findByRole("button", { name: "Withdraw approval" });
   expect(invalidate).toHaveBeenCalledWith({ queryKey: key });
-  expect(screen.getByText("50.00 INR · pending")).toBeVisible();
+  expect(screen.getByText("₹50.00 · Pending")).toBeVisible();
   await waitFor(() => expect(withdraw).toBeEnabled());
   request.mockResolvedValueOnce(undefined);
   fireEvent.click(withdraw);

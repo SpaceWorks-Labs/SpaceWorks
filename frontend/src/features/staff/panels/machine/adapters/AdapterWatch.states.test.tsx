@@ -41,6 +41,17 @@ describe("AdapterWatch states", () => {
     expect(screen.getByText("No camera is bound to this adapter.")).toBeVisible();
   });
 
+  it.each([
+    adapter([{ ...camera, enabled: false }]),
+    { ...adapter([camera]), status: "revoked" as const },
+  ])("prevents watch creation on an unavailable camera", row => {
+    wrap(<AdapterWatch makerspaceId={1} adapter={row} recordingEnabled={false} />);
+    const start = screen.getByRole("button", { name: "Start watching" });
+    expect(start).toBeDisabled();
+    fireEvent.submit(start.closest("form")!);
+    expect(sent("POST", "/admin/adapter-bindings/cam/watch")).toHaveLength(0);
+  });
+
   it("offers recording only while its switch is on, and explains the open-watch limit when starting is refused", async () => {
     respond({ "POST /admin/adapter-bindings/cam/watch": new StructuredApiError(429, { detail: "x", code: "adapter_watch_streams_quota_reached" }) });
     const { unmount } = wrap(<AdapterWatch makerspaceId={1} adapter={adapter([camera])} recordingEnabled={false} />);

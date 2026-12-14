@@ -1,10 +1,11 @@
 """One read-only coverage evaluator for hooks, readiness and canonical guards."""
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from django.utils import timezone
 from apps.events.models import EventRegistration, HackathonApplication
 from .milestone_models import EventStageMilestone
-from .deadlines import resolve
-from .policy import validate_audience
+from .deadlines import Schedule, resolve
+from .policy import StagePolicyError, validate_audience
 
 
 @dataclass(frozen=True)
@@ -70,11 +71,41 @@ def registration_accepted_at(registration):
     # Use published canonical history, not an edit timestamp or initial pending
     # registration time. Legacy rows without that history remain conservative.
     marker = AuditLog.objects.filter(makerspace_id=registration.event.makerspace_id,
-        target_type="events.eventregistration", target_id=str(registration.pk)).filter(
+        target_type="events.eventregistration", target_id=str(registration.pk),
+        created_at__gte=registration.created_at).filter(
         Q(action="event.registration_promoted") |
         Q(action="event.registration_approved", meta__new_status="registered") |
         Q(action="event.registration_created", meta__status="registered")).order_by("created_at", "pk").first()
     return marker.created_at if marker else registration.created_at
+
+
+def participation_resumed(row, subject):
+    if row.imported_paused or subject.event.status == "cancelled":
+        return False
+    registration, application = subject.registration, subject.application
+    registered = registration and registration.status in ("registered", "attended")
+    if row.state == "cancelled":
+        if row.cancellation_reason_code != "participation_cancelled" or row.cancelled_at is None:
+            return False
+        return bool((registered and registration.created_at > row.cancelled_at)
+                    or (application and application.submitted_at and application.submitted_at > row.cancelled_at))
+    if not registered or registration.pk != row.registration_id:
+        return False
+    generation = row.policy_snapshot.get("registration_created_at")
+    if generation:
+        return registration.created_at > datetime.fromisoformat(generation)
+    if registration.version <= row.trigger_revision:
+        return False
+
+    # Older assignments have no generation in the snapshot. The cancellation
+    # audit and reused registration timestamp prove a return between sweeps.
+    from apps.audit.models import AuditLog
+    history = AuditLog.objects.filter(makerspace_id=subject.event.makerspace_id)
+    assigned = history.filter(target_type="events.stageformassignment", target_id=str(row.pk),
+        action__in=("event.stage_form.assigned", "event.stage_form.reopened", "event.stage_form.reassign")
+    ).order_by("-created_at", "-pk").values_list("created_at", flat=True).first()
+    return bool(assigned and history.filter(action="event.registration_cancelled", target_type="events.eventregistration",
+        target_id=str(registration.pk), created_at__gt=assigned, created_at__lt=registration.created_at).exists())
 
 
 def matches_audience(definition, subject):
@@ -137,10 +168,32 @@ def trigger_at(definition, subject):
     return subject.event.starts_at if definition.stage == "pre_event" else subject.event.ends_at
 
 
+LATE_COMPLETION_WINDOW = timedelta(days=1)
+
+
 def schedule(definition, *, subject, triggered_at):
-    return resolve(triggered_at=triggered_at, event_start=subject.event.starts_at, event_end=subject.event.ends_at,
-        **{key: getattr(definition, key) for key in ("opening_mode", "due_mode", "opens_at",
-            "opening_offset_seconds", "due_at", "due_after_seconds", "due_event_offset_seconds")})
+    values = {key: getattr(definition, key) for key in ("opening_mode", "due_mode", "opens_at",
+        "opening_offset_seconds", "due_at", "due_after_seconds", "due_event_offset_seconds")}
+    dates = {"event_start": subject.event.starts_at, "event_end": subject.event.ends_at}
+    try:
+        return resolve(triggered_at=triggered_at, **dates, **values)
+    except StagePolicyError as exc:
+        published_at = getattr(definition, "published_at", None)
+        if (exc.code != "stage_opening_not_before_due" or definition.opening_mode != "trigger"
+                or definition.due_mode == "after_trigger" or definition.stage in ("pre_event", "post_event")
+                or not published_at or triggered_at <= published_at):
+            raise
+        # Validate the original window before granting time to a late arrival.
+        resolve(triggered_at=published_at, **dates, **values)
+        return Schedule(opens_at=triggered_at, due_at=triggered_at + LATE_COMPLETION_WINDOW,
+                        adjusted_for_late_trigger=True)
+
+
+def catchup_subject(definition, *, event, owner_id):
+    subject = resolve_participant(event=event, owner_id=owner_id)
+    if (subject.registration or subject.application) and trigger_at(definition, subject) is not None:
+        return subject
+    return None
 
 
 def applicable(definition, subject, *, now=None, include_future=False):

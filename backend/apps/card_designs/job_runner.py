@@ -53,10 +53,12 @@ def _finish(job, state, *, error="", result=None):
         return False
     if state == CardJob.State.SUCCEEDED:
         audit.record(None, "card_job.succeeded", makerspace=job.makerspace, target=job,
-                     meta={"job_id": job.pk, "kind": job.kind, "done": job.done, "failed": job.failed})
+                     meta={"job_id": job.pk, "kind": job.kind, "done": job.done, "failed": job.failed,
+                           "capped": job.params.get("capped", 0), "revoked_skips": job.params.get("revoked_skips", 0)})
     elif state == CardJob.State.FAILED:
         audit.record(None, "card_job.failed", makerspace=job.makerspace, target=job,
-                     meta={"job_id": job.pk, "kind": job.kind, "done": job.done, "failed": job.failed})
+                     meta={"job_id": job.pk, "kind": job.kind, "done": job.done, "failed": job.failed,
+                           "capped": job.params.get("capped", 0), "revoked_skips": job.params.get("revoked_skips", 0)})
     else:
         audit.record(None, "card_job.cancelled", makerspace=job.makerspace, target=job,
                      meta={"job_id": job.pk, "kind": job.kind, "done": job.done, "failed": job.failed, "error": error})
@@ -70,22 +72,34 @@ def _switched_on(job, kind):
     return kind in registered() and scope_enabled(job)
 
 
-def _cards(job, kind, ids):
-    return batch_cards.load(kind, job.makerspace_id, ids, scope_id=job.scope_id, scoped=job.kind in STAFF_KINDS)
+def _cards(job, kind, ids, *, count_skips=False):
+    skipped = [] if job.kind in STAFF_KINDS and not job.params.get("include_revoked") else None
+    cards = batch_cards.load(kind, job.makerspace_id, ids, scope_id=job.scope_id, scoped=job.kind in STAFF_KINDS,
+                            skip_revoked=skipped)
+    if count_skips and skipped:
+        job.params["revoked_skips"] = job.params.get("revoked_skips", 0) + len(skipped)
+    return cards
 
 
 def _do_chunk(job, kind, batch):
     from . import job_outputs
     if job.kind in ("bulk_sheet", "bulk_per_person", "zip"):
-        cards = _cards(job, kind, batch)
+        cards = _cards(job, kind, batch, count_skips=True)
         data, content_type, failed = job_outputs.render_chunk(job, kind, cards)
         if data:
             job.parts = [*job.parts, job_outputs.store_part(job, len(job.parts), data, content_type)]
+            if job.params.get("receipts_on_success"):
+                skipped = set(failed)
+                job.params["rendered_cards"] = [*job.params.get("rendered_cards", ()),
+                    *({"id": card.pk, "role": card.role} for card in cards if card.pk not in skipped)]
         return len(cards) - len(failed), len(failed) + len(batch) - len(cards)
     if job.kind == "email":
-        from .email import send_card_email
-        sent = sum(1 for card in _cards(job, kind, batch) if send_card_email(kind, card, actor=job.requested_by,
-                                                                       explicit=job.params.get("explicit", False)))
+        from .email import card_email_outcome
+
+        outcomes = [card_email_outcome(kind, card, actor=job.requested_by, explicit=job.params.get("explicit", False))
+                    for card in _cards(job, kind, batch, count_skips=True)]
+        job.params["capped"] = job.params.get("capped", 0) + outcomes.count("capped")
+        sent = outcomes.count("queued")
         return sent, len(batch) - sent
     if job.kind == CardJob.Kind.PROGRAMME_INVITES:
         from apps.id_programmes.invites import send_invites
@@ -116,6 +130,16 @@ def run_chunk(job_id):
     if not _switched_on(job, kind):
         _finish(job, CardJob.State.CANCELLED, error="switched_off")
         return False
+    if job.scope == "event" and job.kind in STAFF_KINDS:
+        from apps.events.id_cards import LIVE_EVENT_STATUSES
+        from apps.events.models import Event
+
+        if not Event.objects.filter(pk=job.scope_id, makerspace_id=job.makerspace_id,
+                                    status__in=LIVE_EVENT_STATUSES).exists():
+            if _finish(job, CardJob.State.CANCELLED, error="event_unavailable"):
+                from .job_outputs import discard_parts
+                transaction.on_commit(lambda: discard_parts(job.pk), robust=True)
+            return False
     if needs_staff_authority(job) and not requester_can_manage(job):
         if _finish(job, CardJob.State.CANCELLED, error="requester_revoked"):
             from .job_outputs import discard_parts
@@ -146,7 +170,7 @@ def _process_chunk(job, kind, batch, claimed_lease):
     done, failed = _do_chunk(job, kind, batch)
     job.done, job.failed, job.attempts = job.done + done, job.failed + failed, 0
     updated = CardJob.objects.filter(pk=job.pk, state=CardJob.State.RUNNING, lease_until=claimed_lease).update(
-        done=job.done, failed=job.failed, attempts=job.attempts, parts=job.parts)
+        done=job.done, failed=job.failed, attempts=job.attempts, parts=job.parts, params=job.params)
     if not updated and job.parts and job.parts[-1] not in previous_parts:
         from .job_outputs import discard_part
         discard_part(job.parts[-1])
@@ -203,6 +227,27 @@ def _complete_or_release(job, claimed_lease):
         result = assemble(job)
     if job.kind in ("bulk_sheet", "bulk_per_person", "zip", "photo_cleanup") and not result:
         _finish(job, CardJob.State.FAILED, error="nothing_rendered")
+    elif result and job.params.get("receipts_on_success"):
+        _complete_event_output(job, result)
     elif _finish(job, CardJob.State.SUCCEEDED, result=result) and job.parts:
         transaction.on_commit(lambda: discard_parts(job.pk), robust=True)
     return False
+
+
+def _complete_event_output(job, result):
+    from apps.events.badge_prints import receipt_admission, record_bulk
+    from apps.events.id_cards import require_live_output
+    from apps.events.models import Event
+    from apps.events.services_write_boundary import write_boundary
+    from .job_outputs import discard_parts
+
+    event = Event.objects.get(pk=job.scope_id, makerspace_id=job.makerspace_id)
+    def revalidate(fresh):
+        receipt_admission(fresh, actor=job.requested_by, method="bulk")
+        require_live_output(fresh)
+    with write_boundary(event, actor=job.requested_by, command="badge_prints.record_receipts",
+                        revalidate=revalidate, prepare_private=False) as actor:
+        if _finish(job, CardJob.State.SUCCEEDED, result=result):
+            fresh = Event.objects.select_related("makerspace").get(pk=event.pk)
+            record_bulk(fresh, actor, job=job)
+            transaction.on_commit(lambda: discard_parts(job.pk), robust=True)

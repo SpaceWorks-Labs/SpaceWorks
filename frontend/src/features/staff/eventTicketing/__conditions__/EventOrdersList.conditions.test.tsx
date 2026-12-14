@@ -4,9 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EventOrdersList } from "../EventOrdersList";
 
-// UIEB-EP: the staff orders list and its CSV export. Mocked at `staffRequest` and `staffRequestBlob`.
-const api = vi.hoisted(() => ({ staffRequest: vi.fn(), staffRequestBlob: vi.fn() }));
-vi.mock("../../../../lib/api", async original => ({ ...(await original<object>()), staffRequest: api.staffRequest, staffRequestBlob: api.staffRequestBlob }));
+// UIEB-EP: the staff orders list and its CSV export.
+const api = vi.hoisted(() => ({ staffRequest: vi.fn() }));
+vi.mock("../../../../lib/api", async original => ({ ...(await original<object>()), staffRequest: api.staffRequest }));
 vi.mock("../../paymentTestMode", () => ({ TestModeNotice: () => null }));
 
 const order = (over: object = {}) => ({ id: 31, buyer_name: "Asha", total: "20.00", currency: "inr", status: "paid", payment_disputed: false,
@@ -16,7 +16,7 @@ function show(results: unknown[], exportsOn = true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(<QueryClientProvider client={client}><EventOrdersList eventId={7} makerspaceId={3} exportsOn={exportsOn} /></QueryClientProvider>);
 }
-beforeEach(() => { api.staffRequest.mockReset(); api.staffRequestBlob.mockReset(); URL.createObjectURL = vi.fn(() => "blob:x"); URL.revokeObjectURL = vi.fn(); });
+beforeEach(() => { api.staffRequest.mockReset(); });
 
 describe("ticket orders by state", () => {
   it("no orders: says so and offers no export", async () => {
@@ -44,20 +44,24 @@ describe("ticket orders by state", () => {
 describe("orders CSV export", () => {
   it("asks the report endpoint for this event and says nothing was lost when it fails", async () => {
     show([order()]);
-    api.staffRequestBlob.mockRejectedValue(new Error("boom"));
     await screen.findByText(/Asha/);
+    api.staffRequest.mockRejectedValue(new Error("The export could not be estimated."));
     fireEvent.click(screen.getByRole("button", { name: "Download orders CSV" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("The orders CSV could not be prepared. Try again.");
-    expect(api.staffRequestBlob).toHaveBeenCalledWith("/admin/makerspace/3/reports/event-orders/export?subject_kind=event&subject_id=7&format=csv");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The export could not be estimated.");
+    expect(api.staffRequest).toHaveBeenCalledWith("/admin/makerspace/3/reports/event-orders/export/estimate?subject_kind=event&subject_id=7&format=csv");
   });
   it("is disabled while the file is being prepared: one export per click", async () => {
     show([order()]);
-    let finish: (value: unknown) => void = () => undefined;
-    api.staffRequestBlob.mockReturnValue(new Promise(resolve => { finish = resolve; }));
     await screen.findByText(/Asha/);
+    api.staffRequest.mockImplementation(async (path, options) => {
+      if (path.includes("/estimate?")) return { row_count: 1, at_least: false, background_available: true };
+      if (options?.method === "POST") return new Promise(() => undefined);
+      return { results: [] };
+    });
     fireEvent.click(screen.getByRole("button", { name: "Download orders CSV" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: /Preparing CSV/ })).toBeDisabled());
-    expect(api.staffRequestBlob).toHaveBeenCalledTimes(1);
-    finish(new Blob(["x"]));
+    const prepare = await screen.findByRole("button", { name: "Prepare CSV in background" });
+    fireEvent.click(prepare);
+    await waitFor(() => expect(prepare).toBeDisabled());
+    expect(api.staffRequest.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(1);
   });
 });

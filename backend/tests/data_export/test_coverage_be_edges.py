@@ -90,7 +90,7 @@ def test_upload_archive_sends_file_bytes_with_content_type(fake_s3, tmp_path, se
     fake = fake_s3()
     path = tmp_path / "a.zip"
     path.write_bytes(b"zipbytes")
-    storage.upload_archive("data-exports/1/a.zip", str(path))
+    storage._upload_archive_bytes("data-exports/1/a.zip", str(path), "application/zip")
     name, kw = fake.calls[0]
     assert (name, kw["bytes"], kw["key"], kw["bucket"], kw["extra"]) == (
         "upload", b"zipbytes", "data-exports/1/a.zip", settings.AWS_STORAGE_BUCKET_NAME,
@@ -103,13 +103,13 @@ def test_upload_archive_maps_boto_failure_to_typed_error(fake_s3, tmp_path, exc)
     path = tmp_path / "a.zip"
     path.write_bytes(b"x")
     with pytest.raises(storage.ExportStorageError, match="could not be stored"):
-        storage.upload_archive("k", str(path))
+        storage._upload_archive_bytes("k", str(path), "application/zip")
 
 
 def test_upload_archive_maps_missing_local_file_to_typed_error(fake_s3, tmp_path):
     fake_s3()
     with pytest.raises(storage.ExportStorageError, match="could not be stored"):
-        storage.upload_archive("k", str(tmp_path / "absent.zip"))
+        storage._upload_archive_bytes("k", str(tmp_path / "absent.zip"), "application/zip")
 
 
 def test_open_archive_returns_body_and_maps_failure(fake_s3, settings):
@@ -183,11 +183,12 @@ def _job(makerspace, user, *, expires_in, suffix):
         object_key=f"data-exports/{makerspace.pk}/{suffix}.zip", expires_at=timezone.now() + expires_in)
 
 
-def test_purge_deletes_only_expired_jobs_and_counts_them():
+def test_purge_deletes_only_expired_jobs_and_counts_them(monkeypatch):
     s = space("purge-a")
     owner = make_staff(s, username="purge-owner")
     expired = _job(s, owner, expires_in=timedelta(seconds=-5), suffix="old")
     live = _job(s, owner, expires_in=timedelta(days=1), suffix="new")
+    monkeypatch.setattr(storage, "delete_object", lambda key: key == expired.object_key)
     counts = purge_expired_exports_task.run()
     assert counts == {"deleted": 1, "skipped": 0}
     assert not DataExportJob.objects.filter(pk=expired.pk).exists()

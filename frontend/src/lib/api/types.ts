@@ -75,6 +75,7 @@ export type StaffAuthUser = {
   /** person: everyone except the superadmin; platform: the superadmin's separate account. */
   kind?: "person" | "platform";
   is_platform?: boolean;
+  platform_stripe_connect_available?: boolean;
   has_staff_role?: boolean;
   has_elevated_authority?: boolean;
   /** 1.0.0: an active membership of an active organization; gates the Organizations group. */

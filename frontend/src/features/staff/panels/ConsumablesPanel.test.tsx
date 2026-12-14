@@ -4,6 +4,8 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { StaffListContext } from "../StaffListContext";
+import { AllowedTabsContext } from "../areaOverview/allowedTabsContext";
+import { StaffHelpContext } from "../../help/staffHelpContext";
 import { ConsumablesPanel } from "./ConsumablesPanel";
 import type { ConsumableRow } from "./consumablesApi";
 import type { Makerspace } from "./shared";
@@ -27,12 +29,20 @@ beforeEach(() => {
   request.mockImplementation(async (_path: string, init?: RequestInit) => init?.method === "POST" ? rows[0] : { count: 3, next: null, previous: null, results: rows });
 });
 
-function setup(path = "/m/forge/admin/consumables", canEditInventory = true) {
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <MemoryRouter initialEntries={[path]}><StaffListContext.Provider value={{ ownerName: "", canShare: false, actorId: 1 }}>
-      <ConsumablesPanel makerspace={{ id: 7, slug: "forge", name: "Forge" } as Makerspace} canEditInventory={canEditInventory} />
+function setup(path = "/m/forge/admin/consumables", canEditInventory = true, singleTenant = false) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  render(<QueryClientProvider client={client}>
+    <MemoryRouter initialEntries={[path]}><StaffListContext.Provider value={{ ownerName: "", canShare: false, actorId: 1,
+      actions: canEditInventory ? ["edit_inventory"] : ["view_inventory"] }}>
+      <AllowedTabsContext.Provider value={canEditInventory ? ["consumables", "tobuy"] : ["consumables"]}>
+        <StaffHelpContext.Provider value={{ singleTenant }}>
+          <ConsumablesPanel makerspace={{ id: 7, slug: "forge", name: "Forge" } as Makerspace} canEditInventory={canEditInventory} />
+        </StaffHelpContext.Provider>
+      </AllowedTabsContext.Provider>
     </StaffListContext.Provider></MemoryRouter>
   </QueryClientProvider>);
+  return invalidate;
 }
 
 it("lists items, machine consumables and pools with their source, level and low badge", async () => {
@@ -57,7 +67,7 @@ it("filters by status through the URL", async () => {
 });
 
 it("logs a take-and-go use with quantity and note", async () => {
-  setup();
+  const invalidate = setup();
   fireEvent.click(await screen.findByRole("button", { name: "Log use" }));
   const dialog = screen.getByRole("dialog");
   fireEvent.change(within(dialog).getByLabelText("How many were used"), { target: { value: "3" } });
@@ -65,10 +75,20 @@ it("logs a take-and-go use with quantity and note", async () => {
   fireEvent.click(within(dialog).getByRole("button", { name: "Log use" }));
   await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/makerspace/7/consumables/1/use",
     { method: "POST", body: JSON.stringify({ quantity: 3, note: "Workshop" }) }));
+  await waitFor(() => {
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["reorder-suggestions", 7] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["inventory-all", 7] });
+  });
 });
 
 it("hides Log use from staff who cannot edit inventory", async () => {
   setup(undefined, false);
   await screen.findByText("Solder wire");
   expect(screen.queryByRole("button", { name: "Log use" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Open To-Buy" })).not.toBeInTheDocument();
+});
+
+it("uses the locked console route for a permitted To-Buy link", async () => {
+  setup("/admin/consumables", true, true);
+  expect(await screen.findByRole("link", { name: "Open To-Buy" })).toHaveAttribute("href", "/admin/to-buy?status=all");
 });

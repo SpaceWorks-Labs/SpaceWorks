@@ -12,7 +12,7 @@ it("digest opt-in keeps the email topic enabled", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const { unmount } = render(<QueryClientProvider client={client}><PreferenceCentre makerspaceId={2} digests /></QueryClientProvider>);
   try {
-    fireEvent.click(await screen.findByLabelText("bookings daily digest"));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Bookings Daily digest for optional emails" }));
     await waitFor(() => expect(memberRequest).toHaveBeenCalledWith("/notifications/preferences/2", {
       method: "PATCH", body: JSON.stringify({ feature: "bookings", channel: "email", enabled: true, daily_digest: true }),
     }));

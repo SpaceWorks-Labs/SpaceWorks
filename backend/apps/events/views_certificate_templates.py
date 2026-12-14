@@ -2,11 +2,14 @@ from django.utils.translation import gettext
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, PolymorphicProxySerializer, extend_schema
+from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveStaff
+from apps.card_designs.font_store import canvas_font_response
+from apps.card_designs.serializers_openapi import FontCoverageSerializer, FontSubsetManifestSerializer
 from apps.events import event_authority
 from apps.events.event_permissions import EDIT_DETAILS
 from apps.events.models import EventCertificateArtwork
@@ -45,16 +48,32 @@ def _private(response):
 class EventCertificateTemplateView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], responses={200: CertificateTemplateRevisionSerializer, **ERRORS},
+    @extend_schema(tags=["Admin events"], responses={(200, "font/ttf"): OpenApiTypes.BINARY,
+                   (200, "application/json"): PolymorphicProxySerializer(component_name="CertificateTemplateOrFontMetadata",
+                       serializers=[CertificateTemplateRevisionSerializer, FontCoverageSerializer, FontSubsetManifestSerializer],
+                       resource_type_field_name=None), **ERRORS},
                    parameters=[OpenApiParameter("kind", str, enum=list(KIND_CHOICES[1:]), required=False,
                                                 description="Read this certificate kind's design; it falls back to the event default."),
                                OpenApiParameter("revision", int, required=False,
-                                                description="Read one earlier revision of this kind (version history); 404 if it is not one.")],
+                                                description="Read one earlier revision of this kind (version history); 404 if it is not one."),
+                               OpenApiParameter("font", str, description="Read a draft's font by family slug. Use canvas-fallback with weight 0 for the Noto subset manifest."),
+                               OpenApiParameter("weight", int, description="Requested draft font weight."),
+                               OpenApiParameter("coverage", bool, description="Return the draft face's CJK coverage instead of bytes."),
+                               OpenApiParameter("subset", str, description="Subset id from the canvas-fallback manifest.")],
                    description="Current immutable revision or default layout, with the last 20 revision ids for version history. "
                                "Requires live edit_details and events.certificate_designer.")
     def get(self, request, pk):
         from rest_framework.exceptions import ValidationError
         event = _event(request, pk)
+        if (family := request.query_params.get("font")) is not None:
+            try:
+                weight = int(request.query_params.get("weight", ""))
+            except ValueError:
+                raise NotFound() from None
+            if not 0 <= weight <= 1000:
+                raise NotFound()
+            return canvas_font_response(family, weight, subset=request.query_params.get("subset"),
+                                        coverage=request.query_params.get("coverage") == "true", preview=True)
         kind = request.query_params.get("kind", "")
         if kind not in KIND_CHOICES:
             raise ValidationError({"kind": gettext("Choose a certificate kind.")})

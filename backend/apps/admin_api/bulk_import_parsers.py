@@ -1,12 +1,19 @@
 import csv
 import io
 import json
+from codecs import BOM_UTF8
+
+from django.utils.translation import gettext
 
 MAX_IMPORT_ROWS = 5000
 MAX_IMPORT_UPLOAD_BYTES = 5 * 1024 * 1024
 
 
 class BulkImportLimitError(ValueError):
+    pass
+
+
+class InvalidImportEncoding(ValueError):
     pass
 
 
@@ -19,7 +26,10 @@ def rows_from_upload(uploaded_file):
         )
     data = uploaded_file.read()
     if name.endswith(".json"):
-        parsed = json.loads(data.decode("utf-8-sig"))
+        try:
+            parsed = json.loads(data.decode("utf-8-sig"))
+        except UnicodeDecodeError:
+            raise InvalidImportEncoding(gettext("Save the JSON file as UTF-8 and try again.")) from None
         if not isinstance(parsed, list) or any(not isinstance(row, dict) for row in parsed):
             raise ValueError("JSON import must be a list of row objects.")
         validate_row_count(parsed)
@@ -32,7 +42,13 @@ def rows_from_upload(uploaded_file):
 
 
 def delimited_rows(data, delimiter):
-    text = data.decode("utf-8-sig")
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        try:
+            text = data.removeprefix(BOM_UTF8).decode("cp1252")
+        except UnicodeDecodeError:
+            raise InvalidImportEncoding(gettext("Save the file as CSV UTF-8 and try again.")) from None
     rows = []
     for row in csv.DictReader(io.StringIO(text), delimiter=delimiter):
         if is_blank_row(row):

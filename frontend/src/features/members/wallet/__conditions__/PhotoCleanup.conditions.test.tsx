@@ -98,3 +98,18 @@ it("shows a concealed stale candidate refusal within the confirmation", async ()
   expect(await within(dialog).findByText("This item doesn't exist or you can't access it.")).toBeVisible();
   expect(within(dialog).queryByRole("button", { name: "Retry" })).toBeNull();
 });
+
+it("drops a candidate made from a replaced photo and lets the holder start again", async () => {
+  request.mockImplementation(async (url) => {
+    if (url === path + "/cleanup" || url === jobPath) return job;
+    if (url === jobPath + "/result") return { url: candidate };
+    throw new StructuredApiError(409, { code: "card_photo_changed", detail: "Photo changed." });
+  });
+  const client = show(<PhotoCleanup card={card} />);
+  await preview();
+  fireEvent.click(within(accept()).getByRole("button", { name: "Use the cleaned photo" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Your card photo changed. Start a new clean-up to use the current photo.");
+  expect(client.getMutationCache().getAll().at(-1)?.state.error).toMatchObject({ status: 409, code: "card_photo_changed" });
+  expect(screen.queryByAltText("Your photo with a cleaned background")).toBeNull();
+  expect(screen.getByRole("button", { name: "Clean up the background" })).toBeEnabled();
+});

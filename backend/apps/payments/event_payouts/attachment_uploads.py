@@ -26,7 +26,7 @@ def create_locked(*, makerspace, event_id, event_title, owner, binding_kind, bin
         require(obligation.makerspace_id == makerspace.pk and obligation.event_id_snapshot == event_id
             and obligation.owner_member_id == owner.pk, "attachment_scope_mismatch")
         require(binding_kind != "claim" or obligation.source_uuid == binding_uuid, "invalid_attachment_binding")
-    validate_upload(data, purpose=purpose)
+    mime = validate_upload(data, purpose=purpose)
     reserve_locked(makerspace_id=makerspace.pk, event_id=event_id, owner_id=owner.pk,
         binding_uuid=binding_uuid, question_id=data["question_id"], size=data["bytes"])
     if binding_kind == "payee":
@@ -42,7 +42,7 @@ def create_locked(*, makerspace, event_id, event_title, owner, binding_kind, bin
     row = FinanceAttachment.objects.create(makerspace=makerspace, event_id=obligation.event_id if obligation else event_id,
         event_id_snapshot=event_id, event_title_snapshot=event_title, owner_member=owner, purpose=purpose,
         binding_kind=binding_kind, binding_uuid=binding_uuid, question_id=data["question_id"],
-        expected_bytes=data["bytes"], declared_mime=data["mime"], original_filename=data["filename"].strip(),
+        expected_bytes=data["bytes"], declared_mime=mime, original_filename=data["filename"].strip(),
         staging_key=f"finance/{makerspace.pk}/staging/{opaque}", object_key=f"finance/{makerspace.pk}/final/{opaque}",
         scanner_policy=scanner_policy.backend, obligation=obligation,
         retention_policy_revision=policy, retention_days_snapshot=days)

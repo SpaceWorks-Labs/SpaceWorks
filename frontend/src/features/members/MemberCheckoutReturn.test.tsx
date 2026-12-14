@@ -38,7 +38,10 @@ describe("MemberCheckoutReturn", () => {
     const predicate = (invalidate.mock.calls[0][0] as unknown as { predicate: (query: { queryKey: unknown[] }) => boolean }).predicate;
     expect(predicate({ queryKey: ["member", "lab", "payments"] })).toBe(true);
     expect(predicate({ queryKey: ["member", "archived-payments", 4, "payments"] })).toBe(true);
-    expect(predicate({ queryKey: ["member", "lab", "activity"] })).toBe(false);
+    expect(predicate({ queryKey: ["member", "lab", "activity"] })).toBe(true);
+    expect(predicate({ queryKey: ["member", "my-usage", 4] })).toBe(true);
+    expect(predicate({ queryKey: ["member", "lab", "waiver"] })).toBe(false);
+    expect(predicate({ queryKey: ["staff", "lab", "payments"] })).toBe(false);
     // Bounded: it stops after CHECKOUT_POLLS rounds.
     for (let round = 0; round < CHECKOUT_POLLS + 3; round += 1) act(() => { vi.advanceTimersByTime(CHECKOUT_POLL_MS); });
     expect(invalidate.mock.calls.filter(([filters]) => filters && "predicate" in filters)).toHaveLength(CHECKOUT_POLLS);

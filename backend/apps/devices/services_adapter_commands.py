@@ -15,10 +15,11 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.devices import protocol
-from apps.devices.adapter_access import adapter_device, adapters_enabled, scoped_binding, switch_for
+from apps.devices.adapter_access import adapter_device, adapters_enabled, authorize_staff, scoped_binding, switch_for
 from apps.devices.adapters.registry import command_schema
 from apps.devices.adapters.schema import CODE, obj, text
-from apps.devices.models import AdapterCommand, Device
+from apps.devices.models import AdapterBinding, AdapterCommand, Device
+from apps.hardware_requests.submission_idempotency import IdempotencyKeyReused, SubmissionKey
 from apps.devices.services_adapter_core import AdapterError, audit_adapter, check
 from apps.devices.services_locks import lock_tenant
 
@@ -28,7 +29,7 @@ ACK = obj({"lease_token": text(128, minLength=32), "outcome": {"type": "string",
 Status = AdapterCommand.Status
 
 
-def enqueue(actor, binding_id, capability, command, params):
+def enqueue(actor, binding_id, capability, command, params, *, idempotency_key=None, operation="adapter.command"):
     # Resolved through the actor's MANAGE_DEVICES scope, so another tenant's binding UUID is the same 404 as a
     # missing one, never a 403 that confirms it exists (L-A6). Machine scope and the switch are checked inside.
     binding = scoped_binding(actor, binding_id, child=switch_for(capability))
@@ -36,13 +37,26 @@ def enqueue(actor, binding_id, capability, command, params):
     if schema is None:
         raise AdapterError("command_unknown", "No such command for this capability.")
     check(schema, params, label="command params")
-    if capability not in binding.capabilities or not binding.enabled:
-        raise AdapterError("capability_missing", "This binding does not serve that capability.", status_code=409)
+    submission = SubmissionKey.parse(idempotency_key, actor=actor, operation=operation,
+                                     payload={"capability": capability, "command": command, "params": params})
     with transaction.atomic():
         makerspace = lock_tenant(binding.makerspace_id)
         device = Device.objects.select_for_update().get(pk=binding.device_id)
+        from django.shortcuts import get_object_or_404
+        binding = get_object_or_404(AdapterBinding.objects.select_for_update(), pk=binding.pk, makerspace=makerspace,
+                                   device=device)
+        authorize_staff(actor, makerspace.pk, binding.machine, child=switch_for(capability))
+        if capability not in binding.capabilities or not binding.enabled:
+            raise AdapterError("capability_missing", "This binding does not serve that capability.", status_code=409)
         if device.status != Device.Status.ACTIVE:
             raise AdapterError("adapter_unavailable", "The adapter is not active.", status_code=409)
+        if submission is not None:
+            prior = AdapterCommand.objects.filter(makerspace=makerspace, binding=binding, created_by=actor,
+                                                   submission_key=submission.key).first()
+            if prior is not None:
+                if (prior.capability, prior.command, prior.params) != (capability, command, params):
+                    raise IdempotencyKeyReused()
+                return prior
         if command == "snapshot":
             # Generic command enqueue is also a snapshot creator, independent of
             # the camera convenience endpoint. Both share the tenant fence.
@@ -52,13 +66,16 @@ def enqueue(actor, binding_id, capability, command, params):
         row = AdapterCommand.objects.create(
             makerspace=makerspace, device=device, binding=binding, device_key_version=device.key_version,
             capability=capability, command=command, params=params, created_by=actor,
+            submission_key=submission.key if submission else "",
             expires_at=now + timedelta(seconds=COMMAND_TTL_SECONDS))
         # Params are never echoed (a pose is staff-only data); the command name and ids are the trail.
         audit.record(actor, "devices.adapter_command_queued", makerspace=makerspace, target=device, meta={
             "device_id": str(device.pk), "binding_id": str(binding.pk), "capability": capability,
             "command": command, "command_id": str(row.pk)})
         from apps.devices.services_adapter_webhook import wake
-        wake(device, "command.queued", binding_id=binding.pk, capability=capability, command=command)
+        transaction.on_commit(lambda: wake(
+            device, "command.queued", binding_id=binding.pk, capability=capability, command=command,
+        ), robust=True)
     return row
 
 

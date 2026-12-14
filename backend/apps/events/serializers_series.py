@@ -135,6 +135,12 @@ class EventSeriesDetailSerializer(OrganizationAudienceFields, EventSeriesSummary
         return public_image_storage.public_url(obj.image_key) or None
 
 
+class EventSeriesPreviewSerializer(serializers.Serializer):
+    added_dates = serializers.ListField(child=serializers.DateTimeField())
+    cancelled_dates = serializers.ListField(child=serializers.DateTimeField())
+    live_registration_count = serializers.IntegerField()
+
+
 class EventSeriesMutationResponseSerializer(serializers.Serializer):
     series = EventSeriesDetailSerializer(read_only=True)
     created_occurrence_ids = serializers.ListField(child=serializers.IntegerField(), read_only=True)

@@ -55,8 +55,23 @@ def _subject_fields(subject_type, subject):
 ORIGIN_FIELDS = {"session": "machine_session"}
 
 
+def replayed_report(space, reporter, operation, fingerprint):
+    if not operation:
+        return None
+    from apps.audit.models import AuditLog
+    from apps.maintenance.models import IssueReport
+
+    receipt = AuditLog.objects.filter(makerspace=space, actor=reporter, action="issue.reported",
+                                      meta__report_operation=operation).first()
+    if receipt is None:
+        return None
+    if receipt.meta.get("report_fingerprint") != fingerprint:
+        raise errors.bad_state(gettext("This Idempotency-Key belongs to another report."), "idempotency_key_reused")
+    return IssueReport.objects.get(makerspace=space, reporter=reporter, pk=receipt.target_id)
+
+
 def file_report(space, *, reporter, source, origin, subject_type, subject, title, description, validated,
-                reporter_name="", reporter_email=""):
+                reporter_name="", reporter_email="", operation="", fingerprint=""):
     """A member's or an account-less borrower's report (eligibility already proven)."""
     from apps.maintenance.models import IssueReport
     from apps.tenant_migration.gate_runtime import assert_write_allowed
@@ -66,6 +81,19 @@ def file_report(space, *, reporter, source, origin, subject_type, subject, title
         raise errors.not_eligible()
     with transaction.atomic():
         assert_write_allowed(space.pk)
+        if operation:
+            from apps.makerspaces.models import Makerspace
+
+            space = Makerspace.objects.select_for_update(no_key=True).get(pk=space.pk)
+            areas.require(space, areas.REPORTING[area])
+            prior = replayed_report(space, reporter, operation, fingerprint)
+            if prior is not None:
+                return prior
+        if subject_type == "inventory_asset":
+            from apps.maintenance.asset_moves import locked_asset_subject
+            subject = locked_asset_subject(space.pk, subject.pk)
+            if subject is None:
+                raise errors.not_eligible()
         issue = IssueReport.objects.create(
             makerspace=space, area=area, subject_type=subject_type, source=source, reporter=reporter,
             reporter_name=str(reporter_name or "")[:200], reporter_email=str(reporter_email or "")[:254],
@@ -73,7 +101,8 @@ def file_report(space, *, reporter, source, origin, subject_type, subject, title
             **{ORIGIN_FIELDS.get(source, source): origin}, **_subject_fields(subject_type, subject))
         photos.attach(issue, validated, "reported", reporter)
         history.step(issue, "reported", reporter, "issue.reported",
-                     meta={"source": source, "subject_type": subject_type, "photos": len(validated)})
+                     meta={"source": source, "subject_type": subject_type, "photos": len(validated),
+                           **({"report_operation": operation, "report_fingerprint": fingerprint} if operation else {})})
         notify.staff(issue, "issue_reported")
     return issue
 
@@ -84,7 +113,10 @@ def open_issue(actor, space, *, subject_type, subject, title, description="", pr
     from apps.maintenance.models import IssueReport
     area = areas.SUBJECT_AREA[subject_type]
     areas.require(space, areas.REPAIRS[area])
-    if subject.makerspace_id != space.pk:
+    if subject_type == "inventory_asset":
+        from apps.maintenance.asset_moves import locked_asset_subject
+        subject = locked_asset_subject(space.pk, subject.pk)
+    if subject is None or subject.makerspace_id != space.pk:
         raise ValidationError({"subject_id": gettext("The subject must belong to this makerspace.")})
     if not areas.manager_may(actor, space.pk, subject_type, subject):
         raise errors.out_of_scope()

@@ -88,24 +88,27 @@ def commit_locked(pool, reservation, approved, *, operation_id, actor, reason_co
         reservation.save()
 
 
-def release_locked(pool, reservation, *, operation_id, actor, reason_code, cancel_committed=False):
+def release_locked(pool, reservation, *, operation_id, actor, reason_code, cancel_committed=False, retain_committed=0):
     require(pool.pk == reservation.pool_id, "reservation_scope_mismatch")
     if reservation.state == "released" and not reservation.held_minor and not reservation.committed_minor:
         return
-    if reservation.committed_minor:
+    require(0 <= retain_committed <= reservation.committed_minor, "invalid_commitment_floor")
+    released_commitment = reservation.committed_minor - retain_committed
+    if released_commitment:
         require(cancel_committed, "committed_budget_requires_finance_cancellation")
         _, new = _entry(pool, operation_id=operation_id, actor=actor, kind="adjust_commitment",
-            amount=-reservation.committed_minor, reason_code=reason_code, reservation=reservation)
+            amount=-released_commitment, reason_code=reason_code, reservation=reservation)
         if new:
-            _apply(pool, committed=-reservation.committed_minor)
-            reservation.committed_minor = 0
+            _apply(pool, committed=-released_commitment)
+            reservation.committed_minor = retain_committed
     if reservation.held_minor:
         _, new = _entry(pool, operation_id=operation_id, actor=actor, kind="release",
             amount=-reservation.held_minor, reason_code=reason_code, reservation=reservation)
         if new:
             _apply(pool, reserved=-reservation.held_minor)
             reservation.held_minor = 0
-    reservation.state, reservation.released_at = "released", timezone.now()
+    reservation.state = "committed" if reservation.committed_minor else "released"
+    reservation.released_at = None if reservation.committed_minor else timezone.now()
     reservation.version += 1
     reservation.save()
 

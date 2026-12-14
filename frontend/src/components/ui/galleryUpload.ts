@@ -11,7 +11,28 @@ export type GalleryPresign = {
   upload: { url: string; method?: string; fields?: Record<string, string>; headers?: Record<string, string> };
 };
 
-export const GALLERY_ACCEPT = "image/jpeg,image/png,image/webp";
+const IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const IMAGE_MIME_ALIASES = new Map([
+  ["image/jpg", "image/jpeg"], ["image/pjpeg", "image/jpeg"], ["image/x-png", "image/png"],
+]);
+const IMAGE_MIME_BY_EXTENSION = new Map([
+  ["jpg", "image/jpeg"], ["jpeg", "image/jpeg"], ["jfif", "image/jpeg"], ["jpe", "image/jpeg"],
+  ["png", "image/png"], ["webp", "image/webp"],
+]);
+export const GALLERY_ACCEPT = [
+  ...IMAGE_MIME_TYPES, ...IMAGE_MIME_ALIASES.keys(), ...Array.from(IMAGE_MIME_BY_EXTENSION.keys(), ext => `.${ext}`),
+].join(",");
+
+export function imageUploadMime(file: { type: string; name?: string }): string {
+  const declared = file.type.trim().toLowerCase();
+  if (declared) return IMAGE_MIME_ALIASES.get(declared) ?? declared;
+  const extension = /\.([a-z]+)$/i.exec(file.name ?? "")?.[1].toLowerCase();
+  return extension ? IMAGE_MIME_BY_EXTENSION.get(extension) ?? "" : "";
+}
+
+export function isPublicImageMime(mime: string): boolean {
+  return IMAGE_MIME_TYPES.includes(mime);
+}
 
 export async function sendToStorage(presigned: GalleryPresign, file: File, transport: typeof fetch = fetch) {
   const { upload } = presigned;
@@ -33,10 +54,11 @@ export async function uploadGalleryPhoto(file: File, steps: {
   attach: (objectKey: string) => Promise<unknown>;
   transport?: typeof fetch;
 }) {
-  if (!GALLERY_ACCEPT.split(",").includes(file.type)) {
+  const contentType = imageUploadMime(file);
+  if (!isPublicImageMime(contentType)) {
     throw new Error(t`Use a JPEG, PNG or WebP photo.`);
   }
-  const presigned = await steps.presign({ filename: file.name, content_type: file.type, size: file.size });
+  const presigned = await steps.presign({ filename: file.name, content_type: contentType, size: file.size });
   await sendToStorage(presigned, file, steps.transport);
   return steps.attach(presigned.object_key);
 }

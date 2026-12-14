@@ -92,7 +92,7 @@ class ClaimExtendView(PrivateView):
     @extend_schema(tags=TAGS, description=FINANCE, parameters=IDEMPOTENCY, request=f.ClaimDeadlineCommand,
                    responses={200: s.CommandResult, **ERRORS})
     def post(self, request, pk, claim_id):
-        admin_event(request, pk, finance_only=True)
+        admin_event(request, pk, finance_only=True, retained_finance=True)
         return Response(claim_workflow.extend(request=request, event_id=pk, claim_id=claim_id, data=body(request, f.ClaimDeadlineCommand)))
 
 

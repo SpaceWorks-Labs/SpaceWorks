@@ -16,6 +16,8 @@ from apps.accounts.staff_identity import has_staff_role, is_person, is_platform,
 _PLATFORM_AGGREGATE_ROUTES = frozenset({
     "admin-machine-service-report", "ledger-export-aggregate", "ledger-aggregate",
     "analytics-aggregate", "report-catalog-aggregate", "report-export-aggregate",
+    "report-export-estimate-aggregate", "report-export-job-aggregate", "report-export-job-detail-aggregate",
+    "report-export-job-download-aggregate", "report-export-job-ticket-aggregate",
 })
 
 PLATFORM_ROUTES = frozenset("""

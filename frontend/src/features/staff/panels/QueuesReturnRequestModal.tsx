@@ -18,6 +18,7 @@ type AssetOutcomeState = Record<number, Record<number, PendingOutcome>>;
 export function ReturnRequestModal({ row, open, pending, error, onClose, onSubmit, makerspaceId }: FormModalProps<ReturnRequestValues> & { makerspaceId: number }) {
   const [evidenceId, setEvidenceId] = useState<number | null>(null);
   const [boxCode, setBoxCode] = useState(row?.assigned_box?.code ?? "");
+  const [captureSource, setCaptureSource] = useState<ReturnRequestValues["captureSource"]>("list");
   const [remark, setRemark] = useState("");
   const [resolutions, setResolutions] = useState<ReturnRequestValues["resolutions"]>([]);
   const [assetOutcomes, setAssetOutcomes] = useState<AssetOutcomeState>({});
@@ -37,6 +38,7 @@ export function ReturnRequestModal({ row, open, pending, error, onClose, onSubmi
     }
     setEvidenceId(null);
     setBoxCode(row.assigned_box?.code ?? "");
+    setCaptureSource("list");
     setRemark("");
     setValidationError("");
     setIssueUrl("");
@@ -89,7 +91,7 @@ export function ReturnRequestModal({ row, open, pending, error, onClose, onSubmi
           <div className="grid min-w-0 gap-1 text-sm"><span className="font-medium text-ink">{t`Return photo`}</span><EvidenceUpload makerspaceId={makerspaceId} evidenceType="return" disabled={pending} onUploaded={setEvidenceId} /></div>
         </div>
         {row?.assigned_box_label ? <p className="text-xs text-muted">{t`Box: `}<span className="font-medium text-ink">{row.assigned_box_label}</span></p> : null}
-        <BoxCodeField value={boxCode} onChange={setBoxCode} makerspaceId={makerspaceId} pending={pending} />
+        <BoxCodeField value={boxCode} onChange={(code, source) => { setBoxCode(code); setCaptureSource(source); }} makerspaceId={makerspaceId} pending={pending} />
         <label className="grid gap-1 text-sm"><span className="font-medium text-ink">{t`Remark`}</span><textarea className="desk-input min-h-20 w-full resize-y" value={remark} disabled={pending} onChange={(event) => setRemark(event.target.value)} /></label>
         <ReturnItems row={row} resolutions={resolutions} assetOutcomes={assetOutcomes} pending={pending} onQuantityChange={updateResolution} onAssetOutcomeChange={updateAssetOutcome} />
         <ErrorText message={validationError || error} />
@@ -107,7 +109,7 @@ export function ReturnRequestModal({ row, open, pending, error, onClose, onSubmi
     if (finalResolutions.some((resolution) => resolution.returned < 0 || resolution.damaged < 0 || resolution.missing < 0)) return setValidationError(t`Resolution quantities cannot be negative.`);
     const overReturn = overReturnError(row, finalResolutions);
     if (overReturn) return setValidationError(overReturn);
-    onSubmit({ evidenceId, boxCode: boxCode.trim(), remark: remark.trim(), resolutions: finalResolutions, kitChecklist: kits.counts });
+    onSubmit({ evidenceId, captureSource, boxCode: boxCode.trim(), remark: remark.trim(), resolutions: finalResolutions, kitChecklist: kits.counts });
   }
 
   function buildFinalResolutions(): ReturnRequestValues["resolutions"] {

@@ -47,10 +47,22 @@ export function inventoryRefusalText(error: unknown): string | undefined {
     // FLOW-LEND 1.0.0 (wired by UI-EDIT-A): a unit move that would take away a held unit, and a transfer that tries to
     // issue, return or reserve a unit outside the loan workflow.
     case "unit_reserved": return t`This unit is being held for an accepted request, so it has to stay on the shelf. Choose another unit, or hand the request over first.`;
+    case "asset_has_open_maintenance": return t`Close the unit’s open work orders and repair issues before moving it to another space.`;
     case "asset_status_owned_by_loans": return t`A transfer can't lend, return or reserve a unit. Use the request or handout desk for that, and transfer only units on the shelf.`;
   }
   if (error.status === 403) return t`You don't have permission to change inventory in this space.`;
   return error.message;
+}
+
+export function inventoryArchiveMessage(item: { reserved_quantity: number; issued_quantity: number }) {
+  const { reserved_quantity, issued_quantity } = item;
+  const blockers = [
+    reserved_quantity > 0 ? blockerText({ code: "reserved", count: reserved_quantity }) : "",
+    issued_quantity > 0 ? blockerText({ code: "issued", count: issued_quantity }) : "",
+  ].filter(Boolean);
+  return blockers.length
+    ? `${blockers.join(" ")} ${t`Return or release this stock before archiving.`}`
+    : t`It leaves the catalogue and can no longer be requested. You can bring it back from the Archived tab.`;
 }
 
 /** FLOW-LEND B2/B3 (decision 1153): a purchase that is settled in inventory, or received, is a record, not a draft. */

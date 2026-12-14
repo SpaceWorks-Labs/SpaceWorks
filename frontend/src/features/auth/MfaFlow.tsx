@@ -6,7 +6,7 @@ import { authErrorCode, authErrorMessage } from "../../lib/api/authErrorCopy";
 import { AuthStepCard } from "./AuthStepCard";
 import { MfaEmailCodeResend } from "./MfaEmailCodeResend";
 import { MfaRecoveryCodesStep } from "./MfaRecoveryCodesStep";
-import { SWITCH_LABEL, stepCopy, usableFactors } from "./mfaFactors";
+import { stepCopy, switchLabels, usableFactors } from "./mfaFactors";
 import { mfaRequest, type Enrollment, type MfaChallenge, type MfaCompleted, type MfaFactor } from "./mfaApi";
 import { verifyPasskeyFactor } from "./passkeys/passkeyApi";
 import { isPasskeyCancelled, passkeysSupported } from "./passkeys/webauthn";
@@ -90,7 +90,7 @@ export function MfaFlow({ challenge, onComplete, onCancel, embedded = false, eye
         {factors.filter(other => other !== factor).map(other => {
           const Glyph = FACTOR_ICONS[other];
           return <button key={other} type="button" className="desk-button-ghost min-h-11 justify-start gap-2" disabled={pending} onClick={() => choose(other)}>
-            <Glyph aria-hidden="true" size={20} />{SWITCH_LABEL[other]}</button>;
+            <Glyph aria-hidden="true" size={20} />{switchLabels()[other]}</button>;
         })}
       </div> : null}
       <p role="status" className="text-sm text-muted empty:hidden">{copyNotice}</p>

@@ -1,7 +1,7 @@
 // ID programmes this space hosts for an organisation it belongs to: pick the organisation,
 // see its programmes with their counts, start a new one from a preset, open one.
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Badge, EmptyState, ErrorBlock } from "../../../components/ui";
 import { ScreenHelp } from "../../help/HelpLink";
@@ -67,9 +67,15 @@ function NewProgramme({ organizationId, makerspaceId, onCreated }: { organizatio
   const create = useCreateProgramme(organizationId);
   const [name, setName] = useState("");
   const [preset, setPreset] = useState("");
+  const submitting = useRef(false);
   return <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
     event.preventDefault();
-    create.mutate({ makerspace_id: makerspaceId, name: name.trim(), preset }, { onSuccess: (row) => { setName(""); onCreated(row.id); } });
+    if (name.trim().length < 2 || submitting.current) return;
+    submitting.current = true;
+    create.mutate({ makerspace_id: makerspaceId, name: name.trim(), preset }, {
+      onSuccess: (row) => { setName(""); onCreated(row.id); },
+      onSettled: () => { submitting.current = false; },
+    });
   }}>
     <label className="grid gap-1 text-xs font-semibold text-muted"><span>{t`New programme`}</span>
       <input className="desk-input min-h-11" value={name} maxLength={80} aria-label={t`New programme`} placeholder={t`Student ID 2026`}

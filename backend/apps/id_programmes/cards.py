@@ -9,13 +9,13 @@ import json
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 from rest_framework.exceptions import APIException, ValidationError
 
 from apps.audit import services as audit
-from apps.card_designs.lifecycle import on_issue, on_reissue, on_revoke
+from apps.card_designs.lifecycle import on_issue, on_reissue, on_renew, on_revoke
 
 from .models import IdProgramme, IdProgrammeCard
 from .numbering import assign, expiry_for
@@ -52,16 +52,26 @@ def validate_entry(programme, name, email, answers, *, email_required=True):
 
 @transaction.atomic
 def add(actor, programme, *, name, email, answers=None, source=IdProgrammeCard.Source.MANUAL, user=None):
+    programme = IdProgramme.objects.select_for_update().get(pk=programme.pk)
     name, email, answers = validate_entry(programme, name, email, answers, email_required=source != IdProgrammeCard.Source.FORM)
     digest = email_digest(email)
     if digest and IdProgrammeCard.objects.filter(programme=programme, email_digest=digest).exists():
         raise ValidationError({"email": gettext("This person is already in the programme.")})
     if user is not None and IdProgrammeCard.objects.filter(programme=programme, user=user).exists():
         raise ValidationError({"detail": gettext("You already asked to join this programme.")})
-    card = IdProgrammeCard.objects.create(programme=programme, makerspace=programme.makerspace, user=user, name=name,
-                                          email=email, email_digest=digest, source=source,
-                                          answers=json.dumps(answers, separators=(",", ":")),
-                                          verify_show_name=_show_name_default(programme.makerspace_id))
+    try:
+        with transaction.atomic():
+            card = IdProgrammeCard.objects.create(programme=programme, makerspace=programme.makerspace,
+                user=user, name=name, email=email, email_digest=digest, source=source,
+                answers=json.dumps(answers, separators=(",", ":")),
+                verify_show_name=_show_name_default(programme.makerspace_id))
+    except IntegrityError as exc:
+        constraint = getattr(getattr(exc.__cause__, "diag", None), "constraint_name", None)
+        if constraint == "uniq_id_programme_card_email":
+            raise ValidationError({"email": gettext("This person is already in the programme.")}) from exc
+        if constraint == "uniq_id_programme_card_user":
+            raise ValidationError({"detail": gettext("You already asked to join this programme.")}) from exc
+        raise
     if source == IdProgrammeCard.Source.FORM:
         audit.record(actor, "id_programme.card_requested", makerspace=programme.makerspace, target=card,
                      meta={"programme_id": programme.pk, "card_id": card.pk})
@@ -142,7 +152,7 @@ def decide(actor, programme, action, ids, reason=""):
         raise ValidationError({"reason": gettext("Give a reason (it stays private to staff).")})
     programme = IdProgramme.objects.select_for_update().get(pk=programme.pk)
     now = timezone.now()
-    cards = list(IdProgrammeCard.objects.select_for_update().filter(programme=programme, pk__in=ids))
+    cards = list(IdProgrammeCard.objects.select_for_update().filter(programme=programme, pk__in=ids).order_by("pk"))
     changed = [card for card in cards if _apply(card, action, now, (reason or "").strip()[:300])]
     if action == "approve":
         assign(programme, changed, now)
@@ -154,19 +164,20 @@ def decide(actor, programme, action, ids, reason=""):
             on_reissue("programme_card", card)
         elif action == "revoke":
             on_revoke("programme_card", card)
-    past = {"approve": "approved", "reject": "rejected", "revoke": "revoked", "reinstate": "reinstated",
-            "renew": "renewed"}[action]
-    if past == "approved":
-        audit.record(actor, "id_programme.cards_approved", makerspace=programme.makerspace, target=programme, meta={"programme_id": programme.pk, "count": len(changed)})
-    elif past == "rejected":
-        audit.record(actor, "id_programme.cards_rejected", makerspace=programme.makerspace, target=programme, meta={"programme_id": programme.pk, "count": len(changed)})
-    elif past == "revoked":
-        audit.record(actor, "id_programme.cards_revoked", makerspace=programme.makerspace, target=programme, meta={"programme_id": programme.pk, "count": len(changed)})
-    elif past == "reinstated":
-        audit.record(actor, "id_programme.cards_reinstated", makerspace=programme.makerspace, target=programme,
-                     meta={"programme_id": programme.pk, "count": len(changed)})
+        elif action == "renew":
+            on_renew("programme_card", card)
+    meta = {"programme_id": programme.pk, "count": len(changed), "card_ids": [card.pk for card in changed]}
+    if action == "approve":
+        meta["assigned_numbers"] = {str(card.pk): card.id_number for card in changed}
+        audit.record(actor, "id_programme.cards_approved", makerspace=programme.makerspace, target=programme, meta=meta)
+    elif action == "reject":
+        audit.record(actor, "id_programme.cards_rejected", makerspace=programme.makerspace, target=programme, meta=meta)
+    elif action == "revoke":
+        audit.record(actor, "id_programme.cards_revoked", makerspace=programme.makerspace, target=programme, meta=meta)
+    elif action == "reinstate":
+        audit.record(actor, "id_programme.cards_reinstated", makerspace=programme.makerspace, target=programme, meta=meta)
     else:
-        audit.record(actor, "id_programme.cards_renewed", makerspace=programme.makerspace, target=programme, meta={"programme_id": programme.pk, "count": len(changed)})
+        audit.record(actor, "id_programme.cards_renewed", makerspace=programme.makerspace, target=programme, meta=meta)
     if action in ("approve", "reject"):
         from apps.card_designs.notifications import programme_decided
         for card in changed:

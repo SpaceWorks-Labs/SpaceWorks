@@ -8,7 +8,11 @@ every log line the task emits shares it with the request that enqueued the work.
 Eager execution (``CELERY_TASK_ALWAYS_EAGER``) never publishes, but it also never leaves the
 thread, so the contextvar is simply inherited and these handlers are harmless no-ops.
 """
-from celery.signals import before_task_publish, task_postrun, task_prerun
+from celery.signals import before_task_publish, heartbeat_sent, task_postrun, task_prerun
+
+from apps.integrations.worker_liveness import record_heartbeat
+
+heartbeat_sent.connect(record_heartbeat)
 
 from config.request_id import get_request_id, reset_request_id, set_request_id
 

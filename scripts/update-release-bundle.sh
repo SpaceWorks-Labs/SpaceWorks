@@ -23,8 +23,8 @@ handoff_release_bundle() {
 }
 
 # Upgrades are forward-only (decision 219g): no flag, --force included, selects an older or
-# same-run release. Going back means restoring the pre-upgrade backup.
-FORWARD_ONLY_HINT='Upgrades are forward-only: to go back, restore the pre-upgrade backup in backups/ (docs/install-and-update.md#rolling-back, docs/update-recovery.md).'
+# same-run release. Rollback restores the database and its matching host bundle.
+FORWARD_ONLY_HINT='Upgrades are forward-only: use scripts/update.sh --rollback to restore the pre-upgrade backup and its release (docs/install-and-update.md#rolling-back).'
 
 refuse_release_downgrade() {
   [[ -n "$current" ]] || return 0

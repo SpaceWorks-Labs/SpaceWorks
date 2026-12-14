@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { ConfirmDialog, ErrorText, SettingsRow } from "../../../components/ui";
-import { staffRequest } from "../../../lib/api";
+import { changeFeatures } from "../modules/useModuleSwitches";
 
 export const GROUPINGS_SWITCH = "membership.groupings";
 export const GROUPING_SCOPED_STAFF_SWITCH = "membership.grouping_scoped_staff";
@@ -19,7 +19,7 @@ export function GroupingsSwitches({ space }: { space: Space }) {
   // UX-B: switching either off widens what grouping-limited staff see, so it is confirmed with that consequence.
   const [confirmOff, setConfirmOff] = useState<string | null>(null);
   const update = useMutation({
-    mutationFn: (next: string[]) => staffRequest(`/admin/makerspaces/${space.id}`, { method: "PATCH", body: JSON.stringify({ enabled_features: next }) }),
+    mutationFn: (delta: Parameters<typeof changeFeatures>[1]) => changeFeatures(space.id, delta),
     onSuccess: () => {
       setConfirmOff(null);
       void client.invalidateQueries({ queryKey: ["makerspace-settings", space.id] });
@@ -29,8 +29,8 @@ export function GroupingsSwitches({ space }: { space: Space }) {
     },
   });
   const apply = (key: string, checked: boolean) => {
-    const without = features.filter(feature => feature !== key && (key !== GROUPINGS_SWITCH || checked || feature !== GROUPING_SCOPED_STAFF_SWITCH));
-    update.mutate(checked ? [...without, key] : without);
+    const remove = key === GROUPINGS_SWITCH ? [key, GROUPING_SCOPED_STAFF_SWITCH] : [key];
+    update.mutate(checked ? { add: [key] } : { remove });
   };
   const box = (key: string, checked: boolean, label: string) => <label className="flex min-h-11 items-start gap-3 text-sm text-ink">
     <input type="checkbox" className="mt-0.5 h-5 w-5 accent-accent" checked={checked} disabled={update.isPending}

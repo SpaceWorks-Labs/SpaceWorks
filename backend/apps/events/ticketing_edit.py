@@ -8,6 +8,8 @@ refused for the same reason: SET_NULL would quietly uncategorise them.
 """
 
 from django.utils.translation import gettext
+from datetime import datetime
+from decimal import Decimal
 from django.db import transaction
 from rest_framework.exceptions import APIException, ValidationError
 
@@ -23,6 +25,18 @@ TICKET_FIELDS = ("name", "amount", "audience", "capacity", "sales_start_at", "sa
                  "tier_group", "tier_rank", "pricing_mode", "min_amount", "seats_per_ticket", "is_hidden",
                  "min_quantity", "per_order_limit")
 FROZEN_WHEN_USED = ("amount", "audience", "pricing_mode", "seats_per_ticket")
+
+
+def _audit_terms(ticket, fields):
+    values = {}
+    for field in fields:
+        value = getattr(ticket, field)
+        if isinstance(value, datetime):
+            value = value.isoformat()
+        elif isinstance(value, Decimal):
+            value = str(value)
+        values[field] = value
+    return values
 
 
 class ReferencedConflict(APIException):
@@ -67,6 +81,7 @@ def _update_ticket(event, *, ticket, actor, values):
         from .capacity import held_seats  # FLOW-EVENTS: sold-but-unclaimed and live-hold seats are owed too
         if capacity < used.filter(status__in=CONFIRMED_STATUSES).count() + held_seats(event, row):
             raise ValidationError({"capacity": gettext("Capacity cannot be lower than the registered and attended seats on this ticket.")})
+    before = _audit_terms(row, changed)
     for field in changed:
         setattr(row, field, values[field])
     _validate(row)
@@ -74,7 +89,8 @@ def _update_ticket(event, *, ticket, actor, values):
         raise ValidationError({"sales_end_at": gettext("Sales end must be after sales start.")})
     if changed:
         row.save(update_fields=changed)
-        record(actor, "event.ticket_updated", makerspace=event.makerspace, target=row, meta={"fields": changed})
+        record(actor, "event.ticket_updated", makerspace=event.makerspace, target=row,
+               meta={"fields": changed, "before": before, "after": _audit_terms(row, changed)})
     if "amount" in changed:
         from apps.payments.price_drop.triggers import after_ticket_price
         after_ticket_price(actor, event, row)

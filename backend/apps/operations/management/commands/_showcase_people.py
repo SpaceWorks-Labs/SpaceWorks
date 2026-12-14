@@ -22,7 +22,9 @@ from apps.machines.models import MachineType
 from apps.makerspaces.capabilities import FEATURES
 from apps.makerspaces.capability_definitions import RETIRED_FEATURES
 from apps.makerspaces.capability_validation import prune_features
-from apps.makerspaces.membership_services import approve_request, invite_membership
+from apps.makerspaces.membership_plan_services import create_term
+from apps.makerspaces.membership_services import approve_request, claim_invitation, invite_membership
+from apps.makerspaces.membership_term_charges import raise_term_start
 from apps.makerspaces.module_install import apply_profile
 from apps.makerspaces.module_profiles import EVERYTHING
 from apps.makerspaces.models import MakerspaceMembership
@@ -113,13 +115,19 @@ def create_staff(space, root, password):
                            machines=staff["machine_manager"], desk=staff["handover"])
 
 
+@transaction.atomic
 def create_members(space, root, manager, plan, password):
     role = space.roles.get(slug="member")
     members = {}
     for username, name in (*data.MEMBERS, data.RESTRICTED_MEMBER):
         user = restore(root, member_account(username, name, password))
         invite = invite_membership(manager, space, user.email, role)
-        approve_request(manager, invite, role, plan=plan)
+        claimed = claim_invitation(user, invite.pk)
+        if isinstance(claimed, MakerspaceMembership):
+            if not claimed.terms.exists():
+                raise_term_start(manager, create_term(manager, claimed, plan))
+        else:
+            approve_request(manager, claimed, role, plan=plan)
         members[username] = user
     return members
 

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog, DataTable, IdentityChip } from "../../components/ui";
 import { MembershipPagination } from "../staff/MembershipPagination";
 import { DEFAULT_PRESETS, presenceApi, presenceKeys, type PresenceRosterRow } from "./api";
-import { clockTime, presenceErrorText, STATUS_LABELS } from "./presenceCopy";
+import { clockTime, presenceErrorText, presenceStatusLabels } from "./presenceCopy";
 import { PresenceRelatedDialog } from "./PresenceRelatedDialog";
 import { StaffCheckInDialog } from "./StaffCheckInDialog";
 import { RouteLink } from "../../components/ui/RouteLink";
@@ -40,7 +40,7 @@ export function PresenceRoster({ makerspaceId, presets = DEFAULT_PRESETS }: Pres
       emptyTitle={t`No one is checked in`} emptyDescription={t`Self check-ins and staff check-ins appear here.`}
       columns={[
         { key: "display_name", header: t`Person`, render: (row) => <div className="flex items-center gap-3"><IdentityChip identity={{ kind: "avatar", name: row.display_name, seed: String(row.account_id) }} />{memberLink(row.account_id) ? <RouteLink className="underline-offset-2 hover:underline" href={memberLink(row.account_id)!}>{row.display_name}</RouteLink> : <span>{row.display_name}</span>}</div> },
-        { key: "status", header: t`Status`, render: (row) => STATUS_LABELS[row.status] ?? row.status },
+        { key: "status", header: t`Status`, render: (row) => presenceStatusLabels()[row.status] ?? t`Status unavailable` },
         { key: "role_label", header: t`Role` },
         { key: "started_at", header: t`Since`, render: (row) => <time className="tabular-nums" dateTime={row.started_at}>{clockTime(row.started_at)}</time> },
         { key: "expires_at", header: t`Until`, render: (row) => <time className="tabular-nums" dateTime={row.expires_at}>{clockTime(row.expires_at)}</time> },

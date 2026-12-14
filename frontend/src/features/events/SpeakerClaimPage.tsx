@@ -70,7 +70,7 @@ export function SpeakerClaimPage() {
     content={<div className="grid gap-3 empty:hidden">
       {restoring ? <LogoLoader size={48} className="min-h-24 py-3" /> : null}
       {!token && !done ? <p className="text-sm text-danger" role="alert">{t`The speaker link is missing its token. Open the original link again.`}</p> : null}
-      {account && !done ? <p className="text-sm text-ink">{t`Signed in${account.username ? ` as ${account.username}` : ""}.`}</p> : null}
+      {account && !done ? <p className="text-sm text-ink">{account.username ? t`Signed in as ${account.username}.` : t`Signed in.`}</p> : null}
       {claim.error ? <p className="text-sm text-danger" role="alert">{claimError(claim.error)}</p> : null}
     </div>}
     primary={done ? { label: t`View your event history`, href: tenantPath("member/events/history") }

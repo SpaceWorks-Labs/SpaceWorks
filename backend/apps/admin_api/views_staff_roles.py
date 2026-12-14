@@ -25,10 +25,18 @@ from apps.admin_api.serializers_staff_roles import (
 )
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.models import MakerspaceMembership
+from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.role_catalog import ROLE_BY_SLUG
 
 ERRORS = {code: ErrorSerializer for code in (400, 401, 403, 404, 409, 423, 429, 503)}
 TAGS = ["Staff roles"]
+ROLE_MODULES = {
+    "machine_manager": "machines",
+    "technician": "machines",
+    "event_manager": "events",
+    "booking_manager": "bookings",
+    "shop_manager": "shop",
+}
 
 
 def _no_store(response):
@@ -61,7 +69,8 @@ def policy(space, superadmin):
     names = dict(space.roles.values_list("slug", "name"))
     grantable = [{"slug": slug, "name": names[slug], "combinable": entry.combinable}
                  for slug, entry in ROLE_BY_SLUG.items()
-                 if slug != "member" and slug in names and (slug != "space_manager" or superadmin)]
+                 if slug != "member" and slug in names and (slug != "space_manager" or superadmin)
+                 and (slug not in ROLE_MODULES or module_enabled(space, ROLE_MODULES[slug]))]
     return {"grantable_roles": grantable, "can_manage_space_managers": superadmin,
             "email_invites_available": onboarding_available(space),
             "machine_types": list(assignable_machine_types(space).values("id", "name")),

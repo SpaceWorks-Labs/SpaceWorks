@@ -2,9 +2,11 @@ import { t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { ConfirmDialog, DangerZone, ErrorBlock, SettingsRow, SettingsSection, SettingsActions } from "../../../components/ui";
+import { ConfirmDialog, DangerZone, ErrorBlock, ErrorText, SettingsRow, SettingsSection, SettingsActions } from "../../../components/ui";
 import { devicesApi, type Device, type DeviceKind, type EnrollmentGrant } from "../devicesApi";
+import { isRetryable, StructuredApiError } from "../../../lib/api/errors";
 import { deviceQueryKeys } from "../deviceQueryKeys";
+import { adapterErrorMessage } from "./machine/adapters/adapterCopy";
 
 export function DeviceCreateForm({ makerspaceId, onGrant, onPendingChange }: {
   makerspaceId: number; onGrant: (grant: EnrollmentGrant) => void; onPendingChange?: (pending: boolean) => void;
@@ -57,6 +59,8 @@ export function DeviceIdentitySection({ device, onGrant }: { device: Device; onG
     },
   });
   const dirty = name !== device.name || threshold !== device.offline_threshold_seconds;
+  const quotaRefusal = action.variables === "enrollment" && action.error instanceof StructuredApiError
+    && action.error.status === 409 && (action.error.code === "devices_quota_reached" || action.error.code === "adapter_bridges_quota_reached");
   return <section aria-label={t`Identity for ${device.name}`}>
     <SettingsSection title={t`Device identity`} description={t`Fingerprint: ${device.key_fingerprint ? `${device.key_fingerprint.slice(0, 12)}…` : "Not enrolled"} · Key version ${device.key_version}`}>
       <form onSubmit={e => { e.preventDefault(); action.mutate("save"); }}>
@@ -73,11 +77,12 @@ export function DeviceIdentitySection({ device, onGrant }: { device: Device; onG
       </SettingsRow>
     </SettingsSection>
     <p role="status">{action.isPending ? t`Saving…` : action.isSuccess ? t`Device updated.` : ""}</p>
-    {action.error ? <p role="alert">{t`Device change failed. Please retry.`}</p> : null}
+    {quotaRefusal ? <ErrorText message={adapterErrorMessage(action.error)} /> : !confirmRevoke ? <ErrorBlock error={action.error}
+      onRetry={action.variables && isRetryable(action.error) ? () => action.mutate(action.variables!) : undefined} /> : null}
     <DangerZone title={t`Revoke device`} consequence={t`Stops signed requests immediately. Enroll the device again to reactivate it.`}
       action={{ label: t`Revoke device`, disabled: action.isPending || device.status === "revoked", disabledReason: device.status === "revoked" ? t`This device is already revoked.` : t`Wait for the current change to finish.`, onClick: () => setConfirmRevoke(true) }} />
     <ConfirmDialog open={confirmRevoke} onCancel={() => setConfirmRevoke(false)} title={t`Revoke device`}
-      onConfirm={() => action.mutate("revoke")} pending={action.isPending} tone="danger"
+      onConfirm={() => action.mutate("revoke")} pending={action.isPending} tone="danger" error={action.error}
       message={t`This immediately stops signed requests from this device. Re-enrollment is required to activate it again.`} />
   </section>;
 }

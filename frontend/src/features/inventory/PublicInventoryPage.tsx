@@ -32,6 +32,7 @@ import { useInventoryCart } from "./publicInventory/useInventoryCart";
 import { usePublicCategories, usePublicInventory, useTenantBootstrap } from "./usePublicInventory";
 import { SearchField } from "../../components/ui/SearchField";
 import { isRetryable } from "../../lib/api/errors";
+import { useOutstandingSelfCheckout } from "../members/borrowingHistoryApi";
 
 const PAGE_SIZE = 24;
 
@@ -76,6 +77,9 @@ export function PublicInventoryPage({ embedded, resolvedSlug, inheritBranding = 
     t`Makerspace`;
   const modules = tenant.mode === "single" ? tenant.modules : new Set(bootstrap?.modules ?? []);
   const requestEnabled = modules.has("request_workflow");
+  const selfCheckout = bootstrap?.features.includes("inventory.self_checkout");
+  const outstanding = useOutstandingSelfCheckout(bootstrap?.makerspace.id, session.owner ?? "",
+    bootstrap?.makerspace.request_access !== "contact" && !selfCheckout);
   const categories = categoriesQuery.data ?? [];
   const products = inventoryQuery.data?.results ?? [];
   const pageCount = Math.max(
@@ -101,14 +105,14 @@ export function PublicInventoryPage({ embedded, resolvedSlug, inheritBranding = 
     {categoriesQuery.error ? <ErrorBlock error={categoriesQuery.error} onRetry={isRetryable(categoriesQuery.error) ? () => { void categoriesQuery.refetch(); } : undefined} /> : null}
     <CatalogSidebar categories={categories} view={view} onSelect={selectView} />
     <Card><form className="flex flex-wrap items-end gap-3" onSubmit={submitSearch}>
-      <Field className="min-w-0 flex-1" label={t`Search inventory`}><SearchField fixedIcon adornmentClassName="text-on-success" className="desk-input w-full bg-success text-on-success placeholder:text-on-success" placeholder={t`Search tools, machines, kits, or materials`} value={searchInput} onChange={event => setSearchInput(event.target.value)} /></Field>
+      <Field className="min-w-0 flex-1" label={t`Search inventory`}><SearchField fixedIcon className="desk-input w-full" placeholder={t`Search tools, machines, kits, or materials`} value={searchInput} onChange={event => setSearchInput(event.target.value)} /></Field>
       <button className="desk-button-brand" type="submit">{t`Search`}</button>
       {query ? <button className="desk-button" type="button" onClick={() => { setSearchInput(""); setQuery(""); setPage(1); }}>{t`Clear`}</button> : null}
     </form></Card>
     <QueryContent state={state} isEmpty={!products.length} empty={{ message: query ? t`No matching items. Try another search.` : t`No public items yet. Check back soon.`, action: query ? { label: t`Clear search`, onClick: () => { setSearchInput(""); setQuery(""); setPage(1); } } : undefined }}>
     {/* Columns come from the space the catalogue actually has (it shares the row with the request panel
       at xl, and with the request column on the desk kiosk), not from the viewport width. */}
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-4">{products.map(product => <ProductCard key={product.id} product={product}
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-4">{products.map(product => <ProductCard key={product.id} product={product} requestable={requestEnabled}
       quantity={cart[product.id]?.quantity ?? 0} onDecrement={() => decrementItem(product)} onIncrement={() => incrementItem(product)}
       onOpenDetails={() => setSelectedProduct(product)} detailUrl={tenantPath(`items/${product.id}`)} eventsOn={modules.has("events")} />)}</div>
     <Pagination page={page} totalPages={pageCount} count={inventoryQuery.data?.count} pageSize={PAGE_SIZE} onChange={setPage} disabled={inventoryQuery.isFetching} />
@@ -137,9 +141,11 @@ export function PublicInventoryPage({ embedded, resolvedSlug, inheritBranding = 
   const contextualLocked = useSyncExternalStore(listener => pendingOwner.subscribe(listener), () => pendingOwner.has(requestScope), () => false);
   const request = <PublicRequestPanel items={selectedItems} makerspaceSlug={makerspaceSlug} onClear={clearCart} disabled={!requestEnabled} requestAccess={bootstrap?.makerspace.request_access}
     activeTab={requestTab} onActiveTabChange={setRequestTab} draft={requestDraft} features={bootstrap?.features} makerspaceId={bootstrap?.makerspace.id} modules={[...modules]} pendingOwner={pendingOwner} contextualLocked={contextualLocked} onContextSuccess={contextSuccess} planConfirmed={planSuccessScope === requestScope} onNewRequest={() => setPlanSuccessScope(undefined)} />;
+  const consumables = bootstrap?.features.includes("inventory.consumables");
   const totalItems = selectedItems.reduce((total, item) => total + item.quantity, 0);
-  const aside: PublicActionCardProps = { title: t`Your request`, form: request, state: "open", mobileBar: { summary: plural(totalItems, { one: "Request - # item", other: "Request - # items" }), label: t`Review request`, onOpen: () => setRequestTab("borrow"),
-    secondary: requestEnabled && bootstrap?.features.includes("inventory.self_checkout") ? { label: t`Scan a tool`, onOpen: () => setRequestTab("scan") } : undefined } };
+  const aside: PublicActionCardProps = { title: t`Your request`, form: request, state: "open", mobileBar: requestEnabled || consumables ? { summary: plural(totalItems, { one: "Request - # item", other: "Request - # items" }), label: t`Review request`, onOpen: () => setRequestTab("borrow"),
+    secondary: selfCheckout || outstanding.data ? { label: selfCheckout ? t`Scan a tool` : t`Return a tool`, onOpen: () => setRequestTab("scan") }
+      : undefined } : outstanding.data ? { summary: t`Returning equipment`, label: t`Return a tool`, onOpen: () => setRequestTab("scan") } : undefined };
   // A composed public page owns its palette; the standalone catalogue and desk still apply tenant branding.
   return <div style={inheritBranding ? undefined : brandStyle}>
     {!embedded ? <PageMetadata title={t`Inventory · ${displayName}`} description={t`Browse public tools and equipment at ${displayName}.`} path={tenantPath("inventory")} image={bootstrap?.makerspace.cover_image_url || bootstrap?.makerspace.logo_url} siteName={displayName} /> : null}

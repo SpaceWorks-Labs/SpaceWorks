@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { machineRefusalText } from "../../machineRefusals";
 import { ConfirmDialog, ListRow, StatusPill, OverflowMenu } from "../../../../components/ui";
 import { MachineTabContent } from "./MachineTabContent";
 import { useState } from "react";
@@ -14,6 +15,7 @@ import {
   type ConsumableMeasurement,
   type MachineConsumable,
 } from "../../machinesApi";
+import { invalidateInventoryViews } from "../../queryInvalidation";
 import { BoxArt } from "../../../../components/BoxSpinner";
 
 export function ConsumablesTab({ machineId, canEdit, canOperate }: {
@@ -44,14 +46,7 @@ export function ConsumablesTab({ machineId, canEdit, canOperate }: {
   // UX-B P2 stale lists: a link, unlink or logged use also changes the space's merged consumables list and,
   // for a count consumable, the inventory product's stock. The tab has no space id, so those lists are
   // refreshed by key prefix; only mounted queries refetch.
-  const refresh = () => Promise.all([
-    queryClient.invalidateQueries({ queryKey: machineKeys.consumables(machineId) }),
-    queryClient.invalidateQueries({ queryKey: machineKeys.consumableCandidates(machineId) }),
-    queryClient.invalidateQueries({ queryKey: ["consumables"] }),
-    queryClient.invalidateQueries({ queryKey: ["inventory"] }),
-    queryClient.invalidateQueries({ queryKey: ["inventory-all"] }),
-    queryClient.invalidateQueries({ queryKey: ["reorder-suggestions"] }),
-  ]);
+  const refresh = () => invalidateInventoryViews(queryClient);
   const link = useMutation({
     mutationFn: () => linkMachineConsumable(machineId, measurement === "count" ? {
       measurement,
@@ -126,12 +121,12 @@ export function ConsumablesTab({ machineId, canEdit, canOperate }: {
           </button>
         </form>
       ) : null}
-      {link.error instanceof Error ? <p role="alert" className="text-sm text-danger">{link.error.message}</p> : null}
+      {link.error instanceof Error ? <p role="alert" className="text-sm text-danger">{machineRefusalText(link.error)}</p> : null}
       <ConfirmDialog open={unlinking !== null} tone="danger" title={t`Unlink ${unlinkingName}?`}
         message={unlinking?.measurement === "grams"
           ? t`${unlinkingName} is no longer tracked on this machine, and the ${unlinking.remaining ?? "0.00"} g balance kept here is deleted.`
           : t`${unlinkingName} is no longer tracked on this machine. Its inventory stock does not change.`}
-        confirmLabel={unlink.isPending ? t`Unlinking…` : t`Unlink`} pending={unlink.isPending} error={unlink.error}
+        confirmLabel={unlink.isPending ? t`Unlinking…` : t`Unlink`} pending={unlink.isPending} error={unlink.error ? new Error(machineRefusalText(unlink.error)) : undefined}
         onCancel={() => { setUnlinking(null); unlink.reset(); }}
         onConfirm={() => { if (unlinking) unlink.mutate(unlinking.id); }} />
     </section>
@@ -151,6 +146,7 @@ function ConsumableRow({ item, machineId, canOperate, canEdit, removing, onRemov
   const balance = item.measurement === "count" ? item.available : Number(item.remaining);
   const threshold = item.low_threshold === null ? null : Number(item.low_threshold);
   const isLow = threshold !== null && balance !== null && Number(balance) <= threshold;
+  const unavailable = item.can_log === false;
   const log = useMutation({
     mutationFn: () => logMachineConsumption(machineId, item.id, quantity),
     onSuccess: async () => { setQuantity(""); await onLogged(); },
@@ -158,9 +154,12 @@ function ConsumableRow({ item, machineId, canOperate, canEdit, removing, onRemov
 
   return (
     <div className="grid gap-3">
-      <ListRow title={item.product_name ?? item.label} meta={<>{item.measurement === "count" ? t`${item.available ?? 0} available` : t`${item.remaining ?? "0.00"} g remaining`}{item.note ? <span className="block">{item.note}</span> : null}</>}
-        right={<div className="flex flex-wrap gap-2">{isLow ? <StatusPill label={t`Low`} tone="warn" /> : null}{canEdit ? <OverflowMenu actions={[{ label: t`Unlink`, tone: "danger", confirms: true, disabled: removing, disabledReason: t`Wait for the current change to finish.`, onClick: onRemove }]} /> : null}</div>} />
-      {canOperate ? (
+      <ListRow title={item.product_name ?? item.label} meta={<>{unavailable
+        ? t`The linked product is unavailable. Use an active quantity-tracked product.`
+        : item.measurement === "count" ? t`${item.available ?? 0} available` : t`${item.remaining ?? "0.00"} g remaining`}
+        {item.note ? <span className="block">{item.note}</span> : null}</>}
+        right={<div className="flex flex-wrap gap-2">{unavailable ? <StatusPill label={t`Unavailable`} tone="warn" /> : isLow ? <StatusPill label={t`Low`} tone="warn" /> : null}{canEdit ? <OverflowMenu actions={[{ label: t`Unlink`, tone: "danger", confirms: true, disabled: removing, disabledReason: t`Wait for the current change to finish.`, onClick: onRemove }]} /> : null}</div>} />
+      {canOperate && !unavailable ? (
         <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); log.mutate(); }}>
           <label className="eyebrow grid gap-1">{t`Use (${item.measurement})`}<input className="desk-input w-32" type="number" min={item.measurement === "count" ? "1" : "0.01"}
               step={item.measurement === "count" ? "1" : "0.01"} value={quantity}
@@ -171,7 +170,7 @@ function ConsumableRow({ item, machineId, canOperate, canEdit, removing, onRemov
           </button>
         </form>
       ) : null}
-      {log.error instanceof Error ? <p role="alert" className="mt-2 text-sm text-danger">{log.error.message}</p> : null}
+      {log.error instanceof Error ? <p role="alert" className="mt-2 text-sm text-danger">{machineRefusalText(log.error)}</p> : null}
     </div>
   );
 }

@@ -61,15 +61,9 @@ EXEMPTIONS = {
     'apps/data_export/restore_hooks.py::invalidate_download_tokens_after_restore::update#1': (
         '4e9e95d75df84d5ffdea2d0f8913cabf364c2a67e6aa63a4d73079ccb75b3743',
         'restore hook that blanks the bearer digest/expiry columns to constants (CLEARED_DOWNLOAD_BEARER) on rows that still hold one; idempotent and no value is derived from a read'),
-    'apps/data_export/services.py::consume_download_token::update#1': (
-        'c4cdd38283511650ac33008758642ac9910ee5ddb5c01741d82ddeca28e9ec64',
-        'DataExportJob fetched select_for_update inside transaction.atomic; the single-use consumed_at stamp is checked and written under that row lock'),
     'apps/data_export/services.py::create_export_job::create#1': (
         'ff5d5e3fb89acee5a04dfb34a86563bc1bf5d77b844c33b128ead84e6e0434cc',
         'Makerspace row select_for_update inside transaction.atomic serialises the quota check and the new DataExportJob insert (docstring states this)'),
-    'apps/data_export/services.py::issue_download_token::update#1': (
-        '830091d3ada73ca5fe4d31daa9a195873658921bcb8af39e9d6b3b95b6681cbb',
-        'DataExportJob fetched select_for_update inside transaction.atomic; availability and expiry are checked on the locked row before the digest is replaced'),
     'apps/data_export/subject_services.py::create_subject_export::create#1': (
         'c726ab6960346b9769159e326df22371191d1963df9b67b6a47ceca71c3ab413',
         'subject_write gate plus require_feature_locked (locks the makerspace row); the once-per-day throttle check, quota check and job insert run under that lock'),

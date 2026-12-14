@@ -2,8 +2,10 @@ from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.boxes.models import ScanCaptureSource
 from apps.hardware_requests.self_checkout_serializers import PublicToolLoanSerializer
 from apps.hardware_requests.serializers import ReturnItemResolutionSerializer
+from apps.hardware_requests.return_helpers import remaining_quantity
 from apps.inventory.models import InventoryAsset, TrackingMode
 from apps.inventory.kit_serializers import KitCountsField
 
@@ -44,9 +46,10 @@ class DirectLoanReturnSerializer(serializers.Serializer):
     evidence_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     notes = serializers.CharField(max_length=2000)
     qr_payload = serializers.CharField(max_length=64, required=False, allow_blank=True)
-    # Optional + may be empty: a container-only direct loan carries no request
-    # items, so a return resolves nothing. Loans WITH outstanding units still
-    # require full resolution, enforced in return_direct_loan.
+    capture_source = serializers.ChoiceField(
+        choices=[ScanCaptureSource.MANUAL, ScanCaptureSource.CAMERA], required=False, default="")
+    allow_partial = serializers.BooleanField(required=False, default=False)
+    # A container-only direct loan carries no request items to resolve.
     resolutions = ReturnItemResolutionSerializer(many=True, required=False, default=list, max_length=500)
 
     def validate(self, attrs):
@@ -128,9 +131,7 @@ class DirectLoanSerializer(PublicToolLoanSerializer):
                 )
         result = []
         for item in items:
-            remaining = item.issued_quantity - (
-                item.returned_quantity + item.damaged_quantity + item.missing_quantity
-            )
+            remaining = remaining_quantity(item)
             if remaining <= 0:
                 continue
             is_individual = item.product.tracking_mode == TrackingMode.INDIVIDUAL

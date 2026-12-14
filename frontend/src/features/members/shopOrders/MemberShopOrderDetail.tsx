@@ -19,6 +19,8 @@ export function MemberShopOrderDetail({ orderId, backHref }: { orderId: number; 
     onSuccess: order => {
       client.setQueryData(shopKeys.memberOrder(orderId), order);
       void client.invalidateQueries({ queryKey: ["member-shop-orders"] });
+      void client.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === "member"
+        && (queryKey[1] === "restricted-payments" || queryKey[2] === "payments") });
     },
   });
   const missing = cancel.error instanceof StructuredApiError && cancel.error.status === 404

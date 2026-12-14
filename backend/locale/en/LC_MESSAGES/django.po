@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-06 01:31+0000\n"
+"POT-Creation-Date: 2026-12-14 13:46+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -241,6 +241,13 @@ msgstr ""
 
 msgid "Sign in to review the staff authority change history."
 msgstr ""
+
+msgid "SECRET_KEY is weak or a placeholder and DEBUG is False."
+msgstr "SECRET_KEY is weak or a placeholder and DEBUG is False."
+
+msgid "Set SECRET_KEY to a randomly generated value of at least 32 characters."
+msgstr ""
+"Set SECRET_KEY to a randomly generated value of at least 32 characters."
 
 msgid "Media delivery requires its own single-use capability"
 msgstr ""
@@ -1121,6 +1128,9 @@ msgid ""
 "Staff need a second factor. Add a passkey before removing the authenticator."
 msgstr ""
 
+msgid "This password may not be blank."
+msgstr ""
+
 #, python-brace-format
 msgid "Your {value} {value2} code is {code}. It expires in {value3} minutes."
 msgstr ""
@@ -1129,6 +1139,12 @@ msgid "Use at most 254 characters."
 msgstr ""
 
 msgid "Use 1 to 30 days."
+msgstr ""
+
+msgid "Revoke the existing invitation before changing its roles."
+msgstr ""
+
+msgid "An invitation to this address is already open."
 msgstr ""
 
 msgid "This invitation is no longer open."
@@ -1467,6 +1483,9 @@ msgstr ""
 msgid "Only a global superadmin may rotate a client with privileged scopes."
 msgstr ""
 
+msgid "This API client changed. Refresh it before rotating its secret."
+msgstr ""
+
 msgid "Must be a makerspace id."
 msgstr ""
 
@@ -1488,6 +1507,9 @@ msgstr ""
 msgid "Use approve or decline."
 msgstr ""
 
+msgid "Multiple items have this name. Rename one before importing this row."
+msgstr ""
+
 msgid "Verify mode needs the unit that will review the rows."
 msgstr ""
 
@@ -1501,6 +1523,21 @@ msgstr ""
 #| msgid "The organization \"{name}\" is waiting for review."
 msgid "No row is waiting for review."
 msgstr "The organization \"{name}\" is waiting for review."
+
+msgid "Save the JSON file as UTF-8 and try again."
+msgstr ""
+
+msgid "Save the file as CSV UTF-8 and try again."
+msgstr ""
+
+msgid "This item name appears more than once in the file."
+msgstr ""
+
+msgid "This row matches an archived item."
+msgstr ""
+
+msgid "Quantity columns are ignored when updating existing items."
+msgstr ""
 
 msgid "You need QR management permission to link QR codes."
 msgstr ""
@@ -1529,6 +1566,18 @@ msgid ""
 msgstr ""
 
 msgid "Must be a string."
+msgstr ""
+
+msgid "Must be an integer."
+msgstr ""
+
+msgid "Quantity is out of range."
+msgstr ""
+
+msgid "New items must start with all stock available and other buckets empty."
+msgstr ""
+
+msgid "Enable asset units before creating an individually tracked item."
 msgstr ""
 
 msgid "Choose a file to import."
@@ -1609,15 +1658,26 @@ msgstr ""
 msgid "Invalid public availability mode."
 msgstr ""
 
-msgid "Individual-tracked items start with all stock available."
+msgid "Use the quantity adjustment workflow after creation."
 msgstr ""
 
-msgid "Available quantity cannot exceed total quantity."
+msgid "New items cannot start with stock in workflow-owned buckets."
+msgstr ""
+
+msgid "New items must start with all stock available."
+msgstr ""
+
+msgid "New items cannot start with stock on the fix shelf."
 msgstr ""
 
 msgid ""
 "Tracking mode cannot be edited directly. Use the convert-tracking action so "
 "units are created or collapsed safely."
+msgstr ""
+
+msgid ""
+"This inventory item changed while you were editing it. Reload it before "
+"saving again."
 msgstr ""
 
 msgid ""
@@ -1680,6 +1740,16 @@ msgid ""
 msgstr ""
 
 msgid "Only a superadmin can set per-space resource limits."
+msgstr ""
+
+msgid ""
+"Send a feature change and its version together, without a full feature list."
+msgstr ""
+
+msgid "Features changed. Reload before trying again."
+msgstr ""
+
+msgid "A feature cannot be enabled and disabled in the same change."
 msgstr ""
 
 msgid "This endpoint does not accept request fields."
@@ -1768,6 +1838,12 @@ msgid "Only a custom-days interval takes a day count."
 msgstr ""
 
 msgid "This amount has more decimals than the currency allows."
+msgstr ""
+
+msgid "Select each credit only once."
+msgstr ""
+
+msgid "Enter the currency used for the renewal."
 msgstr ""
 
 msgid "A Telegram destination needs a chat id."
@@ -1859,10 +1935,24 @@ msgstr ""
 msgid "Only assets on the fix shelf can be moved back to inventory."
 msgstr ""
 
+msgid "Only individual-tracked units can be retired."
+msgstr ""
+
+#, fuzzy
+#| msgid "This feature is turned off here."
+msgid "This unit is already retired."
+msgstr "This feature is turned off here."
+
+msgid "Cannot retire a unit that is reserved or out on loan."
+msgstr ""
+
 msgid "Uploaded file could not be parsed."
 msgstr ""
 
 msgid "Import failed due to a data conflict; no changes were applied."
+msgstr ""
+
+msgid "Correct the flagged rows before applying the import."
 msgstr ""
 
 msgid "Uploaded file could not be read."
@@ -1880,10 +1970,18 @@ msgstr ""
 msgid "No account matches that person."
 msgstr ""
 
+#, fuzzy
+#| msgid "Choose a valid timezone."
+msgid "Give a valid member id."
+msgstr "Choose a valid timezone."
+
 msgid "No account matches that member."
 msgstr ""
 
 msgid "Not allowed to manage this makerspace."
+msgstr ""
+
+msgid "A conversion can create at most 500 units."
 msgstr ""
 
 msgid "Use csv or xlsx."
@@ -1924,13 +2022,23 @@ msgstr ""
 msgid "Use an ISO 8601 date and time."
 msgstr ""
 
+#, fuzzy
+#| msgid "Choose a valid timezone."
+msgid "Enter a valid machine ID."
+msgstr "Choose a valid timezone."
+
+msgid "Unexpected field."
+msgstr ""
+
+#, fuzzy
+#| msgid "Use a single line for the subject."
+msgid "Use positive job IDs as keys."
+msgstr "Use a single line for the subject."
+
 msgid "Every job must be one you manage in this makerspace."
 msgstr ""
 
 msgid "This batch has jobs outside your machine scope."
-msgstr ""
-
-msgid "Must be an integer."
 msgstr ""
 
 msgid "Attachment is not available."
@@ -1946,6 +2054,14 @@ msgid "Use YYYY-MM-DD dates."
 msgstr ""
 
 msgid "A machine type with this slug already exists."
+msgstr ""
+
+msgid "Retire active pools in another unit before changing the metering unit."
+msgstr ""
+
+msgid ""
+"Finish jobs in progress or with reserved stock before changing the metering "
+"unit."
 msgstr ""
 
 msgid "Built-in machine types cannot be changed."
@@ -2209,10 +2325,16 @@ msgstr ""
 msgid "The Metabase embedding secret is at least 32 characters."
 msgstr ""
 
+msgid "The API client's makerspace changed. Reload it before editing."
+msgstr ""
+
 msgid "Makerspace code"
 msgstr ""
 
 msgid "Legacy public API key"
+msgstr ""
+
+msgid "This API client edit is stale. Reload the form and try again."
 msgstr ""
 
 msgid "Approve selected API key requests and issue clients"
@@ -2231,6 +2353,9 @@ msgid "Staff read scopes require a tenant-bound server client."
 msgstr ""
 
 msgid "At least one API-client scope is required."
+msgstr ""
+
+msgid "Revoke an active access token before creating another."
 msgstr ""
 
 msgid "The one space staff scopes apply to."
@@ -2327,7 +2452,15 @@ msgstr ""
 msgid "Only a person's account can hold access tokens."
 msgstr ""
 
+msgid ""
+"This token was already created. If you did not receive it, revoke it before "
+"creating a replacement."
+msgstr ""
+
 msgid "You hold no staff role in that space."
+msgstr ""
+
+msgid "The Idempotency-Key is too long."
 msgstr ""
 
 msgid "Timed out"
@@ -2491,6 +2624,9 @@ msgstr ""
 
 msgid "Api key request rejected"
 msgstr ""
+
+msgid "API key request resolution note updated"
+msgstr "API key request resolution note updated"
 
 msgid "Auth oidc browser attempt consumed"
 msgstr ""
@@ -2975,6 +3111,21 @@ msgstr ""
 msgid "Report downloaded"
 msgstr ""
 
+msgid "Background report export queued"
+msgstr ""
+
+msgid "Background report export ready"
+msgstr ""
+
+msgid "Report download authorized"
+msgstr ""
+
+msgid "Background report export failed"
+msgstr ""
+
+msgid "Background report export expired"
+msgstr ""
+
 msgid "Report previewed"
 msgstr ""
 
@@ -3198,7 +3349,7 @@ msgstr ""
 msgid "Unclaimed prize forfeited"
 msgstr ""
 
-msgid "Prize money owed back (disqualification or result correction)"
+msgid "Prize money owed back"
 msgstr ""
 
 msgid "Prize money repaid"
@@ -3208,6 +3359,15 @@ msgid "Prize money recovery waived"
 msgstr ""
 
 msgid "Event deposits settled by staff"
+msgstr ""
+
+msgid "Deposit could not be closed"
+msgstr ""
+
+msgid "Unfinished deposit closures retried"
+msgstr ""
+
+msgid "Team charge could not be closed"
 msgstr ""
 
 msgid "Deposit kept after a no-show"
@@ -3259,6 +3419,12 @@ msgid "Evidence viewed"
 msgstr ""
 
 msgid "Inventory asset moved makerspace"
+msgstr ""
+
+msgid "Inventory asset retired"
+msgstr ""
+
+msgid "Asset problem report triaged"
 msgstr ""
 
 msgid "Inventory asset updated"
@@ -3354,6 +3520,15 @@ msgstr ""
 msgid "Request issued"
 msgstr ""
 
+msgid "Request issued with fewer units"
+msgstr ""
+
+msgid "Request item rejected at handover"
+msgstr ""
+
+msgid "Request closed with issue"
+msgstr ""
+
 msgid "Request rejected"
 msgstr ""
 
@@ -3361,6 +3536,9 @@ msgid "Loan renewed"
 msgstr ""
 
 msgid "Request return due updated"
+msgstr ""
+
+msgid "Overdue return reminder attempted"
 msgstr ""
 
 msgid "Borrower email code refused"
@@ -3430,6 +3608,11 @@ msgstr "Payee details submitted"
 
 msgid "Test attempt graded by staff"
 msgstr ""
+
+#, fuzzy
+#| msgid "Payee details submitted"
+msgid "Test attempts exported"
+msgstr "Payee details submitted"
 
 msgid "Profile photo updated"
 msgstr ""
@@ -3909,6 +4092,12 @@ msgstr ""
 msgid "Event shift hours imported"
 msgstr ""
 
+msgid "Imported volunteer hours corrected"
+msgstr ""
+
+msgid "Reviewed volunteer credit needs correction"
+msgstr ""
+
 msgid "Volunteer credit earned"
 msgstr ""
 
@@ -3916,6 +4105,25 @@ msgid "Volunteer credit applied to a charge"
 msgstr ""
 
 msgid "Volunteer credit voided"
+msgstr ""
+
+msgid "Volunteer credit linked to a renewal"
+msgstr ""
+
+#, fuzzy
+#| msgid "Reimbursement requested"
+msgid "Volunteer credit restored"
+msgstr "Reimbursement requested"
+
+#, fuzzy
+#| msgid "Contributor event cancelled"
+msgid "Credit-covered renewal cancelled"
+msgstr "Contributor event cancelled"
+
+msgid "Renewal cancellation needs credit review"
+msgstr ""
+
+msgid "Renewal cancellation credit review resolved"
 msgstr ""
 
 #, fuzzy
@@ -4025,7 +4233,13 @@ msgstr ""
 msgid "Machine access revoked"
 msgstr ""
 
+msgid "Certification conversion repaired"
+msgstr ""
+
 msgid "Machine open to all members changed"
+msgstr ""
+
+msgid "Machine test requirement changed"
 msgstr ""
 
 msgid "Consumable pool reconcile clamped"
@@ -4056,6 +4270,14 @@ msgid "Machine service file deleted"
 msgstr ""
 
 msgid "Machine service file staged"
+msgstr ""
+
+#, fuzzy
+#| msgid "Loan return deadline changed"
+msgid "Public printer queue changed"
+msgstr "Loan return deadline changed"
+
+msgid "Machine job charge could not be recorded"
 msgstr ""
 
 msgid "Machine type created"
@@ -4184,6 +4406,9 @@ msgstr ""
 msgid "Makerspace return policy updated"
 msgstr ""
 
+msgid "Makerspace storage usage reconciled"
+msgstr ""
+
 msgid "Makerspace subdomain provisioned"
 msgstr ""
 
@@ -4216,6 +4441,9 @@ msgstr ""
 
 msgid "Membership approved"
 msgstr ""
+
+msgid "Membership dues cancellation failed"
+msgstr "Membership dues cancellation failed"
 
 msgid "Membership invitation claimed"
 msgstr ""
@@ -4542,6 +4770,9 @@ msgid "Stocktake schedule created"
 msgstr ""
 
 msgid "Stocktake schedule deleted"
+msgstr ""
+
+msgid "Stocktake schedule skipped"
 msgstr ""
 
 msgid "Stocktake schedule updated"
@@ -4920,6 +5151,11 @@ msgstr ""
 msgid "Member card printed"
 msgstr ""
 
+#, fuzzy
+#| msgid "Payout hold released"
+msgid "Payment release failed"
+msgstr "Payout hold released"
+
 msgid "Member card reissued"
 msgstr ""
 
@@ -5049,6 +5285,9 @@ msgstr ""
 msgid "Backup archive failed"
 msgstr ""
 
+msgid "Nightly backups failed repeatedly"
+msgstr ""
+
 msgid "Backup archive imported"
 msgstr ""
 
@@ -5059,6 +5298,12 @@ msgid "Backup download url issued"
 msgstr ""
 
 msgid "Backup downloaded"
+msgstr ""
+
+msgid "Backup download could not be opened"
+msgstr ""
+
+msgid "Backup artifact bytes deleted"
 msgstr ""
 
 msgid "Backup quarantine acknowledged"
@@ -5082,6 +5327,26 @@ msgstr ""
 msgid "Backup restore requested"
 msgstr ""
 
+#, fuzzy
+#| msgid "Project amended"
+msgid "Restore stage changed"
+msgstr "Project amended"
+
+msgid "Restore paused"
+msgstr ""
+
+msgid "Restore object transfer attempted"
+msgstr ""
+
+msgid "Email delivery uncertain"
+msgstr ""
+
+msgid "Restore object rollback attempted"
+msgstr ""
+
+msgid "Expired rollback object removed"
+msgstr ""
+
 msgid "Backup settings updated"
 msgstr ""
 
@@ -5097,7 +5362,16 @@ msgstr ""
 msgid "Data export downloaded"
 msgstr ""
 
+msgid "Data export download could not be opened"
+msgstr ""
+
+msgid "Expired data export removed"
+msgstr ""
+
 msgid "Data export requested"
+msgstr ""
+
+msgid "Data export started"
 msgstr ""
 
 msgid "Email notification rules updated"
@@ -5241,6 +5515,11 @@ msgstr ""
 msgid "Report rollup backfill completed"
 msgstr ""
 
+#, fuzzy
+#| msgid "Deployment backup failed"
+msgid "Report rollup failed"
+msgstr "Deployment backup failed"
+
 msgid "Report rollup finalized"
 msgstr ""
 
@@ -5257,6 +5536,15 @@ msgid "Report schedule delivered"
 msgstr ""
 
 msgid "Report schedule failed"
+msgstr ""
+
+msgid "Scheduled report file queued for cleanup"
+msgstr ""
+
+msgid "Scheduled report file cleanup failed"
+msgstr ""
+
+msgid "Scheduled report file removed"
 msgstr ""
 
 msgid "Report schedule skipped"
@@ -5335,6 +5623,9 @@ msgid "Deployment managed adopted"
 msgstr ""
 
 msgid "Deployment managed initialized"
+msgstr ""
+
+msgid "Pre-1.0 database schema repaired"
 msgstr ""
 
 msgid "Email budget deferred"
@@ -6478,6 +6769,12 @@ msgstr ""
 msgid "Paid order could not be seated"
 msgstr ""
 
+msgid "Paid seat could not be claimed"
+msgstr ""
+
+msgid "Unused order code redemptions restored"
+msgstr ""
+
 msgid "Ticket order cancelled"
 msgstr ""
 
@@ -6537,6 +6834,11 @@ msgstr ""
 
 msgid "Venue fee charged"
 msgstr ""
+
+#, fuzzy
+#| msgid "Payout hold released"
+msgid "Venue fee charge failed"
+msgstr "Payout hold released"
 
 msgid "Room booking linked to the event"
 msgstr ""
@@ -6790,6 +7092,17 @@ msgstr ""
 msgid "Crew order changed"
 msgstr ""
 
+msgid "Event sponsor added"
+msgstr ""
+
+#, fuzzy
+#| msgid "Event duty or mentor booking updated"
+msgid "Event sponsor updated"
+msgstr "Event duty or mentor booking updated"
+
+msgid "Event sponsor deleted"
+msgstr ""
+
 msgid "Judging scores exported"
 msgstr ""
 
@@ -6830,6 +7143,16 @@ msgstr "Claim window opened"
 
 msgid "Payment window ran out and the place was released"
 msgstr ""
+
+#, fuzzy
+#| msgid "Claim window opened"
+msgid "Payment window cleared"
+msgstr "Claim window opened"
+
+#, fuzzy
+#| msgid "Claim window opened"
+msgid "Payment windows cleared for the event"
+msgstr "Claim window opened"
 
 msgid "Check-in lists reordered"
 msgstr ""
@@ -7332,6 +7655,9 @@ msgstr ""
 msgid "Project teammate invitation declined"
 msgstr "Contributor invitation declined"
 
+msgid "Project teammate invitation cancelled"
+msgstr ""
+
 #, fuzzy
 #| msgid "Project locked"
 msgid "Project invitation block lifted"
@@ -7661,15 +7987,15 @@ msgstr ""
 msgid "The residual-risk acknowledgement must match exactly."
 msgstr ""
 
+msgid "The selected archive is not available."
+msgstr ""
+
 msgid "Only full-deployment archives can be restored by Phase 5A."
 msgstr ""
 
 msgid ""
 "Restore refused [format_unsupported]: the deployment archive format is "
 "unsupported."
-msgstr ""
-
-msgid "The selected archive is not available."
 msgstr ""
 
 msgid "A restore cannot be requested while recovery is already active."
@@ -7691,10 +8017,13 @@ msgstr ""
 msgid "Restore operation not found."
 msgstr ""
 
-msgid "This restore is not awaiting a decision under quiescence."
+msgid "Choose proceed, reset, or abort."
 msgstr ""
 
-msgid "Choose proceed, reset, or abort."
+msgid "A decision has already been recorded for this restore."
+msgstr ""
+
+msgid "This restore is not awaiting a decision under quiescence."
 msgstr ""
 
 msgid ""
@@ -8377,9 +8706,6 @@ msgstr ""
 msgid "Cannot transition booking from %(from)s to confirmed."
 msgstr ""
 
-msgid "Inactive spaces cannot approve bookings."
-msgstr ""
-
 msgid "Ended bookings cannot be approved."
 msgstr ""
 
@@ -8572,6 +8898,11 @@ msgstr ""
 msgid "Space is already inactive."
 msgstr ""
 
+#, fuzzy
+#| msgid "This feature is turned off here."
+msgid "Space is already active."
+msgstr "This feature is turned off here."
+
 msgid "Only pending or confirmed bookings can be edited."
 msgstr ""
 
@@ -8644,6 +8975,11 @@ msgstr ""
 
 msgid "Image storage is unavailable."
 msgstr ""
+
+#, fuzzy
+#| msgid "Required email notices cannot be disabled."
+msgid "Retired units cannot be labelled."
+msgstr "Required email notices cannot be disabled."
 
 msgid "Select a product target."
 msgstr ""
@@ -8739,6 +9075,15 @@ msgstr ""
 msgid "A box cannot be its own ancestor."
 msgstr ""
 
+msgid "Camera"
+msgstr ""
+
+msgid "Manual"
+msgstr ""
+
+msgid "List"
+msgstr ""
+
 msgid "Member card"
 msgstr ""
 
@@ -8763,8 +9108,23 @@ msgstr ""
 msgid "Cannot rebind a QR with an outstanding loan."
 msgstr ""
 
+msgid "Cannot rebind a QR to archived inventory."
+msgstr ""
+
+msgid "Cannot rebind a unit linked to an open reviewed request."
+msgstr ""
+
+msgid "Cannot rebind a unit with an outstanding loan."
+msgstr ""
+
+msgid "Cannot rebind a reserved, issued or lost unit."
+msgstr ""
+
 msgid "Only products can be rebound across makerspaces."
 msgstr ""
+
+msgid "This makerspace already has a container with this label."
+msgstr "This makerspace already has a container with this label."
 
 msgid "Provide exactly one of product_id or asset_id."
 msgstr ""
@@ -8965,6 +9325,9 @@ msgid "That file isn't a card design."
 msgstr ""
 
 msgid "This design file is from a newer or unknown version."
+msgstr ""
+
+msgid "This design has been archived."
 msgstr ""
 
 msgid "An image in this design was not uploaded to this space."
@@ -9482,6 +9845,12 @@ msgstr ""
 msgid "Your card job changed."
 msgstr ""
 
+#, python-brace-format
+msgid ""
+"Card email job finished. Queued {sent}. Failed {failed}, including {capped} "
+"over the limit."
+msgstr ""
+
 #, python-format
 msgid "Card job %(state)s"
 msgstr ""
@@ -9588,6 +9957,11 @@ msgstr ""
 
 msgid "No cleaned photo is waiting."
 msgstr ""
+
+#, fuzzy
+#| msgid "Loan return deadline changed"
+msgid "The original photo has changed."
+msgstr "Loan return deadline changed"
 
 msgid "Upload a PNG, JPEG or WebP photo."
 msgstr ""
@@ -9757,6 +10131,12 @@ msgstr ""
 msgid "Use background, watermark or image."
 msgstr ""
 
+msgid "This print reference belongs to a different batch."
+msgstr ""
+
+msgid "List each card once, including the card in the address."
+msgstr ""
+
 msgid "A revoked card cannot be printed."
 msgstr ""
 
@@ -9846,6 +10226,9 @@ msgstr ""
 msgid "Internal error"
 msgstr ""
 
+msgid "The export expired before it could start."
+msgstr ""
+
 msgid "Personal exports require the owner download endpoint."
 msgstr ""
 
@@ -9866,6 +10249,14 @@ msgstr ""
 
 msgid "Export storage is temporarily unavailable."
 msgstr ""
+
+msgid "The export worker did not finish before its deadline."
+msgstr ""
+
+#, fuzzy
+#| msgid "Stage shortlist decision available"
+msgid "The export worker is unavailable."
+msgstr "Stage shortlist decision available"
 
 msgid "Source superadmin access is required."
 msgstr ""
@@ -10137,6 +10528,19 @@ msgstr ""
 msgid "This adapter has no enabled binding that prints labels."
 msgstr ""
 
+#, fuzzy
+#| msgid "Published finalists available"
+msgid "This binding has no available camera."
+msgstr "Published finalists available"
+
+#, fuzzy
+#| msgid "Stage shortlist decision available"
+msgid "The adapter is not active."
+msgstr "Stage shortlist decision available"
+
+msgid "End the current watch before changing its options."
+msgstr ""
+
 msgid "This watch has no talk channel."
 msgstr ""
 
@@ -10144,6 +10548,9 @@ msgid "This operation ID was already used."
 msgstr ""
 
 msgid "Recording was not requested for this watch."
+msgstr ""
+
+msgid "A recording was already requested for this watch."
 msgstr ""
 
 msgid "Unknown or stale command."
@@ -11579,6 +11986,14 @@ msgstr ""
 msgid "Select only this sponsor's event tracks."
 msgstr ""
 
+msgid "This sponsor is in use. Set it inactive instead."
+msgstr ""
+
+#, fuzzy
+#| msgid "Choose machines of this makerspace."
+msgid "Choose tracks belonging to this event."
+msgstr "Choose machines of this makerspace."
+
 msgid "Use a team mapped to this practice run."
 msgstr ""
 
@@ -11595,6 +12010,9 @@ msgid "Import must match the current admitted roster."
 msgstr ""
 
 msgid "Review the current team mapping."
+msgstr ""
+
+msgid "Provide the sponsor version and an idempotency key."
 msgstr ""
 
 msgid "Credential generations are immutable; rotate instead."
@@ -11635,6 +12053,9 @@ msgid "Event management access is required."
 msgstr ""
 
 msgid "You cannot host events in that makerspace."
+msgstr ""
+
+msgid "The event check-in window changed. Download a new roster."
 msgstr ""
 
 msgid "Anonymous feedback needs certificates turned off."
@@ -12256,6 +12677,11 @@ msgstr ""
 msgid "Choose a role, or release the lock."
 msgstr ""
 
+#, fuzzy
+#| msgid "Choose a valid timezone."
+msgid "Use a ticket type ID."
+msgstr "Choose a valid timezone."
+
 msgid "Publish the event card design first."
 msgstr ""
 
@@ -12317,10 +12743,10 @@ msgstr ""
 msgid "The sponsor must cover this prize's track."
 msgstr ""
 
-msgid "Deposits for this event were already settled."
+msgid "Settle deposits after the event ends."
 msgstr ""
 
-msgid "Settle deposits after the event ends."
+msgid "Deposits for this event were already settled."
 msgstr ""
 
 msgid "Track capacity is temporarily unavailable."
@@ -12437,6 +12863,9 @@ msgid "A new payout uses expected_version 0."
 msgstr ""
 
 msgid "Tax deducted must be less than the gross prize."
+msgstr ""
+
+msgid "This project is no longer eligible for a payout."
 msgstr ""
 
 msgid "The sponsor pays this prize directly; record it as fulfilled."
@@ -12576,6 +13005,12 @@ msgstr ""
 msgid "This share was paid."
 msgstr ""
 
+msgid "Withdrawn after payout"
+msgstr ""
+
+msgid "Disqualified after payout"
+msgstr ""
+
 msgid "This recovery is already closed."
 msgstr ""
 
@@ -12596,7 +13031,10 @@ msgstr ""
 msgid "The shares add up to more than the prize ({total})."
 msgstr ""
 
-msgid "A payout is already recorded for this prize; reverse it first."
+msgid "Only declined shares can be changed after a payout."
+msgstr ""
+
+msgid "The new shares exceed the prize amount still available."
 msgstr ""
 
 msgid "This prize has a recorded outcome; its split is fixed."
@@ -12921,6 +13359,9 @@ msgid "Choose the team you are raising help for."
 msgstr ""
 
 msgid "You cannot visit this team."
+msgstr ""
+
+msgid "Help requests are closed for this event."
 msgstr ""
 
 msgid "Choose an available help category."
@@ -13646,6 +14087,9 @@ msgstr ""
 msgid "Choose at least one ticket."
 msgstr ""
 
+msgid "Use one basket line per ticket type."
+msgstr ""
+
 #, python-format
 msgid "At most %(max)s tickets per order."
 msgstr ""
@@ -13656,7 +14100,13 @@ msgstr ""
 msgid "That ticket type has sold out."
 msgstr ""
 
+msgid "Pay for the current ticket before changing its type."
+msgstr ""
+
 msgid "Only the ticket holder can change it."
+msgstr ""
+
+msgid "A ticket change is already awaiting payment."
 msgstr ""
 
 #, fuzzy
@@ -13682,7 +14132,13 @@ msgstr ""
 msgid "You already have a place at one of these occurrences."
 msgstr ""
 
+msgid "You already have a pass order awaiting payment."
+msgstr ""
+
 msgid "That pass is not on sale."
+msgstr ""
+
+msgid "You already have a pass for one of these occurrences."
 msgstr ""
 
 msgid "Deletion sources changed. Retry the command."
@@ -13897,6 +14353,9 @@ msgstr ""
 msgid "Unknown query parameter."
 msgstr ""
 
+msgid "Resolve the previous refund before readmitting."
+msgstr ""
+
 msgid "Event participants changed. Retry the command."
 msgstr ""
 
@@ -14098,6 +14557,14 @@ msgstr ""
 
 msgid "The source has no series."
 msgstr ""
+
+msgid "This Idempotency-Key was already used with a different payload."
+msgstr ""
+
+#, fuzzy
+#| msgid "Published finalists available"
+msgid "The original draft is no longer available."
+msgstr "Published finalists available"
 
 msgid "This event is not in a series."
 msgstr ""
@@ -14983,6 +15450,12 @@ msgid ""
 "a room."
 msgstr ""
 
+msgid "Idempotency-Key must contain up to 64 visible ASCII characters."
+msgstr ""
+
+msgid "A registration already exists for this email."
+msgstr ""
+
 msgid "Unknown status set."
 msgstr ""
 
@@ -15059,6 +15532,14 @@ msgid "Confirm that the old link stops working."
 msgstr ""
 
 msgid "Enter a valid UUID."
+msgstr ""
+
+#, fuzzy
+#| msgid "Choose a valid timezone."
+msgid "Choose a ticket type."
+msgstr "Choose a valid timezone."
+
+msgid "The verified shift credit was corrected to zero minutes."
 msgstr ""
 
 msgid "Delay must be between zero and 1440 minutes."
@@ -15186,10 +15667,24 @@ msgstr ""
 msgid "This attempt is already graded."
 msgstr "This feature is turned off here."
 
+msgid "Remove this test from machine access requirements first."
+msgstr ""
+
 msgid "Send the test as a form schema."
 msgstr ""
 
+msgid "Enter at most 200 characters."
+msgstr ""
+
 msgid "Send from and to as revision numbers."
+msgstr ""
+
+#, python-brace-format
+msgid "{option}: {answer}"
+msgstr ""
+
+#, python-brace-format
+msgid "{row}: {columns}"
 msgstr ""
 
 msgid "Conditions allow at most three levels."
@@ -15349,6 +15844,16 @@ msgstr ""
 msgid "Too many item overrides for this area."
 msgstr ""
 
+#, fuzzy
+#| msgid "Payout decision corrected"
+msgid "Too many grouping dimensions."
+msgstr "Payout decision corrected"
+
+#, fuzzy
+#| msgid "Use a single line for the subject."
+msgid "Use distinct, positive dimension IDs."
+msgstr "Use a single line for the subject."
+
 msgid "A dimension with this name already exists."
 msgstr ""
 
@@ -15466,6 +15971,11 @@ msgid "This space has too many smart groups."
 msgstr ""
 
 msgid ""
+"Remove this group from eligibility and auto-approval rules before archiving "
+"it."
+msgstr ""
+
+msgid ""
 "A membership plan limits renewal to this group; clear it on those plans "
 "first."
 msgstr ""
@@ -15485,6 +15995,11 @@ msgstr ""
 msgid "Set return due date for selected requests"
 msgstr ""
 
+msgid ""
+"This box contains items that cannot be checked out together. Check its "
+"contents first."
+msgstr ""
+
 msgid "Provide exactly one of items or kit."
 msgstr ""
 
@@ -15494,10 +16009,68 @@ msgstr ""
 msgid "A source is required."
 msgstr ""
 
+msgid "Return asset does not belong to this direct loan."
+msgstr ""
+
+msgid "Return quantity exceeds issued direct loan assets."
+msgstr ""
+
+msgid "Idempotency-Key must be at most 128 characters."
+msgstr ""
+
+msgid "This return key was already used for a different return."
+msgstr ""
+
+msgid "Invalid return evidence."
+msgstr ""
+
+#, fuzzy
+#| msgid "This feature is turned off here."
+msgid "Direct loan is not currently checked out."
+msgstr "This feature is turned off here."
+
+msgid "Evidence has expired under the retention policy."
+msgstr ""
+
+msgid "Evidence already used."
+msgstr ""
+
+msgid "This direct loan has no outstanding units to resolve."
+msgstr ""
+
+#, fuzzy
+#| msgid "Contributor reconfirmation required"
+msgid "Return QR scan is required."
+msgstr "Contributor reconfirmation required"
+
+msgid "Scanned QR does not match this direct loan."
+msgstr ""
+
+#, fuzzy
+#| msgid "Choose machines of this makerspace."
+msgid "QR code is not active for this makerspace."
+msgstr "Choose machines of this makerspace."
+
+#, python-brace-format
+msgid "{label} evidence is invalid or exceeds the size limit."
+msgstr ""
+
 msgid "Provide qr_payloads, items, or a container."
 msgstr ""
 
 msgid "Duplicate item_id values are not allowed."
+msgstr ""
+
+msgid "Invalid issue evidence."
+msgstr ""
+
+msgid "The same QR code was scanned more than once."
+msgstr ""
+
+msgid "Scanned box does not match the selected container."
+msgstr ""
+
+msgid "Individual-tracked products require scanned asset QR codes for handout."
 msgstr ""
 
 msgid "Taking items away needs a deposit; ask the desk to hand them over."
@@ -15537,17 +16110,60 @@ msgstr ""
 msgid "Loan #%(request)s is still out."
 msgstr ""
 
-#, python-brace-format
-msgid "Cannot assign box for hardware request with status {status}."
+msgid "Box is already assigned to an open request."
 msgstr ""
 
-msgid "Unknown or inactive box."
+#, python-brace-format
+msgid ""
+"Box is already assigned to open request #{request_id}. Scan or choose a "
+"different box."
+msgstr ""
+
+msgid "The assigned box QR label is revoked or no longer linked to this box."
+msgstr ""
+
+msgid "The assigned box changed. Confirm the current box before issuing."
+msgstr ""
+
+msgid "Box scan required before issue."
+msgstr ""
+
+msgid "The assigned box is no longer active."
 msgstr ""
 
 msgid "Box is already out on another loan."
 msgstr ""
 
-msgid "Invalid issue evidence."
+msgid "Unknown item in broken rejects."
+msgstr ""
+
+msgid "Cannot reject more units as broken than were accepted."
+msgstr ""
+
+msgid ""
+"Scan the specific unit QR to reject an individually tracked item at handover."
+msgstr ""
+
+msgid "A counted reject needs a request line."
+msgstr ""
+
+msgid "Use one counted reject per request line."
+msgstr ""
+
+msgid "Provide a nonnegative reject quantity and a counted disposition."
+msgstr ""
+
+msgid "The rejected asset is not on an accepted line of this request."
+msgstr ""
+
+msgid "Reject the scanned unit to maintenance or damaged stock."
+msgstr ""
+
+#, python-brace-format
+msgid "Cannot assign box for hardware request with status {status}."
+msgstr ""
+
+msgid "Unknown or inactive box."
 msgstr ""
 
 #, python-brace-format
@@ -15560,17 +16176,14 @@ msgstr ""
 msgid "Issue evidence is invalid or exceeds the size limit."
 msgstr ""
 
-msgid "Evidence has expired under the retention policy."
+msgid "Issue at least one unit or cancel the request instead."
 msgstr ""
 
-msgid "Box scan required before issue."
+msgid "Provide a short-issue reason of up to 500 characters."
 msgstr ""
 
 #, python-brace-format
 msgid "Cannot set return due time for hardware request with status {status}."
-msgstr ""
-
-msgid "Evidence already used."
 msgstr ""
 
 msgid "Could not issue request due to a conflict."
@@ -15765,6 +16378,24 @@ msgid ""
 "reservation is released."
 msgstr ""
 
+msgid "Problem report has already been triaged."
+msgstr ""
+
+msgid "Invalid evidence."
+msgstr ""
+
+msgid "At least one item must be triaged."
+msgstr ""
+
+msgid "Invalid problem report item."
+msgstr ""
+
+msgid "Triage quantity exceeds returned units for this item."
+msgstr ""
+
+msgid "The reported units are no longer all in quarantine."
+msgstr ""
+
 msgid "One or more products are unavailable for request."
 msgstr ""
 
@@ -15859,6 +16490,12 @@ msgstr ""
 msgid "Cannot reject hardware request with status {status}."
 msgstr ""
 
+msgid "Asset outcomes require unit tracking."
+msgstr ""
+
+msgid "Scanned QR does not match this return unit."
+msgstr ""
+
 msgid "Return remark is required."
 msgstr ""
 
@@ -15869,9 +16506,6 @@ msgid "Return evidence is invalid or exceeds the size limit."
 msgstr ""
 
 msgid "Return evidence has already been used."
-msgstr ""
-
-msgid "Invalid return evidence."
 msgstr ""
 
 #, python-brace-format
@@ -15885,6 +16519,40 @@ msgid "Self-checkout without an account is turned off for this makerspace."
 msgstr ""
 
 msgid "This photo was not uploaded for this email."
+msgstr ""
+
+msgid "Individual-tracked products require a scanned asset QR."
+msgstr ""
+
+msgid "Box is not available for public self-checkout."
+msgstr ""
+
+#, fuzzy
+#| msgid "This feature is turned off here."
+msgid "This box is already checked out."
+msgstr "This feature is turned off here."
+
+msgid "Box has no public self-checkout items."
+msgstr ""
+
+msgid "Tool is not enabled for public self-checkout."
+msgstr ""
+
+msgid "Consumables are logged as used, not lent."
+msgstr ""
+
+msgid "Asset is not available for public self-checkout."
+msgstr ""
+
+msgid "Asset is not enabled for public self-checkout."
+msgstr ""
+
+#, fuzzy
+#| msgid "Published finalists available"
+msgid "Tool is not currently available."
+msgstr "Published finalists available"
+
+msgid "Makerspace is not available."
 msgstr ""
 
 msgid "Public Self Checkout"
@@ -15902,13 +16570,16 @@ msgstr ""
 msgid "Needs Fix"
 msgstr ""
 
-msgid "Makerspace is not available."
+msgid "Return a staff handout at the desk."
 msgstr ""
 
 msgid "This QR code is not currently checked out."
 msgstr ""
 
 msgid "This tool was checked out by a different user."
+msgstr ""
+
+msgid "The issued units could not all be quarantined."
 msgstr ""
 
 #, python-brace-format
@@ -15919,6 +16590,21 @@ msgid "Problem note is required."
 msgstr ""
 
 msgid "Duplicate product_id values are not allowed."
+msgstr ""
+
+msgid "Reject one scanned unit to maintenance or damaged stock."
+msgstr ""
+
+msgid "A counted reject needs a request line and a counted disposition."
+msgstr ""
+
+msgid "Issue quantity keys must be request line IDs."
+msgstr ""
+
+msgid "Issue quantity keys must be unique request line IDs."
+msgstr ""
+
+msgid "Provide at most 500 issue quantities."
 msgstr ""
 
 msgid "Each resolution must resolve at least one item."
@@ -15958,6 +16644,12 @@ msgstr ""
 msgid "Request the offered item, up to the offered quantity."
 msgstr ""
 
+msgid "Only a returned loan can be closed after triage."
+msgstr ""
+
+msgid "The borrower is no longer in good standing."
+msgstr ""
+
 msgid "Inviter"
 msgstr ""
 
@@ -15965,6 +16657,9 @@ msgstr ""
 #| msgid "New organization to review"
 msgid "Owner organization"
 msgstr "New organization to review"
+
+msgid "Last applicant link delivery"
+msgstr ""
 
 msgid "Create makerspace"
 msgstr ""
@@ -15979,6 +16674,18 @@ msgid "Reject selected hosting requests"
 msgstr ""
 
 msgid "Request changes on selected hosting requests"
+msgstr ""
+
+msgid "Resend applicant links for selected hosting requests"
+msgstr ""
+
+msgid "Resend applicant links"
+msgstr ""
+
+msgid "Resend links"
+msgstr ""
+
+msgid "Resent the link for"
 msgstr ""
 
 #, python-brace-format
@@ -16113,6 +16820,9 @@ msgstr ""
 msgid "{inviter_name} invited you to host your makerspace on Space Works"
 msgstr ""
 
+msgid "That space address is being allocated. Try again."
+msgstr ""
+
 msgid "A space was already created from this request."
 msgstr ""
 
@@ -16148,6 +16858,10 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
+msgid ""
+"If this link can be renewed, check your email for a fresh confirmation link."
+msgstr ""
+
 msgid "A Space Works community"
 msgstr ""
 
@@ -16165,6 +16879,11 @@ msgstr ""
 
 msgid "Only an accepted request with no makerspace can be linked."
 msgstr ""
+
+#, fuzzy
+#| msgid "This feature is turned off here."
+msgid "This request has no applicant link to resend."
+msgstr "This feature is turned off here."
 
 msgid "You can view this programme but not change it."
 msgstr ""
@@ -16328,10 +17047,13 @@ msgstr ""
 msgid "Choose the date cards stop being valid."
 msgstr ""
 
-msgid "Choose for how many days a card is valid."
+msgid "Choose a validity from 1 to 3650 days."
 msgstr ""
 
 msgid "You cannot create programmes for this space."
+msgstr ""
+
+msgid "A programme with this name already exists."
 msgstr ""
 
 msgid "Restore this programme from the archive before reopening it."
@@ -16436,6 +17158,14 @@ msgid "This email has no stored content to retry."
 msgstr ""
 
 msgid "Delivery is deferred or requires acceptance reconciliation."
+msgstr ""
+
+#, fuzzy
+#| msgid "Choose machines of this makerspace."
+msgid "Room sending is disabled for this channel."
+msgstr "Choose machines of this makerspace."
+
+msgid "The notification quota for this channel is exhausted."
 msgstr ""
 
 msgid "Expected email or channel."
@@ -18676,12 +19406,15 @@ msgstr ""
 msgid "Ignored."
 msgstr ""
 
-msgid ""
-"Telegram rejected the message. Check the bot token is correct and the bot "
-"has been added to the group chat."
+msgid "Telegram room sending is disabled."
 msgstr ""
 
 msgid "Telegram is not configured — save a bot token and group chat ID first."
+msgstr ""
+
+msgid ""
+"Telegram rejected the message. Check the bot token is correct and the bot "
+"has been added to the group chat."
 msgstr ""
 
 msgid "Invalid webhook signature."
@@ -18760,10 +19493,77 @@ msgstr ""
 msgid "Image preview"
 msgstr ""
 
+msgid "Every unit on the shelf is held by an accepted request or offer."
+msgstr ""
+
 msgid "The borrower has reached the active-loan limit."
 msgstr ""
 
 msgid "This handover exceeds the borrower item limit."
+msgstr ""
+
+msgid "Stock changed since it was displayed. Refresh and try again."
+msgstr ""
+
+msgid "Quantity adjustment is out of range."
+msgstr ""
+
+#, fuzzy
+#| msgid "This feature is turned off here."
+msgid "The resulting stock total is too large."
+msgstr "This feature is turned off here."
+
+msgid "Insufficient issued stock to quarantine this return."
+msgstr ""
+
+msgid "Unsupported triage inventory outcome."
+msgstr ""
+
+msgid "Insufficient quarantined stock to settle this report."
+msgstr ""
+
+msgid "This unit is awaiting problem-report triage."
+msgstr ""
+
+#, python-brace-format
+msgid "{product} was archived. Decline that line before accepting the request."
+msgstr ""
+
+msgid "Issue quantities reference an item outside this request."
+msgstr ""
+
+msgid ""
+"Issue quantity must be between zero and the accepted quantity after rejects."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Cannot repair {quantity}: only {available} unallocated units on the shelf."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Cannot scrap {quantity}: only {available} unallocated units on the shelf."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"{product} needs {releasing} reserved units released, but only {reserved} are "
+"reserved. Reconcile this item's stock with a stocktake or quantity "
+"adjustment, then cancel again."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"{product} has {assets} available units by QR, but stock records show "
+"{available} available and {reserved} reserved. Reconcile this item's stock, "
+"then cancel again."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Insufficient issued stock for product {product_id}: returning {quantity}, "
+"issued {issued}."
 msgstr ""
 
 msgid "A price is required with currency and cost unit."
@@ -18892,6 +19692,12 @@ msgstr[0] ""
 msgstr[1] ""
 
 #, python-brace-format
+msgid "{n} open problem report includes this item."
+msgid_plural "{n} open problem reports include this item."
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-brace-format
 msgid "{n} member is on the waitlist."
 msgid_plural "{n} members are on the waitlist."
 msgstr[0] ""
@@ -18922,6 +19728,14 @@ msgid "Only consumables can be logged as used."
 msgstr ""
 
 msgid "No contact details or other fields are accepted."
+msgstr ""
+
+msgid "Stock notifications are unavailable for this item."
+msgstr ""
+
+msgid ""
+"Pass the required test in your membership dashboard before using this "
+"machine."
 msgstr ""
 
 msgid "Choose either one machine or one machine type."
@@ -19257,6 +20071,11 @@ msgstr ""
 msgid "Machine type must be global or belong to this makerspace."
 msgstr ""
 
+#, fuzzy
+#| msgid "Choose machines of this makerspace."
+msgid "Choose a test from this makerspace."
+msgstr "Choose machines of this makerspace."
+
 msgid "Tagged out"
 msgstr ""
 
@@ -19299,6 +20118,9 @@ msgstr ""
 msgid "Full charge"
 msgstr ""
 
+msgid "A reprint for this job is already open."
+msgstr ""
+
 msgid "First compatible idle machine"
 msgstr ""
 
@@ -19311,7 +20133,7 @@ msgstr ""
 msgid "Machine must be saved before creating a service bucket."
 msgstr ""
 
-msgid "Only an active idle machine can receive service requests."
+msgid "Only an active machine in service can receive requests."
 msgstr ""
 
 msgid "Needs changes"
@@ -19392,7 +20214,7 @@ msgstr "Your organization was approved"
 msgid "quote was declined by the member."
 msgstr ""
 
-msgid "quote expired without an answer, so the job was cancelled."
+msgid "was cancelled when the quote expired."
 msgstr ""
 
 msgid "failed and was put back at the front of the queue, at no charge."
@@ -19735,6 +20557,21 @@ msgstr ""
 msgid "Machine service request #{pk} {event}. Status: {status}."
 msgstr ""
 
+msgid ""
+"This machine has upcoming bookings or active jobs. Cancel or finish them "
+"first."
+msgstr ""
+
+msgid ""
+"The linked inventory product is unavailable. Use an active quantity-tracked "
+"product."
+msgstr ""
+
+#, fuzzy
+#| msgid "Choose machines of this makerspace."
+msgid "This consumable pool is retired."
+msgstr "Choose machines of this makerspace."
+
 msgid "Unknown machine service file policy."
 msgstr ""
 
@@ -19774,9 +20611,6 @@ msgstr ""
 msgid "Consumable pool unit is incompatible with this metering unit."
 msgstr ""
 
-msgid "A consumable pool is required when quantity is recorded."
-msgstr ""
-
 msgid "Enter a valid quantity."
 msgstr ""
 
@@ -19795,6 +20629,9 @@ msgid "Planned quantity must be greater than zero."
 msgstr ""
 
 msgid "Consumable quantity is already reserved."
+msgstr ""
+
+msgid "A queue for another machine type is already named \"Public Requests\"."
 msgstr ""
 
 msgid "End date must be on or after start date."
@@ -19830,7 +20667,19 @@ msgstr ""
 msgid "A batch runs in one makerspace."
 msgstr ""
 
+msgid "Enter plans only for jobs in this batch."
+msgstr ""
+
 msgid "Choose an active machine."
+msgstr ""
+
+msgid "Enter a nonnegative whole number of minutes."
+msgstr ""
+
+msgid "Shares must cover each running job and add up to the total."
+msgstr ""
+
+msgid "Give each job whole minutes and at least one when the run allows it."
 msgstr ""
 
 msgid "This batch has no running jobs."
@@ -19868,6 +20717,16 @@ msgstr ""
 
 msgid "Material used cannot exceed the material held for this job."
 msgstr ""
+
+#, fuzzy
+#| msgid "Choose machines of this makerspace."
+msgid "Choose a consumable pool in this makerspace."
+msgstr "Choose machines of this makerspace."
+
+#, fuzzy
+#| msgid "Choose machines of this makerspace."
+msgid "Choose a machine of the same type as the original machine."
+msgstr "Choose machines of this makerspace."
 
 msgid "Invalid machine status."
 msgstr ""
@@ -19970,6 +20829,12 @@ msgid "This session already belongs to a member."
 msgstr ""
 
 msgid "Assign this session to a member first."
+msgstr ""
+
+msgid "Stop or confirm all machine sessions before turning sessions off."
+msgstr ""
+
+msgid "Finish the running job before changing this machine's status."
 msgstr ""
 
 msgid "Machine document key does not belong to this makerspace."
@@ -20141,9 +21006,6 @@ msgstr ""
 msgid "This machine feature is turned off."
 msgstr "This feature is turned off here."
 
-msgid "Unexpected field."
-msgstr ""
-
 msgid "This material already exists for this machine type."
 msgstr ""
 
@@ -20171,6 +21033,9 @@ msgid "Type at least two characters."
 msgstr ""
 
 msgid "Machine document storage is unavailable."
+msgstr ""
+
+msgid "Close open maintenance and repairs before moving this unit."
 msgstr ""
 
 msgid "Incident"
@@ -20359,6 +21224,11 @@ msgstr ""
 
 msgid "Describe the maintenance."
 msgstr ""
+
+#, fuzzy
+#| msgid "Your organization was not approved"
+msgid "This unit has moved to another makerspace."
+msgstr "Your organization was not approved"
 
 msgid "This schedule is inactive."
 msgstr ""
@@ -20563,6 +21433,11 @@ msgstr ""
 
 msgid "Choose a technician of this makerspace."
 msgstr ""
+
+#, fuzzy
+#| msgid "Choose machines of this makerspace."
+msgid "This Idempotency-Key belongs to another report."
+msgstr "Choose machines of this makerspace."
 
 msgid "Say why the issue is rejected."
 msgstr ""
@@ -20880,9 +21755,6 @@ msgstr ""
 msgid "{key!r} has no purgeable data of its own."
 msgstr ""
 
-msgid "Only a superadmin can purge capability data."
-msgstr ""
-
 #, python-brace-format
 msgid ""
 "{key} is still switched on. Switch it off first -- purging is a separate, "
@@ -20918,6 +21790,9 @@ msgstr ""
 msgid ""
 "Machine sessions and their staff corrections. Charges they raised stay in "
 "the ledger, and the machine-usage entries they wrote stay with the machine."
+msgstr ""
+
+msgid "Remove the machine test requirements before purging tests."
 msgstr ""
 
 #, python-brace-format
@@ -21249,6 +22124,14 @@ msgstr ""
 msgid "You cannot borrow or check in until the current waiver is accepted."
 msgstr ""
 
+msgid "Renewal cancellation is pending"
+msgstr ""
+
+msgid ""
+"Staff are checking which credits were used. You do not need to take any "
+"action."
+msgstr ""
+
 msgid "Your membership is not active"
 msgstr ""
 
@@ -21271,6 +22154,10 @@ msgid "You have %(owed)s outstanding"
 msgstr ""
 
 msgid "Pay online where available, or settle it at the space."
+msgstr ""
+
+#, python-brace-format
+msgid "{quantity} × {product}"
 msgstr ""
 
 #, python-brace-format
@@ -21595,6 +22482,11 @@ msgstr ""
 msgid "This membership is not paused."
 msgstr ""
 
+#, fuzzy
+#| msgid "Choose a valid timezone."
+msgid "Choose a valid membership ID."
+msgstr "Choose a valid timezone."
+
 msgid "This makerspace has no protected Member role."
 msgstr ""
 
@@ -21692,6 +22584,9 @@ msgstr ""
 msgid "The invited member needs an active account."
 msgstr ""
 
+msgid "The invitee must accept the invitation first."
+msgstr "The invitee must accept the invitation first."
+
 msgid "Use {number} or {number:N} exactly once."
 msgstr ""
 
@@ -21747,6 +22642,25 @@ msgid "There is no application on file to update."
 msgstr ""
 
 msgid "This plan has no application form to confirm."
+msgstr ""
+
+msgid ""
+"Makerspace management and payment-recording access are required to resolve "
+"this review."
+msgstr ""
+
+msgid "This cancellation no longer needs credit review."
+msgstr ""
+
+#, fuzzy
+#| msgid "Choose machines of this makerspace."
+msgid "The selected credits are no longer available for this review."
+msgstr "Choose machines of this makerspace."
+
+msgid "Select credits from a single application batch."
+msgstr ""
+
+msgid "Use the currency recorded when these credits were applied."
 msgstr ""
 
 msgid "Say why this membership is being extended."
@@ -21815,6 +22729,16 @@ msgid "You have reached the pending-applicant vouch limit."
 msgstr ""
 
 msgid "You have already vouched for this application."
+msgstr ""
+
+#, python-brace-format
+msgid "Restored database schema objects {objects}."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Makerspace {space_id} gained {created} converted grants and had {corrected} "
+"grant expiries corrected."
 msgstr ""
 
 msgid "Enter a real birth date."
@@ -22214,9 +23138,6 @@ msgstr ""
 msgid "{key} was re-installed; uninstall it again before purging."
 msgstr ""
 
-msgid "Only a superuser can purge module data."
-msgstr ""
-
 #, python-brace-format
 msgid "{key} cannot be purged on its own. {reason}"
 msgstr ""
@@ -22229,6 +23150,91 @@ msgstr ""
 msgid ""
 "{key} is still installed. Uninstall it first -- purging is a separate, "
 "irreversible step."
+msgstr ""
+
+msgid "SMS credentials, sender identities, consent and delivery history."
+msgstr ""
+
+msgid ""
+"WhatsApp credentials, sender identities, bindings, consent and delivery "
+"history."
+msgstr ""
+
+msgid ""
+"Events, series, registrations, check-in history, feedback, certificates, "
+"template revisions, artwork and calendar feeds."
+msgstr ""
+
+msgid "Bookable spaces and their bookings."
+msgstr ""
+
+#, fuzzy
+#| msgid "Notification fan-out stopped"
+msgid "In-app notification rows."
+msgstr "Notification fan-out stopped"
+
+msgid ""
+"Admission settings, applications and vouches, invitation requests, "
+"membership plans and terms, and member profiles with their projects and "
+"imagery. Memberships, waivers and acceptance evidence stay as core RBAC/"
+"liability state."
+msgstr ""
+
+msgid ""
+"Service requests, queues, uploads, consumption ledgers and the usage entries "
+"they produced. Consumable pools stay (they belong to `machines`)."
+msgstr ""
+
+msgid "Telegram destinations and their chat ids."
+msgstr ""
+
+msgid "Slack destinations and their stored webhooks."
+msgstr ""
+
+msgid "Mattermost destinations and their stored webhooks."
+msgstr ""
+
+msgid "Discord destinations and their stored webhooks."
+msgstr ""
+
+msgid "Signed-webhook destinations, their endpoint URLs and signing secrets."
+msgstr ""
+
+msgid ""
+"Saved report views and scheduled report deliveries: preferences, schedules, "
+"delivery history and delivered files. Metric rollups stay (retention fence)."
+msgstr ""
+
+msgid "Stocktake sessions, lines and ledger entries."
+msgstr ""
+
+msgid "Stock transfers and their lines."
+msgstr ""
+
+msgid "QR print batches and their items."
+msgstr ""
+
+msgid ""
+"Devices, printer bindings, machine-type integration bindings, adapter data, "
+"commands, measured reports, label receipts and device event history."
+msgstr ""
+
+msgid "Current and historical presence sessions and display preferences."
+msgstr ""
+
+msgid ""
+"Terminal travel-support history: programmes, requests, awards and claims. "
+"Core payout liabilities, finance receipts and stage forms survive."
+msgstr ""
+
+msgid ""
+"Shop catalogue, stock history, orders, returns and cash-ups. Shop charges, "
+"their receipts and refunds are core ledger and stay."
+msgstr ""
+
+msgid ""
+"The Metabase connection, its dashboards list and the space's read-only "
+"database login."
 msgstr ""
 
 #, python-format
@@ -23110,6 +24116,9 @@ msgstr ""
 msgid "Invalid operator lease."
 msgstr ""
 
+msgid "The operator lease has expired."
+msgstr ""
+
 msgid "This web address request is already decided."
 msgstr ""
 
@@ -23432,6 +24441,12 @@ msgstr ""
 msgid "Payment not found."
 msgstr ""
 
+msgid "The module has records that prevent purging."
+msgstr ""
+
+msgid "Type the module key exactly to confirm."
+msgstr ""
+
 msgid "Your plan does not ask for a renewal photo."
 msgstr ""
 
@@ -23509,6 +24524,19 @@ msgstr ""
 
 msgid "Per-space limits"
 msgstr ""
+
+#, fuzzy
+#| msgid "Choose machines of this makerspace."
+msgid "Choose an existing makerspace."
+msgstr "Choose machines of this makerspace."
+
+msgid "Enter a positive amount within the supported range."
+msgstr ""
+
+#, fuzzy
+#| msgid "New organization to review"
+msgid "The operation ID is too long."
+msgstr "New organization to review"
 
 msgid "Choose authorized billing contacts for this space."
 msgstr ""
@@ -24695,6 +25723,21 @@ msgstr ""
 msgid "PDF is unavailable for this report."
 msgstr ""
 
+msgid "Sign in again to download this report."
+msgstr ""
+
+msgid "This download link has expired or has already been used."
+msgstr ""
+
+msgid "Background exports need an interactive staff session."
+msgstr ""
+
+msgid "Wait for an existing export to finish."
+msgstr ""
+
+msgid "This export has expired."
+msgstr ""
+
 msgid "Platform"
 msgstr ""
 
@@ -24763,6 +25806,11 @@ msgid "Unknown report key."
 msgstr ""
 
 msgid "Report is not exportable."
+msgstr ""
+
+msgid ""
+"Estimates in a different currency have a separate row. Amounts with unknown "
+"currency stay per purchase. Printing rows require machine authority."
 msgstr ""
 
 msgid "Member rankings require a single makerspace."
@@ -24852,9 +25900,6 @@ msgstr ""
 msgid "Only an event list can be saved for one event."
 msgstr ""
 
-msgid "At least one item must be triaged."
-msgstr ""
-
 msgid "Unknown report filter."
 msgstr ""
 
@@ -24923,6 +25968,17 @@ msgid ""
 "creates its units safely."
 msgstr ""
 
+msgid "Supply an Idempotency-Key to add units."
+msgstr ""
+
+msgid "Idempotency-Key must contain 1 to 128 visible ASCII characters."
+msgstr ""
+
+#, fuzzy
+#| msgid "Choose machines of this makerspace."
+msgid "The generated QR labels are no longer in this makerspace."
+msgstr "Choose machines of this makerspace."
+
 #, python-brace-format
 msgid "Only draft QR print batches can be marked printed (status: {status})."
 msgstr ""
@@ -24936,9 +25992,6 @@ msgid "Stocktake line product belongs to another makerspace."
 msgstr ""
 
 msgid "Stocktake line asset belongs to another makerspace."
-msgstr ""
-
-msgid "Stocktake line asset and product do not match."
 msgstr ""
 
 msgid "Stocktake line container belongs to another makerspace."
@@ -24975,7 +26028,7 @@ msgstr ""
 msgid "Unknown stocktake condition cannot be applied."
 msgstr ""
 
-msgid "Stocktake adjustment would make inventory negative."
+msgid "Stocktake adjustment exceeds the stock that can be changed."
 msgstr ""
 
 msgid "Select a count target in this makerspace."
@@ -24988,6 +26041,9 @@ msgid "QR belongs to a different makerspace."
 msgstr ""
 
 msgid "Cannot add count lines after stocktake is completed."
+msgstr ""
+
+msgid "Stocktake count is out of range."
 msgstr ""
 
 msgid "Duplicate stocktake line."
@@ -25030,6 +26086,12 @@ msgstr ""
 msgid "Cannot transfer more than the available stock."
 msgstr ""
 
+msgid "This idempotency key was already used with a different payload."
+msgstr ""
+
+msgid "Transfer quantity is out of range."
+msgstr ""
+
 #, fuzzy
 #| msgid "Choose machines of this makerspace."
 msgid "Select a container in the right makerspace."
@@ -25040,15 +26102,19 @@ msgstr "Choose machines of this makerspace."
 msgid "Select an item in this makerspace."
 msgstr "Choose machines of this makerspace."
 
-msgid ""
-"An issued or reserved unit changes status through its loan, not through a "
-"transfer."
+msgid "An issued, reserved, or loaned unit cannot be transferred."
 msgstr ""
 
 msgid "Asset is not in the source container."
 msgstr ""
 
 msgid "Asset is not currently in this status."
+msgstr ""
+
+msgid "Assign issued or reserved status through the loan workflow."
+msgstr ""
+
+msgid "Report a unit as lost through the inventory loss workflow."
 msgstr ""
 
 msgid "Product is not in the source container."
@@ -25081,6 +26147,11 @@ msgstr ""
 msgid "Parent belongs to a different makerspace."
 msgstr ""
 
+msgid ""
+"This container changed while you were editing it. Reload it before saving "
+"again."
+msgstr ""
+
 msgid "Search must be 200 characters or fewer."
 msgstr ""
 
@@ -25088,6 +26159,9 @@ msgid "Use reviewed, self_checkout, or direct."
 msgstr ""
 
 msgid "Use a supported ledger sort field."
+msgstr ""
+
+msgid "Supply matching makerspace filters."
 msgstr ""
 
 msgid "Enter a makerspace id."
@@ -25110,6 +26184,19 @@ msgstr ""
 
 msgid "QR print batches only accept inventory item or unit QR codes."
 msgstr ""
+
+msgid "Report access changed. Prepare a fresh export."
+msgstr ""
+
+#, fuzzy
+#| msgid "This feature is turned off here."
+msgid "The export file is not ready."
+msgstr "This feature is turned off here."
+
+#, fuzzy
+#| msgid "Stage shortlist decision available"
+msgid "The report file is temporarily unavailable."
+msgstr "Stage shortlist decision available"
 
 msgid "Date range exceeds the supported calendar."
 msgstr ""
@@ -25167,6 +26254,12 @@ msgstr ""
 
 #, python-format
 msgid "Unknown governance action: %(value)s."
+msgstr ""
+
+msgid "This membership changed. Reload the form and try again."
+msgstr ""
+
+msgid "This organization changed. Reload the form and try again."
 msgstr ""
 
 msgid "Organization authority changed"
@@ -25315,6 +26408,9 @@ msgstr ""
 msgid "Payment #%(id)s"
 msgstr ""
 
+msgid "Subject"
+msgstr ""
+
 msgid "Only a pending charge can be reminded."
 msgstr ""
 
@@ -25333,6 +26429,9 @@ msgstr ""
 msgid "Say what happened, for example where the money was refunded."
 msgstr ""
 
+msgid "This capture cannot be refunded from this charge."
+msgstr ""
+
 msgid "A refund case is already open for this charge."
 msgstr ""
 
@@ -25340,6 +26439,23 @@ msgid "Nothing is left to refund on this charge."
 msgstr ""
 
 msgid "That person does not collect payments in this space."
+msgstr ""
+
+msgid ""
+"This charge cannot be paid because its registration or booking was cancelled."
+msgstr ""
+
+#, python-brace-format
+msgid "Paid — see receipt {number}"
+msgstr ""
+
+msgid "Paid"
+msgstr ""
+
+msgid "Unpaid"
+msgstr ""
+
+msgid "Waived"
 msgstr ""
 
 msgid "This feature is turned off here."
@@ -25516,6 +26632,11 @@ msgstr ""
 msgid "Pledge not found."
 msgstr ""
 
+#, fuzzy
+#| msgid "Choose machines of this makerspace."
+msgid "This Idempotency-Key belongs to another pledge."
+msgstr "Choose machines of this makerspace."
+
 msgid "Event sponsor not found."
 msgstr ""
 
@@ -25524,6 +26645,11 @@ msgstr ""
 
 msgid "Campaign not found."
 msgstr ""
+
+#, fuzzy
+#| msgid "This feature is turned off here."
+msgid "This gift has already been paid."
+msgstr "This feature is turned off here."
 
 msgid "Only a received gift has a receipt."
 msgstr ""
@@ -25794,6 +26920,9 @@ msgstr ""
 msgid "A voided ledger entry is final."
 msgstr ""
 
+msgid "The ledger entry's event snapshot is final."
+msgstr ""
+
 msgid "Ledger entries are voided, never deleted."
 msgstr ""
 
@@ -25858,6 +26987,9 @@ msgid "Stripe Checkout"
 msgstr ""
 
 msgid "Native payment intent"
+msgstr ""
+
+msgid "The event linked to a charge is immutable."
 msgstr ""
 
 msgid "A charge's tax snapshot is immutable."
@@ -25945,6 +27077,9 @@ msgstr ""
 msgid "Only offline-settled payments accept manual refunds."
 msgstr ""
 
+msgid "The refund must match a captured payment."
+msgstr ""
+
 msgid "Refunds exceed the payment amount."
 msgstr ""
 
@@ -25954,7 +27089,13 @@ msgstr ""
 msgid "Settled refunds are immutable."
 msgstr ""
 
+msgid "A refund cannot move between captures."
+msgstr ""
+
 msgid "A refund cannot move between payments."
+msgstr ""
+
+msgid "A refund's request key cannot change."
 msgstr ""
 
 msgid "Due under policy"
@@ -26021,6 +27162,9 @@ msgid "Team not shortlisted"
 msgstr ""
 
 msgid "Deposit returned after the event"
+msgstr ""
+
+msgid "Loan closed before pickup"
 msgstr ""
 
 msgid "A fixed percentage"
@@ -26241,6 +27385,9 @@ msgstr ""
 msgid "Refund exceeds the refundable balance."
 msgstr ""
 
+msgid "Choose whether to keep the membership when approving these refunds."
+msgstr ""
+
 msgid "Online refunds are not available on this deployment; decline instead."
 msgstr ""
 
@@ -26249,6 +27396,11 @@ msgstr ""
 
 msgid "An offline refund needs a receipt: method, reference and date."
 msgstr ""
+
+#, fuzzy
+#| msgid "Choose machines of this makerspace."
+msgid "That Idempotency-Key was used for a different refund."
+msgstr "Choose machines of this makerspace."
 
 msgid "Only payments settled online can be refunded through the provider."
 msgstr ""
@@ -26285,6 +27437,11 @@ msgstr ""
 
 msgid "Payment member must be the membership user."
 msgstr ""
+
+#, fuzzy, python-brace-format
+#| msgid "Stage form reminder"
+msgid "Membership renewal: {plan}"
+msgstr "Stage form reminder"
 
 msgid "No tax"
 msgstr ""
@@ -26455,6 +27612,14 @@ msgstr ""
 
 msgid "Too many wrong codes. Wait an hour, then try again."
 msgstr ""
+
+msgid "Give this screen an address before assigning it to a player."
+msgstr ""
+
+#, fuzzy
+#| msgid "Published finalists available"
+msgid "The original display address is no longer active."
+msgstr "Published finalists available"
 
 msgid "Self check-in needs a configured geofence. Ask staff to check you in."
 msgstr ""
@@ -26651,6 +27816,12 @@ msgstr ""
 msgid "Use create or topup."
 msgstr ""
 
+msgid "Too many individual units for one stock move."
+msgstr ""
+
+msgid "Use the purchase's own stock workflow."
+msgstr ""
+
 #, python-brace-format
 msgid "Item must be {expected_kind}."
 msgstr ""
@@ -26665,6 +27836,9 @@ msgid "Quantity must be a positive integer."
 msgstr ""
 
 msgid "Quantity must be at least 1."
+msgstr ""
+
+msgid "Receipt quantity is out of range."
 msgstr ""
 
 msgid "This item restocks its source product."
@@ -26734,6 +27908,9 @@ msgid "Receipt document exceeds the size limit."
 msgstr ""
 
 msgid "Receipt document is not a valid PDF or image."
+msgstr ""
+
+msgid "That Idempotency-Key was used for a different purchase."
 msgstr ""
 
 msgid ""
@@ -27013,9 +28190,6 @@ msgstr ""
 msgid "This item has already been put on the shelf."
 msgstr ""
 
-msgid "The shop item this was raised for can no longer be restocked."
-msgstr ""
-
 msgid "A restock adds at least one unit."
 msgstr ""
 
@@ -27123,6 +28297,11 @@ msgstr ""
 msgid "This order has nothing to pay."
 msgstr ""
 
+#, fuzzy
+#| msgid "Choose machines of this makerspace."
+msgid "That Idempotency-Key was used for a different change."
+msgstr "Choose machines of this makerspace."
+
 msgid "Only a paid order can take a return."
 msgstr ""
 
@@ -27178,6 +28357,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "Space Works: {title}"
+msgstr ""
+
+msgid "No announcement email can be retried."
 msgstr ""
 
 msgid "Set by the platform operator"

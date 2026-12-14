@@ -53,6 +53,10 @@ def _run_diff_wait(monkeypatch, settings, restore):
 
 def test_a_decision_that_landed_before_the_window_closed_is_not_aborted(monkeypatch, settings):
     restore = _quiesced_restore(RestoreOperation.Decision.PROCEED)
+    deadline = timezone.now() + timedelta(minutes=5)
+    RestoreOperation.objects.filter(pk=restore.pk).update(
+        restore_diff={"tables_changed": 3}, decision_deadline_at=deadline,
+    )
 
     output = _run_diff_wait(monkeypatch, settings, restore)
 
@@ -60,6 +64,7 @@ def test_a_decision_that_landed_before_the_window_closed_is_not_aborted(monkeypa
     assert output == RestoreOperation.Decision.PROCEED
     assert restore.decision == RestoreOperation.Decision.PROCEED
     assert restore.stage == RestoreOperation.Stage.QUIESCED
+    assert (restore.restore_diff, restore.decision_deadline_at) == ({"tables_changed": 3}, deadline)
     state = DeploymentRecoveryState.objects.get(pk=1)
     assert state.mode == DeploymentRecoveryState.Mode.QUIESCED and state.active_restore_id == restore.pk
 

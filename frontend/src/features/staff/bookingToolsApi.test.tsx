@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, expect, it, vi } from "vitest";
 import { useCloneBookingSpace, useEditBooking } from "./bookingToolsApi";
 import { useBookingAction } from "./bookingsApi";
+import { StructuredApiError } from "../../lib/api/errors";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../lib/api", async () => ({ ...await vi.importActual<typeof import("../../lib/api")>("../../lib/api"), staffRequest: request }));
@@ -24,12 +25,23 @@ it("uses strict edit routes and invalidates every affected server projection", a
   await act(async () => { await result.current.mutateAsync({ kind: "time", starts_at: "2099-01-01T12:00:00Z", ends_at: "2099-01-01T13:00:00Z" }); });
   expect(request).toHaveBeenLastCalledWith("/admin/bookings/2/time/", expect.objectContaining({ method: "POST" }));
 });
-it("posts clone rules explicitly and refreshes resource discovery", async () => {
+it("reuses the clone key after a failed request and renews it after success", async () => {
   const { wrapper, invalidate } = setup();
   const { result } = renderHook(() => useCloneBookingSpace(3, 8), { wrapper });
+  request.mockRejectedValueOnce(new StructuredApiError(503, { code: "storage_unavailable" }));
+  await act(async () => {
+    await expect(result.current.mutateAsync(false)).rejects.toMatchObject({ status: 503, code: "storage_unavailable" });
+  });
+  expect(invalidate).not.toHaveBeenCalled();
+  const key = request.mock.calls[0][1].headers?.["Idempotency-Key"];
+  expect(key).toMatch(/^[a-f0-9-]{36}$/);
   await act(async () => { await result.current.mutateAsync(false); });
-  expect(request).toHaveBeenCalledWith("/admin/spaces/8/clone/", { method: "POST", body: '{"copy_booking_rules":false}' });
+  expect(request).toHaveBeenNthCalledWith(2, "/admin/spaces/8/clone/", {
+    method: "POST", headers: { "Idempotency-Key": key }, body: '{"copy_booking_rules":false}',
+  });
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["bookings", 3, "spaces"] });
+  await act(async () => { await result.current.mutateAsync(false); });
+  expect(request.mock.calls[2][1].headers["Idempotency-Key"]).not.toBe(key);
 });
 it("sends only edited detail fields in the PATCH body", async () => {
   const { wrapper } = setup();

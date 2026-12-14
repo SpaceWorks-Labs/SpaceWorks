@@ -143,6 +143,18 @@ describe("AdapterTypeProfiles states", () => {
     expect(sent("PUT", "/admin/makerspace/1/machine-types/3/adapter-profile")).toHaveLength(0);
   });
 
+  it("keeps safety defaults read-only when the existing profile could not be loaded", async () => {
+    const path = "/admin/makerspace/1/machine-types/3/adapter-profile";
+    const failure = new StructuredApiError(503, { detail: "Safety defaults unavailable.", code: "unavailable" });
+    respond({ [`GET ${path}`]: failure });
+    wrap(<AdapterTypeProfiles makerspaceId={1} />);
+    fireEvent.click(await screen.findByText("FDM printer"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Safety defaults unavailable.");
+    expect(failure).toMatchObject({ status: 503, code: "unavailable" });
+    expect(screen.queryByRole("button", { name: "Save defaults" })).toBeNull();
+    expect(sent("PUT", path)).toHaveLength(0);
+  });
+
   it("shows a refused save in the form", async () => {
     respond({ "PUT /admin/makerspace/1/machine-types/3/adapter-profile": new StructuredApiError(409, { detail: "x", code: "adapter_revoked" }) });
     wrap(<AdapterTypeProfiles makerspaceId={1} />);

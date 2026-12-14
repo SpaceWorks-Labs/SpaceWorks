@@ -10,7 +10,7 @@ class PayeeFileCreateCommand(Command):
     question_id = serializers.ChoiceField(choices=("routing_document",))
     filename = serializers.CharField(max_length=255)
     bytes = Integer(min_value=1, max_value=10485760)
-    mime = serializers.ChoiceField(choices=("application/pdf", "image/jpeg", "image/png"))
+    mime = serializers.CharField(max_length=100, allow_blank=True)
 
 
 class FinanceFileCommand(Command):

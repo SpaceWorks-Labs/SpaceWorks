@@ -9,6 +9,7 @@ from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin, gate_local_action
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.models import Makerspace
+from apps.openapi_errors import errors
 from apps.operations import ledger
 from apps.operations.report_exports import _csv_response, _xlsx_response
 from apps.operations.report_exports_provenance import (
@@ -68,11 +69,12 @@ LEDGER_EXPORT_PARAMETERS = [
 AGGREGATE_LEDGER_PARAMETERS = [
     *LEDGER_PARAMETERS,
     OpenApiParameter("makerspace", OpenApiTypes.INT, OpenApiParameter.QUERY),
+    OpenApiParameter("makerspace_id", OpenApiTypes.INT, OpenApiParameter.QUERY, description="Alias for makerspace."),
 ]
 
 AGGREGATE_LEDGER_EXPORT_PARAMETERS = [
     *LEDGER_EXPORT_PARAMETERS,
-    OpenApiParameter("makerspace", OpenApiTypes.INT, OpenApiParameter.QUERY),
+    *[parameter for parameter in AGGREGATE_LEDGER_PARAMETERS if parameter.name in {"makerspace", "makerspace_id"}],
 ]
 
 
@@ -110,7 +112,7 @@ class AggregateLedgerView(APIView):
         summary="List outstanding inventory loans across all makerspaces",
         request=None,
         parameters=AGGREGATE_LEDGER_PARAMETERS,
-        responses={200: LedgerResponseSerializer},
+        responses={200: LedgerResponseSerializer, **errors(400, 401, 403, 404)},
     )
     def get(self, request, *args, **kwargs):
         _require_superadmin(request.user)
@@ -150,6 +152,7 @@ class AggregateLedgerExportView(APIView):
         responses={
             (200, "text/csv"): OpenApiTypes.STR,
             (200, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"): OpenApiTypes.BINARY,
+            **errors(400, 401, 403, 404),
         },
     )
     def get(self, request, *args, **kwargs):
@@ -217,13 +220,18 @@ def _ledger_filters(request):
 
 def _aggregate_ledger_makerspace_id(request):
     raw = (request.query_params.get("makerspace") or "").strip()
+    alias = (request.query_params.get("makerspace_id") or "").strip()
+    if raw and alias and raw != alias:
+        raise ValidationError({"detail": gettext("Supply matching makerspace filters."),
+                               "code": "makerspace_filter_conflict"})
+    raw = raw or alias
     if not raw:
         return None
     try:
         makerspace_id = int(raw)
     except ValueError as exc:
         raise ValidationError({"makerspace": gettext("Enter a makerspace id.")}) from exc
-    if makerspace_id < 1:
+    if not 1 <= makerspace_id <= 9223372036854775807:
         raise ValidationError({"makerspace": gettext("Enter a makerspace id.")})
     excluded = rbac.archived_makerspace_ids()
     queryset = Makerspace.objects.all()

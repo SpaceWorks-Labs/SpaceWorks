@@ -1,6 +1,8 @@
 """Durable cleanup failure keeps immutable evidence and emits redacted authorized work."""
 import pytest
-from django.utils import timezone
+from datetime import timedelta
+
+from apps.evidence.retention_policy import effective_retention_days
 from apps.audit.models import AuditLog
 from apps.evidence.services_retention import _claim, _release
 from apps.evidence.models import EvidencePhoto, EvidenceObjectRetentionState
@@ -15,7 +17,8 @@ def test_failed_retention_release_keeps_evidence_and_cooldown_deduplicates():
     tenant = space("cleanup-failure")
     original = photo(tenant)
     before = {field.name: getattr(original, field.attname) for field in original._meta.concrete_fields}
-    claim = _claim(original.pk, now=timezone.now())
+    expiry = original.created_at + timedelta(days=effective_retention_days(tenant.pk), seconds=1)
+    claim = _claim(original.pk, now=expiry)
     assert claim is not None
     _release(claim, RuntimeError("private-storage-key"))
     _release(claim, RuntimeError("duplicate"))

@@ -25,6 +25,7 @@ export function ReinstateDialog({ eventId, project, onClose }: {
       toast(t`${project!.title} is reinstated. ${restored}.${kept}`);
       void client.invalidateQueries({ queryKey: ['programme-projects', eventId] });
       void client.invalidateQueries({ queryKey: ['hackathon-judging'] });
+      void client.invalidateQueries({ queryKey: ['refund-cases'] });
       setReason(''); onClose();
     } });
   const close = () => { if (!reinstate.isPending) { reinstate.reset(); setReason(''); onClose(); } };

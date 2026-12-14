@@ -15,6 +15,7 @@ type Listed = { id: number; filename: string; size: number; uploaded_at: string;
 type Shown = Pick<FileStatus, "asset_id" | "filename" | "state">;
 
 const TYPES = ["application/pdf", "image/jpeg", "image/png"];
+const MIME_BY_EXTENSION = new Map([["pdf", "application/pdf"], ["jpg", "image/jpeg"], ["jpeg", "image/jpeg"], ["png", "image/png"]]);
 const MAX_BYTES = 10 * 1024 * 1024;
 const command = (body: Record<string, unknown>) => {
   const operation = crypto.randomUUID();
@@ -70,14 +71,17 @@ export function PayeeFiles({ actorId, payout, payee }: { actorId: number; payout
     finally { setBusy(false); void client.invalidateQueries({ queryKey: memberPayoutKey(actorId) }); }
   };
   const add = (file: File) => run(async () => {
-    if (!TYPES.includes(file.type) || file.size < 1 || file.size > MAX_BYTES) throw new Error(t`Choose a PDF, JPEG or PNG up to 10 MB.`);
+    const extension = file.name.match(/\.([^.]+)$/)?.[1].toLowerCase() ?? "";
+    const mime = file.type === "image/jpg" ? "image/jpeg"
+      : file.type && file.type !== "application/octet-stream" ? file.type : MIME_BY_EXTENSION.get(extension);
+    if (!mime || !TYPES.includes(mime) || file.size < 1 || file.size > MAX_BYTES) throw new Error(t`Choose a PDF, JPEG or PNG up to 10 MB.`);
     const created = await memberRequest<Created>(base, command({ expected_version: await version(), payee_revision_id: payee.id,
-      expected_payee_version: payee.version, question_id: "routing_document", filename: file.name, bytes: file.size, mime: file.type }));
+      expected_payee_version: payee.version, question_id: "routing_document", filename: file.name, bytes: file.size, mime }));
     try {
       if (created.upload) {
         const form = new FormData();
         Object.entries(created.upload.fields).forEach(([key, value]) => form.append(key, value));
-        form.append("file", file);
+        form.append("file", file.type === mime ? file : file.slice(0, file.size, mime), file.name);
         const response = await fetch(created.upload.url, { method: created.upload.method || "POST", body: form });
         if (!response.ok) throw new Error(t`The upload did not reach storage. Try again.`);
         const uploaded = await status(created.asset_id);
@@ -100,7 +104,7 @@ export function PayeeFiles({ actorId, payout, payee }: { actorId: number; payout
     <h2 className="font-semibold">{t`Routing document`}</h2>
     <p className="text-sm text-muted">{t`This payment method needs a document that confirms your account, such as a bank letter. Only you and authorized finance staff can open it.`}</p>
     <label className="grid gap-1 text-sm">{t`Upload a routing document`}
-      <input className="desk-input" type="file" accept={TYPES.join(",")} disabled={busy}
+      <input className="desk-input" type="file" accept={[...TYPES, ...Array.from(MIME_BY_EXTENSION.keys(), ext => `.${ext}`)].join(",")} disabled={busy}
         onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void add(file); }} /></label>
     {busy ? <p role="status" className="text-sm text-muted">{t`Working on your file…`}</p> : null}
     {files.length ? <ul className="grid gap-2">{files.map(row => <li key={row.asset_id} className="flex flex-wrap items-center gap-2 text-sm">

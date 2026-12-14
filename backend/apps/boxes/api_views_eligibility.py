@@ -1,5 +1,9 @@
 from apps.accounts import rbac
 from apps.boxes.models import Box, QrCode
+from apps.hardware_requests.box_checkout import box_checkout_contents
+from apps.hardware_requests.handover_boxes import active_public_container_loan_exists, reviewed_box_holder
+from apps.hardware_requests.workflow_errors import RequestValidationError
+from apps.inventory.event_only import EventOnlyProduct
 from apps.inventory.models import InventoryAsset, InventoryProduct, TrackingMode
 from apps.makerspaces.platform import feature_enabled, module_enabled
 
@@ -27,7 +31,8 @@ def _allowed_scanner_actions(user, qr):
         ):
             actions.append("direct_handout")
     if qr.target_type == QrCode.TargetType.BOX:
-        actions.append("contents")
+        if module_enabled(qr.makerspace, "containers"):
+            actions.append("contents")
         if rbac.can(user, rbac.Action.MANAGE_QR, qr.makerspace_id):
             actions.append("move_container")
     if rbac.can(user, rbac.Action.MANAGE_QR, qr.makerspace_id):
@@ -77,42 +82,11 @@ def _asset_checkout_eligible(asset, *, require_public):
 
 
 def _box_checkout_eligible(qr, *, require_public):
-    from apps.hardware_requests.models import PublicToolLoan
-
-    box = Box.objects.filter(pk=qr.target_id, makerspace=qr.makerspace).first()
-    if box is None or not box.is_active:
+    box = Box.objects.filter(pk=qr.target_id, makerspace=qr.makerspace, is_active=True).first()
+    if box is None or reviewed_box_holder(box) is not None or active_public_container_loan_exists(box):
         return False
-    if PublicToolLoan.objects.filter(
-        makerspace=qr.makerspace,
-        container=box,
-        status=PublicToolLoan.Status.CHECKED_OUT,
-    ).exists():
+    try:
+        _assets, products = box_checkout_contents(box, require_public=require_public)
+    except (RequestValidationError, EventOnlyProduct):
         return False
-    asset_filters = {
-        "box": box,
-        "status": InventoryAsset.Status.AVAILABLE,
-        "product__is_archived": False,
-        "product__available_quantity__gte": 1,
-    }
-    product_filters = {
-        "box": box,
-        "is_archived": False,
-        "available_quantity__gte": 1,
-    }
-    if require_public:
-        asset_filters.update(
-            {
-                "public_self_checkout_enabled": True,
-                "product__is_public": True,
-                "product__public_self_checkout_enabled": True,
-            }
-        )
-        product_filters.update(
-            {"is_public": True, "public_self_checkout_enabled": True}
-        )
-    if InventoryAsset.objects.filter(**asset_filters).exists():
-        return True
-    products = InventoryProduct.objects.filter(**product_filters)
-    if products.filter(tracking_mode=TrackingMode.INDIVIDUAL).exists():
-        return False
-    return products.exists()
+    return bool(products)

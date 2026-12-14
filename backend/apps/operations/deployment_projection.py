@@ -29,6 +29,7 @@ def deployment_projection(*, makerspace=None):
             from .cloud_quotas.projection import free_usage
             result["objects"] = free_usage(makerspace)["objects"]
         return result
+    from apps.integrations.worker_liveness import worker_liveness
     from .models_scheduling import PeriodicTaskRun
     progress = PeriodicTaskRun.objects.filter(last_error="").aggregate(last=Max("last_run_at"))["last"]
     if mode == "managed":
@@ -38,6 +39,7 @@ def deployment_projection(*, makerspace=None):
         "database_transport": getattr(settings, "DATABASE_CONNECTION_MODE", "direct"),
         "database_major": connection.pg_version // 10000, "storage": [],
         "last_worker_success_at": None, "last_scheduler_success_at": progress,
+        "worker_heartbeat": worker_liveness(),
         "portable_dump_available": False, "portable_dump_reason": "qualification_required",
         "provider_recovery": {"database_status": "unknown", "object_status": "unknown",
             "drill_status": "unknown", "last_drill_at": None, "reason": "offline_drill_evidence_required"}}

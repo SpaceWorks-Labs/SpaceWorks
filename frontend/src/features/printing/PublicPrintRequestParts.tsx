@@ -1,5 +1,5 @@
 import { plural, t } from "@lingui/core/macro";
-import type { ChangeEvent, Dispatch, SetStateAction } from "react";
+import { useState, type ChangeEvent, type Dispatch, type SetStateAction } from "react";
 
 import { EmptyState, ErrorBlock, Field, ListRow, ProgressBar, RelativeTime, StatusPill } from "../../components/ui";
 import type { PrintStatus } from "./publicApi";
@@ -45,16 +45,19 @@ export function FilePicker({
   label,
   accept,
   files,
-  setFiles,
+  setFiles, validate,
 }: {
   label: string;
   accept: string;
   files: File[];
   setFiles: Dispatch<SetStateAction<File[]>>;
+  validate?: (file: File) => string;
 }) {
+  const [error, setError] = useState("");
   function addFiles(event: ChangeEvent<HTMLInputElement>) {
     const selected = Array.from(event.target.files ?? []);
-    setFiles((current) => [...current, ...selected]);
+    setError(selected.map(file => validate?.(file)).find(Boolean) ?? "");
+    setFiles((current) => [...current, ...selected.filter(file => !validate?.(file))]);
     event.target.value = "";
   }
 
@@ -62,6 +65,7 @@ export function FilePicker({
     <Field label={label} className="rounded-xl border border-dashed border-outline p-4">
       <input accept={accept} className="desk-input w-full" multiple type="file" onChange={addFiles} />
     </Field>
+    {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
     {files.length ? <ul className="grid gap-3">{files.map((file, index) => <li key={`${file.name}-${file.lastModified}-${index}`}>
       <ListRow title={file.name} right={<button className="desk-button-ghost text-danger" type="button"
         onClick={() => setFiles(current => current.filter((_, fileIndex) => fileIndex !== index))}>{t`Remove`}</button>} />

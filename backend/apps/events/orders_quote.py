@@ -15,6 +15,7 @@ Order, the same for the preview and the placed order (A8: preview = charge):
 """
 
 from django.utils.translation import gettext
+from collections import Counter
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 
@@ -99,14 +100,15 @@ def _ticket(event, member, item, unlocked):
 
 def _require_room(event, tickets):
     from .capacity import registration_spots_left
-    seats = 0
+    wanted_by_type = Counter()
     for ticket, quantity, _unit in tickets:
-        wanted = quantity * ticket.seats_per_ticket
-        seats += wanted
+        wanted_by_type[ticket] += quantity * ticket.seats_per_ticket
+    for ticket, wanted in wanted_by_type.items():
         left = registration_spots_left(event, ticket)
         if left is not None and wanted > left:
             raise OrderRefused("sold_out", gettext("Not enough places are left for this ticket."),
                                ticket_type_id=ticket.pk, spots_left=left)
+    seats = sum(wanted_by_type.values())
     left = registration_spots_left(event, None)
     if left is not None and seats > left:
         raise OrderRefused("sold_out", gettext("Not enough places are left at this event."), spots_left=left)
@@ -144,6 +146,8 @@ def build_quote(event, member, request, *, lock=False, addons_only=False):
     if not items and not addons_only:
         raise OrderRefused("order_limit", gettext("Choose at least one ticket."))
     tickets = [_ticket(event, member, item, unlocked) for item in items]
+    if len({ticket.pk for ticket, _, _ in tickets}) != len(tickets):
+        raise OrderRefused("order_limit", gettext("Use one basket line per ticket type."))
     settings_row = sales_settings(event)
     if sum(quantity for _ticket_row, quantity, _unit in tickets) > settings_row.max_tickets_per_order:
         raise OrderRefused("order_limit", gettext("At most %(max)s tickets per order.") % {"max": settings_row.max_tickets_per_order},

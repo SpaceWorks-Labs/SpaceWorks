@@ -5,7 +5,11 @@ approver who cannot issue never sees the hand-out queue. Rows go through `rbac.s
 action the type stands for; the switch is `loans.enabled`, the same one the dashboard counters use.
 """
 
+from django.utils.formats import number_format
+from django.utils.translation import gettext
+
 from apps.accounts import rbac
+from apps.inventory.availability_projections import item_outstanding
 from apps.makerspaces.platform import feature_enabled, module_enabled
 
 from .registry import Source, hub_row
@@ -32,9 +36,20 @@ def _title(request):
     return ", ".join(names[:2]) + (f" +{len(names) - 2}" if len(names) > 2 else "")
 
 
+def _quantity_summary(request, queue):
+    quantities = {
+        "pending": lambda item: item.requested_quantity,
+        "accepted": lambda item: item.accepted_quantity,
+        "active": item_outstanding,
+    }
+    lines = [(item.product.name, quantities[queue](item)) for item in request.items.all() if item.product_id]
+    return ", ".join(gettext("{quantity} × {product}").format(quantity=number_format(count), product=name)
+                     for name, count in lines if count)
+
+
 def _project(source, queue, due=False):
     def project(request, now):
-        return hub_row(source(), request, title=_title(request), status=request.status,
+        return hub_row(source(), request, title=_title(request), status=request.status, subtitle=_quantity_summary(request, queue),
                        created_at=request.created_at, requester=request.requester,
                        due_at=request.return_due_at if due else None, now=now,
                        # DEEP-UX-1's stable link: `requests?id=` finds the request in whichever queue holds it.

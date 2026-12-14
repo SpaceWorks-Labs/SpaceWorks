@@ -7,6 +7,8 @@ from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 
 from . import display_pairing
+from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER, SubmissionKey
+
 from .anthias_sync import display_url
 from .models_display import DisplayScreen
 from .schema import ERRORS
@@ -82,7 +84,8 @@ class DisplayDetailView(StaffPresenceView):
 
 
 class DisplayProvisionView(StaffPresenceView):
-    @extend_schema(tags=["Space displays"], request=DisplayConfigSerializer, responses={201: DisplayAdminSerializer, **ERRORS},
+    @extend_schema(tags=["Space displays"], request=DisplayConfigSerializer, parameters=[IDEMPOTENCY_HEADER],
+                   responses={201: DisplayAdminSerializer, **ERRORS},
                    description="Create a screen that needs no pairing code: its address (`url`) carries the secret in "
                                "the fragment. For players that cannot type a code, such as Anthias. The address is "
                                "returned here and by New address only; lists never show it again.")
@@ -91,7 +94,10 @@ class DisplayProvisionView(StaffPresenceView):
         display_pairing.require_display(space)  # 1190(5): the switch is checked before the body is validated
         serializer = DisplayConfigSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        row, _secret = display_pairing.provision(request.user, space, dict(serializer.validated_data))
+        values = dict(serializer.validated_data)
+        submission = SubmissionKey.parse(request.headers.get("Idempotency-Key"), actor=request.user,
+                                         operation="presence.display_provision", payload=values)
+        row, _secret = display_pairing.provision(request.user, space, values, submission=submission)
         return Response(_row(row, timezone.now(), url=display_url(row)), status=201)
 
 

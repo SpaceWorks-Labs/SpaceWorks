@@ -4,6 +4,7 @@ from apps.inventory.availability_assets import (
     move_asset_status,
     return_loaned_assets,
     reconcile_individual_product_from_assets,
+    retire_individual_asset,
     restore_quantity_tracking,
 )
 from apps.inventory.availability_quantities import (
@@ -11,17 +12,20 @@ from apps.inventory.availability_quantities import (
     apply_stocktake_delta,
     consume_available,
     issue_available,
-    move_available_to_triage_bucket,
     return_to_available,
     transfer_available_quantity,
 )
+from apps.inventory.availability_quarantine import settle_report_line, settle_report_quantity
+from apps.inventory.availability_returns import return_self_checkout_items
 from apps.inventory.availability_requests import (
+    REJECT_DAMAGED,
     REJECT_NEEDS_FIX,
     REJECT_REMOVE,
     assert_individual_assets_available,
     issue_items,
     move_available_to_needs_fix,
     repair_from_needs_fix,
+    request_issue_lines,
     reserve_for_request,
     return_items,
     scrap_from_needs_fix,

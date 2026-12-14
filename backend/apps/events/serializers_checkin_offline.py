@@ -79,6 +79,7 @@ class OfflineCheckInResultSerializer(serializers.Serializer):
             "invalid_token",
             "outside_window",
             "stage_incomplete",
+            "stage_policy_invalid",
             "guardian_consent_required",
             "guardian_consent_expired",
             "guardian_terms_missing",

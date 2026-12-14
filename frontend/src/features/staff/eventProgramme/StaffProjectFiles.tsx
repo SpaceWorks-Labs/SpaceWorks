@@ -1,15 +1,13 @@
 import { t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from 'react'
 import { staffRequestBlob } from '../../../lib/api'
+import { saveStaffDownload } from '../../../lib/api/requests'
 import { ErrorBlock } from '../../../components/ui'
 import { OriginalVideo } from '../../events/hackathonSubmissions/OriginalVideo'
 import type { Scope } from '../hackathonJudging/types'
 
 export async function downloadProgrammeFile(path: string, filename: string) {
-  const blob = await staffRequestBlob(path)
-  const url = URL.createObjectURL(blob), link = document.createElement('a')
-  link.href = url; link.download = filename; link.click()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  await saveStaffDownload(path, filename)
 }
 /** Every click reaches the server's current assignment/track/conflict check. */
 export function StaffProjectFiles({ scope, assetIds, purpose: _purpose, snapshotId: _snapshotId }: { scope: Scope; assetIds: number[]; purpose: 'judge' | 'sponsor'; snapshotId?: number }) {

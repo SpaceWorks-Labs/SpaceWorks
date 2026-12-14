@@ -1,10 +1,11 @@
 """Locked role assignment and community-only roster delegation."""
 
 from django.db import transaction
-from rest_framework.exceptions import PermissionDenied
+from django.utils.translation import gettext
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.accounts import rbac
-from apps.accounts.rbac_roles import additional_roles_prefetch
+from apps.accounts.rbac_roles import additional_roles_prefetch, membership_roles
 from apps.audit import services as audit
 from apps.makerspaces.models import Makerspace, MakerspaceMembership, MakerspaceRole
 
@@ -51,7 +52,7 @@ def can_assign_role(actor, makerspace, role, target_membership=None):
     return can_assign_roles(actor, makerspace, [role], target_membership)
 
 
-def set_membership_roles(*, makerspace, actor, membership, roles):
+def set_membership_roles(*, makerspace, actor, membership, roles, audit_membership_change=False):
     """Replace the complete role set, preserving the existing assignment lock order."""
     from apps.makerspaces.role_membership_writes import replace_membership_roles, validated_roles
 
@@ -82,7 +83,12 @@ def set_membership_roles(*, makerspace, actor, membership, roles):
             .prefetch_related(additional_roles_prefetch())
             .get(pk=membership.pk, makerspace=makerspace)
         )
+        if membership.status != "active":
+            raise ValidationError({"code": "membership_inactive",
+                                   "detail": gettext("Only active memberships can change role.")})
         can_assign_roles(actor, makerspace, roles, target_membership=membership)
+        if [role.pk for role in membership_roles(membership)] == [role.pk for role in roles]:
+            return membership
         if (membership.track == MakerspaceMembership.Track.STAFF
                 and "space_manager" not in {role.slug for role in roles}):
             from apps.accounts.staff_account_policy import protect_last_manager
@@ -96,6 +102,9 @@ def set_membership_roles(*, makerspace, actor, membership, roles):
                      "before": changes["before"], "after": changes["after"],
                      "removed_machine_type_ids": changes["removed_machine_type_ids"],
                      "removed_machine_ids": changes["removed_machine_ids"]})
+        if audit_membership_change:
+            audit.record(actor, "membership.role_changed", makerspace=makerspace, target=membership,
+                         meta={"role_ids": [role.pk for role in roles]})
         return membership
 
 

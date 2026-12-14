@@ -12,6 +12,7 @@ E = r"^apps/events/"
 
 AUDIT_ONLY = (
     # reads and exports recorded for audit
+    rule("ticket-type-change-preview", E + r"views_ticketing_claims\.py::TicketTypeChangeView\.preview$", M3),
     rule("events-read-exports", E + r"(views_integration\.py::IntegrationEventParticipantsView\.get|views_registration_calendar\.py::MemberEventRegistrationCalendarView\.get|views_staff_lists\.py::EventStaffListExport\.get|views_ticket\.py::MemberEventTicketPngView\.get|id_cards_views_settings\.py::EventCardExtrasView\.get|mentoring/import_export\.py)", M3),
     # own-record self-service: the member's own token, photo, vote, score, name or feedback
     rule("events-self-service", E + r"(calendar_feed_tokens\.py|services_calendar_feeds\.py|certificates/holder\.py::set_holder_name|profile_photos/|judging/peoples_choice_votes\.py::cast|judging/scoring_workflow\.py::(score|rank)|feedback_modes\.py::submit_member_feedback|services_feedback\.py::(_submit_identified_locked|submit_anonymous_feedback|_submit_anonymous_locked)|contributions/crew_workflow\.py::signup|speaker_identity\.py::claim_speaker|judging/prize_shares\.py::(respond|_replace)|judging/prize_claims\.py::(submit\.run|remove\.run|_share_for))", M2),

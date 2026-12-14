@@ -15,8 +15,12 @@ vi.mock("./DowntimePanel", () => ({ LockoutBadge: () => null }));
 const machine = (status: string, can_operate = true) => ({ id: 5, name: "Laser", status, is_active: true, can_operate, can_edit: can_operate,
   machine_type: { id: 1, name: "Laser cutter" }, usage_hours: "3", image_url: "" });
 let client: QueryClient;
-function mount(status: string, canOperate = true) {
-  request.mockImplementation((_path: string, init?: { method?: string }) => init?.method === "POST" ? Promise.resolve(machine("running")) : Promise.resolve(machine(status, canOperate)));
+function mount(status: string, canOperate = true, active = true) {
+  request.mockImplementation((path: string, init?: { method?: string }) => {
+    if (init?.method === "POST") return Promise.resolve(machine("running"));
+    if (path === "/admin/machines/5") return Promise.resolve({ ...machine(status, canOperate), is_active: active, can_delegate: true });
+    return Promise.resolve([]);
+  });
   return render(<QueryClientProvider client={client}><MemoryRouter>
     <MachineDrawer machineId={5} makerspaceId={7} canManageMachines={canOperate} maintenanceEnabled={false} onClose={vi.fn()} />
   </MemoryRouter></QueryClientProvider>);
@@ -47,6 +51,16 @@ describe("machine quick status edit by state", () => {
     mount("idle", false);
     expect((await screen.findAllByText("Laser")).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Mark running" })).not.toBeInTheDocument();
+  });
+
+  it("keeps mutation controls hidden on each retired-machine tab even with write capabilities", async () => {
+    mount("offline", true, false);
+    for (const name of ["Operators", "Consumables", "Usage", "Documents", "Errors"]) {
+      fireEvent.click(await screen.findByRole("tab", { name }));
+      const notice = screen.getByText("Unretire this machine to make changes.");
+      expect(notice).toBeVisible();
+      expect(notice.parentElement?.querySelector('button[type="submit"]')).toBeNull();
+    }
   });
 
   it("shows a refused change as an alert", async () => {

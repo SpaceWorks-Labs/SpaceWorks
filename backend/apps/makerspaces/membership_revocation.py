@@ -35,7 +35,7 @@ def revoke_membership(actor, membership, reason=""):
         return _revoke_locked(actor, membership, makerspace, reason)
 
 
-def _revoke_locked(actor, membership, makerspace, reason, *, self_leave=False):
+def _revoke_locked(actor, membership, makerspace, reason, *, self_leave=False, flag_revocation_vouchers=True):
     """Shared cleanup; caller holds tenant/member locks and authorizes its intent."""
     changed = membership.status != "revoked"
     if changed:
@@ -65,7 +65,7 @@ def _revoke_locked(actor, membership, makerspace, reason, *, self_leave=False):
         revoke_for_membership(actor, membership)
         cancel_terms_for_membership(actor, membership)
         # Voluntary departure is not a conduct finding against the vouchers.
-        if not self_leave:
+        if not self_leave and flag_revocation_vouchers:
             from apps.makerspaces.membership_vouching import flag_vouchers
             flag_vouchers(actor, membership)
     from apps.presence.services import end_sessions_for_membership

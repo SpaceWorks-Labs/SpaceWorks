@@ -1,6 +1,7 @@
 """FLOW-LEND (decision 1138): a shelf count expects available + reserved-not-issued and adjusts only available."""
 import pytest
 
+from apps.audit.models import AuditLog
 from apps.inventory.models import InventoryProduct
 from apps.operations import services_stocktake_workflow as flow
 from apps.operations.models import StocktakeLine
@@ -47,9 +48,11 @@ def test_a_real_shortfall_is_taken_from_available_only():
 
 
 def test_a_shortfall_larger_than_available_is_refused_and_changes_nothing():
-    from rest_framework.exceptions import ValidationError
-    with pytest.raises(ValidationError):
-        counted("flend-st-over", 1, total_quantity=5, available_quantity=3, reserved_quantity=2)
+    product, line = counted("flend-st-over", 1, total_quantity=5, available_quantity=3, reserved_quantity=2)
     assert StocktakeLine.objects.count() == 1
-    p = InventoryProduct.objects.get(makerspace__slug="flend-st-over")
-    assert (p.available_quantity, p.reserved_quantity) == (3, 2)
+    assert row(product) == (3, 2, 5)
+    assert not line.stocktake.ledger_entries.exists()
+    assert AuditLog.objects.get(action="stocktake.adjustments_applied", target_id=str(line.stocktake_id)).meta == {
+        "skipped_lines": [{"line_id": line.pk, "code": "stock_unavailable",
+                           "reason": "Stocktake adjustment exceeds the stock that can be changed."}],
+    }

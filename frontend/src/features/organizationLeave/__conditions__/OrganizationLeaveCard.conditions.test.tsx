@@ -46,7 +46,8 @@ it("requires a confirmed revision and refreshes authority after one request", as
   expect(request).toHaveBeenCalledOnce();
   assertCommand(0, 7);
   complete({ organization_id: 5, state: "left", allowed_actions: [] });
-  expect(await screen.findByText("You have left Mill Club.")).toBeVisible();
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Leave organization" })).toBeNull());
+  expect(screen.queryByRole("status")).toBeNull();
   expect(invalidate).toHaveBeenNthCalledWith(1, { queryKey: ["staff", "me"] });
   expect(invalidate).toHaveBeenNthCalledWith(2, { predicate: expect.any(Function) });
   expect(onLeft).toHaveBeenCalledOnce();
@@ -70,7 +71,8 @@ it("reloads a stale membership and requires confirmation against its new revisio
   fireEvent.click(leave());
   await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
   expect(assertCommand(1, 8)).not.toBe(oldId);
-  expect(await screen.findByText("You have left Mill Club.")).toBeVisible();
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Leave organization" })).toBeNull());
+  expect(screen.queryByRole("status")).toBeNull();
 });
 
 it.each([

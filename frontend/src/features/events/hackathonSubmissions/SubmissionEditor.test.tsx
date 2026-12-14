@@ -39,4 +39,16 @@ describe("maker project draft", () => {
     expect(screen.getByText("Save your project draft to start uploading files.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Upload file" })).toBeDisabled();
   });
+  it("keeps typed separators and saves multi-word technology tags", async () => {
+    page();
+    const tags = screen.getByRole("textbox", { name: "Technologies" });
+    fireEvent.change(tags, { target: { value: "machine " } });
+    expect(tags).toHaveValue("machine ");
+    fireEvent.change(tags, { target: { value: "machine learning," } });
+    expect(tags).toHaveValue("machine learning,");
+    fireEvent.change(tags, { target: { value: "machine learning, cad" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
+    expect(mutateAsync.mock.calls[0][0].project.tech_tags).toEqual(["machine learning", "cad"]);
+  });
 });

@@ -43,8 +43,12 @@ def _clean(values, current=None):
     mode = data.get("validity_mode", current.validity_mode if current else "none")
     if mode == "fixed_date" and not data.get("valid_until", getattr(current, "valid_until", None)):
         raise ValidationError({"valid_until": gettext("Choose the date cards stop being valid.")})
-    if mode == "days" and not data.get("validity_days", getattr(current, "validity_days", None)):
-        raise ValidationError({"validity_days": gettext("Choose for how many days a card is valid.")})
+    days = data.get("validity_days", getattr(current, "validity_days", None))
+    if (mode == "days" or ("validity_days" in data and days is not None)) and (
+        type(days) is not int or not 1 <= days <= 3650
+    ):
+        raise ValidationError({"validity_days": gettext("Choose a validity from 1 to 3650 days.")},
+                              code="invalid_validity_days")
     status = data.get("status", current.status if current else "draft")
     if status != "active":
         data["registration_open"] = False
@@ -63,12 +67,19 @@ def _unique_slug(organization, name):
 def create(actor, organization, makerspace, values):
     from apps.accounts import rbac
     from apps.card_designs.resolution import get_or_create
+    from apps.makerspaces.models import Makerspace
+    from apps.organizations.models import Organization
+
+    makerspace = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
+    organization = Organization.objects.select_for_update(no_key=True).get(pk=organization.pk)
     require_owner(organization, makerspace)
     if not rbac.can(actor, rbac.Action.MANAGE_ID_PROGRAMMES, makerspace.pk):
         raise PermissionDenied(gettext("You cannot create programmes for this space."))
-    preset = PRESETS.get(values.pop("preset", ""), {})
+    preset = PRESETS.get(values.get("preset", ""), {})
     data = _clean({**preset, **values})
     data.setdefault("name", preset.get("name", "ID programme"))
+    if IdProgramme.objects.filter(organization=organization, name__iexact=data["name"], archived_at__isnull=True).exists():
+        raise ValidationError({"name": gettext("A programme with this name already exists.")}, code="duplicate_name")
     data.setdefault("id_prefix", prefix_from(data["name"]))
     programme = IdProgramme.objects.create(organization=organization, makerspace=makerspace, created_by=actor,
                                            slug=_unique_slug(organization, data["name"]),

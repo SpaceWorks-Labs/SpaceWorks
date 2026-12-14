@@ -80,7 +80,7 @@ describe("JobRequestPage", () => {
     await waitFor(() => expect(fetchPools).toHaveBeenCalled());
     fireEvent.click(screen.getByRole("button", { name: "Send request" }));
     expect(await screen.findByText("Job page")).toBeInTheDocument();
-    expect(api.submitJob).toHaveBeenCalledWith("lab", expect.objectContaining({ queue_id: 3, title: "Bracket" }));
+    expect(api.submitJob).toHaveBeenCalledWith("lab", expect.objectContaining({ queue_id: 3, title: "Bracket" }), expect.any(String));
   });
 
   it("does not submit when Machine service turns off during upload", async () => {
@@ -135,7 +135,30 @@ describe("JobRequestPage", () => {
     expect(await screen.findByText("Job page")).toBeInTheDocument();
     expect(api.stageJobFile).toHaveBeenCalledWith("lab", 3, expect.any(File), "model");
     expect(api.submitJob).toHaveBeenCalledWith("lab", expect.objectContaining({ queue_id: 3, title: "Bracket", file_ids: [91], copies: 1,
-      own_material: false, acknowledgements: { pickup_policy: true, failure_policy: true, own_content: true } }));
+      own_material: false, acknowledgements: { pickup_policy: true, failure_policy: true, own_content: true } }), expect.any(String));
+  });
+
+  it("reuses the same request key after losing the response", async () => {
+    api.submitJob.mockRejectedValueOnce(new TypeError("Connection lost"));
+    show();
+    await fillToConfirm();
+    fireEvent.click(screen.getByRole("button", { name: "Send request" }));
+    expect(await screen.findByText("Connection lost")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Send request" }));
+    await screen.findByText("Job page");
+    expect(api.submitJob).toHaveBeenCalledTimes(2);
+    expect(api.submitJob.mock.calls[0][2]).toMatch(/^[\da-f-]{36}$/i);
+    expect(api.submitJob.mock.calls[1]).toEqual(api.submitJob.mock.calls[0]);
+    expect(api.stageJobFile).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a HEIC screenshot at the picker without staging a file", async () => {
+    show();
+    const input = await screen.findByLabelText("Screenshots (optional)");
+    expect(input).toHaveAttribute("accept", ".png,.jpg,.jpeg,.webp,.pdf");
+    fireEvent.change(input, { target: { files: [new File(["heic"], "photo.heic", { type: "image/heic" })] } });
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose a PNG, JPEG, WebP or PDF screenshot.");
+    expect(api.stageJobFile).not.toHaveBeenCalled();
   });
 
   it("explains a presence refusal and re-uses the staged file on retry", async () => {
@@ -148,6 +171,9 @@ describe("JobRequestPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send request" }));
     expect(await screen.findByText("Job page")).toBeInTheDocument();
     expect(api.stageJobFile).toHaveBeenCalledTimes(1);
+    const [initial, retry] = api.submitJob.mock.calls;
+    expect(initial[2]).toMatch(/^[a-f0-9-]{36}$/i);
+    expect(retry).toEqual(initial);
   });
 
   it("returns to the files step with each refused file's own error", async () => {

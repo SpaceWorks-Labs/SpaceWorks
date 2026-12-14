@@ -133,7 +133,8 @@ cash needs none of this module and still keeps a full ledger of what members owe
   debts without this module or gateway credentials. Online checkout additionally requires this module,
   `payments.enabled`, the matching `payments.<domain>` feature and valid provider credentials.
 - **Data** — **payments are never purged by a module purge.** A charge is the record of money that really
-  changed hands, so receipts stay readable and a pending charge stays payable, waivable and markable
+  changed hands. Shop purge voids and audits each pending shop charge before removing its order.
+  Other pending charges stay payable, waivable and markable
   paid, keeping the description it was raised under. Only purging the whole makerspace removes them.
 
 ---

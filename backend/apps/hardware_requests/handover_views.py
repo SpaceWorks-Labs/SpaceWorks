@@ -1,11 +1,12 @@
 from django.http import Http404
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.hardware_requests import workflow
+from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.workflow_errors import InvalidTransition
 from apps.hardware_requests.serializers import (
@@ -31,7 +32,8 @@ class AssignBoxView(APIView):
         tags=["Admin requests"],
         summary="Assign box to accepted request",
         request=AssignBoxSerializer,
-        responses={200: AdminRequestSerializer, **ACTION_ERROR_RESPONSES},
+        responses={200: AdminRequestSerializer, **ACTION_ERROR_RESPONSES,
+                   409: OpenApiResponse(ErrorSerializer, description="box_unavailable or invalid_transition.")},
     )
     def post(self, request, pk, *args, **kwargs):
         hardware_request = _scoped_action_request(
@@ -56,7 +58,12 @@ class IssueRequestView(APIView):
         tags=["Admin requests"],
         summary="Issue accepted request",
         request=IssueRequestSerializer,
-        responses={200: AdminRequestSerializer, **ACTION_ERROR_RESPONSES, 503: ERROR_503},
+        responses={
+            200: AdminRequestSerializer, **ACTION_ERROR_RESPONSES, 503: ERROR_503,
+            400: OpenApiResponse(ErrorSerializer, description="Invalid scans or quantities, nothing_to_issue, short_reason_required, or invalid_issue_quantity."),
+            403: OpenApiResponse(ErrorSerializer, description="Permission denied or requester_blocked."),
+            409: OpenApiResponse(ErrorSerializer, description="Workflow conflict, including box_unavailable for a changed, inactive, or revoked box."),
+        },
     )
     def post(self, request, pk, *args, **kwargs):
         hardware_request = _scoped_action_request(
@@ -74,6 +81,9 @@ class IssueRequestView(APIView):
             asset_qr_payloads=serializer.validated_data["asset_qr_payloads"],
             rejects=serializer.validated_data["rejects"],
             kit_checklist=serializer.validated_data["kit_checklist"],
+            issue_quantities=serializer.validated_data.get("issue_quantities"),
+            short_reason=serializer.validated_data.get("short_reason", ""),
+            expected_box_id=serializer.validated_data.get("expected_box_id"),
         )
         return Response(AdminRequestSerializer(updated).data)
 
@@ -103,6 +113,7 @@ class ReturnRequestView(APIView):
             serializer.validated_data["remark"],
             serializer.validated_data["box_code"],
             serializer.validated_data["resolutions"],
+            capture_source=serializer.validated_data["capture_source"],
             kit_checklist=serializer.validated_data["kit_checklist"],
         )
         return Response(AdminRequestSerializer(updated).data)

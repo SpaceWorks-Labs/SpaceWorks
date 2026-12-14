@@ -66,6 +66,7 @@ def schedule(actor, makerspace_id, *, archive_on=None, purge_grace_days=90, note
             raise SpaceControlConflict("space_not_active", gettext("This space is being imported and cannot be scheduled."))
         state.purge_grace_days, state.schedule_note = purge_grace_days, note
         state.scheduled_by, state.scheduled_at, state.reminders_sent = actor, now, []
+        state.last_schedule_error_at, state.schedule_retry_at, state.schedule_failures = None, None, 0
         state.save()
         audit.record(actor, "space_control.schedule_set", makerspace=space, target=space, meta={
             "archive_on": state.archive_on.isoformat() if state.archive_on else None,
@@ -94,11 +95,13 @@ def cancel(actor, makerspace_id):
 def _clear(state):
     state.archive_on = state.purge_due_at = state.scheduled_at = state.scheduled_by = None
     state.schedule_note, state.reminders_sent = "", []
+    state.last_schedule_error_at, state.schedule_retry_at, state.schedule_failures = None, None, 0
     state.save(update_fields=["archive_on", "purge_due_at", "scheduled_at", "scheduled_by", "schedule_note",
-                              "reminders_sent", "updated_at"])
+                              "reminders_sent", "last_schedule_error_at", "schedule_retry_at", "schedule_failures",
+                              "updated_at"])
 
 
-def _runner(state):
+def _runner(state, now):
     """The scheduling superadmin, or None after auditing (once) why the step is held."""
     actor = state.scheduled_by
     try:
@@ -110,6 +113,9 @@ def _runner(state):
             state.save(update_fields=["reminders_sent", "updated_at"])
             audit.record(None, "space_control.schedule_blocked", makerspace=state.makerspace,
                          target=state.makerspace, meta={"reason_code": "scheduler_not_active_superadmin"})
+        state.last_schedule_error_at = now
+        state.schedule_retry_at = now + timedelta(hours=1)
+        state.save(update_fields=["last_schedule_error_at", "schedule_retry_at"])
         return None
 
 
@@ -127,15 +133,32 @@ def _locked_pair(state_id):
     return space, state
 
 
+def schedule_purge_after_archive(state, actor, *, now):
+    """Convert an existing archive schedule to a purge in the same transaction."""
+    previous_archive_on = state.archive_on
+    state.archive_on = None
+    state.purge_due_at = now + timedelta(days=state.purge_grace_days)
+    state.reminders_sent = []
+    state.last_schedule_error_at, state.schedule_retry_at, state.schedule_failures = None, None, 0
+    state.save(update_fields=["archive_on", "purge_due_at", "reminders_sent", "last_schedule_error_at",
+                              "schedule_retry_at", "schedule_failures", "updated_at"])
+    audit.record(actor, "space_control.archive_schedule_converted", makerspace=state.makerspace,
+                 target=state.makerspace, meta={"archive_on": previous_archive_on.isoformat(),
+                                               "purge_due_at": state.purge_due_at.isoformat()})
+
+
 def run_archive(state_id, now=None):
     now = now or timezone.now()
     with transaction.atomic(), control_context():
         space, state = _locked_pair(state_id)
         if state is None or state.archive_on is None or state.archive_on > now:
             return False
-        actor = _runner(state)
+        actor = _runner(state, now)
         if actor is None:
             return False
+        if is_archived(space):
+            schedule_purge_after_archive(state, actor, now=space.archived_at or now)
+            return True
         if space.lifecycle_state == SUSPENDED:
             from .services_access import _clear_suspension
             _clear_suspension(space, state)
@@ -145,7 +168,9 @@ def run_archive(state_id, now=None):
         state.archive_on = None
         state.purge_due_at = now + timedelta(days=state.purge_grace_days)
         state.reminders_sent = []
-        state.save(update_fields=["archive_on", "purge_due_at", "reminders_sent", "updated_at"])
+        state.last_schedule_error_at, state.schedule_retry_at, state.schedule_failures = None, None, 0
+        state.save(update_fields=["archive_on", "purge_due_at", "reminders_sent", "last_schedule_error_at",
+                                  "schedule_retry_at", "schedule_failures", "updated_at"])
         audit.record(actor, "space_control.scheduled_archive_ran", makerspace=archived, target=archived,
                      meta={"purge_due_at": state.purge_due_at.isoformat()})
         from .schedule_mail import archived_mail
@@ -165,7 +190,7 @@ def run_purge(state_id, now=None):
             audit.record(None, "space_control.schedule_cleared", makerspace=space, target=space,
                          meta={"reason_code": "space_not_archived"})
             return False
-        actor = _runner(state)
+        actor = _runner(state, now)
         if actor is None:
             return False
         space_id, slug = space.pk, space.slug  # Read before the purge removes the row.

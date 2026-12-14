@@ -24,7 +24,7 @@ def _lock_payment(payment_id):
 
 def _active(locked):
     return RefundCase.objects.select_for_update().filter(
-        payment=locked, status__in=RefundCase.ACTIVE_STATUSES,
+        payment=locked, status__in=RefundCase.ACTIVE_STATUSES, separate_capture=False,
     ).first()
 
 
@@ -48,9 +48,19 @@ def open_due_case(payment, *, reason_code, actor, cancelled_at=None):
     A payment is assessed under policy at most once: a due case is never repeated.
     """
     locked = _lock_payment(payment.pk)
-    if locked.status not in SETTLED or locked.subject_type == Payment.SubjectType.LOAN_DEPOSIT:
+    if locked.status not in SETTLED:
         return None
-    if RefundCase.objects.filter(payment=locked, kind=RefundCase.Kind.DUE).exists():
+    if reason_code == RefundCase.ReasonCode.LOAN_NOT_COLLECTED:
+        from apps.hardware_requests.models import HardwareRequest
+
+        if locked.subject_type != Payment.SubjectType.LOAN_DEPOSIT or not HardwareRequest.objects.filter(
+            pk=locked.subject_id, makerspace_id=locked.makerspace_id,
+            status__in=(HardwareRequest.Status.CANCELLED, HardwareRequest.Status.EXPIRED),
+        ).exists():
+            return None
+    elif locked.subject_type == Payment.SubjectType.LOAN_DEPOSIT:
+        return None
+    if RefundCase.objects.filter(payment=locked, kind=RefundCase.Kind.DUE, separate_capture=False).exists():
         return None
     due, snapshot = assess(locked, reason_code=reason_code, cancelled_at=cancelled_at)
     if due <= 0:
@@ -149,7 +159,9 @@ def void_exhausted_cases(locked, *, actor, reason="balance_exhausted"):
     if refundable_balance(locked) > 0:
         return []
     closed = []
-    for case in RefundCase.objects.select_for_update().filter(payment=locked, status__in=RefundCase.ACTIVE_STATUSES):
+    for case in RefundCase.objects.select_for_update().filter(
+        payment=locked, status__in=RefundCase.ACTIVE_STATUSES, separate_capture=False,
+    ):
         case.status, case.decided_at = RefundCase.Status.VOID, timezone.now()
         case.save(update_fields=["status", "decided_at", "updated_at"])
         record_case(actor, "payment.refund_case_voided", case, reason=reason)

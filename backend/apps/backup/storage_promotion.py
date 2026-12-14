@@ -61,7 +61,7 @@ def stream_verify(key, *, expected_size, expected_sha256):
     return size, actual
 
 
-def create_final_from_staging(staging_key, final_key):
+def create_final_from_staging(staging_key, final_key, *, expected_size=None, expected_sha256=None):
     """Copy staging into a destination protected by `If-None-Match: *`.
 
     The staging bytes are spooled to a private temporary file first. Handing the GET's
@@ -72,11 +72,24 @@ def create_final_from_staging(staging_key, final_key):
     """
     from apps.backup import storage
 
+    def validate_snapshot(spool, actual_size):
+        if expected_size is not None and actual_size != expected_size:
+            raise storage.BackupVerificationError("Backup staging size changed before promotion.")
+        if expected_sha256 is not None:
+            digest = hashlib.sha256()
+            while chunk := spool.read(CHUNK_SIZE):
+                checkpoint()
+                digest.update(chunk)
+            if not hmac.compare_digest(digest.hexdigest(), expected_sha256):
+                raise storage.BackupVerificationError("Backup staging digest changed before promotion.")
+
     try:
         s3 = storage.private_client()
         bucket = settings.AWS_STORAGE_BUCKET_NAME
         checkpoint()
         size = s3.head_object(Bucket=bucket, Key=staging_key)["ContentLength"]
+        if expected_size is not None and size != expected_size:
+            raise storage.BackupVerificationError("Backup staging size changed before promotion.")
         if getattr(settings, "SPACEWORKS_DEPLOYMENT_PROFILE", "full") == "free":
             maximum = getattr(settings, "FREE_MAX_PROMOTION_BYTES", 16 * 1024 * 1024)
             if type(maximum) is not int or maximum < 1 or size > maximum:
@@ -85,7 +98,8 @@ def create_final_from_staging(staging_key, final_key):
             maximum = size
         promote(s3, source_bucket=bucket, source_key=staging_key,
                 destination_bucket=bucket, destination_key=final_key,
-                max_bytes=maximum, content_type="application/octet-stream")
+                max_bytes=maximum, content_type="application/octet-stream",
+                validate=validate_snapshot)
     except (BotoCoreError, ClientError, OSError, CapabilityError, ResponseParserError) as exc:
         if isinstance(exc, CapabilityError) and exc.code == "storage_final_already_exists":
             raise storage.BackupStorageError("The immutable final backup locator already exists.") from exc

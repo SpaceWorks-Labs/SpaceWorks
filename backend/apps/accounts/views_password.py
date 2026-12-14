@@ -41,13 +41,14 @@ from apps.accounts.serializers_password_reset import (
     ResetPasswordConfirmSerializer,
 )
 from apps.accounts.services_password_reset import (
-    GENERIC_CONFIRM_ERROR,
     PasswordResetCooldown,
     confirm_password_reset,
     request_password_reset,
     validate_recovery_password,
 )
-from apps.accounts.services_password_reset_confirmation import alert_reset
+from apps.accounts.services_password_reset_confirmation import (
+    GENERIC_CONFIRM_ERROR, alert_reset, recovery_password_error,
+)
 from apps.accounts.credential_revocation import revoke_sessions_only
 from apps.accounts.throttles import (
     PasswordResetConfirmEmailThrottle,
@@ -234,7 +235,7 @@ def _confirm_legacy_link(uid, token, new_password):
             try:
                 validate_recovery_password(new_password, locked)
             except DjangoValidationError as exc:
-                password_failure = serializers.ValidationError(error_body("new_password", exc))
+                password_failure = serializers.ValidationError(recovery_password_error(exc))
             else:
                 locked.set_password(new_password)
                 locked.must_change_password = False

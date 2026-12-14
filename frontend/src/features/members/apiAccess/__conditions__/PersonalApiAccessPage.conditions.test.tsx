@@ -61,7 +61,7 @@ it("creates a scoped token once, reveals the secret and refreshes tokens", async
   expect(pending).toBeDisabled();
   fireEvent.click(pending);
   expect(request.mock.calls.filter(([, init]) => init?.method === "POST")).toEqual([
-    [tokenPath, { method: "POST", body: JSON.stringify(tokenBody) }],
+    [tokenPath, { method: "POST", headers: { "Idempotency-Key": expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) }, body: JSON.stringify(tokenBody) }],
   ]);
   tokens = [token];
   finish({ ...token, token: "one-time-secret" });
@@ -109,7 +109,7 @@ for (const [title, code, copy] of [
     await fillToken();
     expect(await screen.findByText(copy)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
-    expect(request).toHaveBeenCalledWith(tokenPath, { method: "POST", body: JSON.stringify(tokenBody) });
+    expect(request).toHaveBeenCalledWith(tokenPath, { method: "POST", headers: { "Idempotency-Key": expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) }, body: JSON.stringify(tokenBody) });
   });
 }
 

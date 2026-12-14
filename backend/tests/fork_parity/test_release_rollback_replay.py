@@ -1,6 +1,7 @@
 """Exercise rollback comparison and replay on the restored database state."""
 
 from decimal import Decimal
+from hashlib import sha256
 import json
 from pathlib import Path
 import runpy
@@ -166,3 +167,63 @@ def test_api_client_credential_changes_are_replayed_even_without_a_timestamp_cha
     assert AuditLog.objects.filter(action="rollback.authority_replayed", target_type="apiclients_apiclient",
                                    meta__backup=BACKUP, meta__row_id=client.pk).count() == 1
     assert b"replacement ciphertext".hex() not in json.dumps(report)
+
+
+@pytest.mark.parametrize("capture_after_backup", [False, True], ids=["partial-refund", "capture-and-partial-refund"])
+def test_money_fence_completion_replays_provider_money_once(tools, monkeypatch, capture_after_backup):
+    from apps.payments.models import PaymentDocument
+    from apps.payments.online_settlement import settle_capture
+    from apps.payments.refund_policy import refundable_balance
+    from apps.payments.services_refunds import refund_payment
+    from tests.l5_local.helpers import switch
+    from tests.payments.test_refunds import FakeStripe, refund_url, stripe_space
+
+    state, authority = tools
+    money = runpy.run_path(str(INSTALLER / "rollback_money.py"))
+    space, staff = stripe_space("rollback-money-replay", monkeypatch, [{"id": "re_after_update", "status": "succeeded"}])
+    switch(space, "billing.documents", on=True)
+    payment = paid_deposit(space, staff, amount="12.00", status="pending" if capture_after_backup else "paid_online")
+    key = "post-update-partial-refund"
+    approval = dict(amount=Decimal("3.00"), reason="Approved partial return", actor=staff, idempotency_key=key)
+    with connection.cursor() as cursor:
+        baseline = state["snapshot"](cursor)
+        with transaction.atomic():
+            if capture_after_backup:
+                locked = Payment.objects.select_for_update().get(pk=payment.pk)
+                settle_capture(locked, provider="stripe", capture_id="pi_1", event_id="evt_post_update",
+                               minor=1200, currency="usd")
+                payment.refresh_from_db()
+            original = refund_payment(payment, **approval)
+            report = state["compare"](cursor, baseline, BACKUP)
+            transaction.set_rollback(True)  # Restore the database snapshot, leaving the provider call in place.
+
+        payment.refresh_from_db()
+        assert payment.status == ("pending" if capture_after_backup else "paid_online")
+        assert not payment.refunds.exists()
+        assert len(FakeStripe.calls) == 1
+        authority["apply"](cursor, report)
+        assert not payment.refunds.exists()
+        digest = sha256(json.dumps(report).encode()).hexdigest()
+        money["replay"](cursor, report, digest)
+        money["replay"](cursor, report, digest)
+
+    payment.refresh_from_db()
+    assert (payment.status, payment.stripe_payment_intent_id) == ("paid_online", "pi_1")
+    restored = payment.refunds.get()
+    assert (restored.pk, restored.status, restored.amount, restored.external_refund_id, restored.request_key_hash) == (
+        original.pk, "succeeded", Decimal("3"), "re_after_update", sha256(key.encode()).hexdigest(),
+    )
+    assert refundable_balance(payment) == Decimal("9")
+    assert refund_payment(payment, **approval).pk == restored.pk
+    assert len(FakeStripe.calls) == 1
+    denied = authenticated_client(staff).post(refund_url(payment), {"amount": "10.00"}, format="json")
+    assert (denied.status_code, denied.json()["code"]) == (400, "refund_exceeds_balance")
+    assert len(FakeStripe.calls) == 1
+    assert AuditLog.objects.filter(makerspace=space, action="payment.refunded", meta__refund_id=restored.pk).count() == 1
+    assert AuditLog.objects.filter(action="rollback.money_reconciliation_applied", meta__backup=BACKUP,
+                                   meta__report_sha256=digest).count() == 1
+    assert PaymentDocument.objects.filter(payment=payment, kind="credit_note").count() == 1
+    if capture_after_backup:
+        assert AuditLog.objects.filter(makerspace=space, action="payment.paid_online",
+                                       target_id=str(payment.pk)).count() == 1
+        assert PaymentDocument.objects.filter(payment=payment, kind="receipt").count() == 1

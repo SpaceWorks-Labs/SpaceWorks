@@ -37,7 +37,7 @@ while (($# > 0)); do
 Usage: scripts/update.sh [--force] [--version <version>] [module options]
   --rollback                restore the verified pre-update backup and pin the previous release
   --accept-post-update-loss explicitly acknowledge post-update access and money changes during rollback
-  --complete-reconciliation <file>  attest each sealed money item is resolved and finish --rollback
+  --complete-reconciliation <file>  submit sealed reconciliation references and replay provider outcomes before restart
   --version <version>       deploy this exact published main release of the configured repository
   --modules                 interactively review current areas (on/partial/off)
   --modules-only            change modules without checking for a release

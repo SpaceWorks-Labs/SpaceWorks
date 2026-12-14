@@ -15,6 +15,9 @@ UNKNOWN_METHOD = "<unknown method>"
 WRITE_RESOLVERS = BODY_RESOLVERS | {
     "origin", "id", "slug", "query", "object", "path_token", "holder", "device_header",
     "programme", "programme_slug", "reimbursement", "unsubscribe", "oauth_client", "ledger_link",
+    # Self-locking bulk views: every row's visibility is admitted before any tenant lock or
+    # workflow runs (decision 1700; test_fx_rev_be.py locked/foreign/missing parity).
+    "bulk",
 }
 
 

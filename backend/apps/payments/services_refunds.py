@@ -42,7 +42,7 @@ def refund_payment(payment, *, amount, reason, actor, idempotency_key=""):
     return refund
 
 
-def dispatch_refund(refund, *, actor, now=None):
+def dispatch_refund(refund, *, actor, now=None, lookup_first=False):
     """Steps 2 and 3: provider I/O outside every lock, then settle. Returns (refund, failed)."""
     now = now or timezone.now()
     with transaction.atomic():
@@ -55,6 +55,20 @@ def dispatch_refund(refund, *, actor, now=None):
             return refund, refund.status == Refund.Status.FAILED
         refund.dispatch_attempted_at = now
         refund.save(update_fields=["dispatch_attempted_at"])
+    if lookup_first or last_attempt is not None:
+        from apps.payments_rail.provider_poll import find_refund
+
+        try:
+            source = source_for_payment(refund.payment)
+            found = find_refund(refund, source, True)
+        except Exception:
+            # An unreadable lookup cannot authorize a new provider request.
+            logger.warning("payment_refund_recovery_lookup_unverified", extra={"refund_id": refund.pk})
+            return refund, False
+        if found is not None:
+            external_id, status = found
+            settled = settle_refund(refund, external_refund_id=external_id, status=status, actor=actor)
+            return settled, settled.status == Refund.Status.FAILED
     result, failed = _send_to_provider(refund)
     if failed is None or (failed and last_attempt is not None):
         # Audit 0.12.0 C-1: a timeout, dropped connection or provider 5xx says nothing about

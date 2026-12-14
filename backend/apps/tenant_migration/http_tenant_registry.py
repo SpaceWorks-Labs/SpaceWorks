@@ -9,7 +9,7 @@ from .gate_policy_http import HTTP_EXEMPTIONS
 from .http_tenant_downloads import DOWNLOAD_ROUTES
 from .http_tenant_global import NON_TENANT
 from .http_tenant_objects import (
-    BODY_OBJECT_TARGETS, BODY_TARGETS, BODY_TOKENS, BULK_TARGETS, HOLDER_TARGETS,
+    BODY_OBJECT_TARGETS, BODY_TARGETS, BODY_TOKENS, BULK_ROUTES, HOLDER_TARGETS,
     OBJECT_TARGETS, PATH_TOKENS, PROGRAMME_SLUG_ROUTES, QUERY_TARGETS,
 )
 from .http_tenant_protocols import STATION_PIN_ROUTES
@@ -28,7 +28,7 @@ class TenantRoute:
         return self.resolver != "global"
 
 
-BODY_RESOLVERS = frozenset({"body", "body_slug", "body_object", "body_token", "bulk", "origin_body"})
+BODY_RESOLVERS = frozenset({"body", "body_slug", "body_object", "body_token", "origin_body"})
 API_PREFIX = "api/"
 CAPTURE = re.compile(r"<(?:(?:\w+):)?(\w+)>")
 NOTICE_RESOLVERS = frozenset({"origin", "origin_body", "id", "slug", "protected"})
@@ -101,9 +101,11 @@ def tenant_route(route, view_name, method):
     if name in BODY_TARGETS and method in {"POST", "PUT", "PATCH", "DELETE"}:
         resolver = "body_slug" if name in {"device-staff-grant", "auth-staff-invitation-accept"} else "body"
         return TenantRoute(resolver, BODY_TARGETS[name])
+    if name in BULK_ROUTES:
+        return TenantRoute("bulk")
     for declarations, resolver in (
         (OBJECT_TARGETS, "object"), (QUERY_TARGETS, "query"), (BODY_OBJECT_TARGETS, "body_object"),
-        (BODY_TOKENS, "body_token"), (PATH_TOKENS, "path_token"), (BULK_TARGETS, "bulk"),
+        (BODY_TOKENS, "body_token"), (PATH_TOKENS, "path_token"),
     ):
         if name in declarations:
             return TenantRoute(resolver, declarations[name])

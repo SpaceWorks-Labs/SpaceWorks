@@ -6,7 +6,8 @@ Every 5 minutes, both schedulers:
   (`online_settlement.settle_capture`, so flags and held receipts behave the same). An
   attempt still unpaid a week after it opened is closed and forgotten; the DEBT stays
   pending, it simply no longer has a stale link. Cancelled event charges with retained
-  provider handles are polled until a late capture is recorded or closure is confirmed.
+  provider handles use a rotating page after refund polling. Unresolved attempts
+  wait for the cursor to wrap on a later sweep.
 * PENDING provider refunds -- ones a staff member already approved -- are asked for
   their status for 30 days and flagged once when still pending after a day. A refund whose
   create call had an UNKNOWN outcome (no provider id bound yet) is looked up at the provider
@@ -28,6 +29,7 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
+from apps.payments.event_payouts.tasks import page
 from apps.payments.models import Payment, Refund
 
 logger = logging.getLogger(__name__)
@@ -36,6 +38,7 @@ REFUND_POLL_FOR = timedelta(days=30)
 REFUND_FLAG_AFTER = timedelta(days=1)
 UNBOUND_GRACE = timedelta(minutes=5)  # an in-flight dispatch is not an unknown outcome
 BATCH = 200
+CANCELLED_BATCH = 5
 
 
 def run_gateway_poll(now=None, *, makerspace_id=None):
@@ -56,14 +59,35 @@ def run_gateway_poll(now=None, *, makerspace_id=None):
             with fanout_tenant_write(space.pk, operation="gateway_poll", counts=counts) as allowed:
                 if not allowed:
                     continue
-                counts["checkouts"] += sum(1 for row in _open_attempts(space) if _poll_attempt(row, now))
-                counts["checkouts"] += sum(1 for row in _cancelled_event_attempts(space) if _poll_attempt(row, now))
                 counts["refunds"] += sum(1 for row in _pending_refunds(space, now) if _poll_refund(row, now))
+                counts["checkouts"] += sum(1 for row in _open_attempts(space) if _poll_attempt(row, now))
         except Exception as exc:  # noqa: BLE001 - one tenant never stops the sweep
             counts["failed"] += 1
             logger.error("gateway_poll_tenant_failed", extra={"makerspace_id": space.pk,
                                                               "failure_type": type(exc).__name__})
+    _poll_cancelled_event_page(spaces, now, counts, makerspace_id=makerspace_id)
     return counts
+
+
+def _poll_cancelled_event_page(spaces, now, counts, *, makerspace_id):
+    from apps.tenant_migration.gate_runtime import fanout_tenant_write
+
+    attempts = _cancelled_event_attempts(spaces)
+    key = "cancelled-checkout" if makerspace_id is None else f"cancelled:{makerspace_id}"
+    for pk in page(key, attempts, limit=CANCELLED_BATCH):
+        try:
+            owner = attempts.filter(pk=pk).values_list("makerspace_id", flat=True).first()
+            if owner is None:
+                continue
+            with fanout_tenant_write(owner, operation="gateway_poll", counts={}) as allowed:
+                if not allowed:
+                    continue
+                row = attempts.select_related("makerspace").filter(pk=pk).first()
+                if row is not None:
+                    counts["checkouts"] += _poll_attempt(row, now)
+        except Exception as exc:  # Advance past an individual checkout failure.
+            counts["failed"] += 1
+            logger.error("gateway_poll_cancelled_failed", extra={"payment_id": pk, "failure_type": type(exc).__name__})
 
 
 def _open_attempts(space):
@@ -82,17 +106,16 @@ def _confirmed_closures(makerspace_id, payment_id):
     )
 
 
-def _cancelled_event_attempts(space):
+def _cancelled_event_attempts(spaces):
     # The series-pass migration kept the handles on cancelled charges. A local
     # expiry timestamp can also mean we merely stopped polling a native attempt.
     live = Q(stripe_checkout_session_id__isnull=False) | Q(stripe_payment_intent_id__isnull=False) | Q(
         external_order_id__isnull=False,
     )
-    closures = _confirmed_closures(space.pk, Cast(OuterRef("pk"), output_field=CharField()))
-    return (Payment.objects.filter(makerspace=space, status=Payment.Status.CANCELED,
+    closures = _confirmed_closures(OuterRef("makerspace_id"), Cast(OuterRef("pk"), output_field=CharField()))
+    return (Payment.objects.filter(makerspace__in=spaces, status=Payment.Status.CANCELED,
                                    subject_type="event_order")
-            .exclude(provider=Payment.Provider.UNCLAIMED).filter(live, ~Exists(closures))
-            .select_related("makerspace").order_by("pk").iterator(chunk_size=BATCH))
+            .exclude(provider=Payment.Provider.UNCLAIMED).filter(live, ~Exists(closures)))
 
 
 def _opened_at(payment):

@@ -121,14 +121,7 @@ def _body_targets(kind, selector, body, request):
             return set()
         field = "claim_token_digest" if namespace == "events.speaker" else "token_digest"
         return _one(_lookup(label, field, credential_digest(token, namespace=namespace, purpose="invite"), owner))
-    values = body.getlist("ids") if hasattr(body, "getlist") else body.get("ids")
-    if not isinstance(values, list) or not 0 < len(values) <= 50:
-        return set()
-    ids = [_integer(value) for value in values]
-    if None in ids:
-        return set()
-    label, owner = selector
-    return set(apps.get_model(label)._base_manager.filter(pk__in=ids).values_list(owner, flat=True)) - {None}
+    return set()
 
 
 def _selected_space(values, keys):
@@ -217,6 +210,8 @@ def resolve_tenant_targets(request, match, declaration):
         if kind == "object":
             key, label, field, owner = selector
             return _one(_lookup(label, field, match.kwargs[key], owner))
+        if kind == "bulk":
+            return set()  # The authenticated view resolves visible ownership.
         if kind in BODY_RESOLVERS:
             return _body_targets(kind, selector, _source_data(request, match), request)
         if kind == "origin":

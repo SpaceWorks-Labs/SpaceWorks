@@ -50,8 +50,10 @@ export function ReportExportDialog({ selection, onClose }: { selection: ExportSe
   });
   const job = progress.data ?? initial;
   const download = useMutation({
-    mutationFn: (jobId?: string) => jobId ? savePreparedReport(`${path}/jobs/${jobId}/download`, filename)
-      : saveStaffDownload(`${path}?${query}`, filename),
+    mutationFn: async (jobId?: string) => {
+      if (jobId) return savePreparedReport(`${path}/jobs/${jobId}/download`, filename);
+      await saveStaffDownload(`${path}?${query}`, filename);
+    },
   });
   const background = estimate.data?.background_available === true;
   const loading = estimate.isPending || (background && existing.isPending);
@@ -79,6 +81,7 @@ export function ReportExportDialog({ selection, onClose }: { selection: ExportSe
         {(!background || job?.status === "ready") ? <button type="button" className="desk-button-primary min-h-11"
           disabled={download.isPending || !!progress.error}
           onClick={() => download.mutate(job?.id)}>{t`Download ${format.toUpperCase()}`}</button> : null}
+        {download.data === true ? <p role="status" className="self-center text-sm text-success-ink">{t`Done`}</p> : null}
       </div> : null}
     </div>
   </Modal>;

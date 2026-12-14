@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Capture with the pinned image and prove the database name/OID/UUID as its owner.
 rollback_state_run() {
-  local action="$1" database="$2" database_oid="$3" database_uuid="$4" input="${5:-}"
+  local action="$1" database="$2" database_oid="$3" database_uuid="$4" input="${5:-}" facts=("${@:6}")
   local tools="${ROLLBACK_TOOLS:-$UPDATE_SCRIPT_DIR/installer}" mounts=() url='' mode=direct user='' password=''
   local no_pathconv="${MSYS_NO_PATHCONV:-}"
   if [[ "$(deployment_value SPACEWORKS_DATABASE)" == external ]]; then
@@ -28,7 +28,7 @@ rollback_state_run() {
     "${COMPOSE[@]}" run --rm --no-deps -T --user 0:0 --entrypoint python \
     -e SW_ROLLBACK_OWNER_URL -e SW_ROLLBACK_OWNER_USER -e SW_ROLLBACK_OWNER_PASSWORD -e DATABASE_CONNECTION_MODE \
     -v "$tools:/rollback-state:ro" "${mounts[@]}" "$APP_SERVICE" \
-    /rollback-state/rollback-state.py "$action" "$database" "$database_oid" "$database_uuid" "$backup_name"
+    /rollback-state/rollback-state.py "$action" "$database" "$database_oid" "$database_uuid" "$backup_name" "${facts[@]}"
 }
 
 create_rollback_snapshot() {

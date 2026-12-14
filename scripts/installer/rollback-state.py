@@ -115,6 +115,19 @@ def authority_delta(cursor, baseline):
                     yield {"table": table, "before": None, "after": after}
 
 
+def capture_amount(cursor, row):
+    # With capture flags off, a mismatch is still recorded in the settlement audit.
+    cursor.execute(
+        "SELECT (meta->>'captured_minor')::bigint, meta->>'captured_currency' FROM audit_auditlog "
+        "WHERE makerspace_id = %s AND target_type = 'payments.payment' AND target_id = %s "
+        "AND action = 'payment.paid_online' AND meta @> %s::jsonb "
+        "ORDER BY id DESC LIMIT 1",
+        [row["makerspace_id"], str(row["id"]), json.dumps({"capture_mismatch": True})],
+    )
+    match = cursor.fetchone()
+    return dict(zip(("captured_minor", "captured_currency"), match)) if match else None
+
+
 def money_delta(cursor, baseline):
     for table in MONEY:
         columns, digests = (baseline[table][key] for key in ("columns", "digests"))
@@ -130,10 +143,17 @@ def money_delta(cursor, baseline):
 
 
 def compare(cursor, baseline, backup):
+    authority = list(authority_delta(cursor, baseline["authority"]))
+    reconciliation = list(money_delta(cursor, baseline["money"]))
+    for item in reconciliation:
+        row = item["row"]
+        if item["table"] == "payments_payment" and row and row["status"] == "paid_online":
+            amount = capture_amount(cursor, row)
+            if amount is not None:
+                row["rollback_capture_amount"] = amount
     return {"schema": 1, "backup": backup,
             "oauth_snapshot": OAUTH_CREDENTIALS.keys() <= baseline["authority"].keys(),
-            "authority": list(authority_delta(cursor, baseline["authority"])),
-            "reconciliation": list(money_delta(cursor, baseline["money"]))}
+            "authority": authority, "reconciliation": reconciliation}
 
 
 def prove_owner(cursor, name, oid, uuid):
@@ -192,7 +212,7 @@ def backup_legacy(name, oid, backup):
         dump_with_snapshot(cursor, spec, backup, major=database.server_version // 10000)
 
 
-def main(action, name, oid, uuid, backup):
+def main(action, name, oid, uuid, backup, report_digest=""):
     configure_owner(name)
     sys.path.insert(0, "/app")
     if action == "backup" and not uuid:
@@ -206,7 +226,7 @@ def main(action, name, oid, uuid, backup):
     from django.db import connection, transaction
 
     with transaction.atomic(), connection.cursor() as cursor:
-        if action != "apply":
+        if action not in {"apply", "reconcile"}:
             cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         prove_owner(cursor, name, oid, uuid)
         if action == "backup":
@@ -221,8 +241,20 @@ def main(action, name, oid, uuid, backup):
             if (report["schema"], report["backup"]) != (1, backup):
                 raise ValueError("Rollback report identity differs")
             apply(cursor, report)
+        elif action == "reconcile":
+            from rollback_money import replay
+
+            content = Path("/rollback-input.json").read_bytes()
+            if hashlib.sha256(content).hexdigest() != report_digest:
+                raise ValueError("Reconciliation report does not match its seal")
+            report = json.loads(content)
+            if (report["schema"], report["backup"]) != (1, backup):
+                raise ValueError("Rollback report identity differs")
+            replay(cursor, report, report_digest)
         else:
             raise ValueError("Unknown rollback state action")
+    if action == "reconcile":
+        print(report_digest)
 
 
 if __name__ == "__main__":

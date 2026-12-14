@@ -209,8 +209,13 @@ class ReportExportJobTicketView(APIView):
         token = ReportDownloadToken.for_path(request.auth, request.path.removesuffix("-ticket"))
         with _ready_job(request, makerspace_id, report_key, job_id) as (space, job):
             check_extra_quota(space, QUOTA)
-            job.download_ticket_id = token["jti"]
-            job.save(update_fields=["download_ticket_id"])
+            now = timezone.now().timestamp()
+            job.download_tickets = {
+                ticket_id: expires_at for ticket_id, expires_at in job.download_tickets.items()
+                if expires_at > now
+            }
+            job.download_tickets[token["jti"]] = token["exp"]
+            job.save(update_fields=["download_tickets"])
             record(request.user, "report.export_download_authorized", makerspace=space, target=job,
                    meta={"report_key": report_key})
         return Response({"ticket": str(token)}, headers=NO_STORE)
@@ -255,15 +260,15 @@ class ReportExportJobDownloadView(APIView):
         body = None
         try:
             with _ready_job(request, makerspace_id, report_key, job_id) as (space, job):
-                if ticket_id is not None and job.download_ticket_id != ticket_id:
+                if ticket_id is not None and job.download_tickets.get(ticket_id, 0) <= timezone.now().timestamp():
                     raise invalid_ticket()
                 if space is not None:
                     check_extra_quota_locked(space, QUOTA)
                 fmt = job.parameters["format"]
                 body = open_report_stream(job.object_key)
                 if ticket_id is not None:
-                    job.download_ticket_id = ""
-                    job.save(update_fields=["download_ticket_id"])
+                    del job.download_tickets[ticket_id]
+                    job.save(update_fields=["download_tickets"])
                 record(request.user, "report.downloaded", makerspace=space, target=job,
                        meta={"report_key": report_key, "format": fmt, "filters": job.parameters})
         except StorageUnavailable:

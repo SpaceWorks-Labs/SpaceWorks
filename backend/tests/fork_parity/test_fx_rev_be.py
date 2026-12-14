@@ -68,6 +68,40 @@ def test_locked_bulk_request_never_skips_a_foreign_id_before_the_locked_id():
         assert _snapshot(own) == before
 
 
+def test_bulk_rejection_preflights_missing_and_foreign_ids_before_invalid_transition(monkeypatch):
+    from apps.hardware_requests import workflow
+
+    own_space, foreign_space = _space("rev3-bulk-own"), _space("rev3-bulk-foreign")
+    actor = staff_account(own_space, "rev3-inventory-manager", "inventory_manager")
+    borrower = User.objects.create_user("rev3-borrower", email="rev3-borrower@example.test", access_status="active")
+    own = _row("requests", own_space, borrower, actor)
+    type(own).objects.filter(pk=own.pk).update(status="accepted")
+    own.refresh_from_db()
+    foreign = _row("requests", foreign_space, borrower, actor)
+    SpaceControlState.objects.update_or_create(makerspace=foreign_space, defaults={
+        "read_only_at": timezone.now(), "read_only_source": "manual", "read_only_reason": "Maintenance",
+    })
+    client = authenticated_client(actor)
+    single = client.post(reverse("admin-bulk-requests", args=["reject"]),
+                         {"ids": [own.pk], "reason": "Reviewed"}, format="json")
+    assert (single.status_code, single.json()["code"], single.json()["failed_id"]) == (409, "bulk_failed", own.pk)
+    assert single.json()["cause"] == "Cannot reject hardware request with status accepted."
+
+    reject = Mock(side_effect=AssertionError("Workflow ran before bulk visibility was resolved"))
+    monkeypatch.setattr(workflow, "reject_request", reject)
+    url = reverse("admin-bulk-requests", args=["reject"])
+    before = _snapshot(own), _snapshot(foreign)
+    replies = []
+    for invalid in (foreign.pk + 1000000, foreign.pk):
+        response = client.post(url, {"ids": [own.pk, invalid], "reason": "Reviewed"}, format="json")
+        assert (response.status_code, response.json()["code"], response.json()["failed_id"],
+                response.json()["cause"]) == (409, "bulk_failed", invalid, "not_found")
+        replies.append({**response.json(), "failed_id": None})
+    assert replies[0] == replies[1]
+    assert (_snapshot(own), _snapshot(foreign)) == before
+    reject.assert_not_called()
+
+
 @pytest.mark.parametrize("legacy", [True, False], ids=["signed-v3", "signed-v4"])
 def test_restore_facts_are_required_only_for_the_new_archive_format(tmp_path, monkeypatch, settings, legacy):
     fixture = make_import_fixture(tmp_path)

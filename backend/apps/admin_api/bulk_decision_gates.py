@@ -8,8 +8,12 @@ with nothing written. If no: same-space STAFF standing (733) is a 403, everyone 
 content; the module gate answers ahead of the 403.
 """
 
+from contextlib import ExitStack
+
 from django.db.models import Q
 from django.http import Http404
+from django.utils.translation import gettext
+from rest_framework.exceptions import ValidationError
 
 from apps.accounts import rbac
 from apps.accounts.tenant_refusal import has_staff_standing
@@ -62,3 +66,67 @@ def require_registration_batch_authority(actor):
     if not (_holds(actor, rbac.Action.MANAGE_EVENTS) or event_authority.active_grants(actor).exists()
             or _organizes_events(actor)):
         refuse_actor(actor, "events")
+
+
+class BulkAdmission:
+    def visible_rows(self, actor, ids, decision):
+        from apps.admin_api.bulk_decisions import BulkFailed, _bulk_row
+
+        rows, first_error, missing = {}, None, None
+        for pk in ids:
+            try:
+                with _bulk_row(pk):
+                    rows[pk] = self.row(actor, pk, decision)
+            except BulkFailed as exc:
+                first_error = first_error or exc
+                if exc.detail["cause"] == "not_found":
+                    missing = missing or exc
+        if missing or first_error:
+            raise missing or first_error
+        return rows
+
+    def _payload(self, request, decision):
+        from apps.admin_api.bulk_decisions import BulkIds
+
+        payload = BulkIds(data=request.data)
+        payload.is_valid(raise_exception=True)
+        ids, reason = payload.validated_data["ids"], payload.validated_data["reason"]
+        if decision in self.needs_reason and not reason.strip():
+            raise ValidationError({"reason": gettext("A reason is required for this decision.")})
+        return ids, reason
+
+
+class TenantBulkAdmission:
+    def decision_error(self):
+        return gettext("Use approve or reject.")
+
+    def dispatch(self, request, *args, **kwargs):
+        with ExitStack() as locks:
+            self.tenant_locks = locks
+            return super().dispatch(request, *args, **kwargs)
+
+    def initial(self, request, *args, **kwargs):
+        from apps.admin_api.bulk_decisions import BulkFailed
+        from apps.space_controls.superadmin_bypass import confirm
+        from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
+        from apps.tenant_migration.gate_runtime import has_tenant_lock_key, http_boundary_tenant_write
+
+        super().initial(request, *args, **kwargs)
+        if request.method != "POST":
+            return
+        self._gate(request)
+        decision = self.kwargs["decision"]
+        if decision not in self.decisions:
+            raise ValidationError({"decision": self.decision_error()})
+        ids, _ = self._payload(request, decision)
+        owners = {}
+        for pk, row in self.visible_rows(request.user, ids, decision).items():
+            owners.setdefault(self.owner_id(row), pk)
+        confirm(request.user)
+        for owner, pk in sorted(owners.items()):
+            try:
+                if not has_tenant_lock_key(owner):
+                    raise BulkFailed(pk, "not_found")
+                self.tenant_locks.enter_context(http_boundary_tenant_write(owner))
+            except SourceMigrationGateClosed as exc:
+                raise BulkFailed(pk, "not_found") from exc

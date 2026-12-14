@@ -118,24 +118,34 @@ def _razorpay_checkout(payment, source):
     return PolledCapture(False, closed=closed)
 
 
-def find_refund(refund, source):
+def find_refund(refund, source, require_complete=False):
     """Locate the provider refund our row asked for when the create call's outcome was unknown.
 
     Returns (external_id, 'succeeded'|'failed'|'pending') or None when the provider has no
-    such refund yet or could not say. Matches on the `refund_id` metadata/notes we always send.
+    such refund yet. Read-only sweeps also return None on an unknown result.
+    Dispatch recovery requires a complete, readable listing before it can resend.
     """
     try:
         capture_id = provider_capture_for_refund(refund)
-        if not capture_id:
-            return None
+        if source is None or not capture_id:
+            raise ValueError("Missing provider refund lookup anchor")
         wanted = str(refund.pk)
         if refund.provider == "razorpay":
             from apps.payments.providers import get_provider
-            rows = (get_provider("razorpay")._request(
-                source, "GET", f"/payments/{capture_id}/refunds") or {}).get("items") or []
+            path = f"/payments/{capture_id}/refunds"
+            if require_complete:
+                path += "?count=100"
+            rows = get_provider("razorpay")._request(source, "GET", path).get("items")
+            if not isinstance(rows, list):
+                raise ValueError("Invalid provider refund listing")
             for row in rows:
-                if str((row.get("notes") or {}).get("refund_id", "")) == wanted and row.get("id"):
-                    return row["id"], {"processed": "succeeded", "failed": "failed"}.get(row.get("status") or "", "pending")
+                if str((row.get("notes") or {}).get("refund_id", "")) == wanted:
+                    external_id, status = row.get("id"), row.get("status")
+                    if not isinstance(external_id, str) or not external_id or not isinstance(status, str):
+                        raise ValueError("Invalid provider refund")
+                    return external_id, {"processed": "succeeded", "failed": "failed"}.get(status, "pending")
+            if require_complete and len(rows) >= 100:
+                raise ValueError("Incomplete provider refund listing")
             return None
         from apps.payments import stripe_client
         options = ({"stripe_account": source.connected_account_id}
@@ -149,15 +159,22 @@ def find_refund(refund, source):
         found = None
         for row in rows:
             metadata, refund_id = _get(row, "metadata"), _get(row, "id")
-            if (not callable(getattr(metadata, "get", None))
-                    or not isinstance(refund_id, str) or not refund_id.strip()):
-                continue  # a foreign or id-less row can never be ours
+            if not callable(getattr(metadata, "get", None)):
+                if require_complete:
+                    raise ValueError("Invalid provider refund metadata")
+                continue
             if str(metadata.get("refund_id", "")) == wanted:
+                if not isinstance(refund_id, str) or not refund_id.strip():
+                    raise ValueError("Invalid provider refund")
                 found = refund_id, _refund_status(row)
         if found is not None:
             return found
+        if require_complete and _get(listing, "has_more") is not False:
+            raise ValueError("Incomplete provider refund listing")
         return None
     except Exception:  # noqa: BLE001 - provider I/O is best effort by contract
+        if require_complete:
+            raise
         logger.info("gateway_poll_refund_lookup_failed", extra={"refund_id": refund.pk})
         return None
 

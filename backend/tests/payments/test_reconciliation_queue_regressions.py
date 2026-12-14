@@ -109,3 +109,119 @@ def test_refund_recovery_audits_a_full_blocked_batch_and_continues_after_a_row_f
     assert {(event.meta["refund_id"], event.meta["reason"]) for event in events} == {
         (refund.pk, "provider_credentials_unavailable") for refund in blocked
     }
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("provider_state", ["absent", "processed", "unavailable", "expired_key"])
+def test_pre_0059_pending_refunds_lookup_before_reusing_the_original_provider_key(monkeypatch, provider_state):
+    from hashlib import sha256
+    from django.db import connection
+    from django.db.migrations.executor import MigrationExecutor
+
+    space, actor = stripe_space("legacy-refund-recovery", monkeypatch, [])
+    payment = paid_deposit(space, actor, intent="pi_pre_0059")
+    now = timezone.now()
+    key = "legacy-approval"
+    refund = Refund.objects.create(
+        payment=payment, amount=Decimal("3"), currency="usd", provider="stripe", created_by=actor,
+        request_key_hash=sha256(key.encode()).hexdigest(),
+    )
+    legacy_time = now - (timedelta(days=2) if provider_state == "expired_key" else timedelta(minutes=10))
+    Refund.objects.filter(pk=refund.pk).update(created_at=legacy_time)
+    executor = MigrationExecutor(connection)
+    leaves = executor.loader.graph.leaf_nodes()
+    executor.migrate([("payments", "0059_refund_dispatch_intent")])
+    MigrationExecutor(connection).migrate(leaves)
+    refund.refresh_from_db()
+    assert (refund.dispatch_requested, refund.dispatch_attempted_at) == (True, legacy_time)
+
+    refund_api = Mock()
+    refund_api.list.side_effect = (
+        TimeoutError("Refund listing timed out") if provider_state == "unavailable" else None
+    )
+    refund_api.list.return_value = {
+        "has_more": False,
+        "data": [{"id": "re_existing", "status": "succeeded", "metadata": {"refund_id": str(refund.pk)}}]
+        if provider_state == "processed" else [],
+    }
+    refund_api.create.return_value = {"id": "re_recovered", "status": "succeeded"}
+    monkeypatch.setattr(stripe_client, "build_client", lambda _source: SimpleNamespace(
+        v1=SimpleNamespace(refunds=refund_api),
+    ))
+
+    refund_dispatch_recovery.resume_refund_dispatches(now, makerspace_id=space.pk)
+    refund.refresh_from_db()
+    assert payment.refunds.count() == 1
+    if provider_state == "absent":
+        assert [call[0] for call in refund_api.method_calls] == ["list", "create"]
+        assert refund_api.create.call_args.kwargs["options"]["idempotency_key"] == f"payment-refund-{refund.pk}"
+        assert (refund.status, refund.external_refund_id) == ("succeeded", "re_recovered")
+    elif provider_state == "processed":
+        refund_api.list.assert_called_once_with(params={"payment_intent": "pi_pre_0059", "limit": 100})
+        refund_api.create.assert_not_called()
+        assert (refund.status, refund.external_refund_id) == ("succeeded", "re_existing")
+    else:
+        refund_api.create.assert_not_called()
+        assert (refund.status, refund.external_refund_id) == ("pending", None)
+        if provider_state == "expired_key":
+            refund_api.list.assert_not_called()
+            assert AuditLog.objects.filter(makerspace=space, action="payment.refund_dispatch_blocked",
+                meta__refund_id=refund.pk, meta__reason="provider_key_window_elapsed").count() == 1
+        else:
+            refund_api.list.assert_called_once()
+
+
+def test_cancelled_razorpay_backlog_is_bounded_and_rotates_after_refund_polling(monkeypatch):
+    from apps.payments.models import FinanceSweepCursor
+    from apps.payments.providers import get_provider
+
+    space, buyer = stripe_space("cancelled-poll-budget", monkeypatch, [])
+    now = timezone.now()
+    cancelled = Payment.objects.bulk_create([
+        Payment(makerspace=space, member=buyer, created_by=buyer, subject_type="event_order", subject_id=index,
+                amount=Decimal("10"), currency="usd", status="canceled",
+                provider="razorpay", external_order_id=f"order_slow_{index}")
+        for index in range(1, 26)
+    ])
+    payment = paid_deposit(space, buyer)
+    refund = Refund.objects.create(payment=payment, amount=Decimal("3"), currency="usd", provider="stripe",
+                                   created_by=buyer, external_refund_id="re_waiting")
+    calls = []
+
+    def slow_razorpay(_source, verb, path):
+        assert verb == "GET"
+        calls.append(path)
+        # A real timeout here consumes 15 seconds. Count calls so the test does not sleep.
+        raise TimeoutError("Retained Razorpay order timed out")
+
+    def stripe_refund(reference):
+        calls.append(reference)
+        return {"status": "succeeded"}
+
+    from apps.payments import resolution
+    original_source = resolution.source_for_payment
+    monkeypatch.setattr(resolution, "source_for_payment", lambda row: (
+        SimpleNamespace(vendor="razorpay") if row.provider == "razorpay" else original_source(row)
+    ))
+    monkeypatch.setattr(type(get_provider("razorpay")), "_request",
+                        lambda _self, source, method, path: slow_razorpay(source, method, path))
+    monkeypatch.setattr(stripe_client, "build_client", lambda _source: SimpleNamespace(
+        v1=SimpleNamespace(refunds=SimpleNamespace(retrieve=stripe_refund)),
+    ))
+
+    first = run_gateway_poll(now, makerspace_id=space.pk)
+    assert first == {"checkouts": 0, "refunds": 1, "skipped": 0, "failed": 0}
+    expected_budget = 5
+    first_page = cancelled[:expected_budget]
+    assert calls == ["re_waiting", *(f"/orders/{row.external_order_id}/payments" for row in first_page)]
+    refund.refresh_from_db()
+    assert (refund.status, refund.external_refund_id) == ("succeeded", "re_waiting")
+    assert AuditLog.objects.filter(makerspace=space, action="payment.refunded", meta__refund_id=refund.pk).count() == 1
+    assert FinanceSweepCursor.objects.get(pk=f"cancelled:{space.pk}").last_id == str(first_page[-1].pk)
+
+    calls.clear()
+    second = run_gateway_poll(now + timedelta(minutes=5), makerspace_id=space.pk)
+    assert second == {"checkouts": 0, "refunds": 0, "skipped": 0, "failed": 0}
+    second_page = cancelled[expected_budget:2 * expected_budget]
+    assert calls == [f"/orders/{row.external_order_id}/payments" for row in second_page]
+    assert FinanceSweepCursor.objects.get(pk=f"cancelled:{space.pk}").last_id == str(second_page[-1].pk)

@@ -1,6 +1,6 @@
 import { API_V1_URL, staffFetch } from "../../../lib/api/client";
 import { apiError, guardNetwork, type ApiErrorBody } from "../../../lib/api/errors";
-import { staffRequest } from "../../../lib/api/requests";
+import { saveStaffDownload, staffRequest } from "../../../lib/api/requests";
 import workerUrl from "./reportExportDownloadWorker?worker&url";
 
 type ExportFileWindow = Window & {
@@ -32,34 +32,15 @@ async function attachmentWorker() {
   return { worker, scope };
 }
 
-function submitAttachment(action: URL, ticket: string) {
-  const form = document.createElement("form");
-  form.method = "POST";
-  form.action = action.href;
-  form.target = "_blank";
-  form.rel = "noopener noreferrer";
-  const credential = document.createElement("input");
-  credential.type = "hidden";
-  credential.name = "ticket";
-  credential.value = ticket;
-  form.append(credential);
-  document.body.append(form);
-  try {
-    form.submit();
-  } finally {
-    form.remove();
-  }
-}
-
-async function saveBrowserAttachment(path: string, filename: string) {
-  const action = new URL(`${API_V1_URL}${path}`, window.location.origin);
+async function saveBrowserAttachment(path: string, filename: string): Promise<true> {
   const localWorker = await attachmentWorker().catch(() => null);
-  const { ticket } = await staffRequest<{ ticket: string }>(`${path}-ticket`, { method: "POST" });
   if (!localWorker) {
-    // Keep native navigation available when the browser disables service workers.
-    submitAttachment(action, ticket);
-    return;
+    // An authenticated GET can reach the API on split hosts under form-action 'self'.
+    await guardNetwork(saveStaffDownload(path, filename));
+    return true;
   }
+  const action = new URL(`${API_V1_URL}${path}`, window.location.origin);
+  const { ticket } = await staffRequest<{ ticket: string }>(`${path}-ticket`, { method: "POST" });
   const attachment = new URL(crypto.randomUUID(), localWorker.scope);
   const channel = new MessageChannel();
   type Result = { status: number; body?: ApiErrorBody };
@@ -81,13 +62,14 @@ async function saveBrowserAttachment(path: string, filename: string) {
     const anchor = document.createElement("a");
     anchor.href = attachment.href;
     anchor.click();
+    return true;
   } finally {
     channel.port1.close();
   }
 }
 
 /** Stream into the chosen file on browsers that expose a native file writer. */
-export async function savePreparedReport(path: string, filename: string) {
+export async function savePreparedReport(path: string, filename: string): Promise<true | undefined> {
   const browser = window as ExportFileWindow;
   if (!browser.showSaveFilePicker) return saveBrowserAttachment(path, filename);
   let file;
@@ -123,4 +105,5 @@ export async function savePreparedReport(path: string, filename: string) {
     return saveBrowserAttachment(path, filename);
   }
   await response.body.pipeTo(writer);
+  return true;
 }

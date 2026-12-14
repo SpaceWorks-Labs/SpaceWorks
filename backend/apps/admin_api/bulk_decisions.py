@@ -12,15 +12,16 @@ from contextlib import ExitStack, contextmanager, nullcontext
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
 from django.http import Http404
+from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_serializer
 from rest_framework import serializers
 from rest_framework.exceptions import APIException, NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.admin_api.bulk_decision_gates import BulkAdmission, TenantBulkAdmission
 from apps.admin_api.permissions import IsActiveStaff
 from apps.hardware_requests.exceptions import WORKFLOW_ERRORS, ErrorSerializer
-from django.utils.translation import gettext
 
 
 @extend_schema_serializer(component_name="BulkFailure")
@@ -78,31 +79,31 @@ def _bulk_row(pk):
         raise BulkFailed(pk, cause) from exc
 
 
-class _BulkView(APIView):
+class _BulkView(BulkAdmission, APIView):
     permission_classes = [IsActiveStaff]
-    decisions = ()
     needs_reason = ()
 
     def decide(self, actor, pk, decision, reason):  # pragma: no cover - overridden
         raise NotImplementedError
 
+    def row(self, actor, pk, decision):
+        return None
+
     def prepare(self, actor, ids):
         return nullcontext()
 
     def post(self, request, decision):
-        payload = BulkIds(data=request.data)
-        payload.is_valid(raise_exception=True)
-        ids, reason = payload.validated_data["ids"], payload.validated_data["reason"]
-        if decision in self.needs_reason and not reason.strip():
-            raise serializers.ValidationError({"reason": gettext("A reason is required for this decision.")})
+        ids, reason = self._payload(request, decision)
         with self.prepare(request.user, ids), transaction.atomic():
+            self.visible_rows(request.user, ids, decision)
             for pk in ids:
                 with _bulk_row(pk), transaction.atomic():
                     self.decide(request.user, pk, decision, reason)
         return Response({"decided": len(ids), "ids": ids})
 
 
-class RequestBulkDecideView(_BulkView):
+class RequestBulkDecideView(TenantBulkAdmission, _BulkView):
+    decisions = ("accept", "reject")
     needs_reason = ("reject",)
 
     @extend_schema(tags=["Admin requests"], summary="Accept or reject many borrow requests (all or nothing)",
@@ -110,13 +111,12 @@ class RequestBulkDecideView(_BulkView):
                                "the single routes; one audit row each; up to 50 ids.",
                    request=BulkIds, responses={200: BulkResultSerializer, **ERRORS})
     def post(self, request, decision):
-        self._require_request_authority(request)  # authorize before validating the word and body (1169)
-        if decision not in ("accept", "reject"):
-            raise serializers.ValidationError({"decision": gettext("Use accept or reject.")})
-        BulkIds(data=request.data).is_valid(raise_exception=True)
         return super().post(request, decision)
 
-    def _require_request_authority(self, request):
+    def decision_error(self):
+        return gettext("Use accept or reject.")
+
+    def _gate(self, request):
         """Request-level gate before any row runs (782/790): depends only on the actor, never on the rows' spaces."""
         from apps.accounts import rbac
         from apps.admin_api.bulk_decision_gates import require_request_batch_authority
@@ -125,46 +125,61 @@ class RequestBulkDecideView(_BulkView):
         require_request_batch_authority(
             request.user, rbac.Action.ACCEPT_REQUEST if decision == "accept" else rbac.Action.REJECT_REQUEST)
 
-    def decide(self, actor, pk, decision, reason):
+    def row(self, actor, pk, decision):
         from apps.accounts import rbac
-        from apps.hardware_requests import workflow
         from apps.hardware_requests.review_views import _scoped_request
 
+        action = rbac.Action.ACCEPT_REQUEST if decision == "accept" else rbac.Action.REJECT_REQUEST
+        return _scoped_request(actor, pk, action)
+
+    def owner_id(self, row):
+        return row.makerspace_id
+
+    def decide(self, actor, pk, decision, reason):
+        from apps.hardware_requests import workflow
+
+        row = self.row(actor, pk, decision)
         if decision == "accept":
-            workflow.accept_request(actor, _scoped_request(actor, pk, rbac.Action.ACCEPT_REQUEST), accepted=None)
+            workflow.accept_request(actor, row, accepted=None)
         else:
-            workflow.reject_request(actor, _scoped_request(actor, pk, rbac.Action.REJECT_REQUEST), reason)
+            workflow.reject_request(actor, row, reason)
 
 
-class BookingBulkDecideView(_BulkView):
+class BookingBulkDecideView(TenantBulkAdmission, _BulkView):
+    decisions = ("approve", "reject")
     needs_reason = ("reject",)
 
     @extend_schema(tags=["Admin bookings"], summary="Approve or reject many bookings (all or nothing)",
                    description="`decision` in the path: approve | reject (reject needs `reason`). Request-level gate (787/790, actor-only): a caller holding neither manage_bookings nor any booking grant gets 403 (staff) or 404; rows without a grant stay per-item failures.",
                    request=BulkIds, responses={200: BulkResultSerializer, **ERRORS})
     def post(self, request, decision):
-        self._gate(request)  # authorize before validating the word and body (1169)
-        if decision not in ("approve", "reject"):
-            raise serializers.ValidationError({"decision": gettext("Use approve or reject.")})
-        BulkIds(data=request.data).is_valid(raise_exception=True)
         return super().post(request, decision)
 
     def _gate(self, request):
         from apps.admin_api.bulk_decision_gates import require_booking_batch_authority
         require_booking_batch_authority(request.user)  # 787/790
 
-    def decide(self, actor, pk, decision, reason):
-        from apps.bookings import services
+    def row(self, actor, pk, decision):
         from apps.bookings.views_admin_booking_actions import _manageable_booking
 
-        booking = _manageable_booking(actor, pk)
+        return _manageable_booking(actor, pk)
+
+    def owner_id(self, row):
+        return row.space.makerspace_id
+
+    def decide(self, actor, pk, decision, reason):
+        from apps.bookings import services
+
+        booking = self.row(actor, pk, decision)
         if decision == "approve":
             services.approve_booking(booking, actor=actor)
         else:
             services.reject_booking(booking, actor=actor, reason=reason)
 
 
-class RegistrationBulkDecideView(_BulkView):
+class RegistrationBulkDecideView(TenantBulkAdmission, _BulkView):
+    decisions = ("approve", "reject")
+
     @contextmanager
     def prepare(self, actor, ids):
         from apps.events.event_permissions import MANAGE_REGISTRATIONS
@@ -214,10 +229,6 @@ class RegistrationBulkDecideView(_BulkView):
                    description="`decision` in the path: approve | reject. Authority is each event's manage_registrations. Request-level gate (787/790, actor-only): a caller holding neither manage_events nor any event grant gets 403 (staff) or 404; rows without a grant stay per-item failures.",
                    request=BulkIds, responses={200: BulkResultSerializer, **ERRORS})
     def post(self, request, decision):
-        self._gate(request)  # authorize before validating the word and body (1169)
-        if decision not in ("approve", "reject"):
-            raise serializers.ValidationError({"decision": gettext("Use approve or reject.")})
-        BulkIds(data=request.data).is_valid(raise_exception=True)
         return super().post(request, decision)
 
     def _gate(self, request):
@@ -225,12 +236,19 @@ class RegistrationBulkDecideView(_BulkView):
         BulkIds(data=request.data).is_valid(raise_exception=True)
         require_registration_batch_authority(request.user)  # 787/790
 
-    def decide(self, actor, pk, decision, reason):
-        from apps.events import services_registration_state as state
+    def row(self, actor, pk, decision):
         from apps.events.event_permissions import MANAGE_REGISTRATIONS
         from apps.events.views_admin_event_detail import _manageable_registration
 
-        registration = _manageable_registration(actor, pk, MANAGE_REGISTRATIONS)
+        return _manageable_registration(actor, pk, MANAGE_REGISTRATIONS)
+
+    def owner_id(self, row):
+        return row.event.makerspace_id
+
+    def decide(self, actor, pk, decision, reason):
+        from apps.events import services_registration_state as state
+
+        registration = self.row(actor, pk, decision)
         (state.approve_registration if decision == "approve" else state.reject_registration)(registration, actor=actor)
 
 
@@ -261,12 +279,16 @@ class RefundCaseBulkDecideView(_BulkView):
                 raise exc.__cause__ from None
             raise
 
-    def decide(self, actor, pk, decision, reason):
+    def row(self, actor, pk, decision):
         from apps.payments.refund_case_access import get_visible_case, require_queue
-        from apps.payments.services_refund_decisions import approve_case, decline_case
 
         require_queue(actor, self.makerspace_id)
-        case = get_visible_case(actor, self.makerspace_id, pk)
+        return get_visible_case(actor, self.makerspace_id, pk)
+
+    def decide(self, actor, pk, decision, reason):
+        from apps.payments.services_refund_decisions import approve_case, decline_case
+
+        case = self.row(actor, pk, decision)
         if decision == "approve":
             approve_case(case, actor=actor, keep_membership=self.keep_membership)
         else:

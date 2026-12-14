@@ -154,7 +154,7 @@ def test_loss_admission_groups_rows_and_requires_explicit_acceptance(deployment,
     assert "re_private" not in result.stdout + result.stderr
 
 
-def exercise_rollback(deployment, *, accept=False, resolution="", fail_start=False):
+def exercise_rollback(deployment, *, accept=False, resolution="", fail_start=False, fail_replay=False):
     tools = SCRIPT.parent
     (deployment / "update-tools").mkdir(exist_ok=True)
     (deployment / "ops").mkdir(exist_ok=True)
@@ -171,6 +171,7 @@ def exercise_rollback(deployment, *, accept=False, resolution="", fail_start=Fal
     ROOT="$1" tools="$2" cli="$3" SPACEWORKS_REPOSITORY="$4"
     ACCEPT_POST_UPDATE_LOSS="$5" RECONCILIATION_FILE="$6" FAIL_START="$7"
     OPS_DIR="$ROOT/ops" HOST_STATE_DIR="$ROOT/state"
+    FAIL_REPLAY="$8"
     SPACEWORKS_OPERATION_LOCK_HELD=1 VERSION_FILE="$ROOT/.spaceworks-version"
     APP_SERVICE=backend WORKER_SERVICES=(worker beat live) COMPOSE=(compose)
     UPDATE_SCRIPT_DIR="$ROOT/update-tools" BUNDLE_STAGE=
@@ -207,6 +208,9 @@ def exercise_rollback(deployment, *, accept=False, resolution="", fail_start=Fal
         else
           printf '{"schema":1,"backup":"%s","authority":[],"reconciliation":[]}\n' "$backup_name"
         fi
+      elif [[ "$1" == reconcile ]]; then
+        [[ "$FAIL_REPLAY" != 1 ]] || return 1
+        printf '%s\n' "$6"
       fi
     }
     rollback_require_image() { :; }
@@ -221,7 +225,7 @@ def exercise_rollback(deployment, *, accept=False, resolution="", fail_start=Fal
     """
     return subprocess.run(
         ["bash", "-c", shell, "rollback", str(deployment), str(tools), sys.executable, REPO,
-         str(int(accept)), str(resolution), str(int(fail_start))],
+         str(int(accept)), str(resolution), str(int(fail_start)), str(int(fail_replay))],
         capture_output=True, text=True, check=False, timeout=15,
     )
 
@@ -272,6 +276,14 @@ def test_money_fence_resumes_from_a_complete_audited_receipt_after_restart_failu
         assert (deployment / ".spaceworks-rollback-active").is_file()
 
     resolution.write_text(json.dumps(body))
+    failed_replay = exercise_rollback(deployment, resolution=resolution, fail_replay=True)
+    assert (failed_replay.returncode, failed_replay.stderr.split(":", 1)[0]) == (
+        1, "rollback_reconciliation_unverified",
+    )
+    assert " up " not in (deployment / "commands").read_text()
+    assert_refused(run("complete", deployment))
+    assert (deployment / ".spaceworks-rollback-active").is_file()
+
     failed_start = exercise_rollback(deployment, resolution=resolution, fail_start=True)
     assert (failed_start.returncode, failed_start.stderr.strip()) == (
         1, "The restored release failed to start. Writers remain stopped.",
@@ -289,6 +301,8 @@ def test_money_fence_resumes_from_a_complete_audited_receipt_after_restart_failu
     assert report.read_bytes() == sealed
     commands = (deployment / "commands").read_text().splitlines()
     assert commands.count("db restore") == 1 and commands.count("compare") == 2
+    assert commands.count("reconcile") == 3
+    assert commands.index("reconcile") < next(index for index, cmd in enumerate(commands) if " up " in cmd)
     log = (deployment / "deployment.log").read_text().splitlines()
     assert [line.split()[1] for line in log] == [
         "rollback_restoring", "rollback_restored", "rollback_reconciled", "rollback_complete",

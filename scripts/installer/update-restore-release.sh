@@ -157,10 +157,19 @@ verify_rollback_reconciliation() {
     die 'rollback_reconciliation_required: Writers remain stopped until all money items are reconciled.'
   fi
   [[ "$status" == 0 ]] || die 'rollback_state_unverified: Cannot verify reconciliation. Writers remain stopped.'
+  if [[ -n "$template" ]]; then
+    local restored_digest
+    [[ "$template" =~ ^[0-9a-f]{64}$ ]] \
+      && restored_digest="$(rollback_state_run reconcile "$name" "$oid" "$uuid" "$report" "$template")" \
+      && [[ "${restored_digest//$'\r'/}" == "$template" ]] \
+      || die 'rollback_reconciliation_unverified: Could not reconcile the restored ledger. Writers remain stopped.'
+    ledger_proof=("$template")
+  fi
 }
 
 restore_previous_release() {
   local facts prior target identity host phase name oid uuid edge=frontend db_container live_proof marker report loss_status=0
+  local ledger_proof=()
   local refusal='rollback_backup_unverified: No verified pre-update backup for this deployment.'
   [[ -f "$ROOT/.spaceworks-rollback.json" && ! -L "$ROOT/.spaceworks-rollback.json" ]] || die "$refusal"
   [[ "${SPACEWORKS_OPERATION_LOCK_HELD:-0}" == 1 ]] || die 'Release rollback requires the shared Linux host operation lock.'
@@ -266,7 +275,7 @@ restore_previous_release() {
   chmod 644 "$marker"
   mv -f -- "$marker" "$VERSION_FILE"
   rm -f -- "$ROOT/.spaceworks-transition.json" "$ROOT/.spaceworks-rollback-active"
-  rollback_record complete || die 'The previous release is running but writing the deployment rollback log failed.'
+  rollback_record complete "${ledger_proof[@]}" || die 'The previous release is running but writing the deployment rollback log failed.'
   ROLLBACK_IN_PROGRESS=0
   say "Rollback complete: $prior. Recorded in deployment.log."
 }

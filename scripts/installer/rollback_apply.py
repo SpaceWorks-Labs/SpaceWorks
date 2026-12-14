@@ -134,8 +134,8 @@ def apply(cursor, report):
     if report.get("oauth_snapshot") is True:
         for application_id, user_id in oauth_connections:
             revoke_oauth_credentials(application_id=application_id, user_id=user_id)
-    # These open audit entries reference the private preserved records. No pending
-    # settlement, refund or provider handle is manufactured in the restored ledger.
+    # Open entries identify work that the sealed ledger replay must reconcile
+    # before the release updater restarts the writers.
     for item in report["reconciliation"]:
         if item["status"] != "open":
             raise ValueError("Invalid rollback reconciliation item")

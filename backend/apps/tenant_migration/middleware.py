@@ -77,14 +77,17 @@ class SourceMigrationGateMiddleware:
             # remains protected by its own inner tenant_write transaction.
             return self.get_response(request)
         try:
-            targets, recognized = _http_route_targets(request, match)
             declaration = declaration_for(match, request.method)
-            if is_tenant_write(declaration, request.method) and tenant_target_absent(request, match, declaration, targets):
+            bulk = declaration is not None and declaration.resolver == "bulk"
+            targets, recognized = (set(), True) if bulk else _http_route_targets(request, match)
+            if not bulk and is_tenant_write(declaration, request.method) and tenant_target_absent(
+                request, match, declaration, targets,
+            ):
                 # Missing and concealed targets share response-only admission, including
                 # the middleware that supplies CORS, locale and security headers.
                 request.source_gate_refusal = ((), None)
                 return self.get_response(request)
-            makerspace_ids = _makerspace_ids(request, match, targets, recognized)
+            makerspace_ids = () if bulk else _makerspace_ids(request, match, targets, recognized)
         except SourceMigrationGateUnavailable as exc:
             return _unavailable_response(exc)
         if targets:
@@ -93,10 +96,13 @@ class SourceMigrationGateMiddleware:
         from apps.space_controls.write_policy import http_context
         bypass = superadmin_bypass.for_request(request, match.url_name or "")
         with http_context(request.path_info, match.url_name or ""), superadmin_bypass.scope(bypass):
+            if bulk:
+                # Bulk views take tenant locks after authenticated per-row admission.
+                mark_dispatched()
+                return self.get_response(request)
             return self._dispatch(request, match, makerspace_ids)
 
     def _dispatch(self, request, match, makerspace_ids):
-        checking = None
         try:
             refusal_exempt = match.view_name in HTTP_EXEMPTIONS and match.view_name not in MUTATING_READS
             if match.view_name in SELF_LOCKING_HTTP_ROUTES:
@@ -107,12 +113,10 @@ class SourceMigrationGateMiddleware:
                 if makerspace_ids:
                     lock = shared_boundary if refusal_exempt else boundary_tenant_write
                     for makerspace_id in makerspace_ids:
-                        checking = makerspace_id
                         locks.enter_context(lock(makerspace_id))
                 else:
                     locks.enter_context(unscoped_writer_shared_boundary())
                 mark_dispatched()
-                checking = None
                 request._source_gate_locks = locks
                 try:
                     return self.get_response(request)
@@ -124,7 +128,6 @@ class SourceMigrationGateMiddleware:
                 # Stop at process_view after the ordinary request middleware has run.
                 # Response middleware then handles CORS, locale, and security headers.
                 request.source_gate_refusal = (makerspace_ids, exc)
-                request.source_gate_refused_makerspace_id = checking
                 return self.get_response(request)
             return _locked_response(exc)
         except SourceMigrationGateUnavailable as exc:

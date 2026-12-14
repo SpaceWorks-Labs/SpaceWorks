@@ -106,7 +106,8 @@ class TenantDumpCatalogError(AssertionError):
 # Return, submission, quiz, maintenance and capture-refund fields.
 # Added the omitted asset-generation receipt, retry schedule and transfer/pledge replay fields.
 # Fork parity and PR38: the prior 834-model pin reproduced before applying the reviewed field additions.
-CATALOG_SCHEMA_SHA256 = "cf3434f6f87d7706e49effd76f38fd42656a4ec7a4ae031c193417e4845d0f42"
+# Report export tickets: replaced the deployment-local ticket slot with a map of IDs and expiries.
+CATALOG_SCHEMA_SHA256 = "44b151d22f5073b1de97f889b7335ae18456df72dd1638d0dd1efb0a00bc5f36"
 
 
 def catalog_models(apps_registry=apps):

@@ -7,7 +7,6 @@ from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.response import Response
 
-from .http_tenant_objects import BULK_TARGETS
 from .http_tenant_public_links import PUBLIC_LEDGER_LINKS, refuse_missing_ledger_link
 
 
@@ -78,8 +77,6 @@ def missing_protocol_response(view, name):
 
         actor = request.user
         _target_for_reset(actor, view.kwargs["pk"], actor.is_superuser or actor.role == User.Role.SUPERADMIN)
-    if name in BULK_TARGETS:
-        _refuse_bulk(view, name)
     if name == "admin-api-key-requests" and request.method == "POST":
         view.get_serializer(data=request.data).is_valid(raise_exception=True)
     if name == "auth-oauth-consent":
@@ -138,51 +135,6 @@ def missing_protocol_response(view, name):
 
         find_offer("")
     return None
-
-
-def _refuse_bulk(view, name):
-    from apps.admin_api.bulk_decisions import BulkFailed, BulkIds, _bulk_row
-
-    request = view.request
-    decision = view.kwargs["decision"]
-    if name == "admin-bulk-requests":
-        view._require_request_authority(request)
-        if decision not in {"accept", "reject"}:
-            raise ValidationError({"decision": gettext("Use accept or reject.")})
-    else:
-        view._gate(request)
-        if decision not in {"approve", "reject"}:
-            raise ValidationError({"decision": gettext("Use approve or reject.")})
-    serializer = BulkIds(data=request.data)
-    serializer.is_valid(raise_exception=True)
-    data = serializer.validated_data
-    if decision in view.needs_reason and not data["reason"].strip():
-        raise ValidationError({"reason": gettext("A reason is required for this decision.")})
-    refused_owner = getattr(request, "source_gate_refused_makerspace_id", None)
-    for row_id in data["ids"]:
-        with _bulk_row(row_id):
-            owner = _bulk_row_owner(view, name, decision, row_id)
-        if owner == refused_owner:
-            raise BulkFailed(row_id, "not_found")
-    raise NotFound()
-
-
-def _bulk_row_owner(view, name, decision, row_id):
-    actor = view.request.user
-    if name == "admin-bulk-requests":
-        from apps.accounts.rbac import Action
-        from apps.hardware_requests.review_views import _scoped_request
-
-        action = Action.ACCEPT_REQUEST if decision == "accept" else Action.REJECT_REQUEST
-        return _scoped_request(actor, row_id, action).makerspace_id
-    if name == "admin-bulk-bookings":
-        from apps.bookings.views_admin_booking_actions import _manageable_booking
-
-        return _manageable_booking(actor, row_id).space.makerspace_id
-    from apps.events.event_permissions import MANAGE_REGISTRATIONS
-    from apps.events.views_admin_event_detail import _manageable_registration
-
-    return _manageable_registration(actor, row_id, MANAGE_REGISTRATIONS).event.makerspace_id
 
 
 def _refuse_oauth_consent(request):

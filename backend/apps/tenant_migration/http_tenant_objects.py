@@ -75,11 +75,10 @@ PROGRAMME_SLUG_ROUTES = frozenset({
     "public-id-programme-join-photo",
 })
 
-BULK_TARGETS = {
-    "admin-bulk-bookings": ("bookings.Booking", "makerspace_id"),
-    "admin-bulk-event-registrations": ("events.EventRegistration", "event__makerspace_id"),
-    "admin-bulk-requests": ("hardware_requests.HardwareRequest", "makerspace_id"),
-}
+# The authenticated bulk view resolves visibility before obtaining tenant locks.
+BULK_ROUTES = frozenset({
+    "admin-bulk-bookings", "admin-bulk-event-registrations", "admin-bulk-requests",
+})
 
 QUERY_TARGETS = {
     "admin-api-key-requests": ("makerspace",),

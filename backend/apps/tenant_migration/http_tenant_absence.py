@@ -29,9 +29,6 @@ def _body_address_present(request, kind, keys):
     data = getattr(request, "_source_gate_body", None)
     if not hasattr(data, "get"):
         return False
-    if kind == "bulk":
-        values = data.getlist("ids") if hasattr(data, "getlist") else data.get("ids")
-        return isinstance(values, list) and 0 < len(values) <= 50 and all(_integer(value) for value in values)
     if kind == "body_token":
         return _text(data.get("token"))
     if kind == "body_slug":

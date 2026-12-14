@@ -173,7 +173,11 @@ def main(action, root, repository, *args):
                 print(json.dumps(expected, indent=2))
                 sys.exit(10)
             raise ValueError("Money reconciliation is still open")
+        elif action == "reconciliation-status" and expected["items"]:
+            print(expected["report_sha256"])
         elif action == "complete":
+            if args != ((expected["report_sha256"],) if expected["items"] else ()):
+                raise ValueError("The restored ledger has no verified reconciliation")
             log(root, record, action)
             record["phase"] = action
             write_record(journal, record)

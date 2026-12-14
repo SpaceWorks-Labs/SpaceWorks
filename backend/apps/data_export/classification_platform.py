@@ -131,7 +131,9 @@ OMITTED_MODELS = {
         "Source-local reminder claims do not travel; target sources rebuild from domain rows."
     ),
     "operations.ReportDelivery": "Report delivery telemetry and a short-lived download coordination key; not rebuild data.",
-    "operations.ReportExportJob": "Private prepared reports, request owners and download tickets expire on the source deployment.",
+    "operations.ReportExportJob": (
+        "Private prepared reports, request owners and one-use ticket IDs with their expiries stay on the source deployment."
+    ),
     "bookings.BookingSubmission": "Deployment-local booking replay receipt whose result contains source object IDs.",
     "makerspaces.TenantPurgeObjectReceipt": "A source storage deletion journal that continues independently of tenant portability.",
     "operations.ReportFileCleanup": "Source deployment journal for removing private report objects.",

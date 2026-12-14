@@ -22,11 +22,14 @@ persist_release_image_tag() {
 }
 
 rollback_record() {
-  local mount="$ROOT:/install" tools="${ROLLBACK_TOOLS:-$UPDATE_SCRIPT_DIR/installer}"
-  [[ "$1" != verify ]] || mount+=:ro
-  docker run --rm --user 0:0 --network none --entrypoint python \
+  local mount="$ROOT:/install" tools="${ROLLBACK_TOOLS:-$UPDATE_SCRIPT_DIR/installer}" stdin=()
+  case "$1" in
+    verify|reconciliation-status) mount+=:ro ;;
+    reconcile) stdin=(-i) ;;
+  esac
+  docker run --rm "${stdin[@]}" --user 0:0 --network none --entrypoint python \
     -v "$mount" -v "$tools:/tools:ro" "$rollback_image" \
-    /tools/update-rollback-record.py "$1" /install "$SPACEWORKS_REPOSITORY"
+    /tools/update-rollback-record.py "$1" /install "$SPACEWORKS_REPOSITORY" "${@:2}"
 }
 
 rollback_require_image() {
@@ -128,8 +131,36 @@ rollback_restore_host() {
   install_producer_capability || die 'Could not install the previous producer proof. Writers remain stopped.'
 }
 
+abort_release_rollback() {
+  "${COMPOSE[@]}" start "$APP_SERVICE" "${WORKER_SERVICES[@]}" && wait_for_backend && refresh_update_proxy_edges \
+    || die 'rollback_abort_failed: Could not restart the current release after declining rollback.'
+  rollback_record abort || die 'rollback_abort_failed: The current release is running but the abort could not be recorded.'
+  rm -f -- "$ROOT/.spaceworks-rollback-active"
+  ROLLBACK_IN_PROGRESS=0
+  say "Rollback declined. Release $installed is running. Recorded in deployment.log."
+}
+
+verify_rollback_reconciliation() {
+  local template status=0
+  if [[ -n "$RECONCILIATION_FILE" ]]; then
+    [[ -f "$RECONCILIATION_FILE" && ! -L "$RECONCILIATION_FILE" ]] \
+      && rollback_record reconcile "$(id -u)" < "$RECONCILIATION_FILE" 2>/dev/null \
+      || die 'rollback_reconciliation_unverified: Supply a resolution reference for every sealed report item.'
+  fi
+  template="$(rollback_record reconciliation-status)" || status=$?
+  if [[ "$status" == 10 ]]; then
+    ROLLBACK_RECONCILIATION_REQUIRED=1
+    printf 'After reconciling the items in %s, save this JSON with a reconciliation reference for each item:\n%s\n' \
+      "$report" "$template" >&2
+    printf 'Record the resolution and finish with: SPACEWORKS_UPDATE_INSTALL_DIR=%q SPACEWORKS_OPS_HOST_DIR=%q SPACEWORKS_HOST_STATE_DIR=%q bash %q --rollback --complete-reconciliation /path/to/resolution.json\n' \
+      "$ROOT" "$OPS_DIR" "$HOST_STATE_DIR" "$BUNDLE_STAGE/scripts/update.sh" >&2
+    die 'rollback_reconciliation_required: Writers remain stopped until all money items are reconciled.'
+  fi
+  [[ "$status" == 0 ]] || die 'rollback_state_unverified: Cannot verify reconciliation. Writers remain stopped.'
+}
+
 restore_previous_release() {
-  local facts prior target identity host phase name oid uuid edge=frontend db_container live_proof marker report money_status=0
+  local facts prior target identity host phase name oid uuid edge=frontend db_container live_proof marker report loss_status=0
   local refusal='rollback_backup_unverified: No verified pre-update backup for this deployment.'
   [[ -f "$ROOT/.spaceworks-rollback.json" && ! -L "$ROOT/.spaceworks-rollback.json" ]] || die "$refusal"
   [[ "${SPACEWORKS_OPERATION_LOCK_HELD:-0}" == 1 ]] || die 'Release rollback requires the shared Linux host operation lock.'
@@ -142,6 +173,8 @@ restore_previous_release() {
   rollback_image="$MAKERSPACE_BACKEND_IMAGE:$installed"
   facts="$(rollback_record verify)" || die "$refusal"
   read -r prior target identity backup_name host phase <<< "$facts"
+  [[ -z "$RECONCILIATION_FILE" || "$phase" == restored ]] \
+    || die 'rollback_reconciliation_unverified: The verified backup must already be restored.'
   IFS='|' read -r name oid uuid <<< "$identity"
   HOST_CONFIG_BACKUP_DIR="$ROOT/backups/$host"
   [[ "$(deployment_value SPACEWORKS_RUN_FRONTEND)" != no ]] || edge=api-edge
@@ -150,8 +183,18 @@ restore_previous_release() {
     rollback_require_image "$MAKERSPACE_FRONTEND_IMAGE:$prior" || die 'The previous website image is unavailable.'
   fi
   # Keep the current rollback helpers readable while restoring the old runtime files.
-  BUNDLE_STAGE="$(mktemp -d "$ROOT/.spaceworks-update.XXXXXX")"
-  cp -a -- "$UPDATE_SCRIPT_DIR" "$BUNDLE_STAGE/scripts"
+  local active_stage="$ROOT/.spaceworks-rollback-active"
+  if [[ -f "$active_stage" && ! -L "$active_stage" ]]; then
+    marker="$(cat "$active_stage")"
+    if [[ "$marker" =~ ^\.spaceworks-update\.[A-Za-z0-9]+$ && ! -L "$ROOT/$marker" &&
+          "$UPDATE_SCRIPT_DIR" == "$ROOT/$marker/scripts" ]]; then
+      BUNDLE_STAGE="$ROOT/$marker"
+    fi
+  fi
+  if [[ -z "$BUNDLE_STAGE" ]]; then
+    BUNDLE_STAGE="$(mktemp -d "$ROOT/.spaceworks-update.XXXXXX")"
+    cp -a -- "$UPDATE_SCRIPT_DIR" "$BUNDLE_STAGE/scripts"
+  fi
   ROLLBACK_TOOLS="$BUNDLE_STAGE/scripts/installer"
   export MAKERSPACE_IMAGE_TAG="$installed"
   if [[ "$phase" != restored ]]; then
@@ -181,7 +224,12 @@ restore_previous_release() {
     "${COMPOSE[@]}" stop "$APP_SERVICE" "${WORKER_SERVICES[@]}" || die 'Could not fence the deployment writers.'
     if [[ "$phase" == prepared ]]; then
       # The second read captures transactions committed between the preview and fencing.
-      check_rollback_loss preserve
+      check_rollback_loss preserve || loss_status=$?
+      if [[ "$loss_status" == 65 ]]; then
+        abort_release_rollback
+        exit 65
+      fi
+      [[ "$loss_status" == 0 ]] || die 'rollback_state_unverified: Could not preserve the rollback report.'
       rollback_record restoring || die 'Could not open the deployment rollback log.'
     fi
     say "Restoring backups/$backup_name and returning to $prior. Changes made after the backup will be lost."
@@ -201,12 +249,7 @@ restore_previous_release() {
   report="$(rollback_report_path)"
   rollback_state_run apply "$name" "$oid" "$uuid" "$report" \
     || die 'rollback_state_unverified: Could not replay authority or record reconciliation. Writers remain stopped.'
-  describe_rollback_report "$report" money || money_status=$?
-  if [[ "$money_status" == 10 ]]; then
-    ROLLBACK_RECONCILIATION_REQUIRED=1
-    die "rollback_reconciliation_required: Writers remain stopped. Open reconciliation items are in $report and the restored audit log."
-  fi
-  [[ "$money_status" == 0 ]] || die 'rollback_state_unverified: Cannot verify reconciliation. Writers remain stopped.'
+  verify_rollback_reconciliation
   "${COMPOSE[@]}" up -d --pull never --no-deps --force-recreate "$APP_SERVICE" \
     && rollback_check_container "$APP_SERVICE" "$MAKERSPACE_BACKEND_IMAGE" && wait_for_backend \
     && refresh_update_proxy_edges || {

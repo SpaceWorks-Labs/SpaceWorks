@@ -22,6 +22,44 @@ handoff_release_bundle() {
   exit "$status"
 }
 
+update_recovery_ready() {
+  [[ "$(uname -s)" == Linux ]] || return 0
+  python3 -I "$UPDATE_SCRIPT_DIR/installer/recovery-toolchain.py" verify "$(pwd -P)" "$version" \
+    "$SPACEWORKS_REPOSITORY" "$MAKERSPACE_BACKEND_IMAGE" "$MAKERSPACE_FRONTEND_IMAGE"
+}
+
+provision_update_recovery() {
+  [[ "$(uname -s)" == Linux ]] || return 0
+  local stage root digest tool
+  root="$(pwd -P)" || return
+  stage="$(cd "$1" && pwd -P)" || return
+  tool="$stage/runtime/scripts/installer/recovery-toolchain.py"
+  digest="$(python3 -I - "$stage/runtime/.spaceworks-release.json" "$SPACEWORKS_REPOSITORY" "$version" <<'PY'
+import json, re, sys
+from pathlib import Path
+path, repository, release = sys.argv[1:]
+metadata = json.loads(Path(path).read_text(encoding="utf-8"))
+digest = metadata["archive_sha256"]
+if (metadata["repository"], metadata["release"]) != (repository, release) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+    sys.exit(1)
+print(digest)
+PY
+  )" || return
+  local args=("$root" "$version" "$stage/release.tar.gz" "$digest" "$SPACEWORKS_REPOSITORY"
+    "$MAKERSPACE_BACKEND_IMAGE" "$MAKERSPACE_FRONTEND_IMAGE")
+  if (( EUID == 0 )); then
+    python3 -I - install "${args[@]}" < "$tool" || return
+  else
+    # The Actions runner already has rootful Docker access. Use the same verified
+    # installer with only the deployment (read-only) and recovery parent mounted.
+    python3 -I "$tool" verify-parent "$root" || return
+    docker run --rm -i --pull never --network none --read-only --user 0:0 --entrypoint python \
+      -v "$root:$root:ro" -v /usr/local/lib:/recovery-host-lib "$MAKERSPACE_BACKEND_IMAGE:$version" \
+      -I - install-mounted "${args[@]}" < "$tool" || return
+  fi
+  update_recovery_ready
+}
+
 # Upgrades are forward-only (decision 219g): no flag, --force included, selects an older or
 # same-run release. Rollback restores the database and its matching host bundle.
 FORWARD_ONLY_HINT='Upgrades are forward-only: use scripts/update.sh --rollback to restore the pre-upgrade backup and its release (docs/install-and-update.md#rolling-back).'

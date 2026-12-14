@@ -13,6 +13,7 @@ resolve_pre_h1_target() {
 
 pull_pre_h1_target() {
   docker pull "$MAKERSPACE_BACKEND_IMAGE:$version" || die 'Cannot pull the pre-H1 target backend image.'
+  provision_update_recovery "$BUNDLE_STAGE" || die 'Cannot provision protected recovery tools for the target release.'
   if [[ "$(deployment_value SPACEWORKS_RUN_FRONTEND)" != no ]]; then
     docker pull "$MAKERSPACE_FRONTEND_IMAGE:$version" || die 'Cannot pull the pre-H1 target website image.'
   fi
@@ -116,14 +117,18 @@ transition_pre_h1() {
   source "$UPDATE_SCRIPT_DIR/installer/capacity.sh"
   require_upgrade_capacity "$active_name" || die 'Insufficient pre-H1 database backup capacity.'
   SPACEWORKS_CAPACITY_LEGACY=1 require_operation_capacity upgrade || die 'Insufficient measured pre-H1 peak capacity.'
-  COMPOSE=("${previous_compose[@]}")
-  COMPOSE=("${legacy[@]}")
-  MAKERSPACE_IMAGE_TAG="$current" create_rollback_snapshot "$active_name" "${old_identity#*|}" "" \
+  pull_pre_h1_target
+  image="$(MAKERSPACE_IMAGE_TAG="$version" "${legacy[@]}" config --format json | python3 -I -c \
+    'import json, sys; print(json.load(sys.stdin)["services"]["backend"]["image"])')" \
+    || die 'Cannot verify the image of the legacy Compose backend service.'
+  [[ "$image" == "$MAKERSPACE_BACKEND_IMAGE:$version" ]] \
+    || die 'The legacy Compose service cannot run the selected backup tooling image.'
+  (umask 077; MAKERSPACE_IMAGE_TAG="$version" ROLLBACK_TOOLS="$BUNDLE_STAGE/runtime/scripts/installer" \
+    create_rollback_snapshot "$active_name" "${old_identity#*|}" "") \
     || die 'Cannot snapshot the legacy database and its authority and money state.'
   COMPOSE=("${previous_compose[@]}")
   [[ -s "$backup" ]] || die 'Empty legacy backup; no transition was started.'
   cp -p "$ROOT/.env" "$backup.env"; chmod 600 "$backup.env"
-  pull_pre_h1_target
   # Durable intent precedes all layout changes. It is deliberately never guessed away.
   (umask 077; python3 -I - "$journal" "$current" "$old_identity" <<'PY'
 import json, os, sys

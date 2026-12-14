@@ -62,7 +62,7 @@ def generation(base, root, release):
     return base / hashlib.sha256(os.fsencode(root)).hexdigest() / release
 
 
-def install(base, root, release, archive, digest, repository, backend_image="", frontend_image=""):
+def release_coordinates(release, repository, backend_image="", frontend_image=""):
     if not re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+", repository):
         raise ValueError("Invalid recovery repository")
     owner = repository.split("/", 1)[0].lower()
@@ -76,6 +76,11 @@ def install(base, root, release, archive, digest, repository, backend_image="", 
     for image in (coordinates["MAKERSPACE_BACKEND_IMAGE"], coordinates["MAKERSPACE_FRONTEND_IMAGE"]):
         if not re.fullmatch(r"[a-z0-9][a-z0-9._:/-]*[/][a-z0-9._/-]+", image):
             raise ValueError("Invalid image repository for recovery")
+    return coordinates
+
+
+def install(base, root, release, archive, digest, repository, backend_image="", frontend_image=""):
+    coordinates = release_coordinates(release, repository, backend_image, frontend_image)
     target = generation(base, root, release)
     # Check parents before creating any child. Never populate an existing user-owned path.
     for directory in reversed((target.parent, *target.parent.parents)):
@@ -124,6 +129,16 @@ def install(base, root, release, archive, digest, repository, backend_image="", 
         launcher.replace(base / "run.py")
 
 
+def verified_generation(base, root, release):
+    code = generation(base, root, release)
+    for relative in (*FILES, "coordinates.json"):
+        trusted(code / relative)
+    coordinates = json.loads((code / "coordinates.json").read_text(encoding="utf-8"))
+    if coordinates["MAKERSPACE_IMAGE_TAG"] != release:
+        raise ValueError("Recovery image release differs from the deployment")
+    return code, coordinates
+
+
 def recovery_command(base, command, root, args):
     marker = root / ".spaceworks-version"
     with os.fdopen(os.open(marker, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), encoding="utf-8") as source:
@@ -131,13 +146,7 @@ def recovery_command(base, command, root, args):
         if not stat.S_ISREG(info.st_mode) or info.st_uid not in {0, root.stat().st_uid} or info.st_mode & 0o022:
             raise ValueError("The deployment release marker is unsafe")
         release = source.read(128).strip()
-    code = generation(base, root, release)
-    for relative in FILES:
-        trusted(code / relative)
-    trusted(code / "coordinates.json")
-    coordinates = json.loads((code / "coordinates.json").read_text(encoding="utf-8"))
-    if coordinates["MAKERSPACE_IMAGE_TAG"] != release:
-        raise ValueError("Recovery image release differs from the deployment")
+    code, coordinates = verified_generation(base, root, release)
     entry = code / "scripts" / COMMANDS[command]
     environment = {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
                    "SPACEWORKS_UPDATE_INSTALL_DIR": str(root),
@@ -152,12 +161,23 @@ def recovery_command(base, command, root, args):
 
 
 def main():
-    if os.geteuid() != 0:
-        raise ValueError("Run the recovery toolchain with sudo")
     operation, directory, *args = sys.argv[1:]
     root = install_directory(directory)
-    if operation == "install":
-        install(BASE, root, *args)
+    if operation == "verify-parent":
+        trusted(BASE.parent.parent, directory=True)
+        return
+    if operation == "verify":
+        trusted(BASE / "run.py")
+        _, coordinates = verified_generation(BASE, root, args[0])
+        if coordinates != release_coordinates(*args):
+            raise ValueError("Recovery generation differs from the selected release")
+        return
+    if os.geteuid() != 0:
+        raise ValueError("Run the recovery toolchain with sudo")
+    if operation in {"install", "install-mounted"}:
+        os.umask(0o022)
+        base = BASE if operation == "install" else Path("/recovery-host-lib/spaceworks/recovery")
+        install(base, root, *args)
     else:
         command, environment = recovery_command(BASE, operation, root, args)
         os.chdir(root)
@@ -167,5 +187,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, KeyError, TypeError, tarfile.TarError):
+    except (OSError, ValueError, KeyError, TypeError, IndexError, tarfile.TarError):
         sys.exit("Recovery toolchain refused. Use the matching verified installer to provision recovery tools.")

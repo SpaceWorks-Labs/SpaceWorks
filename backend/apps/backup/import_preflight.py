@@ -1,5 +1,6 @@
 """Side-effect-free validation for host-supplied deployment archives."""
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 import hmac
 from pathlib import Path, PurePosixPath
@@ -11,7 +12,6 @@ from apps.backup.digests import (
     verify_content_ledger,
 )
 from apps.backup.management.commands.backup_preflight import build_info
-from apps.backup.object_restore_validation import safe_restore_key
 from apps.backup.object_restore_versions import ObjectRestoreError
 from apps.backup.outer_manifest import PROTOCOL_VERSION, _digest_json, verify_outer_manifest
 from apps.backup.postgres_client import server_major
@@ -39,24 +39,6 @@ def verify_signed_content_ledger(manifest, contents):
         raise ImportPreflightError("component_policy", "the readable-main contents differ from the signed ledger.")
 
 
-def legacy_restore_objects(manifest, contents):
-    objects = []
-    for entry in contents:
-        path = entry["path"]
-        if not path.startswith(("objects/private/", "objects/public_image/")):
-            continue
-        _, kind, key = path.split("/", 2)
-        try:
-            if safe_restore_key(key) != key:
-                raise ValueError
-        except (ValueError, ObjectRestoreError) as exc:
-            raise ImportPreflightError("component_policy", "an archived object key is unsafe.") from exc
-        objects.append({"bucket_kind": kind, "key": key, "size": entry["size"], "sha256": entry["sha256"]})
-    if len(objects) != manifest["object_ledgers"][0]["count"]:
-        raise ImportPreflightError("component_policy", "some legacy object facts cannot be recovered.")
-    return objects
-
-
 def verified_restore_objects(manifest, bundle_root):
     from apps.backup.import_preflight_bundle import read_json_file
 
@@ -74,6 +56,8 @@ def verified_restore_objects(manifest, bundle_root):
 
 
 def _verified_legacy_restore_objects(manifest, bundle_root):
+    from apps.backup.legacy_evidence_facts import legacy_restore_objects
+
     try:
         _validate_signature(manifest)
         if any(path.is_symlink() for path in Path(bundle_root).rglob("*")):
@@ -82,7 +66,9 @@ def _verified_legacy_restore_objects(manifest, bundle_root):
         contents.sort(key=lambda entry: PurePosixPath(entry["path"]))
         verify_signed_content_ledger(manifest, contents)
         verify_content_ledger(bundle_root, contents, require_ledger=True)
-        return legacy_restore_objects(manifest, contents)
+        return legacy_restore_objects(
+            manifest, contents, open_database=lambda: nullcontext(Path(bundle_root, "database.dump")),
+        )
     except (ImportPreflightError, ArchiveDigestError, OSError) as exc:
         raise ObjectRestoreError(str(exc)) from exc
 

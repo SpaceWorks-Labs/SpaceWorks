@@ -102,6 +102,27 @@ assert after["grants"][0] == before["grants"][0][:-1] + ["revoked"]' "$1" "$2"
 
 capture_new_columns() { release_columns "$1" > "$LOGS/new-columns.txt"; }
 
+legacy_rollback_snapshot_keeps_staff() {
+  local dump="$1"
+  python3 - "$dump" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+dump = Path(sys.argv[1])
+with dump.open("rb") as archive:
+    assert archive.read(5) == b"PGDMP"
+report = json.loads(dump.with_name(dump.name + ".state.json").read_text())
+authority = report["authority"]
+users = authority["accounts_user"]
+memberships = authority["makerspaces_makerspacemembership"].values()
+staff_managers = [row for row in memberships if row["role"] == "space_manager" and row["status"] == "active"
+                  and str(row["user_id"]) in users]
+assert len(staff_managers) >= 2
+assert "payments_payment" in report["money"]
+PY
+}
+
 rollback_scenario() {  # Runs after the same 0.9.3 install and upgrade used by upgrade_scenario.
   local dir="$1" old_rows="$2" dump
   check 'OPS-S8: capture the upgraded column inventory' capture_new_columns "$dir"
@@ -110,6 +131,8 @@ rollback_scenario() {  # Runs after the same 0.9.3 install and upgrade used by u
     'from django.contrib.auth import get_user_model as U; U().objects.create(username="after-upgrade")'
 
   dump="$(find "$dir/backups" -maxdepth 1 -type f -name 'pre-h1-*.dump' -print -quit)"
+  check 'rollback: selected-release tooling took a legacy dump and captured existing staff authority' \
+    legacy_rollback_snapshot_keeps_staff "$dump"
   if [[ -n "$dump" ]]; then
     cp -p -- "$dump" "$LOGS/original.dump"
     printf 'corrupt' >> "$dump"

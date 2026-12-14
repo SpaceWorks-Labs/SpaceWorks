@@ -4,8 +4,10 @@ import { staffFetch } from "../../../lib/api/client";
 import { savePreparedReport } from "./reportExportDownload";
 
 vi.mock("../../../lib/api/client", async importOriginal => ({
-  ...await importOriginal<typeof import("../../../lib/api/client")>(), staffFetch: vi.fn(),
+  ...await importOriginal<typeof import("../../../lib/api/client")>(),
+  API_V1_URL: "https://api.example.test/api/v1", staffFetch: vi.fn(),
 }));
+vi.mock("./reportExportDownloadWorker?worker&url", () => ({ default: "/assets/report-worker.js" }));
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -17,7 +19,7 @@ it.each([
   ["missing picker", undefined],
   ["blocked picker", () => Promise.reject(new DOMException("File picker is blocked", "SecurityError"))],
   ["missing writer", () => Promise.resolve({})],
-])("uses an authenticated file fetch with %s and retries a storage outage", async (_, picker) => {
+])("streams a same-origin attachment with %s on a split host and retries a storage outage", async (_, picker) => {
   vi.stubGlobal("showSaveFilePicker", picker);
   const path = "/admin/reports/recently-added/export/jobs/job-id/download";
   const objectUrl = vi.fn(() => "blob:report");
@@ -25,19 +27,38 @@ it.each([
     static createObjectURL = objectUrl;
     static revokeObjectURL = vi.fn();
   });
-  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+  const navigations: string[] = [];
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+    navigations.push(this.href);
+  });
+  const replies = [{ status: 503, body: { code: "storage_unavailable" } }, { status: 200 }];
+  const postMessage = vi.fn((_data, [port]) => port.onmessage({ data: replies.shift() }));
+  const register = vi.fn().mockResolvedValue({
+    active: { state: "activated", addEventListener: vi.fn(), removeEventListener: vi.fn(), postMessage },
+  });
+  vi.stubGlobal("navigator", { serviceWorker: { register } });
+  vi.stubGlobal("MessageChannel", class {
+    port1 = { onmessage: vi.fn(), close: vi.fn() };
+    port2 = this.port1;
+  });
   vi.mocked(staffFetch)
-    .mockResolvedValueOnce(Response.json({ code: "storage_unavailable" }, { status: 503 }))
-    .mockResolvedValueOnce(new Response("Tool\nDrill"));
+    .mockResolvedValueOnce(Response.json({ ticket: "issued-first" }))
+    .mockResolvedValueOnce(Response.json({ ticket: "issued-on-retry" }));
 
   await expect(savePreparedReport(path, "report.csv")).rejects.toMatchObject({
     status: 503, code: "storage_unavailable",
   });
   expect(click).not.toHaveBeenCalled();
   await savePreparedReport(path, "report.csv");
-  expect(staffFetch).toHaveBeenNthCalledWith(1, path, {});
-  expect(staffFetch).toHaveBeenNthCalledWith(2, path, {});
-  expect(objectUrl).toHaveBeenCalledOnce();
+  expect(staffFetch).toHaveBeenNthCalledWith(1, `${path}-ticket`, { method: "POST" }, false, expect.anything());
+  expect(staffFetch).toHaveBeenNthCalledWith(2, `${path}-ticket`, { method: "POST" }, false, expect.anything());
+  expect(postMessage).toHaveBeenNthCalledWith(2, {
+    action: `https://api.example.test/api/v1${path}`,
+    attachment: navigations[0], ticket: "issued-on-retry", filename: "report.csv",
+  }, expect.any(Array));
+  expect(new URL(navigations[0]).origin).toBe(window.location.origin);
+  expect(new URL(navigations[0]).pathname).toMatch(/^\/assets\/report-attachment\/[0-9a-f-]+$/);
+  expect(objectUrl).not.toHaveBeenCalled();
   expect(click).toHaveBeenCalledOnce();
 });
 

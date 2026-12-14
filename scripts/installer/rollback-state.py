@@ -14,6 +14,13 @@ from urllib.parse import quote
 MEMBERSHIP = "makerspaces_makerspacemembership"
 USER = "accounts_user"
 API_CLIENT = "apiclients_apiclient"
+OAUTH_APP = "oauth2_provider_application"
+OAUTH_CREDENTIALS = {
+    "oauth2_provider_accesstoken": ("application_id", "user_id", "token", "expires", "scope"),
+    "oauth2_provider_refreshtoken": ("application_id", "user_id", "token", "revoked", "access_token_id"),
+    "oauth2_provider_grant": ("application_id", "user_id", "code", "expires", "scope"),
+}
+CREDENTIAL_FIELDS = {"token", "code", "client_secret", "secret_encrypted", "previous_secret_encrypted", "token_digest"}
 ORG_MEMBER = "organizations_organizationmembership"
 ROLE = "makerspaces_makerspacerole"
 SETTINGS_GRANT = "makerspaces_modulesettingsgrant"
@@ -25,7 +32,7 @@ MEMBERSHIP_LINKS = {
 }
 REVOKABLE = {
     SETTINGS_GRANT: ("makerspace_id", "module", "grantee_id"),
-    "apiclients_personalaccesstoken": ("user_id", "makerspace_id", "scopes", "expires_at"),
+    "apiclients_personalaccesstoken": ("user_id", "makerspace_id", "scopes", "expires_at", "token_digest", "mfa_claims"),
     "makerspaces_stationoperatorlease": ("actor_id", "makerspace_id", "expires_at"),
     "machines_machineaccessgrant": ("makerspace_id", "machine_id", "machine_type_id", "member_id", "expires_at"),
     "accounts_staffinvitation": ("account_id", "makerspace_id", "accepted_at", "expires_at"),
@@ -39,7 +46,10 @@ AUTHORITY = {
            "access_status", "restriction_reason", "credential_generation"),
     MEMBERSHIP: ("user_id", "makerspace_id", "track", "status", "role", "assigned_role_id", "revoked_at",
                  "revocation_reason", "can_refer", "can_verify"),
-    API_CLIENT: ("client_id", "makerspace_id", "is_active", "scopes", "allowed_origins", "updated_at"),
+    API_CLIENT: ("client_id", "makerspace_id", "is_active", "scopes", "allowed_origins", "updated_at",
+                 "secret_encrypted", "previous_secret_encrypted", "previous_secret_valid_until", "client_type"),
+    OAUTH_APP: ("client_id", "client_type", "client_secret", "redirect_uris", "authorization_grant_type"),
+    **OAUTH_CREDENTIALS,
     "apiclients_oauthappregistration": ("application_id", "makerspace_id", "is_active", "allowed_scopes"),
     "apiclients_oauthconsent": ("user_id", "application_id", "scopes", "granted_at"),
     ORG_MEMBER: ("user_id", "organization_id", "status", "granted_actions", "governance_actions"),
@@ -65,7 +75,11 @@ def rows(cursor, table, fields=None):
     while batch := cursor.fetchmany(500):
         for (value,) in batch:
             row = json.loads(value, parse_float=str)
-            yield row if fields is None else {key: row[key] for key in ("id", *fields) if key in row}
+            if fields is None:
+                yield row
+            else:
+                yield {key: fingerprint(row[key]) if key in CREDENTIAL_FIELDS else row[key]
+                       for key in ("id", *fields) if key in row}
 
 
 def fingerprint(row):
@@ -88,7 +102,7 @@ def snapshot(cursor):
 
 def authority_delta(cursor, baseline):
     for table, fields in AUTHORITY.items():
-        previous = baseline[table]
+        previous = baseline.get(table, {})
         current = {str(row["id"]): row for row in rows(cursor, table, fields)}
         for key, before in previous.items():
             after = current.get(key)
@@ -117,6 +131,7 @@ def money_delta(cursor, baseline):
 
 def compare(cursor, baseline, backup):
     return {"schema": 1, "backup": backup,
+            "oauth_snapshot": OAUTH_CREDENTIALS.keys() <= baseline["authority"].keys(),
             "authority": list(authority_delta(cursor, baseline["authority"])),
             "reconciliation": list(money_delta(cursor, baseline["money"]))}
 
@@ -144,31 +159,47 @@ def configure_owner(name):
     os.environ["DATABASE_URL"] = urlunsplit(("postgresql", f"{user}:{password}@db:5432", f"/{name}", "", ""))
 
 
-def dump_with_snapshot(cursor, database, backup):
-    from apps.backup.cloud_database_tools import configuration_spec
+def dump_with_snapshot(cursor, spec, backup, *, major=None):
     from apps.backup.postgres_client import run_client
 
     cursor.execute("SELECT pg_export_snapshot()")
     snapshot_id = cursor.fetchone()[0]
     state = snapshot(cursor)
     destination = Path("/rollback-backup")
-    spec = configuration_spec(database)
     if backup.endswith(".sql.gz"):
         with TemporaryDirectory() as work:
             raw = Path(work) / "backup.sql"
-            run_client("pg_dump", [f"--snapshot={snapshot_id}", f"--file={raw}"], spec=spec)
+            run_client("pg_dump", [f"--snapshot={snapshot_id}", f"--file={raw}"], spec=spec, major=major)
             with raw.open("rb") as source, gzip.open(destination, "wb") as target:
                 copyfileobj(source, target)
     elif backup.endswith(".dump"):
-        run_client("pg_dump", [f"--snapshot={snapshot_id}", "--format=custom", f"--file={destination}"], spec=spec)
+        run_client("pg_dump", [f"--snapshot={snapshot_id}", "--format=custom", f"--file={destination}"],
+                   spec=spec, major=major)
     else:
         raise ValueError("Invalid rollback archive format")
     print(json.dumps(state))
 
 
+def backup_legacy(name, oid, backup):
+    # Run in the selected new image, but connect to the old Compose database without
+    # loading new Django settings against the legacy environment or schema.
+    from config.cloud_database.connection import connect_database, database_spec
+
+    spec = database_spec(os.environ["DATABASE_URL"], mode="direct")
+    with connect_database(spec, autocommit=False) as database, database.cursor() as cursor:
+        cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        prove_owner(cursor, name, oid, "")
+        dump_with_snapshot(cursor, spec, backup, major=database.server_version // 10000)
+
+
 def main(action, name, oid, uuid, backup):
     configure_owner(name)
     sys.path.insert(0, "/app")
+    if action == "backup" and not uuid:
+        if os.environ.get("SW_ROLLBACK_OWNER_URL") or not (backup.startswith("pre-h1-") and backup.endswith(".dump")):
+            raise ValueError("Legacy rollback backup requires the bundled database")
+        backup_legacy(name, oid, backup)
+        return
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
     import django
     django.setup()
@@ -179,7 +210,8 @@ def main(action, name, oid, uuid, backup):
             cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         prove_owner(cursor, name, oid, uuid)
         if action == "backup":
-            dump_with_snapshot(cursor, connection.settings_dict, backup)
+            from apps.backup.cloud_database_tools import configuration_spec
+            dump_with_snapshot(cursor, configuration_spec(connection.settings_dict), backup)
         elif action == "compare":
             baseline = json.loads(Path("/rollback-input.json").read_text(encoding="utf-8"))
             print(json.dumps(compare(cursor, baseline, backup)))

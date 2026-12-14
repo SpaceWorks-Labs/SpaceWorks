@@ -42,6 +42,7 @@ NO_MODULE_CHANGES=0
 REQUESTED_VERSION=""
 RELEASE_ROLLBACK=0
 ACCEPT_POST_UPDATE_LOSS=0
+RECONCILIATION_FILE=""
 BUNDLE_STAGE="" PRE_H1_BACKUP=""
 say() { printf '[Space Works updater] %s\n' "$*"; }
 warn() { printf '[Space Works updater] WARNING: %s\n' "$*" >&2; }
@@ -142,6 +143,11 @@ if [[ -z "${PRE_H1_BACKUP:-}" ]]; then
   previous_version="$current"
   if [[ "$current" == "$version" ]]; then
     verify_running_release "$version" 12 installed || die "Could not verify the revision and readiness of installed release $version."
+    if ! update_recovery_ready 2>/dev/null; then
+      handoff_release_bundle
+      provision_update_recovery "$(cd "$UPDATE_SCRIPT_DIR/../.." && pwd -P)" \
+        || die 'Could not provision protected recovery tools for the installed release.'
+    fi
     persist_verified_release "$version" || die 'Could not record the verified release revision.'
     say "$version is already installed and verified."; recompute_storage_once retry
     if [[ "$MODULE_REQUESTED" == 1 ]]; then change_modules; fi
@@ -155,6 +161,8 @@ if [[ -z "${PRE_H1_BACKUP:-}" ]]; then
   export MAKERSPACE_IMAGE_TAG="$version"
   # Check the new backend image exists before replacing any committed host configuration.
   docker pull "$MAKERSPACE_BACKEND_IMAGE:$version"
+  provision_update_recovery "$(cd "$UPDATE_SCRIPT_DIR/../.." && pwd -P)" \
+    || die 'Could not provision protected recovery tools for the selected release.'
   plan_key_backfill
   host_configuration_started=1
   prepare_host_bundle_snapshot

@@ -21,6 +21,7 @@ class PolledCapture:
     minor: int = 0
     currency: str = ""
     method_label: str = ""
+    closed: bool = False
 
 
 def _get(value, key):
@@ -65,24 +66,35 @@ def poll_checkout(payment, source):
 def _stripe_checkout(payment, source):
     from apps.payments import stripe_client
 
-    if payment.stripe_checkout_session_id:
+    session_id = payment.stripe_checkout_session_id or payment.external_order_id
+    if session_id:
         options = ({"stripe_account": source.connected_account_id}
                    if source.provider == "connect" and source.connected_account_id else None)
         session = stripe_client.build_client(source).v1.checkout.sessions.retrieve(
-            payment.stripe_checkout_session_id, **({"options": options} if options else {}))
+            session_id, **({"options": options} if options else {}))
         if _status(session, "payment_status", {"paid", "unpaid", "no_payment_required"}) != "paid":
             # A completed session whose debit is still processing already has its intent;
             # the poll's abandonment keeps it so a late success still matches (PAY-REVIEW).
             intent = _get(session, "payment_intent")
+            if _get(session, "status") == "expired" and payment.status == payment.Status.CANCELED:
+                intent = intent or payment.stripe_payment_intent_id
+                return _stripe_intent(source, intent) if intent else PolledCapture(False, closed=True)
             return PolledCapture(False, intent if isinstance(intent, str) else "")
         return _capture(session, _get(session, "payment_intent"), "amount_total")
     if payment.stripe_payment_intent_id:
-        intent = stripe_client.retrieve_payment_intent(source, payment.stripe_payment_intent_id)
-        if _status(intent, "status", {"succeeded", "canceled", "processing", "requires_action",
-                                     "requires_capture", "requires_confirmation", "requires_payment_method"}) != "succeeded":
-            return PolledCapture(False)
-        return _capture(intent, payment.stripe_payment_intent_id, "amount_received", stripe_label(intent))
+        return _stripe_intent(source, payment.stripe_payment_intent_id)
     return None
+
+
+def _stripe_intent(source, intent_id):
+    from apps.payments import stripe_client
+
+    intent = stripe_client.retrieve_payment_intent(source, intent_id)
+    status = _status(intent, "status", {"succeeded", "canceled", "processing", "requires_action",
+                                       "requires_capture", "requires_confirmation", "requires_payment_method"})
+    if status != "succeeded":
+        return PolledCapture(False, closed=status == "canceled")
+    return _capture(intent, intent_id, "amount_received", stripe_label(intent))
 
 
 def _razorpay_checkout(payment, source):
@@ -90,17 +102,20 @@ def _razorpay_checkout(payment, source):
 
     provider = get_provider("razorpay")
     order_id = payment.external_order_id or ""
+    closed = False
     if order_id.startswith("order_"):
         items = (provider._request(source, "GET", f"/orders/{order_id}/payments") or {}).get("items") or []
     else:
         link = provider._request(source, "GET", f"/payment_links/{order_id}") or {}
-        items = [{"id": row.get("payment_id"), "status": row.get("status"), "amount": row.get("amount")}
+        closed = link.get("status") in {"cancelled", "expired"}
+        items = [{"id": row.get("payment_id"), "status": row.get("status"), "amount": row.get("amount"),
+                  "currency": row.get("currency") or link.get("currency")}
                  for row in link.get("payments") or []]
     for item in items:
         if item.get("status") == "captured" and item.get("id"):
             return PolledCapture(True, item["id"], int(item.get("amount") or 0), str(item.get("currency") or ""),
                                  razorpay_label(item))
-    return PolledCapture(False)
+    return PolledCapture(False, closed=closed)
 
 
 def find_refund(refund, source):

@@ -46,7 +46,6 @@ esac
 if [[ "$ACTION" != fresh && "$ACTION" != resume ]]; then
   update_options+=" --version '$VERSION'"
   run_installed "SPACEWORKS_REPOSITORY='$REPOSITORY' SPACEWORKS_UPDATE_INSTALL_DIR='$INSTALL_DIR' bash '$STAGE_DIR/scripts/update.sh' $update_options"
-  provision_recovery_tools
   exit 0
 fi
 if [[ "$ACTION" == fresh ]]; then
@@ -89,8 +88,8 @@ if [[ "${SPACEWORKS_DEPLOYMENT_PROFILE:-full}" == free ]]; then
 fi
 run_installed "SPACEWORKS_INSTALL_REPOSITORY_PINNED=1 SPACEWORKS_REPOSITORY='$REPOSITORY' MAKERSPACE_IMAGE_TAG='$VERSION' bash setup.sh"
 ${RUN_ROOT[@]+"${RUN_ROOT[@]}"} rm -f -- "$INSTALL_DIR/.spaceworks-answers"
-run_installed "printf '%s\\n' '$VERSION' > .spaceworks-version"
 provision_recovery_tools
+run_installed "printf '%s\\n' '$VERSION' > .spaceworks-version"
 run_installed "project_name=\$(bash scripts/spaceworks-compose.sh bundled config --format json | python3 scripts/installer/project-name.py) || exit 1; source scripts/install-host-bundle.sh; host_bundle_files; printf '%s\\n' \"\${HOST_BUNDLE_FILES[@]}\" | python3 scripts/installer/managed-files.py '$INSTALL_DIR' '$INSTALL_DIR/.spaceworks-release.json' \"\$project_name\""
 # One clear finish block (decision 235): where to go, how to sign in, where the log is.
 env_value() {

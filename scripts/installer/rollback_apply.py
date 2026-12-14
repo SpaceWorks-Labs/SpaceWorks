@@ -5,6 +5,19 @@ import uuid
 from django.apps import apps
 from django.contrib.sessions.models import Session
 
+OAUTH_MODELS = {
+    "oauth2_provider_refreshtoken": "RefreshToken",
+    "oauth2_provider_accesstoken": "AccessToken",
+    "oauth2_provider_grant": "Grant",
+}
+
+
+def revoke_oauth_credentials(**identity):
+    if apps.is_installed("oauth2_provider"):
+        # Use the ORM collector for the toolkit's token and refresh-token foreign keys.
+        for model in OAUTH_MODELS.values():
+            apps.get_model("oauth2_provider", model).objects.filter(**identity).delete()
+
 
 def revoke_memberships(cursor, where, parameters):
     cursor.execute(
@@ -63,6 +76,8 @@ def replay_authority(cursor, change):
                        "WHERE organization_id = %s", [before["organization_id"]])
     elif table == "apiclients_oauthappregistration":
         cursor.execute("UPDATE apiclients_oauthappregistration SET is_active = false WHERE id = %s", [key])
+    elif table == "oauth2_provider_application":
+        cursor.execute("UPDATE apiclients_oauthappregistration SET is_active = false WHERE application_id = %s", [key])
     elif table == "apiclients_oauthconsent":
         # Deny all sessions for this person until the disconnected app is reviewed.
         cursor.execute("UPDATE accounts_user SET is_active = false WHERE id = %s", [before["user_id"]])
@@ -98,12 +113,27 @@ def apply(cursor, report):
     from apps.audit.services import record
 
     backup = report["backup"]
+    if report.get("oauth_snapshot") is not True and apps.is_installed("oauth2_provider"):
+        # Old snapshots cannot distinguish the credentials that were revoked, including
+        # when resuming a previously started rollback that already rotated sessions.
+        if not AuditLog.objects.filter(action="rollback.oauth_credentials_invalidated", meta__backup=backup).exists():
+            revoke_oauth_credentials()
+            record(None, "rollback.oauth_credentials_invalidated", meta={"backup": backup})
     if AuditLog.objects.filter(action="rollback.session_authority_rotated", meta__backup=backup).exists():
         return
+    oauth_connections = set()
     for change in report["authority"]:
-        key = replay_authority(cursor, change)
+        if change["table"] in OAUTH_MODELS:
+            before = change["before"]
+            key = before["id"]
+            oauth_connections.add((before["application_id"], before["user_id"]))
+        else:
+            key = replay_authority(cursor, change)
         record(None, "rollback.authority_replayed", target_type=change["table"],
                meta={"backup": backup, "row_id": key})
+    if report.get("oauth_snapshot") is True:
+        for application_id, user_id in oauth_connections:
+            revoke_oauth_credentials(application_id=application_id, user_id=user_id)
     # These open audit entries reference the private preserved records. No pending
     # settlement, refund or provider handle is manufactured in the restored ledger.
     for item in report["reconciliation"]:

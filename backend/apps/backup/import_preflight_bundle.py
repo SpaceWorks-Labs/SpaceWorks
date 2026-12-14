@@ -9,6 +9,7 @@ import tarfile
 
 from apps.backup.digests import DEPLOYMENT_FORMAT_WITH_RESTORE_FACTS
 from apps.backup.import_preflight import ImportPreflightError, verify_signed_content_ledger
+from apps.backup.legacy_evidence_facts import legacy_restore_objects
 from apps.backup.outer_manifest import _digest_json
 from apps.backup.object_restore_validation import safe_restore_key
 from apps.backup.object_restore_versions import ObjectRestoreError
@@ -82,16 +83,17 @@ def _verify_components(archive, members, components):
 
 def _verify_main_ledgers(archive, members, manifest, contents):
     verify_signed_content_ledger(manifest, list(contents.values()))
-    object_ledger = manifest["object_ledgers"][0]
     object_paths = {path for path in contents if _is_main_object_member(path)}
     if _RESTORE_FACTS not in contents:
         if manifest["format"] == DEPLOYMENT_FORMAT_WITH_RESTORE_FACTS:
             raise ImportPreflightError("missing_component", "the archive has no authenticated restore facts.")
-        if len(object_paths) > object_ledger["count"]:
-            raise ImportPreflightError("component_policy", "too many archived object files.")
+        legacy_restore_objects(
+            manifest, list(contents.values()),
+            open_database=lambda: archive.extractfile(members["database.dump"]),
+        )
         return None
     facts = _read_member_json(archive, members[_RESTORE_FACTS], "restore facts")
-    return _verify_object_facts(facts, object_ledger, object_paths, contents)
+    return _verify_object_facts(facts, manifest["object_ledgers"][0], object_paths, contents)
 
 
 def _verify_object_facts(facts, object_ledger, object_paths, contents):

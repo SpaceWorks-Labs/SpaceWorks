@@ -48,18 +48,16 @@ rollback_report_path() {
 }
 
 describe_rollback_report() {
-  python3 -I - "$1" "$2" "$backup_name" <<'PY'
+  python3 -I - "$1" "$backup_name" <<'PY'
 from collections import defaultdict
 import json
 from pathlib import Path
 import sys
 
-path, mode, backup = sys.argv[1:]
+path, backup = sys.argv[1:]
 with Path(path).open(encoding="utf-8") as source:
     report = json.load(source)
 assert (report["schema"], report["backup"]) == (1, backup)
-if mode == "money":
-    sys.exit(10 if report["reconciliation"] else 0)
 for field, heading in (("authority", "Access and permission changes"),
                        ("reconciliation", "Open money reconciliation items")):
     groups = defaultdict(list)
@@ -83,11 +81,11 @@ check_rollback_loss() {
     rm -f -- "$temporary"
     die 'rollback_state_unverified: Cannot check post-update changes.'
   fi
-  describe_rollback_report "$temporary" groups || status=$?
+  describe_rollback_report "$temporary" || status=$?
   if [[ "$status" == 10 && "$ACCEPT_POST_UPDATE_LOSS" != 1 ]]; then
     rm -f -- "$temporary"
     printf '%s\n' 'rollback_post_update_loss: Review the rows above and pass --accept-post-update-loss to proceed.' >&2
-    exit 65
+    return 65
   fi
   if [[ "$status" != 0 && "$status" != 10 ]]; then
     rm -f -- "$temporary"

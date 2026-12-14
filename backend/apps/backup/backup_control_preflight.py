@@ -13,7 +13,6 @@ from apps.backup import storage
 from apps.backup.digests import ArchiveDigestError, sha256_file, verify_content_ledger
 from apps.backup.import_preflight import (
     ImportPreflightError, _validate_continuity_secrets, _validate_format, _validate_signature,
-    legacy_restore_objects,
 )
 from apps.backup.import_preflight_bundle import (
     read_bundle_manifest,
@@ -69,7 +68,6 @@ def run_restore_preflight(
         if facts is None:
             _validate_continuity_secrets(continuity)
             _check_legacy_continuity(continuity)
-            legacy_restore_objects(manifest, contents)
         if bundle_path:
             if read_json_file(Path(bundle_path, "manifest.json"), "manifest") != manifest:
                 raise CommandError("The extracted manifest differs from the registered manifest.")

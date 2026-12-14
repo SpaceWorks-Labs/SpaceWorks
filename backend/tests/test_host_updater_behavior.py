@@ -1,5 +1,6 @@
 """Run the actual host updater with local command seams and no Docker/network access."""
 
+import hashlib
 import json
 import re
 import tarfile
@@ -42,11 +43,33 @@ def host(tmp_path):
     (tmp_path / ".spaceworks-version").write_text(OLD)
     (tmp_path / ".env").write_text("BACKUP_ARCHIVE_VERIFY_PUBLIC_KEY=fixture-key\nPOSTGRES_PASSWORD=fixture-password\n")
     (tmp_path / ".spaceworks-release.json").write_text(json.dumps({"release": OLD, "commit": "a" * 12 + "0" * 28}))
+    recovery = tmp_path / "protected-recovery"
+    recovery.mkdir()
+    (recovery / OLD).touch()
+    write_script(bins / "recovery-install", '''
+[[ "${TEST_FAILURE:-}" != recovery ]] || exit 1
+[[ -f "$3" ]] || exit 1
+printf '%s %s %s %s %s\\n' "$2" "$4" "$5" "$6" "$7" >> "$TEST_RECOVERY_DIR/provisioned"
+cat "$1/.spaceworks-version" > "$TEST_RECOVERY_DIR/version-during-provision"
+touch "$TEST_RECOVERY_DIR/$2"
+''')
+    write_script(bins / "python3", '''
+case "$*" in
+  "-I - install "*) shift 3; exec recovery-install "$@" ;;
+  *"/recovery-toolchain.py verify-parent "*) exit 0 ;;
+  *"/recovery-toolchain.py verify "*) [[ -f "$TEST_RECOVERY_DIR/$5" ]]; exit $? ;;
+esac
+exec "$TEST_PYTHON" "$@"
+''')
     write_script(bins / "df", 'printf "Filesystem 1024-blocks Used Available Capacity Mounted on\\nmock 999999999 1 999999998 1%% /\\n"\n')
     # Peak-capacity admission inspects the running backend image and measures the
     # Docker data filesystem from inside it before any backup or copy.
     write_script(bins / "docker", '''
 [[ "$1" != info ]] || { printf "%s\\n" "$TEST_DOCKER_ROOT"; exit 0; }
+if [[ "$1" == run && "$*" == *"-I - install-mounted "* ]]; then
+  while [[ "$1" != install-mounted ]]; do shift; done
+  shift; exec recovery-install "$@"
+fi
 [[ "$*" != *record-config* || "${TEST_FAILURE:-}" != config ]] || exit 1
 if [[ "$1" == inspect && "$*" == *"{{.Image}}"* ]]; then printf "sha256:%064d\\n" 0; exit 0; fi
 if [[ "$1" == inspect && "$*" == *Health* ]]; then echo "running|healthy"; exit 0; fi
@@ -161,6 +184,7 @@ exit 0
         "TEST_TREE": (tmp_path / "tree.json").as_posix(), "TEST_DOCKER_ROOT": tmp_path.as_posix(),
         "TEST_BUNDLE": bundle.as_posix(), "TMPDIR": tmp_path.as_posix(),
         "TEST_IMAGE_LOG": (tmp_path / "images.log").as_posix(),
+        "TEST_RECOVERY_DIR": recovery.as_posix(),
         "SPACEWORKS_COMPOSE_LAYER": "none", "SPACEWORKS_COMPOSE_BUILD_LAYER": "0",
     }
     environment.pop("MAKERSPACE_IMAGE_TAG", None)
@@ -194,6 +218,33 @@ def test_success_finishes_and_releases_both_locks(host):
     assert not (root / ".spaceworks-update.lock").exists()
     curl = (root / "curl.log").read_text(encoding="utf-8")
     assert "--max-time 30" in curl and "--retry 2" in curl
+
+
+def test_normal_updater_provisions_the_verified_generation_before_switching_release(host):
+    root, _ = host
+    write_script(root / "bin/uname", "echo Linux\n")
+    result, _ = run(host)
+    assert result.returncode == 0, result.stderr
+    recovery = root / "protected-recovery"
+    digest = hashlib.sha256((root / "selected.tar.gz").read_bytes()).hexdigest()
+    assert (recovery / "provisioned").read_text().split() == [
+        NEW, digest, "SpaceWorks-Labs/SpaceWorks",
+        "ghcr.io/spaceworks-labs/spaceworks-backend", "ghcr.io/spaceworks-labs/spaceworks-frontend",
+    ]
+    assert (recovery / "version-during-provision").read_text().strip() == OLD
+    assert (recovery / OLD).is_file() and (recovery / NEW).is_file()
+    assert (root / ".spaceworks-version").read_text().strip() == NEW
+
+
+def test_updater_keeps_current_release_when_recovery_provisioning_fails(host):
+    root, _ = host
+    write_script(root / "bin/uname", "echo Linux\n")
+    result, log = run(host, TEST_FAILURE="recovery")
+    assert (result.returncode, result.stderr.strip().splitlines()[-1]) == (
+        1, "[Space Works updater] ERROR: Could not provision protected recovery tools for the selected release.",
+    )
+    assert (root / ".spaceworks-version").read_text().strip() == OLD
+    assert "stop backend" not in log and "up -d --remove-orphans" not in log
 
 
 def test_storage_recompute_retries_same_release_until_it_can_write_marker(host):

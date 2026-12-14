@@ -77,6 +77,29 @@ rollback_menu_refused() {
   [[ "$status" == 1 ]] && grep -q 'rollback_backup_unverified:' "$LOGS/rollback-menu.log"
 }
 
+rollback_loss_refused() {
+  local dir="$1" status=0
+  bash "$dir/scripts/update.sh" --rollback > "$LOGS/rollback-loss.log" 2>&1 || status=$?
+  [[ "$status" == 65 ]] && grep -q '^rollback_post_update_loss:' "$LOGS/rollback-loss.log" \
+    && grep -q '^Access and permission changes:' "$LOGS/rollback-loss.log"
+}
+
+rollback_menu_accepts_loss() {
+  local dir="$1"
+  printf '8\ny\nACCEPT POST-UPDATE LOSS\n' > "$LOGS/rollback-menu-accept-input"
+  SPACEWORKS_INSTALL_TEST_MODE=1 SPACEWORKS_INSTALL_TEST_TTY="$LOGS/rollback-menu-accept-input" \
+    pipe_install rollback-menu-accept "$dir"
+}
+
+rollback_revocation_kept() {
+  python3 -c 'import json, sys
+before, after = map(json.loads, sys.argv[1:])
+assert before["users"] == after["users"]
+assert len(before["grants"]) == len(after["grants"]) == 1
+assert before["grants"][0][-1] == "active"
+assert after["grants"][0] == before["grants"][0][:-1] + ["revoked"]' "$1" "$2"
+}
+
 capture_new_columns() { release_columns "$1" > "$LOGS/new-columns.txt"; }
 
 rollback_scenario() {  # Runs after the same 0.9.3 install and upgrade used by upgrade_scenario.
@@ -100,10 +123,19 @@ rollback_scenario() {  # Runs after the same 0.9.3 install and upgrade used by u
     check 'rollback: pre-H1 backup exists' test -n "$dump"
   fi
 
-  check 'rollback: restore the pre-update backup' logged rollback bash "$dir/scripts/update.sh" --rollback
+  check 'rollback: revoke the previously granted staff role' manage_py "$dir" \
+    'from django.contrib.auth import get_user_model as U
+from apps.accounts.staff_account_lifecycle import revoke
+from apps.makerspaces.models import MakerspaceMembership
+row = MakerspaceMembership.staff_tracks.get(user__username="rehearsal-staff")
+revoke(U().objects.get(username="admin"), row.makerspace_id, row.pk, reason="Rehearsal revocation")'
+  check 'rollback: post-update revocation requires explicit acceptance' rollback_loss_refused "$dir"
+  check 'rollback: refusal leaves the current release healthy' wait_http http://127.0.0.1/api/v1/health/
+  check 'rollback: option 8 restores after the typed acknowledgement' rollback_menu_accepts_loss "$dir"
   check "rollback: version marker is $OLD_VERSION" version_is "$dir" "$OLD_VERSION"
   check 'rollback: old backend and website images are pinned' old_image_is_pinned "$dir"
-  check 'rollback: database rows and staff grant match 0.9.3' test -n "$old_rows" -a "$(old_dirs rollback_rows "$dir")" = "$old_rows"
+  check 'rollback: restores old users and keeps the post-update revocation' \
+    rollback_revocation_kept "$old_rows" "$(old_dirs rollback_rows "$dir")"
   check 'rollback: public API serves through the old website' wait_http http://127.0.0.1/api/v1/health/
   old_dirs release_schema "$dir" > "$LOGS/restored-schema.sql"
   check 'rollback: all schema definitions match the previous release' diff -u "$LOGS/old-schema.sql" "$LOGS/restored-schema.sql"

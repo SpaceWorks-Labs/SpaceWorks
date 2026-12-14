@@ -129,7 +129,7 @@ rollback_restore_host() {
 }
 
 restore_previous_release() {
-  local facts prior target identity host phase name oid uuid edge=frontend db_container live_proof marker
+  local facts prior target identity host phase name oid uuid edge=frontend db_container live_proof marker report money_status=0
   local refusal='rollback_backup_unverified: No verified pre-update backup for this deployment.'
   [[ -f "$ROOT/.spaceworks-rollback.json" && ! -L "$ROOT/.spaceworks-rollback.json" ]] || die "$refusal"
   [[ "${SPACEWORKS_OPERATION_LOCK_HELD:-0}" == 1 ]] || die 'Release rollback requires the shared Linux host operation lock.'
@@ -175,11 +175,16 @@ restore_previous_release() {
       db_container="$("${COMPOSE[@]}" ps -q db)" || die 'Could not locate the active PostgreSQL container.'
       [[ "$db_container" =~ ^[0-9a-f]{64}$ ]] || die 'Could not prove the active PostgreSQL container.'
     fi
+    [[ "$phase" != prepared ]] || check_rollback_loss preview
     rollback_database_step verify || die "$refusal"
     mark_release_rollback_active
-    [[ "$phase" != prepared ]] || rollback_record restoring || die 'Could not open the deployment rollback log.'
-    say "Restoring backups/$backup_name and returning to $prior. Changes made after the backup will be lost."
     "${COMPOSE[@]}" stop "$APP_SERVICE" "${WORKER_SERVICES[@]}" || die 'Could not fence the deployment writers.'
+    if [[ "$phase" == prepared ]]; then
+      # The second read captures transactions committed between the preview and fencing.
+      check_rollback_loss preserve
+      rollback_record restoring || die 'Could not open the deployment rollback log.'
+    fi
+    say "Restoring backups/$backup_name and returning to $prior. Changes made after the backup will be lost."
     preserve_pre_rollback_database || die 'Could not preserve the current database. Writers remain stopped.'
     rollback_database_step restore || die 'Database rollback did not report success. Writers remain stopped.'
     rollback_record restored || die 'The database was restored but writing the deployment rollback log failed.'
@@ -193,6 +198,15 @@ restore_previous_release() {
   export MAKERSPACE_IMAGE_TAG="$prior"
   rollback_restore_host
   deployment_services
+  report="$(rollback_report_path)"
+  rollback_state_run apply "$name" "$oid" "$uuid" "$report" \
+    || die 'rollback_state_unverified: Could not replay authority or record reconciliation. Writers remain stopped.'
+  describe_rollback_report "$report" money || money_status=$?
+  if [[ "$money_status" == 10 ]]; then
+    ROLLBACK_RECONCILIATION_REQUIRED=1
+    die "rollback_reconciliation_required: Writers remain stopped. Open reconciliation items are in $report and the restored audit log."
+  fi
+  [[ "$money_status" == 0 ]] || die 'rollback_state_unverified: Cannot verify reconciliation. Writers remain stopped.'
   "${COMPOSE[@]}" up -d --pull never --no-deps --force-recreate "$APP_SERVICE" \
     && rollback_check_container "$APP_SERVICE" "$MAKERSPACE_BACKEND_IMAGE" && wait_for_backend \
     && refresh_update_proxy_edges || {

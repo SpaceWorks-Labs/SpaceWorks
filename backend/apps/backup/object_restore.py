@@ -16,11 +16,11 @@ from django.utils import timezone
 from apps.audit import services as audit
 from apps.backup import object_restore_versions, storage
 from apps.backup.digests import sha256_file
+from apps.backup.import_preflight import verified_restore_objects
 from apps.backup.import_preflight_bundle import read_json_file
 from apps.backup.models import RestoreOperation, RestoreRollbackObject
 from apps.backup.object_restore_versions import ObjectRestoreError
 from apps.backup.object_restore_validation import safe_restore_key as _safe_key
-from apps.backup.outer_manifest import _digest_json
 from apps.makerspaces import limits
 from apps.makerspaces.models import Makerspace
 from apps.object_storage import delete_all_versions
@@ -50,14 +50,7 @@ def authenticated_restore_objects(restore, bundle_root, manifest_path):
     manifest = read_json_file(manifest_path, "manifest")
     if manifest != restore.archive.manifest:
         raise ObjectRestoreError("The restored manifest differs from the selected archive.")
-    facts = read_json_file(Path(bundle_root, "restore-facts.json"), "restore facts")
-    objects = facts.get("objects") if isinstance(facts, dict) else None
-    ledger = manifest["object_ledgers"][0]
-    if not isinstance(objects, list) or len(objects) != ledger["count"] or not hmac.compare_digest(
-        _digest_json(objects), ledger["digest"],
-    ):
-        raise ObjectRestoreError("The restored object facts differ from the signed ledger.")
-    return {"storage": {"objects": objects}}
+    return {"storage": {"objects": verified_restore_objects(manifest, bundle_root)}}
 
 
 def restore_objects(restore, bundle_root, manifest, journal_path):

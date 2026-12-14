@@ -165,7 +165,7 @@ class BookableSpaceReactivateView(APIView):
 
     @extend_schema(
         tags=["Admin bookings"], summary="Reactivate a bookable space",
-        request=EmptyActionSerializer,
+        request=None,
         responses={200: BookableSpaceAdminSerializer, **VALIDATED_ERROR_RESPONSES, 409: ERROR_409},
     )
     def post(self, request, pk, *args, **kwargs):

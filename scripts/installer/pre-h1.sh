@@ -117,10 +117,10 @@ transition_pre_h1() {
   require_upgrade_capacity "$active_name" || die 'Insufficient pre-H1 database backup capacity.'
   SPACEWORKS_CAPACITY_LEGACY=1 require_operation_capacity upgrade || die 'Insufficient measured pre-H1 peak capacity.'
   COMPOSE=("${previous_compose[@]}")
-  local db_user
-  db_user="$(deployment_value POSTGRES_USER)"; db_user="${db_user:-makerspace}"
-  (umask 077; "${legacy[@]}" exec -T db pg_dump --format=custom \
-    -U "$db_user" "$active_name" > "$backup") || die 'Legacy backup failed; no transition was started.'
+  COMPOSE=("${legacy[@]}")
+  MAKERSPACE_IMAGE_TAG="$current" create_rollback_snapshot "$active_name" "${old_identity#*|}" "" \
+    || die 'Cannot snapshot the legacy database and its authority and money state.'
+  COMPOSE=("${previous_compose[@]}")
   [[ -s "$backup" ]] || die 'Empty legacy backup; no transition was started.'
   cp -p "$ROOT/.env" "$backup.env"; chmod 600 "$backup.env"
   pull_pre_h1_target

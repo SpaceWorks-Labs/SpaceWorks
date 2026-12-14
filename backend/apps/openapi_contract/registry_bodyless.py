@@ -23,6 +23,7 @@ BODYLESS_POSTS = {
     "apps.accounts.views_registration": ("EmailVerificationResendView",),
     "apps.accounts.views_staff_invitations": ("StaffInvitationResendView", "StaffInvitationRevokeView",),
     "apps.admin_api.api_client_views": ("ApiClientRotateSecretView",),
+    "apps.admin_api.views_assets": ("InventoryAssetRetireView",),
     "apps.admin_api.views_archive_requests": ("MakerspaceArchiveRequestWithdrawView",),
     "apps.admin_api.views_domain_verification": ("MakerspaceVerifyDomainView",),
     "apps.admin_api.views_email_logs": ("EmailLogRetryView",),
@@ -42,7 +43,6 @@ BODYLESS_POSTS = {
     "apps.makerspaces.views_community_member": ("GuardianConsentRevokeView",),
     "apps.admin_api.views_guest_pass_settings": ("DayPassProductArchiveView",),
     "apps.admin_api.views_membership_plan_archive": ("MembershipPlanArchiveView",),
-    "apps.admin_api.views_membership_plans": ("MembershipTermCancelView",),
     "apps.admin_api.views_payment_settings": ("StripeConnectOnboardingView",),
     "apps.admin_api.views_payments": ("PaymentWaiveView",),
     "apps.admin_api.views_staff_roles": ("StaffRoleRestoreView",),
@@ -63,7 +63,7 @@ BODYLESS_POSTS = {
     "apps.bookings.views_admin_booking_actions": (
         "BookingApproveView", "BookingCompleteView", "BookingNoShowView",
     ),
-    "apps.bookings.views_admin_space_detail": ("BookableSpaceDeactivateView",),
+    "apps.bookings.views_admin_space_detail": ("BookableSpaceDeactivateView", "BookableSpaceReactivateView"),
     "apps.bookings.views_arrival": ("BookingArrivalReverseView",),
     "apps.bookings.views_broadcasts": ("BookingBroadcastActionView",),
     "apps.bookings.views_confirmation": ("BookingCredentialRotateView",),
@@ -199,7 +199,7 @@ BODYLESS_POSTS = {
     "apps.shop.views_member": ("MemberShopOrderCancelView",),
     "apps.shop.views_public": ("PublicShopOrderCheckoutView",),  # restarts the checkout of the order its signed link names (1139-1240)
     # r2-superadmin-controls (#185): the space-control actions whose path names the act.
-    "apps.space_controls.views_announcements": ("AnnouncementCancelView",),
+    "apps.space_controls.views_announcements": ("AnnouncementCancelView", "AnnouncementRetryEmailView"),
     "apps.space_controls.views_controls": ("ReadOnlyLiftView", "ScheduleCancelView", "UnsuspendView",),
     "apps.space_controls.views_lifecycle": ("ArchiveNowView", "UnarchiveView",),
     "apps.shop.views_staff_orders": ("ShopOrderMovePickupView", "ShopOrderReadyView",),

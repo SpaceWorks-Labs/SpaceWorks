@@ -9,6 +9,7 @@ import logging
 from dataclasses import dataclass
 
 from apps.payments.method_labels import razorpay_label, stripe_label
+from apps.payments.refund_policy import provider_capture_for_refund
 
 logger = logging.getLogger(__name__)
 
@@ -109,12 +110,14 @@ def find_refund(refund, source):
     such refund yet or could not say. Matches on the `refund_id` metadata/notes we always send.
     """
     try:
-        payment = refund.payment
+        capture_id = provider_capture_for_refund(refund)
+        if not capture_id:
+            return None
         wanted = str(refund.pk)
         if refund.provider == "razorpay":
             from apps.payments.providers import get_provider
             rows = (get_provider("razorpay")._request(
-                source, "GET", f"/payments/{payment.external_payment_id}/refunds") or {}).get("items") or []
+                source, "GET", f"/payments/{capture_id}/refunds") or {}).get("items") or []
             for row in rows:
                 if str((row.get("notes") or {}).get("refund_id", "")) == wanted and row.get("id"):
                     return row["id"], {"processed": "succeeded", "failed": "failed"}.get(row.get("status") or "", "pending")
@@ -123,7 +126,7 @@ def find_refund(refund, source):
         options = ({"stripe_account": source.connected_account_id}
                    if source.provider == "connect" and source.connected_account_id else None)
         listing = stripe_client.build_client(source).v1.refunds.list(
-            params={"payment_intent": payment.stripe_payment_intent_id, "limit": 100},
+            params={"payment_intent": capture_id, "limit": 100},
             **({"options": options} if options else {}))
         rows = _get(listing, "data")
         if not isinstance(rows, list):

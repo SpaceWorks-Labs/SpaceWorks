@@ -19,6 +19,7 @@ COMPONENT_NAMES = {
     "apps.events.contributions.serializers.ErrorSerializer": "EventRoleError",
     "apps.payments.event_payouts.serializers.ErrorSerializer": "PayoutError",
     "apps.events.programme.serializers.ErrorSerializer": "EventProgrammeError",
+    "apps.makerspaces.views_module_purge.ModulePurgeRefusalSerializer": "ModulePurgeRefusal",
     "apps.procurement.serializers.ErrorSerializer": "ProcurementError",
     "apps.bookings.views_feed.FeedIssuedSerializer": "BookingFeedIssued",
     "apps.bookings.views_feed.FeedStateSerializer": "BookingFeedState",

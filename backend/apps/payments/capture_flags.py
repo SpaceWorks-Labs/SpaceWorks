@@ -72,6 +72,7 @@ def flag_after_terminal(payment, *, provider, provider_payment_id, event_id, min
                         hold_receipt=True):
     """A capture for a charge that was no longer pending. Caller holds the Payment lock."""
     if prior_status == Payment.Status.CANCELED:
+        hold_receipt = hold_receipt or differs(payment, minor, currency)
         promote_cancelled(payment, provider=provider, provider_payment_id=provider_payment_id)
         flag = record_flag(payment, kind=Flag.Kind.LATE, provider=provider, provider_payment_id=provider_payment_id,
                            event_id=event_id, minor=minor, currency=currency, prior_status=prior_status,

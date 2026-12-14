@@ -35,6 +35,7 @@ class SponsorRead(serializers.Serializer):
     track_ids = serializers.ListField(child=serializers.IntegerField())
 
 
+@extend_schema(tags=["Admin events"])
 class SponsorListView(AdminView):
     permission = None
     feature = None
@@ -52,6 +53,7 @@ class SponsorListView(AdminView):
         return Response(result, status=201)
 
 
+@extend_schema(tags=["Admin events"])
 class SponsorDetailView(SponsorListView):
     http_method_names = ["get", "patch", "delete", "head", "options"]
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Sourced by setup.sh; prepares root-owned host orchestration state.
-source "$(dirname "${BASH_SOURCE[0]}")/compose-deployment.sh"
+HOST_ORCHESTRATION_SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$HOST_ORCHESTRATION_SCRIPTS/compose-deployment.sh"
 
 record_compose_config() {
   local action=record-config stdin=()
@@ -11,15 +12,20 @@ record_compose_config() {
   local record="$1"; shift
   local layer="${record#compose-topology}" file
   layer="${layer%.json}"; layer="${layer#-}"; layer="${layer:-none}"
-  local COMPOSE_FILES=()
-  source "$ROOT/scripts/compose-deployment.sh" || return
+  local COMPOSE_FILES=() recovery_mounts=()
+  source "$HOST_ORCHESTRATION_SCRIPTS/compose-deployment.sh" || return
+  if [[ -n "${SPACEWORKS_RECOVERY_CODE_ROOT:-}" ]]; then
+    recovery_mounts=(-v "$SPACEWORKS_RECOVERY_CODE_ROOT/docker:/repo/docker:ro"
+      -v "$SPACEWORKS_RECOVERY_CODE_ROOT/docker-compose.prod.yml:/repo/docker-compose.prod.yml:ro"
+      -v "$HOST_ORCHESTRATION_SCRIPTS:/repo/scripts:ro")
+  fi
   append_deployment_layers "$layer" /repo || return
   for file in "${COMPOSE_FILES[@]}"; do set -- "$@" --compose-file "$file"; done
   record="${record%.json}${DEPLOYMENT_SUFFIX}.json"
   # The bootstrap record also marks the presence of records for host rollback.
   [[ "$action" != initialize-pointer ]] || record=compose-topology.json
   docker run --rm "${stdin[@]}" --user 0:0 --entrypoint python \
-    -v "$ROOT:/repo:ro" -v "$OPS_HOST_DIR:/ops" "$HOST_CONFIG_IMAGE" \
+    -v "$ROOT:/repo:ro" -v "$OPS_HOST_DIR:/ops" "${recovery_mounts[@]}" "$HOST_CONFIG_IMAGE" \
     /repo/scripts/configure-compose-wrapper.py "$action" \
     --topology bundled --static-env /repo/.env \
     --pointer /ops/database-pointer.env --record "/ops/$record" \

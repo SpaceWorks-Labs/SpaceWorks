@@ -34,6 +34,8 @@ def _rules(disposition, *fields):
 OMITTED_FIELD_RECONSTRUCTIONS = {
     ("makerspaces.Makerspace", "email_provider"): EMPTY_STRING,
     ("makerspaces.Makerspace", "email_provider_config"): EMPTY_STRING,
+    ("payments.Refund", "dispatch_requested"): DERIVED,  # target default is False
+    ("payments.Refund", "dispatch_attempted_at"): NULL,
     ("events.EventMemberCard", "public_id"): FRESH,
     ("events.EventBroadcast", "confirmed_preview"): NULL,
     ("events.EventFormRevision", "created_by"): NULL,

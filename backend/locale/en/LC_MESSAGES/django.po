@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 13:46+0000\n"
+"POT-Creation-Date: 2026-12-14 16:00+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -14642,6 +14642,9 @@ msgstr ""
 msgid "Verify your email to use your invitation."
 msgstr ""
 
+msgid "A registration already exists for this email."
+msgstr ""
+
 msgid "Current admission requires an invitation."
 msgstr ""
 
@@ -15453,9 +15456,6 @@ msgstr ""
 msgid "Idempotency-Key must contain up to 64 visible ASCII characters."
 msgstr ""
 
-msgid "A registration already exists for this email."
-msgstr ""
-
 msgid "Unknown status set."
 msgstr ""
 
@@ -16015,6 +16015,9 @@ msgstr ""
 msgid "Return quantity exceeds issued direct loan assets."
 msgstr ""
 
+msgid "Scanned QR does not match this return unit."
+msgstr ""
+
 msgid "Idempotency-Key must be at most 128 characters."
 msgstr ""
 
@@ -16491,9 +16494,6 @@ msgid "Cannot reject hardware request with status {status}."
 msgstr ""
 
 msgid "Asset outcomes require unit tracking."
-msgstr ""
-
-msgid "Scanned QR does not match this return unit."
 msgstr ""
 
 msgid "Return remark is required."

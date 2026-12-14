@@ -15,7 +15,8 @@ snapshot_host_configuration() {
   local relative destination
   bundle_path_safe backups || return
   local paths=("${HOST_BUNDLE_FILES[@]}" "${RETIRED_HOST_FILES[@]}" .env .spaceworks-layer
-    .spaceworks-managed-files.json .spaceworks-storage-recomputed-0.12.0 .spaceworks-handles-claimed-0.12.0)
+    .spaceworks-managed-files.json .spaceworks-deployed-release.json
+    .spaceworks-storage-recomputed-0.12.0 .spaceworks-handles-claimed-0.12.0)
   for relative in "${paths[@]}"; do
     bundle_path_safe "$relative" || return
   done

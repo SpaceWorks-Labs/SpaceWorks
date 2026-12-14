@@ -139,7 +139,9 @@ def revoke_loser(model, row, now=None, *, actor=None):
     from apps.makerspaces.models import MakerspaceMembership
 
     if model is MakerspaceMembership:
-        row = MakerspaceMembership._base_manager.select_for_update().get(pk=row.pk)
+        row = MakerspaceMembership.track_manager(row.track).select_for_update().get(
+            pk=row.pk, makerspace_id=row.makerspace_id,
+        )
         if row.status == "revoked":
             return False
         if row.track == MakerspaceMembership.Track.STAFF:

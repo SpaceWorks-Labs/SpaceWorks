@@ -14,6 +14,7 @@ The Payment row itself is never touched: it is terminal and the database forbids
 
 from django.utils.translation import gettext
 import logging
+from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 from hashlib import sha256
 
@@ -28,24 +29,34 @@ from apps.payments.providers import PaymentsUnavailable, RefundRequest, get_prov
 from apps.payments.resolution import source_for_payment
 
 logger = logging.getLogger(__name__)
+DISPATCH_LEASE = timedelta(minutes=5)
+# Stripe can prune idempotency keys after 24 hours. Stop automatic retries well before that.
+DISPATCH_RETRY_WINDOW = timedelta(hours=23)
 
 
 def refund_payment(payment, *, amount, reason, actor, idempotency_key=""):
-    refund, replay = _open_refund_attempt(payment, amount=amount, reason=reason, actor=actor,
-                                         idempotency_key=idempotency_key)
-    if not replay:
-        refund, failed = dispatch_refund(refund, actor=actor)
-    else:
-        failed = refund.status == Refund.Status.FAILED
+    refund = _open_refund(payment, amount=amount, reason=reason, actor=actor, idempotency_key=idempotency_key)
+    refund, failed = dispatch_refund(refund, actor=actor)
     if failed:
         raise RefundProviderFailure(refund)
     return refund
 
 
-def dispatch_refund(refund, *, actor):
+def dispatch_refund(refund, *, actor, now=None):
     """Steps 2 and 3: provider I/O outside every lock, then settle. Returns (refund, failed)."""
+    now = now or timezone.now()
+    with transaction.atomic():
+        refund = Refund.objects.select_for_update().get(pk=refund.pk)
+        last_attempt = refund.dispatch_attempted_at
+        if (not refund.dispatch_requested or refund.status != Refund.Status.PENDING
+                or refund.external_refund_id
+                or (last_attempt and (now - last_attempt < DISPATCH_LEASE
+                                      or now - refund.created_at >= DISPATCH_RETRY_WINDOW))):
+            return refund, refund.status == Refund.Status.FAILED
+        refund.dispatch_attempted_at = now
+        refund.save(update_fields=["dispatch_attempted_at"])
     result, failed = _send_to_provider(refund)
-    if failed is None:
+    if failed is None or (failed and last_attempt is not None):
         # Audit 0.12.0 C-1: a timeout, dropped connection or provider 5xx says nothing about
         # whether the money went back. Marking the row FAILED freed its share of the balance,
         # so a retry raised a SECOND provider refund (new idempotency key) for the same money.
@@ -60,16 +71,10 @@ def dispatch_refund(refund, *, actor):
     else:
         settle_refund(refund, external_refund_id=result.refund_id, status=result.status, actor=actor)
     refund.refresh_from_db()
-    return refund, failed
+    return refund, failed and refund.status == Refund.Status.FAILED
 
 
 def _open_refund(payment, *, amount, reason, actor, idempotency_key=""):
-    refund, _ = _open_refund_attempt(payment, amount=amount, reason=reason, actor=actor,
-                                     idempotency_key=idempotency_key)
-    return refund
-
-
-def _open_refund_attempt(payment, *, amount, reason, actor, idempotency_key):
     try:
         raw, amount = Decimal(amount), quantize_money(amount, payment.currency)
     except (InvalidOperation, TypeError, ValueError):
@@ -92,8 +97,8 @@ def _open_refund_attempt(payment, *, amount, reason, actor, idempotency_key):
                 if (prior.amount, prior.reason, prior.created_by_id) != (amount, reason, actor.pk):
                     raise RefundCaseConflict(gettext("That Idempotency-Key was used for a different refund."),
                                              "idempotency_key_reused")
-                return prior, True
-        return open_refund_locked(locked, amount=amount, reason=reason, actor=actor, request_key_hash=key_hash), False
+                return prior
+        return open_refund_locked(locked, amount=amount, reason=reason, actor=actor, request_key_hash=key_hash)
 
 
 def open_refund_locked(locked, *, amount, reason, actor, capture=None, request_key_hash=""):
@@ -124,6 +129,7 @@ def open_refund_locked(locked, *, amount, reason, actor, capture=None, request_k
         provider=capture.provider if capture else locked.provider,
         capture_payment_key=capture_payment_key(capture.provider_payment_id) if capture else "",
         request_key_hash=request_key_hash,
+        dispatch_requested=True,
         reason=(reason or "")[:255],
         created_by=actor,
     )
@@ -146,14 +152,11 @@ def _send_to_provider(refund):
         source = source_for_payment(payment)
         if source is None:
             raise PaymentsUnavailable("The payment's provider credentials are no longer configured.")
-        from apps.payments.refund_policy import capture_for_refund, has_local_capture_rail, original_capture_id
+        from apps.payments.refund_policy import provider_capture_for_refund
 
-        provider_payment_id = original_capture_id(payment)
-        if refund.capture_payment_key:
-            capture = capture_for_refund(payment, refund.capture_payment_key)
-            if capture is None or not has_local_capture_rail(payment):
-                raise PaymentsUnavailable("The refund has no local provider capture.")
-            provider_payment_id = capture.provider_payment_id
+        provider_payment_id = provider_capture_for_refund(refund)
+        if refund.capture_payment_key and not provider_payment_id:
+            raise PaymentsUnavailable("The refund has no local provider capture.")
         result = get_provider(payment.provider).create_refund(
             source,
             RefundRequest(
@@ -206,6 +209,8 @@ def outcome_unknown(exc):
             # APIError on an unparseable 200): the provider accepted, so the outcome is unknown.
             if 200 <= status < 300:
                 return True
+            if status == 409:
+                return True  # The provider may still be processing this idempotency key.
             if 400 <= status < 500:
                 return False
             if status >= 500:

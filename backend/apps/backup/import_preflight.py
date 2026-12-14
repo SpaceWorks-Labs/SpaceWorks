@@ -2,13 +2,18 @@
 
 from dataclasses import dataclass
 import hmac
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 
 from apps.backup.archive_payload import CONTINUITY_KEYS
-from apps.backup.digests import sha256_file
+from apps.backup.digests import (
+    ArchiveDigestError, DEPLOYMENT_FORMAT_WITH_RESTORE_FACTS, build_content_ledger, sha256_file,
+    verify_content_ledger,
+)
 from apps.backup.management.commands.backup_preflight import build_info
-from apps.backup.outer_manifest import PROTOCOL_VERSION, verify_outer_manifest
+from apps.backup.object_restore_validation import safe_restore_key
+from apps.backup.object_restore_versions import ObjectRestoreError
+from apps.backup.outer_manifest import PROTOCOL_VERSION, _digest_json, verify_outer_manifest
 from apps.backup.postgres_client import server_major
 from apps.backup.build_errors import BackupBuildError
 
@@ -26,6 +31,60 @@ class ImportPreflightError(RuntimeError):
     def __init__(self, reason, detail):
         self.reason = reason
         super().__init__(f"Import preflight refused [{reason}]: {detail}")
+
+
+def verify_signed_content_ledger(manifest, contents):
+    ledger = manifest["content_ledgers"][0]
+    if len(contents) != ledger["count"] or not hmac.compare_digest(_digest_json(contents), ledger["digest"]):
+        raise ImportPreflightError("component_policy", "the readable-main contents differ from the signed ledger.")
+
+
+def legacy_restore_objects(manifest, contents):
+    objects = []
+    for entry in contents:
+        path = entry["path"]
+        if not path.startswith(("objects/private/", "objects/public_image/")):
+            continue
+        _, kind, key = path.split("/", 2)
+        try:
+            if safe_restore_key(key) != key:
+                raise ValueError
+        except (ValueError, ObjectRestoreError) as exc:
+            raise ImportPreflightError("component_policy", "an archived object key is unsafe.") from exc
+        objects.append({"bucket_kind": kind, "key": key, "size": entry["size"], "sha256": entry["sha256"]})
+    if len(objects) != manifest["object_ledgers"][0]["count"]:
+        raise ImportPreflightError("component_policy", "some legacy object facts cannot be recovered.")
+    return objects
+
+
+def verified_restore_objects(manifest, bundle_root):
+    from apps.backup.import_preflight_bundle import read_json_file
+
+    facts_path = Path(bundle_root, "restore-facts.json")
+    if manifest["format"] == DEPLOYMENT_FORMAT and not facts_path.exists():
+        return _verified_legacy_restore_objects(manifest, bundle_root)
+    facts = read_json_file(facts_path, "restore facts")
+    objects = facts.get("objects") if isinstance(facts, dict) else None
+    ledger = manifest["object_ledgers"][0]
+    if not isinstance(objects, list) or len(objects) != ledger["count"] or not hmac.compare_digest(
+        _digest_json(objects), ledger["digest"],
+    ):
+        raise ObjectRestoreError("The restored object facts differ from the signed ledger.")
+    return objects
+
+
+def _verified_legacy_restore_objects(manifest, bundle_root):
+    try:
+        _validate_signature(manifest)
+        if any(path.is_symlink() for path in Path(bundle_root).rglob("*")):
+            raise ObjectRestoreError("The extracted archive contains a symbolic link.")
+        contents = [entry for entry in build_content_ledger(bundle_root) if entry["path"] != "manifest.json"]
+        contents.sort(key=lambda entry: PurePosixPath(entry["path"]))
+        verify_signed_content_ledger(manifest, contents)
+        verify_content_ledger(bundle_root, contents, require_ledger=True)
+        return legacy_restore_objects(manifest, contents)
+    except (ImportPreflightError, ArchiveDigestError, OSError) as exc:
+        raise ObjectRestoreError(str(exc)) from exc
 
 
 @dataclass(frozen=True)
@@ -100,7 +159,7 @@ def _validate_format(manifest):
         raise ImportPreflightError(
             "format_obsolete", "the obsolete tenant-migration envelope is not importable."
         )
-    if format_name != DEPLOYMENT_FORMAT:
+    if format_name not in (DEPLOYMENT_FORMAT, DEPLOYMENT_FORMAT_WITH_RESTORE_FACTS):
         raise ImportPreflightError(
             "format_unsupported", "the deployment archive format is unsupported."
         )

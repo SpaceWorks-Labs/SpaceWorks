@@ -32,7 +32,8 @@ def metadata_endpoint(value):
             or any(char in value for char in "?#\\") or parts.port == 0
             or parts.netloc.endswith(":")):
         raise ValueError("invalid_url")
-    return urlunsplit(("https", parts.netloc, parts.path.rstrip("/") + "/deployment.json", "", ""))
+    path = parts.path.rstrip("/") + "/.well-known/spaceworks-deployment.json"
+    return urlunsplit(("https", parts.netloc, path, "", ""))
 
 
 def _unique_object(pairs):

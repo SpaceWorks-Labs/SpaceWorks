@@ -18,6 +18,20 @@ run_installed() {
     (cd "$INSTALL_DIR" && bash -c "$command" < "$input")
   fi
 }
+provision_recovery_tools() {
+  [[ "$HOST_KIND" == linux && "${SPACEWORKS_DEPLOYMENT_PROFILE:-full}" != free ]] || return 0
+  local elevate=()
+  if (( EUID != 0 )); then
+    (("${#SUDO[@]}" > 0)) || die 'Recovery tooling requires sudo for its protected installation.'
+    elevate=("${SUDO[@]}")
+  fi
+  "${elevate[@]}" python3 -I - install "$INSTALL_DIR" "$VERSION" \
+    "$BOOTSTRAP_STAGE/spaceworks-$VERSION.tar.gz" "$SPACEWORKS_STAGED_SHA256" \
+    "$REPOSITORY" "${MAKERSPACE_BACKEND_IMAGE:-}" "${MAKERSPACE_FRONTEND_IMAGE:-}" \
+    < "$STAGE_DIR/scripts/installer/recovery-toolchain.py" || die 'Could not provision protected recovery tools.'
+  say "Recover with sudo python3 -I /usr/local/lib/spaceworks/recovery/run.py restore '$INSTALL_DIR' <restore-uuid>."
+  say "Import with sudo python3 -I /usr/local/lib/spaceworks/recovery/run.py import-backup '$INSTALL_DIR' <archive> <superadmin>."
+}
 if [[ "$ACTION" == modules ]]; then
   run_installed 'bash scripts/update.sh --modules-only'
   exit 0
@@ -32,6 +46,7 @@ esac
 if [[ "$ACTION" != fresh && "$ACTION" != resume ]]; then
   update_options+=" --version '$VERSION'"
   run_installed "SPACEWORKS_REPOSITORY='$REPOSITORY' SPACEWORKS_UPDATE_INSTALL_DIR='$INSTALL_DIR' bash '$STAGE_DIR/scripts/update.sh' $update_options"
+  provision_recovery_tools
   exit 0
 fi
 if [[ "$ACTION" == fresh ]]; then
@@ -75,6 +90,7 @@ fi
 run_installed "SPACEWORKS_INSTALL_REPOSITORY_PINNED=1 SPACEWORKS_REPOSITORY='$REPOSITORY' MAKERSPACE_IMAGE_TAG='$VERSION' bash setup.sh"
 ${RUN_ROOT[@]+"${RUN_ROOT[@]}"} rm -f -- "$INSTALL_DIR/.spaceworks-answers"
 run_installed "printf '%s\\n' '$VERSION' > .spaceworks-version"
+provision_recovery_tools
 run_installed "project_name=\$(bash scripts/spaceworks-compose.sh bundled config --format json | python3 scripts/installer/project-name.py) || exit 1; source scripts/install-host-bundle.sh; host_bundle_files; printf '%s\\n' \"\${HOST_BUNDLE_FILES[@]}\" | python3 scripts/installer/managed-files.py '$INSTALL_DIR' '$INSTALL_DIR/.spaceworks-release.json' \"\$project_name\""
 # One clear finish block (decision 235): where to go, how to sign in, where the log is.
 env_value() {

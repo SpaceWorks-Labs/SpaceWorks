@@ -224,8 +224,7 @@ export const openApiTags = [
   "Tenant bootstrap",
   "Tenant migration",
   "Wallet passes",
-  "WhatsApp Twilio",
-  "api"
+  "WhatsApp Twilio"
 ] as const;
 
 export const openApiPaths = [
@@ -20967,6 +20966,11 @@ export type ModuleProfile = {
   "description": string;
 };
 
+export type ModulePurgeBlocker = {
+  "code": string;
+  "count": number;
+};
+
 export type ModulePurgeConfirmation = {
   "key": string;
   "confirm": string;
@@ -20991,6 +20995,12 @@ export type ModulePurgePreview = {
 export type ModulePurgeRead = {
   "plans": Array<ModulePurgePlan>;
   "preview": ModulePurgePreview | null;
+};
+
+export type ModulePurgeRefusal = {
+  "detail": string;
+  "code": string;
+  "blockers"?: Array<ModulePurgeBlocker>;
 };
 
 export type ModuleRow = {

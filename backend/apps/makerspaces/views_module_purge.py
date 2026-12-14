@@ -2,7 +2,7 @@
 
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_serializer
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
@@ -51,6 +51,7 @@ class ModulePurgeBlockerSerializer(serializers.Serializer):
     count = serializers.IntegerField()
 
 
+@extend_schema_serializer(component_name="ModulePurgeRefusal")
 class ModulePurgeRefusalSerializer(ErrorSerializer):
     blockers = ModulePurgeBlockerSerializer(many=True, required=False)
 

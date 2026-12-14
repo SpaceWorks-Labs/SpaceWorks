@@ -41,6 +41,7 @@ MODULE_CONFIRM_REMOVALS=0
 NO_MODULE_CHANGES=0
 REQUESTED_VERSION=""
 RELEASE_ROLLBACK=0
+ACCEPT_POST_UPDATE_LOSS=0
 BUNDLE_STAGE="" PRE_H1_BACKUP=""
 say() { printf '[Space Works updater] %s\n' "$*"; }
 warn() { printf '[Space Works updater] WARNING: %s\n' "$*" >&2; }
@@ -63,6 +64,7 @@ source "$UPDATE_SCRIPT_DIR/install-host-bundle.sh"
 source "$UPDATE_SCRIPT_DIR/update-release-bundle.sh"
 source "$UPDATE_SCRIPT_DIR/update-proxy-edges.sh"
 source "$UPDATE_SCRIPT_DIR/installer/update-backup.sh"
+source "$UPDATE_SCRIPT_DIR/installer/update-rollback-state.sh"
 source "$UPDATE_SCRIPT_DIR/installer/update-restore-release.sh"
 source "$UPDATE_SCRIPT_DIR/installer/privileged-target.sh"
 source "$UPDATE_SCRIPT_DIR/installer/key-backfill.sh"
@@ -87,8 +89,10 @@ cleanup() {
   fi
   release_update_lock
   if [[ "$exit_code" != 0 && "${ROLLBACK_IN_PROGRESS:-0}" == 1 ]]; then
-    printf 'Resume with: SPACEWORKS_UPDATE_INSTALL_DIR=%q SPACEWORKS_OPS_HOST_DIR=%q SPACEWORKS_HOST_STATE_DIR=%q bash %q --rollback\n' \
-      "$ROOT" "$OPS_DIR" "$HOST_STATE_DIR" "$BUNDLE_STAGE/scripts/update.sh" >&2
+    if [[ "${ROLLBACK_RECONCILIATION_REQUIRED:-0}" != 1 ]]; then
+      printf 'Resume with: SPACEWORKS_UPDATE_INSTALL_DIR=%q SPACEWORKS_OPS_HOST_DIR=%q SPACEWORKS_HOST_STATE_DIR=%q bash %q --rollback\n' \
+        "$ROOT" "$OPS_DIR" "$HOST_STATE_DIR" "$BUNDLE_STAGE/scripts/update.sh" >&2
+    fi
   elif [[ -n "$BUNDLE_STAGE" && "$BUNDLE_STAGE" == "$ROOT"/.spaceworks-update.* ]]; then
     rm -rf -- "$BUNDLE_STAGE"
   fi
@@ -138,6 +142,7 @@ if [[ -z "${PRE_H1_BACKUP:-}" ]]; then
   previous_version="$current"
   if [[ "$current" == "$version" ]]; then
     verify_running_release "$version" 12 installed || die "Could not verify the revision and readiness of installed release $version."
+    persist_verified_release "$version" || die 'Could not record the verified release revision.'
     say "$version is already installed and verified."; recompute_storage_once retry
     if [[ "$MODULE_REQUESTED" == 1 ]]; then change_modules; fi
     exit 0
@@ -226,9 +231,10 @@ if [[ ! -e "$ROOT/.git" ]]; then
 fi
 source "$UPDATE_SCRIPT_DIR/installer/retention-schedule.sh"
 configure_retention_maintenance install "$UPDATE_SCRIPT_DIR" || die 'Daily retention maintenance could not be installed; retry the update.'
+persist_verified_release "$version" || die 'Could not record the verified release revision.'
 printf '%s\n' "$version" > "$VERSION_FILE"
 update_complete=1
-retained_paths=("$ROOT/backups/$backup_name")
+retained_paths=("$ROOT/backups/$backup_name" "$ROOT/backups/$backup_name.state.json")
 [[ -z "${HOST_CONFIG_BACKUP_DIR:-}" ]] || retained_paths+=("$HOST_CONFIG_BACKUP_DIR")
 source "$UPDATE_SCRIPT_DIR/installer/retention.sh"
 if [[ -n "${PRE_H1_BACKUP:-}" ]]; then

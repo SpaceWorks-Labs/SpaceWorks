@@ -41,6 +41,8 @@ REVIEWED = {
     'apps.makerspaces.member_card_own_serializer.OwnMemberCardSerializer': _OWN,
     'apps.makerspaces.serializers_admission.AdmissionRequestSerializer': _STAFF,
     'apps.makerspaces.serializers_admission.AdmissionVouchOutcomeSerializer': _STAFF,
+    # Broadcast history uses the same MANAGE_MEMBERS scope as broadcast creation.
+    'apps.notifications.serializers_broadcasts.BroadcastHistoryRowSerializer': _STAFF,
     'apps.notifications.serializers_broadcasts.BroadcastSerializer': _STAFF,
     'apps.notifications.serializers_inbox.InboxSerializer': _OWN,
     # L16: a reporter's own reports (no reporter name, email or contractor detail in it).

@@ -1,22 +1,26 @@
 #!/usr/bin/env bash
 # Called only with operation.lock held and the signed preflight already accepted.
+install_continuity_environment() {
+  install -m 600 -o "$(stat -c %u -- "$ROOT")" -g "$(stat -c %g -- "$ROOT")" "$1" .env
+}
+
 install_import_environment() {
   local backend_container
   backend_container="$("${COMPOSE[@]}" ps -q backend)" || return
   HOST_CONFIG_IMAGE="$(docker inspect --format '{{.Image}}' "$backend_container")" || return
   [[ "$HOST_CONFIG_IMAGE" =~ ^sha256:[0-9a-f]{64}$ ]] || die 'Cannot pin the installed configuration tooling.'
-  source "$ROOT/scripts/setup-host-orchestration.sh"
+  source "$RESTORE_SCRIPT_DIR/setup-host-orchestration.sh"
   env_backup=".env.pre-restore-$(date -u +%Y%m%dT%H%M%SZ)-$$"
   cp -p -- .env "$env_backup" || return
   chmod 600 "$env_backup"
   # Preserve exact record bytes, owner and permissions, including every overlay.
   docker run --rm --user 0:0 --network none --entrypoint python \
     -v "$OPS_DIR:/ops" -v "$WORK:/work" "$HOST_CONFIG_IMAGE" -c \
-    "$(cat "$ROOT/scripts/installer/record-snapshot.py")" snapshot /ops /work/records.json || return
+    "$(cat "$RESTORE_SCRIPT_DIR/installer/record-snapshot.py")" snapshot /ops /work/records.json || return
   import_env_applied=1
-  python3 "$ROOT/scripts/installer/import-journal.py" begin "$ROOT" "$OPS_DIR" \
+  python3 "$RESTORE_SCRIPT_DIR/installer/import-journal.py" begin "$ROOT" "$OPS_DIR" \
     "$WORK" "$env_backup" "$HOST_CONFIG_IMAGE" || return
-  install -m 600 "$WORK/target.env" .env || return
+  install_continuity_environment "$WORK/target.env" || return
   refresh_compose_config || return
   deployment_services || return
   "${COMPOSE[@]}" up -d --no-deps --force-recreate "$APP_SERVICE" "${WORKER_SERVICES[@]}" || return
@@ -29,19 +33,19 @@ rollback_import_environment() {
     echo 'Restore registration may have committed; environment rollback was refused. Keep writers stopped and inspect the retained restore intent and private recovery journals.' >&2
     return 1
   fi
-  install -m 600 "$env_backup" .env || return
+  install_continuity_environment "$env_backup" || return
   docker run --rm --user 0:0 --network none --entrypoint python \
     -v "$OPS_DIR:/ops" -v "$WORK:/work" "$HOST_CONFIG_IMAGE" -c \
-    "$(cat "$ROOT/scripts/installer/record-snapshot.py")" restore /ops /work/records.json || return
+    "$(cat "$RESTORE_SCRIPT_DIR/installer/record-snapshot.py")" restore /ops /work/records.json || return
   if ! "${COMPOSE[@]}" up -d --no-deps --force-recreate "$APP_SERVICE" "${WORKER_SERVICES[@]}"; then
     "${COMPOSE[@]}" stop "$APP_SERVICE" "${WORKER_SERVICES[@]}" || true
     echo 'Continuity rollback could not restart writers; leave them stopped and recover from the private environment backup.' >&2
     return 1
   fi
   [[ ! -e "$ROOT/.spaceworks-import-pending.json" ]] || \
-    python3 "$ROOT/scripts/installer/import-journal.py" clear "$ROOT" "$OPS_DIR" || return
-  source "$ROOT/scripts/installer/retention.sh"
-  seal_recovery_batch "$ROOT/scripts" "$ROOT" rolled_back "$ROOT/$env_backup" \
+    python3 "$RESTORE_SCRIPT_DIR/installer/import-journal.py" clear "$ROOT" "$OPS_DIR" || return
+  source "$RESTORE_SCRIPT_DIR/installer/retention.sh"
+  seal_recovery_batch "$RESTORE_SCRIPT_DIR" "$ROOT" rolled_back "$ROOT/$env_backup" \
     || echo 'Configuration rollback succeeded; its private backup is retained without automatic expiry.' >&2
 }
 
@@ -50,7 +54,7 @@ recover_import_environment() {
   local transport
   transport="$(mktemp)" || return
   chmod 600 "$transport"
-  python3 "$ROOT/scripts/installer/import-journal.py" read "$ROOT" "$OPS_DIR" > "$transport" || {
+  python3 "$RESTORE_SCRIPT_DIR/installer/import-journal.py" read "$ROOT" "$OPS_DIR" > "$transport" || {
     rm -f "$transport"; return 1;
   }
   { IFS= read -r -d '' WORK; IFS= read -r -d '' env_backup; IFS= read -r -d '' HOST_CONFIG_IMAGE; } < "$transport"

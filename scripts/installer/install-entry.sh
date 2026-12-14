@@ -121,6 +121,7 @@ elif [[ "$SETUP_NON_INTERACTIVE" == 0 && "$INSTALL_RESUME" == 0 && -f "$INSTALL_
     '  4) Cancel - change nothing          5) Set up automatic deploys (GitHub runner)' \
     '  6) Turn web access to the control panel (/control/) on or off'     '  7) Change outside services (database, Redis, storage, email)' >&2
   printf 'Choose 1-8 [4]: ' >&2
+  exec 7< "$TTY_INPUT"
   {
     IFS= read -r INSTALL_MENU_CHOICE || exit 1
     if [[ "$INSTALL_MENU_CHOICE" == 8 ]]; then
@@ -128,7 +129,7 @@ elif [[ "$SETUP_NON_INTERACTIVE" == 0 && "$INSTALL_RESUME" == 0 && -f "$INSTALL_
       IFS= read -r rollback_answer || exit 130
       [[ "$rollback_answer" =~ ^[Yy]$ ]] || exit 130
     fi
-  } < "$TTY_INPUT"
+  } <&7
   INSTALL_MENU_CHOICE="${INSTALL_MENU_CHOICE:-4}"
   case "$INSTALL_MENU_CHOICE" in
     1|3) ;;
@@ -142,10 +143,22 @@ elif [[ "$SETUP_NON_INTERACTIVE" == 0 && "$INSTALL_RESUME" == 0 && -f "$INSTALL_
          [[ "$rollback_stage" =~ ^\.spaceworks-update\.[A-Za-z0-9]+$ && ! -L "$INSTALL_DIR/$rollback_stage" ]] || exit 64
          rollback_script="$rollback_stage/scripts/update.sh"
        fi
-       (cd "$INSTALL_DIR" && SPACEWORKS_UPDATE_INSTALL_DIR="$INSTALL_DIR" bash "$rollback_script" --rollback); exit $? ;;
+       rollback_status=0
+       (cd "$INSTALL_DIR" && SPACEWORKS_UPDATE_INSTALL_DIR="$INSTALL_DIR" bash "$rollback_script" --rollback) || rollback_status=$?
+       [[ "$rollback_status" == 65 ]] || exit "$rollback_status"
+       printf 'Type ACCEPT POST-UPDATE LOSS to proceed with the listed changes: ' >&2
+       IFS= read -r rollback_answer <&7 || exit 130
+       [[ "$rollback_answer" == 'ACCEPT POST-UPDATE LOSS' ]] || exit 130
+       if [[ -f "$INSTALL_DIR/.spaceworks-rollback-active" && ! -L "$INSTALL_DIR/.spaceworks-rollback-active" ]]; then
+         rollback_stage="$(cat "$INSTALL_DIR/.spaceworks-rollback-active")"
+         [[ "$rollback_stage" =~ ^\.spaceworks-update\.[A-Za-z0-9]+$ && ! -L "$INSTALL_DIR/$rollback_stage" ]] || exit 64
+         rollback_script="$rollback_stage/scripts/update.sh"
+       fi
+       (cd "$INSTALL_DIR" && SPACEWORKS_UPDATE_INSTALL_DIR="$INSTALL_DIR" bash "$rollback_script" --rollback --accept-post-update-loss); exit $? ;;
     4) echo 'Cancelled; existing deployment was not changed.'; exit 130 ;;
     *) echo 'Invalid menu choice.' >&2; exit 64 ;;
   esac
+  exec 7<&-
 fi
 if ! python3 -I -c 'import sys; raise SystemExit(sys.version_info < (3, 10))' >/dev/null 2>&1 \
   && python -I -c 'import sys; raise SystemExit(sys.version_info < (3, 10))' >/dev/null 2>&1; then

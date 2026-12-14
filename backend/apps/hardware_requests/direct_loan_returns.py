@@ -112,6 +112,7 @@ def return_direct_loan(
             write_accountability(actor, locked.request, evidence, validated)
         elif resolutions:
             raise ReturnValidationError(gettext("This direct loan has no outstanding units to resolve."))
+        record_scan = return_qr is not None and should_record_return_scan(return_qr, validated, resolved_assets)
         request_action = finalize_return_status(locked.request, actor)
 
         if request_action == "request.partially_returned":
@@ -120,7 +121,7 @@ def return_direct_loan(
             _close_loan(locked, evidence, notes)
         audit.record(actor, request_action, makerspace=locked.makerspace, target=locked.request,
                      meta={"loan_id": locked.pk, "evidence_id": evidence.pk, "return_event_id": event.pk})
-        if return_qr is not None and should_record_return_scan(return_qr, validated):
+        if record_scan:
             QrScanEvent.objects.create(
                 makerspace=locked.makerspace,
                 qr_code=return_qr,

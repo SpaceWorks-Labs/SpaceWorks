@@ -8,6 +8,11 @@ RESTORE_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="${SPACEWORKS_UPDATE_INSTALL_DIR:-$(cd "$RESTORE_SCRIPT_DIR/.." && pwd)}"
 cd "$ROOT"
 export SPACEWORKS_UPDATE_INSTALL_DIR="$ROOT"
+if (( EUID == 0 )) && [[ -z "${SPACEWORKS_RECOVERY_CODE_ROOT:-}" && "$(uname -s)" == Linux && "$(stat -c %u -- "$ROOT")" != 0 ]]; then
+  launcher=/usr/local/lib/spaceworks/recovery/run.py
+  [[ -f "$launcher" && ! -L "$launcher" ]] || { echo 'Run the matching verified installer to provision protected recovery tools.' >&2; exit 64; }
+  exec python3 -I "$launcher" restore "$ROOT" "$@"
+fi
 if (( EUID == 0 )); then
   helper="$RESTORE_SCRIPT_DIR/installer/restore-owner.sh"
   path="$helper"; while :; do
@@ -43,21 +48,6 @@ control() {
   MAKERSPACE_IMAGE_TAG="$control_tag" ${COMPOSE[@]+"${COMPOSE[@]}"} run --rm --no-deps -T backend \
     --role management python manage.py backup_control "$@"
 }
-reprovision_grants() {
-  local database_name="${1:-$RESTORE_DATABASE}" proof oid identity
-  [[ "$database_name" =~ ^[A-Za-z_][A-Za-z0-9_$]{0,62}$ ]] || return 1
-  proof="$(restore_db_grant_proof "$database_name")" || return
-  proof="${proof//$'\r'/}"
-  IFS='|' read -r oid identity <<< "$proof"
-  [[ "$oid" =~ ^[1-9][0-9]*$ && "$identity" =~ ^[0-9a-f-]{36}$ && "$proof" == "$oid|$identity" ]] || return 1
-  local command=(run --rm --no-deps -T -e SPACEWORKS_GRANTS_ONLY=1)
-  command+=(-e "SPACEWORKS_GRANT_DATABASE_OID=$oid" -e "SPACEWORKS_GRANT_DATABASE_UUID=$identity")
-  if [[ -n "$database_name" ]]; then
-    command+=(-e "SPACEWORKS_GRANT_DATABASE_NAME=$database_name")
-  fi
-  ${COMPOSE[@]+"${COMPOSE[@]}"} ${command[@]+"${command[@]}"} orchestration-ready >/dev/null
-}
-
 [[ $# == 1 ]] || die "Usage: scripts/restore.sh <restore-uuid> [--replace]"
 [[ "$RESTORE_ID" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]] || die "Usage: scripts/restore.sh <restore-uuid>"
 RESTORE_ID="$(printf '%s' "$RESTORE_ID" | tr '[:upper:]' '[:lower:]')"

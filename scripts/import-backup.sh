@@ -4,26 +4,35 @@ set +x
 set -euo pipefail
 umask 077
 
-ROOT="${SPACEWORKS_UPDATE_INSTALL_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+RESTORE_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="${SPACEWORKS_UPDATE_INSTALL_DIR:-$(cd "$RESTORE_SCRIPT_DIR/.." && pwd)}"
 cd "$ROOT"
 ROOT="$(pwd -L)"
+export SPACEWORKS_UPDATE_INSTALL_DIR="$ROOT"
+if (( EUID == 0 )) && [[ -z "${SPACEWORKS_RECOVERY_CODE_ROOT:-}" && "$(uname -s)" == Linux && "$(stat -c %u -- "$ROOT")" != 0 ]]; then
+  launcher=/usr/local/lib/spaceworks/recovery/run.py
+  [[ -f "$launcher" && ! -L "$launcher" ]] || { echo 'Run the matching verified installer to provision protected recovery tools.' >&2; exit 64; }
+  exec python3 -I "$launcher" import-backup "$ROOT" "$@"
+fi
 if (( EUID == 0 )); then
-  helper="$ROOT/scripts/installer/restore-owner.sh"
+  helper="$RESTORE_SCRIPT_DIR/installer/restore-owner.sh"
   path="$helper"; while :; do
     [[ ! -L "$path" && "$(stat -c %u -- "$path")" == 0 ]] && (( !(8#$(stat -c %a -- "$path") & 022) )) || exit 64
     [[ "$path" != / ]] || break; path="$(dirname "$path")"
   done
   [[ -f "$helper" && "$(stat -c %h -- "$helper")" == 1 ]] || exit 64
 fi
-source "$ROOT/scripts/installer/restore-owner.sh"
-require_restore_root "$ROOT/scripts/import-backup.sh" "$@"
-require_trusted_restore_helpers "$ROOT/scripts" import-backup.sh installer/import-environment.sh setup-host-orchestration.sh installer/setup-lock.sh
-COMPOSE=("$ROOT/scripts/spaceworks-compose.sh" bundled)
-source "$ROOT/scripts/installer/host-paths.sh"
+source "$RESTORE_SCRIPT_DIR/installer/restore-owner.sh"
+require_restore_root "$RESTORE_SCRIPT_DIR/import-backup.sh" "$@"
+require_trusted_restore_helpers "$RESTORE_SCRIPT_DIR" import-backup.sh installer/import-environment.sh \
+  setup-host-orchestration.sh installer/setup-lock.sh installer/import-journal.py \
+  installer/record-snapshot.py configure-compose-wrapper.py restore.sh
+COMPOSE=("$RESTORE_SCRIPT_DIR/spaceworks-compose.sh" bundled)
+source "$RESTORE_SCRIPT_DIR/installer/host-paths.sh"
 resolve_host_paths || exit $?
-source "$ROOT/scripts/compose-deployment.sh"
+source "$RESTORE_SCRIPT_DIR/compose-deployment.sh"
 deployment_services
-source "$ROOT/scripts/installer/import-environment.sh"
+source "$RESTORE_SCRIPT_DIR/installer/import-environment.sh"
 OPS_WORK_DIR="$OPS_DIR/work"
 IDENTITY_FILE="${BACKUP_AGE_IDENTITY_FILE:-$OPS_WORK_DIR/age-identity.txt}"
 SOURCE="${1:-}"
@@ -48,7 +57,7 @@ if [[ "$SOURCE" == --recover-environment ]]; then
 fi
 [[ ! -e "$ROOT/.spaceworks-import-pending.json" && ! -L "$ROOT/.spaceworks-import-pending.json" ]] \
   || die 'Recover the interrupted environment first with scripts/import-backup.sh --recover-environment, then retry the signed archive.'
-source "$ROOT/scripts/installer/capacity.sh"
+source "$RESTORE_SCRIPT_DIR/installer/capacity.sh"
 require_operation_capacity import "$SOURCE" || die 'Insufficient measured import capacity; no archive copied.'
 WORK="$(mktemp -d "$OPS_WORK_DIR/import-XXXXXXXX")"
 if [[ "$(id -u)" == "0" ]]; then
@@ -180,7 +189,7 @@ if [[ -n "$EXPECTED_SHA256" ]]; then
 fi
 # No writer may continue on a possibly mixed DB/key generation after registration.
 "${COMPOSE[@]}" stop "$APP_SERVICE" "${WORKER_SERVICES[@]}"
-python3 "$ROOT/scripts/installer/import-journal.py" seal "$ROOT" "$OPS_DIR"
+python3 "$RESTORE_SCRIPT_DIR/installer/import-journal.py" seal "$ROOT" "$OPS_DIR"
 import_env_ambiguous=1
 registration_output="$(mktemp "$ROOT/.spaceworks-import-result.XXXXXX")"
 if ! "${COMPOSE[@]}" run --rm --no-deps -T backend --role management python manage.py import_backup_archive \
@@ -189,21 +198,21 @@ if ! "${COMPOSE[@]}" run --rm --no-deps -T backend --role management python mana
 fi
 restore_id="$(tail -n 1 "$registration_output" | tr -d '\r')"
 [[ "$restore_id" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]] || die "The app did not record a restore intent."
-python3 "$ROOT/scripts/installer/import-journal.py" registered "$ROOT" "$OPS_DIR" "$restore_id"
+python3 "$RESTORE_SCRIPT_DIR/installer/import-journal.py" registered "$ROOT" "$OPS_DIR" "$restore_id"
 rm -f -- "$registration_output"
 flock -u 9
 exec 9>&-
-bash "$ROOT/scripts/restore.sh" "$restore_id"
+bash "$RESTORE_SCRIPT_DIR/restore.sh" "$restore_id"
 exec 9>"$OPS_DIR/operation.lock"
 flock -n 9 || die 'Another operation started before import completion; retain the private continuity journal.'
 "${COMPOSE[@]}" run --rm --no-deps -T backend --role management python -c \
-  "$(cat "$ROOT/scripts/installer/restore-terminal.py")" "$restore_id" >/dev/null \
+  "$(cat "$RESTORE_SCRIPT_DIR/installer/restore-terminal.py")" "$restore_id" >/dev/null \
   || die 'Terminal restore completion could not be proven; retain the sealed import journal.'
-python3 "$ROOT/scripts/installer/import-journal.py" clear "$ROOT" "$OPS_DIR"
+python3 "$RESTORE_SCRIPT_DIR/installer/import-journal.py" clear "$ROOT" "$OPS_DIR"
 import_env_applied=0
-source "$ROOT/scripts/installer/retention.sh"
-seal_recovery_batch "$ROOT/scripts" "$ROOT" restored "$ROOT/$env_backup" \
+source "$RESTORE_SCRIPT_DIR/installer/retention.sh"
+seal_recovery_batch "$RESTORE_SCRIPT_DIR" "$ROOT" restored "$ROOT/$env_backup" \
   || echo 'Environment backup retained without automatic expiry: terminal receipt could not be sealed.' >&2
-expire_recovery_batches "$ROOT/scripts" "$ROOT" "$ROOT/$env_backup"
+expire_recovery_batches "$RESTORE_SCRIPT_DIR" "$ROOT" "$ROOT/$env_backup"
 trap - EXIT
 rm -rf -- "$WORK"

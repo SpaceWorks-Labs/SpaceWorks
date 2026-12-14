@@ -87,8 +87,15 @@ def test_finalize_needs_consent_strips_exif_and_stamps_the_row(person, objects):
     assert response.data["has_photo"] is True and response.data["crop"]["height"] == 0.6
     assert "object_key" not in response.data
     assert AuditLog.objects.filter(action="account.profile_photo_updated", actor=person).count() == 1
-    # A second finalize of the SAME key finds nothing staged (the promotion happens exactly once).
-    assert client.put(url, {"object_key": key, "consent": True}, format="json").status_code == 400
+    # A retry of the same key returns the existing photo without changing consent or promoting again.
+    retry = client.put(url, {"object_key": key, "consent": True, "crop": crop}, format="json")
+    assert (retry.status_code, retry.json()) == (200, response.json())
+    photo.refresh_from_db()
+    assert (photo.crop_x, photo.crop_width) == (0.1, 0.5)
+    assert list(objects) == [key] and objects[key] == stored
+    assert AuditLog.objects.filter(action="account.profile_photo_updated", actor=person).count() == 1
+    missing = client.put(url, {"object_key": f"{photos.key_prefix(person)}missing", "consent": True}, format="json")
+    assert (missing.status_code, missing.data["object_key"][0].code) == (400, "invalid")
 
 
 def test_replace_deletes_the_old_object_and_remove_deletes_the_row_and_bytes(person, objects, django_capture_on_commit_callbacks):
@@ -160,14 +167,20 @@ def test_the_account_purge_pipeline_removes_the_photo_row_and_bytes(objects, dja
 
     settings.API_CLIENT_ENC_KEY = Fernet.generate_key().decode()
     user = f.identity()
-    user.email, user.is_active = "join-d-erasure@example.test", False
+    user.email = "join-d-erasure@example.test"
+    user.save(update_fields=["email"])
+    key = stage(user, objects)
+    photos.finalize(user, object_key=key, consent=True)
+    assert key in objects
+    user.is_active = False
     user.deletion_requested_at = timezone.now() - timedelta(days=91)
     user.deletion_purge_after = timezone.now() - timedelta(days=1)
     user.deletion_email_ciphertext = encrypt_value(user.email)
     user.save()
-    key = stage(user, objects)
-    photos.finalize(user, object_key=key, consent=True)
-    assert key in objects
+    from apps.accounts.account_obligations import AccountDeletionPending
+    with pytest.raises(AccountDeletionPending) as refused:
+        photos.finalize(user, object_key=key, consent=True)
+    assert (refused.value.status_code, str(refused.value.detail["code"])) == (409, "account_deletion_pending")
     with django_capture_on_commit_callbacks(execute=True):
         account_purge.purge_account(user.pk, {"purged": 0, "skipped": 0, "failed": 0})
     assert not AccountProfilePhoto.objects.filter(user_id=user.pk).exists()

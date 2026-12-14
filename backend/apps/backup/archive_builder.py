@@ -29,7 +29,7 @@ from apps.backup.archive_payload import (
     _write_json,
 )
 from apps.backup.compound_archive import CompoundCapture
-from apps.backup.digests import build_content_ledger, sha256_file
+from apps.backup.digests import DEPLOYMENT_FORMAT_WITH_RESTORE_FACTS, build_content_ledger, sha256_file
 from apps.backup.models import BackupArchive, DeploymentRecoveryState
 from apps.backup.outer_manifest import build_outer_manifest
 from apps.backup.postgres_client import (
@@ -108,6 +108,7 @@ def build_archive(archive):
                 )
                 manifest = compound_capture.project_readable_main(manifest)
             if compound_capture is not None:
+                manifest["format"] = DEPLOYMENT_FORMAT_WITH_RESTORE_FACTS
                 _write_json(root / "restore-facts.json", {
                     "objects": manifest["storage"]["objects"],
                     "settings": manifest["settings"],

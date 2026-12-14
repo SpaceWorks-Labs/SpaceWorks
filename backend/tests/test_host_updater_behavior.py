@@ -40,11 +40,24 @@ def host(tmp_path):
         else:
             shutil.copy(ROOT / name, destination)
     (tmp_path / ".spaceworks-version").write_text(OLD)
-    (tmp_path / ".env").write_text("BACKUP_ARCHIVE_VERIFY_PUBLIC_KEY=fixture-key\n")
+    (tmp_path / ".env").write_text("BACKUP_ARCHIVE_VERIFY_PUBLIC_KEY=fixture-key\nPOSTGRES_PASSWORD=fixture-password\n")
+    (tmp_path / ".spaceworks-release.json").write_text(json.dumps({"release": OLD, "commit": "a" * 12 + "0" * 28}))
     write_script(bins / "df", 'printf "Filesystem 1024-blocks Used Available Capacity Mounted on\\nmock 999999999 1 999999998 1%% /\\n"\n')
     # Peak-capacity admission inspects the running backend image and measures the
     # Docker data filesystem from inside it before any backup or copy.
-    write_script(bins / "docker", '\n[[ "$1" != info ]] || { printf "%s\\n" "$TEST_DOCKER_ROOT"; exit 0; }\n[[ "$*" != *record-config* || "${TEST_FAILURE:-}" != config ]] || exit 1\nif [[ "$1" == inspect && "$*" == *"{{.Image}}"* ]]; then printf "sha256:%064d\\n" 0; exit 0; fi\nif [[ "$1" == inspect && "$*" == *Health* ]]; then echo "running|healthy"; exit 0; fi\n[[ "$1" != inspect ]] || echo "${TEST_JOB_STATE:-exited 0}"\nif [[ "$1" == run && "$*" == *statvfs* ]]; then echo 1099511627776; fi\nexit 0\n')
+    write_script(bins / "docker", '''
+[[ "$1" != info ]] || { printf "%s\\n" "$TEST_DOCKER_ROOT"; exit 0; }
+[[ "$*" != *record-config* || "${TEST_FAILURE:-}" != config ]] || exit 1
+if [[ "$1" == inspect && "$*" == *"{{.Image}}"* ]]; then printf "sha256:%064d\\n" 0; exit 0; fi
+if [[ "$1" == inspect && "$*" == *Health* ]]; then echo "running|healthy"; exit 0; fi
+if [[ "$1" == inspect && "$*" == *org.opencontainers.image.revision* ]]; then
+  printf '%s%028d\\n' "${TEST_RELEASE##*.}" 0; exit 0
+fi
+if [[ "$1" == exec && "${TEST_FAILURE:-}" == readiness && "${MAKERSPACE_IMAGE_TAG:-}" == "$TEST_RELEASE" ]]; then exit 1; fi
+[[ "$1" != inspect ]] || echo "${TEST_JOB_STATE:-exited 0}"
+if [[ "$1" == run && "$*" == *statvfs* ]]; then echo 1099511627776; fi
+exit 0
+''')
     write_script(bins / "sleep", "exit 0\n")
     # Polling retirement must never read or rewrite the test operator's real jobs.
     write_script(bins / "crontab", '[[ "$1" == -l ]] && exit 1\nexit 99\n')
@@ -96,9 +109,15 @@ case "$*" in
   *"Read-only proof that missing legacy key material"*) echo '1|1' ;;
   *"Read-only deployment size measurement"*) echo '{"database_bytes": 1024, "object_bytes": 0}' ;;
   *"pg_database_size"*) echo 1024 ;;
-  *"pg_dump"*) [[ "${TEST_FAILURE:-}" != backup ]] || exit 1 ;;
+  *"/rollback-state/rollback-state.py backup "*)
+    [[ "${TEST_FAILURE:-}" != backup ]] || exit 1
+    for argument in "$@"; do
+      if [[ "$argument" == *:/rollback-backup ]]; then printf 'fixture dump\\n' > "${argument%:/rollback-backup}"; fi
+    done
+    printf '{"authority":{},"money":{}}\\n' ;;
   *"manage.py recompute_storage"*) [[ "${TEST_FAILURE:-}" != storage ]] || exit 1 ;;
   *"ps -a -q"*) echo job-container ;;
+  *"ps --quiet backend"*) printf '%064d\\n' 1 ;;
   *"ps -q "*) echo service-container ;;
   *"exec -T"*"python -c"*)
     if [[ "${TEST_FAILURE:-}" == readiness && "${MAKERSPACE_IMAGE_TAG:-}" == "$TEST_RELEASE" ]]; then exit 1; fi ;;
@@ -163,14 +182,14 @@ def test_success_finishes_and_releases_both_locks(host):
     root, _ = host
     assert result.returncode == 0, result.stderr
     assert (root / ".spaceworks-version").read_text(encoding="utf-8").strip() == NEW
-    assert log.index("pg_dump") < log.index("pull ") < log.index("up -d --remove-orphans\n")
-    assert "SPACEWORKS_BACKUP_DATABASE=spaceworks_after_restore" in log
-    assert 'pg_dump -U "$POSTGRES_USER" "$SPACEWORKS_BACKUP_DATABASE" > "$raw"' in log
+    assert log.index("rollback-state.py backup") < log.index("pull ") < log.index("up -d --remove-orphans\n")
+    assert "rollback-state.py backup spaceworks_after_restore 16384 1b4e28ba-2fa1-4d2e-8f1c-3d7a1e0f9b21" in log
     assert "rm -f -s orchestration-init migrate orchestration-ready createbuckets" in log
     assert "update_control" not in log
     image_calls = [line for line in (root / "images.log").read_text().splitlines() if ": bundled " in line]
     first_pull = next(index for index, line in enumerate(image_calls) if ": bundled pull " in line)
-    assert any(line.startswith("current: bundled exec ") and "pg_dump" in line for line in image_calls[:first_pull])
+    assert any(line.startswith("current: bundled run ") and "rollback-state.py backup" in line
+               for line in image_calls[:first_pull])
     assert all(line.startswith(f"{NEW}: bundled ") for line in image_calls[first_pull:])
     assert not (root / ".spaceworks-update.lock").exists()
     curl = (root / "curl.log").read_text(encoding="utf-8")
@@ -189,7 +208,7 @@ def test_storage_recompute_retries_same_release_until_it_can_write_marker(host):
 
     result, log = run(host)
     assert result.returncode == 0, result.stderr
-    assert f"{NEW} is already installed." in result.stdout
+    assert f"{NEW} is already installed and verified." in result.stdout
     assert marker.is_file()
     assert log.count("manage.py recompute_storage") == 2
     assert log.count("up -d --remove-orphans") == 1
@@ -227,7 +246,7 @@ def test_failed_provider_check_or_pull_keeps_the_previous_release(host, failure)
 def test_noop_never_takes_a_backup_or_replaces_containers(host):
     result, log = run(host, TEST_RELEASE=OLD)
     assert result.returncode == 0
-    assert "pg_dump" not in log and "pull " not in log
+    assert "rollback-state.py backup" not in log and "pull " not in log
     assert (host[0] / ".spaceworks-version").read_text(encoding="utf-8") == OLD
 
 
@@ -292,7 +311,7 @@ def test_no_main_release_refuses_before_claiming_or_taking_a_snapshot(host):
     result, log = run(host, TEST_RELEASE="0.5.0-beta.999.cccccccccccc")
     assert result.returncode != 0
     assert "eligible published main release" in result.stderr
-    assert "pg_dump" not in log and "pull " not in log
+    assert "rollback-state.py backup" not in log and "pull " not in log
     assert (host[0] / ".spaceworks-version").read_text().strip() == OLD
     assert not (host[0] / ".spaceworks-update.lock").exists()
 

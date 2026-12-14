@@ -57,9 +57,11 @@ def apply_asset_outcomes(actor, locked, item, resolution, event):
     return [asset.pk for asset in resolved]
 
 
-def should_record_return_scan(qr, resolutions):
+def should_record_return_scan(qr, resolutions, resolved_assets):
     if qr.target_type != QrCode.TargetType.ASSET:
         return True
+    if qr.target_id not in resolved_assets:
+        raise ReturnValidationError(gettext("Scanned QR does not match this return unit."), replay_code="qr_mismatch")
     for resolution in resolutions:
         for asset in resolution["asset_outcomes"]:
             if asset["asset_id"] == qr.target_id:

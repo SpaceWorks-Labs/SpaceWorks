@@ -81,9 +81,9 @@ export function PublicSelfCheckoutPage() {
     return () => { live = false; };
   }, [accountAccess, session]);
   const signedOut = accountAccess && session === "out";
-  const outstanding = useOutstandingSelfCheckout(bootstrap?.makerspace.id, getSessionOwner("person"),
-    !enabled && session === "in" && !contactAccess);
-  const returnAvailable = contactAccess || outstanding.data || signedOut || outstanding.isFetching;
+  const lookupOutstanding = !enabled && accountAccess && session === "in";
+  const outstanding = useOutstandingSelfCheckout(bootstrap?.makerspace.id, getSessionOwner("person"), lookupOutstanding);
+  const noOutstanding = lookupOutstanding && outstanding.isSuccess && outstanding.data === false;
   const kits = useKitChecklist(`/public/${makerspaceSlug}/tools/checklist`,
     { payload: scannedPayload, phase: mode === "checkout" ? "issue" : "return",
       ...(contact.enabled ? { contact_email: contact.uploadEmail, email_code: contact.code } : {}) },
@@ -150,11 +150,17 @@ export function PublicSelfCheckoutPage() {
 
   const kitFailed = Boolean(scannedPayload && kits.error);
   const phase = !canScan ? "photo" : scannedPayload && kits.components.length ? "kit" : "scan";
-  const state = bootstrapQuery.isLoading || outstanding.isLoading || (accountAccess && session === "restoring") ? { status: "loading" as const } : bootstrapQuery.isError
-    ? { status: "error" as const, error: isRetryable(bootstrapQuery.error) ? (t`Couldn't load checkout access. Try again.`) : (bootstrapQuery.error instanceof Error ? bootstrapQuery.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(bootstrapQuery.error) ? () => { void bootstrapQuery.refetch(); } : undefined } : { status: "ready" as const };
+  const accessFailure = bootstrapQuery.isError ? bootstrapQuery : lookupOutstanding && outstanding.isError ? outstanding : null;
+  const state = bootstrapQuery.isLoading || (lookupOutstanding && outstanding.isLoading) || (accountAccess && session === "restoring")
+    ? { status: "loading" as const }
+    : accessFailure
+      ? { status: "error" as const, error: isRetryable(accessFailure.error) ? t`Couldn't load checkout access. Try again.`
+        : accessFailure.error instanceof Error ? accessFailure.error.message : t`This content is no longer available for your access.`,
+        onRetry: isRetryable(accessFailure.error) ? () => { void accessFailure.refetch(); } : undefined }
+      : { status: "ready" as const };
   return <div style={brandStyle}>
     <FlowLayout title={t`Borrow or return a tool`} subject={displayName} state={state} compact
-      isEmpty={(!enabled && !returnAvailable) || signedOut} empty={!enabled && !returnAvailable ? { message: t`Self-checkout isn't on at ${displayName}.`, action: { label: t`Back to inventory`, href: tenantPath("inventory") } }
+      isEmpty={noOutstanding || signedOut} empty={noOutstanding ? { message: t`Self-checkout isn't on at ${displayName}.`, action: { label: t`Back to inventory`, href: tenantPath("inventory") } }
         : { message: t`Sign in to your account at ${displayName} to borrow or return a tool here.`, action: { label: t`Sign in`, href: `${tenantPath("member")}?next=${encodeURIComponent(`${tenantPath("checkout")}${mode === "return" ? "?mode=return" : ""}`)}` } }}
       current={phase} steps={[
         { key: "photo", label: mode === "return" ? t`Photo and condition notes` : t`Photo`, state: phase === "photo" ? "current" : "done", required: true },

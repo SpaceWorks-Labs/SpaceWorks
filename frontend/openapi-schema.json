@@ -7451,7 +7451,8 @@
                         },
                         "description": "Tenant admission is unavailable (`tenant_migration_gate_unavailable`)."
                     }
-                }
+                },
+                "x-request-body": "none"
             }
         },
         "/api/v1/admin/assets/{id}/warranty": {
@@ -83205,7 +83206,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "Admin events"
                 ],
                 "security": [
                     {
@@ -83381,7 +83382,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "Admin events"
                 ],
                 "requestBody": {
                     "content": {
@@ -83578,7 +83579,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "Admin events"
                 ],
                 "security": [
                     {
@@ -83762,7 +83763,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "Admin events"
                 ],
                 "requestBody": {
                     "content": {
@@ -83974,7 +83975,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "Admin events"
                 ],
                 "security": [
                     {
@@ -149963,7 +149964,7 @@
         },
         "/api/v1/admin/makerspace/{makerspace_id}/reports/{report_key}/export/jobs": {
             "get": {
-                "operationId": "api_v1_admin_makerspace_reports_export_jobs_retrieve",
+                "operationId": "api_v1_admin_makerspace_reports_export_jobs_list",
                 "summary": "Find pending and completed jobs for these report filters",
                 "parameters": [
                     {
@@ -150390,7 +150391,7 @@
         },
         "/api/v1/admin/makerspace/{makerspace_id}/reports/{report_key}/export/jobs/{job_id}": {
             "get": {
-                "operationId": "api_v1_admin_makerspace_reports_export_jobs_retrieve_2",
+                "operationId": "api_v1_admin_makerspace_reports_export_jobs_retrieve",
                 "summary": "Check an export job's progress",
                 "parameters": [
                     {
@@ -208844,8 +208845,7 @@
                         },
                         "description": "A tenant-wide administrator or an admitted protocol principal may receive this notice. The tenant is frozen (`tenant_migration_quiesced`), read-only (`space_read_only`) or suspended (`space_suspended`)."
                     }
-                },
-                "x-request-body": "none"
+                }
             }
         },
         "/api/v1/admin/membership-titles/{id}": {
@@ -217683,7 +217683,7 @@
         },
         "/api/v1/admin/platform/analytics/makerspaces/{makerspace_id}/reports/{report_key}/export/jobs": {
             "get": {
-                "operationId": "api_v1_admin_platform_analytics_makerspaces_reports_export_jobs_retrieve",
+                "operationId": "api_v1_admin_platform_analytics_makerspaces_reports_export_jobs_list",
                 "summary": "Find pending and completed jobs for these report filters",
                 "parameters": [
                     {
@@ -218098,7 +218098,7 @@
         },
         "/api/v1/admin/platform/analytics/makerspaces/{makerspace_id}/reports/{report_key}/export/jobs/{job_id}": {
             "get": {
-                "operationId": "api_v1_admin_platform_analytics_makerspaces_reports_export_jobs_retrieve_2",
+                "operationId": "api_v1_admin_platform_analytics_makerspaces_reports_export_jobs_retrieve",
                 "summary": "Check an export job's progress",
                 "parameters": [
                     {
@@ -218768,7 +218768,8 @@
                     "409": {
                         "description": "Conflicts with the current state."
                     }
-                }
+                },
+                "x-request-body": "none"
             }
         },
         "/api/v1/admin/platform/api-key-requests": {
@@ -226176,7 +226177,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/HardwareRequestError"
+                                    "$ref": "#/components/schemas/ModulePurgeRefusal"
                                 }
                             }
                         },
@@ -226256,7 +226257,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/HardwareRequestError"
+                                    "$ref": "#/components/schemas/ModulePurgeRefusal"
                                 }
                             }
                         },
@@ -231878,7 +231879,7 @@
         },
         "/api/v1/admin/reports/{report_key}/export/jobs": {
             "get": {
-                "operationId": "api_v1_admin_reports_export_jobs_retrieve",
+                "operationId": "api_v1_admin_reports_export_jobs_list",
                 "summary": "Find pending and completed jobs for these report filters",
                 "parameters": [
                     {
@@ -232269,7 +232270,7 @@
         },
         "/api/v1/admin/reports/{report_key}/export/jobs/{job_id}": {
             "get": {
-                "operationId": "api_v1_admin_reports_export_jobs_retrieve_2",
+                "operationId": "api_v1_admin_reports_export_jobs_retrieve",
                 "summary": "Check an export job's progress",
                 "parameters": [
                     {
@@ -240787,7 +240788,8 @@
                         },
                         "description": "A tenant-wide administrator or an admitted protocol principal may receive this notice. The tenant is frozen (`tenant_migration_quiesced`), read-only (`space_read_only`) or suspended (`space_suspended`)."
                     }
-                }
+                },
+                "x-request-body": "none"
             }
         },
         "/api/v1/admin/spaces/{id}/recurring-bookings/": {
@@ -436320,6 +436322,21 @@
                     "key"
                 ]
             },
+            "ModulePurgeBlocker": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "count": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "code",
+                    "count"
+                ]
+            },
             "ModulePurgeConfirmation": {
                 "type": "object",
                 "properties": {
@@ -436409,6 +436426,27 @@
                 "required": [
                     "plans",
                     "preview"
+                ]
+            },
+            "ModulePurgeRefusal": {
+                "type": "object",
+                "properties": {
+                    "detail": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "blockers": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ModulePurgeBlocker"
+                        }
+                    }
+                },
+                "required": [
+                    "code",
+                    "detail"
                 ]
             },
             "ModuleRow": {

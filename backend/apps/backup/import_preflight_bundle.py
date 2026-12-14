@@ -7,11 +7,11 @@ from pathlib import Path, PurePosixPath
 import re
 import tarfile
 
-from apps.backup.import_preflight import ImportPreflightError
+from apps.backup.digests import DEPLOYMENT_FORMAT_WITH_RESTORE_FACTS
+from apps.backup.import_preflight import ImportPreflightError, verify_signed_content_ledger
 from apps.backup.outer_manifest import _digest_json
 from apps.backup.object_restore_validation import safe_restore_key
 from apps.backup.object_restore_versions import ObjectRestoreError
-
 
 _DIGEST = re.compile(r"[0-9a-f]{64}")
 _RESTORE_FACTS = "restore-facts.json"
@@ -24,7 +24,7 @@ def validate_bundle(bundle_path, manifest, manifest_file=None, secrets_file=None
             _require_member_json(
                 archive, members, "manifest.json", manifest_file, "manifest"
             )
-            _require_member_json(
+            continuity = _require_member_json(
                 archive, members, "keys/env.json", secrets_file, "continuity-secret"
             )
             components = _component_facts(manifest)
@@ -38,7 +38,7 @@ def validate_bundle(bundle_path, manifest, manifest_file=None, secrets_file=None
                     )
             contents = _verify_components(archive, members, components)
             facts = _verify_main_ledgers(archive, members, manifest, contents)
-            return facts, list(contents.values())
+            return facts, list(contents.values()), continuity
     except ImportPreflightError:
         raise
     except (OSError, tarfile.TarError) as exc:
@@ -81,20 +81,20 @@ def _verify_components(archive, members, components):
 
 
 def _verify_main_ledgers(archive, members, manifest, contents):
-    content_ledger = manifest["content_ledgers"][0]
-    if len(contents) != content_ledger["count"] or not hmac.compare_digest(
-        _digest_json(list(contents.values())), content_ledger["digest"]
-    ):
-        raise ImportPreflightError(
-            "component_policy", "the readable-main contents differ from the signed ledger.",
-        )
+    verify_signed_content_ledger(manifest, list(contents.values()))
     object_ledger = manifest["object_ledgers"][0]
     object_paths = {path for path in contents if _is_main_object_member(path)}
     if _RESTORE_FACTS not in contents:
+        if manifest["format"] == DEPLOYMENT_FORMAT_WITH_RESTORE_FACTS:
+            raise ImportPreflightError("missing_component", "the archive has no authenticated restore facts.")
         if len(object_paths) > object_ledger["count"]:
             raise ImportPreflightError("component_policy", "too many archived object files.")
         return None
     facts = _read_member_json(archive, members[_RESTORE_FACTS], "restore facts")
+    return _verify_object_facts(facts, object_ledger, object_paths, contents)
+
+
+def _verify_object_facts(facts, object_ledger, object_paths, contents):
     if not isinstance(facts, dict) or not isinstance(facts.get("settings"), dict):
         raise ImportPreflightError("component_policy", "the restore facts are invalid.")
     objects = facts.get("objects")
@@ -237,10 +237,8 @@ def _require_member_json(archive, members, name, external_path, label):
         )
     embedded = _read_member_json(archive, member, label)
     if external_path is not None and embedded != read_json_file(external_path, label):
-        raise ImportPreflightError(
-            "component_policy",
-            f"the extracted {label} file differs from the outer bundle.",
-        )
+        raise ImportPreflightError("component_policy", f"the extracted {label} file differs from the outer bundle.")
+    return embedded
 
 
 def _read_member_json(archive, member, label):

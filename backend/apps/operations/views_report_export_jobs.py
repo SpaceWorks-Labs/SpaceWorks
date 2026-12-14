@@ -8,7 +8,7 @@ from django.http import FileResponse, Http404
 from django.utils import timezone
 from django.utils.translation import gettext
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import serializers
 from rest_framework.parsers import FormParser
 from rest_framework.response import Response
@@ -113,7 +113,8 @@ class ReportExportJobCreateView(APIView):
     def get_throttles(self):
         return super().get_throttles() if self.request.method == "POST" else []
 
-    @extend_schema(tags=["Reports"], summary="Find pending and completed jobs for these report filters",
+    @extend_schema(tags=["Reports"], operation_id="api_v1_admin_makerspace_reports_export_jobs_list",
+                   summary="Find pending and completed jobs for these report filters",
                    parameters=PARAMETERS,
                    responses={200: ReportExportJobListSerializer, **errors(400, 401, 403, 404, 409)})
     def get(self, request, report_key, makerspace_id=None):
@@ -148,6 +149,7 @@ class ReportExportJobCreateView(APIView):
         return Response(ReportExportJobSerializer(job).data, status=202, headers=NO_STORE)
 
 
+@extend_schema_view(get=extend_schema(operation_id="api_v1_admin_reports_export_jobs_list"))
 class AggregateReportExportJobCreateView(ReportExportJobCreateView):
     permission_classes = [IsActiveSuperAdmin]
 

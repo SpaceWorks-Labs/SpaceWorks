@@ -3,10 +3,16 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
+import { StructuredApiError } from "../../lib/api/errors";
 
-const state = vi.hoisted(() => ({ token: "", refresh: vi.fn(), publicRequest: vi.fn(), features: [] as string[], access: undefined as "contact" | undefined }));
+const state = vi.hoisted(() => ({ token: "", refresh: vi.fn(), publicRequest: vi.fn(), memberRequest: vi.fn(),
+  features: [] as string[], access: undefined as "contact" | undefined }));
 vi.mock("../../lib/api", async importOriginal => ({ ...await importOriginal<typeof import("../../lib/api")>(),
-  getAccessToken: () => state.token, refreshAccessToken: state.refresh, tenantPublicRequest: state.publicRequest }));
+  getAccessToken: () => state.token, refreshAccessToken: state.refresh, tenantPublicRequest: state.publicRequest,
+  memberRequest: state.memberRequest }));
+vi.mock("../../lib/api/sessionTokens", async importOriginal => ({
+  ...await importOriginal<typeof import("../../lib/api/sessionTokens")>(), getSessionOwner: () => "borrower",
+}));
 vi.mock("../../lib/tenant", async importOriginal => ({ ...await importOriginal<typeof import("../../lib/tenant")>(),
   useTenant: () => ({ mode: "single", slug: "lab", bootstrap: { makerspace: { id: 7, name: "Lab", request_access: state.access }, branding: {}, modules: [], features: state.features } }),
   useTenantPath: () => (part = "") => `/${part}`,
@@ -27,6 +33,7 @@ beforeEach(() => {
   state.token = ""; state.access = undefined; state.features = ["inventory.self_checkout"];
   state.refresh.mockReset(); state.refresh.mockResolvedValue(false);
   state.publicRequest.mockReset();
+  state.memberRequest.mockReset();
 });
 
 it("asks a signed-out visitor to sign in before any photo, where member accounts are on", async () => {
@@ -42,6 +49,29 @@ it("opens the borrow step for a restored session", async () => {
   show();
   expect(await screen.findByText("issue photo")).toBeVisible();
   expect(screen.getByRole("radio", { name: "Borrow" })).toBeVisible();
+});
+
+it("shows a retry when a lookup fails and opens returns after finding the outstanding tool", async () => {
+  state.token = "token";
+  state.features = [];
+  state.memberRequest
+    .mockRejectedValueOnce(new StructuredApiError(503, { code: "service_unavailable" }))
+    .mockResolvedValueOnce({ next: null, results: [{ source: "public_self_checkout", status: "issued" }] });
+  show();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load checkout access. Try again.");
+  expect(screen.queryByText("Self-checkout isn't on at Lab.")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByLabelText("Return condition notes")).toBeVisible();
+  expect(state.memberRequest).toHaveBeenCalledTimes(2);
+});
+
+it("shows the disabled checkout message after a successful empty loan lookup", async () => {
+  state.token = "token";
+  state.features = [];
+  state.memberRequest.mockResolvedValueOnce({ next: null, results: [] });
+  show();
+  expect(await screen.findByText("Self-checkout isn't on at Lab.")).toBeVisible();
+  expect(screen.queryByLabelText("Return condition notes")).not.toBeInTheDocument();
 });
 
 it("offers returns only on the contact path while account-less checkout is off", async () => {

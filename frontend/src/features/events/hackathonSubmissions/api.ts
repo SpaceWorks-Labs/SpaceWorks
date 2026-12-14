@@ -27,7 +27,7 @@ function downloadFilename(disposition: string) {
     }
   }
   return names.map(name => name.trim()).find(name =>
-    name && !/[\/\\\u0000-\u001f\u007f]/.test(name) && ![".", "..", "download"].includes(name));
+    name && !/[/\\\u0000-\u001f\u007f]/.test(name) && ![".", "..", "download"].includes(name));
 }
 
 export function saveProjectFile({ blob, headers }: { blob: Blob; headers: Headers }, id: string | number, extension?: string) {

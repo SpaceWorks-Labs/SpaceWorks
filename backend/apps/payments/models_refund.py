@@ -53,6 +53,10 @@ class Refund(models.Model):
     capture_payment_key = models.CharField(max_length=64, blank=True, default="")
     request_key_hash = models.CharField(max_length=64, blank=True, default="", editable=False)
     external_refund_id = models.CharField(max_length=255, null=True, blank=True)
+    # Durable dispatch intent for new staff-approved online refunds. Legacy pending
+    # rows may already have been sent and are eligible for provider lookup only.
+    dispatch_requested = models.BooleanField(default=False, editable=False)
+    dispatch_attempted_at = models.DateTimeField(null=True, editable=False)
     # Staff-authored, short, shown on the receipt. Financial metadata: never a person's
     # contact details or free-form PII -- the same rule as `Payment.subject_label`.
     reason = models.CharField(max_length=255, blank=True, default="")

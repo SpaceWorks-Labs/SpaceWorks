@@ -148,6 +148,8 @@ POLICY_OVERRIDE_ALLOWLIST = {
 # authentication; a hook on any other class, or a new hook on a listed class, stays a
 # build failure.
 LIFECYCLE_OVERRIDE_ALLOWLIST = {
+    # Public card verification adds privacy headers to every response, including errors.
+    "apps.card_designs.views_public_verify.CardVerificationView": {"finalize_response"},
     # initial: raises 410 before any handler runs (machine certifications were retired); it
     # refuses every request and never authenticates or grants claim authority.
     "apps.machines.retired.RetiredCertificationView": {"initial"},

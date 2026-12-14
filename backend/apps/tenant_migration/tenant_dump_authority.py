@@ -38,6 +38,8 @@ AUTHORITY_FIELD_OVERRIDES = _build((
         ("bookings.BookableSpace", "clone_payload_fingerprint"),
         ("devices.ShelfCheck", "submission_key"),
         ("payments.Refund", "request_key_hash"),
+        ("payments.Refund", "dispatch_requested"),
+        ("payments.Refund", "dispatch_attempted_at"),
         ("operations.StockTransfer", "idempotency_key_hash"),
         ("operations.StockTransfer", "request_fingerprint"),
         ("payments.DonationPledge", "idempotency_key"),

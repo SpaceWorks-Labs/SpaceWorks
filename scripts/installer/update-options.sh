@@ -3,7 +3,8 @@
 while (($# > 0)); do
   case "$1" in
     --force) ;;
-    --rollback) [[ ${#UPDATE_ARGUMENTS[@]} == 1 ]] || die "--rollback must be used by itself."; RELEASE_ROLLBACK=1 ;;
+    --rollback) RELEASE_ROLLBACK=1 ;;
+    --accept-post-update-loss) ACCEPT_POST_UPDATE_LOSS=1 ;;
     --version)
       [[ -z "$REQUESTED_VERSION" ]] || die "--version may only be specified once."
       shift; (($# > 0)) || die "--version requires an immutable main release version."
@@ -31,6 +32,7 @@ while (($# > 0)); do
       cat <<'EOF'
 Usage: scripts/update.sh [--force] [--version <version>] [module options]
   --rollback                restore the verified pre-update backup and pin the previous release
+  --accept-post-update-loss explicitly acknowledge post-update access and money changes during rollback
   --version <version>       deploy this exact published main release of the configured repository
   --modules                 interactively review current areas (on/partial/off)
   --modules-only            change modules without checking for a release
@@ -49,6 +51,12 @@ EOF
   esac
   shift
 done
+if [[ "$RELEASE_ROLLBACK" == 1 ]]; then
+  [[ "${UPDATE_ARGUMENTS[*]}" == --rollback || "${UPDATE_ARGUMENTS[*]}" == "--rollback --accept-post-update-loss" ]] \
+    || die 'Use --rollback with no other options, or add --accept-post-update-loss.'
+else
+  [[ "$ACCEPT_POST_UPDATE_LOSS" == 0 ]] || die '--accept-post-update-loss requires --rollback.'
+fi
 [[ "$MODULE_ALL_MAKERSPACES" == 0 || -z "$MODULE_MAKERSPACE" ]] \
   || die "Use either --makerspace or --all-makerspaces, not both."
 [[ "$NO_MODULE_CHANGES" == 0 || "$MODULE_REQUESTED" == 0 ]] \

@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 
 try {
   const revisions = [process.env.COMMIT_REF, process.env.SPACEWORKS_BUILD_REVISION]
@@ -7,7 +7,9 @@ try {
     || new Set(revisions).size > 1) {
     throw new Error("Invalid or conflicting revisions");
   }
-  const target = new URL("../dist/deployment.json", import.meta.url);
+  const directory = new URL("../dist/.well-known/", import.meta.url);
+  await mkdir(directory, { recursive: true });
+  const target = new URL("spaceworks-deployment.json", directory);
   await writeFile(target, JSON.stringify({ revision: revisions[0] ?? null }) + "\n", { flag: "wx" });
   process.stdout.write("Wrote frontend deployment metadata.\n");
 } catch {

@@ -1,40 +1,44 @@
 import { afterEach, expect, it, vi } from "vitest";
 
 import { staffFetch } from "../../../lib/api/client";
-import { staffRequest } from "../../../lib/api/requests";
 import { savePreparedReport } from "./reportExportDownload";
 
-vi.mock("../../../lib/api/client", () => ({ API_V1_URL: "https://api.example.test/api/v1", staffFetch: vi.fn() }));
-vi.mock("../../../lib/api/requests", () => ({ staffRequest: vi.fn() }));
+vi.mock("../../../lib/api/client", async importOriginal => ({
+  ...await importOriginal<typeof import("../../../lib/api/client")>(), staffFetch: vi.fn(),
+}));
 
 afterEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
   vi.unstubAllGlobals();
-  document.querySelector('iframe[name="spaceworks-report-download"]')?.remove();
 });
 
 it.each([
   ["missing picker", undefined],
   ["blocked picker", () => Promise.reject(new DOMException("File picker is blocked", "SecurityError"))],
   ["missing writer", () => Promise.resolve({})],
-])("uses a server attachment with %s", async (_, picker) => {
+])("uses an authenticated file fetch with %s and retries a storage outage", async (_, picker) => {
   vi.stubGlobal("showSaveFilePicker", picker);
   const path = "/admin/reports/recently-added/export/jobs/job-id/download";
-  vi.mocked(staffRequest).mockResolvedValue({ ticket: "one-use-ticket" });
-  const submit = vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(function (this: HTMLFormElement) {
-    expect(this.method).toBe("post");
-    expect(this.action).toBe(`https://api.example.test/api/v1${path}`);
-    expect(document.querySelector(`iframe[name="${this.target}"]`)).toBeInTheDocument();
-    expect(new FormData(this).get("ticket")).toBe("one-use-ticket");
+  const objectUrl = vi.fn(() => "blob:report");
+  vi.stubGlobal("URL", class extends URL {
+    static createObjectURL = objectUrl;
+    static revokeObjectURL = vi.fn();
   });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+  vi.mocked(staffFetch)
+    .mockResolvedValueOnce(Response.json({ code: "storage_unavailable" }, { status: 503 }))
+    .mockResolvedValueOnce(new Response("Tool\nDrill"));
 
+  await expect(savePreparedReport(path, "report.csv")).rejects.toMatchObject({
+    status: 503, code: "storage_unavailable",
+  });
+  expect(click).not.toHaveBeenCalled();
   await savePreparedReport(path, "report.csv");
-
-  expect(staffRequest).toHaveBeenCalledWith(`${path}-ticket`, { method: "POST" });
-  expect(submit).toHaveBeenCalledOnce();
-  expect(staffFetch).not.toHaveBeenCalled();
-  expect(document.querySelector('input[name="ticket"]')).toBeNull();
+  expect(staffFetch).toHaveBeenNthCalledWith(1, path, {});
+  expect(staffFetch).toHaveBeenNthCalledWith(2, path, {});
+  expect(objectUrl).toHaveBeenCalledOnce();
+  expect(click).toHaveBeenCalledOnce();
 });
 
 it("pipes the prepared response to an available file writer", async () => {

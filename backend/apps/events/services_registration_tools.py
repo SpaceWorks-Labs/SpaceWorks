@@ -134,6 +134,15 @@ def restore_registration(registration, *, actor):
                           and max(event.payment_amount if ticket is None else ticket.amount,
                                   locked.quoted_amount or 0) > 0),
     )
+    replacements = event.registrations.exclude(pk=locked.pk)
+    identity = Q(email=locked.email) & ~Q(status=EventRegistration.Status.CANCELLED)
+    if locked.email_hash_generation_id and locked.email_exact_hash:
+        identity |= Q(email_hash_generation_id=locked.email_hash_generation_id,
+                      email_exact_hash=locked.email_exact_hash) & ~Q(status=EventRegistration.Status.CANCELLED)
+    if locked.member_id:
+        identity |= Q(member_id=locked.member_id, status__in=(*RESTORABLE, EventRegistration.Status.ATTENDED))
+    if replacements.filter(identity).exists():
+        raise RestoreRefused("duplicate_registration", gettext("A registration already exists for this email."))
     if not registration_is_open(event, now):
         raise RestoreRefused("registration_closed", gettext("Registration for this event is closed."))
     if event.registration_audience == "invite":

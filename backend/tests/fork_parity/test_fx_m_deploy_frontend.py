@@ -26,8 +26,8 @@ def checker():
 
 
 @pytest.mark.parametrize(("base", "endpoint"), [
-    ("https://frontend.example", "https://frontend.example/deployment.json"),
-    ("https://frontend.example:8443/app/", "https://frontend.example:8443/app/deployment.json"),
+    ("https://frontend.example", "https://frontend.example/.well-known/spaceworks-deployment.json"),
+    ("https://frontend.example:8443/app/", "https://frontend.example:8443/app/.well-known/spaceworks-deployment.json"),
 ])
 def test_d1_endpoint_uses_the_configured_https_origin(checker, base, endpoint):
     assert checker.metadata_endpoint(base) == endpoint

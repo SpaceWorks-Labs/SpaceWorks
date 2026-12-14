@@ -28,11 +28,24 @@ def fingerprints(root, backup, host, prior):
     dump, snapshot = directory / backup, directory / host
     if (not receipts.check_private(dump, owner).st_size or not dump.is_file() or not snapshot.is_dir()):
         raise ValueError("Missing backup or host snapshot")
-    result = [receipts.fingerprint(path, owner) for path in (dump, snapshot)]
+    baseline = directory / (backup + ".state.json")
+    if not receipts.check_private(baseline, owner).st_size or not baseline.is_file():
+        raise ValueError("Missing pre-update authority and money snapshot")
+    result = [receipts.fingerprint(path, owner) for path in (dump, snapshot, baseline)]
     if (not all((snapshot / name).is_file() for name in (".env", "VERSION", "docker-compose.prod.yml", "files"))
             or (snapshot / "VERSION").read_text(encoding="utf-8").strip() != prior.partition("-main.")[0]):
         raise ValueError("Host snapshot does not match the previous release")
     return result
+
+
+def loss_fingerprint(root, backup, *, sync=False):
+    path = root / "backups" / ("before-rollback-" + backup.split(".", 1)[0] + ".loss.json")
+    digest = receipts.fingerprint(path, root.stat().st_uid)
+    if sync:
+        with path.open("rb") as handle:
+            os.fsync(handle.fileno())
+        receipts.sync_directory(path.parent)
+    return digest
 
 
 def validate(record, repository):
@@ -90,11 +103,15 @@ def main(action, root, repository, *args):
             raise ValueError("Rollback does not apply to the installed release")
         if record["fingerprints"] != fingerprints(root, record["backup"], record["host"], record["prior"]):
             raise ValueError("Backup or host configuration changed")
+        if record["phase"] != "prepared" and record["loss"] != loss_fingerprint(root, record["backup"]):
+            raise ValueError("Preserved post-update changes differ from the rollback journal")
         print(*(record[key] for key in ("prior", "target", "identity", "backup", "host", "phase")))
     elif action in {"restoring", "restored", "complete"}:
         previous = {"restoring": "prepared", "restored": "restoring", "complete": "restored"}
         if record["phase"] != previous[action]:
             raise ValueError("Invalid rollback phase transition")
+        if action == "restoring":
+            record["loss"] = loss_fingerprint(root, record["backup"], sync=True)
         log(root, record, action)
         record["phase"] = action
         write_record(journal, record)

@@ -227,10 +227,12 @@ manage_py() {  # dir code -> stdout of manage.py shell
 seed_staff() {  # dir: a 0.9.x Space Manager grant, which 0032 stashes and 0069 restores (decision 1573)
   manage_py "$1" 'from django.apps import apps; from django.contrib.auth import get_user_model as U
 g = apps.get_model; s = g("makerspaces", "Makerspace").objects.order_by("pk").first()
-u, _ = U().objects.get_or_create(username="rehearsal-staff", defaults={"email": "staff@example.org"})
 r = g("makerspaces", "MakerspaceRole").objects.filter(makerspace=s, slug="space_manager").first()
-g("makerspaces", "MakerspaceMembership").objects.update_or_create(makerspace=s, user=u,
-    defaults={"role": "space_manager", "assigned_role": r, "status": "active"}); print("SEEDED")' | grep -q '^SEEDED'
+for name in ("rehearsal-staff", "rehearsal-other-manager"):
+    u, _ = U().objects.get_or_create(username=name, defaults={"email": f"{name}@example.org"})
+    g("makerspaces", "MakerspaceMembership").objects.update_or_create(makerspace=s, user=u,
+        defaults={"role": "space_manager", "assigned_role": r, "status": "active"})
+print("SEEDED")' | grep -q '^SEEDED'
 }
 
 staff_kept() {  # dir: the seeded grant is an active staff-track Space Manager membership (objects = community track only)

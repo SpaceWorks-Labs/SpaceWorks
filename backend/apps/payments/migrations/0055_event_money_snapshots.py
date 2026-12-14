@@ -12,8 +12,10 @@ SUBJECT_TABLES = {
 
 BACKFILL = """
 ALTER TABLE payments_payment DISABLE TRIGGER payments_payment_terminal_guard;
+ALTER TABLE payments_ledgerentry DISABLE TRIGGER payments_ledgerentry_l5_guard;
 UPDATE payments_ledgerentry l SET event_id_snapshot = e.id
 FROM events_event e WHERE l.event_id = e.id AND l.makerspace_id = e.makerspace_id;
+ALTER TABLE payments_ledgerentry ENABLE TRIGGER payments_ledgerentry_l5_guard;
 """ + "\n".join(f"""
 UPDATE payments_payment p SET event_id_snapshot = e.id
 FROM {table} s JOIN events_event e ON s.event_id = e.id

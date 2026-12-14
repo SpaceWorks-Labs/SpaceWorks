@@ -110,6 +110,25 @@ describe("PaymentRefundDialog", () => {
     expect(staffRequest).not.toHaveBeenCalled();
   });
 
+  it("uses a new key on a deliberate retry after the provider definitively rejected the refund", async () => {
+    staffRequest
+      .mockRejectedValueOnce(new StructuredApiError(502, { code: "refund_provider_failed" }))
+      .mockRejectedValueOnce(new StructuredApiError(503, { code: "service_unavailable" }));
+    renderDialog();
+    fireEvent.click(screen.getByRole("button", { name: /^Refund / }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/No money was sent back/);
+    fireEvent.change(screen.getByRole("textbox", { name: "Refund amount" }), { target: { value: "25.50" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Reason (optional)" }), { target: { value: "Corrected amount" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Refund / }));
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: /^Refund / }));
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledTimes(3));
+    const [first, second, third] = staffRequest.mock.calls.map(([, init]) => init);
+    expect(second.headers["Idempotency-Key"]).not.toBe(first.headers["Idempotency-Key"]);
+    expect(third.headers["Idempotency-Key"]).toBe(second.headers["Idempotency-Key"]);
+    expect(JSON.parse(second.body)).toEqual({ amount: "25.50", reason: "Corrected amount" });
+  });
+
   it("turns the backend refund codes into readable messages", async () => {
     staffRequest.mockRejectedValue(new StructuredApiError(502, { detail: "The payment provider rejected the refund.", code: "refund_provider_failed" }));
     renderDialog();

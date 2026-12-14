@@ -185,9 +185,9 @@ def test_gzip_encoded_github_responses_are_decoded(github, monkeypatch):
 def test_callback_adopts_pending_imported_memberships(github, monkeypatch):
     adopted = []
     monkeypatch.setattr("apps.accounts.views_github.adopt_pending_memberships_for_user",
-                        lambda user: adopted.append(user.email) or [])
+                        lambda user, *, locked_space_ids: adopted.append((user.email, tuple(locked_space_ids))) or [])
     assert callback(start()).status_code == 200
-    assert adopted == ["primary@example.test"]
+    assert adopted == [("primary@example.test", ())]
 
 
 @pytest.mark.parametrize("linked", [False, True])

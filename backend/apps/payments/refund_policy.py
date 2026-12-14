@@ -66,6 +66,17 @@ def has_local_capture_rail(payment):
     return bool(original_capture_id(payment) or payment.stripe_checkout_session_id or payment.external_order_id)
 
 
+def provider_capture_for_refund(refund):
+    payment = refund.payment
+    key = getattr(refund, "capture_payment_key", "")
+    if not key:
+        return original_capture_id(payment)
+    if not has_local_capture_rail(payment):
+        return ""
+    capture = capture_for_refund(payment, key)
+    return capture.provider_payment_id if capture else ""
+
+
 def refund_capture_keys(payment, capture):
     if capture is None:
         return {""}

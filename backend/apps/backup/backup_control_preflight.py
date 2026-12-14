@@ -11,7 +11,10 @@ from django.core.management.base import CommandError
 from django.db import connections
 from apps.backup import storage
 from apps.backup.digests import ArchiveDigestError, sha256_file, verify_content_ledger
-from apps.backup.import_preflight import ImportPreflightError, _validate_format, _validate_signature
+from apps.backup.import_preflight import (
+    ImportPreflightError, _validate_continuity_secrets, _validate_format, _validate_signature,
+    legacy_restore_objects,
+)
 from apps.backup.import_preflight_bundle import (
     read_bundle_manifest,
     read_json_file,
@@ -62,9 +65,11 @@ def run_restore_preflight(
             raise CommandError("The archive ciphertext differs from the registered SHA-256.")
         if read_bundle_manifest(decrypted_bundle) != manifest:
             raise CommandError("The decrypted manifest differs from the registered manifest.")
-        facts, contents = validate_bundle(decrypted_bundle, manifest, manifest_path, continuity_secrets)
+        facts, contents, continuity = validate_bundle(decrypted_bundle, manifest, manifest_path, continuity_secrets)
         if facts is None:
-            raise CommandError("The archive has no authenticated restore facts.")
+            _validate_continuity_secrets(continuity)
+            _check_legacy_continuity(continuity)
+            legacy_restore_objects(manifest, contents)
         if bundle_path:
             if read_json_file(Path(bundle_path, "manifest.json"), "manifest") != manifest:
                 raise CommandError("The extracted manifest differs from the registered manifest.")
@@ -74,7 +79,7 @@ def run_restore_preflight(
     except (OSError, TypeError) as exc:
         raise CommandError("The restore input is unreadable.") from exc
     _validate_host(
-        manifest, facts["settings"],
+        manifest, facts["settings"] if facts is not None else None,
         current_oci_digest=current_oci_digest,
         build_info=build_info,
         check_setting_policies=check_setting_policies,
@@ -82,6 +87,16 @@ def run_restore_preflight(
     if restore.stage == RestoreOperation.Stage.CLAIMED:
         set_stage(restore_id, RestoreOperation.Stage.PREFLIGHT)
     return "preflight-ok"
+
+
+def _check_legacy_continuity(continuity):
+    mismatched = []
+    for name, value in continuity.items():
+        current = settings.EVENT_STATION_PIN_PEPPER if name == "EVENT_STATION_PIN_PEPPER" else os.environ.get(name, "")
+        if not hmac.compare_digest(current.encode("utf-8"), value.encode("utf-8")):
+            mismatched.append(name)
+    if mismatched:
+        raise ImportPreflightError("continuity_secret_mismatch", f"host continuity differs for {', '.join(sorted(mismatched))}.")
 
 
 def _validate_host(
@@ -116,7 +131,8 @@ def _validate_host(
     current_oci = current_oci_digest or os.environ.get("SPACEWORKS_OCI_DIGEST", "")
     if archived_oci and current_oci and archived_oci != current_oci:
         raise CommandError("Archive and running OCI digests do not match.")
-    check_setting_policies(archived_settings)
+    if archived_settings is not None:
+        check_setting_policies(archived_settings)
     for bucket in (settings.AWS_STORAGE_BUCKET_NAME, settings.PUBLIC_IMAGE_BUCKET):
         try:
             storage.client().head_bucket(Bucket=bucket)

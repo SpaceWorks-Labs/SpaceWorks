@@ -3,6 +3,7 @@ from datetime import date
 
 import pytest
 from django.db import connection
+from django.urls import reverse
 from rest_framework.test import APIClient
 
 from apps.accounts.claim_route_types import LocallyFiltered, ReadOnly
@@ -11,6 +12,7 @@ from apps.accounts.models import User
 from apps.makerspaces import profile_services
 from apps.makerspaces.models import Makerspace, MakerspaceMembership, MakerspaceRole
 from apps.makerspaces.models import AccountTimelineEntry as ProfileTimelineEntry
+from tests.return_helpers import make_product
 
 pytestmark = pytest.mark.django_db
 
@@ -28,6 +30,8 @@ READ_ONLY_CASES = (
     ("hardware_requests:equipment-kit-public-list", "HEAD", "kit-list"),
     ("hardware_requests:equipment-kit-public-detail", "GET", "kit-detail"),
     ("hardware_requests:equipment-kit-public-detail", "HEAD", "kit-detail"),
+    ("v1:public-inventory-watch", "GET", "inventory-watch"),
+    ("v1:public-inventory-watch", "HEAD", "inventory-watch"),
     ("member-booking-list", "GET", "bookings"),
     ("member-booking-list", "HEAD", "bookings"),
     ("presence-current", "GET", "presence"),
@@ -121,6 +125,15 @@ def test_every_read_only_policy_executes_without_database_writes(
             profile=profile, kind="experience", title="Existing owned entry", start=date(2026, 1, 1),
         )
         timeline_id = entry.pk
+    if case == "inventory-watch":
+        space.public_inventory_enabled = True
+        space.enabled_modules = sorted({*space.enabled_modules, "public_inventory"})
+        space.enabled_features = sorted({*space.enabled_features, "loans.enabled", "inventory.notify_when_back"})
+        space.save(update_fields=["public_inventory_enabled", "enabled_modules", "enabled_features"])
+        product = make_product(space, total_quantity=1, available_quantity=0, issued_quantity=1)
+        url = reverse(view_name, kwargs={"makerspace_slug": space.slug, "pk": product.pk})
+    else:
+        url = case_url(case, space, membership, timeline_id)
     writes = []
 
     def capture(execute, sql, params, many, context):
@@ -129,12 +142,14 @@ def test_every_read_only_policy_executes_without_database_writes(
         return execute(sql, params, many, context)
 
     with connection.execute_wrapper(capture):
-        response = client.generic(method, case_url(case, space, membership, timeline_id))
+        response = client.generic(method, url)
 
     # Machine certifications were retired: the route answers a typed 410 and still writes nothing.
     # kit-detail has no published kit in this fixture: a typed 404, still without a write.
     expected = {"certifications": 410, "kit-detail": 404, "achievement-detail": 405}.get(case, 200)
     assert response.status_code == expected, getattr(response, "data", None)
+    if case == "inventory-watch":
+        assert response.data == {"subscribed": False}
     assert writes == []
 
 

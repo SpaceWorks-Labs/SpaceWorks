@@ -2,7 +2,6 @@
 
 from hashlib import sha256
 
-from django.apps import apps
 from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
@@ -142,7 +141,7 @@ def missing_protocol_response(view, name):
 
 
 def _refuse_bulk(view, name):
-    from apps.admin_api.bulk_decisions import BulkFailed, BulkIds
+    from apps.admin_api.bulk_decisions import BulkFailed, BulkIds, _bulk_row
 
     request = view.request
     decision = view.kwargs["decision"]
@@ -159,13 +158,31 @@ def _refuse_bulk(view, name):
     data = serializer.validated_data
     if decision in view.needs_reason and not data["reason"].strip():
         raise ValidationError({"reason": gettext("A reason is required for this decision.")})
-    label, owner_field = BULK_TARGETS[name]
-    owners = dict(apps.get_model(label)._base_manager.filter(pk__in=data["ids"]).values_list("pk", owner_field))
     refused_owner = getattr(request, "source_gate_refused_makerspace_id", None)
     for row_id in data["ids"]:
-        if row_id not in owners or owners[row_id] == refused_owner:
+        with _bulk_row(row_id):
+            owner = _bulk_row_owner(view, name, decision, row_id)
+        if owner == refused_owner:
             raise BulkFailed(row_id, "not_found")
     raise NotFound()
+
+
+def _bulk_row_owner(view, name, decision, row_id):
+    actor = view.request.user
+    if name == "admin-bulk-requests":
+        from apps.accounts.rbac import Action
+        from apps.hardware_requests.review_views import _scoped_request
+
+        action = Action.ACCEPT_REQUEST if decision == "accept" else Action.REJECT_REQUEST
+        return _scoped_request(actor, row_id, action).makerspace_id
+    if name == "admin-bulk-bookings":
+        from apps.bookings.views_admin_booking_actions import _manageable_booking
+
+        return _manageable_booking(actor, row_id).space.makerspace_id
+    from apps.events.event_permissions import MANAGE_REGISTRATIONS
+    from apps.events.views_admin_event_detail import _manageable_registration
+
+    return _manageable_registration(actor, row_id, MANAGE_REGISTRATIONS).event.makerspace_id
 
 
 def _refuse_oauth_consent(request):

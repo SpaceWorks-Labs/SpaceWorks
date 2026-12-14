@@ -5,7 +5,7 @@ The platform surface refuses unservable tenants before any data is read.
 """
 
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import extend_schema, extend_schema_view
 
 from apps.admin_api.permissions import IsActiveSuperAdmin
 from apps.makerspaces.models import Makerspace
@@ -61,6 +61,7 @@ class PlatformTenantReportEstimateView(PlatformTenantReadMixin, ReportEstimateVi
     pass
 
 
+@extend_schema_view(get=extend_schema(operation_id="api_v1_admin_platform_analytics_makerspaces_reports_export_jobs_list"))
 class PlatformTenantReportJobView(PlatformTenantReadMixin, ReportExportJobCreateView):
     http_method_names = ["get", "head", "options", "post"]
 

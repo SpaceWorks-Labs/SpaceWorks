@@ -7,6 +7,7 @@ from rest_framework.exceptions import APIException, NotFound, PermissionDenied
 
 from apps.accounts.authentication import SpaceWorksJWTAuthentication
 from apps.accounts.authentication_device import staff_grant_matches_targets
+from apps.accounts.claim_routes import Refused, policy_for
 from apps.apiclients.person_auth import (
     OAuthPersonAuthentication,
     PersonalAccessTokenAuthentication,
@@ -114,6 +115,10 @@ class LockedJWTAuthentication(SpaceWorksJWTAuthentication):
 
     def authenticate(self, request):
         with _discard_admission_writes():
+            match = request.resolver_match
+            if isinstance(policy_for(match.view_name, request.method), Refused):
+                # Preserve the explicit claim refusal before any target validation.
+                return self._authenticate(request, record=False)
             return self.validate(request)
 
     def _enforce_surface(self, user, token, request, *, grant, restricted_ok):

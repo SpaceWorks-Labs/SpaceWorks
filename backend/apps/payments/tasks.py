@@ -12,6 +12,9 @@ def issue_missing_bills_task():
 @shared_task(name="apps.payments.tasks.rebuild_refund_cases_task")
 def rebuild_refund_cases_task():
     from .refund_case_sweeper import rebuild_missed_refund_cases
+    from .refund_dispatch_recovery import resume_refund_dispatches
+
+    resume_refund_dispatches()
     return rebuild_missed_refund_cases()
 
 

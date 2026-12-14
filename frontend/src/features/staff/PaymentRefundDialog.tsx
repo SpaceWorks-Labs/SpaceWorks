@@ -16,6 +16,7 @@ import {
 } from "./paymentsApi";
 import { RefundReceiptFields, useRefundReceipt } from "./RefundReceiptFields";
 import { currencyExponent, paymentMethodLabel } from "../../lib/money";
+import { StructuredApiError } from "../../lib/api/errors";
 import { useOperationId } from "./eventProgramme/useOperationId";
 
 // Client-side mirror of `PaymentRefundRequestSerializer` (positive, at most the currency's decimals) plus the
@@ -49,7 +50,7 @@ export function PaymentRefundDialog({
   const offline = payment.status === "paid_offline";
   const [amount, setAmount] = useState(remaining.toFixed(currencyExponent(payment.currency)));
   const [reason, setReason] = useState("");
-  const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
   const offlineOperationId = useOperationId();
   const receiptState = useRefundReceipt();
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -74,7 +75,12 @@ export function PaymentRefundDialog({
       const key = offlineOperationId([makerspaceId, payment.id, releaseDeposit, payload]);
       mutation.mutate({ body: payload, key });
     } else {
-      mutation.mutate({ body, key: idempotencyKey });
+      const previousError = mutation.error;
+      const rejectedByProvider = previousError instanceof StructuredApiError
+        && previousError.status === 502 && previousError.code === "refund_provider_failed";
+      const key = rejectedByProvider ? crypto.randomUUID() : idempotencyKey;
+      if (rejectedByProvider) setIdempotencyKey(key);
+      mutation.mutate({ body, key });
     }
   };
   const error = validationError ?? (mutation.error ? refundErrorMessage(mutation.error) : null);

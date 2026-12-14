@@ -6,10 +6,12 @@ from pathlib import Path, PurePosixPath
 
 
 CHUNK_SIZE = 1024 * 1024
+DEPLOYMENT_FORMAT_WITH_RESTORE_FACTS = "spaceworks-phase5a-v4"
 SUPPORTED_ARCHIVE_FORMATS = frozenset({
     "spaceworks-phase5a-v1",
     "spaceworks-phase5a-v2",
     "spaceworks-phase5a-v3",
+    DEPLOYMENT_FORMAT_WITH_RESTORE_FACTS,
 })
 
 

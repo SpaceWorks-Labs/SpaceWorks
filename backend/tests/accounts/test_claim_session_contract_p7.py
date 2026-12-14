@@ -183,7 +183,9 @@ def test_every_refused_matrix_entry_returns_403(view_name, method):
     else:
         response = harness.claim_client.generic(method, url)
 
-    assert response.status_code == 403, (view_name, method, response.data)
+    assert (response.status_code, response.data.get("code")) == (403, "permission_denied"), (
+        view_name, method, response.data,
+    )
     assert not DeviceGrant.objects.filter(user=harness.member).exists()
 
 

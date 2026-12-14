@@ -51,6 +51,7 @@ def test_d5_private_readiness_probe_uses_only_status(monkeypatch, capsys, status
     ("ready", 0, 1), ("wrong_revision", 1, 0), ("replaced", 1, 1),
     ("unhealthy", 1, 12), ("slow_ready", 0, 3), ("marker_changed", 1, 1),
     ("marker_missing", 1, 0), ("initial_marker_wrong", 1, 0),
+    ("checkout_after_staging_cleanup", 0, 2),
 ])
 def test_d6_d7_d8_release_proof_binds_label_readiness_and_installed_marker(tmp_path, scenario, exit_code, attempts):
     bash = shutil.which("bash")
@@ -59,7 +60,13 @@ def test_d6_d7_d8_release_proof_binds_label_readiness_and_installed_marker(tmp_p
     marker = tmp_path / ".spaceworks-version"
     if scenario != "marker_missing":
         marker.write_text(("1.0.0" if scenario == "initial_marker_wrong" else VERSION) + "\n", encoding="utf-8")
-    (tmp_path / ".spaceworks-managed-files.json").write_text(
+    checkout = scenario == "checkout_after_staging_cleanup"
+    metadata = tmp_path / ".spaceworks-managed-files.json"
+    if checkout:
+        (tmp_path / ".git").mkdir()
+        (tmp_path / "stage/runtime").mkdir(parents=True)
+        metadata = tmp_path / "stage/runtime/.spaceworks-release.json"
+    metadata.write_text(
         json.dumps({"release": VERSION, "commit": REVISION}), encoding="utf-8",
     )
     script = """
@@ -97,6 +104,14 @@ def test_d6_d7_d8_release_proof_binds_label_readiness_and_installed_marker(tmp_p
         return 9
       fi
     }
+    if [[ "$scenario" == checkout_after_staging_cleanup ]]; then
+      BUNDLE_STAGE="$ROOT/stage"
+      verify_running_release "$5"
+      persist_verified_release "$5"
+      mv "$BUNDLE_STAGE" "$ROOT/stage-removed"
+      BUNDLE_STAGE=
+      [[ ! -e "$ROOT/.spaceworks-managed-files.json" && "$(release_revision "$5")" == "$4" ]]
+    fi
     verify_running_release "$5" 12 installed
     """
     result = subprocess.run(
@@ -106,6 +121,10 @@ def test_d6_d7_d8_release_proof_binds_label_readiness_and_installed_marker(tmp_p
     probes = tmp_path / "probes"
     assert result.returncode == exit_code
     assert (probes.read_text().count("probe") if probes.exists() else 0) == attempts
+    if checkout:
+        assert json.loads((tmp_path / ".spaceworks-deployed-release.json").read_text()) == {
+            "release": VERSION, "commit": REVISION,
+        }
 
 
 @pytest.mark.parametrize(("netlify_revision", "build_revision", "expected"), [
@@ -125,13 +144,14 @@ def test_d9_stamp_validates_revision_configuration(tmp_path, netlify_revision, b
         env["COMMIT_REF"] = netlify_revision
     if build_revision is not None:
         env["SPACEWORKS_BUILD_REVISION"] = build_revision
-    target = tmp_path / "dist/deployment.json"
+    target = tmp_path / "dist/.well-known/spaceworks-deployment.json"
     result = subprocess.run([node, str(script)], cwd=ROOT, env=env, capture_output=True, timeout=15)
     if expected == "error":
         assert result.returncode == 1 and not target.exists()
     else:
         assert result.returncode == 0
         assert json.loads(target.read_text(encoding="utf-8")) == {"revision": expected}
+        assert not (tmp_path / "dist/deployment.json").exists()
         repeated = subprocess.run([node, str(script)], cwd=ROOT, env=env, capture_output=True, timeout=15)
         assert repeated.returncode == 1
         assert json.loads(target.read_text(encoding="utf-8")) == {"revision": expected}
@@ -143,4 +163,8 @@ def test_d10_netlify_stamp_follows_build_and_is_uncached():
     assert package["scripts"]["build:bundle"].startswith("vite build &&")
     config = tomllib.loads((ROOT / "netlify.toml").read_text(encoding="utf-8"))
     assert config["build"]["command"] == "npm run build"
-    assert {"for": "/deployment.json", "values": {"Cache-Control": "no-store"}} in config["headers"]
+    headers = (ROOT / "frontend/public/_headers").read_text(encoding="utf-8")
+    assert "/.well-known/spaceworks-deployment.json\n  Cache-Control: no-store" in headers
+    nginx = (ROOT / "frontend/nginx.conf").read_text(encoding="utf-8")
+    assert "location = /.well-known/spaceworks-deployment.json {" in nginx
+    assert "location = /deployment.json {" not in nginx

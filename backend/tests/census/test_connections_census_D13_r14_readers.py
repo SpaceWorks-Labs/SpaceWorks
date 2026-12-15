@@ -27,8 +27,36 @@ def test_direct_reader_reads_its_switch_both_ways(name, key):
         case.seed(space)
     on = case.expect(key, True)
     off = on if upstream_switch(key)[0] == 'none' else case.expect(key, False)
-    reader_cycle(space, key, lambda: case.call(space, key), expected_on=on, expected_off=off, readers={case.reader})
+    off_only = ()
+    if name == 'r25a_contact_code':
+        import inspect
+        from apps.hardware_requests.public_contact_views import RequestContactCodeView
 
+        source, first_line = inspect.getsourcelines(RequestContactCodeView.post)
+        offsets = [index for index, line in enumerate(source)
+                   if line.strip() == 'require_feature(makerspace, "loans.enabled")']
+        assert len(offsets) == 1
+        off_only = ((case.reader[0], first_line + offsets[0]),)
+    reader_cycle(space, key, lambda: case.call(space, key), expected_on=on, expected_off=off,
+                 readers={case.reader}, off_only=off_only)
+
+
+@pytest.mark.parametrize('upstream,off', [
+    ('request_workflow', (404, 'module_disabled', 'request_workflow')),
+    ('feature:inventory.self_checkout', (404, 'feature_disabled', 'inventory.self_checkout')),
+])
+def test_problem_report_queue_reads_lending_switches_without_reports(upstream, off):
+    from apps.hardware_requests.models import PublicProblemReport
+    from apps.makerspaces.platform import module_enabled
+    from tests.modules.switch_matrix_helpers import probe
+
+    space = world('d13-problem-report-queue', {'request_workflow'}, features={'inventory.self_checkout'})
+    assert module_enabled(space, 'reports') is False
+    path = f'/api/v1/admin/makerspace/{space.pk}/problem-reports'
+    reader_cycle(space, upstream, lambda: probe(space._d13_settings_client, 'GET', path),
+                 expected_on=(200, None, None), expected_off=off,
+                 readers={('apps/operations/views_problem_reports.py', '_require_problem_reporting')},
+                 retained=(PublicProblemReport.objects.filter(makerspace=space),))
 
 
 def test_tool_return_reads_switch_and_only_refuses_without_a_loan(monkeypatch):

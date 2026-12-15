@@ -7,6 +7,7 @@ from django.utils import timezone
 from apps.audit.models import AuditLog
 from apps.bookings.models import BookableSpace, Booking
 from apps.bookings.services import create_booking
+from apps.machines.access_grants import can_use
 from apps.machines.models import Machine, MachineAccessGrant
 from apps.machines.models_membership_scope import MembershipMachineScope
 from apps.makerspaces.models import MakerspaceMembership
@@ -55,9 +56,11 @@ def test_approval_refuses_machine_access_that_expired_after_submission():
         granted_by=w.staff, granted_at=now - timedelta(days=1), expires_at=now + timedelta(days=4))
     booking = create_booking(resource, actor=member, member=member, starts_at=now + timedelta(days=2),
                              ends_at=now + timedelta(days=2, hours=1))
+    assert (booking.member_id, booking.space.machine_id, booking.status) == (member.pk, machine.pk, Booking.Status.PENDING)
     MachineAccessGrant.objects.filter(pk=grant.pk).update(expires_at=now - timedelta(minutes=1))
+    assert can_use(member, machine, now=now) == (False, "machine_access_expired")
     result = authenticated_client(w.staff).post(reverse("admin-booking-approve", args=[booking.pk]), {}, format="json")
-    assert (result.status_code, result.data["code"]) == (403, "machine_access_expired")
+    assert (result.status_code, result.data.get("code")) == (403, "machine_access_expired"), result.data
     booking.refresh_from_db()
     assert booking.status == Booking.Status.PENDING
     assert not AuditLog.objects.filter(action="booking.approved", target_id=str(booking.pk)).exists()

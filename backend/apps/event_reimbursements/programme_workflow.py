@@ -1,4 +1,7 @@
 """Finance creates policy and its initial fund atomically; PATCH never upserts."""
+from datetime import timedelta
+from decimal import Decimal
+
 from django.utils import timezone
 from apps.makerspaces.local_time import add_local_days
 from apps.events.programme.commands import fingerprint
@@ -97,6 +100,7 @@ def _resume_claim_clock(programme, *, space, actor, now):
     from .work_items import schedule_claim_locked
 
     duration = now - programme.clock_paused_at
+    paused_seconds = str(Decimal(duration // timedelta(microseconds=1)).scaleb(-6))
     fields = ("effective_due_at", "info_due_at", "appeal_due_at")
     claims = ReimbursementClaim.objects.select_for_update().filter(
         event_id=programme.event_id, domain_closed_at__isnull=True,
@@ -112,9 +116,9 @@ def _resume_claim_clock(programme, *, space, actor, now):
         claim.save(update_fields=[*fields, "version", "due_revision"])
         schedule_claim_locked(claim)
         record(actor, "event.reimbursement.claim_deadline_resumed", makerspace=space, target=claim,
-               meta={"paused_seconds": duration.total_seconds(), "due_revision": claim.due_revision})
+               meta={"paused_seconds": paused_seconds, "due_revision": claim.due_revision})
     record(actor, "event.reimbursement.claim_clock_resumed", makerspace=space, target=programme,
-           meta={"paused_at": programme.clock_paused_at.isoformat(), "paused_seconds": duration.total_seconds()})
+           meta={"paused_at": programme.clock_paused_at.isoformat(), "paused_seconds": paused_seconds})
     programme.clock_paused_at = None
     programme.save(update_fields=["clock_paused_at"])
 

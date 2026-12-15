@@ -82,7 +82,6 @@ STATES = (
     ('apps/card_designs/models_designs.py::CardDesignAsset.Kind', '10ba48a979810d2f2b390506a26f2cdaf39e8eeaa9f7d5694cba9191ddf962b5'),
     ('apps/card_designs/models_fonts.py::CardFont.State', '76d9968f11f332b27ea8c24af921c37313ad41231b38175aeff6cb0d6a93c501'),
     ('apps/card_designs/models_holders.py::CardVerifyToken.Retired', 'e0ed3bcfe6011dbd61c26036db2554c09c6d6484b3ee7ed7598958336cc5ec55'),
-    # 1290 sweep: adds the programme invitation job kind; its reviewed guard still holds at backend/apps/card_designs/jobs.py:63 (enqueue still refuses kinds outside CardJob.Kind.values)
     ('apps/card_designs/models_jobs.py::CardJob.Kind', 'd99618382441ea9bab3b521b3f1003935c9c6a01ca90477a635f99d013502ecf'),
     ('apps/card_designs/models_jobs.py::CardJob.State', 'd5cbfabe5081f464b8fa956db0d195e7a4ba66e8b34d6b9bc38c5dca246a8651'),
     ('apps/card_designs/models_policy.py::CardApprovalSetting.Group', '6ce05bc162fc1d54a808eab26a4575d3c4fcd787ae272d7e35457a0d7b3b25ad'),
@@ -171,7 +170,6 @@ STATES = (
     ('apps/forms_quiz/models.py::QuizAttempt.Status', 'c6648e60101c9c438e04693310165a2f0d07444e909dec3de6ffb2bfa59bded3'),
     ('apps/groupings/models.py::GroupingDimension.Kind', '2b302cd1a2bf1f8c86487420068bb9f6dc7e9e6c8e88b39d67c844fed3b08913'),
     ('apps/hardware_requests/asset_link_models.py::HardwareRequestItemAsset.Outcome', '9d30968bec986492be0ef26717e534e5e2ac02d9660cc269ba7699cd68674cf5'),
-    # 1290 sweep: marks status labels for translation; its reviewed guard still holds at backend/apps/hardware_requests/models.py:11 (the stored TextChoices values remain identical)
     ('apps/hardware_requests/models.py::HardwareRequest.Status', '333280568464949c4fe486cd1e0e1fcb05f26cb44746f859cb087e5500b19e29'),
     ('apps/hardware_requests/models_loans.py::LoanWaitlistEntry.Status', '588ca8b5e799c0f3f5ce28b59069b0d0991e06e4a1acc0b08909ebeadc2599da'),
     ('apps/hardware_requests/models_replay.py::ReplayCommand.Resolution', '73b5e8d632129a08588322161bd22ec333f9aeca08b61209ccc6f59afc4763fb'),

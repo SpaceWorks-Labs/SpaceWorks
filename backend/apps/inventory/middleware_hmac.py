@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 from django.conf import settings
 from django.http import JsonResponse
 from django.utils import timezone, translation
+from django.utils.cache import patch_vary_headers
 from rest_framework.exceptions import NotFound
 from apps.apiclients import telemetry
 from apps.apiclients.read_prefixes import requires_signed_read
@@ -79,6 +80,7 @@ class FrontendHMACMiddleware(PublishableKeyMixin, ClientScopeMixin):
         response = JsonResponse({"detail": str(NotFound().detail), "code": "not_found"}, status=404)
         response["Cache-Control"] = "private, no-store"
         response["Referrer-Policy"] = "no-referrer"
+        patch_vary_headers(response, ("Cookie",))
         return response
 
     def _concealed_write_response(self, request):

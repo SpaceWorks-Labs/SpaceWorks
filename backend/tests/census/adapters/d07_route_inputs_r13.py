@@ -26,11 +26,17 @@ ROUTE_FACTS = {
     # documented example (an int setting inside its bounds).
     "admin-eligibility-area": {"rule": {"audience": "signed_in"}},  # eligibility_schema: a closed rule language
     "admin-makerspace-security-settings": {"values": {"security.staff_session_max_hours": 24}},
+    "admin-presence-my-screen-privacy": {"hidden_from_screens": True},
 }
 
 
 def route_inputs(operation, world):
     facts = dict(ROUTE_FACTS.get(operation.bare_name, {}))
+    if (operation.bare_name, operation.method) == ("admin-machine-required-quiz", "PATCH"):
+        from apps.forms_quiz.models import Quiz
+        from tests.census.adapters.d07_models import local_row
+
+        facts["quiz_id"] = local_row(Quiz, world).pk
     if operation.bare_name == "admin-makerspace-card-brand-kit" and operation.method == "PUT":
         from apps.card_designs.models import CardBrandKit
         row = CardBrandKit.objects.filter(makerspace=world.space).first()

@@ -322,7 +322,7 @@ def test_req20_fix_shelf_checks_the_locked_asset_when_the_initial_read_is_stale(
 
     def get_with_stale_initial_status(queryset, *args, **kwargs):
         row = original(queryset, *args, **kwargs)
-        if queryset.model is InventoryAsset and row.pk == unit.pk and not queryset.query.select_for_update:
+        if isinstance(row, InventoryAsset) and row.pk == unit.pk and not queryset.query.select_for_update:
             row.status = S.AVAILABLE
         return row
 

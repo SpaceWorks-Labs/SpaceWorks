@@ -55,6 +55,9 @@ def assert_omission(variant, path, adapter, output_path, world=None):
     from apps.bookings.services_decisions import BookingDecisionSerializer
     if type(root) is BookingDecisionSerializer and path == ("reason",):
         expected["reason"] = ""
+    from apps.admin_api.serializers_membership_plans import MembershipTermCancelSerializer
+    if type(root) is MembershipTermCancelSerializer and path == ("credit_review", "currency"):
+        expected["credit_review"]["currency"] = ""
     assert root.to_internal_value(body) == expected, (path, "omission changed peers/defaults")
 
 

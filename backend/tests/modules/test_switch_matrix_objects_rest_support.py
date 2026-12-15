@@ -266,6 +266,21 @@ def prove(case, prepared, operation=None):
     original = switch(space, key)
     off_code = dict(operation.off_codes).get(key, operation.feature_code if "." in key else operation.module_code)
     probe_foreign(operation, foreign, url, body, native, disabled=key)
+    if operation.name == "admin-event-reimbursement-claim-extend" and key == "event_reimbursements":
+        # Retained finance can extend an existing claim when intake is off.
+        # The separate Events-off case still requires a refusal with no writes.
+        assert retained(objects) == before and domain_rows() == rows
+        extended = successful(client, operation, url, body, objects)
+        written = domain_rows()
+        switch(space, key, original=original)
+        assert domain_rows() == written
+        probe_foreign(operation, foreign, url, body, native)
+        with no_domain_writes():
+            replay = send(client, operation, url, body)
+        assert response_pair(replay) == (operation.status, operation.code)
+        assert replay.data == extended.data
+        assert domain_rows() == written
+        return
     with no_domain_writes():
         response = send(client, operation, url, body)
     assert response_pair(response) == (404, off_code), (case, getattr(response, "data", None))

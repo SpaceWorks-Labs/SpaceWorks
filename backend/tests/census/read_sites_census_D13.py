@@ -56,6 +56,11 @@ READ_PROOFS.update({
     ("apps/card_designs/views_print_face.py", "DeskPrintRecordMixin.post", "feature:membership.card_desk_print"):
         "tests/census/test_connections_census_D13_r14_readers.py::test_desk_print_batch_reads_locked_feature_and_records_once",
 })
+READ_PROOFS.update({
+    ("apps/operations/views_problem_reports.py", "_require_problem_reporting", upstream):
+        "tests/census/test_connections_census_D13_r14_readers.py::test_problem_report_queue_reads_lending_switches_without_reports"
+    for upstream in ("request_workflow", "feature:inventory.self_checkout")
+})
 
 # Reviewed N/A reasons (checked premises) are not generated behaviour proofs; they are cited as `NA:` and validated by `_check`.
 from tests.census.r21_na_census_D13 import lane_na_proofs, na_proofs  # noqa: E402
@@ -108,7 +113,7 @@ def observed(call):
         sys.settrace(previous)
 
 
-def reader_cycle(space, upstream, call, *, expected_on, expected_off, readers, retained=(), lines=None):
+def reader_cycle(space, upstream, call, *, expected_on, expected_off, readers, retained=(), lines=None, off_only=()):
     """Run the downstream reader, not a replacement gate or the app's unrelated home route.
 
     `lines` narrows the required sites for a reader whose other lines for this key are proven structurally
@@ -122,6 +127,7 @@ def reader_cycle(space, upstream, call, *, expected_on, expected_off, readers, r
                 for path, function, line in sites if (path, function) in readers
                 and (lines is None or line in lines)}
     assert required, (upstream, readers, "reader has no discovered read site")
+    assert set(off_only) <= required, (upstream, "stale off-only read", off_only)
     from tests.census.switches_census_D13 import upstream_switch
     if upstream_switch(upstream)[0] == "none":
         import pytest
@@ -155,9 +161,12 @@ def reader_cycle(space, upstream, call, *, expected_on, expected_off, readers, r
                         set_feature(space, key, on=True)
         result, executed = observed(call)
         assert result == expected, (upstream, phase, result, expected)
-        assert required <= executed, (upstream, phase, "unexecuted reads", sorted(required - executed))
-        assert {(path, line, upstream) for path, line in required} <= executed.switches, (
+        expected_reads = required if phase == "off" else required - set(off_only)
+        assert expected_reads <= executed, (upstream, phase, "unexecuted reads", sorted(expected_reads - executed))
+        assert {(path, line, upstream) for path, line in expected_reads} <= executed.switches, (
             upstream, phase, "reader line ran but the switch operand did not", executed.switches)
+        if phase != "off":
+            assert not {(path, line, upstream) for path, line in off_only} & executed.switches
         assert snapshot(retained) == before, (upstream, phase, "retained data changed")
 
 

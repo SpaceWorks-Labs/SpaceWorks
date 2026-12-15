@@ -153,6 +153,9 @@ def test_completion_bindings_are_exact_live_nonexempt_sites():
     ("client.head_object(Bucket='private', Key='key')", ("storage",)),
     ("client.get_paginator('list_objects').paginate(Bucket='private')", ("storage", "local_sdk")),
     ("client.v1.refunds.create(params={})", ("stripe",)),
+    ("refunds = client().v1.refunds\nrefunds.list(params={})", ("stripe",)),
+    ("from django.core.mail import EmailMessage\nfrom django.core.mail.backends.console import EmailBackend\n"
+     "EmailMessage(connection=EmailBackend(stream=stream)).send()", ()),
     ("message.send()", ("mail",)),
     ("self.get_object()", ()),
     ("(self.browser or client(public=True)).generate_presigned_post()", ("local_sdk",)),

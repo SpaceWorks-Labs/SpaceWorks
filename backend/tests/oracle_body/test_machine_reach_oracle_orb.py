@@ -98,7 +98,7 @@ def test_a_receipt_list_of_a_row_the_stream_scope_hides_answers_like_a_missing_i
     same(client.get(url(hidden.pk)), client.get(url(MISSING)))
 
 
-# ---- stubbed twins (rule 1135): put the stock `get_object_or_404` back and the body tells the two apart ----------------
+# ---- stubbed twins (rule 1135): restore the stock lookup at the boundary that handles the missing ID -----------------
 @pytest.mark.parametrize("module,call", (
     ("apps.admin_api.views_machine_access", "revoke"),
     ("apps.admin_api.views_machine_session_settings", "settings"),
@@ -108,9 +108,15 @@ def test_a_receipt_list_of_a_row_the_stream_scope_hides_answers_like_a_missing_i
 ))
 def test_the_stock_lookup_is_the_stubbed_twin_that_tells_an_out_of_reach_row_from_a_missing_one_orb(monkeypatch, module, call):
     import importlib
+    from unittest.mock import Mock
 
     from django.shortcuts import get_object_or_404
-    monkeypatch.setattr(importlib.import_module(module), "get_or_bare_404", get_object_or_404)
+    if call in {"revoke", "payment"}:
+        model = MachineAccessGrant if call == "revoke" else Payment
+        lookup = Mock(side_effect=lambda view, _name: get_object_or_404(model, pk=view.kwargs["pk"]))
+        monkeypatch.setattr("apps.tenant_migration.locked_request.refuse_missing_target", lookup)
+    else:
+        monkeypatch.setattr(importlib.import_module(module), "get_or_bare_404", get_object_or_404)
     # decision 1236: the handler now rewrites the stock text too; switch that layer off so the twin still proves the lookup swap
     monkeypatch.setattr("apps.hardware_requests.exceptions.bare_lookup_miss", lambda response: response)
     space, printer_type, _lt, printer, _l, client, _user = lab(f"orb-twin-{call}")
@@ -133,5 +139,8 @@ def test_the_stock_lookup_is_the_stubbed_twin_that_tells_an_out_of_reach_row_fro
         hidden = ToBuyItem.objects.create(makerspace=space, kind="hardware", name="Crimp tool", quantity=1)
         real = client.get(reverse("procurement:to-buy-receipt-list", args=[hidden.pk]))
         gone = client.get(reverse("procurement:to-buy-receipt-list", args=[MISSING]))
-    assert real.status_code == gone.status_code == 404
+    if call in {"revoke", "payment"}:
+        lookup.assert_called_once()
+    assert (real.status_code, real.json()["code"]) == (404, "not_found")
+    assert (gone.status_code, gone.json()["code"]) == (404, "not_found")
     assert real.content != gone.content

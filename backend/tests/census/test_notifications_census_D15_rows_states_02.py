@@ -165,7 +165,7 @@ STATES = (
     ('apps/payments/models_refund.py::Refund.Status', '9aaf3ca8eedcf3655630f72ebc335f3f986175847ac9f3356c852bafaa19199a'),
     ('apps/payments/models_refund_cases.py::RefundCase.Area', 'aa087e7188744c9049116cf343f5a398756478cff9552f0dd2dddb4ab6f0a6f6'),
     ('apps/payments/models_refund_cases.py::RefundCase.Kind', 'c4d6389c7f7e857a13074f65f270558183b99bd3aa64d32cd6c3a0deb48a646f'),
-    ('apps/payments/models_refund_cases.py::RefundCase.ReasonCode', '11090efc2848370302353509491d98adfcce95ec124d1c837aa18a3f7bf90b97'),
+    ('apps/payments/models_refund_cases.py::RefundCase.ReasonCode', '2a90dbdc3f0a867e01522c00077c22c200c85730eb131150a7895a4128246182'),
     ('apps/payments/models_refund_cases.py::RefundCase.Status', 'c05bba366dbbcdb4753f705a233c979f8f4fd4a7231c0ba18ca9ce3eea0e419e'),
     ('apps/payments/models_refund_cases.py::RefundPolicy.Area', '507be58b1a7bb29569b6eec106735f583d861f2deffd61dc18e0a2cbacaee806'),
     ('apps/payments/models_refund_cases.py::RefundPolicy.PartialMode', '6a2b65e427cbdc4423f0728809960ef14176a07d8c1713061e8cd757a77d93cd'),

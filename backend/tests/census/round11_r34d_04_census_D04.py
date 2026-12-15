@@ -1,8 +1,8 @@
 """Round 34 lane D shard 04 (decisions 627, 760, 1016): backup archive registration, restore preflight, control-record rehydration, drills and retained-object capture (persisted worlds), real function bodies.
 
 * ``archive_import.import_disaster_archive``  the registered archive is completed at the call instant and expires ``retention_days`` ELAPSED days after it (``timedelta(days=N)`` from its own ``completed_at``); storage is a named stand-in
-* ``backup_control_preflight.run_restore_preflight``  an archive is refused once ``expires_at <= now`` (inclusive: refused at ``now``, accepted one microsecond earlier and refused later, for the unreadable manifest)
-* ``restore_control_records.rehydrate_control_record``  a mid-build archive is finalised at the call instant with ``expires_at = completed_at + retention_days`` elapsed days; the carried decision deadline is stored unchanged
+* ``backup_control_preflight.run_restore_preflight``  the selected archive must carry retention metadata. A previously claimed recovery verifies the manifest even after that deadline passes.
+* ``restore_control_records.rehydrate_control_record``  the host record preserves the archive's original completion, expiry, and decision deadline across database replacement.
 * ``restore_drill.run_drill``  a failed drill's report stamps ``started_at`` and ``finished_at`` with the call instant (``age-keygen`` and the object download are named stand-ins; the digest check fails for real)
 * ``object_reference_legacy.collect_retained`` / ``object_reference_capture.build_object_ownership_plan``  a ready event asset whose ``expires_at <= capture instant`` refuses capture (retention finalisation required), one microsecond earlier it is captured with its size and hash
 """
@@ -60,43 +60,77 @@ def preflight(case, patch):
     actor = User.objects.create_superuser(username="r34d-preflight-" + case.name, password="secret")
     arguments = dict(current_oci_digest="", bundle_path=None, encrypted_file=None, decrypted_bundle=None, continuity_secrets=None,
                      build_info=dict, check_setting_policies=lambda settings: None)
-    # An archive's expiry is immutable, so every probe is its own archive (and its own terminal restore row).
-    for expires_at, live in ((at + EDGE, True), (at, False), (at - EDGE, False)):
-        archive = BackupArchive.objects.create(scope=BackupArchive.Scope.DEPLOYMENT, status=BackupArchive.Status.AVAILABLE, age_encrypted=True,
-                                               object_key=f"backup-archives/deployment/{uuid.uuid4()}.tar.age", expires_at=expires_at)
+    # An archive's expiry is immutable, so every probe has an independent archive and claimed restore.
+    for expires_at in (at + EDGE, at, at - EDGE, None):
+        status = BackupArchive.Status.RUNNING if expires_at is None else BackupArchive.Status.AVAILABLE
+        archive = BackupArchive.objects.create(scope=BackupArchive.Scope.DEPLOYMENT, status=status, age_encrypted=True,
+                                               object_key=f"backup-archives/deployment/{uuid.uuid4()}.tar.age",
+                                               completed_at=at - timedelta(days=1) if expires_at else None,
+                                               expires_at=expires_at)
         restore = RestoreOperation.objects.create(archive=archive, kind=RestoreOperation.Kind.DISASTER, requested_by=actor,
-                                                  requested_by_username_snapshot=actor.username, stage=RestoreOperation.Stage.FAILED)
+                                                  requested_by_username_snapshot=actor.username, fencing_token=uuid.uuid4(),
+                                                  stage=RestoreOperation.Stage.CLAIMED)
         try:
             run_restore_preflight(restore.pk, "/nonexistent/r34d/manifest.json", **arguments)
         except CommandError as refusal:
-            # Live: the archive passes the expiry gate and the (deliberately absent) manifest is the next refusal.
-            assert ("unreadable" in str(refusal)) is live, (case.name, expires_at, str(refusal))
-            assert ("not a completed age-encrypted" in str(refusal)) is (not live), (case.name, expires_at, str(refusal))
+            expected = ("The selected archive is not a completed age-encrypted deployment backup."
+                        if expires_at is None else
+                        "Import preflight refused [component_policy]: the extracted manifest file is unreadable.")
+            assert str(refusal) == expected, (case.name, expires_at)
+            restore.refresh_from_db()
+            assert (restore.stage, restore.decision) == (RestoreOperation.Stage.CLAIMED,
+                                                         RestoreOperation.Decision.PENDING)
             continue
         raise AssertionError((case.name, expires_at, "expected a refusal"))
 
 
 def rehydrate(case, patch):
     from apps.backup.models import BackupArchive, RestoreOperation
+    from apps.backup.outer_manifest import manifest_digest
     from apps.backup.restore_control_records import rehydrate_control_record
     at = case.now
     freeze(patch, at)
-    _retention()
-    archive_id = uuid.uuid4()
-    BackupArchive.objects.create(id=archive_id, scope=BackupArchive.Scope.DEPLOYMENT, status=BackupArchive.Status.RUNNING,
-                                 object_key=f"backup-archives/deployment/{archive_id}.tar.age", build_holder=uuid.uuid4())
-    deadline = at + timedelta(hours=1)
+    archive_id, restore_id = uuid.uuid4(), uuid.uuid4()
+    manifest_data = {"archive_id": str(archive_id)}
+    completed, expires, deadline = at - timedelta(days=7), at - EDGE, at - timedelta(hours=1)
+    archive_facts = {"id": str(archive_id), "object_key": f"backup-archives/deployment/{archive_id}.tar.age",
+                     "sha256": "a" * 64, "size_bytes": 256, "manifest_sha256": manifest_digest(manifest_data),
+                     "completed_at": completed.isoformat(), "expires_at": expires.isoformat()}
+    record = {"restore_id": str(restore_id), "kind": RestoreOperation.Kind.DISASTER, "decision": "reset",
+              "decision_deadline_at": deadline.isoformat(), "archive": archive_facts}
     with tempfile.TemporaryDirectory() as folder:
         control, manifest = Path(folder, "control.json"), Path(folder, "manifest.json")
-        control.write_text(json.dumps({"decision": "proceed", "decision_deadline_at": deadline.isoformat()}), encoding="utf-8")
-        manifest.write_text(json.dumps({"archive_id": str(archive_id)}), encoding="utf-8")
-        restore_id = uuid.uuid4()
+        control.write_text(json.dumps(record), encoding="utf-8")
+        manifest.write_text(json.dumps(manifest_data), encoding="utf-8")
         rehydrate_control_record(restore_id, {"archive_id": str(archive_id), "kind": RestoreOperation.Kind.DISASTER,
                                               "control_record": str(control), "manifest": str(manifest)})
     archive = BackupArchive.objects.get(pk=archive_id)
     assert archive.status == BackupArchive.Status.AVAILABLE
-    assert archive.completed_at == at and archive.expires_at == at + timedelta(days=RETENTION_DAYS), (case.name, archive.expires_at)
-    assert RestoreOperation.objects.get(pk=restore_id).decision_deadline_at == deadline, case.name
+    assert (archive.completed_at, archive.expires_at, archive.archive_sha256) == (completed, expires, "a" * 64)
+    restore = RestoreOperation.objects.get(pk=restore_id)
+    assert (restore.stage, restore.decision, restore.decision_deadline_at) == (
+        RestoreOperation.Stage.DB_RESTORING, RestoreOperation.Decision.RESET, deadline)
+
+
+def archive_fields(case, patch):
+    from django.core.management.base import CommandError
+    import pytest
+
+    from apps.backup.outer_manifest import manifest_digest
+    from apps.backup.restore_control_records import _archive_fields
+
+    completed = case.now
+    archive_id = str(uuid.uuid4())
+    manifest = {"archive_id": archive_id}
+    facts = {"id": archive_id, "object_key": f"backup-archives/deployment/{archive_id}.tar.age",
+             "sha256": "a" * 64, "size_bytes": 256, "manifest_sha256": manifest_digest(manifest),
+             "completed_at": completed.isoformat(), "expires_at": (completed + EDGE).isoformat()}
+    result = _archive_fields(facts, manifest, archive_id)
+    assert (result["completed_at"], result["expires_at"]) == (completed, completed + EDGE)
+    for cutoff in (completed, completed - EDGE, (completed + EDGE).replace(tzinfo=None)):
+        with pytest.raises(CommandError) as refused:
+            _archive_fields({**facts, "expires_at": cutoff.isoformat()}, manifest, archive_id)
+        assert str(refused.value) == "The selected archive does not match the restore control record."
 
 
 def drill(case, patch):
@@ -183,6 +217,7 @@ CASES = {
     key(_B + "archive_import", "import_disaster_archive"): import_archive,
     key(_B + "backup_control_preflight", "run_restore_preflight"): preflight,
     key(_B + "restore_control_records", "rehydrate_control_record"): rehydrate,
+    key(_B + "restore_control_records", "_archive_fields"): archive_fields,
     key(_B + "restore_drill", "run_drill"): drill,
     key(_B + "object_reference_legacy", "collect_retained"): retained,
     key(_B + "object_reference_capture", "build_object_ownership_plan"): ownership_plan,

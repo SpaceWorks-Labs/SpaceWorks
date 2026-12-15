@@ -71,17 +71,19 @@ def mark_attended_with_event(
     station_version=None,
     lease=None,
     source_revalidate=None,
+    intent_sha256="",
 ):
     services = _boundary()
     event = services._locked_event(registration.event_id)
     locked = _lock_registration(event, registration.pk)
     return mark_attended_locked(event, locked, actor=actor, source=source,
         operation_id=operation_id, attended_at=attended_at, session_id=session_id,
-        station_version=station_version, lease=lease, source_revalidate=source_revalidate)
+        station_version=station_version, lease=lease, source_revalidate=source_revalidate, intent_sha256=intent_sha256)
 
 
 def mark_attended_locked(event, locked, *, actor, source=EventCheckInEvent.Source.ONLINE,
-                         operation_id=None, attended_at=None, session_id=None, station_version=None, lease=None, source_revalidate=None):
+                         operation_id=None, attended_at=None, session_id=None, station_version=None, lease=None,
+                         source_revalidate=None, intent_sha256=""):
     """Sole attendance writer, reusing scanner-owned locked/prepared registration."""
     from .programme_locks import current_locks, assert_lock_context
     context = current_locks(event.pk)
@@ -131,6 +133,7 @@ def mark_attended_locked(event, locked, *, actor, source=EventCheckInEvent.Sourc
         event=event,
         registration=locked,
         operation_id=operation_id,
+        intent_sha256=intent_sha256,
         source=source,
         attended_at=occurred_at,
         actor=actor,

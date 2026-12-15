@@ -9,6 +9,11 @@ to return an empty list without its base action (593). No path-prefix inference.
 # (module, class, methods, clauses). Explicit verbs: inherited/new verbs never
 # acquire coverage silently. The matrix asserts that every exact key is live.
 ROWS = (
+    # Staff can read and change their own screen preference in a space where they hold standing.
+    ("apps.presence.views_screen_privacy", "StaffScreenPrivacyView", "GET PATCH", (("standing_only", ()),)),
+    # Reviewed loans admit either handover action. The selected action also scopes the returned queue.
+    ("apps.hardware_requests.queue_views", "ActiveLoansView", "GET",
+     (("any", ("return_request", "issue_request")),)),
     # Decision 1552 (453cb0a50): gate_local_any_action admits either action and answers 403 to standing staff holding neither;
     # the source deriver no longer sees it. backend/apps/bookings/views_included_hours.py:55-59, admin_api/permissions.py:104-112
     ("apps.bookings.views_included_hours", "MemberIncludedHoursView", "GET",

@@ -32,6 +32,40 @@ def _counted(space, action):
 
 
 @pytest.mark.parametrize("native", [False, True], ids=["web", "native"])
+@pytest.mark.parametrize("route,method", [("container-detail", "PATCH"), ("container-move", "POST")])
+def test_container_reactivation_counts_only_active_boxes(native, route, method):
+    from apps.boxes.models import Box, QrCode
+
+    space, client, _ = object_world(native)
+    first = Box.objects.create(makerspace=space, label="First inactive", is_active=False)
+    second = Box.objects.create(makerspace=space, label="Second inactive", is_active=False)
+    active = Box.objects.filter(makerspace=space, is_active=True)
+    used = active.count()
+    rows = (Box.objects.all(), QrCode.objects.all(), AuditLog.objects.all())
+
+    def enable(box):
+        return send(client, method, reverse(route, args=[box.pk]), {"is_active": True})
+
+    _limit(space, "boxes", used)
+    refused = quota_attempt(lambda: enable(first), key="boxes", phase="refused", querysets=rows,
+                            status=409, code="boxes_quota_reached")
+    assert response_pair(refused) == (409, "boxes_quota_reached")
+    _limit(space, "boxes", used + 1)
+
+    def check_reactivation(response):
+        first.refresh_from_db()
+        assert (response.data["id"], response.data["is_active"], first.is_active) == (first.pk, True, True)
+        assert active.count() == used + 1
+        assert AuditLog.objects.filter(makerspace=space, action="container.moved", target_id=str(first.pk)).count() == 1
+
+    quota_attempt(lambda: enable(first), key="boxes", phase="last_slot", querysets=rows,
+                  status=200, check=check_reactivation)
+    refused = quota_attempt(lambda: enable(second), key="boxes", phase="refused", querysets=rows,
+                            status=409, code="boxes_quota_reached")
+    assert response_pair(refused) == (409, "boxes_quota_reached")
+
+
+@pytest.mark.parametrize("native", [False, True], ids=["web", "native"])
 def test_report_export_creator_zero_last_slot_and_next_are_exact(native):
     space, client, _ = object_world(native)
     url = reverse("report-export", kwargs={"makerspace_id": space.pk, "report_key": "active-loans"}) + "?format=csv"

@@ -113,7 +113,8 @@ def programme_join(world):
 
     actor = verified_actor(world)
     with boundary_tenant_write(world.space.pk):
-        org = Organization.objects.create(name="D09 programme organisation", slug=f"org-{world.space.slug}")
+        org = Organization.objects.create(name="D09 programme organisation", slug=f"org-{world.space.slug}",
+                                          public_profile_enabled=True)
         OrganizationMakerspace.objects.create(organization=org, makerspace=world.space, relationship="owner")
         row = services.create(actor, org, world.space, {"name": "Census Programme"})
         services.update(actor, row, {"status": "active", "registration_open": True, "photo_mode": "none"})

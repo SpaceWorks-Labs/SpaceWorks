@@ -6,7 +6,7 @@ forwarded ``now`` / ``timezone.now()`` the targets compare against. The object s
 them at call time, so the wrappers are installed on their import names); ``expire_asset`` and ``purge_payees`` touch no storage.
 
 * ``tasks.run_due_retention_task``    one subject: an ABANDONED upload (``created_at + 24 h <= now``, inclusive) is expired by ``asset_id=``; a settled obligation's payee is purged by ``obligation_id=`` once
-  ``purge_due_at <= now`` (inclusive); both without passing a ``now`` (the task reads the clock); naming both or neither subject is refused; a closed recovery fence returns ``recovery_blocked``
+  ``purge_due_at <= now`` (inclusive); both without passing a ``now`` (the task reads the clock); naming both or neither subject is refused; a closed recovery fence refuses the task before dispatch
 * ``tasks.sweep_retention_task``      the page sweep passes ONE ``now`` to both targets: the same abandoned upload expires and the same payee purges, at the same instant
 * ``tasks.recover_finance_work_task`` validates ``uploaded`` assets of spaces with Events + reimbursements (the upload that is still within its 24 h life is validated, the one past it is not) and retries
   due cleanup locators (``next_attempt_at <= now``, inclusive) through ``delete_one``
@@ -25,6 +25,24 @@ from tests.census.scenarios_census_D04 import EDGE, key
 def _normal():
     from apps.backup.models import DeploymentRecoveryState
     DeploymentRecoveryState.objects.update_or_create(pk=1, defaults={"mode": DeploymentRecoveryState.Mode.NORMAL})
+
+
+def _assert_recovery_blocked(invoke, **kwargs):
+    import pytest
+
+    from apps.backup.models import DeploymentRecoveryState
+    from apps.payments.event_payouts.attachment_models import FinanceAttachment
+    from apps.payments.event_payouts.cleanup_models import FinanceObjectCleanup, FinanceSweepCursor
+    from apps.payments.event_payouts.payee_models import EventPayeeRevision
+    from apps.tenant_migration.task_gate import DeploymentRecoveryTaskBlocked
+
+    DeploymentRecoveryState.objects.filter(pk=1).update(mode=DeploymentRecoveryState.Mode.QUIESCED)
+    models = FinanceAttachment, FinanceObjectCleanup, FinanceSweepCursor, EventPayeeRevision
+    before = [list(model.objects.order_by("pk").values()) for model in models]
+    with pytest.raises(DeploymentRecoveryTaskBlocked) as refusal:
+        invoke(**kwargs)
+    assert str(refusal.value) == "Deployment recovery mode blocks background work."
+    assert [list(model.objects.order_by("pk").values()) for model in models] == before
 
 
 def _settled(b, patch, anchor):
@@ -65,9 +83,7 @@ def run_due(invoke, case, patch):
         except ValueError:
             raised = True
         assert raised, (case.name, given)
-    from apps.backup.models import DeploymentRecoveryState
-    DeploymentRecoveryState.objects.filter(pk=1).update(mode=DeploymentRecoveryState.Mode.QUIESCED)
-    assert invoke(asset_id=1) == {"recovery_blocked": True}, case.name
+    _assert_recovery_blocked(invoke, asset_id=row.pk)
 
 
 def sweep(invoke, case, patch):
@@ -84,9 +100,7 @@ def sweep(invoke, case, patch):
         assert (counts["expired"], counts["payees_purged"]) == (hit, hit), (case.name, at, counts)
         assert _state(row).state == ("expired" if hit else "uploaded"), (case.name, at, _state(row).state)
         assert (EventPayeeRevision.objects.get(pk=payee.pk).state == "purged") is bool(hit), (case.name, at)
-    from apps.backup.models import DeploymentRecoveryState
-    DeploymentRecoveryState.objects.filter(pk=1).update(mode=DeploymentRecoveryState.Mode.QUIESCED)
-    assert invoke() == {"recovery_blocked": True}, case.name
+    _assert_recovery_blocked(invoke)
 
 
 def recover(invoke, case, patch):
@@ -118,9 +132,7 @@ def recover(invoke, case, patch):
         assert counts["deleted"] == deleted and len(removed) == 2 * deleted, (case.name, at, counts, removed)
         assert (FinanceObjectCleanup.objects.get(pk=locator.pk).deleted_at is not None) is bool(deleted), (case.name, at)
         FinanceObjectCleanup.objects.filter(pk=locator.pk).update(next_attempt_at=None)  # settled: the next probe sees only its own locator
-    from apps.backup.models import DeploymentRecoveryState
-    DeploymentRecoveryState.objects.filter(pk=1).update(mode=DeploymentRecoveryState.Mode.QUIESCED)
-    assert invoke() == {"recovery_blocked": True}, case.name
+    _assert_recovery_blocked(invoke)
 
 
 _T = "payments.event_payouts.tasks"

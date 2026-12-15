@@ -302,3 +302,66 @@ def test_every_optional_field_can_be_omitted_and_declared_empty_values_are_prese
                 contextual = decoder(variant, context=prepared.adapter.context if prepared.adapter else {})
                 assert_omission(variant, path, prepared.adapter, decoded_path(contextual, path),
                                 world=input_factory.world)
+
+
+def test_report_form_ticket_length_is_checked_before_token_parsing(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from rest_framework.exceptions import AuthenticationFailed
+    from rest_framework_simplejwt.exceptions import TokenError
+
+    from apps.operations import report_download_ticket
+
+    parser = Mock(side_effect=TokenError("invalid token"))
+    monkeypatch.setattr(report_download_ticket, "ReportDownloadToken", parser)
+    for data in ({}, {"ticket": ""}, {"ticket": 7}, {"ticket": "x" * 4097}):
+        with pytest.raises(AuthenticationFailed) as refused:
+            report_download_ticket.ReportDownloadAuthentication().authenticate(SimpleNamespace(data=data))
+        assert (refused.value.status_code, refused.value.get_codes()) == (401, "report_download_ticket_invalid")
+    parser.assert_not_called()
+    boundary = "x" * 4096
+    with pytest.raises(AuthenticationFailed) as refused:
+        report_download_ticket.ReportDownloadAuthentication().authenticate(SimpleNamespace(data={"ticket": boundary}))
+    assert (refused.value.status_code, refused.value.get_codes()) == (401, "report_download_ticket_invalid")
+    parser.assert_called_once_with(boundary)
+
+
+def test_renewal_credit_review_checks_the_nested_id_list():
+    from apps.admin_api.serializers_membership_plans import MembershipTermCancelSerializer
+
+    max_id = 9223372036854775807
+    for ids, expected_currency in (([], ""), ([1, max_id], "usd")):
+        parsed = MembershipTermCancelSerializer(data={"credit_review": {"credit_ids": ids, "currency": "USD"}})
+        assert parsed.is_valid(raise_exception=True)
+        assert parsed.validated_data == {"credit_review": {"credit_ids": ids, "currency": expected_currency}}
+    for ids, index, code in (([1, 1], None, "invalid"), ([0], 0, "min_value"),
+                             ([max_id + 1], 0, "max_value")):
+        parsed = MembershipTermCancelSerializer(data={"credit_review": {"credit_ids": ids, "currency": "usd"}})
+        assert parsed.is_valid() is False
+        assert set(parsed.errors) == {"credit_review"} and set(parsed.errors["credit_review"]) == {"credit_ids"}
+        errors = parsed.errors["credit_review"]["credit_ids"]
+        if index is not None:
+            assert set(errors) == {index}
+            errors = errors[index]
+        assert [error.code for error in errors] == [code]
+
+
+def test_kiosk_replay_issue_decodes_nested_evidence_and_requires_the_right_kind():
+    from types import SimpleNamespace
+
+    from apps.hardware_requests.replay_failures import ReplayFailure
+    from apps.hardware_requests.replay_serializers import ReplayEnvelopeSerializer
+    from tests.hardware_requests.replay_helpers import envelope
+
+    body = envelope(SimpleNamespace(), kind="reviewed_issue", payload={"request_id": 1})
+    body["evidence"] = {"evidence_type": "issue", "content_type": "IMAGE/JPEG", "size": 1}
+    parsed = ReplayEnvelopeSerializer(data=body)
+    assert parsed.is_valid(raise_exception=True)
+    assert parsed.validated_data["evidence"] == {
+        "evidence_type": "issue", "content_type": "image/jpeg", "size": 1, "size_bytes": None,
+    }
+    for evidence in (None, {**body["evidence"], "evidence_type": "return"}):
+        with pytest.raises(ReplayFailure) as refused:
+            ReplayEnvelopeSerializer(data={**body, "evidence": evidence}).is_valid(raise_exception=True)
+        assert (refused.value.status, refused.value.code) == (400, "evidence_invalid")

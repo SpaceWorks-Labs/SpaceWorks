@@ -15,6 +15,10 @@ from tests.census.fixtures_census_D02 import no_network, print_store, seed_conte
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_api_contract, pytest.mark.area_audit]
 OPERATIONS = uncovered_operations()
 CLAIM_REVIEW = "admin-event-reimbursement-claim-review"
+CASES = (
+    "apps.events.contributions.views_sponsor_management.SponsorDetailView:DELETE",
+    "apps.maintenance.repairs.views_member.MemberIssueListView:POST",
+)
 
 
 @pytest.fixture
@@ -39,6 +43,117 @@ def factory_case_world(request):
         owner = operation.params["operation"].view_key if operation and "operation" in operation.params else ""
         yield seeded_world(active_event=owner.startswith("apps.events.mentoring."),
                            admission_owner=owner.startswith("apps.events.hackathons.views_application."))
+
+
+@pytest.mark.parametrize("transport", ["browser", "native"])
+def test_sponsor_delete_replay_and_changed_version(factory_case_world, transport):
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from django.urls import reverse
+
+    from apps.audit.models import AuditLog
+    from apps.events.contributions.sponsor_workflow import sponsors_for
+    from apps.events.models import EventCommandReceipt
+    from tests.census.adapters.d02_construction_keys import construction_keys
+    from tests.census.adapters.d02_contribution_world import contributions
+    from tests.census.adapters.d02_telemetry import for_request
+    from tests.census.effects_census_D02 import effects
+    from tests.census.guard_census_D07 import no_domain_writes
+    from tests.census.inventory_census_D07 import answer
+
+    world = factory_case_world
+    route = "events-programme-admin-sponsors-detail"
+    with construction_keys(world.space):
+        contributions(SimpleNamespace(name=route, callback=None), world)
+    event, sponsor = world.objects["event"], world.objects["sponsor"]
+    operation_id = uuid4()
+    path = reverse(route, kwargs={"pk": event.pk, "sponsor_id": sponsor.pk})
+    client = world.clients[transport]
+    receipts = EventCommandReceipt.objects.filter(event=event, actor=world.actor, operation_uuid=operation_id)
+    audit = AuditLog.objects.filter(makerspace=world.space, actor=world.actor,
+                                    action="event.programme.sponsor_deleted", target_id=str(sponsor.pk))
+
+    def delete(version):
+        return client.delete(f"{path}?expected_version={version}", HTTP_IDEMPOTENCY_KEY=str(operation_id))
+
+    assert receipts.count() == audit.count() == 0
+    if transport == "native":
+        before = effects()
+        for version in (sponsor.version, sponsor.version, sponsor.version + 1):
+            with no_domain_writes(route_name=route):
+                response = delete(version)
+            assert answer(response) == (403, "permission_denied"), response.data
+        assert sponsors_for(event).filter(pk=sponsor.pk).exists()
+        assert receipts.count() == audit.count() == 0
+        unchanged(before)
+        return
+
+    telemetry = for_request(world, path, None, "DELETE")
+    first = telemetry.send(lambda: delete(sponsor.version))
+    assert answer(first) == (204, None) and first.data is None
+    assert not sponsors_for(event).filter(pk=sponsor.pk).exists()
+    assert receipts.count() == audit.count() == 1
+    assert receipts.get().response_reference == {"id": sponsor.pk}
+    before = effects(telemetry=telemetry)
+    replay = telemetry.send(lambda: delete(sponsor.version))
+    assert answer(replay) == (204, None) and replay.data == first.data
+    conflict = telemetry.send(lambda: delete(sponsor.version + 1))
+    assert answer(conflict) == (409, "idempotency_conflict"), conflict.data
+    assert receipts.count() == audit.count() == 1
+    unchanged(before)
+
+
+@pytest.mark.parametrize("transport", ["browser", "native"])
+def test_member_issue_report_replay_and_changed_description(factory_case_world, transport):
+    from hashlib import sha256
+
+    from django.urls import reverse
+
+    from apps.audit.models import AuditLog
+    from apps.maintenance.models import IssueReport
+    from tests.census.adapters.d02_replay import prepare_replay
+    from tests.census.adapters.d02_telemetry import for_request
+    from tests.census.adapters.d09_mounts import member_booking
+    from tests.census.inventory_census_D07 import answer
+    from tests.modules.test_switch_matrix_objects_rest_support import switch
+
+    world = factory_case_world
+    booking = member_booking(world)
+    feature = "bookings.issue_reporting"
+    switch(world.space, feature, original=sorted(set(world.space.enabled_features) | {feature}))
+    client = world.clients[transport]
+    if transport == "native":
+        client.credentials(**{name: value for name, value in client._credentials.items()
+                              if name != "HTTP_X_MAKERSPACE_ID"})
+    path = reverse("member-issues")
+    report = prepare_replay(world, path, transport=transport, values={
+        "makerspace_id": world.space.pk, "booking_id": booking.pk,
+        "title": "Door latch sticks", "description": "The latch needs adjusting.", "photos": [],
+    })
+    grant = report.prepared.world.native_grant
+    report.telemetry = for_request(world, path, grant, selected=False)
+    changed = report.changed({"description": "The latch needs replacement."})
+    key = report.headers["HTTP_IDEMPOTENCY_KEY"]
+    audit = AuditLog.objects.filter(makerspace=world.space, actor=world.actor, action="issue.reported",
+                                    meta__report_operation=sha256(key.encode()).hexdigest())
+    issued = IssueReport.objects.filter(makerspace=world.space, reporter=world.actor, booking=booking)
+    assert issued.count() == audit.count() == 0
+
+    first = report.send()
+    assert answer(first) == (201, None), first.data
+    issue = issued.get()
+    assert (issue.room_id, issue.source, issue.state) == (booking.space_id, "booking", "reported")
+    assert first.data == {"id": issue.pk, "state": "reported"}
+    assert audit.get().target_id == str(issue.pk)
+
+    before = report.effects()
+    replay = report.send()
+    assert answer(replay) == (200, None) and replay.data == first.data
+    conflict = changed.send()
+    assert answer(conflict) == (409, "idempotency_key_reused"), conflict.data
+    assert issued.count() == audit.count() == 1
+    unchanged(before)
 
 
 def _prepare_replay(operation, world, transport, monkeypatch):

@@ -113,8 +113,9 @@ def test_stripe_poll_preserves_unknown_outcome(site, fault, monkeypatch, caplog)
         result = provider_poll.poll_checkout(payment, SOURCE)
         event, field, pk = "gateway_poll_checkout_failed", "payment_id", 11
     else:
-        result = getattr(provider_poll, site.owner)(refund, SOURCE)
-        event = "gateway_poll_refund_lookup_failed" if site.owner == "find_refund" else "gateway_poll_refund_failed"
+        lookup = site.owner == "_find_stripe_refund"
+        result = (provider_poll.find_refund if lookup else provider_poll.poll_refund)(refund, SOURCE)
+        event = "gateway_poll_refund_lookup_failed" if lookup else "gateway_poll_refund_failed"
         field, pk = "refund_id", 12
     selected.assert_called_once()
     logs = [(r.getMessage(), getattr(r, field, None)) for r in caplog.records
@@ -122,3 +123,13 @@ def test_stripe_poll_preserves_unknown_outcome(site, fault, monkeypatch, caplog)
     if result is not None or logs != [(event, pk)]:
         raise StripeContractFailure(f"expected unknown + {(event, pk)!r}; got {result!r}, {logs!r}")
     assert_sanitized(caplog.records)
+    if site.owner == "_find_stripe_refund":
+        selected.reset_mock()
+        expected = {
+            "malformed": ValueError, "http_503": stripe.APIError,
+            "timeout": stripe.APIConnectionError, "connection": stripe.APIConnectionError,
+        }[fault]
+        with pytest.raises(expected) as refused:
+            provider_poll.find_refund(refund, SOURCE, require_complete=True)
+        assert type(refused.value) is expected
+        selected.assert_called_once_with(params={"payment_intent": "pi_census", "limit": provider_poll.REFUND_PAGE_SIZE})

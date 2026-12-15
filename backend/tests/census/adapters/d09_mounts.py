@@ -43,6 +43,8 @@ def mount_inputs(operation, world):
         elif name in RETURN_ROUTES:
             # 1290 sweep: use actual issued stock and its reserved return evidence; backend/apps/hardware_requests/serializers_handover.py:77-106
             bindings, values = return_command(world, stack.enter_context(return_evidence_io()))
+        elif name == "public-tool-return":
+            values = public_return_inputs(world, stack.enter_context(return_evidence_io()))
         elif name == "admin-card-photo-batch-files":
             # 1290 sweep: retain private bytes through the real photo-batch intake; backend/apps/card_designs/photo_batch.py:84-133
             from tests.census.adapters.d07_sweep_batch05_cards import storage
@@ -70,6 +72,28 @@ def mount_inputs(operation, world):
         else:
             bindings, values = protocol_inputs(name, operation.method, world)
         yield bindings, values
+
+
+def public_return_inputs(world, storage):
+    from apps.boxes.models import QrCode
+    from apps.evidence.models import EvidencePhoto
+    from apps.hardware_requests.self_checkout_workflow import checkout_tool
+    from apps.tenant_migration.gate_runtime import boundary_tenant_write
+    from tests.census.adapters.d07_sweep_batch02_rows import stage_evidence
+    from tests.census.inv_lane_a_01_D07 import _ensure_member
+    from tests.p3_fixbe_helpers import staff_presence
+    from tests.return_helpers import make_product
+
+    _ensure_member(world)
+    with boundary_tenant_write(world.space.pk):
+        staff_presence(world.actor, world.space)
+        product = make_product(world.space, public_self_checkout_enabled=True)
+        qr = QrCode.objects.create(makerspace=world.space, target_type="product", target_id=product.pk)
+        issued = stage_evidence(world, storage, EvidencePhoto.EvidenceType.ISSUE)
+        loan = checkout_tool(world.space, world.actor, qr.payload, evidence_id=issued.pk)
+        returned = stage_evidence(world, storage, EvidencePhoto.EvidenceType.RETURN)
+    world.objects["d09_public_return_loan"] = loan
+    return {"payload": qr.payload, "evidence_id": returned.pk, "remark": "Returned in good condition"}
 
 
 def verified_actor(world):

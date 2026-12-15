@@ -12,7 +12,7 @@ OWNERS = {
     "apps/bookings/services_images.py": ("cleanup_unattached_space_image",),
     "apps/events/programme/cover_finalize.py": ("convert_to_webp",),
     "apps/inventory/public_image_cloud.py": ("_finalize",),
-    "apps/inventory/public_image_promotion.py": ("_snapshot", "finalize"),
+    "apps/inventory/public_image_promotion.py": ("_snapshot", "_discard_staging", "finalize"),
     "apps/machines/job_files.py": ("_reader",),
     "apps/makerspaces/event_asset_work.py": ("perform",),
     "apps/makerspaces/resource_clone.py": ("AssetCopies.cleanup", "AssetCopies.copy_image"),
@@ -20,7 +20,7 @@ OWNERS = {
 }
 
 
-def prepare(site, injected, world, monkeypatch, settings):
+def prepare(site, injected, world, monkeypatch, settings, *, cleanup_path="existing"):
     module = import_module(site.module)
     sdk = injected.sdk
     key = public.build_object_key("event", world.space.pk, ".png")
@@ -58,12 +58,27 @@ def prepare(site, injected, world, monkeypatch, settings):
         else:
             injected.selected_method = "list_object_versions"
             expected = None
-            status = "invalid_image" if site.ordinal == 2 else "ok"
-            if site.ordinal != 1:
-                injected.overrides["get_object"] = _object_reader(injected, key, first_absent=True,
-                    invalid_stage=site.ordinal == 2)
+            status = "invalid_image" if cleanup_path == "invalid" else "ok"
+            if cleanup_path == "existing":
+                def missing_stage(**kwargs):
+                    assert (kwargs["Bucket"], kwargs["Key"]) == (
+                        settings.AWS_STORAGE_BUCKET_NAME, "staging/public-images/" + key)
+                    raise unavailable("NoSuchKey", 404)
+
+                # The private candidate is already absent. Its real absence proof
+                # must finish before the legacy public candidate hits the fault.
+                injected.overrides["list_object_versions"] = lambda **kwargs: {
+                    "Versions": [], "DeleteMarkers": [], "IsTruncated": False,
+                }
+                injected.overrides["head_object"] = missing_stage
+            else:
+                injected.overrides["get_object"] = _object_reader(
+                    injected, key, first_absent=True, legacy_stage=True, invalid_stage=cleanup_path == "invalid")
             value = (status, 8 if status == "invalid_image" else len(injected.data))
             call = lambda: module.finalize(public, key)
+
+            def checks():
+                assert sdk.put_object.call_count == (1 if cleanup_path == "promoted" else 0)
     elif site.owner == "_reader":
         from apps.machines import service_storage
         monkeypatch.setattr(service_storage, "_client", lambda: sdk)
@@ -110,11 +125,12 @@ def prepare(site, injected, world, monkeypatch, settings):
     return call, expected, value, checks
 
 
-def _object_reader(injected, final_key, *, absent=False, first_absent=False, invalid_stage=False):
+def _object_reader(injected, final_key, *, absent=False, first_absent=False, invalid_stage=False, legacy_stage=False):
     count = [0]
     def read(**kwargs):
         count[0] += 1
-        if (absent and kwargs["Key"] == final_key) or (first_absent and count[0] == 1):
+        if ((absent and kwargs["Key"] == final_key) or (first_absent and count[0] == 1)
+                or (legacy_stage and kwargs["Key"] not in {final_key, "staging/" + final_key})):
             raise unavailable("NoSuchKey", 404)
         data = b"notimage" if invalid_stage else injected.data
         body = BytesIO(data)

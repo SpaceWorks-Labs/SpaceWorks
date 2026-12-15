@@ -1,12 +1,13 @@
 """Viewer-side watch routes under ``/api/v1/member/``: the job owner (or the staff member who opened the watch)
 relays signaling, reads the latest frame and ends the watch. Only a watch's own viewer reaches it (404 otherwise),
 and only while ``machines.integrations.video`` is on."""
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.devices import services_adapter_media as media
+from apps.devices.errors import DeviceErrorSerializer
 from apps.devices.openapi_adapter_staff import REQUESTS as DOC_REQUESTS
 from apps.devices.openapi_adapter_staff import RESPONSES as DOC
 from apps.devices.serializers_adapter import WatchSerializer
@@ -22,7 +23,9 @@ class JobOwnerWatchView(APIView):
     throttle_classes = WATCH_START_THROTTLES
 
     @extend_schema(tags=[TAG], summary="Watch the machine running your in-progress request (audited, five minutes)",
-                   request=None, responses={201: WatchSerializer, **ERRORS})
+                   request=None, responses={201: WatchSerializer, **ERRORS,
+                       409: OpenApiResponse(DeviceErrorSerializer, description=(
+                           "Typed conflict, including `watch_already_open` if a watch is open with different options."))})
     def post(self, request, request_id):
         return Response(WatchSerializer(media.start_for_job_owner(request.user, request_id)).data, status=201)
 

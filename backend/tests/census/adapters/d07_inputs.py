@@ -8,6 +8,13 @@ from tests.census.adapters.serializer_factory_D06 import UnsupportedAdapter, _va
 
 
 def input_schema(operation, view, inspector, path, *, world=None):
+    if (getattr(operation, "bare_name", None), operation.method) == ("public-tool-return", "POST") and (
+            world is not None and "d09_public_return_loan" in world.objects):
+        from apps.hardware_requests.self_checkout_serializers import PublicToolScanSerializer
+
+        # The factory sends a signed-in account in a member-accounts space and
+        # omits the checklist query parameter, selecting the actual return.
+        return PublicToolScanSerializer
     # 1290 sweep: only the addressed v1 fixture selects the empty queue or cancel decoder; backend/apps/events/views_broadcasts.py:79-93
     fixtures = {"admin-event-broadcast-cancel": "d07_cancel_campaign", "admin-event-broadcast-queue": "d07_queue_campaign"}
     if world is not None and operation.method == "POST" and getattr(operation, "bare_name", None) in fixtures:

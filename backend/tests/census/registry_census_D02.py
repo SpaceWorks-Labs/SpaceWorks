@@ -16,6 +16,12 @@ class Proof:
 
 
 PROOFS = {
+    "apps.events.contributions.views_sponsor_management.SponsorDetailView:DELETE": Proof(
+        "test_factory_census_D02.py", "test_sponsor_delete_replay_and_changed_version",
+        "test_sponsor_delete_replay_and_changed_version", ("events-programme-admin-sponsors-detail",)),
+    "apps.maintenance.repairs.views_member.MemberIssueListView:POST": Proof(
+        "test_factory_census_D02.py", "test_member_issue_report_replay_and_changed_description",
+        "test_member_issue_report_replay_and_changed_description", ("member-issues",)),
     "apps.events.staged_forms.views_member.StageDraftView:POST": Proof("test_stage_draft_census_D02.py",
         "test_stage_draft_identical_retry_preserves_the_first_status_and_effects",
         "test_stage_draft_changed_version_under_the_same_key_is_a_typed_conflict",

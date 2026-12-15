@@ -88,7 +88,8 @@ class Inventory(ast.NodeVisitor):
     def visit_Assign(self, node):
         value = self.resolved(node.value)
         for target in node.targets:
-            if isinstance(target, ast.Name) and target.id not in value.split("."):
+            if isinstance(target, ast.Name) and (target.id not in value.split(".") or (
+                    ".v1." in value and value.rsplit(".", 1)[-1] == target.id)):
                 self.aliases[target.id] = value
         self.generic_visit(node)
 
@@ -122,6 +123,13 @@ class Inventory(ast.NodeVisitor):
         if not method and callee.startswith(("requests.", "httpx.", "stripe.", "boto3.", "smtplib.")):
             method = callee.rsplit(".", 1)[-1]
         kind = self.classify(callee, method)
+        if kind == "mail" and self._console_mail(node):
+            kind = None
+        if (self.path, self.stack, callee) == (
+                "apps/tenant_migration/http_tenant_authority.py", ["_category_edit"], "view.get_object"
+        ) and not node.args and not node.keywords:
+            # This registered pre-admission callback invokes DRF's category lookup.
+            kind = None
         if kind:
             owner = ".".join(self.stack) or "<module>"
             key = (owner, callee)
@@ -134,6 +142,14 @@ class Inventory(ast.NodeVisitor):
                 kind = "internal_read"
             self.sites.append(Site(self.path, owner, callee, node.lineno, kind, ordinal))
         self.generic_visit(node)
+
+    def _console_mail(self, node):
+        receiver = node.func.value if isinstance(node.func, ast.Attribute) else None
+        if not isinstance(receiver, ast.Call) or self.resolved(receiver.func) != "django.core.mail.EmailMessage":
+            return False
+        return any(keyword.arg == "connection" and isinstance(keyword.value, ast.Call)
+                   and self.resolved(keyword.value.func) == "django.core.mail.backends.console.EmailBackend"
+                   for keyword in receiver.keywords)
 
     def classify(self, callee, method):
         # Framework object lookup and PDF indirect-reference dereferencing are local.

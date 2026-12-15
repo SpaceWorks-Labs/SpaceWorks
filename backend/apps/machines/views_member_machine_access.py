@@ -94,7 +94,7 @@ def _required_tests(user, space, ids, type_ids):
     if not rows:
         return []
     enabled = membership_feature_on(space, "quizzes")
-    passed = set(passing_quiz_ids(user, space)) if enabled else set()
+    passed = set(passing_quiz_ids(user, space).values_list("quiz_id", flat=True)) if enabled else set()
     return [{"machine_id": machine.pk, "machine_name": machine.name,
              "quiz_title": machine.required_quiz.title if enabled and not machine.required_quiz.archived_at else None,
              "passed": machine.required_quiz_id in passed} for machine in rows]

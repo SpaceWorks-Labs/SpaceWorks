@@ -44,3 +44,25 @@ def test_either_wallet_capability_restores_the_shared_credentials_surface(route,
         space.save(update_fields=["enabled_features"])
         # PATCH {} is valid and preserves existing credentials. GET and PATCH are both shared.
         assert probe(client, route[0], url)[:2] == (200, None)
+
+
+@pytest.mark.parametrize("method,suffix,on", [
+    ("GET", "", (200, None, None)),
+    ("POST", "/987654/resolve", (404, "not_found", None)),
+    ("POST", "/987654/triage", (404, "not_found", None)),
+])
+def test_problem_report_routes_follow_lending_with_reports_off(method, suffix, on):
+    space = live_space("sx-problem-lending", set(MODULE_KEYS) - {"reports"} - dependents_closure("reports"))
+    url = f"/api/v1/admin/makerspace/{space.pk}/problem-reports{suffix}"
+    client = root_client()
+    assert probe(client, method, url) == on
+    for feature, refusal in (
+        ("loans.enabled", (404, "module_disabled", "request_workflow")),
+        ("inventory.self_checkout", (404, "feature_disabled", "inventory.self_checkout")),
+    ):
+        space.enabled_features = sorted(set(LIVE_FEATURES) - {feature})
+        space.save(update_fields=["enabled_features"])
+        assert probe(client, method, url) == refusal
+    space.enabled_features = list(LIVE_FEATURES)
+    space.save(update_fields=["enabled_features"])
+    assert probe(client, method, url) == on

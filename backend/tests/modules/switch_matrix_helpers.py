@@ -37,6 +37,7 @@ NEGATIVE_ROUTE_METHODS = {
 }
 _PARAM = re.compile(r"<(?:(?P<conv>\w+):)?(?P<name>\w+)>")
 _UUID = str(uuid.UUID(int=1))
+_PUBLIC_EVENT_FEEDBACK = "/api/v1/public/<slug:makerspace_slug>/events/<uuid:public_token>/feedback/"
 # Successful response data in the reviewed triple, not an error code. Each probe rolls back.
 INVITE_LINK_TEST_CODE = "ieVwjt8B6jpCb9j3l6mkqa_f"
 
@@ -80,6 +81,14 @@ def fill(template, space):
     """Substitute path parameters: the tenant's id/slug where the name says so, a fresh unused id otherwise."""
     def value(match):
         name, conv = match["name"], match["conv"] or "str"
+        if name == "public_token" and template == _PUBLIC_EVENT_FEEDBACK:
+            from tests.events.checkin_helpers import make_event
+
+            if not hasattr(space, "_feedback_probe_token"):
+                # Tenant admission resolves the token first. Keep the event in
+                # the future so the on-state probe still sees a missing form.
+                space._feedback_probe_token = make_event(space, title="Switch matrix feedback").public_token
+            return str(space._feedback_probe_token)
         if name == "kind" and "/calendar-feeds/" in template:
             return "shifts"
         if "makerspace" in name and conv == "int":

@@ -77,7 +77,19 @@ def _waitlist_leave(space, key):
 
 
 def _contact_code(space, key):
-    return http_gated(space, key, 'post', 'hardware_requests:request-contact-code', (space.slug,), {})
+    from django.urls import reverse
+    from rest_framework.test import APIClient
+    from tests.census.inventory_census_D07 import answer
+
+    response = APIClient().post(reverse('hardware_requests:request-contact-code', args=(space.slug,)), {
+        'email': 'd13-contact@example.test', 'website': 'honeypot',
+    }, format='json')
+    result = answer(response)
+    assert result in {(202, None), (404, 'feature_disabled')}, response.data
+    if result == (404, 'feature_disabled'):
+        assert response.data['feature'] == 'loans.enabled'
+        return 'refused'
+    return 'reached'
 
 
 def _submit_branch(space, key):
@@ -138,7 +150,7 @@ def _container_branch(space, key):
     with mock.patch.object(views, 'DirectLoanIssueSerializer', Fake), mock.patch.object(views, 'DirectLoanSerializer'), \
             mock.patch.object(views, '_borrower_for_makerspace'), \
             mock.patch.object(views.direct_loan_workflow, 'issue_direct_loan', side_effect=lambda *a, **k: seen.append(k['container_id'])):
-        views.DirectLoanListCreateView().post(ns(user=actor(), data={}), space.pk)
+        views.DirectLoanListCreateView().post(ns(user=actor(), data={}, headers={}), space.pk)
     return seen[0]
 
 

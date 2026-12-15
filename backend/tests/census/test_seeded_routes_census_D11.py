@@ -84,7 +84,8 @@ def test_each_seeded_write_refuses_silently_then_emits_the_complete_action_set(
     else:
         prepared = world(op, native)
     space, client, objects, url, body = prepared
-    key = keys_for(op)[0]
+    retained_finance = op.name == "admin-event-reimbursement-claim-extend"
+    key = "events" if retained_finance else keys_for(op)[0]
     original = switch(space, key)
     before = list(AuditLog.objects.order_by("pk").values())
     with no_domain_writes():
@@ -93,6 +94,9 @@ def test_each_seeded_write_refuses_silently_then_emits_the_complete_action_set(
     assert response_pair(response) == (404, code), getattr(response, "data", None)
     assert list(AuditLog.objects.order_by("pk").values()) == before
     switch(space, key, original=original)
+    if retained_finance:
+        # The existing claim can still be extended by finance when intake is closed.
+        switch(space, "event_reimbursements")
 
     reimbursement = None
     if op.target == "reimbursement":

@@ -9,6 +9,7 @@ import json
 from tests.census.adapters.d01_domain_fields import fingerprint
 
 SEEDS = {
+    ("apps.admin_api.serializers_membership_plans", "ResolveRenewalCreditReviewSerializer"): ("apps.admin_api.serializers_membership_plans:ResolveRenewalCreditReviewSerializer.validate", "834e0ba3f8cd6b49", '{"credit_ids": [1], "currency": "usd"}'),
     ("apps.events.serializers_broadcasts", "BroadcastCtaSerializer"): ("apps.events.serializers_broadcasts:BroadcastCtaSerializer.validate", "c029a9ab339bef79", '{"kind": "navigation", "label": "Open", "target": "event"}'),
     ("apps.events.hackathons.serializers_commands", "DecisionSubjectInput"): ("apps.events.hackathons.serializers_commands:DecisionSubjectInput.validate", "4aaff9fe535b7483", '{"application_id": 1, "expected_version": 1, "outcome": "reject", "reason_code": "census_reason"}'),
     ("apps.events.judging.serializers", "CriterionInput"): ("apps.events.judging.serializers:CriterionInput.validate_anchors", "fec9c95ff8002cb7", '{"key": "clarity", "label": "Clarity", "weight": "1.0000", "anchors": {"1": "a", "2": "b", "3": "c", "4": "d", "5": "e"}}'),

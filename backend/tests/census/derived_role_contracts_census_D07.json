@@ -103,6 +103,22 @@
    ]
   ]
  },
+ "apps.admin_api.views_assets.InventoryAssetRetireView": {
+  "POST": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "edit_inventory"
+    ]
+   ]
+  ]
+ },
  "apps.admin_api.views_bulk.BulkImportApplyView": {
   "POST": [
    [
@@ -1133,6 +1149,36 @@
   "POST": [
    [
     "filter",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_quiz.MachineQuizView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
     [
      "manage_machines"
     ]
@@ -2394,6 +2440,14 @@
   ]
  },
  "apps.admin_api.views_modules.ModuleUninstallView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
   "POST": [
    [
     "all",
@@ -3042,6 +3096,16 @@
   ]
  },
  "apps.bookings.views_admin_space_detail.BookableSpaceImagePresignView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_admin_space_detail.BookableSpaceReactivateView": {
   "POST": [
    [
     "grant",
@@ -3769,6 +3833,20 @@
      "manage_member_cards"
     ]
    ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_member_cards"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_member_cards"
+    ]
+   ]
   ]
  },
  "apps.card_designs.views_sheet_preview.MemberCardSheetPreviewView": {
@@ -3777,6 +3855,17 @@
     "all",
     [
      "manage_member_cards"
+    ]
+   ]
+  ]
+ },
+ "apps.card_designs.views_staff_card_output.StaffCardPrintFaceView": {
+  "POST": [
+   [
+    "any",
+    [
+     "manage_member_cards",
+     "manage_staff"
     ]
    ]
   ]
@@ -5614,6 +5703,42 @@
   ]
  },
  "apps.events.contributions.views_member.SignupWithdrawView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_sponsor_management.SponsorDetailView": {
+  "DELETE": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_sponsor_management.SponsorListView": {
   "POST": [
    [
     "grant",
@@ -9402,6 +9527,16 @@
    ]
   ]
  },
+ "apps.forms_quiz.views_results.QuizAttemptExportView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
  "apps.forms_quiz.views_results.QuizAttemptsView": {
   "GET": [
    [
@@ -9620,22 +9755,6 @@
     "all",
     [
      "accept_request"
-    ]
-   ]
-  ]
- },
- "apps.hardware_requests.queue_views.ActiveLoansView": {
-  "GET": [
-   [
-    "all",
-    [
-     "issue_request"
-    ]
-   ],
-   [
-    "filter",
-    [
-     "issue_request"
     ]
    ]
   ]
@@ -10562,6 +10681,24 @@
    ]
   ]
  },
+ "apps.makerspaces.views_module_purge.ModulePurgeView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
  "apps.managed_hosting.views_limit_defaults.SpaceLimitsUsageView": {
   "GET": [
    [
@@ -10598,6 +10735,26 @@
     "all",
     [
      "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.notifications.views_broadcasts.BroadcastHistoryView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.notifications.views_broadcasts.BroadcastRecipientPreviewView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
     ]
    ]
   ]
@@ -10690,6 +10847,90 @@
    ]
   ]
  },
+ "apps.operations.views_platform_tenant_reports.PlatformTenantReportJobDetailView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "view_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.operations.views_platform_tenant_reports.PlatformTenantReportJobView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "view_inventory"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "filter",
+    [
+     "view_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.operations.views_report_export_jobs.AggregateReportExportJobCreateView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "view_inventory"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "filter",
+    [
+     "view_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.operations.views_report_export_jobs.AggregateReportExportJobDetailView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "view_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.operations.views_report_export_jobs.ReportExportJobCreateView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "view_inventory"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "filter",
+    [
+     "view_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.operations.views_report_export_jobs.ReportExportJobDetailView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "view_inventory"
+    ]
+   ]
+  ]
+ },
  "apps.operations.views_stocktake.StocktakeApplyAdjustmentsView": {
   "POST": [
    [
@@ -10712,6 +10953,12 @@
     "all",
     [
      "edit_inventory"
+    ]
+   ],
+   [
+    "all",
+    [
+     "manage_makerspace"
     ]
    ],
    [
@@ -11005,6 +11252,17 @@
      "record_payment"
     ]
    ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_sponsors.ChargeEventOptionsView": {
+  "GET": [
    [
     "any",
     [

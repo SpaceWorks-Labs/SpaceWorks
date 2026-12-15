@@ -31,7 +31,7 @@ def _rebuild(operation):
             assert seen and set(seen) == {expected}, (watermark, set(seen))
         seen.clear()
         patch.setattr(module, "deploy_watermark", lambda: None)
-        assert invoke(now=now) == {"opened": 0, "skipped": 0, "failed": 0} and seen == []
+        assert invoke(now=now) == {"opened": 0, "skipped": 0, "failed": 0, "released": 0} and seen == []
     return callable_case(operation, exercise)
 
 

@@ -1,11 +1,12 @@
 """Staff routes: shelf-pointer poses and calibration, NFC/PIN credentials and camera watch sessions."""
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER
 from apps.admin_api.permissions import IsActiveStaff
 from apps.devices.adapter_access import scoped_binding
+from apps.devices.errors import DeviceErrorSerializer
 from apps.devices import services_adapter_credentials as creds
 from apps.devices import services_adapter_locate as locate
 from apps.devices import services_adapter_watch as watch
@@ -124,7 +125,9 @@ class AdapterWatchCreateView(APIView):
     throttle_classes = WATCH_START_THROTTLES
 
     @extend_schema(tags=[TAG], summary="Open a camera watch session (audited, five minutes, limited)",
-                   request=WatchStartSerializer, responses={201: WatchSerializer, **ERRORS})
+                   request=WatchStartSerializer, responses={201: WatchSerializer, **ERRORS,
+                       409: OpenApiResponse(DeviceErrorSerializer, description=(
+                           "Typed conflict, including `watch_already_open` when changing an active watch's options."))})
     def post(self, request, pk):
         data = _valid(WatchStartSerializer, request.data)
         row = watch.start_watch(request.user, pk, data["reason"], data["record"], audio=data["audio"],

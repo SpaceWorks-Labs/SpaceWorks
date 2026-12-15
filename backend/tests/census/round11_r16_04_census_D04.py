@@ -159,9 +159,10 @@ def request(invoke, case, patch):
 
 def _quiesced(case, deadline):
     from apps.backup.models import DeploymentRecoveryState as State, RestoreOperation
-    _recovery(State.Mode.QUIESCED)
-    return fill(RestoreOperation, {}, archive=_archive(case.now + LONG), kind="disaster", stage="quiesced",
-                decision_deadline_at=deadline)
+    restore = fill(RestoreOperation, {}, archive=_archive(case.now + LONG), kind="disaster", stage="quiesced",
+                   decision=RestoreOperation.Decision.PENDING, decision_deadline_at=deadline)
+    State.objects.update_or_create(pk=1, defaults={"mode": State.Mode.QUIESCED, "active_restore": restore})
+    return restore
 
 
 def decide(invoke, case, patch):

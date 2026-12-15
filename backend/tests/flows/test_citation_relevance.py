@@ -45,9 +45,10 @@ def test_suspects_never_exceed_the_module_ceiling(found):
     table = cite_core.counts(found)
     over = {m: (r["total"], ceilings.get(m, 0)) for m, r in table.items() if r["total"] > ceilings.get(m, 0)}
     assert not over, (
-        "cited tests that never reference their route (module: found, ceiling). Cite the test that drives the route, "
-        "set the cell back to UNCOVERED, or allowlist a genuinely indirect citation with a reason:\n"
+        "cited tests that never reference their route (module: found, ceiling). Cite the test that drives each route:\n"
         + "\n".join(f"  {m}: {a} > {b}" for m, (a, b) in sorted(over.items()))
+        + "\n" + "\n".join(f"  {module} {key} {cell}: {node} ({why})"
+                            for module, key, cell, node, why in sorted(found) if module in over)
     )
 
 
@@ -64,7 +65,9 @@ def test_citation_fixes_are_live_and_well_formed():
     raw = guard_core.load_registry(raw=True)[0]
     _fixed, problems = cite_fixes.apply_fixes(raw)
     assert not problems, "\n".join(f"  {k} {c}: {why}" for k, c, why in problems)
-    assert all(guard_core.node_exists(n) for f in cite_fixes.load_fixes() for n in f["add"])
+    missing = [(tuple(fix["key"]), fix["cell"], node) for fix in cite_fixes.load_fixes() for node in fix["add"]
+               if not guard_core.node_exists(node)]
+    assert missing == [], missing
 
 
 def test_allowlist_entries_are_reasoned_and_real():

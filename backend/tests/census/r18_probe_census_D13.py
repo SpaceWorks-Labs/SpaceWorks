@@ -154,7 +154,20 @@ def _member_filters(space, key):
 
 
 def _kit_preview(space, key):
-    return http_gated(space, key, 'post', 'hardware_requests:staff-kit-preview', (space.pk,), {'phase': 'issue', 'container_id': 1})
+    route = 'hardware_requests:staff-kit-preview'
+    issue = http_gated(space, key, 'post', route, (space.pk,), {'phase': 'issue', 'container_id': 1})
+    if key == 'feature:inventory.self_checkout':
+        returned = http_gated(space, key, 'post', route, (space.pk,), {
+            'phase': 'return', 'loan_id': space._d13_r25d_loan.pk,
+        })
+        assert returned == issue
+    return issue
+
+
+def seed_returned_direct_loan(space):
+    from tests.census.r25_d_pending_census_D13 import seed_direct_loan
+
+    seed_direct_loan(space)
 
 
 def seed_event_only(space):
@@ -214,7 +227,8 @@ CASES = {
                                      modules=('membership',), features=('membership.units',)),
     'r18_kit_preview_loans': space_case(APPS + 'hardware_requests/kit_views.py', 'StaffKitPreviewView.post',
                                         ('feature:inventory.self_checkout',), _kit_preview,
-                                        features=('inventory.self_checkout',), modules=('request_workflow',)),
+                                        features=('inventory.self_checkout',), modules=('request_workflow',),
+                                        seed=seed_returned_direct_loan),
     'r18_kit_preview_containers': space_case(APPS + 'hardware_requests/kit_views.py', 'StaffKitPreviewView.post',
                                              ('containers',), _kit_preview, features=('inventory.self_checkout',),
                                              modules=('request_workflow',)),

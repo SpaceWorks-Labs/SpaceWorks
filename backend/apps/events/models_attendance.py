@@ -38,6 +38,7 @@ class EventCheckInEvent(models.Model):
         related_name="check_in_events",
     )
     operation_id = models.UUIDField(default=uuid4, unique=True, editable=False)
+    intent_sha256 = models.CharField(max_length=64, blank=True, default="", editable=False)
     source = models.CharField(max_length=16, choices=Source.choices)
     # The scan/confirmation time. Offline clients report it; recorded_at remains the
     # server-controlled receipt time so delayed synchronization never rewrites history.

@@ -29,7 +29,7 @@ RUNNERS = {
     ("apps/payments/stripe_client.py", "expire_checkout_session", "expire"): "stripe_close",
     ("apps/payments/stripe_client.py", "checkout_session_is_closed", "retrieve"): "stripe_close",
     ("apps/payments_rail/provider_poll.py", "_stripe_checkout", "retrieve"): "stripe_poll",
-    ("apps/payments_rail/provider_poll.py", "find_refund", "list"): "stripe_poll",
+    ("apps/payments_rail/provider_poll.py", "_find_stripe_refund", "list"): "stripe_poll",
     ("apps/payments_rail/provider_poll.py", "poll_refund", "retrieve"): "stripe_poll",
     ("apps/payments/stripe_client.py", "create_payment_intent", "create"): "stripe_native",
     ("apps/payments/stripe_client.py", "retrieve_payment_intent", "retrieve"): "stripe_native",

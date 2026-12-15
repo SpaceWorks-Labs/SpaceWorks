@@ -52,6 +52,8 @@ New codes may appear in a later release (see [versioning](versioning.md)): treat
 | 409 | `audio_recording_not_consented` | `artifacts` (`audio_recording`) | No live watch with audio recording acknowledged | Record only during such a watch |
 | 409 | `cache_too_large` | `access/cache` | More than 5000 credentials for one binding | Split the binding |
 | 409 | `watch_ended` | media | The watch session has ended | Stop streaming |
+| 409 | `recording_already_requested` | `media/{watch}/recording` | A recording upload was already requested for this watch | Upload to the address already issued; never request a second one |
+| 409 | `watch_already_open` | staff and member watch start | A watch on this binding is already open with different record, audio or talk options | End the current watch, then start one with the new options |
 | 409 | `tool_state_conflict`, `deposit_required` | kiosk issue/return | The tool changed state, or a deposit is needed first | Show `detail` |
 | 409 | `<limit>_quota_reached` | `artifacts` | `adapter_artifacts_quota_reached` or `adapter_media_bytes_quota_reached` | Ask staff |
 | 410 | `lease_expired` | `commands/{id}/ack` | The lease ran out before the ack (the command is requeued while its TTL lasts), or the command's TTL passed (it is closed `expired` and never leased again). A lease never runs past the command's TTL. The refused ack is audited | Lease again; never act on a command after `lease_expires_at` |

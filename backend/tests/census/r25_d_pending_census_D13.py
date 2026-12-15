@@ -130,7 +130,8 @@ def seed_direct_loan(space):
     request = HardwareRequest.objects.create(makerspace=space, requester=user, requester_username=user.username, status='returned')
     space._d13_r25d_loan = PublicToolLoan.objects.create(
         makerspace=space, request=request, requester=user, target_type='direct', target_id=request.pk,
-        target_label='D13 r25d drill', source='admin_direct')
+        target_label='D13 r25d drill', source=PublicToolLoan.Source.ADMIN_DIRECT,
+        status=PublicToolLoan.Status.RETURNED)
 
 
 def _direct_return(space, key):

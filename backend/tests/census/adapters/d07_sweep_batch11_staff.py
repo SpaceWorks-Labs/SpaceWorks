@@ -2,7 +2,8 @@
 from uuid import uuid4
 
 
-MODULES = {("admin-module-install", "POST"), ("admin-module-uninstall", "POST")}
+UNINSTALL_PRECHECK = ("admin-module-uninstall", "GET")
+MODULES = {("admin-module-install", "POST"), ("admin-module-uninstall", "POST"), UNINSTALL_PRECHECK}
 SETTINGS = {("admin-settings-authority-grants", "PUT"),
             ("admin-settings-authority-locks", "GET"), ("admin-settings-authority-locks", "PUT")}
 OAUTH = {("admin-oauth-apps", "GET"), ("admin-oauth-apps", "POST"), ("admin-oauth-app", "PATCH")}
@@ -20,6 +21,8 @@ def module_command(case, world):
     install = case[0] == "admin-module-install"
     change = uninstall_module if install else install_module
     change(type(world.space).objects.get(pk=world.space.pk), key, actor=world.actor)
+    if case == UNINSTALL_PRECHECK:
+        return {}, None, key
     return {}, {"key": key}, ("installed" if install else "uninstalled", key)
 
 
@@ -111,7 +114,9 @@ def command(case, world, actors):
 def assert_control(case, response, witness):
     # 1290 sweep: tie each response to the fixture row or requested state change; backend/apps/admin_api/views_modules.py:195,226 and backend/apps/makerspaces/settings_authority_views.py:134-148,167-199
     data = response.data
-    if case in MODULES:
+    if case == UNINSTALL_PRECHECK:
+        assert data == {"installed": True, "features_removed": []}
+    elif case in MODULES:
         field, key = witness
         assert data[field] == [key]
     elif case in SETTINGS:

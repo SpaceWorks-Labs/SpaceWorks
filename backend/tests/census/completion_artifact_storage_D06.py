@@ -20,7 +20,7 @@ OWNERS = {
     "apps/makerspaces/member_card_storage.py": ("_read_photo",),
     "apps/makerspaces/website_assets.py": ("_put",),
     "apps/makerspaces/website_serving.py": ("private_image_response",),
-    "apps/operations/report_delivery_storage.py": ("store_report_object",),
+    "apps/operations/report_delivery_storage.py": ("store_report_object", "store_report_stream", "open_report_stream"),
     "apps/payments/document_pdf_assets.py": ("_read", "retain_logo"),
     "apps/tenant_migration/object_storage.py": ("list_staging_keys",),
     "apps/private_uploads.py": ("_finalize", "_legacy_promote"),
@@ -100,6 +100,12 @@ def prepare(site, fault, monkeypatch, settings):
         call = lambda: module.private_image_response(key)
     elif site.owner == "store_report_object":
         call = lambda: module.store_report_object(key, b"report", "csv")
+    elif site.owner == "store_report_stream":
+        def call():
+            with BytesIO(b"report") as stream:
+                module.store_report_stream(key, stream, "csv")
+    elif site.owner == "open_report_stream":
+        call = lambda: module.open_report_stream(key)
     elif site.path.endswith("document_pdf_assets.py"):
         monkeypatch.setattr(module, "_client", lambda: sdk)
         expected = None

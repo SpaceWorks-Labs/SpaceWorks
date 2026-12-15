@@ -102,5 +102,5 @@ def test_every_staff_operation_needs_a_reviewed_http_role_case(record_property):
     record_property("D07_role_http_cases", len(set(ROLE_HTTP_CASES)))
     record_property("D07_role_matrix_cases", len(ROLE_MATRIX_CASES))
     record_property("D07_missing_role_http_cases", sorted(missing))
-    assert missing == set(), ("D07 still needs handler-level role cases for these operations",
-                              {"missing_count": len(missing), "staff_operations": len(live)})
+    assert missing == set(), "D07 still needs handler-level role cases:\n" + "\n".join(
+        f"  {method} {path} ({name})" for name, method, path in sorted(missing))

@@ -99,6 +99,9 @@ def accepted_contract(root, path, value):
             parent = parent.fields[part]
     if path and path[-1] in stringified_keys(parent):
         return str(expected)
+    from apps.admin_api.serializers_membership_plans import ResolveRenewalCreditReviewSerializer
+    if type(parent) is ResolveRenewalCreditReviewSerializer and path[-1] == "currency":
+        return expected.lower()
     return expected
 
 

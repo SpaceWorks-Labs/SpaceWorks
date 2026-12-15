@@ -245,7 +245,7 @@ FIRST_PARTY_FIELD_NAMES = {
     'events.EventCollaborator': frozenset('created_at event id invited_by makerspace responded_at responded_by source_series_collaboration status'.split()),
     'events.EventRegistration': frozenset('calendar_sequence calendar_updated_at checkin_token created_at custom_answers email email_exact_hash email_hash_generation event host_waiver host_waiver_accepted_at host_waiver_version_accepted id member name payment_via_makerspace phone registered_via_makerspace status'.split()),
     'events.MemberCalendarFeed': frozenset('created_at id membership revoked_at rotated_at token_digest token_hint'.split()),
-    'events.EventCheckInEvent': frozenset('actor attended_at event id makerspace operation_id recorded_at registration session_id source station_version'.split()),
+    'events.EventCheckInEvent': frozenset('actor attended_at event id intent_sha256 makerspace operation_id recorded_at registration session_id source station_version'.split()),
     'events.EventStationBinding': frozenset('created_at event id station'.split()),
     'events.EventFeedbackSurvey': frozenset('answered_question_ids certificate_enabled closed_at created_at event id is_open opened_at questions thank_you_text title updated_at'.split()),
     'events.EventFeedbackResponse': frozenset('answers_snapshot certificate_requested created_at id registration survey'.split()),

@@ -67,6 +67,13 @@ def admits_station_pin(view, targets):
 
 def missing_protocol_response(view, name):
     request = view.request
+    if name in {"member-card", "member-card-photo", "member-profile", "member-profile-image",
+                "member-profile-project-import"}:
+        from apps.presence.guard import MemberPresenceRequired
+
+        return view.handle_exception(MemberPresenceRequired())
+    if name == "events-programme-admin-prize-claim-reveal" and request.method == "POST":
+        view.require_reveal_session(request)
     if name == "notification-media":
         raise NotFound(gettext("Document unavailable."))
     if name in PUBLIC_LEDGER_LINKS:

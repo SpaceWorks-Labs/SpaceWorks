@@ -5046,8 +5046,8 @@
    null
   ],
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/profile/timeline/<int:pk>": [
-   403,
-   "membership_required",
+   404,
+   "not_found",
    null
   ],
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/projects": [
@@ -11636,8 +11636,8 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/lock/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/remove-member/": [
@@ -12405,7 +12405,6 @@
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/presence-sessions/current",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/presence-sessions/privacy",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/printer-jobs",
-  "GET /api/v1/admin/makerspace/<int:makerspace_id>/problem-reports",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/qr-print-batches",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/reminder-messaging",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/reports/catalog",
@@ -12615,8 +12614,6 @@
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/presence-sessions/check-in",
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/presence-sessions/check-out",
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/printer-jobs",
-  "POST /api/v1/admin/makerspace/<int:makerspace_id>/problem-reports/<int:pk>/resolve",
-  "POST /api/v1/admin/makerspace/<int:makerspace_id>/problem-reports/<int:pk>/triage",
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/qr-print-batches",
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/reminder-messaging/preview",
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/shelf-pointer/clear",
@@ -14859,9 +14856,9 @@
    "devices"
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/problem-reports": [
-   404,
-   "module_disabled",
-   "reports"
+   200,
+   null,
+   null
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/profile": [
    200,
@@ -17819,8 +17816,8 @@
    null
   ],
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/profile/timeline/<int:pk>": [
-   403,
-   "membership_required",
+   404,
+   "not_found",
    null
   ],
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/projects": [
@@ -21160,13 +21157,13 @@
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/problem-reports/<int:pk>/resolve": [
    404,
-   "module_disabled",
-   "reports"
+   "not_found",
+   null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/problem-reports/<int:pk>/triage": [
    404,
-   "module_disabled",
-   "reports"
+   "not_found",
+   null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/provision-subdomain": [
    400,
@@ -24409,8 +24406,8 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/lock/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/remove-member/": [
@@ -25444,9 +25441,6 @@
     "machine_service",
     "machines"
    ],
-   "GET /api/v1/admin/makerspace/<int:makerspace_id>/problem-reports": [
-    "reports"
-   ],
    "GET /api/v1/admin/makerspace/<int:makerspace_id>/qr-print-batches": [
     "qr_print_batches"
    ],
@@ -26004,12 +25998,6 @@
     "devices",
     "machine_service",
     "machines"
-   ],
-   "POST /api/v1/admin/makerspace/<int:makerspace_id>/problem-reports/<int:pk>/resolve": [
-    "reports"
-   ],
-   "POST /api/v1/admin/makerspace/<int:makerspace_id>/problem-reports/<int:pk>/triage": [
-    "reports"
    ],
    "POST /api/v1/admin/makerspace/<int:makerspace_id>/qr-print-batches": [
     "qr_print_batches"
@@ -26612,11 +26600,6 @@
     404,
     "module_disabled",
     "devices"
-   ],
-   "GET /api/v1/admin/makerspace/<int:makerspace_id>/problem-reports": [
-    404,
-    "module_disabled",
-    "reports"
    ],
    "GET /api/v1/admin/makerspace/<int:makerspace_id>/qr-print-batches": [
     404,
@@ -27478,16 +27461,6 @@
     "module_disabled",
     "devices"
    ],
-   "POST /api/v1/admin/makerspace/<int:makerspace_id>/problem-reports/<int:pk>/resolve": [
-    404,
-    "module_disabled",
-    "reports"
-   ],
-   "POST /api/v1/admin/makerspace/<int:makerspace_id>/problem-reports/<int:pk>/triage": [
-    404,
-    "module_disabled",
-    "reports"
-   ],
    "POST /api/v1/admin/makerspace/<int:makerspace_id>/qr-print-batches": [
     404,
     "module_disabled",
@@ -28139,7 +28112,6 @@
    "GET /api/v1/admin/makerspace/<int:makerspace_id>/organizations/<int:organization_id>/hours-bank/",
    "GET /api/v1/admin/makerspace/<int:makerspace_id>/organizations/<int:organization_id>/hours-bank/ledger/",
    "GET /api/v1/admin/makerspace/<int:makerspace_id>/printer-jobs",
-   "GET /api/v1/admin/makerspace/<int:makerspace_id>/problem-reports",
    "GET /api/v1/admin/makerspace/<int:makerspace_id>/qr-print-batches",
    "GET /api/v1/admin/makerspace/<int:makerspace_id>/reports/catalog",
    "GET /api/v1/admin/makerspace/<int:makerspace_id>/stock-transfers",
@@ -28304,8 +28276,6 @@
    "POST /api/v1/admin/makerspace/<int:makerspace_id>/machines",
    "POST /api/v1/admin/makerspace/<int:makerspace_id>/organizations/<int:organization_id>/hours-bank/ledger/",
    "POST /api/v1/admin/makerspace/<int:makerspace_id>/printer-jobs",
-   "POST /api/v1/admin/makerspace/<int:makerspace_id>/problem-reports/<int:pk>/resolve",
-   "POST /api/v1/admin/makerspace/<int:makerspace_id>/problem-reports/<int:pk>/triage",
    "POST /api/v1/admin/makerspace/<int:makerspace_id>/qr-print-batches",
    "POST /api/v1/admin/makerspace/<int:makerspace_id>/stock-transfers",
    "POST /api/v1/admin/makerspace/<int:makerspace_id>/stocktake-schedules",
@@ -28795,9 +28765,6 @@
    "devices",
    "machine_service",
    "machines"
-  ],
-  "GET /api/v1/admin/makerspace/<int:makerspace_id>/problem-reports": [
-   "reports"
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/qr-print-batches": [
    "qr_print_batches"
@@ -29500,12 +29467,6 @@
    "devices",
    "machine_service",
    "machines"
-  ],
-  "POST /api/v1/admin/makerspace/<int:makerspace_id>/problem-reports/<int:pk>/resolve": [
-   "reports"
-  ],
-  "POST /api/v1/admin/makerspace/<int:makerspace_id>/problem-reports/<int:pk>/triage": [
-   "reports"
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/qr-print-batches": [
    "qr_print_batches"
@@ -32137,9 +32098,9 @@
    null
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/problem-reports": [
-   200,
-   null,
-   null
+   404,
+   "module_disabled",
+   "request_workflow"
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/profile": [
    200,
@@ -35097,8 +35058,8 @@
    null
   ],
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/profile/timeline/<int:pk>": [
-   403,
-   "membership_required",
+   404,
+   "not_found",
    null
   ],
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/projects": [
@@ -38438,13 +38399,13 @@
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/problem-reports/<int:pk>/resolve": [
    404,
-   "not_found",
-   null
+   "module_disabled",
+   "request_workflow"
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/problem-reports/<int:pk>/triage": [
    404,
-   "not_found",
-   null
+   "module_disabled",
+   "request_workflow"
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/provision-subdomain": [
    400,
@@ -41687,8 +41648,8 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/lock/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/remove-member/": [
@@ -42449,7 +42410,6 @@
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/organizations/<int:organization_id>/hours-bank/",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/organizations/<int:organization_id>/hours-bank/ledger/",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/printer-jobs",
-  "GET /api/v1/admin/makerspace/<int:makerspace_id>/problem-reports",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/qr-print-batches",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/reminder-messaging",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/reports/catalog",
@@ -42636,8 +42596,6 @@
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/machines",
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/organizations/<int:organization_id>/hours-bank/ledger/",
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/printer-jobs",
-  "POST /api/v1/admin/makerspace/<int:makerspace_id>/problem-reports/<int:pk>/resolve",
-  "POST /api/v1/admin/makerspace/<int:makerspace_id>/problem-reports/<int:pk>/triage",
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/qr-print-batches",
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/reminder-messaging/preview",
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/stock-transfers",

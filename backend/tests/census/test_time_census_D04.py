@@ -67,6 +67,39 @@ def test_exact_time_boundary(operation, scenario, monkeypatch):
     build(operation, CASES)(scenario, monkeypatch)
 
 
+def test_release_rollback_refuses_recorded_activity_even_when_all_watermarks_match(monkeypatch):
+    from importlib.util import module_from_spec, spec_from_file_location
+    from pathlib import Path
+    from unittest.mock import Mock
+
+    script = Path(__file__).resolve().parents[3] / "scripts" / "installer" / "rollback_watermarks.py"
+    spec = spec_from_file_location("d04_rollback_watermarks", script)
+    rollback = module_from_spec(spec)
+    spec.loader.exec_module(rollback)
+
+    backup = "pre-update.sql.gz"
+    marks = {"count": 5, "max_id": 5}
+    checkpoint = {"schema": 2, "backup": backup, "tables": [{"relation": list(rollback.AUDIT), "marks": marks}]}
+    monkeypatch.setattr(rollback, "inventory", lambda cursor: {rollback.AUDIT: {"id": False}})
+    table_marks = Mock(return_value=marks)
+    monkeypatch.setattr(rollback, "table_marks", table_marks)
+    cursor = Mock()
+    cursor.fetchone.return_value = (False,)
+    cursor.fetchall.return_value = [(*rollback.AUDIT, rollback.ROW_TRIGGER, 29),
+                                    (*rollback.AUDIT, rollback.TRUNCATE_TRIGGER, 32)]
+    assert rollback.compare(cursor, checkpoint, backup, guarded=True) is None
+    table_marks.assert_called_once_with(cursor, rollback.AUDIT, {"id": False})
+
+    cursor.reset_mock()
+    table_marks.reset_mock()
+    cursor.fetchone.return_value = (True,)
+    with pytest.raises(rollback.PostUpdateActivity) as refused:
+        rollback.compare(cursor, checkpoint, backup, guarded=True)
+    assert type(refused.value) is rollback.PostUpdateActivity
+    cursor.execute.assert_called_once_with("SELECT EXISTS (SELECT 1 FROM spaceworks_rollback.activity)")
+    table_marks.assert_not_called()
+
+
 def gap_parameters():
     for operation in OPERATIONS:
         if operation.key in CASES or operation.key in BEHAVIOR_EXEMPTIONS:

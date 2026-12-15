@@ -1,5 +1,6 @@
 from django.utils.translation import gettext
 from collections import Counter
+from datetime import UTC
 from uuid import UUID
 
 from django.core import signing
@@ -15,6 +16,7 @@ from apps.events.exceptions import (
     EventInvalidTransition,
 )
 from apps.events.models import Event, EventCheckInEvent, EventRegistration
+from apps.events.programme.commands import ProgrammeConflict, fingerprint
 from apps.events.services_checkin import mark_attended_with_event
 from apps.makerspaces.community_policy import CommunityError
 from apps.payments.event_payouts.errors import PayoutError
@@ -81,10 +83,17 @@ def synchronize(
             session_id=session_id, station_version=station_version, source_revalidate=source_revalidate)
     event = Event.objects.select_related("makerspace").get(pk=event.pk)
     admit_capabilities(event, "services_checkin_sync.synchronize", actor=actor, revalidate=revalidate)
+    used = _used_operations(event, [item["operation_id"] for item in operations])
+    intents = {item["operation_id"]: _intent(item) for item in operations}
+    actor_id = actor.pk if actor is not None else None
+    for operation_id, previous in used.items():
+        _check_replay(previous, event, actor_id, source, session_id, intents[operation_id])
     results = [
         _process(
             event,
             item,
+            intent=intents[item["operation_id"]],
+            used=item["operation_id"] in used,
             lease=lease,
             actor=actor,
             source=source,
@@ -143,13 +152,35 @@ def _registration_for(event, raw):
     return EventRegistration.objects.filter(event=event, checkin_token=token, credential_mode="legacy").first()
 
 
-def _process(event, item, *, lease, actor, source, session_id, station_version, source_revalidate=None):
+def _intent(item):
+    return fingerprint({"checkin_token": item["checkin_token"],
+                        "reported_occurred_at": item["reported_occurred_at"].astimezone(UTC).isoformat()})
+
+
+def _used_operations(event, operation_ids):
+    return EventCheckInEvent.objects.filter(makerspace_id=event.makerspace_id).in_bulk(
+        operation_ids, field_name="operation_id",
+    )
+
+
+def _check_replay(previous, event, actor_id, source, session_id, intent):
+    # Compare only within the admitted event and caller's source. Station callers
+    # have no actor ID, so their signed session establishes ownership instead.
+    if previous is None or previous.event_id != event.pk or previous.source != source:
+        return
+    if previous.actor_id != actor_id or (actor_id is None and previous.session_id != session_id):
+        return
+    if previous.intent_sha256 and previous.intent_sha256 != intent:
+        raise ProgrammeConflict("operation_conflict", gettext("Operation ID was already used for a different check-in."))
+
+
+def _process(event, item, *, lease, actor, source, session_id, station_version, source_revalidate=None,
+             intent="", used=None):
     operation_id = item["operation_id"]
     base = {"operation_id": operation_id}
-    if EventCheckInEvent.objects.filter(
-        makerspace_id=event.makerspace_id,
-        operation_id=operation_id,
-    ).exists():
+    if used is None:
+        used = EventCheckInEvent.objects.filter(makerspace_id=event.makerspace_id, operation_id=operation_id).exists()
+    if used:
         return {**base, "outcome": "duplicate_operation"}
     if event.status not in (Event.Status.PUBLISHED, Event.Status.COMPLETED):
         return {**base, "outcome": "event_unavailable"}
@@ -158,7 +189,12 @@ def _process(event, item, *, lease, actor, source, session_id, station_version, 
     registration = _registration_for(event, item["checkin_token"])
     if registration is None:
         return {**base, "outcome": "invalid_token"}
+    actor_id = actor.pk if actor is not None else None
     if registration.status == EventRegistration.Status.ATTENDED:
+        previous = _used_operations(event, [operation_id]).get(operation_id)
+        if previous is not None:
+            _check_replay(previous, event, actor_id, source, session_id, intent)
+            return {**base, "outcome": "duplicate_operation"}
         return {**base, "outcome": "already_attended"}
     if registration.status != EventRegistration.Status.REGISTERED:
         return {**base, "outcome": "registration_changed"}
@@ -173,8 +209,11 @@ def _process(event, item, *, lease, actor, source, session_id, station_version, 
             station_version=station_version,
             lease=lease,
             source_revalidate=source_revalidate,
+            intent_sha256=intent,
         )
     except DuplicateCheckInOperation:
+        previous = _used_operations(event, [operation_id]).get(operation_id)
+        _check_replay(previous, event, actor_id, source, session_id, intent)
         return {**base, "outcome": "duplicate_operation"}
     except PayoutError as exc:
         code = exc.detail.get("code")

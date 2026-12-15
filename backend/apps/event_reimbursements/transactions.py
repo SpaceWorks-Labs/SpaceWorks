@@ -99,6 +99,7 @@ def command(*, event_id, actor, data, action, permission=None, owner=False,
     from apps.events.services_capabilities import admit_capabilities
     def revalidate(fresh):
         authorize(fresh_actor(actor), fresh, owner=owner, finance=finance, permission=permission, request=request)
+        require_module(fresh.makerspace, "events")
         if not extend_clock:
             require_module(fresh.makerspace, "event_reimbursements")
     # This is the same R boundary and Context as staged forms. Complete source

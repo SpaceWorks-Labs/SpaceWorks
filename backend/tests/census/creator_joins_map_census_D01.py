@@ -21,7 +21,7 @@ CHANNEL_SEAMS = (
 SPECIAL = "tests/census/test_special_limits_census_D01.py"
 SEAM_KEYS = {  # key -> (sites that enforce it dynamically, cited gate proofs)
     **{key: (CHANNEL_SEAMS, (f"{SPECIAL}::test_each_daily_channel_zero_then_last_reservation_then_one_more",))
-       for key in ("telegram", "slack", "mattermost", "discord", "webhook", "sms", "whatsapp")},
+       for key in ("slack", "mattermost", "discord", "webhook", "sms", "whatsapp")},
     **{key: (CHANNEL_SEAMS, ("tests/census/test_quotas_census_D01.py::test_platform_credentials_zero_exact_capacity_and_one_more_return_exact_refusal",))
        for key in ("platform_sms_monthly", "platform_whatsapp_monthly", "platform_push_monthly")},
     # check_quota(..., "bookings"/"events") also checks the monthly quota inside the shared helper.

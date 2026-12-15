@@ -83,14 +83,18 @@ class PrizeClaimVerify(PrivateView):
 
 
 class PrizeClaimReveal(PrivateView):
+    @staticmethod
+    def require_reveal_session(request):
+        require_full_session(request)
+        require_recent_reauth(request)
+
     @schema(request=RevealInput, response=RevealRead,
             description="Finance reads one winner's full payee details and PAN to pay them. Audited on every "
                         "release with its reason (never the values). 404 once the details are cleared. "
                         "403 full_session_required outside an interactive browser session; 403 "
                         "recent_reauth_required until the account was re-verified in the last ten minutes.")
     def post(self, request, pk, share_id):
-        require_full_session(request)  # 224(c): full payee details and PAN never reach a native/API session
-        require_recent_reauth(request)  # 403 recent_reauth_required: the API client prompts and retries once
+        self.require_reveal_session(request)
         return Response(prize_claims.reveal(pk, share_id, actor=request.user, data=request.data))
 
 

@@ -38,8 +38,11 @@ class _Redis:
         prefix = match.rstrip("*")
         return [name for name in list(self.hashes) if name.startswith(prefix)]
 
-    def rename(self, source, target):
+    def renamenx(self, source, target):
+        if target in self.hashes:
+            return False
         self.hashes[target] = self.hashes.pop(source)
+        return True
 
     def hgetall(self, name):
         return self.hashes[name]

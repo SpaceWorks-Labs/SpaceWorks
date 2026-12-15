@@ -22,15 +22,18 @@ def parameters():
             if fault == "malformed" and site.path.startswith("apps/events/"):
                 marks = pytest.mark.xfail(strict=True, raises=CompletionContractFailure, reason=
                     "CENSUS-D06-28: domain image storage boundary omits ResponseParserError from its failure adapter")
-            yield pytest.param(site, fault, id=f"{site.key}-{fault}", marks=marks)
+            paths = ("existing", "invalid", "promoted") if site.owner == "_discard_staging" else ("existing",)
+            for path in paths:
+                suffix = f"-{path}" if site.owner == "_discard_staging" else ""
+                yield pytest.param(site, fault, path, id=f"{site.key}-{fault}{suffix}", marks=marks)
 
 
-@pytest.mark.parametrize("site,fault", list(parameters()))
+@pytest.mark.parametrize("site,fault,cleanup_path", list(parameters()))
 def test_domain_storage_failure_has_no_false_attachment(
-        site, fault, monkeypatch, settings, real_evidence_storage):
+        site, fault, cleanup_path, monkeypatch, settings, caplog, real_evidence_storage):
     world = World.seed()
     injected = StorageFault(site, fault)
-    call, expected, value, check = prepare(site, injected, world, monkeypatch, settings)
+    call, expected, value, check = prepare(site, injected, world, monkeypatch, settings, cleanup_path=cleanup_path)
     before_space = Makerspace.objects.filter(pk=world.space.pk).values().get()
     before_audits = list(AuditLog.objects.order_by("pk").values())
     before_rooms = list(BookableSpace.objects.order_by("pk").values())
@@ -46,6 +49,10 @@ def test_domain_storage_failure_has_no_false_attachment(
         else:
             assert (result.status, result.size) == value
     check()
+    if site.owner == "_discard_staging":
+        logs = [row.error_code for row in caplog.records
+                if row.name == "apps.inventory.public_image_storage" and row.msg == "public_image_delete_failed"]
+        assert logs == ["storage_unavailable"]
     # Showcase intentionally records a durable presign/upload intent before PUT.
     if site.owner != "upload_evidence":
         assert Makerspace.objects.filter(pk=world.space.pk).values().get() == before_space

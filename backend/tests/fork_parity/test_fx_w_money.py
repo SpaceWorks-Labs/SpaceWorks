@@ -900,17 +900,40 @@ def test_authorized_finance_extend_during_pause_and_resume_shift_deadlines_once(
     api = APIClient()
     api.force_authenticate(world.manager, token=pause_session.auth)
     due = claim.effective_due_at + timedelta(days=1)
-    asserted(send(api, "post", "admin-event-reimbursement-claim-extend", {"pk": world.event.pk, "claim_id": claim.pk},
-                  cmd(claim.version, due_revision=claim.due_revision, due_at=due,
-                      reason_code="deadline_extension", note="Organizer pause")), 200)
-    resumed = paused + timedelta(days=2)
+    target = {"pk": world.event.pk, "claim_id": claim.pk}
+    command = cmd(claim.version, due_revision=claim.due_revision, due_at=due,
+                  reason_code="deadline_extension", note="Organizer pause")
+    space = world.event.makerspace
+    modules = space.enabled_modules
+    space.enabled_modules = [key for key in modules if key not in {"events", "event_reimbursements"}]
+    space.save(update_fields=["enabled_modules"])
+    before = ReimbursementClaim.objects.values().get(pk=claim.pk)
+    work_before = list(ReimbursementWorkItem.objects.filter(claim=claim).order_by("pk").values())
+    audits = AuditLog.objects.count()
+    refused = asserted(send(api, "post", "admin-event-reimbursement-claim-extend", target, command),
+                       404, "module_disabled")
+    assert refused["module"] == "events"
+    assert ReimbursementClaim.objects.values().get(pk=claim.pk) == before
+    assert list(ReimbursementWorkItem.objects.filter(claim=claim).order_by("pk").values()) == work_before
+    assert AuditLog.objects.count() == audits
+    space.enabled_modules = modules
+    space.save(update_fields=["enabled_modules"])
+    asserted(send(api, "post", "admin-event-reimbursement-claim-extend", target, command), 200)
+    pause_duration = timedelta(days=2, microseconds=123456)
+    resumed = paused + pause_duration
     monkeypatch.setattr(timezone, "now", lambda: resumed)
     resume_session = finance_session()
     configure(True, resume_session)
     configure(True, resume_session)
     claim.refresh_from_db()
-    assert claim.state == "open" and claim.effective_due_at == due + timedelta(days=2)
+    assert claim.state == "open" and claim.effective_due_at == due + pause_duration
     assert ReimbursementWorkItem.objects.get(claim=claim, state="pending").due_at == claim.effective_due_at
+    assert list(AuditLog.objects.filter(makerspace=space, action__in=(
+        "event.reimbursement.claim_clock_resumed", "event.reimbursement.claim_deadline_resumed",
+    )).order_by("action").values_list("action", "meta__paused_seconds")) == [
+        ("event.reimbursement.claim_clock_resumed", "172800.123456"),
+        ("event.reimbursement.claim_deadline_resumed", "172800.123456"),
+    ]
 
 
 @pytest.mark.django_db(transaction=True)

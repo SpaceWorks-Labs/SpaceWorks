@@ -27,6 +27,8 @@ def prepare_control(op, world, transport, actors, objects):
         with boundary_tenant_write(world.space.pk):
             if case in staff.CASES:
                 bindings, body, witness = staff.command(case, world, actors)
+                if case == staff.UNINSTALL_PRECHECK:
+                    query = {"key": witness}
             else:
                 domain = next(domain for domain in (operations, people, shop) if case in domain.CASES)
                 bindings, body, query, witness = domain.command(case, world)

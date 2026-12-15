@@ -106,7 +106,8 @@ def decision_window(case, patch):
     decided = _quiesced_restore(RestoreOperation.Decision.PROCEED)
     assert run(decided) == RestoreOperation.Decision.PROCEED and sleeps == [], case.name
     decided.refresh_from_db()
-    assert decided.stage == RestoreOperation.Stage.QUIESCED and decided.decision_deadline_at == deadline, case.name
+    assert decided.stage == RestoreOperation.Stage.QUIESCED and decided.decision_deadline_at is None, case.name
+    assert decided.restore_diff == {}, case.name
 
 
 def promotion(case, patch):

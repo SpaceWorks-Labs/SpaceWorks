@@ -10,11 +10,13 @@ FINANCE = {"admin-event-reimbursement-attendance-attest", "admin-event-reimburse
            "finance-event-payout-hold", "finance-event-payout-release-hold", "finance-event-payout-export",
            "member-event-payout-payee"}
 BADGE_PRINT = "events-programme-admin-badge-print-create"
+SPONSOR_DETAIL = "events-programme-admin-sponsors-detail"
 
 
 def owns_event_mount(operation):
     name = operation.name.rsplit(":", 1)[-1]
-    return operation.method in {"POST", "PUT"} and name in BROADCASTS | FINANCE | {BADGE_PRINT, TICKET_CLAIM}
+    return ((name, operation.method) == (SPONSOR_DETAIL, "PATCH") or
+            operation.method in {"POST", "PUT"} and name in BROADCASTS | FINANCE | {BADGE_PRINT, TICKET_CLAIM})
 
 
 def event_mount_inputs(operation, world):
@@ -23,6 +25,15 @@ def event_mount_inputs(operation, world):
 
     name = operation.name.rsplit(":", 1)[-1]
     event = world.objects["event"]
+    if name == SPONSOR_DETAIL:
+        from apps.events.contributions.sponsor_workflow import sponsors_for
+        from tests.census.adapters.d02_contribution_world import contributions
+
+        contributions(operation, world)
+        sponsor = sponsors_for(event).get(pk=world.objects["sponsor"].pk)
+        return {"pk": event.pk, "sponsor_id": sponsor.pk}, {
+            "operation_id": str(uuid4()), "expected_version": sponsor.version, "label": "D09 updated sponsor",
+        }
     if name == "admin-event-broadcast-cancel":
         # 1290 sweep: construct the queued v1 campaign through compose and queue before any caller lock;
         # backend/apps/events/services_broadcasts.py:41-47,81-116, backend/apps/events/views_broadcasts.py:77-92

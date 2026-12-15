@@ -15,7 +15,8 @@
     }
   },
   "required": [
-    "content_type"
+    "content_type",
+    "size_bytes"
   ],
   "type": "object"
 }

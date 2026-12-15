@@ -83,7 +83,7 @@ REGISTRATIONS = (
     ('apps/makerspaces/notifications_p2_vouches.py::register', 'c94f0a5bdf4d718f23078ee374b4d32425845a3a2cb1323df76dc33e9a1af7e8'),
     ('apps/makerspaces/notifications_profile_open.py::register', 'd2fbd43a9e19ea77952e886a4b38947c1551b839ad97109c25fd8bb076ec1cc5'),
     ('apps/managed_hosting/billing_notices.py::register', '0984181f956238d8132dab42b91d8b2046e3421d4a6dfa3b791180c56e7f2fe2'),
-    ('apps/member_answers/notifications.py::register', 'd2fbd43a9e19ea77952e886a4b38947c1551b839ad97109c25fd8bb076ec1cc5'),
+    ('apps/member_answers/notifications.py::register', 'ff73995604550956a099e46010d5a46472f545005bdcc3a1e66fbf63c6f01bb6'),
     ('apps/operations/notice_wiring.py::register', '6a202e7adda6e1cd2d6fd5239d87ad822349f27a0b5c0a809167c0eb78f7ee59'),
     ('apps/operations/notifications_p2_alerts.py::register', '807ec678811d862c6e4c6fcd52a01b114e375ac16a10bf275e07871f30eb3727'),
     ('apps/operations/notifications_p2_reports.py::register', 'c94f0a5bdf4d718f23078ee374b4d32425845a3a2cb1323df76dc33e9a1af7e8'),

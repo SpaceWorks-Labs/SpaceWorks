@@ -273,6 +273,18 @@ _REGISTRY = {}
 
 
 def domain_for(field):
+    parent = type(field.parent)
+    if (parent.__module__, parent.__name__, field.field_name) == (
+            "apps.operations.views_report_export_jobs", "ReportDownloadTicketSerializer", "ticket"):
+        return Domain(s.CharField, "The form credential has its length and signature checked by authentication.",
+                      pins=(("apps.operations.report_download_ticket:ReportDownloadAuthentication.authenticate",
+                             "cd30f9c5c44de296"),), finite=lambda field: True)
+    if (parent.__module__, parent.__name__, field.field_name) == (
+            "apps.admin_api.serializers_membership_plans", "ResolveRenewalCreditReviewSerializer", "credit_ids"):
+        return Domain(s.ListField, "The renewal review accepts a set of distinct bigint credit IDs.",
+                      pins=(("apps.admin_api.serializers_membership_plans:ResolveRenewalCreditReviewSerializer.validate",
+                             "834e0ba3f8cd6b49"),), finite=lambda field: True,
+                      extra=renewal_credit_cases)
     if not _REGISTRY:
         from tests.census.adapters.d01_round2_fields import round2_registry
         _REGISTRY.update(registry())
@@ -286,6 +298,13 @@ def domain_for(field):
         # ``regex`` attribute but is a URL grammar (boundaries.is_url_text), never a pattern to generate from.
         return _REGISTRY[s.RegexField]
     return found
+
+
+def renewal_credit_cases(field, world):
+    from tests.census.boundaries_census_D01 import Boundary
+
+    return (Boundary("credit_ids:empty_review", []), Boundary("credit_ids:distinct", [1, 2]),
+            Boundary("credit_ids:duplicate", [1, 1], "invalid"))
 
 
 def unique_backed(field, validator):

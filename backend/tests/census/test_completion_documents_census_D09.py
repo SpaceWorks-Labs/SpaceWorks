@@ -77,6 +77,26 @@ def test_every_document_nested_and_polymorphic_mount_constructs_both_transport_i
         pytest.fail(f"{len(missing)} unconstructed mounts. Family counts {counts}\n{details}", pytrace=False)
 
 
+def test_programme_join_returns_the_pending_card_for_the_selected_programme(worlds):
+    from apps.id_programmes.models import IdProgrammeCard
+    from tests.census.adapters.d09_factory import prepare_operation
+    from tests.census.adapters.d09_mounts import mount_inputs
+    from tests.census.inventory_census_D07 import answer
+
+    operation, = [op for op in operations() if (op.name, op.method) == ("public-id-programme-join", "POST")]
+    world = worlds.ordinary
+    with mount_inputs(operation, world) as (bindings, values):
+        request = prepare_operation(operation, world, bindings=bindings, values=values)
+        assert request.serializer.is_valid(raise_exception=True)
+        response = request.send()
+    assert answer(response) == (201, None), response.data
+    card = IdProgrammeCard.objects.get(programme__slug=bindings["programme_slug"],
+                                      programme__organization__slug=bindings["slug"], user=world.actor,
+                                      makerspace=world.space)
+    assert card.status == IdProgrammeCard.Status.PENDING
+    assert response.data == {"state": "waiting", "card_id": card.pk}
+
+
 def test_large_finite_document_grammar_constructs_a_bounded_valid_witness():
     from tests.census.adapters.d09_documents import LIMIT
     schema = {"type": "object", "required": ["first", "second"], "properties": {

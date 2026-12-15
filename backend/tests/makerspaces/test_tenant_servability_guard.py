@@ -101,12 +101,16 @@ EXEMPTIONS = {
     # a servable space first.
     ("card_designs/archive.py", "archive"),
     ("card_designs/archive.py", "unarchive"),
+    # The admitted editor's design is locked again to check its own editability.
+    ("card_designs/designs.py", "_locked_editable"),
     ("card_designs/resolution.py", "get_or_create"),
     ("card_designs/resolution.py", "_resolve"),  # the read moved from `resolve` into its helper
     ("card_designs/views_designs.py", "SpaceCardDesignListView.get"),
     ("events/id_cards.py", "has_published_design"),
     ("events/id_cards.py", "reconcile_due"),
     ("id_programmes/services.py", "archive"),
+    # The duplicate-name query follows the canonical tenant exclusion in rbac.can.
+    ("id_programmes/services.py", "create"),
     ("id_programmes/services.py", "unarchive"),
     ("id_programmes/services.py", "update"),
     ("id_programmes/views.py", "OrganizationProgrammeListView.get"),
@@ -157,6 +161,8 @@ EXEMPTIONS = {
     ("forms_quiz/views_member.py", "MemberAttemptsView.get"),
     ("forms_quiz/views_member.py", "_accessible_quizzes"),
     ("forms_quiz/views_staff.py", "QuizListView.get"),
+    # Machine access callers supply a scoped space. The nested lookup retires quizzes only.
+    ("machines/access_grants.py", "passing_quiz_ids"),
     ("groupings/assign.py", "_live_value"),
     ("groupings/assign.py", "apply_request_values"),
     ("groupings/assign.py", "clean_join_values"),

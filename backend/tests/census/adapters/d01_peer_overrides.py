@@ -31,6 +31,8 @@ PEERS = {
     ("BroadcastCtaSerializer", "url"): lambda value: {DROP: ("target",), SET: {"kind": "https"}},
     ("BroadcastCtaSerializer", "target"): lambda value: {DROP: ("url",), SET: {"kind": "navigation"}},
     ("SocialNonceSerializer", "client_platform"): _other_platform,
+    ("ResolveRenewalCreditReviewSerializer", "credit_ids"): lambda value: {SET: {"currency": "usd"}},
+    ("ResolveRenewalCreditReviewSerializer", "currency"): lambda value: {SET: {"credit_ids": [1]}},
     ("IssueRejectSerializer", "disposition"): lambda value: (
         {SET: {"asset_qr_payload": "census-asset", "broken": 1}} if value == "damaged"
         else {DROP: ("asset_qr_payload",), SET: {"item_id": 1}}
@@ -92,10 +94,16 @@ def _issue_reject(holder, omitted=None):
         holder.update(asset_qr_payload="census-asset", broken=1, disposition="needs_fix")
 
 
+def _renewal_credit_review(holder, omitted=None):
+    if omitted == "currency":
+        holder["credit_ids"] = []
+
+
 # Complete sampled bodies satisfy every field at once; these serializers tie sibling fields together, so the
 # sample itself must pick one consistent shape before an OPTIONAL sibling is omitted.
 SETTLE = {"DecisionSubjectInput": _one_subject, "StockTransferLineInputSerializer": _one_line_target,
-          "BroadcastCtaSerializer": _https_cta_url, "IssueRejectSerializer": _issue_reject}
+          "BroadcastCtaSerializer": _https_cta_url, "IssueRejectSerializer": _issue_reject,
+          "ResolveRenewalCreditReviewSerializer": _renewal_credit_review}
 
 
 def settle_peers(root, path, body):

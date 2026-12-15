@@ -60,7 +60,14 @@ def complete_peers(root, path, body, world):
         for part in path[:-1]:
             child = child_of(node, part)
             value = fetch(holder, part)
-            if value is MISSING or value is None or not isinstance(value, (dict, list)):
+            if isinstance(child, s.Serializer) and isinstance(value, dict):
+                from tests.census.adapters.d01_serializer_seeds import serializer_seed
+
+                seed = serializer_seed(child)
+                if seed is not None:
+                    value = {**seed, **value}
+                    store(holder, part, value)
+            elif value is MISSING or value is None or not isinstance(value, (dict, list)):
                 if isinstance(child, s.Serializer):
                     from tests.census.adapters.d01_serializer_seeds import serializer_seed
                     value = serializer_seed(child) or payload(child, world)
@@ -70,8 +77,8 @@ def complete_peers(root, path, body, world):
                     value = empty_container(child)
                     if isinstance(child, s.ListField) and (child.min_length or 0) > 1:
                         # A nested list with a minimum length (a [country, method] pair) must be complete before one slot is replaced.
-                        from tests.census.boundaries_census_D01 import seed
-                        value = [seed(child.child, world) for _ in range(child.min_length)]
+                        from tests.census.boundaries_census_D01 import seed as field_seed
+                        value = [field_seed(child.child, world) for _ in range(child.min_length)]
                 store(holder, part, value)
             node, holder = child, value
     except (UnsupportedAdapter, KeyError, AssertionError, s.ValidationError):

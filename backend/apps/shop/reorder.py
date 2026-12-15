@@ -41,6 +41,7 @@ def _draft(space, variant):
 
 def stock_fell(variant_id):
     from apps.makerspaces.platform import feature_enabled
+    from apps.makerspaces.servability import is_servable
 
     from .models import ShopVariant
     from .notices import staff_notice
@@ -51,7 +52,8 @@ def stock_fell(variant_id):
             variant = ShopVariant.objects.select_related("makerspace", "product").select_for_update(
                 of=("self",)).get(pk=variant_id)
             space = variant.makerspace
-            if (not feature_enabled(space, "shop.reorder") or variant.on_hand > variant.reorder_point
+            if (not is_servable(space) or not feature_enabled(space, "shop.reorder")
+                    or variant.on_hand > variant.reorder_point
                     or variant.archived_at or not variant.is_active
                     or variant.product.archived_at or not variant.product.is_active):
                 return None
@@ -62,7 +64,7 @@ def stock_fell(variant_id):
             return made
     except Exception as exc:  # noqa: BLE001 - never fails the stock change
         variant = ShopVariant.objects.select_related("makerspace").filter(pk=variant_id).first()
-        if variant is not None:
+        if variant is not None and is_servable(variant.makerspace):
             audit.record(None, "shop.reorder_failed", makerspace=variant.makerspace, target=variant,
                          meta={"failure_type": type(exc).__name__})
         logger.warning("shop_reorder_failed", extra={"variant_id": variant_id, "failure_type": type(exc).__name__})

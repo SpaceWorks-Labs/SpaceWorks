@@ -13,6 +13,7 @@ from django.db import transaction
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.card_designs.images import ALLOWED, MAX_UPLOAD_BYTES
+from apps.makerspaces.servability import is_servable, servable_queryset
 from apps.organizations.models import Organization
 
 from .cards import add
@@ -26,7 +27,7 @@ def open_programmes(organization_slug):
         organization__review_status=Organization.ReviewStatus.APPROVED, organization__public_profile_enabled=True,
         status="active", archived_at__isnull=True,
     ).select_related("organization", "makerspace")
-    return [row for row in rows if programmes_on(row.makerspace)]
+    return [row for row in servable_queryset(rows, relation="makerspace") if programmes_on(row.makerspace)]
 
 
 def programme_by_slug(organization_slug, slug):
@@ -67,7 +68,7 @@ def join(user, programme, *, answers, photo_object_key="", photo_consent=False):
     if organization is None:
         raise NotFound()
     programme = IdProgramme.objects.select_for_update().filter(pk=programme.pk, organization=organization).first()
-    if programme is None or not programmes_on(programme.makerspace):
+    if programme is None or not is_servable(programme.makerspace) or not programmes_on(programme.makerspace):
         raise NotFound()
     if programme.archived_at or programme.status != IdProgramme.Status.ACTIVE or not programme.registration_open:
         raise ValidationError({"detail": gettext("This programme is not taking requests right now.")})

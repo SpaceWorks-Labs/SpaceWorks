@@ -1,11 +1,17 @@
 """L22 low stock (Q-S13): a To-Buy draft with inventory.tobuy, else a staff notice; bought restocks."""
 
 from decimal import Decimal
+from unittest.mock import Mock
 
 import pytest
 from django.test import TestCase
+from django.utils import timezone
 
+from apps.audit.models import AuditLog
+from apps.integrations.models_contract import NotificationEnvelope
+from apps.makerspaces.models import Makerspace
 from apps.procurement.models import ToBuyItem
+from apps.shop import notices
 from apps.shop.reorder import stock_fell
 from apps.shop.services_catalogue import move_stock
 
@@ -29,8 +35,6 @@ def test_crossing_the_reorder_point_raises_one_draft():
 
 
 def test_without_to_buy_the_shop_staff_get_a_notice():
-    from apps.integrations.models_contract import NotificationEnvelope
-
     space = shop_space("low-b", "shop.reorder")
     switch(space, "inventory.tobuy", on=False)  # test spaces start with every capability on
     seller = shop_manager(space)
@@ -40,6 +44,32 @@ def test_without_to_buy_the_shop_staff_get_a_notice():
     variant.on_hand = 2
     assert stock_fell(variant.pk) is None
     assert NotificationEnvelope.objects.filter(event="shop_low_stock", recipient=seller).exists()
+
+
+@pytest.mark.parametrize("archived", [True, False], ids=["archived", "paused"])
+@pytest.mark.parametrize("to_buy", [True, False], ids=["draft", "notice"])
+def test_unservable_shop_does_not_draft_or_notify_for_low_stock(archived, to_buy, monkeypatch):
+    space = shop_space("low-unservable", "shop.reorder")
+    switch(space, "inventory.tobuy", on=to_buy)
+    seller = shop_manager(space)
+    _row, variant = product(space, seller, stock=2)
+    variant.reorder_point = 2
+    variant.save(update_fields=["reorder_point"])
+    if archived:
+        Makerspace.objects.filter(pk=space.pk).update(archived_at=timezone.now())
+    else:
+        Makerspace.objects.filter(pk=space.pk).update(lifecycle_state=Makerspace.LifecycleState.SUSPENDED)
+    notify = Mock(wraps=notices.staff_notice)
+    monkeypatch.setattr(notices, "staff_notice", notify)
+    audit_before = AuditLog.objects.filter(makerspace=space).count()
+
+    with TestCase.captureOnCommitCallbacks(execute=True) as callbacks:
+        assert stock_fell(variant.pk) is None
+    assert callbacks == []
+    notify.assert_not_called()
+    assert not ToBuyItem.objects.filter(source_shop_variant=variant).exists()
+    assert not NotificationEnvelope.objects.filter(makerspace=space, event="shop_low_stock").exists()
+    assert AuditLog.objects.filter(makerspace=space).count() == audit_before
 
 
 def test_reorder_off_does_nothing():

@@ -12,7 +12,6 @@ from apps.events.serializers_badge_prints import BadgeReceiptBatchSerializer
 from apps.events.serializers_checkin_offline import OfflineCheckInSyncRequestSerializer
 from apps.events.services_station import resolve_session, STATION_COOKIE_NAME
 from apps.events.checkin_tokens import build_lease
-from tests.census.defects_census_D02 import ReplayMismatch, replay_assertion
 from tests.census.effects_census_D02 import effects, unchanged
 from tests.census.fixtures_census_D02 import no_network  # noqa: F401
 from tests.events.checkin_helpers import make_member, register
@@ -67,7 +66,7 @@ def test_station_identical_retry_has_one_print_and_only_its_documented_sync_summ
     before = effects()
     audits = {row["id"]: row for row in AuditLog.objects.values()}
     retry = client.post(url, body, format="json", **STATION_HEADERS)
-    assert retry.status_code == 200, retry.data
+    assert (retry.status_code, retry.data.get("code")) == (200, None), retry.data
     if not sync:
         assert retry.data == {"recorded": 0, "duplicates": 1}
         unchanged(before)
@@ -106,18 +105,15 @@ def test_station_changed_badge_intent_is_a_typed_conflict_without_more_effects(s
     unchanged(before)
 
 
-@pytest.mark.xfail(strict=True, raises=ReplayMismatch,
-                   reason="CENSUS-D02-19: offline sync treats a changed local check-in token as a duplicate operation")
 def test_station_changed_checkin_subject_under_the_same_operation_is_a_typed_conflict(station_desk):
     space, event = station_desk[:2]
     other = register(event, make_member(space, "d02-other-station-subject"))
     client, url, body, _key, schema, first = _case(station_desk, True)
-    assert first.status_code == 200
+    assert (first.status_code, first.data.get("code")) == (200, None)
     changed = {**body, "operations": [{**body["operations"][0], "checkin_token": str(other.checkin_token)}]}
     validator = schema(data=changed)
     assert validator.is_valid() is True, validator.errors
     before = effects()
     refused = client.post(url, changed, format="json", **STATION_HEADERS)
-    with replay_assertion():
-        assert (refused.status_code, refused.data.get("code")) == (409, "operation_conflict")
-        unchanged(before)
+    assert (refused.status_code, refused.data.get("code")) == (409, "operation_conflict")
+    unchanged(before)

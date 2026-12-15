@@ -72,6 +72,19 @@ def test_procurement_kind_readers_enumerate_the_real_registry():
     assert registry_keys("apps/unreviewed/reader.py", "consumer", "feature", "key") is None
 
 
+def test_procurement_sweep_enumerates_the_two_switch_operands():
+    from tests.census.dynamic_keys_census_D13 import dynamic_keys
+    from tests.census.links_census_D13 import BACKEND, feature_owner_app
+
+    path = "apps/procurement/auto_drafts.py"
+    source = (BACKEND / path).read_text(encoding="utf-8")
+    (line,) = [line for function, line, kind, key, expression in reads(source)
+               if (function, kind, key, expression) == ("sweep_auto_drafts", "feature", None, "key")]
+    keys = dynamic_keys(path, "sweep_auto_drafts", "feature", "key", line)
+    assert keys == {"inventory.tobuy", "machines.tobuy"}
+    assert {feature_owner_app(key) for key in keys} == {"procurement"}
+
+
 @pytest.mark.parametrize("field,position", [("modules", 3), ("features", 4)])
 def test_source_only_kiosk_registry_matches_every_live_row_and_its_defaults(field, position):
     from apps.hardware_requests.kiosk_command_policy import OPERATIONS, EVIDENCE_PREPARE

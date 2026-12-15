@@ -90,17 +90,29 @@ def test_every_staff_operation_needs_a_reviewed_http_role_case(record_property):
     # which action the handler must enforce. The generated role matrix declares
     # independent policies and verifies their implementation over real HTTP;
     # an unpreparable or mismatching operation fails there, never here as a pass.
+    from tests.census.test_event_sponsor_roles_census_D07 import SPONSOR_ROLE_CASES
+    from tests.census.test_machine_quiz_roles_census_D07 import MACHINE_QUIZ_ROLE_CASES
     from tests.census.test_related_census_D07 import ROLE_HTTP_CASES
+    from tests.census.test_report_export_roles_census_D07 import REPORT_ROLE_CASES
     from tests.census.test_role_matrix_census_D07 import ROLE_MATRIX_CASES
 
-    live = {op.key for op in operations() if role_subject(op)}
+    subjects = [op for op in operations() if role_subject(op)]
+    live = {op.key for op in subjects}
+    dedicated = REPORT_ROLE_CASES | MACHINE_QUIZ_ROLE_CASES | SPONSOR_ROLE_CASES
+    dedicated_ops = [op for op in subjects if (op.bare_name, op.method) in dedicated]
+    assert {(op.bare_name, op.method) for op in dedicated_ops} == dedicated
+    assert len(dedicated_ops) == len(dedicated), "Aliases need separate role probes"
+    dedicated_cases = {op.key for op in dedicated_ops}
     assert set(ROLE_HTTP_CASES) - live == set(), "Stale role HTTP case"
-    assert set(ROLE_HTTP_CASES) & ROLE_MATRIX_CASES == set(), "One reviewed case per operation"
-    missing = live - set(ROLE_HTTP_CASES) - ROLE_MATRIX_CASES
+    assert len(set(ROLE_HTTP_CASES) | ROLE_MATRIX_CASES | dedicated_cases) == (
+        len(ROLE_HTTP_CASES) + len(ROLE_MATRIX_CASES) + len(dedicated_cases)
+    ), "One reviewed case per operation"
+    missing = live - set(ROLE_HTTP_CASES) - ROLE_MATRIX_CASES - dedicated_cases
     # pytest truncates the set; keep the exact counts and the full list in JUnit.
     record_property("D07_staff_operations", len(live))
     record_property("D07_role_http_cases", len(set(ROLE_HTTP_CASES)))
     record_property("D07_role_matrix_cases", len(ROLE_MATRIX_CASES))
+    record_property("D07_dedicated_role_cases", len(dedicated_cases))
     record_property("D07_missing_role_http_cases", sorted(missing))
     assert missing == set(), "D07 still needs handler-level role cases:\n" + "\n".join(
         f"  {method} {path} ({name})" for name, method, path in sorted(missing))

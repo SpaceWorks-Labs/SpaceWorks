@@ -182,7 +182,7 @@ EXEMPTIONS = {
     'apps/payments/due_dates.py::default_due_at#date-extraction:1': ('4bee49ca143bad08c73cf8fd2b6143b7d6ec6b5be7e0686b69a040d1b4edec20', 'Extracts a day only after the canonical makerspaces.local_time conversion.'),
     'apps/payments/due_dates.py::due_state#date-extraction:1': ('2cd9df3b9d115e5a2458b64125368f62b85f5446fb2f8bb1a76a310c6dfe53bc', 'Extracts a day only after the canonical makerspaces.local_time conversion.'),
     'apps/payments/due_dates.py::due_state#date-extraction:2': ('83b004150e1d3bb8ba823e897ad53b1457e07e035b6559a91a0875d980115be2', 'Extracts a day only after the canonical makerspaces.local_time conversion.'),
-    'apps/payments/due_dates.py::filter_due#date-extraction:1': ('fd25e85c40829b994ea2a5f432cf307122b9f3b3417e02369c26b824e99b3e8f', 'Extracts a day only after the canonical makerspaces.local_time conversion.'),
+    'apps/payments/due_dates.py::due_condition#date-extraction:1': ('fd25e85c40829b994ea2a5f432cf307122b9f3b3417e02369c26b824e99b3e8f', 'Uses the canonical makerspace-local day for the half-open due-date query bounds.'),
     'apps/payments/ledger_api.py::_record#date-extraction:1': ('269453502b3989e3d58824519ddf5d403aefb9ed3ac00585314ecf4a30f8ae73', 'Extracts a day only after the canonical makerspaces.local_time conversion.'),
     'apps/payments/notification_projections.py::payment_subject#date-extraction:1': ('83b004150e1d3bb8ba823e897ad53b1457e07e035b6559a91a0875d980115be2', 'Extracts a day only after the canonical makerspaces.local_time conversion.'),
     'apps/payments/numbering_fy.py::allocate_in_series#date-extraction:1': ('042e67ad7a523df08d9259607ada87057074fb2326a4616f8203b7719d4e016a', 'Extracts a day only after the canonical makerspaces.local_time conversion.'),

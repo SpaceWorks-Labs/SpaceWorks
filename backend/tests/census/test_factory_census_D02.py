@@ -16,6 +16,8 @@ pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_api_cont
 OPERATIONS = uncovered_operations()
 CLAIM_REVIEW = "admin-event-reimbursement-claim-review"
 CASES = (
+    "apps.events.contributions.views_sponsor_management.SponsorListView:POST",
+    "apps.events.contributions.views_sponsor_management.SponsorDetailView:PATCH",
     "apps.events.contributions.views_sponsor_management.SponsorDetailView:DELETE",
     "apps.maintenance.repairs.views_member.MemberIssueListView:POST",
 )
@@ -46,7 +48,12 @@ def factory_case_world(request):
 
 
 @pytest.mark.parametrize("transport", ["browser", "native"])
-def test_sponsor_delete_replay_and_changed_version(factory_case_world, transport):
+@pytest.mark.parametrize("method,status,action", [
+    ("POST", 201, "event.programme.sponsor_created"),
+    ("PATCH", 200, "event.programme.sponsor_updated"),
+    ("DELETE", 204, "event.programme.sponsor_deleted"),
+])
+def test_sponsor_command_replay_and_changed_intent(factory_case_world, transport, method, status, action):
     from types import SimpleNamespace
     from uuid import uuid4
 
@@ -63,44 +70,70 @@ def test_sponsor_delete_replay_and_changed_version(factory_case_world, transport
     from tests.census.inventory_census_D07 import answer
 
     world = factory_case_world
-    route = "events-programme-admin-sponsors-detail"
-    with construction_keys(world.space):
-        contributions(SimpleNamespace(name=route, callback=None), world)
-    event, sponsor = world.objects["event"], world.objects["sponsor"]
+    event = world.objects["event"]
+    bindings = {"pk": event.pk}
+    route = "events-programme-admin-sponsors-list"
+    version = 0
+    if method != "POST":
+        route = "events-programme-admin-sponsors-detail"
+        with construction_keys(world.space):
+            contributions(SimpleNamespace(name=route, callback=None), world)
+        sponsor = world.objects["sponsor"]
+        bindings["sponsor_id"] = sponsor.pk
+        version = sponsor.version
     operation_id = uuid4()
-    path = reverse(route, kwargs={"pk": event.pk, "sponsor_id": sponsor.pk})
+    path = reverse(route, kwargs=bindings)
     client = world.clients[transport]
     receipts = EventCommandReceipt.objects.filter(event=event, actor=world.actor, operation_uuid=operation_id)
-    audit = AuditLog.objects.filter(makerspace=world.space, actor=world.actor,
-                                    action="event.programme.sponsor_deleted", target_id=str(sponsor.pk))
+    audit = AuditLog.objects.filter(makerspace=world.space, actor=world.actor, action=action, meta__event_id=event.pk)
+    before_audits = set(audit.values_list("pk", flat=True))
+    new_audits = audit.exclude(pk__in=before_audits)
+    sponsors = sponsors_for(event)
 
-    def delete(version):
-        return client.delete(f"{path}?expected_version={version}", HTTP_IDEMPOTENCY_KEY=str(operation_id))
+    def send(*, changed=False):
+        if method == "DELETE":
+            return client.delete(f"{path}?expected_version={version + changed}",
+                                 HTTP_IDEMPOTENCY_KEY=str(operation_id))
+        label = "D02 different sponsor" if changed else "D02 reviewed sponsor"
+        body = {"expected_version": version, "operation_id": str(operation_id), "label": label}
+        return getattr(client, method.lower())(path, body, format="json", HTTP_IDEMPOTENCY_KEY=str(operation_id))
 
-    assert receipts.count() == audit.count() == 0
+    assert receipts.count() == new_audits.count() == 0
     if transport == "native":
         before = effects()
-        for version in (sponsor.version, sponsor.version, sponsor.version + 1):
+        for changed in (False, False, True):
             with no_domain_writes(route_name=route):
-                response = delete(version)
+                response = send(changed=changed)
             assert answer(response) == (403, "permission_denied"), response.data
-        assert sponsors_for(event).filter(pk=sponsor.pk).exists()
-        assert receipts.count() == audit.count() == 0
+        assert receipts.count() == new_audits.count() == 0
         unchanged(before)
         return
 
-    telemetry = for_request(world, path, None, "DELETE")
-    first = telemetry.send(lambda: delete(sponsor.version))
-    assert answer(first) == (204, None) and first.data is None
-    assert not sponsors_for(event).filter(pk=sponsor.pk).exists()
-    assert receipts.count() == audit.count() == 1
-    assert receipts.get().response_reference == {"id": sponsor.pk}
+    telemetry = for_request(world, path, None, method)
+    first = telemetry.send(send)
+    assert answer(first) == (status, None), first.data
+    assert receipts.count() == new_audits.count() == 1
+    receipt = receipts.get()
+    if method == "DELETE":
+        sponsor_id = bindings["sponsor_id"]
+        assert first.data is None
+        assert not sponsors.filter(pk=sponsor_id).exists()
+        assert receipt.response_reference == {"id": sponsor_id}
+    else:
+        row = sponsors.get(label="D02 reviewed sponsor")
+        sponsor_id = row.pk
+        assert sponsor_id == bindings.get("sponsor_id", sponsor_id)
+        assert (row.version, row.active) == (version + 1, True)
+        assert first.data == {"id": sponsor_id, "event_id": event.pk, "version": version + 1,
+                              "label": row.label, "active": True, "track_ids": []}
+        assert receipt.response_reference == first.data
+    assert new_audits.get().target_id == str(sponsor_id)
     before = effects(telemetry=telemetry)
-    replay = telemetry.send(lambda: delete(sponsor.version))
-    assert answer(replay) == (204, None) and replay.data == first.data
-    conflict = telemetry.send(lambda: delete(sponsor.version + 1))
+    replay = telemetry.send(send)
+    assert answer(replay) == (status, None) and replay.data == first.data
+    conflict = telemetry.send(lambda: send(changed=True))
     assert answer(conflict) == (409, "idempotency_conflict"), conflict.data
-    assert receipts.count() == audit.count() == 1
+    assert receipts.count() == new_audits.count() == 1
     unchanged(before)
 
 

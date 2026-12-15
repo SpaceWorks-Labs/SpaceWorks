@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.integrations.notification_sources import NotificationSource, register_source
+from apps.makerspaces.servability import servable_queryset
 from apps.operations.notifications_p2 import body, fanout, revision, safe_notification, staff_link
 from apps.tenant_migration.gate_runtime import tenant_write
 
@@ -80,13 +81,16 @@ def design_published(design_id):
     """
     from .models import CardDesign
     now = timezone.now()
-    pending = CardDesign.objects.filter(pk=design_id, domain="event_card", event__isnull=False,
-                                        archived_at__isnull=True, event_reconcile_due_at__lte=now)
+    pending = servable_queryset(
+        CardDesign.objects.filter(pk=design_id, domain="event_card", event__isnull=False,
+                                  archived_at__isnull=True, event_reconcile_due_at__lte=now),
+        relation="makerspace",
+    )
     space_id = pending.values_list("makerspace_id", flat=True).first()
     if space_id is None:
         return
     with tenant_write(space_id):
-        design = pending.select_for_update(skip_locked=True).first()
+        design = pending.select_for_update(of=("self",), skip_locked=True).first()
         if design is None:
             return
         try:

@@ -250,6 +250,36 @@ def area_switches():
     return keys or None
 
 
+def procurement_sweep_keys(path, line):
+    """Resolve the capability column of the sweep's local variants tuple."""
+    from tests.census.discovery_census_D13 import _assignments
+    from tests.census.finite_keys_census_D13 import iteration_bindings, strings
+
+    source = BACKEND / path
+    function = next(node for node in _tree(source).body
+                    if isinstance(node, ast.FunctionDef) and node.name == "sweep_auto_drafts")
+    loops = [node for node in function.body if isinstance(node, ast.For)
+             and isinstance(node.iter, ast.Name) and node.lineno < line <= node.end_lineno]
+    if len(loops) != 1:
+        return None
+    loop = loops[0]
+    assignments = [(statement, value) for statement in function.body
+                   for name, value in _assignments(statement) if name == loop.iter.id]
+    if len(assignments) != 1:
+        return None
+    statement, variants = assignments[0]
+    if not statement.lineno < loop.lineno or not isinstance(variants, ast.Tuple):
+        return None
+    writes = {loop.iter.id, "key"}
+    target_nodes = set(ast.walk(loop.target))
+    if any(isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del))
+           and node.id in writes and statement.end_lineno < node.lineno < line
+           and node not in target_nodes for node in ast.walk(function)):
+        return None
+    values = strings(iteration_bindings(loop.target, variants, imported_constants(source)).get("key"))
+    return set(values) if values else None
+
+
 def dynamic_keys(path, function, kind, expression, line=None):
     if _forwards_family(path, line):
         return set()
@@ -270,6 +300,9 @@ def dynamic_keys(path, function, kind, expression, line=None):
     if (path, function, expression) == ('apps/operations/reminder_sweeper.py', '_source_enabled', f'source.{kind}'):
         from tests.census.reminder_keys_census_D13 import reminder_source_keys
         return reminder_source_keys(kind)
+    if line is not None and (path, function, kind, expression) == (
+            'apps/procurement/auto_drafts.py', 'sweep_auto_drafts', 'feature', 'key'):
+        return procurement_sweep_keys(path, line)
     if (path, function, expression) == ('apps/events/website_section_registry.py', 'project_provider', 'provider.feature'):
         from tests.census.dynamic_providers_census_D13 import provider_registry_is_empty
         return set() if provider_registry_is_empty() else None

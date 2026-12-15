@@ -5,10 +5,14 @@ same body as a slug that never existed) and, to be asked, `registration_open`. A
 needed, Q-I7); anonymous is 401 and a restricted account 403. Pinned from the code paths in `join.py` / `invites.py`."""
 import pytest
 from django.utils import timezone
+from rest_framework.exceptions import NotFound
 
 from apps.audit.models import AuditLog
 from apps.id_programmes import cards as programme_cards, invites, services
+from apps.id_programmes import join as programme_join
 from apps.id_programmes.models import IdProgrammeCard
+from apps.integrations.models_contract import NotificationEnvelope
+from apps.makerspaces.models import Makerspace
 from tests.card_designs.flow_cd_world import pair, send
 from tests.id_programmes.test_flow_ip_routes import _world
 
@@ -51,6 +55,40 @@ def test_join_by_programme_state_and_caller():
         hidden = send(w.inv, "public-id-programme-join", url, {"answers": {}})
         assert pair(hidden) == (404, "not_found") and hidden.json() == missing.json(), status
     assert IdProgrammeCard.objects.filter(programme=w.prog, user=w.inv).count() == 0
+
+
+@pytest.mark.parametrize("archived", [True, False], ids=["archived", "paused"])
+def test_unservable_programme_host_is_hidden_and_refuses_join(archived):
+    w = _world("ipp-unservable")
+    w.org.public_profile_enabled = True
+    w.org.save(update_fields=["public_profile_enabled"])
+    url = _url(w)
+    listing = {"slug": w.org.slug}
+    public_list = "public-organization-id-programmes"
+    join_route = "public-id-programme-join"
+    assert pair(send(None, "public-id-programme", url, method="get")) == (200, None)
+    assert len(send(None, public_list, listing, method="get").json()) == 1
+    observed = programme_join.programme_by_slug(w.org.slug, w.prog.slug)
+    if archived:
+        Makerspace.objects.filter(pk=w.space.pk).update(archived_at=timezone.now())
+    else:
+        Makerspace.objects.filter(pk=w.space.pk).update(lifecycle_state=Makerspace.LifecycleState.SUSPENDED)
+
+    audit_before = AuditLog.objects.count()
+    notices_before = NotificationEnvelope.objects.count()
+    hidden_list = send(None, public_list, listing, method="get")
+    assert pair(hidden_list) == (200, None) and hidden_list.json() == []
+    payload = {"answers": {}}
+    hidden = send(w.mem, join_route, url, payload)
+    missing = send(w.mem, join_route, {**url, "programme_slug": "no-such-programme"}, payload)
+    assert pair(hidden) == pair(missing) == (404, "not_found")
+    assert hidden.json() == missing.json()
+    with pytest.raises(NotFound) as refused:
+        programme_join.join(w.mem, observed, answers={})
+    assert (refused.value.status_code, refused.value.get_codes()) == (404, "not_found")
+    assert list(IdProgrammeCard.objects.filter(programme=w.prog).values_list("pk", flat=True)) == [w.card.pk]
+    assert AuditLog.objects.count() == audit_before
+    assert NotificationEnvelope.objects.count() == notices_before
 
 
 def test_join_photo_presign_by_programme_state_and_photo_mode():

@@ -16,9 +16,42 @@ class Proof:
 
 
 PROOFS = {
+    "apps.events.views_ticketing_claims.MemberSeriesPassView:POST": Proof(
+        "test_ticket_sales_census_D02.py", "test_pass_purchase_replays_one_order_and_keeps_one_registration_per_occurrence",
+        "test_pass_purchase_replays_one_order_and_keeps_one_registration_per_occurrence", ("member-series-passes",)),
+    "apps.events.views_ticketing_claims.TicketTypeChangeView:POST": Proof(
+        "test_ticket_sales_census_D02.py", "test_ticket_type_change_replays_one_switch_and_refuses_a_different_target",
+        "test_ticket_type_change_replays_one_switch_and_refuses_a_different_target", ("member-ticket-change-type",)),
+    "apps.bookings.views_admin_booking_list.SpaceBookingListView:POST": Proof(
+        "test_booking_submissions_census_D02.py", "test_booking_submission_replays_one_receipt_and_refuses_changed_time",
+        "test_booking_submission_replays_one_receipt_and_refuses_changed_time", ("admin-space-booking-list",)),
+    "apps.bookings.views_public.PublicBookingSubmissionView:POST": Proof(
+        "test_booking_submissions_census_D02.py", "test_booking_submission_replays_one_receipt_and_refuses_changed_time",
+        "test_booking_submission_replays_one_receipt_and_refuses_changed_time", ("public-booking-submit",)),
+    "apps.bookings.views_recurrence.StaffRecurringBookingView:POST": Proof(
+        "test_booking_submissions_census_D02.py", "test_booking_submission_replays_one_receipt_and_refuses_changed_time",
+        "test_booking_submission_replays_one_receipt_and_refuses_changed_time", ("admin-recurring-bookings",)),
+    "apps.bookings.views_staff_tools.BookingCloneView:POST": Proof(
+        "test_booking_submissions_census_D02.py", "test_room_clone_replays_the_private_copy_and_refuses_changed_rule_selection",
+        "test_room_clone_replays_the_private_copy_and_refuses_changed_rule_selection", ("admin-bookable-space-clone",)),
+    "apps.apiclients.views_tokens.AccessTokenListCreateView:POST": Proof(
+        "test_person_tokens_census_D02.py", "test_token_key_cannot_repeat_the_secret_or_create_a_different_token",
+        "test_token_key_cannot_repeat_the_secret_or_create_a_different_token", ("auth-access-tokens",)),
+    "apps.payments.views_refunds_offline.PaymentOfflineRefundView:POST": Proof(
+        "test_cash_refund_census_D02.py", "test_cash_refund_replays_the_receipt_and_changed_amount_conflicts",
+        "test_cash_refund_replays_the_receipt_and_changed_amount_conflicts", ("payment-reconciliation-refund-offline",)),
+    "apps.payments.views_refunds_offline.PaymentDepositReleaseView:POST": Proof(
+        "test_cash_refund_census_D02.py", "test_cash_refund_replays_the_receipt_and_changed_amount_conflicts",
+        "test_cash_refund_replays_the_receipt_and_changed_amount_conflicts", ("payment-deposit-release",)),
+    "apps.events.contributions.views_sponsor_management.SponsorListView:POST": Proof(
+        "test_factory_census_D02.py", "test_sponsor_command_replay_and_changed_intent",
+        "test_sponsor_command_replay_and_changed_intent", ("events-programme-admin-sponsors-list",)),
+    "apps.events.contributions.views_sponsor_management.SponsorDetailView:PATCH": Proof(
+        "test_factory_census_D02.py", "test_sponsor_command_replay_and_changed_intent",
+        "test_sponsor_command_replay_and_changed_intent", ("events-programme-admin-sponsors-detail",)),
     "apps.events.contributions.views_sponsor_management.SponsorDetailView:DELETE": Proof(
-        "test_factory_census_D02.py", "test_sponsor_delete_replay_and_changed_version",
-        "test_sponsor_delete_replay_and_changed_version", ("events-programme-admin-sponsors-detail",)),
+        "test_factory_census_D02.py", "test_sponsor_command_replay_and_changed_intent",
+        "test_sponsor_command_replay_and_changed_intent", ("events-programme-admin-sponsors-detail",)),
     "apps.maintenance.repairs.views_member.MemberIssueListView:POST": Proof(
         "test_factory_census_D02.py", "test_member_issue_report_replay_and_changed_description",
         "test_member_issue_report_replay_and_changed_description", ("member-issues",)),
@@ -145,7 +178,7 @@ PROOFS = {
     "apps.events.views_checkin_offline.EventOfflineSyncView:POST": Proof("test_checkin_sync_census_D02.py",
         "test_offline_sync_retry_is_a_duplicate_operation_with_one_check_in",
         "test_offline_sync_changed_item_under_a_used_operation_is_a_typed_conflict",
-        ("admin-event-check-in-offline-sync",), "CENSUS-D02-19"),
+        ("admin-event-check-in-offline-sync",)),
     "apps.events.views_checkin_lists.CheckInListScanView:POST": Proof("test_checkin_list_scan_census_D02.py",
         "test_list_scan_retry_answers_the_stored_collection_without_writing",
         "test_list_scan_changed_intent_is_a_typed_conflict_without_writing",
@@ -221,7 +254,7 @@ PROOFS = {
     "apps.events.views_checkin_station.EventStationSyncView:POST": Proof("test_station_replay_census_D02.py",
         "test_station_identical_retry_has_one_print_and_only_its_documented_sync_summary",
         "test_station_changed_checkin_subject_under_the_same_operation_is_a_typed_conflict",
-        ("event-check-in-station-sync",), "CENSUS-D02-19"),
+        ("event-check-in-station-sync",)),
 }
 
 # Whole-operation exclusions: exact keys only, never app/prefix wildcards.

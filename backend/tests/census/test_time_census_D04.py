@@ -138,11 +138,20 @@ def test_clock_is_aware_and_calendar_conversion_is_reviewed(site):
     assert isinstance(reason, str) and len(reason.strip()) >= 20 and "\n" not in reason, site.key
 
 
-def test_inventory_has_no_unknown_changed_or_retired_operations():
+def test_inventory_has_no_unknown_changed_or_retired_operations(record_property):
     assert len(BY_KEY) == len(OPERATIONS), "Duplicate lexical identities require explicit inventory handling."
-    assert set(REVIEWED) == set(BY_KEY)
-    for operation in OPERATIONS:
-        assert REVIEWED[operation.key] == operation.fingerprint, operation.key
+    current = {operation.key: operation.fingerprint for operation in OPERATIONS}
+    new = sorted(current.keys() - REVIEWED.keys())
+    retired = sorted(REVIEWED.keys() - current.keys())
+    changed = {key: (REVIEWED[key], current[key]) for key in sorted(REVIEWED.keys() & current.keys())
+               if REVIEWED[key] != current[key]}
+    missing_proofs = sorted(set(BY_KEY) - set(CASES) - set(BEHAVIOR_EXEMPTIONS))
+    record_property("D04_new_operations", [(key, BY_KEY[key].signals, current[key]) for key in new])
+    record_property("D04_retired_operations", retired)
+    record_property("D04_changed_operations", changed)
+    record_property("D04_missing_proofs", missing_proofs)
+    assert (new, retired, changed) == ([], [], {}), (
+        f"D04 time inventory drift: {len(new)} new, {len(retired)} retired, {len(changed)} changed")
     assert set(CASES) <= set(BY_KEY)
     assert set(GAPS) == set(BY_KEY) - set(CASES) - set(BEHAVIOR_EXEMPTIONS)
     assert not (set(GAPS) & set(BEHAVIOR_EXEMPTIONS))

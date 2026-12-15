@@ -61,6 +61,39 @@ READ_PROOFS.update({
         "tests/census/test_connections_census_D13_r14_readers.py::test_problem_report_queue_reads_lending_switches_without_reports"
     for upstream in ("request_workflow", "feature:inventory.self_checkout")
 })
+READ_PROOFS.update({
+    (path, function, upstream): (
+        "tests/census/test_connections_census_D13_machine_quizzes.py::"
+        "test_quiz_readers_apply_each_switch_without_changing_a_machine_or_attempt"
+    )
+    for upstream in ("membership", "feature:membership.quizzes")
+    for path, function in (
+        ("apps/admin_api/views_machine_quiz.py", "MachineQuizView.get"),
+        ("apps/admin_api/views_machine_quiz.py", "MachineQuizView.patch"),
+        ("apps/machines/access_grants.py", "passing_quiz_ids"),
+        ("apps/machines/views_member_machine_access.py", "_required_tests"),
+    )
+})
+READ_PROOFS.update({
+    ("apps/operations/report_export_authority.py", "_member_reach", upstream): (
+        "tests/census/test_connections_census_D13_report_reach.py::"
+        "test_report_reach_reads_scope_switches_and_keeps_only_reachable_members"
+    )
+    for upstream in ("membership", "feature:membership.unit_scoped_staff", "feature:membership.grouping_scoped_staff")
+})
+READ_PROOFS.update({
+    ("apps/admin_api/views_staff_roles.py", "policy", upstream): (
+        "tests/census/test_connections_census_D13_staff_roles.py::"
+        "test_staff_role_policy_hides_only_grants_for_the_disabled_module"
+    )
+    for upstream in ("bookings", "events", "machines", "shop")
+})
+READ_PROOFS.update({
+    ("apps/admin_api/views_machine_public_queue.py", "_space", "machine_service"): (
+        "tests/census/test_connections_census_D13_staff_roles.py::"
+        "test_local_staff_queue_refusal_respects_machine_service_before_action_denial"
+    ),
+})
 
 # Reviewed N/A reasons (checked premises) are not generated behaviour proofs; they are cited as `NA:` and validated by `_check`.
 from tests.census.r21_na_census_D13 import lane_na_proofs, na_proofs  # noqa: E402

@@ -19,14 +19,6 @@ DEFECTS = {
         "fix": "Retain keyed canonical intent for public/collaborative registration as well as staff; "
                "compare before consent-repair replay, returning 409 idempotency_conflict for changed answers.",
     },
-    "CENSUS-D02-19": {
-        "test": "test_station_changed_checkin_subject_under_the_same_operation_is_a_typed_conflict",
-        "conflict_test": "test_offline_sync_changed_item_under_a_used_operation_is_a_typed_conflict",
-        "product": "apps/events/services_checkin_sync.py:148",
-        "fix": "Bind successful check-in operations to canonical subject/time and admitted source; "
-               "different intent in that same local authority returns 409 operation_conflict. "
-               "Preserve uniform cross-tenant UUID collision handling without reading another tenant.",
-    },
     "CENSUS-D02-15": {
         "test": "test_preview_changed_intent_under_the_same_key_is_an_exact_conflict",
         "product": "apps/events/hackathons/views_decisions.py:35",
@@ -114,8 +106,4 @@ def test_every_owned_xfail_is_strict_narrow_and_has_a_product_fix():
         "CENSUS-D02-16": {("test_loan_repairs_census_D02.py", DEFECTS["CENSUS-D02-16"]["test"])},
         "CENSUS-D02-17": {("test_prize_reveal_census_D02.py", DEFECTS["CENSUS-D02-17"]["test"])},
         "CENSUS-D02-18": {("test_registration_create_census_D02.py", DEFECTS["CENSUS-D02-18"]["test"])},
-        "CENSUS-D02-19": {
-            ("test_station_replay_census_D02.py", DEFECTS["CENSUS-D02-19"]["test"]),
-            ("test_checkin_sync_census_D02.py", DEFECTS["CENSUS-D02-19"]["conflict_test"]),
-        },
     }

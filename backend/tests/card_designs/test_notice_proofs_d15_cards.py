@@ -74,6 +74,49 @@ def test_event_card_issued_reaches_exactly_the_confirmed_registrants_once_and_a_
     assert not _rows(space, "card_issued").exists()
 
 
+@pytest.mark.parametrize("archived", [True, False], ids=["archived", "paused"])
+def test_event_design_publish_leaves_card_reconcile_due_for_an_unservable_host(archived):
+    from django.utils import timezone
+
+    from apps.audit.models import AuditLog
+    from apps.card_designs import designs, notifications, resolution
+    from apps.events.models import EventIdCard
+    from apps.makerspaces.models import Makerspace
+    from tests.l3_local.test_event_cards import _event, _registration
+
+    space, event = _event("d15-event-card-unservable")
+    actor = manager(space)
+    holder, registration = _registration(space, event)
+    design, _ = resolution.get_or_create(space, "event_card", actor=actor, event=event)
+    designs.publish(actor, design)
+    design.refresh_from_db()
+    due = design.event_reconcile_due_at
+    assert due is not None
+    if archived:
+        Makerspace.objects.filter(pk=space.pk).update(archived_at=timezone.now())
+    else:
+        Makerspace.objects.filter(pk=space.pk).update(lifecycle_state=Makerspace.LifecycleState.SUSPENDED)
+    audit_before = AuditLog.objects.filter(makerspace=space).count()
+
+    with TestCase.captureOnCommitCallbacks(execute=True) as callbacks:
+        assert notifications.design_published(design.pk) is None
+    design.refresh_from_db()
+    assert design.event_reconcile_due_at == due
+    assert callbacks == []
+    assert not EventIdCard.objects.filter(event=event).exists()
+    assert not _rows(space, "event_card_issued").exists()
+    assert AuditLog.objects.filter(makerspace=space).count() == audit_before
+
+    Makerspace.objects.filter(pk=space.pk).update(archived_at=None, lifecycle_state=Makerspace.LifecycleState.ACTIVE)
+    with TestCase.captureOnCommitCallbacks(execute=True):
+        notifications.design_published(design.pk)
+    design.refresh_from_db()
+    assert design.event_reconcile_due_at is None
+    card = EventIdCard.objects.get(event=event)
+    assert card.registration_id == registration.pk
+    assert _rows(space, "event_card_issued").get().recipient_id == holder.pk
+
+
 def test_programme_card_decided_tells_the_account_holder_once_and_a_replayed_or_account_less_decision_adds_none():
     from apps.id_programmes import cards as programme_cards
     from apps.id_programmes.join import join

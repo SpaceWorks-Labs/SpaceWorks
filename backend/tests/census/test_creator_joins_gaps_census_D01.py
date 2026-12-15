@@ -1,7 +1,7 @@
 """D01 creator-join gaps closed by real creator calls (CX9 C4): zero refuses, last slot admits, next refuses.
 
-Each case drives the mounted creator route (web session and native device grant), never the shared
-gate alone: at a limit of the current usage the request is refused with the exact typed 409
+Each case drives the mounted creator route on its admitted transports. At a limit equal to the
+current usage the request is refused with the exact typed 409
 ``<key>_quota_reached`` and writes no row and no audit; at usage + 1 it is admitted and writes exactly
 one counted row; the next request is refused again with the same code and nothing new.
 """
@@ -9,6 +9,7 @@ import pytest
 from django.urls import reverse
 
 from apps.audit.models import AuditLog
+from tests.fork_parity.test_lim_h2_report_exports import storage as storage  # noqa: PLC0414
 from tests.modules.switch_matrix_object_helpers import object_world, response_pair
 from tests.operations.route_support_cx11b_g4 import send
 from tests.census.creator_observations_census_D01 import quota_attempt
@@ -91,6 +92,61 @@ def test_report_export_creator_zero_last_slot_and_next_are_exact(native):
         status=409, code="report_exports_monthly_quota_reached")
     assert response_pair(again) == (409, "report_exports_monthly_quota_reached")
     assert AuditLog.objects.count() == audits
+
+
+@pytest.mark.parametrize("method", ["GET", "POST"])
+def test_prepared_report_download_consumes_exactly_one_quota_slot(method, storage):
+    from apps.accounts.models import User
+    from apps.operations.models_report_exports import ReportExportJob
+    from tests.census.inventory_census_D07 import answer, clients_for
+    from tests.census.test_report_export_roles_census_D07 import redeem
+    from tests.fork_parity.test_lim_h2_report_exports import _render, _stream
+
+    space, _, _ = object_world(False)
+    actor = User.objects.get(username="sx-real-object-manager")
+    browser = clients_for(actor, space)["browser"]
+    args = [space.pk, "recently-added"]
+    queued = browser.post(reverse("report-export-job", args=args))
+    assert answer(queued) == (202, None)
+    job = _render(queued.data["id"])
+    download = reverse("report-export-job-download", args=[*args, job.pk])
+    if method == "POST":
+        ticket_path = reverse("report-export-job-ticket", args=[*args, job.pk])
+        tickets = []
+        for _ in range(2):
+            issued = browser.post(ticket_path)
+            assert answer(issued) == (200, None)
+            tickets.append(issued.data["ticket"])
+        first, second = tickets
+        assert first != second
+
+    def fetch(*, next_attempt=False):
+        if method == "GET":
+            return browser.get(download)
+        return redeem(browser, download, second if next_attempt else first)
+
+    key = "report_exports_monthly"
+    code = "report_exports_monthly_quota_reached"
+    used = _counted(space, "report.downloaded")
+    rows = (ReportExportJob.objects.all(), AuditLog.objects.all())
+    _limit(space, key, used)
+    refusal = quota_attempt(fetch, key=key, phase="refused", querysets=rows, status=409, code=code)
+    assert str(refusal.data["limit"]) == str(used)
+
+    _limit(space, key, used + 1)
+
+    def check_export(response):
+        assert _stream(response, "text/csv") == storage[job.object_key]
+        assert _counted(space, "report.downloaded") == used + 1
+        assert AuditLog.objects.filter(makerspace=space, actor=actor,
+                                       action="report.downloaded", target_id=str(job.pk)).count() == 1
+        job.refresh_from_db()
+        assert len(job.download_tickets) == (1 if method == "POST" else 0)
+
+    quota_attempt(fetch, key=key, phase="last_slot", querysets=rows, status=200, check=check_export)
+    refusal = quota_attempt(lambda: fetch(next_attempt=True), key=key, phase="refused", querysets=rows,
+                            status=409, code=code)
+    assert str(refusal.data["limit"]) == str(used + 1)
 
 
 @pytest.mark.parametrize("native", [False, True], ids=["web", "native"])

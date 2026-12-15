@@ -59,19 +59,24 @@ def beat_due(case, patch):
 
 
 def charge_filter(case, patch):
-    from apps.payments.due_dates import filter_due
+    from apps.payments.due_dates import due_condition, filter_due
+
     class Rows:
         def filter(self, *args, **kwargs):
             return args, kwargs
+
+    rows = Rows()
+    assert filter_due(rows, case.space(), "", now=case.now) is rows
     start, end = case.bounds
     for state, children in (
         ("overdue", [("due_at__lt", start)]),
         ("due_today", [("due_at__gte", start), ("due_at__lt", end)]),
         ("upcoming", [("due_at__gte", end)]),
     ):
-        (condition,), kwargs = filter_due(Rows(), case.space(), state, now=case.now)
+        condition = due_condition(case.space(), state, now=case.now)
         assert condition.children == children
-        assert (condition.connector, condition.negated, kwargs) == ("AND", False, {"status": "pending"})
+        assert (condition.connector, condition.negated) == ("AND", False)
+        assert filter_due(rows, case.space(), state, now=case.now) == ((condition,), {"status": "pending"})
 
 
 def retention(case, patch):
@@ -117,6 +122,7 @@ CASES = {
     **{key("events.staged_forms.deadlines", name): bind(stage, name) for name in ("resolve", "reminder_times")},
     key("payments.due_dates", "due_state"): charge_due,
     key("payments.due_dates", "filter_due"): charge_filter,
+    key("payments.due_dates", "due_condition"): charge_filter,
     key("operations.models_scheduling", "PeriodicTaskRun.is_due"): beat_due,
     key("payments.event_payouts.retention_policy", "deletion_due"): retention,
     key("payments.event_payouts.retention_policy", "Closure.expires_at"): retention,

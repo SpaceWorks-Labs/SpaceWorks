@@ -30,6 +30,8 @@ PROVEN = {
         "certificate_id": ("d02g_cert", "commands.change_certificate: EventAttendanceCertificate pk=certificate_id")},
     "apps.events.certificates.views.CertificateReissueView": {
         "certificate_id": ("d02g_cert", "commands.change_certificate: EventAttendanceCertificate pk=certificate_id")},
+    "apps.events.contributions.views_sponsor_management.SponsorDetailView": {
+        "sponsor_id": ("sponsor", "sponsor_workflow.save_sponsor: target locks sponsors_for(event) by pk")},
     # sponsors.require_track via propose_winner_locked: the URL sponsor must own the prize (views_sponsors.py:70); d02_family_h.
     "apps.events.judging.views_sponsors.SponsorWinnerProposal": {
         "sponsor_id": ("d02h_sponsor", "SponsorWinnerProposal.post: prize.sponsor_id != sponsor_id -> 404")},

@@ -144,10 +144,21 @@ def test_route_in_each_lifecycle_state_gives_the_exact_typed_outcome(case):
     ids = resolve(home_of(spec), tokens)
     pk = tokens[f"home:{kind}"]
     _put_in(kind, state, pk)
+    key = f"{name}|{method}|{state}"
+    retired_pool = key == "admin-machine-service-printer-pool-adjustments|POST|inactive"
+    if retired_pool:
+        pool = MachineConsumablePool.objects.get(pk=pk)
+        balance = pool.remaining_grams
+        adjustment_ids = set(pool.adjustments.values_list("pk", flat=True))
     maker = BODIES.get(f"{name}|{method}") or BODIES.get(name)
     response = send(client, name, method, ids, maker(tokens) if maker else body)
     observed = [response.status_code, pair(response)[1], _resulting(kind, pk)]
-    key = f"{name}|{method}|{state}"
+    if retired_pool:
+        assert observed == [400, "consumable_pool_retired", False]
+        pool.refresh_from_db()
+        assert pool.remaining_grams == balance
+        assert set(pool.adjustments.values_list("pk", flat=True)) == adjustment_ids
+        return
     if key in RETIRED_WRITERS_ACCEPT:
         assert observed[:2] == [409, "machine_retired"], (key, observed)
         return

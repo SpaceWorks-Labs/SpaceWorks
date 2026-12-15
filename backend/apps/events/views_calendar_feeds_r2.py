@@ -64,7 +64,7 @@ def _require_personal_surface(user, space):
             or rbac.scope_personal_notifications(user, NotificationInboxRow.objects.all()).filter(makerspace=space).exists()
             or rbac.effective_actions(user, space.pk)):
         return
-    raise NotFound({"detail": gettext("This calendar is not available here."), "code": "feature_disabled"})
+    raise personal_calendar_unavailable()
 
 
 def _space(makerspace_id, kind):
@@ -73,7 +73,7 @@ def _space(makerspace_id, kind):
 
     space = servable_queryset(Makerspace.objects.filter(pk=makerspace_id)).first()
     if space is None or kind not in KINDS or not feature_enabled(space, KINDS[kind]):
-        raise NotFound({"detail": gettext("This calendar is not available here."), "code": "feature_disabled"})
+        raise personal_calendar_unavailable()
     return space
 
 
@@ -190,3 +190,7 @@ class PublicListedEventsFeedView(APIView):
                 or not feature_enabled(space, "events.public_feed")):
             raise NotFound()
         return _calendar_response(render_public_listing(space), f"{space.slug}-events.ics", request)
+
+
+def personal_calendar_unavailable():
+    return NotFound({"detail": gettext("This calendar is not available here."), "code": "feature_disabled"})

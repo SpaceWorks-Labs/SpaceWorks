@@ -227,9 +227,11 @@ def test_undo_team_delete_creates_a_new_charge(world, django_capture_on_commit_c
     from apps.events.hackathons import team_moderation, team_payments
     from apps.events.programme_charges import find_charge
     from tests.events.programme.mentoring.helpers import led_team
+    from tests.hackmoney_local.helpers import enable
     from tests.hackmoney_local.test_charge_closures import fees_on
 
     fees_on(world)
+    enable(world, "events.team_moderation")
     team = led_team(world.event, verified("fx-p-restore-leader"), "Restored team")
     original = team_payments.raise_team_charge(team, world.manager)
     with django_capture_on_commit_callbacks(execute=True):
@@ -466,8 +468,9 @@ def test_failed_team_close_is_listed_and_staff_can_close_it(world, monkeypatch, 
     response = client.get(listing)
     assert (response.status_code, response.data.get("code")) == (200, None)
     assert [(row["team_id"], row["required_action"]) for row in response.data["results"]] == [(team.pk, "close")]
+    body = command(0, action="close")
     with django_capture_on_commit_callbacks(execute=True):
-        closed = client.post(closing, command(0, action="close"), format="json")
+        closed = client.post(closing, body, format="json", HTTP_IDEMPOTENCY_KEY=str(body["operation_id"]))
         assert (closed.status_code, closed.data.get("code")) == (200, None)
     assert Payment.objects.get(pk=payment.pk).status == "canceled"
     assert client.get(listing).data["results"] == []
@@ -571,7 +574,7 @@ def test_membership_expiry_scans_use_distinct_cursor_labels(monkeypatch):
 
 
 def test_member_can_reapply_for_a_withdrawn_shift_signup():
-    from tests.events.route_helpers_cx11a_a3 import personal, staff_world
+    from tests.events.route_helpers_cx11a_a3 import personal, send, staff_world
 
     space, _, _, rows = staff_world(False)
     event, posting, role, shift, signup = (rows[name] for name in ("event", "posting", "volunteer", "shift", "signup"))
@@ -582,9 +585,9 @@ def test_member_can_reapply_for_a_withdrawn_shift_signup():
     signup.state = "withdrawn"
     signup.save(update_fields=["state"])
     client = personal(rows, False)
-    url = reverse("member-shift-apply", kwargs={"makerspace_id": space.pk, "pk": event.pk, "shift_id": shift.pk})
-    result = client.post(url, command(shift.version, role_assignment_id=role.pk), format="json")
-    assert result.status_code == 201
+    result = send(client, "member-shift-apply", {"makerspace_id": space.pk, "pk": event.pk, "shift_id": shift.pk},
+                  command(shift.version, role_assignment_id=role.pk))
+    assert (result.status_code, result.data.get("code")) == (201, None)
     assert result.data["id"] == signup.pk and result.data["state"] == "applied"
 
 

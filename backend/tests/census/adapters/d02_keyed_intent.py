@@ -63,6 +63,8 @@ def changed_intent(request, contract):
 INTENTS = {
     # services_pos.py:87-91 hashes the payment reference into the keyed sale intent.
     "apps.shop.views_staff_pos.ShopPosSaleView": {"reference": "D02 changed POS reference"},
+    "apps.events.contributions.views_sponsor_management.SponsorListView": {"label": "D02 changed event sponsor"},
+    "apps.events.contributions.views_sponsor_management.SponsorDetailView": {"label": "D02 changed event sponsor"},
     # orders_checkout.py:110-116 fingerprints the ticket selection, including the nested quantity.
     "apps.events.views_ticketing_orders.MemberEventOrderCreateView": {("tickets", 0, "quantity"): 2},
     # seed_installation.install_to_event digests [event, kind, seed_id, seed_version, theme, stock] (expected_version is

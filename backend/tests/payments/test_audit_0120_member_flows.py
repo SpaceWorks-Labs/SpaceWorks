@@ -89,17 +89,26 @@ def test_member_checkout_still_hands_back_the_live_page_without_a_claim():
 
 
 def test_pay_link_checkout_refuses_a_second_payment_while_a_claim_waits():
-    from apps.payments.views_pay_links import live_link  # noqa: F401  (route present)
+    from django.utils import timezone
+    from rest_framework.test import APIClient
+    from apps.payments.pay_links import create_link
+    from tests.l5_local.helpers import accountless
 
-    space, _manager, payer = setup("d6-paylink", "billing.offline_claims", "billing.pay_links")
-    payment = _with_live_page(dues(space, payer))
-    assert _claim(payment.member, space, payment).status_code == 201
-    link = mock.Mock(payment=payment, created_by=payment.created_by)
-    with mock.patch("apps.payments_rail.views_pay_link_checkout.live_link", return_value=link), \
-            mock.patch("apps.payments_rail.views_pay_link_checkout.online_payments_enabled_for", return_value=True):
-        response = client(payment.member).post("/api/v1/public/pay/any-token/checkout")
-    assert response.status_code == 409
-    assert response.json()["code"] == "payment_settlement_pending"
+    space, manager, _ = setup("d6-paylink", "billing.offline_claims", "billing.pay_links")
+    payment = _with_live_page(accountless(space, manager))
+    _, token = create_link(actor=manager, makerspace_id=space.pk, payment_id=payment.pk)
+    public = APIClient()
+    url = f"/api/v1/public/pay/{token}"
+    claim = public.post(f"{url}/claim", {"reference": "UTR123456789", "paid_on": timezone.localdate().isoformat()},
+                        format="json")
+    assert (claim.status_code, claim.json().get("code")) == (201, None)
+    with mock.patch("apps.payments_rail.views_pay_link_checkout.online_payments_enabled_for", return_value=True), \
+            mock.patch("apps.payments_rail.views_pay_link_checkout.create_checkout_url") as checkout:
+        response = public.post(f"{url}/checkout")
+    assert (response.status_code, response.json()["code"]) == (409, "payment_settlement_pending")
+    checkout.assert_not_called()
+    payment.refresh_from_db()
+    assert payment.status == Payment.Status.PENDING
 
 
 def _pending_gift(space_slug):

@@ -14,7 +14,7 @@ FEATURE_OFF = (404, 'feature_disabled')
 # file, reader, upstream, URL name: the real routes whose handler reads the ownerless capability.
 ROUTES = (
     ('apps/inventory/views_consumables.py', '_space', 'feature:inventory.consumables', 'admin-consumables'),
-    ('apps/hardware_requests/direct_loan_views.py', 'DirectLoanListCreateView.get_queryset',
+    ('apps/hardware_requests/direct_loan_views.py', 'DirectLoanListCreateView.post',
      'feature:inventory.self_checkout', 'hardware_requests:direct-loans'),
     ('apps/hardware_requests/direct_loan_views.py', 'DirectLoanMemberListView.get_queryset',
      'feature:inventory.self_checkout', 'hardware_requests:direct-loan-members'),
@@ -33,19 +33,26 @@ def test_ownerless_capability_route_reads_its_switch_both_ways(path, function, u
 
     def call():
         response = space._d13_settings_client.get(url)
+        if name.endswith('direct-loans'):
+            # Lending switched off still leaves direct-loan history readable.
+            assert (response.status_code, response.data.get('code')) == (200, None), response.data
+            assert response.data['count'] == 0 and response.data['results'] == []
+            issue = space._d13_settings_client.post(url, {}, format='json')
+            if issue.status_code == 400:
+                assert {field: [detail.code for detail in errors] for field, errors in issue.data.items()} == {
+                    'borrower_id': ['required'], 'evidence_id': ['required'],
+                }
+            return (issue.status_code, issue.data.get('code'), ())
         if response.status_code != 200:
             return (response.status_code, str(response.data['code']), ())
         if name == 'admin-consumables':
             assert response.data['count'] == 1
             return (200, None, tuple((row['id'], row['name'], row['remaining']) for row in response.data['results']))
-        if name.endswith('direct-loans'):
-            assert response.data['count'] == 0 and response.data['results'] == []
-            return (200, None, ())
         assert response.data['count'] == 1  # exactly the one active member seeded above
         return (200, None, (1,))
 
     on = {'admin-consumables': (200, None, ((product.pk, 'D13 retained supply', '10'),)),
-          'hardware_requests:direct-loans': (200, None, ()),
+          'hardware_requests:direct-loans': (400, None, ()),
           'hardware_requests:direct-loan-members': (200, None, (1,))}[name]
     off = (404, 'capability_disabled' if name == 'admin-consumables' else 'feature_disabled', ())
     reader_cycle(space, upstream, call, expected_on=on, expected_off=off, readers={(path, function)},

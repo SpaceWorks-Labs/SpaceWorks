@@ -146,6 +146,37 @@ def test_ticket_change_order_line_equals_its_quote_and_payment(events_world, cur
     assert (line.unit_amount, line.line_total) == (Decimal(expected), Decimal(expected))
 
 
+def test_duplicate_pass_seats_allocate_the_entire_paid_amount(django_capture_on_commit_callbacks):
+    from apps.events import services
+    from apps.events.models import EventPassType
+    from apps.events.passes import place_pass_order
+    from tests.events.orders_helpers import l6_space, make_staff, settle_offline, verified
+    from tests.events.test_series_passes import _series
+
+    space = l6_space("d05-pass-duplicate")
+    staff = make_staff(space)
+    series = _series(space, staff)
+    currency = MakerspacePaymentSettings.for_makerspace(space)
+    currency.default_currency = "usd"
+    currency.save()
+    pass_type = EventPassType.objects.create(makerspace=space, series=series, name="Season", amount=Decimal("10.00"))
+    buyer = verified("d05-pass-holder")
+    order, payment = place_pass_order(series, member=buyer, actor=buyer, pass_type_id=pass_type.pk)
+    seats = list(order.seats.select_related("event").order_by("pk"))
+    assert len(seats) == 3
+    for seat in seats:
+        services.register(seat.event, member=buyer, actor=buyer)
+    with django_capture_on_commit_callbacks(execute=True):
+        settle_offline(payment, staff)
+    assert list(order.seats.order_by("pk").values_list("status", flat=True)) == ["void"] * 3
+    assert [order.dues.get(event=seat.event).amount for seat in seats] == [
+        Decimal("3.33"), Decimal("3.33"), Decimal("3.34"),
+    ]
+    assert (payment.amount, payment.currency) == (Decimal("10.00"), "usd")
+    assert RefundCase.objects.filter(payment=payment, status="open").exists()
+    assert not Refund.objects.filter(payment=payment).exists()
+
+
 def test_order_refund_policy_never_subtracts_a_differently_denominated_fee(events_world):
     w = events_world
     use_currency(w, "usd")

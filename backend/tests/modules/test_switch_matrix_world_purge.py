@@ -3,6 +3,8 @@
 import pytest
 from django.core.exceptions import ValidationError
 
+from apps.audit.models import AuditLog
+from apps.payments.models import Payment
 from tests.modules.switch_matrix_world_base import (  # noqa: F401
     Makerspace, OPTIONAL, PLAN_KEYS, SIDE_TABLES, User, _ledger, diff, disable_module, module_purge, purge_module,
     showcase_environment, snapshot, world,
@@ -46,7 +48,7 @@ def test_purge_deletes_exactly_what_each_plan_declares_and_is_refused_in_every_o
             if "nothing to purge" not in str(exc) and "cannot be purged on its own" not in str(exc):
                 problems.append((key, "refused without saying why", str(exc)[:80]))
 
-    # each plan deletes only what it declares (plus the documented side tables); the ledger is never touched.
+    # Every payment survives. The shop purge cancels pending charges before removing the orders.
     seen = {}
     real = module_purge._delete_external_references
 
@@ -62,17 +64,28 @@ def test_purge_deletes_exactly_what_each_plan_declares_and_is_refused_in_every_o
         snap = snapshot()
         seen.clear()
         try:
-            purge_module(Makerspace.objects.get(pk=space.pk), key, root)
+            counts = purge_module(Makerspace.objects.get(pk=space.pk), key, root)
         except ValidationError as exc:
             problems.append((key, "blocked", str(exc)[:100]))
             continue
         purged += 1
+        if key == "shop":
+            voided = {pk for pk, status, _amount, _provider, subject in ledger
+                      if status == Payment.Status.PENDING and subject == Payment.SubjectType.SHOP_ORDER}
+            assert counts.get("shop_charges_voided", 0) == len(voided)
+            for pk in voided:
+                assert AuditLog.objects.filter(
+                    makerspace=space, action="payment.canceled", target_id=str(pk),
+                ).count() == 1
+            ledger = [
+                (pk, Payment.Status.CANCELED if pk in voided else status, amount, provider, subject)
+                for pk, status, amount, provider, subject in ledger
+            ]
+        assert _ledger(space) == ledger, (key, "unexpected payment ledger change")
         undeclared = {label: v for label, v in diff(snap, snapshot()).items()
                       if label not in seen.get("labels", set()) | SIDE_TABLES}
         if undeclared:
             problems.append((key, "changed tables its plan does not declare", undeclared))
-    if _ledger(space) != ledger:
-        problems.append(("ledger", "purge changed the payment ledger"))
     if not purged:
         problems.append(("purge", "no plan purged anything"))
     assert not problems, "\n" + "\n".join(map(str, problems[:15]))

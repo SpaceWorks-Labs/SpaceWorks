@@ -22,6 +22,10 @@ from apps.openapi_errors import errors
 from apps.tenant_migration.gate_runtime import tenant_write
 
 
+def invalid_webhook_signature():
+    return PermissionDenied(gettext('Invalid webhook signature.'))
+
+
 def _signed_callback_space(makerspace_id):
     """Decision 1119(c): an unknown or unservable space refuses exactly like a bad signature, so an anonymous caller
     cannot tell which makerspace ids exist or have this callback configured."""
@@ -29,7 +33,7 @@ def _signed_callback_space(makerspace_id):
     if makerspace_id > 0:
         space = rbac.scope_notification_policy(servable_queryset(), makerspace_id=makerspace_id, field='pk').first()
     if space is None:
-        raise PermissionDenied(gettext('Invalid webhook signature.'))
+        raise invalid_webhook_signature()
     return space
 
 
@@ -71,7 +75,7 @@ class BounceWebhookView(APIView):
         except Exception:
             valid = False
         if not valid:
-            raise PermissionDenied(gettext('Invalid webhook signature.'))
+            raise invalid_webhook_signature()
         serializer = BounceSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         values = serializer.validated_data
@@ -117,7 +121,7 @@ class ProviderBounceWebhookView(APIView):
             # Header signatures authenticate exact raw bytes; no raw body enters logs.
             event = verify(provider, request.body, request.headers, config.credentials)
         except Exception:
-            raise PermissionDenied(gettext('Invalid webhook signature.')) from None
+            raise invalid_webhook_signature() from None
         from django.db import DatabaseError
         try:
             observed = observe(space, provider, event)

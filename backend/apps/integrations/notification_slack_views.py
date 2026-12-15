@@ -47,6 +47,10 @@ def configuration(makerspace_id, channel):
                             makerspace_id=space.pk), channel=channel, provider=channel)
 
 
+def oauth_state_refusal():
+    return ValidationError({"proof": gettext("Invalid or expired OAuth state.")})
+
+
 def provider_error():
     return Response({"detail": gettext("Provider operation failed. Restart the connection."),
                      "code": "provider_error"}, status=400)
@@ -75,7 +79,7 @@ class ChatOAuthCallbackView(APIView):
         return self.complete(request, makerspace_id, request.data)
 
     def complete(self, request, makerspace_id, data):
-        refusal = ValidationError({"proof": gettext("Invalid or expired OAuth state.")})
+        refusal = oauth_state_refusal()
         try:
             config = configuration(makerspace_id, self.channel)  # the module switch (SurfaceOff) answers first, per decision 673
         except Http404:
@@ -118,6 +122,12 @@ class ChatInboundView(APIView):
     def refused():
         return Response({"code": "invalid_signature", "detail": gettext("The request signature is not valid.")}, status=403)
 
+    @staticmethod
+    def oversized_payload(request):
+        if len(request.body) > 1024 * 1024:
+            return Response({"code": "invalid_payload", "detail": gettext("The request body is not a valid payload.")}, status=400)
+        return None
+
     @extend_schema(tags=["Chat notifications"], request=OpenApiTypes.OBJECT, auth=[], parameters=[
         OpenApiParameter("X-Slack-Request-Timestamp", str, OpenApiParameter.HEADER),
         OpenApiParameter("X-Slack-Signature", str, OpenApiParameter.HEADER),
@@ -126,8 +136,8 @@ class ChatInboundView(APIView):
         responses={200: OpenApiTypes.OBJECT, **errors(400, 403, 429)},
         description="Acknowledge-only callback. Slack v0 HMAC, Mattermost shared token, or Discord Ed25519 required.")
     def post(self, request, makerspace_id):
-        if len(request.body) > 1024 * 1024:
-            return Response({"code": "invalid_payload", "detail": gettext("The request body is not a valid payload.")}, status=400)
+        if (oversized := self.oversized_payload(request)) is not None:
+            return oversized
         # Decision 1119(c): a missing space, a space without this channel and a wrong signature answer ONE refusal
         # (as the Meta routes do), so an anonymous caller cannot learn which makerspace ids have the channel configured.
         # The module switch (`SurfaceOff`, a DRF NotFound) still answers first, per decision 673; only "no such space / no such

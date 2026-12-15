@@ -54,7 +54,12 @@ def test_direct_handout_method_proves_the_borrower_stock_and_evidence(native, ke
             returned.refresh_from_db()
             assert returned.consumption_state == "consumed"
     # notify() confirms the issue/return with exactly one lifecycle receipt (provenance for its notification).
-    audit = () if method == "GET" else ("evidence.attached", "admin_direct.checked_out", "loan.lifecycle_confirmed") if name == "hardware_requests:direct-loans" else ("admin_direct.returned", "evidence.attached", "loan.lifecycle_confirmed")
+    audit = ()
+    if method == "POST":
+        if name == "hardware_requests:direct-loans":
+            audit = ("evidence.attached", "admin_direct.checked_out", "loan.lifecycle_confirmed")
+        else:
+            audit = ("request.returned", "admin_direct.returned", "evidence.attached", "loan.lifecycle_confirmed")
     foreign = outsider(native)
     cycle(space, key, lambda: send(client, method, url, body), check,
           on=(201 if name == "hardware_requests:direct-loans" and method == "POST" else 200, None),

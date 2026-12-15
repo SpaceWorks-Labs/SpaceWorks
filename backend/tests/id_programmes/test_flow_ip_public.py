@@ -25,6 +25,12 @@ def test_join_by_programme_state_and_caller():
     url = _url(w)
     anonymous = send(None, "public-id-programme-join", url, {})
     assert pair(anonymous) == (401, "not_authenticated")
+    private = send(w.mem, "public-id-programme-join", url, {})
+    absent = send(w.mem, "public-id-programme-join", {**url, "programme_slug": "not-found"}, {})
+    assert pair(private) == pair(absent) == (404, "not_found")
+    assert private.json() == absent.json()
+    w.org.public_profile_enabled = True
+    w.org.save(update_fields=["public_profile_enabled"])
     w.mem.access_status = "restricted"
     w.mem.save(update_fields=["access_status"])
     assert pair(send(w.mem, "public-id-programme-join", url, {})) == (403, "permission_denied")
@@ -49,12 +55,14 @@ def test_join_by_programme_state_and_caller():
 
 def test_join_photo_presign_by_programme_state_and_photo_mode():
     w = _world("ipp-photo")
+    w.org.public_profile_enabled = True
+    w.org.save(update_fields=["public_profile_enabled"])
     url = _url(w)
     body = {"content_type": "image/png"}
     assert pair(send(None, "public-id-programme-join-photo", url, body)) == (401, "not_authenticated")
     services.update(w.sm, w.prog, {"photo_mode": "none"})
     none_mode = send(w.mem, "public-id-programme-join-photo", url, body)  # a programme that takes no photos
-    assert none_mode.status_code == 400 and "does not take photos" in none_mode.json()["detail"]
+    assert pair(none_mode) == (400, "invalid") and "does not take photos" in none_mode.json()["detail"]
     services.update(w.sm, w.prog, {"photo_mode": "optional"})
     ok = send(w.mem, "public-id-programme-join-photo", url, body)
     assert pair(ok) == (201, None) and ok.json()["object_key"].startswith(f"card-photos/{w.space.pk}/")

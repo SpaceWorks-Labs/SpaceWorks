@@ -44,6 +44,7 @@ class Effect:
     json_rendered: bool = False       # compare the RENDERED body to its own JSON encoding (raw datetimes in response.data are fine)
     address_body: bool = False        # body mounts: also prove missing/foreign object_keys, sending the valid body to the swapped URL
     public: bool = False              # AllowAny mount: the actor is anonymous (audit actor None, no outsider/anonymous denial)
+    replay_status: int | None = None   # Additional documented success for replay of a previously admitted command.
 
     def __post_init__(self):
         if self.graph_bound and not (MIN_GRAPH_BOUND <= self.graph_bound <= MAX_GRAPH_BOUND):
@@ -177,7 +178,8 @@ register("apps.admin_api.views_community_volunteer.VolunteerHoursListView", "POS
     values={"minutes": 45, "member_id": lambda world: world.member.pk},
     after={"makerspaces.VolunteerHourEntry": {"status": "approved"}},
     sources=("apps.makerspaces.membership_features.membership_feature_on", "apps.makerspaces.volunteer_hours.log_hours"),
-    actions=("manage_members",), gates=("membership", "membership.volunteer_credit"), setup=volunteer_ready, status=201,
+    actions=("manage_members",), gates=("membership", "membership.volunteer_credit"), setup=volunteer_ready,
+    status=201, replay_status=200,
     outsider={"browser": (404, "not_found"), "native": (403, "permission_denied")},
 ))
 

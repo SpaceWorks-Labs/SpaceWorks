@@ -87,7 +87,8 @@ def test_hidden_triage_restores_the_original_assignment_and_score(staged):
     if staged:
         model("SnapshotStage").objects.create(snapshot=snapshot, stage=stage)
     row = assignment(rows, open_round(rows), judge_role(rows), state="scored")
-    score = model("JudgeScore").objects.create(event=rows["event"], assignment=row, submitted_at=timezone.now(),
+    score = model("JudgeScore").objects.create(event=rows["event"], makerspace=space,
+                                               assignment=row, submitted_at=timezone.now(),
                                                criterion_values={"quality": 4})
     url_args = {"pk": rows["event"].pk, "submission_id": project.pk}
     hidden = exact(send(staff, "admin-submissions-triage", url_args,
@@ -219,7 +220,7 @@ def test_event_loans_return_accepted_and_outstanding_including_damage():
 
 def test_bulk_refund_requires_membership_choice_and_can_keep_the_active_term(
         monkeypatch, django_capture_on_commit_callbacks):
-    from tests.payments.refund_case_helpers import charge, member, space_with_currency
+    from tests.payments.refund_case_helpers import charge, member, paid_event, registration, space_with_currency
 
     space = space_with_currency("fx-s-bulk-refund")
     borrower = member("fx-s-bulk-borrower", space)
@@ -232,7 +233,9 @@ def test_bulk_refund_requires_membership_choice_and_can_keep_the_active_term(
                                          ends_at=now + timedelta(days=30))
     membership_payment = charge(space, borrower, subject_type=Payment.SubjectType.MEMBERSHIP_TERM_START,
                                 subject_id=term.pk, status=Payment.Status.PAID_ONLINE, provider=Payment.Provider.STRIPE)
-    event_payment = charge(space, borrower, status=Payment.Status.PAID_ONLINE, provider=Payment.Provider.STRIPE)
+    attendee = registration(paid_event(space), borrower)
+    event_payment = charge(space, borrower, subject_id=attendee.pk, status=Payment.Status.PAID_ONLINE,
+                           provider=Payment.Provider.STRIPE)
     cases = [RefundCase.objects.create(payment=payment, kind=RefundCase.Kind.DUE, area=area, reason_code=reason,
                                        due_amount=Decimal("10")) for payment, area, reason in (
         (event_payment, RefundCase.Area.EVENTS, RefundCase.ReasonCode.EVENT_CANCELLED),

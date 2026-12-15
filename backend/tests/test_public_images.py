@@ -270,7 +270,10 @@ def test_makerspace_logo_delete_clears_key(
 
 
 @pytest.mark.django_db(transaction=True)
-def test_purge_deletes_public_image_keys(monkeypatch):
+def test_purge_deletes_public_image_keys(monkeypatch, settings):
+    from apps.makerspaces import purge_object_receipts
+    from apps.makerspaces.models_purge_receipts import TenantPurgeObjectReceipt
+
     actor = make_user(
         "public-image-purge-super",
         role="superadmin",
@@ -283,19 +286,23 @@ def test_purge_deletes_public_image_keys(monkeypatch):
     makerspace.logo_key = f"makerspace/{makerspace.id}/logo.png"
     makerspace.cover_image_key = f"makerspace/{makerspace.id}/cover.png"
     makerspace.save(update_fields=["logo_key", "cover_image_key"])
-    deleted = []
-    monkeypatch.setattr(lifecycle, "_delete_storage_keys", lambda keys: None)
-    monkeypatch.setattr(
-        "apps.inventory.public_image_storage.delete_object",
-        lambda key: deleted.append(key),
-    )
+    remove = Mock(return_value=Mock(absence_confirmed=True))
+    monkeypatch.setattr(purge_object_receipts, "delete_all_versions", remove)
+    monkeypatch.setattr(purge_object_receipts.storage, "_client", Mock())
 
     archived = lifecycle.archive(makerspace, actor)
     lifecycle.purge(archived, actor)
 
-    assert set(deleted) == {
+    images = {
         product.image_key,
         f"makerspace/{makerspace.id}/logo.png",
         f"makerspace/{makerspace.id}/cover.png",
     }
+    expected = images | {f"staging/{key}" for key in images}
+    receipts = TenantPurgeObjectReceipt.objects.filter(
+        source_makerspace_id_snapshot=makerspace.pk, bucket=settings.PUBLIC_IMAGE_BUCKET,
+    )
+    assert set(receipts.filter(last_reconciled_at__isnull=False).values_list("object_key", flat=True)) == expected
+    assert {call.kwargs["key"] for call in remove.call_args_list
+            if call.kwargs["bucket"] == settings.PUBLIC_IMAGE_BUCKET} == expected
     assert InventoryProduct.objects.filter(pk=product.pk).count() == 0

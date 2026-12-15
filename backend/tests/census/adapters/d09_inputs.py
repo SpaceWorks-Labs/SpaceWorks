@@ -164,6 +164,15 @@ def classify_input(operation):
         return query
     level = no_request_level(handler, view)
     if level == "method" or (level == "class" and not reads_input(handler)):
+        if operation.bare_name == "admin-bookable-space-reactivate":
+            from apps.bookings.serializers_admin_actions import EmptyActionSerializer
+
+            assert empty_body_only(handler, (EmptyActionSerializer,))
+            empty = EmptyActionSerializer(data={})
+            assert empty.is_valid() and empty.validated_data == {}
+            extra = EmptyActionSerializer(data={"extra": 1})
+            assert not extra.is_valid() and extra.errors["extra"].code == "invalid"
+            return InputContract("no_input", "The declared empty action refuses any body field.")
         assert not reads_input(handler), (operation.key, "request=None handler reads input")
         return InputContract("no_input", "OpenAPI annotation explicitly declares request=None"
                              + (" (class-level, no method override)." if level == "class" else "."))

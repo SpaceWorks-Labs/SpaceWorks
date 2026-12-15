@@ -71,6 +71,25 @@ def missing_protocol_response(view, name):
         raise NotFound(gettext("Document unavailable."))
     if name in PUBLIC_LEDGER_LINKS:
         refuse_missing_ledger_link(name)
+    if name in {"qr-resolve", "qr-scan"} and request.method == "POST":
+        from apps.boxes.serializers import QrResolveSerializer, QrScanSerializer
+
+        serializer = QrScanSerializer if name == "qr-scan" else QrResolveSerializer
+        serializer(data=request.data).is_valid(raise_exception=True)
+    if name == "member-personal-calendar-feed":
+        from apps.events.views_calendar_feeds_r2 import personal_calendar_unavailable
+
+        raise personal_calendar_unavailable()
+    if name == "email-bounce-webhook":
+        from apps.integrations.views_bounce import invalid_webhook_signature
+
+        raise invalid_webhook_signature()
+    if name in {"notification-slack-inbound", "notification-mattermost-inbound", "notification-discord-inbound"}:
+        return view.oversized_payload(request) or view.refused()
+    if name in {"notification-slack-oauth", "notification-mattermost-oauth", "notification-discord-oauth"}:
+        from apps.integrations.notification_slack_views import oauth_state_refusal
+
+        raise oauth_state_refusal()
     if name == "admin-user-reset-password":
         from apps.accounts.models import User
         from apps.admin_api.services_user_access import _target_for_reset

@@ -261,28 +261,33 @@ def test_failed_request_records_actual_partial_consumption_and_assigned_history(
     assert row.assigned_machine_id == grams.machine_id
 
 
-@pytest.mark.parametrize("changes", [
-    pytest.param({"is_active": False}, id="retired"),
-    pytest.param({"status": Machine.Status.RUNNING}, id="running"),
-    pytest.param({"status": Machine.Status.RESERVED}, id="reserved"),
-    pytest.param({"status": Machine.Status.MAINTENANCE}, id="maintenance"),
-    pytest.param({"status": Machine.Status.OFFLINE}, id="offline"),
+@pytest.mark.parametrize(("changes", "can_queue"), [
+    pytest.param({"is_active": False}, False, id="retired"),
+    pytest.param({"status": Machine.Status.RUNNING}, True, id="running"),
+    pytest.param({"status": Machine.Status.RESERVED}, True, id="reserved"),
+    pytest.param({"status": Machine.Status.MAINTENANCE}, False, id="maintenance"),
+    pytest.param({"status": Machine.Status.OFFLINE}, False, id="offline"),
 ])
-def test_submit_and_start_refuse_unavailable_machines(changes):
+def test_submit_and_start_distinguish_queueable_machines_from_idle_machines(changes, can_queue):
     space = make_space(f"service-unavailable-{next(iter(changes.values()))}")
     target = machine(space, **changes)
-    with pytest.raises(ServiceMachineUnavailable):
-        request(space, target=target)
-    available = machine(space, "Available")
+    if can_queue:
+        queued = request(space, target=target)
+        assert queued.status == MachineServiceRequest.Status.PENDING
+        assert queued.bucket.machine_id == target.pk
+    else:
+        with pytest.raises(ServiceMachineUnavailable, match="not available"):
+            request(space, target=target)
+    available = Machine.objects.create(makerspace=space, machine_type=target.machine_type, name="Available")
     row = request(space, target=available)
     accept(row, None)
-    target.status = Machine.Status.RUNNING
-    target.save(update_fields=["status"])
-    with pytest.raises(ServiceMachineUnavailable):
+    with pytest.raises(ServiceMachineUnavailable, match="not available"):
         start(row, None, role_scope.EXEMPT, machine_id=target.pk)
     other = machine(make_space("service-other-tenant"), "Other")
-    with pytest.raises(ServiceMachineUnavailable):
+    with pytest.raises(ServiceMachineUnavailable, match="not available"):
         start(row, None, role_scope.EXEMPT, machine_id=other.pk)
+    row.refresh_from_db()
+    assert row.status == MachineServiceRequest.Status.ACCEPTED
 
 
 @pytest.mark.django_db(transaction=True)

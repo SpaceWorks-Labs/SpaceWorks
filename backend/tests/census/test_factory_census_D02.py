@@ -120,6 +120,24 @@ def test_uncovered_operation_replay_and_changed_intent(
         raise UnsupportedAdapter(f"{operation.key}: no top-level receipt operation identity")
     receipts = contract.receipts(operation_id)
     assert receipts.count() == 0
+    from apps.accounts.programme_route_catalog import SPONSOR_MANAGEMENT
+    if transport == "native" and operation.bare_name in SPONSOR_MANAGEMENT:
+        from tests.census.effects_census_D02 import effects
+        from tests.census.guard_census_D07 import no_domain_writes
+        from tests.census.inventory_census_D07 import answer
+
+        # Native scope admission rejects this route before recording activity.
+        request.telemetry = different.telemetry = None
+        record_property("D02_transport_admission", "permission_denied")
+        retry = request if attempt == "same" else different
+        before = effects()
+        for probe in (request, retry):
+            with no_domain_writes(route_name=operation.bare_name):
+                refused = probe.send()
+            assert answer(refused) == (403, "permission_denied"), refused.data
+            assert receipts.count() == 0
+            unchanged(before)
+        return
     from tests.census.adapters.d07_payout_native import native_session_refused
     if native_session_refused(operation, transport):
         from tests.census.adapters.d07_payout_native import REFUSAL

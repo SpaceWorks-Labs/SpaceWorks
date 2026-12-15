@@ -68,8 +68,13 @@ def test_event_route_needs_verified_mfa_and_no_makerspace_selection():
         gate.admits_event_route(None, VERIFIED, _request(name, 7, {"X-Makerspace-Id": "1"}), name, EVENT_GRANT)
 
 
-def test_native_decisions_open_the_desks_except_the_cross_event_review_list():
-    assert NATIVE_WEB_ONLY == frozenset({"events-programme-admin-my-application-reviews"})
+def test_native_decisions_keep_cross_event_reviews_and_sponsor_management_web_only():
+    assert NATIVE_WEB_ONLY == frozenset({
+        "events-programme-admin-my-application-reviews",
+        "events-programme-admin-sponsors-list",
+        "events-programme-admin-sponsors-detail",
+    })
+    assert all(NATIVE_DECISIONS[name] == "web_only" for name in NATIVE_WEB_ONLY)
     for name in ("events-programme-admin-crew", "events-programme-admin-crew-catering", "events-programme-admin-crew-decide",
                  "events-programme-admin-crew-remove", "events-programme-admin-application-stage-my-reviews",
                  "events-programme-admin-application-stage-review-submit"):

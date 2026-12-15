@@ -164,6 +164,8 @@ def test_no_entry_permits_a_personal_or_free_text_key():
                 ("membership.renewal_held", "reason"),
                 # Decision 989, application_files_erase.py:33: replaced, erasure, account_purge, abandoned, retention.
                 ("membership.application_file_removed", "reason"),
+                # The stocktake scheduler writes prior_dispatch_failed or stocktake_sessions_monthly_quota_reached.
+                ("stocktake.schedule_skipped", "reason"),
                 # A display player's own label (not a person's name) and its host address.
                 ("presence.anthias_player_added", "name"), ("presence.anthias_player_removed", "name")}
     leaking = [

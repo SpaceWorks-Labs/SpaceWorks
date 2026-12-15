@@ -151,7 +151,11 @@ def test_sub_object_route_roles_and_tenancy(key):
         print("EVTRSUB:" + json.dumps([_name(key), ROUTES[key], obs]))
         return
     assert "unbuilt" not in obs, (key, obs)
-    assert obs == PINS[_name(key)], (key, obs)  # exact pin
+    expected = PINS[_name(key)]
+    if key == ("member-event-calendar-feed", "DELETE"):
+        # Locked-tenant pre-admission conceals inaccessible and absent targets before revocation.
+        expected = {**expected, **{label: [404, "not_found"] for label in ("foreign", "missing", "member_missing")}}
+    assert obs == expected, (key, obs)
     broken = set(violations(obs))
     known = {k.split("|", 2)[0] for k in KNOWN if k.split("|", 2)[1:] == [key[0], key[1]]}
     assert broken == known, (f"{key}: invariants broken {sorted(broken)} but reviewed exceptions are {sorted(known)} "

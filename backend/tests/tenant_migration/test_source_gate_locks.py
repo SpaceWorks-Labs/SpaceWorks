@@ -135,16 +135,16 @@ def test_live_request_does_not_outlive_its_write_boundary(testcase_wrapper):
 
     def dispatch(_request):
         observed.append(_current_app_connection_lock_count(space.pk))
-        outer = transaction.atomic()
-        outer._from_testcase = testcase_wrapper  # Django TestCase uses this marker on its wrapper.
-        with outer:
+        with transaction.atomic():
             observed.append(_current_app_connection_lock_count(space.pk))
         observed.append(_current_app_connection_lock_count(space.pk))
         observed.append(_try_xact_lock(secondary, "exclusive", space.pk))
         return HttpResponse(status=204)
 
     try:
-        with transaction.atomic():
+        outer = transaction.atomic()
+        outer._from_testcase = testcase_wrapper  # Django marks its wrapper before entering it.
+        with outer:
             response = SourceMigrationGateMiddleware(dispatch)(
                 RequestFactory().post(
                     f"/api/v1/public/{space.slug}/membership-requests"

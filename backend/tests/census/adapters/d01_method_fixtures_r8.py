@@ -45,6 +45,20 @@ def _generation_cases(field):
             _boundary("uuid:below", -1, "invalid"), _boundary("uuid:above", 2**128, "invalid"))
 
 
+def _grouping_values_cases(field):
+    return (
+        _boundary("grouping:empty", {}, expected={}),
+        _boundary("grouping:assign_and_clear", {"01": 2, "3": None}, expected={1: 2, 3: None}),
+        _boundary("grouping:max_dimensions", {str(i): 1 for i in range(1, 13)},
+                  expected={i: 1 for i in range(1, 13)}),
+        _boundary("grouping:too_many", {str(i): 1 for i in range(1, 14)}, "grouping_dimension_limit"),
+        _boundary("grouping:duplicate", {"1": 2, "01": 3}, "invalid_dimension_id"),
+        _boundary("grouping:zero", {"0": 1}, "invalid_dimension_id"),
+        _boundary("grouping:non_ascii", {"١": 1}, "invalid_dimension_id"),
+        _boundary("grouping:bigint_overflow", {str(2**63): 1}, "invalid_dimension_id"),
+    )
+
+
 def _presence_cases(field):
     # JSON/Dict fields are decoded by the field alone (Boundary.field_only): the peer rule's refusals belong to the
     # service-level suites, so only accepted shapes are listed here.
@@ -129,6 +143,7 @@ def _mime_cases(field):
     from django.conf import settings
     allowed = tuple(settings.EVIDENCE_ALLOWED_MIME)
     return (*(_boundary(f"mime:{value}", value, expected=value) for value in allowed),
+            *(_boundary(f"mime:uppercase:{value}", value.upper(), expected=value) for value in allowed),
             _boundary("mime:unknown", "text/x-census", "invalid"),
             _boundary("mime:over_length", "x" * (field.max_length + 1), "max_length"))
 
@@ -145,6 +160,10 @@ def build():
         return PINS[ref]
 
     result = {}
+    groupings = "apps.groupings.serializers"
+    ref = f"{groupings}:MemberGroupingsWriteSerializer.validate_values"
+    result[(groupings, "MemberGroupingsWriteSerializer", "values")] = _entry(
+        ref, pin(ref), {"1": 1}, _grouping_values_cases, entry_key="1")
     for module in ("apps.bookings.serializers_loan_context", "apps.events.serializers_loan_context"):
         ref = f"{module}:ContextCAS.validate_expected_generation"
         result[(module, "ContextCAS", "expected_generation")] = _entry(ref, pin(ref), V4, _generation_cases)

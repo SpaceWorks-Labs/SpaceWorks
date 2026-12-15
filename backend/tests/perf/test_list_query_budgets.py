@@ -33,8 +33,10 @@ BUDGET = 24
 # role authority before the page query. Allow the four queries over the old ceiling
 # seen on both handover lists. Pending also resolves REJECT_REQUEST alongside
 # ACCEPT_REQUEST (three queries for role scope, organization grants and servability).
-HANDOVER_QUEUE_BUDGET = BUDGET + 4
-PENDING_QUEUE_BUDGET = HANDOVER_QUEUE_BUDGET + 3
+ACTIVE_LOANS_BUDGET = BUDGET + 4
+# The pending and accepted queue traces include one fixed tenant suspension lookup.
+ACCEPTED_QUEUE_BUDGET = ACTIVE_LOANS_BUDGET + 1
+PENDING_QUEUE_BUDGET = ACCEPTED_QUEUE_BUDGET + 3
 
 
 @pytest.fixture
@@ -98,7 +100,7 @@ def test_accepted_requests_queue(space, client, django_assert_max_num_queries):
     for product in _products(space):
         make_accepted_request(space, product, 1)
     url = reverse("hardware_requests:accepted-requests", kwargs={"makerspace_id": space.pk})
-    with django_assert_max_num_queries(HANDOVER_QUEUE_BUDGET):
+    with django_assert_max_num_queries(ACCEPTED_QUEUE_BUDGET):
         _assert_page(client.get(url))
 
 
@@ -106,7 +108,7 @@ def test_active_loans_list(space, manager, client, django_assert_max_num_queries
     for product in _products(space, n=12):
         make_issued_request(space, manager, [(product, 1)])
     url = reverse("hardware_requests:active-loans", kwargs={"makerspace_id": space.pk})
-    with django_assert_max_num_queries(HANDOVER_QUEUE_BUDGET):
+    with django_assert_max_num_queries(ACTIVE_LOANS_BUDGET):
         _assert_page(client.get(url))
 
 

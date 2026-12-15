@@ -176,7 +176,11 @@ def test_live_catalog_and_object_registry_cover_the_design_graph():
 
 @pytest.mark.django_db
 def test_whole_tenant_purge_preserves_foreign_artwork_and_collects_staged_uploads(monkeypatch, django_capture_on_commit_callbacks):
+    from unittest.mock import Mock
+    from django.conf import settings
     from apps.makerspaces.lifecycle_purge import purge
+    from apps.makerspaces import purge_object_receipts
+    from apps.makerspaces.models_purge_receipts import TenantPurgeObjectReceipt
     from tests.events.collab_helpers import make_staff
     space, other = event_space("art-tenant-purge"), event_space("art-tenant-keep")
     artwork, outside = design(open_event(space)), design(open_event(other))
@@ -185,9 +189,9 @@ def test_whole_tenant_purge_preserves_foreign_artwork_and_collects_staged_upload
     actor = User.objects.create_superuser(username="event-purge-root", password=None)
     space.archived_at = timezone.now()
     space.save(update_fields=["archived_at"])
-    deleted = []
-    monkeypatch.setattr("apps.makerspaces.lifecycle._delete_storage_keys", deleted.extend)
-    monkeypatch.setattr("apps.makerspaces.lifecycle._delete_public_image_keys", lambda keys: None)
+    remove = Mock(return_value=SimpleNamespace(absence_confirmed=True))
+    monkeypatch.setattr(purge_object_receipts, "delete_all_versions", remove)
+    monkeypatch.setattr(purge_object_receipts.storage, "_client", Mock())
     # Object deletion runs only after the purge commits.
     with django_capture_on_commit_callbacks(execute=True):
         purge(space, actor)
@@ -195,8 +199,12 @@ def test_whole_tenant_purge_preserves_foreign_artwork_and_collects_staged_upload
     assert not EventCertificateTemplateRevision.objects.filter(pk=revision.pk).exists()
     assert not EventAttendanceCertificate.objects.filter(pk=certificate.pk).exists()
     assert EventCertificateArtwork.objects.filter(pk=outside.pk).exists()
-    assert {artwork.object_key, pending.object_key, f"staging/{pending.object_key}"} <= set(deleted)
-    assert outside.object_key not in deleted
+    expected = {artwork.object_key, pending.object_key, f"staging/{pending.object_key}"}
+    receipts = TenantPurgeObjectReceipt.objects.filter(source_makerspace_id_snapshot=space.pk, bucket=settings.AWS_STORAGE_BUCKET_NAME)
+    assert expected <= set(receipts.filter(last_reconciled_at__isnull=False).values_list("object_key", flat=True))
+    assert not receipts.filter(object_key=outside.object_key).exists()
+    deleted = {call.kwargs["key"] for call in remove.call_args_list}
+    assert expected <= deleted and outside.object_key not in deleted
 
 
 @pytest.mark.django_db

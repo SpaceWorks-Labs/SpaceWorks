@@ -9,5 +9,5 @@ OPERATIONS = {
     'apps/events/cancellation_policy.py::member_can_cancel': 'efbc00ba94eae64d85cfc6b49084bcfe509d9725314edd428f85e56946666221',
     'apps/devices/services_adapter_detect.py::run_window': 'd11684466c18ac97538e77407a0c9db7b483f32647a61ac526fea5f6a1fb2532',
     'apps/events/credentials/workflow.py::current': 'fb896630f94be64df321d3e27e02308742b5d0531afb87bbba4a89f980d09280',
-    'apps/operations/report_schedule_services.py::_claim': '51a89d011c0b0bfebda7bd598cb8f199e8ab26cc5af6518f638dbf5c8b40d973',
+    'apps/operations/report_schedule_services.py::_claim': '901c3aca85a0f8b303bdd7e9f5fbdcc1c4bb4ea6b10f811265c5cc0328d6aa49',
 }

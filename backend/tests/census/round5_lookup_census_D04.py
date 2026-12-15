@@ -60,6 +60,7 @@ def current_credential(case, patch):
 
 
 def report_claim(case, patch):
+    from apps.audit.models import AuditLog
     from apps.operations.models_report_schedules import ReportSchedule as Schedule
 
     world, foreign = seed_world(case.now), seed_world(case.now)
@@ -96,20 +97,26 @@ def report_claim(case, patch):
     modules = world.space.enabled_modules
     world.space.enabled_modules = [key for key in modules if key != "reports"]
     world.space.save(update_fields=["enabled_modules"])
+    next_day = end + timedelta(days=1)
     yield Probe(args(end))
     row.refresh_from_db()
-    assert (row.next_run_at, row.last_run_at) == (end, end - EDGE)
+    assert (row.next_run_at, row.last_run_at) == (next_day, end - EDGE)
     assert counts == {"delivered": 0, "failed": 0, "skipped": 1}
     world.space.enabled_modules = modules
     world.space.save(update_fields=["enabled_modules"])
-    # Restore the same saved row and prove the due boundary remains inclusive.
-    yield Probe(args(end), row, attributes={"next_run_at": end + timedelta(days=1), "last_run_at": end})
+    # The skipped occurrence advances once, so restoring the module cannot replay it.
+    yield Probe(args(end))
+    yield Probe(args(next_day - EDGE))
+    yield Probe(args(next_day), row, attributes={"next_run_at": next_day + timedelta(days=1), "last_run_at": next_day})
     row.refresh_from_db()
-    assert (row.next_run_at, row.last_run_at) == (end + timedelta(days=1), end)
+    assert (row.next_run_at, row.last_run_at) == (next_day + timedelta(days=1), next_day)
     assert Schedule.objects.filter(pk=other.pk).values().get() == other_snapshot
     assert Schedule.objects.filter(makerspace=world.space).count() == 1
     assert counts == {"delivered": 0, "failed": 0, "skipped": 1}
-    assert audit_count(world) == before
+    assert audit_count(world) == before + 1
+    assert AuditLog.objects.get(makerspace=world.space, action="report_schedule.skipped").meta == {
+        "schedule_id": row.pk, "reason": "module_disabled:reports",
+    }
 
 
 CASES = {operation: point_adapter(operation, witnesses) for operation, witnesses in (

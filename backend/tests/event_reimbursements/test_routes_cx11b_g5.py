@@ -1,12 +1,13 @@
 """All thirty reimbursement route/methods; independently switch both modules and features."""
 
 import pytest
-from tests.modules.test_switch_matrix_objects_rest_isolation import cx11b_isolated_phase  # noqa: F401
+from tests.modules.test_switch_matrix_objects_rest_isolation import cx11b_isolated_phase, separate_on_case  # noqa: F401
 
 from tests.event_reimbursements.effects_cx11b_g5 import assertions
 from tests.modules.switch_matrix_object_contracts_rest import OPERATIONS, keys_for
 from tests.modules.test_switch_matrix_objects_rest_reimbursement_support import reimbursement_world
-from tests.payments.route_support_cx11b_g5 import cycle, foreign_client, hidden, world
+from tests.modules.test_switch_matrix_objects_rest_support import domain_rows, switch
+from tests.payments.route_support_cx11b_g5 import cycle, foreign_client, hidden, no_domain_writes, probe, send, success, world
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_event_reimbursements]
 OPS = tuple(op for op in OPERATIONS if op.target == "reimbursement")
@@ -43,7 +44,29 @@ def test_reimbursement_route_effect_standing_off_fence_and_restore(index, key, n
     w.outside = op.name == "member-event-receipt-file-create"
     # Finance can extend an existing claim while reimbursement intake is off.
     retained_extension = op.name == "admin-event-reimbursement-claim-extend" and key == "event_reimbursements"
-    cycle(w, key, None if retained_extension else (404, "feature_disabled" if "." in key else "module_disabled"))
+    if not retained_extension or separate_on_case():
+        cycle(w, key, (404, "feature_disabled" if "." in key else "module_disabled"))
+        return
+
+    # The cycle world commits the off-state command and checks the same receipt
+    # on restoration. This keeps the API boundary in autocommit in both worlds.
+    w.disabled = False
+    probe(w)
+    before = domain_rows()
+    original = switch(space, key)
+    assert domain_rows() == before
+    w.disabled = True
+    probe(w)
+    extended = success(w)
+    written = domain_rows()
+    switch(space, key, original=original)
+    assert domain_rows() == written
+    w.disabled = False
+    probe(w)
+    with no_domain_writes():
+        replayed = send(w)
+    assert (replayed.status_code, replayed.json()) == (extended.status_code, extended.json())
+    assert domain_rows() == written
 
 pytestmark = ([pytestmark] if not isinstance(pytestmark, list) else pytestmark) + [
     pytest.mark.usefixtures("cx11b_isolated_phase")]

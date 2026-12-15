@@ -34,6 +34,7 @@ WRAPPERS = {'write_boundary': 'capability_context', 'read_boundary': 'context', 
 # Non-constant command arguments the survey accepts: (path, callee, keyword) -> why no `CMDS` name can arrive there.
 PASS_THROUGH = {
     ('apps/events/contributions/commands.py', 'write_boundary', 'command'): 'run default and callers (classified in step 2)',
+    ('apps/events/contributions/sponsor_workflow.py', 'execute_command', 'command'): 'closed event.programme sponsor actions',
     ('apps/events/credentials/boundary.py', 'write_boundary', 'command'): 'credentials commands',
     ('apps/events/hackathons/admission_transactions.py', 'write_boundary', 'command'): 'hackathons commands',
     ('apps/events/judging/boundary.py', 'write_boundary', 'command'): 'judging commands',

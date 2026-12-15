@@ -5,7 +5,7 @@
 * ``reminder_members.unfinished_subjects``                  a subject is discovered once ``starts_at <= now - offset`` (inclusive)
 * ``consumable_shortages.planned_shortages``                an activity is listed while ``ends_at >= now`` and ``starts_at <= now + 30 days`` (both inclusive)
 * ``report_exports_provenance.build_provenance``            ``generated_at`` is the explicit ``now``, else the clock
-* ``report_schedule_services.run_schedule``                 the claim instant (explicit ``now`` or the clock) is the ONE instant handed to claim / sweep / build
+* ``report_schedule_services.run_schedule``                 the claim instant (explicit ``now`` or the clock) is shared by claim and build
 * ``report_schedule_services.schedule_inputs``              a rolling window is exactly ``now - N elapsed days``; calendar dates keep their labels (machine reports: tenant-local midnights)
 * ``report_schedule_services._build_and_deliver``           the delivery link expires ``now + REPORT_DELIVERY_URL_TTL_SECONDS`` (elapsed seconds); a failed build has no expiry
 * ``cloud_jobs.diagnostics.installer_roundtrip``            the nonce lives 60 elapsed seconds in the cache and is refused unless 32 hex digits
@@ -107,19 +107,19 @@ def run_schedule(invoke, case, patch):
     own, _ = tenants(mk_world(case))
     seen = []
     row = _schedule(own, next_run_at=case.now)
-    patch.setattr(services, "_claim", lambda schedule_id, now, force, counts: seen.append(("claim", now, force)) or row)
-    patch.setattr(services, "_sweep_expired", lambda schedule, now: seen.append(("sweep", now)))
+    patch.setattr(services, "_claim", lambda schedule_id, now, force, counts, *, actor: seen.append(("claim", now, force, actor)) or row)
     patch.setattr(services, "_skip_reason", lambda schedule, definition: "")
-    patch.setattr(services, "_build_and_deliver", lambda schedule, definition, now, actor: seen.append(("build", now)))
+    patch.setattr(services, "_build_and_deliver", lambda schedule, definition, now, actor: seen.append(("build", now, actor)))
     counts = {"delivered": 0, "failed": 0, "skipped": 0}
-    assert invoke(row.pk, now=case.now, counts=counts, force=True) is None
-    assert seen == [("claim", case.now, True), ("sweep", case.now), ("build", case.now)] and counts["skipped"] == 1, (case.name, seen)
+    assert invoke(row.pk, now=case.now, counts=counts, force=True, actor=own.actor) is None
+    assert seen == [("claim", case.now, True, own.actor), ("build", case.now, own.actor)], (case.name, seen)
+    assert counts == {"delivered": 0, "failed": 0, "skipped": 1}
     seen.clear()
     clock = case.now + HOUR
     patch.setattr(timezone, "now", lambda: clock)
     invoke(row.pk)
-    assert [instant for _, instant, *_ in seen] == [clock, clock, clock], (case.name, seen)
-    patch.setattr(services, "_claim", lambda schedule_id, now, force, counts: None)
+    assert seen == [("claim", clock, False, None), ("build", clock, None)], (case.name, seen)
+    patch.setattr(services, "_claim", lambda schedule_id, now, force, counts, *, actor: None)
     seen.clear()
     assert invoke(row.pk, now=case.now) is None and seen == []
 
@@ -159,12 +159,23 @@ def build_and_deliver(invoke, case, patch):
     patch.setattr(services, "csv_bytes", lambda rows, provenance=None: b"a\n1\n")
     patch.setattr(services, "report_object_key", lambda *args: "reports/census/key.csv")
     patch.setattr(services, "store_report_object", lambda *args: None)
-    patch.setattr(services, "signed_download_url", lambda object_key: "https://example.test/signed")
+    signed = []
+
+    def sign(object_key, report_date):
+        signed.append((object_key, report_date))
+        return "https://example.test/signed"
+
+    patch.setattr(services, "signed_download_url", sign)
     patch.setattr(services, "_send", lambda *args, **kwargs: [])
     patch.setattr(notifications_p2_reports, "notify_report", lambda delivery: None)
     sent = invoke(row, definition, case.now, own.actor)
     assert (sent.status, sent.expires_at) == ("sent", case.now + timedelta(seconds=900)), (case.name, sent.expires_at)
-    patch.setattr(services, "signed_download_url", lambda object_key: (_ for _ in ()).throw(RuntimeError("storage")))
+    assert signed == [(sent.object_key, case.now.date())]
+
+    def fail_sign(object_key, report_date):
+        raise RuntimeError("storage")
+
+    patch.setattr(services, "signed_download_url", fail_sign)
     failed = invoke(row, definition, case.now, own.actor)
     assert (failed.status, failed.expires_at) == ("failed", case.now + timedelta(seconds=900)), (case.name, failed.status)  # the object was already stored
     patch.setattr(services, "csv_bytes", lambda rows, provenance=None: (_ for _ in ()).throw(RuntimeError("render")))

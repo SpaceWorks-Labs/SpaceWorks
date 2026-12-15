@@ -84,6 +84,23 @@ def font_cases(field, world):
 
 
 # --- self-contained entries -----------------------------------------------------------------------------
+def issue_quantity_cases(field, world):
+    from tests.census.boundaries_census_D01 import Boundary
+
+    limit = 9223372036854775807
+    full = {str(key): 1 for key in range(1, 501)}
+    return (
+        Boundary("issue:empty", {}, expected={}),
+        Boundary("issue:largest_line_id", {str(limit): 1}, expected={limit: 1}),
+        Boundary("issue:line_id_overflow", {str(limit + 1): 1}, "invalid"),
+        Boundary("issue:non_numeric_line_id", {"line": 1}, "invalid"),
+        Boundary("issue:zero_line_id", {"0": 1}, "invalid"),
+        Boundary("issue:duplicate_line_id", {"1": 1, "01": 2}, "invalid"),
+        Boundary("issue:maximum_rows", full, expected={key: 1 for key in range(1, 501)}),
+        Boundary("issue:too_many_rows", {**full, "501": 1}, "invalid"),
+    )
+
+
 def next_path_cases(field, world):
     from tests.census.boundaries_census_D01 import Boundary
     longest = "/" + "x" * 511  # MAX_NEXT_LENGTH = 512
@@ -158,7 +175,7 @@ def regex_cases(field, world):
     regex = _regex(field)
     length = max(1, field.min_length or 0)
     # Not-whitespace characters, so trim_whitespace cannot turn the sample into a blank.
-    refused = next((char * length for char in "!~@#" if not regex.search(char * length)
+    refused = next((char * length for char in "!~@#\x7f" if not regex.search(char * length)
                     and (field.max_length is None or length <= field.max_length)), None)
     assert refused is not None, (field.field_name, "no independent non-matching sample; add a fixture")
     return (Boundary("regex:match", regex_seed(field, world)), Boundary("regex:nonmatch", refused, "invalid"))
@@ -175,6 +192,7 @@ def registry():
     from apps.event_reimbursements.serializers_request import StrictInteger
     from apps.events.certificates.serializers_layout import FontFamilyField
     from apps.events.judging.serializers import IdList
+    from apps.hardware_requests.serializers_handover import IssueQuantitiesField
     from apps.inventory.kit_serializers import KitCountsField, KitDefinitionField
     from apps.makerspaces.profile_serializers import TagListField
     from apps.makerspaces.public_page_contract import SectionsField
@@ -184,6 +202,11 @@ def registry():
 
     kit = "apps.inventory.kit_serializers"
     return {
+        IssueQuantitiesField: _subclass(
+            None, "At most 500 unique positive request line IDs, decoded to integer keys.",
+            ("apps.hardware_requests.serializers_handover:IssueQuantitiesField.to_internal_value", "5a59b82e465eac45"),
+            extra=issue_quantity_cases, finite=lambda field: True, entry_key="1",
+            seed=lambda field, world: {"1": 1}),
         MoneyField: _subclass(
             s.DecimalField, "DecimalField at fixed 3 places; to_internal_value only trims the validated amount.",
             ("apps.payments.money_fields:MoneyField.to_internal_value", "e9bc7c40e1fab851"),

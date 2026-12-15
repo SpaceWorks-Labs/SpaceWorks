@@ -147,12 +147,15 @@ def test_stock_corrections_replay_before_applying_the_delta(kind, quantity):
 
 
 def test_desk_refuses_cash_when_online_order_no_longer_has_stock():
+    from apps.inventory.availability import release_shop_hold
+    from apps.shop.models import ShopCheckoutHold
     from apps.shop.services_catalogue import move_stock
 
     space = shop_space("fx-w-desk", "shop.online")
     seller = shop_manager(space)
     _, variant = product(space, seller, stock=1)
     order = placed(space, variant)
+    assert release_shop_hold(order, ShopCheckoutHold.Reason.EXPIRED) == 1
     move_stock(variant, actor=seller, kind="count", quantity=-1, reason="No units present")
     response = client(seller).post(f"/api/v1/admin/shop/orders/{order.pk}/take-payment/", {"method": "cash"}, format="json")
     asserted(response, 409, "out_of_stock")
@@ -198,15 +201,17 @@ def test_cash_refund_key_replays_receipt_before_the_remaining_balance_check():
     for _ in range(2):
         asserted(api.post(url(payment), body, format="json", HTTP_IDEMPOTENCY_KEY="cash-retry"), 200)
     asserted(api.post(url(payment), {**body, "amount": "5.00"}, format="json", HTTP_IDEMPOTENCY_KEY="cash-retry"),
-             409, "idempotency_conflict")
+             409, "idempotency_key_reused")
     refund = Refund.objects.get(payment=payment)
     assert PaymentDocument.objects.filter(refund=refund, kind="credit_note").count() == 1
     audit = AuditLog.objects.get(action="payment.refund_recorded", target_id=str(payment.pk))
     assert (Decimal(audit.meta["amount"]), audit.meta["currency"]) == (refund.amount, payment.currency)
 
 
-@pytest.mark.parametrize("flag_enabled", [False, True])
-def test_cancelled_charge_capture_is_a_refund_case_with_or_without_receipt_hold(flag_enabled):
+@pytest.mark.parametrize("flag_enabled,captured_minor,held", [
+    (False, 10000, False), (True, 10000, True), (False, 9500, True), (True, 9500, True),
+])
+def test_cancelled_charge_capture_is_a_refund_case_with_or_without_receipt_hold(flag_enabled, captured_minor, held):
     from apps.payments.capture_flags import receipt_held
     from tests.l5_local.test_capture_flags import _online, _paid, switch
 
@@ -214,12 +219,13 @@ def test_cancelled_charge_capture_is_a_refund_case_with_or_without_receipt_hold(
     switch(space, "billing.capture_flags", on=flag_enabled)
     Payment.objects.filter(pk=payment.pk).update(status=Payment.Status.CANCELED)
     for event_id in ("evt_first", "evt_replay"):
-        assert _paid(space, space.slug, event_id, 9500).status == Payment.Status.PAID_ONLINE
-    assert _paid(space, space.slug, "evt_replay", 9500) is None
+        assert _paid(space, space.slug, event_id, captured_minor).status == Payment.Status.PAID_ONLINE
+    assert _paid(space, space.slug, "evt_replay", captured_minor) is None
     case = payment.refund_cases.get()
-    assert (case.status, case.kind, case.due_amount, case.separate_capture) == ("open", "due", Decimal("95"), True)
+    assert (case.status, case.kind, case.due_amount, case.separate_capture) == (
+        "open", "due", Decimal(captured_minor).scaleb(-2), True)
     assert case.capture_flags.get().provider_payment_id == f"pi_{space.slug}"
-    assert receipt_held(payment) == flag_enabled
+    assert receipt_held(payment) is held
     assert not payment.refunds.exists()
 
 
@@ -234,7 +240,8 @@ def test_cancelled_capture_in_another_currency_is_visible_but_cannot_spend_the_c
     _paid(space, space.slug, "evt_foreign_currency", 1250, currency="usd")
     case = payment.refund_cases.get()
     assert case.due_amount == Decimal("12.50") and case.policy_snapshot["capture_currency"] == "usd"
-    assert not receipt_held(payment)
+    assert receipt_held(payment)
+    assert not PaymentDocument.objects.filter(payment=payment, kind="receipt").exists()
     asserted(approve(staff, case, {}), 409, "refund_capture_unavailable")
     case.refresh_from_db()
     assert case.status == "open" and not payment.refunds.exists()
@@ -815,6 +822,7 @@ def test_finance_upload_policy_canonicalizes_before_the_signed_storage_request(p
     assert (invalid.value.status_code, invalid.value.detail["code"]) == (400, "file_type_unsupported")
 
 
+@pytest.mark.django_db(transaction=True)
 def test_extensionless_finance_download_uses_the_verified_mime(finance_bundle):
     from apps.payments.event_payouts.downloads import response
     from tests.payments.event_payouts.conftest import request_for
@@ -857,10 +865,13 @@ def test_lapsed_appeal_restores_original_decision_and_releases_only_its_reservat
 
 @pytest.mark.django_db(transaction=True)
 def test_authorized_finance_extend_during_pause_and_resume_shift_deadlines_once(world, monkeypatch):
+    from rest_framework.test import APIClient
+
+    from apps.accounts import reauthentication
     from apps.event_reimbursements import programme_workflow
     from apps.event_reimbursements.models import ReimbursementClaim, ReimbursementWorkItem
     from apps.event_reimbursements.tasks import sweep_deadlines_task
-    from rest_framework.test import APIClient
+    from tests.accounts.test_reauthentication import PASSWORD, request as session_request
     from tests.event_reimbursements.helpers import accepted
     from tests.event_reimbursements.test_http_receipt_journey import send
 
@@ -870,29 +881,33 @@ def test_authorized_finance_extend_during_pause_and_resume_shift_deadlines_once(
     sweep_deadlines_task()
     claim = ReimbursementClaim.objects.get(award=award)
 
-    def configure(enabled):
+    def finance_session():
+        request = session_request(world.manager)
+        assert reauthentication.verify(request, password=PASSWORD)["verified"]
+        return request
+
+    def configure(enabled, request):
         world.programme.refresh_from_db()
         world.pool.refresh_from_db()
-        return programme_workflow.configure(request=world.finance, event_id=world.event.pk, data=cmd(
+        return programme_workflow.configure(request=request, event_id=world.event.pk, data=cmd(
             world.programme.version, policy_revision=world.programme.finance_policy_revision,
             settings={"enabled": enabled}, pool_id=world.pool.pk, expected_pool_version=world.pool.version,
             budget_delta_minor=0, reason_code="approved",
         ))
 
-    configure(False)
+    pause_session = finance_session()
+    configure(False, pause_session)
     api = APIClient()
-    from apps.accounts.reauthentication import stamp
-    stamp(world.finance)
-    api.force_authenticate(world.manager, token=world.finance.auth)
+    api.force_authenticate(world.manager, token=pause_session.auth)
     due = claim.effective_due_at + timedelta(days=1)
     asserted(send(api, "post", "admin-event-reimbursement-claim-extend", {"pk": world.event.pk, "claim_id": claim.pk},
                   cmd(claim.version, due_revision=claim.due_revision, due_at=due,
                       reason_code="deadline_extension", note="Organizer pause")), 200)
     resumed = paused + timedelta(days=2)
     monkeypatch.setattr(timezone, "now", lambda: resumed)
-    stamp(world.finance)
-    configure(True)
-    configure(True)
+    resume_session = finance_session()
+    configure(True, resume_session)
+    configure(True, resume_session)
     claim.refresh_from_db()
     assert claim.state == "open" and claim.effective_due_at == due + timedelta(days=2)
     assert ReimbursementWorkItem.objects.get(claim=claim, state="pending").due_at == claim.effective_due_at
@@ -909,6 +924,8 @@ def test_failed_deadline_work_gets_terminal_audit_and_is_not_rediscovered(world,
     work.attempts = 5
     work.save(update_fields=["attempts"])
     due = work.due_at + timedelta(seconds=1)
+    ReimbursementWorkItem.objects.filter(event=world.event, state="pending").exclude(pk=work.pk).update(
+        due_at=due + timedelta(days=1))
     monkeypatch.setattr(timezone, "now", lambda: due)
     broken = Mock(side_effect=RuntimeError("permanent fault"))
     monkeypatch.setattr(tasks, "sweep_one", broken)
@@ -918,7 +935,7 @@ def test_failed_deadline_work_gets_terminal_audit_and_is_not_rediscovered(world,
     assert (work.state, work.attempts) == ("failed", 6)
     assert AuditLog.objects.filter(action="event.reimbursement.deadline_failed", target_id=str(work.pk),
                                    meta__event_id=world.event.pk).exists()
-    assert broken.call_count == 1
+    broken.assert_called_once_with(event_id=world.event.pk, award_id=award.pk, work_id=work.pk)
 
 
 def test_grafana_money_queries_group_each_currency_and_platform_space():
@@ -990,6 +1007,7 @@ def test_analytics_sync_retries_an_orphan_drop_without_touching_the_live_connect
     assert AuditLog.objects.filter(action="analytics.orphan_login_revoked", meta__role=orphan).count() == 1
 
 
+@pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("owner_initiated", [True, False])
 def test_payee_erasure_audit_preserves_the_owner_and_retention_distinction(finance_bundle, monkeypatch, owner_initiated):
     from apps.payments.event_payouts import obligation_workflow, payee_workflow

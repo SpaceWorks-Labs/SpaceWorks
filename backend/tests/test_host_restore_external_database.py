@@ -127,10 +127,13 @@ def test_external_snapshot_replace_and_rollback_use_container_paths(tmp_path):
 
 def test_restore_script_routes_every_database_step_through_the_ops_file():
     source = (ROOT / "scripts/restore.sh").read_text()
+    helper = (ROOT / "scripts/restore-database-ops.sh").read_text()
+    assert 'source "$RESTORE_SCRIPT_DIR/restore-database-ops.sh"' in source
     for name in ("restore_db_snapshot", "restore_db_replace", "restore_db_rollback",
-                 "restore_db_scratch_load", "restore_db_scratch_drop", "restore_db_grant_proof",
+                 "restore_db_scratch_load", "restore_db_scratch_drop", "reprovision_grants",
                  "confirm_external_replace"):
-        assert name in source
+        assert name in source and f"{name}() {{" in helper
+    assert 'proof="$(restore_db_grant_proof "$database_name")" || return' in helper
     assert " db sh -c" not in source and "pg_restore" not in source and "pg_dump" not in source
     assert "--replace" in source and "SPACEWORKS_RESTORE_REPLACE" in source
     assert source.index("confirm_external_replace") < source.index('WORK="$OPS_WORK_DIR/')
@@ -155,6 +158,8 @@ def test_installer_menu_offers_outside_services_and_keeps_cancel_as_the_default(
     runtime = (ROOT / "scripts/installer/install-runtime.sh").read_text()
     for text in (entry, runtime):
         assert "7) Change outside services (database, Redis, storage, email)" in text
-        assert "Choose 1-7 [4]" in text
+    assert "Choose 1-8 [4]" in entry and "Choose 1-7 [4]" in runtime
+    assert "8) Roll back to the previous release" in entry
+    assert "Check for post-update activity and restore the previous release if safe?" in entry
     assert "scripts/switch-services.sh menu" in entry and "ACTION=services" in runtime
     assert "INSTALL_MENU_CHOICE:-4}" in entry and "ACTION:-4}" in runtime

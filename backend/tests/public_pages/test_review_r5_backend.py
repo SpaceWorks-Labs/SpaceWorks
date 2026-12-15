@@ -290,8 +290,12 @@ def test_absent_tenant_cleanup_requires_a_purge_record(hosts, deleted):
     assert deleted == []
     audit.record(None, "makerspace.purge_started", makerspace=None, target=None, meta={"makerspace_id": absent})
     for job in jobs:
+        job.refresh_from_db()
+        assert job.attempts == 0 and job.due_at > timezone.now()
+        assert not clean_object(job.pk)  # Even with purge authority the deferral must expire.
+        Cleanup.objects.filter(pk=job.pk).update(due_at=timezone.now())
         assert clean_object(job.pk)
-    assert {key for key in deleted if not key.startswith("staging/")} == {job.object_key for job in jobs}
+    assert set(deleted) == {key for job in jobs for key in (job.object_key, f"staging/{job.object_key}")}
 
 
 # [P3] Tenant import key allocation honours page assets and cleanup journals.
@@ -308,7 +312,7 @@ def test_import_key_allocation_skips_page_assets_and_cleanup_keys(page_owner, mo
                            object_key=journal_key)
     cover_key = f"event/{space.pk}/cover.webp"
     Cleanup.objects.create(owner_kind="event", owner_id=space.pk, page_id=1, size_bytes=4, object_key=cover_key)
-    for bucket, key in (("private", asset_key), ("private", journal_key), ("public", cover_key)):
+    for bucket, key in (("private", asset_key), ("private", journal_key), ("public_image", cover_key)):
         chosen, remapped = object_storage.choose_target_key(bucket, key, 77)
         assert remapped and chosen != key and chosen.startswith("migrated-objects/77/"), key
     assert object_storage.choose_target_key("private", "pages/makerspaces/1/1/free.webp", 77) == (

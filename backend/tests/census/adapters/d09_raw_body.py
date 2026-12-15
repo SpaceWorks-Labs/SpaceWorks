@@ -18,6 +18,7 @@ from cryptography.fernet import Fernet
 from django.db import transaction
 from django.test import override_settings
 from rest_framework.test import APIClient
+from tests.census.assertions_census_D07 import rollback_block
 
 RAW_BODY_VIEWS = frozenset({"StripeWebhookView", "RazorpayWebhookView", "StripeConnectWebhookView"})
 SECRET, OTHER = "whsec_census_signing_secret", "whsec_census_someone_else"
@@ -67,13 +68,16 @@ def configure(name, space):
 
 
 def raw_body_outcomes(operation, world):
+    from apps.tenant_migration.gate_runtime import boundary_tenant_write
+
     name = view_name(operation)
     path = re.sub(r"<(?:\w+:)?public_code>", world.space.public_code, operation.path)
     send = lambda body, headers: APIClient().post(  # noqa: E731
         path, body, content_type="application/json", HTTP_HOST="localhost", **headers)
     with override_settings(API_CLIENT_ENC_KEY=Fernet.generate_key().decode(),
-                           PLATFORM_DOMAIN_SUFFIX=".managed.test"), transaction.atomic():
-        body, header = configure(name, world.space)
+                           PLATFORM_DOMAIN_SUFFIX=".managed.test"), rollback_block():
+        with boundary_tenant_write(world.space.pk):
+            body, header = configure(name, world.space)
         accepted, refused = send(body, header(SECRET)), send(body, header(OTHER))
         transaction.set_rollback(True)
     assert accepted.status_code == 200, (operation.key, "a correctly signed body", accepted.status_code)
@@ -99,15 +103,17 @@ def messaging_outcomes(operation, world):
     base = "https://callbacks.example.test"
     client = APIClient()
     with override_settings(API_CLIENT_ENC_KEY=Fernet.generate_key().decode(),
-                           MESSAGING_WEBHOOK_BASE_URL=base), transaction.atomic(), boundary_tenant_write(world.space.pk):
+                           MESSAGING_WEBHOOK_BASE_URL=base), rollback_block():
         if view_name(operation) == "TwilioMessagingWebhookView":
             sid = "AC" + "d" * 32
             number, peer = "+14155551234", "+14155554321"
-            reserve_sender(sender_key=f"twilio:{sid}:{number}", channel="sms", webhook_secret=SECRET, **scope)
+            with boundary_tenant_write(world.space.pk):
+                reserve_sender(sender_key=f"twilio:{sid}:{number}", channel="sms", webhook_secret=SECRET, **scope)
             twilio_inputs(client, path, base, name.endswith("-inbound"), sid, number, peer)
         else:
             assert view_name(operation) == "MetaMessagingWebhookView"
-            reserve_sender(sender_key="meta:416:613", channel="whatsapp", webhook_secret=SECRET, **scope)
+            with boundary_tenant_write(world.space.pk):
+                reserve_sender(sender_key="meta:416:613", channel="whatsapp", webhook_secret=SECRET, **scope)
             meta_inputs(client, path)
         transaction.set_rollback(True)
     outcome = {"path": path, "validated": True, "valid": 200, "invalid": 400, "unauthenticated": 403}

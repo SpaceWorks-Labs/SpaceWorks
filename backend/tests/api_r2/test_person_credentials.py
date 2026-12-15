@@ -65,10 +65,19 @@ def test_token_never_reaches_auth_or_credential_routes():
 
 
 def test_staff_scope_needs_a_space_where_the_person_holds_a_role():
+    from apps.makerspaces.models import Makerspace
+
     user = _person("pat-e")
     space = make_space("pat-space")
-    assert _create(user, scopes=["staff:read"]).status_code == 400
-    assert _create(user, scopes=["staff:read"], makerspace=space.pk).status_code == 400
+    unbound = _create(user, scopes=["staff:read"])
+    assert (unbound.status_code, unbound.data["scopes"].code) == (400, "invalid")
+    missing_id = 987654321
+    assert not Makerspace.objects.filter(pk=missing_id).exists()
+    foreign = _create(user, scopes=["staff:read"], makerspace=space.pk)
+    missing = _create(user, scopes=["staff:read"], makerspace=missing_id)
+    assert (foreign.status_code, foreign.data["code"]) == (404, "not_found")
+    assert (missing.status_code, missing.data) == (404, foreign.data)
+    assert not PersonalAccessToken.objects.filter(user=user).exists()
 
 
 def test_revoked_and_expired_tokens_are_refused():

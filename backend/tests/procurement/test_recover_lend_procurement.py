@@ -240,7 +240,8 @@ def test_a_foreign_hardware_purchase_answers_a_move_to_inventory_exactly_like_a_
 def test_printing_move_404_defences_hide_the_stock_lookup_miss(monkeypatch, stock_lookup, bypass_normalizer):
     """Either the bare lookup (1225) or the DRF normalizer (1236) conceals the missing ID.
 
-    With both stubbed, the missing reply names ToBuyItem while the foreign reply stays bare.
+    HTTP admission conceals both IDs by itself. Exercise the independent view defences
+    by taking just the missing-target shortcut out of the second pair of requests.
     The unpatched test above includes the successful home move required by rule 1215.
     """
     from django.shortcuts import get_object_or_404
@@ -258,6 +259,12 @@ def test_printing_move_404_defences_hide_the_stock_lookup_miss(monkeypatch, stoc
     def move(pk):
         return client.post(reverse("procurement:to-buy-move-to-printing", args=[pk]), {}, format="json")
 
+    foreign_reply = move(foreign.pk)
+    missing_reply = move(foreign.pk + 100000)
+    assert foreign_reply.status_code == missing_reply.status_code == 404
+    assert foreign_reply.json() == missing_reply.json() == {"detail": "Not found.", "code": "not_found"}
+
+    monkeypatch.setattr("apps.tenant_migration.middleware.tenant_target_absent", lambda *args: False)
     foreign_reply = move(foreign.pk)
     missing_reply = move(foreign.pk + 100000)
     assert foreign_reply.status_code == missing_reply.status_code == 404

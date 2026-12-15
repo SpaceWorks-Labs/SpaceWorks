@@ -104,12 +104,13 @@ def chat_outcomes(operation, world, name):
     from django.test import override_settings
     from django.urls import resolve, reverse
     from rest_framework.test import APIClient
+    from tests.census.assertions_census_D07 import rollback_block
     from tests.census.inv_lane_c_08_D07 import WEBHOOKS, environment
 
     settings = SimpleNamespace()
     environment(SimpleNamespace(bare_name=name), settings)
     hook = WEBHOOKS[name, "POST"]
-    with override_settings(**vars(settings)), transaction.atomic():
+    with override_settings(**vars(settings)), rollback_block():
         context = hook.seed(world.space)
         path = reverse(operation.name, kwargs=hook.url(context, world.space.pk))
         assert resolve(path).func is operation.callback
@@ -164,14 +165,17 @@ def apple_registration_outcomes(operation):
     from rest_framework.test import APIClient
     from apps.card_designs.models import MakerspaceWalletCredentials, WalletDeviceRegistration, WalletPass
     from apps.card_designs.wallet.credentials import auth_token, digest
+    from apps.tenant_migration.gate_runtime import boundary_tenant_write
+    from tests.census.assertions_census_D07 import rollback_block
     from tests.l3_local.helpers import card_space, issue, member
 
     device = "census-d09-device"
     serial = "census-d09-pass"
     pass_type = "pass.test.d09"
-    with override_settings(API_CLIENT_ENC_KEY=Fernet.generate_key().decode()), transaction.atomic():
+    with override_settings(API_CLIENT_ENC_KEY=Fernet.generate_key().decode()), rollback_block():
         space = card_space("d09-wallet", features=("membership.wallet_passes",))
-        card = issue(space, member(space)[1])
+        with boundary_tenant_write(space.pk):
+            card = issue(space, member(space)[1])
         credentials = MakerspaceWalletCredentials(makerspace=space, apple_pass_type_id=pass_type, apple_team_id="TEAM")
         # Registration only resolves the configured pass type. It never signs pass content.
         for field in ("apple_cert_pem", "apple_key_pem", "apple_wwdr_pem"):

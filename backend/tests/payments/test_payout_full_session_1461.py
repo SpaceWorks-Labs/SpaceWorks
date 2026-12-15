@@ -99,7 +99,8 @@ def test_finance_browser_retains_exact_payout_list_and_detail(finance_bundle):
                "eligibility_status": "eligible", "eligibility_revision": row.eligibility_revision,
                "current_revision_sequence": 1, "coordination_state": "attached",
                "allowed_actions": ["read", "hold", "release_hold", "payee_reveal", "acknowledge_eligibility",
-                                   "payee_verify", "payee_request_correction", "masked_export", "record", "amend"]}
+                                   "payee_verify", "payee_request_correction", "close_remainder",
+                                   "masked_export", "record", "amend"]}
     detail = {
         **summary,
         "payee": {"id": str(payee.pk), "version": payee.version, "state": "current", "country": "IN",

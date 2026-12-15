@@ -82,6 +82,8 @@ def get_field(root, path):
 def decoded_path(root, path):
     """Track source aliases as well as external field names; never lose truncation."""
     from apps.admin_api.views_machine_jobs import _JobIdMap
+    from apps.groupings.serializers import MemberGroupingsWriteSerializer
+    from apps.hardware_requests.serializers_handover import IssueQuantitiesField
 
     current, output = root, []
     for part in path:
@@ -89,7 +91,9 @@ def decoded_path(root, path):
             current = current.child if hasattr(current, "child") else current.child_relation
             output.append(part)
         elif isinstance(current, s.DictField):
-            output.append(int(part) if isinstance(current, _JobIdMap) else part)
+            integer_keys = isinstance(current, (_JobIdMap, IssueQuantitiesField)) or (
+                isinstance(current.parent, MemberGroupingsWriteSerializer) and current.field_name == "values")
+            output.append(int(part) if integer_keys else part)
             current = current.child
         else:
             current = current.fields[part]

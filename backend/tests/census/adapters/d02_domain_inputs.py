@@ -19,6 +19,11 @@ def _default_values(operation, serializer, world, bindings):
     )
     fields = getattr(serializer, "fields", {})
     facts = {}
+    if operation.bare_name == "events-programme-admin-sponsors-list" and operation.method == "POST":
+        # Sponsor creation compares against zero. The event's version is unrelated.
+        facts.update(expected_version=0, label="D02 event sponsor", track_ids=[])
+    if operation.bare_name == "events-programme-admin-sponsors-detail" and operation.method == "PATCH":
+        facts.update(expected_version=world.objects["sponsor"].version, label="D02 updated sponsor", track_ids=[])
     if operation.view_key == "apps.shop.views_staff_pos.ShopPosSaleView":
         # services_pos.py:35-37 requires a drawer for cash. This sale uses UPI.
         facts.update(lines=[{"variant_id": world.objects["shop_variant"].pk, "quantity": 1}],

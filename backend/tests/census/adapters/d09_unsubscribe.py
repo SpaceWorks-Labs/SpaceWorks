@@ -9,6 +9,7 @@ from rest_framework.test import APIClient
 from apps.audit.models import AuditLog
 from apps.integrations.email_preferences import unsubscribe_token
 from apps.notifications.models_inbox import MemberNotificationPreference
+from tests.census.assertions_census_D07 import rollback_block
 from tests.notifications.test_broadcasts import world
 
 
@@ -22,7 +23,7 @@ def unsubscribe_outcomes(operation):
         "native": ('{"List-Unsubscribe":"One-Click"}', "application/json"),
     }
     for transport, (body, content_type) in formats.items():
-        with transaction.atomic(), override("en"):
+        with rollback_block(), override("en"):
             space, _manager, recipient = world(f"d09-unsubscribe-{uuid4().hex[:10]}")
             token = unsubscribe_token(space.pk, recipient.pk, "members")
             path = reverse(operation.name, kwargs={"token": token})

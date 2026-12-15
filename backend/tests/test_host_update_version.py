@@ -16,7 +16,7 @@ def test_pinned_release_uses_exact_tag_endpoint_and_deploys_it(host):
     result, log = run(host, "--version", NEW)
     assert result.returncode == 0, result.stderr
     assert (host[0] / ".spaceworks-version").read_text().strip() == NEW
-    assert "pg_dump" in log and "pull " in log
+    assert log.index("rollback-state.py backup") < log.index("pull ")
     assert f"/repos/SpaceWorks-Labs/SpaceWorks/releases/tags/v{NEW}" in (host[0] / "curl.log").read_text()
     assert "?per_page=" not in (host[0] / "curl.log").read_text()
 
@@ -45,7 +45,7 @@ def test_malformed_or_ignored_pin_is_refused_before_network(host, options):
 def test_ineligible_or_wrong_repository_pin_is_refused_without_changes(host, changes):
     result, log = run(host, "--version", NEW, TEST_RELEASE_JSON=json.dumps(published(**changes)))
     assert result.returncode != 0
-    assert "pg_dump" not in log and "pull " not in log
+    assert "rollback-state.py backup" not in log and "pull " not in log
     assert (host[0] / ".spaceworks-version").read_text().strip() == OLD
     assert not (host[0] / ".spaceworks-update.lock").exists()
 
@@ -53,7 +53,7 @@ def test_ineligible_or_wrong_repository_pin_is_refused_without_changes(host, cha
 def test_missing_pinned_release_is_refused_without_backup(host):
     result, log = run(host, "--version", NEW, TEST_FAILURE="github")  # curl --fail on 404
     assert result.returncode != 0
-    assert "pg_dump" not in log and "pull " not in log
+    assert "rollback-state.py backup" not in log and "pull " not in log
     assert (host[0] / ".spaceworks-version").read_text().strip() == OLD
 
 

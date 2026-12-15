@@ -49,6 +49,9 @@ jobs:
         run: |
           set -euo pipefail
           shard_tag="$(printf %s "$MUT_SHARD" | tr / _)"
+          # The runner owns the checkout mounted at /workspace; the test container runs as a
+          # different, non-root user and cannot create the results directory there itself.
+          mkdir -p mutation-results && chmod 0777 mutation-results
           extra=()
           # Re-run only earlier survivors when a results file is committed for this entry.
           if [ -f "mutation-baseline/${MUT_NAME}-${shard_tag}.only.json" ]; then

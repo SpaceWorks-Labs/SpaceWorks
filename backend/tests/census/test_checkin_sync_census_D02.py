@@ -10,12 +10,10 @@ Every sync call writes one ``event.checkin_sync_processed`` summary audit by
 design ("No-op outcomes still write a summary") - asserted as exactly one row
 with the exact duplicate outcome count; every other table is unchanged.
 """
-from datetime import timedelta
 from uuid import uuid4
 
 import pytest
 from django.urls import reverse
-from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.events.models import EventCheckInEvent, EventRegistration
@@ -35,13 +33,15 @@ def _synced():
     event = make_event(space)
     first_row, other_row = (register(event, make_member(space, f"d02-sync-{i}")) for i in range(2))
     client = client_for(make_staff(space))
-    roster = client.get(reverse("admin-event-check-in-offline-roster", kwargs={"pk": event.pk})).data
+    roster_response = client.get(reverse("admin-event-check-in-offline-roster", kwargs={"pk": event.pk}))
+    assert (roster_response.status_code, roster_response.data.get("code")) == (200, None)
+    roster = roster_response.data
     url = reverse("admin-event-check-in-offline-sync", kwargs={"pk": event.pk})
     item = {"operation_id": str(uuid4()), "checkin_token": str(first_row.checkin_token),
-            "reported_occurred_at": (timezone.now() - timedelta(minutes=8)).isoformat()}
+            "reported_occurred_at": roster["issued_at"]}
     body = {"lease_token": roster["lease_token"], "operations": [item]}
     first = client.post(url, body, format="json")
-    assert first.status_code == 200, first.data
+    assert (first.status_code, first.data.get("code")) == (200, None), first.data
     [result] = first.data["results"]
     assert (str(result["operation_id"]), result["outcome"], result["registration_id"]) == (
         item["operation_id"], "applied", first_row.pk)

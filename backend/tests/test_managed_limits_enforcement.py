@@ -316,7 +316,7 @@ def test_recompute_storage_leaves_usage_unchanged_while_cleanup_is_in_progress()
     assert makerspace.storage_bytes_used == 40
 
 
-def test_recompute_storage_finishes_other_spaces_after_a_storage_read_error(monkeypatch):
+def test_recompute_storage_finishes_other_spaces_after_a_storage_read_error(monkeypatch, django_capture_on_commit_callbacks):
     from apps.evidence import storage
 
     skipped = make_space("limits-storage-read-error")
@@ -334,7 +334,7 @@ def test_recompute_storage_finishes_other_spaces_after_a_storage_read_error(monk
 
     monkeypatch.setattr(storage, "object_size", object_size)
     out = StringIO()
-    with pytest.raises(CommandError) as exc:
+    with django_capture_on_commit_callbacks(execute=True), pytest.raises(CommandError) as exc:
         call_command("recompute_storage", stdout=out)
     assert str(exc.value) == "Storage recompute incomplete: one or more makerspaces were skipped."
     assert exc.value.returncode == 1

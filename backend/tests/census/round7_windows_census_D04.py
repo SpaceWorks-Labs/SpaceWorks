@@ -74,18 +74,38 @@ def checkin_reported(case, patch):
     received = case.now
     pin(patch, EVENT_CHECKIN_CLOCK_SKEW_SECONDS=300)
     wide = {"scan_opens_at": received - timedelta(days=1), "scan_closes_at": received + timedelta(days=1),
-            "expires_at": received + timedelta(days=1)}
+            "issued_at": start - timedelta(days=2), "expires_at": received + timedelta(days=1)}
     yield from edge_probes(received + timedelta(seconds=300), outcomes(INCLUSIVE_CLOSE),
                            lambda at: {"reported_at": at, "lease": wide, "received_at": received})
     opens = {**wide, "scan_opens_at": start}
     yield from edge_probes(start, outcomes(INCLUSIVE_OPEN),
                            lambda at: {"reported_at": at, "lease": opens, "received_at": end})
+    issued = {**wide, "issued_at": start, "scan_opens_at": start - timedelta(days=1)}
+    yield from edge_probes(start, outcomes(INCLUSIVE_OPEN),
+                           lambda at: {"reported_at": at, "lease": issued, "received_at": end})
     closes = {**wide, "scan_closes_at": start, "scan_opens_at": start - timedelta(days=1)}
     yield from edge_probes(start, outcomes(INCLUSIVE_CLOSE),
                            lambda at: {"reported_at": at, "lease": closes, "received_at": end})
     expires = {**wide, "expires_at": start, "scan_opens_at": start - timedelta(days=1)}
     yield from edge_probes(start, outcomes(INCLUSIVE_CLOSE),
                            lambda at: {"reported_at": at, "lease": expires, "received_at": end})
+
+
+def checkin_lease_window(case, patch):
+    from apps.events.exceptions import CheckInLeaseWindowChanged
+
+    start, end = case.bounds
+    event = NS(starts_at=start, ends_at=end)
+    pin(patch, EVENT_CHECKIN_WINDOW_BEFORE_HOURS=24, EVENT_CHECKIN_WINDOW_AFTER_HOURS=2,
+        EVENT_CHECKIN_SYNC_GRACE_HOURS=24)
+    instants = {"scan_opens_at": start - timedelta(hours=24),
+                "scan_closes_at": end + timedelta(hours=2), "sync_deadline": end + timedelta(hours=26)}
+    lease = {field: instant.isoformat() for field, instant in instants.items()}
+    yield Probe({"event": event, "lease": lease})
+    for field, instant in instants.items():
+        for changed in (instant - EDGE, instant + EDGE):
+            yield Probe({"event": event, "lease": {**lease, field: changed.isoformat()}},
+                        error=CheckInLeaseWindowChanged, status=409, codes="checkin_lease_window_changed")
 
 
 def stage(position=1, **values):
@@ -261,6 +281,7 @@ CASES = {key(module, name): mixed_adapter(key(module, name), witnesses) for modu
     ("events.checkin_policy", "download_is_open", checkin_download),
     ("events.checkin_policy", "sync_is_open", checkin_sync),
     ("events.checkin_policy", "reported_time_is_valid", checkin_reported),
+    ("events.checkin_policy", "require_lease_window", checkin_lease_window),
     ("events.submissions.stage_runtime", "window_open", stage_window_open),
     ("events.submissions.stage_runtime", "window_status", stage_window_status),
     ("events.submissions.stage_runtime", "active_stage", stage_active),

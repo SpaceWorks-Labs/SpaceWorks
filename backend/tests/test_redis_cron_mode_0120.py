@@ -100,7 +100,11 @@ def test_github_verification_never_runs_inline_without_a_worker(monkeypatch, set
 
 def test_cache_keys_without_expiry_are_only_the_bounded_last_known_good_ones():
     allowed = {"accounts/login_methods.py", "accounts/member_identity.py", "integrations/health_status.py",
-               "managed_hosting/limit_defaults.py"}
+               "managed_hosting/limit_defaults.py",
+               # One deployment heartbeat distinguishes a stale worker from one never seen.
+               "integrations/worker_liveness.py",
+               # One sweep cursor, cleared when the staff-card scan wraps.
+               "card_designs/staff_card_hooks.py"}
     pattern = re.compile(r"cache\.set\([^\n]*(timeout=None|,\s*None\))")
     found = {path.relative_to(APPS).as_posix() for path in APPS.rglob("*.py")
              if "migrations" not in path.parts and pattern.search(path.read_text(encoding="utf-8"))}

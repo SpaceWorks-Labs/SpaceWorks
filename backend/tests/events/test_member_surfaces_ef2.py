@@ -138,7 +138,7 @@ def test_event_calendar_link_issue_answers_another_space_exactly_like_a_missing_
     body = {"confirm_bearer_risk": True}
     real = checkin_client(outsider).post(url(home.pk), body, format="json")
     missing = checkin_client(outsider).post(url(home.pk + 1000000), body, format="json")
-    _same(real, missing, (403, "permission_denied"))
+    _same(real, missing, (404, "not_found"))
     assert not MemberCalendarFeed.objects.exists()
     mine = checkin_client(owner).post(url(home.pk), body, format="json")
     assert mine.status_code == 200, mine.data

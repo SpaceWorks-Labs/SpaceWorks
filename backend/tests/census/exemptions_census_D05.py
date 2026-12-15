@@ -89,7 +89,6 @@ QUANTIZER_EXEMPTIONS = {
     "machines/service_manual_usage.py:log_typed_manual_usage": "Measured usage quantity, not money.",
     "machines/service_metering.py:_quantity": "Metered quantity, not money.",
     "machines/service_metering.py:_apply": "Material remaining quantity, not money.",
-    "machines/service_workflow_batch.py:_shares": "Apportions material quantities across jobs, not charges.",
     "machines/service_workflow_helpers.py:_decimal": "Measured consumption input, not money.",
     "machines/sessions_service.py:_write_usage": "Machine usage duration in hours, not money.",
     "operations/org_report_aggregate.py:_decimal_average": "Averages duration/count metrics; money uses combine_membership_revenue.",

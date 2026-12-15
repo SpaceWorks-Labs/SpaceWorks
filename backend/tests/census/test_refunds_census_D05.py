@@ -14,6 +14,7 @@ from apps.payments.reconciliation import mark_offline
 from apps.payments.services_refunds import refund_payment
 from apps.payments.services_refunds_offline import record_offline_refund
 from tests.census.test_ledger_census_D05 import money_world as money_world, raise_domain
+from tests.payments.event_payouts.conftest import finance_bundle as finance_bundle
 
 pytestmark = [pytest.mark.django_db, pytest.mark.area_payments_ledger]
 
@@ -148,3 +149,60 @@ def test_price_drop_math_caps_zero_partial_and_full_shares(money_world, currency
     assert standing(Decimal(10), [{"after": "4", "share": "6"}]) == (Decimal(4), Decimal(6))
     assert Refund.objects.filter(payment=payment).count() == 0
     assert AuditLog.objects.count() == before
+
+
+def test_recovery_defers_unverified_refund_without_spending_its_reservation(money_world, provider, monkeypatch):
+    from datetime import timedelta
+
+    from apps.payments import refund_dispatch_recovery
+    from apps.payments.services_refunds import DISPATCH_LEASE, _open_refund
+    from apps.payments_rail import provider_poll
+
+    payment = settled(money_world, "loans", "usd", True)
+    blocked = _open_refund(payment, amount=Decimal("4.00"), reason="Blocked lookup", actor=money_world.actor)
+    ready = _open_refund(payment, amount=Decimal("6.00"), reason="Ready lookup", actor=money_world.actor)
+    now = timezone.now()
+    Refund.objects.filter(pk=blocked.pk).update(dispatch_attempted_at=now - 3 * DISPATCH_LEASE)
+    Refund.objects.filter(pk=ready.pk).update(dispatch_attempted_at=now - 2 * DISPATCH_LEASE)
+    lookup = Mock(side_effect=[TimeoutError("Provider lookup failed"), None])
+    monkeypatch.setattr(provider_poll, "find_refund", lookup)
+    monkeypatch.setattr(refund_dispatch_recovery, "source_for_payment", lambda payment: NS())
+    monkeypatch.setattr(refund_dispatch_recovery, "BATCH_SIZE", 1)
+
+    refund_dispatch_recovery.resume_refund_dispatches(now, makerspace_id=payment.makerspace_id)
+    provider.create_refund.assert_not_called()
+    blocked.refresh_from_db()
+    assert (blocked.status, blocked.amount, blocked.external_refund_id) == ("pending", Decimal("4.00"), None)
+    assert blocked.dispatch_attempted_at >= now
+    refund_dispatch_recovery.resume_refund_dispatches(now + timedelta(seconds=1), makerspace_id=payment.makerspace_id)
+    ready.refresh_from_db()
+    assert (ready.status, ready.amount, ready.external_refund_id) == ("succeeded", Decimal("6.00"), f"re_d05_{ready.pk}")
+    assert [call.args[0].pk for call in lookup.call_args_list] == [blocked.pk, ready.pk]
+    send = provider.create_refund.call_args.args[1]
+    assert (send.amount_minor, send.currency, send.idempotency_key) == (600, "usd", f"payment-refund-{ready.pk}")
+    assert Refund.counted_total(payment) == payment.amount == Decimal("10.00")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_cancellation_releases_exactly_the_unpaid_payout(finance_bundle):
+    from apps.payments.event_payouts.obligation_workflow import cancel_unpaid
+    from tests.payments.event_payouts.conftest import request_for
+    from tests.payments.event_payouts.test_cancel_unpaid import cancel_data, detach
+
+    bundle = finance_bundle
+    detach(bundle)
+    obligation = bundle.obligation
+    approved, currency = obligation.approved_minor, obligation.currency
+    prior_revision_id = obligation.current_revision_id
+    assert approved > 0
+    command = cancel_data(obligation)
+    result = cancel_unpaid(request=request_for(bundle.actor, command), obligation_id=obligation.pk, data=command)
+    obligation.refresh_from_db()
+    assert (obligation.state, obligation.approved_minor, obligation.currency) == ("cancelled", 0, currency)
+    assert not obligation.entries.exists()
+    assert obligation.revisions.get(pk=prior_revision_id).approved_minor == approved
+    audit = AuditLog.objects.get(makerspace=bundle.space, action="finance.event_payout.cancelled")
+    assert (
+        audit.meta["obligation_id"], audit.meta["revision_id"], audit.meta["paid_minor"],
+        audit.meta["released_minor"], audit.meta["currency"],
+    ) == (str(obligation.pk), result["cancellation_revision_id"], 0, approved, currency)

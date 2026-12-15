@@ -6,7 +6,8 @@ from django.urls import reverse
 
 from apps.hardware_requests.models import HardwareRequest
 from tests.perf.test_list_query_budgets import (
-    HANDOVER_QUEUE_BUDGET,
+    ACCEPTED_QUEUE_BUDGET,
+    ACTIVE_LOANS_BUDGET,
     PENDING_QUEUE_BUDGET,
     ROWS,
     _products,
@@ -52,8 +53,8 @@ def _measure_queue(route, total_rows):
 
 @pytest.mark.parametrize(("route", "budget"), [
     ("pending-requests", PENDING_QUEUE_BUDGET),
-    ("accepted-requests", HANDOVER_QUEUE_BUDGET),
-    ("active-loans", HANDOVER_QUEUE_BUDGET),
+    ("accepted-requests", ACCEPTED_QUEUE_BUDGET),
+    ("active-loans", ACTIVE_LOANS_BUDGET),
 ])
 def test_queue_query_count_is_constant_as_page_grows(route, budget):
     small = _measure_queue(route, SMALL_ROWS)

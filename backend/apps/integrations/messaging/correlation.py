@@ -77,6 +77,10 @@ def claim_canonical_probe(delivery):
     if row.probe_started_at and row.probe_started_at <= now - timedelta(hours=72):
         if row.probe_notification_delivery_id == delivery.pk:
             return "ambiguous"
+        # A delivery already deferred by the barrier expires. A fresh one can
+        # replace the probe, but this cannot resubmit a previously waiting leg.
+        if delivery.last_error == "identity_unconfirmed":
+            return "expired"
         row.probe_delivery_id = None
         row.probe_notification_delivery = delivery
         row.probe_started_at = now

@@ -61,6 +61,7 @@ it("tenant analytics off hides Mixpanel; restoring the module restores consent w
   view.rerender(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/m/lab"]}><WebTelemetry /></MemoryRouter></QueryClientProvider>);
   expect(await screen.findByRole("checkbox", { name: "Usage analytics" })).not.toBeChecked();
   expect(enabled.telemetry).toBe(row.telemetry);
+  await waitFor(() => expect(mocks.update).toHaveBeenCalled());
   expect(mocks.update.mock.lastCall![6]).toEqual(selected);
 });
 

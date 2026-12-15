@@ -147,6 +147,13 @@ def selected_success(op, declared):
     # 1290 sweep: no archive query selects the declared JSON bundle; backend/apps/analytics/grafana_api.py:97-115
     # The review-control fakes (test_review_control_census_D07) are bare namespaces without a route name.
     name = getattr(op, "bare_name", None)
+    # The control player has no linked remote assets. Delete returns the declared
+    # 204; a 200 carries the count of remote cleanup failures.
+    if (name, op.method) == ("admin-anthias-player", "DELETE") and 200 in declared and 204 in declared:
+        return {status: schema for status, schema in declared.items() if status != 200}
+    # The admitted control creates a fresh invitation. Only its keyed replay returns 200 without a token.
+    if (name, op.method) == ("admin-organization-invitations", "POST") and 200 in declared and 201 in declared:
+        return {status: schema for status, schema in declared.items() if status != 200}
     if (name, op.method) == ("admin-makerspace-grafana-bundle", "GET"):
         json_key, zip_key = (200, "application/json"), (200, "application/zip")
         if json_key in declared and zip_key in declared:

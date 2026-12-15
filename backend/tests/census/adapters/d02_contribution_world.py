@@ -1,6 +1,6 @@
 """Admitted role/shift states, including a different person for hours verification."""
 from datetime import timedelta
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from django.utils import timezone
 
@@ -26,6 +26,16 @@ def contributions(operation, world):
     cls = getattr(operation.callback, "cls", None)
     action = getattr(cls, "action", "")
     name = operation.name.rsplit(":", 1)[-1]
+    if name == "events-programme-admin-sponsors-list":
+        return
+    if name == "events-programme-admin-sponsors-detail":
+        from apps.events.contributions.sponsor_workflow import save_sponsor, sponsors_for
+
+        result = save_sponsor(event=event, actor=actor, payload={
+            "operation_id": uuid4(), "expected_version": 0, "label": "D02 original sponsor",
+        })
+        world.objects["sponsor"] = sponsors_for(event).get(pk=result["id"])
+        return
     if name.endswith("role-application-decline"):
         action = "decline"
     # A member or borrower actor has no standing here (593/1204: its refusal is the 404 a missing event gets), so a

@@ -84,7 +84,8 @@ def test_programme_create_card_import_preview_apply_and_approve_retained(native,
     card.refresh_from_db()
     assert card.status == "approved" and card.id_number and card.issued_at is not None
     assert audit(space, "id_programme.cards_approved", programme).meta["count"] == 1
-    calls = [("admin-organization-id-programmes", org_args, create),
+    next_programme = {**create, "name": "A4 post-restore programme"}
+    calls = [("admin-organization-id-programmes", org_args, next_programme),
         ("admin-id-programme-cards", kwargs, {**card_body, "email": "a4-next@example.test"}),
         ("admin-id-programme-import-preview", kwargs, csv), ("admin-id-programme-import", kwargs, commit),
         ("admin-id-programme-decide", kwargs, decision)]
@@ -109,7 +110,8 @@ def test_programme_create_card_import_preview_apply_and_approve_retained(native,
         assert data["to_create"] == 0
         assert exact(send(client, "admin-id-programme-import", kwargs, commit))["created"] == 0
         exact(send(client, "admin-id-programme-cards", kwargs, calls[1][2]), 201)
-        exact(send(org_client, "admin-organization-id-programmes", org_args, create), 201)
+        created = exact(send(org_client, "admin-organization-id-programmes", org_args, next_programme), 201)
+        assert created["id"] != programme.pk
     off_restore(space, key, [lambda fresh, n=n, a=a, b=b: send(
         org_client if n == "admin-organization-id-programmes" else client, n, a, b) for n, a, b in calls],
         outsider=outsiders, restored=restored)

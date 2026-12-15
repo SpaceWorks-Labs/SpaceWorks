@@ -150,14 +150,23 @@ def revenue_by_plan(invoke, case, patch):
 def download_url(invoke, case, patch):
     from apps.operations import serializers_report_schedules as module
     end = case.bounds[1]
-    patch.setattr(module, "signed_download_url", lambda object_key: "https://example.test/" + object_key)
+    signed = []
+
+    def sign(object_key, report_date):
+        signed.append((object_key, report_date))
+        return "https://example.test/" + object_key
+
+    patch.setattr(module, "signed_download_url", sign)
     serializer = module.ReportDeliverySerializer()
-    delivery = NS(object_key="reports/k.csv", expires_at=end, schedule=NS(report_key="census-none"))
+    delivery = NS(object_key="reports/k.csv", created_at=end - timedelta(days=1),
+                  expires_at=end, schedule=NS(report_key="census-none"))
     for at, link in ((end - EDGE, True), (end, False), (end + EDGE, False)):
         patch.setattr(timezone, "now", lambda _at=at: _at)
         assert (invoke(serializer, delivery) is not None) is link, (case.name, at)
     assert invoke(serializer, NS(object_key="", expires_at=None, schedule=delivery.schedule)) is None
-    assert invoke(serializer, NS(object_key="reports/k.csv", expires_at=None, schedule=delivery.schedule)) is not None
+    delivery.expires_at = None
+    assert invoke(serializer, delivery) == "https://example.test/reports/k.csv"
+    assert signed == [(delivery.object_key, delivery.created_at.date())] * 2
 
 
 def _photo(tenant, value):
@@ -215,13 +224,7 @@ def rollup_chunk(invoke, case, patch):
 
 
 def finalize_task(invoke, case, patch):
-    import tests.census.registry_census_D04 as registry
-    from tests.census.round11_r15b_world_census_D04 import CLOCK_NAMES, _body_names
     from apps.operations import tasks
-    function_key = "apps/operations/tasks.py::finalize_report_rollups_task"
-    names = _body_names(function_key)
-    assert not names & CLOCK_NAMES, names & CLOCK_NAMES
-    assert "apps/operations/report_rollups.py::finalize_evidence_rollups" in registry.CASES and "finalize_evidence_rollups" in names
     world = mk_world(case)
     for space in (world.space, world.stranger.space):
         space.enabled_modules = sorted(set(space.enabled_modules) | {"reports"})
@@ -229,10 +232,20 @@ def finalize_task(invoke, case, patch):
     world.stranger.space.enabled_modules = [name for name in world.stranger.space.enabled_modules if name != "reports"]
     world.stranger.space.save(update_fields=["enabled_modules"])
     seen = []
-    patch.setattr(tasks, "finalize_evidence_rollups", lambda makerspace, **kwargs: seen.append(makerspace.pk))
+    failed = []
+
+    def finalize(makerspace):
+        seen.append(makerspace.pk)
+        raise RuntimeError("rollup failed")
+
+    freeze(patch, case.now)
+    patch.setattr(tasks, "finalize_evidence_rollups", finalize)
+    patch.setattr(tasks, "record_rollup_failure", lambda space, at: failed.append((space.pk, at)))
     task = tasks.finalize_report_rollups_task
-    getattr(task, "run", task)()
+    result = getattr(task, "run", task)()
     assert world.space.pk in seen and world.stranger.space.pk not in seen, (case.name, seen)
+    assert [at for space_id, at in failed if space_id == world.space.pk] == [case.now]
+    assert result["spaces_failed"] == len(seen)
 
 
 _H, _A = "operations.reports_j_activity", "operations.reports_r2_devices"

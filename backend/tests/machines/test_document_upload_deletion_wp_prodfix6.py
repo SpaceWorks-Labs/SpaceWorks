@@ -215,21 +215,20 @@ def test_type_document_fence_failure_has_shared_error_without_deletion(native, m
 
 def test_type_document_audit_rollback_keeps_debt_until_absent_object_retry(monkeypatch, settings):
     w, row, debt, provider, audits, url, _ = attached(False, "type", None, monkeypatch, settings)
-    original_audit = type_documents.audit.record
 
     def fail(*args, **kwargs):
         raise RuntimeError("audit write unavailable")
 
-    monkeypatch.setattr(type_documents.audit, "record", fail)
-    with pytest.raises(RuntimeError, match="audit write unavailable"):
-        type_documents.remove(w.actor, row)
+    with monkeypatch.context() as patch:
+        patch.setattr(type_documents.audit, "record", fail)
+        with pytest.raises(RuntimeError, match="audit write unavailable"):
+            type_documents.remove(w.actor, row)
     assert MachineTypeDocument.objects.filter(pk=row.pk).exists() is True
     assert (used(w.space), used(w.other), audits.count(), provider.versions[row.object_key]) == (33, 41, 0, {})
     debt.refresh_from_db()
     assert (debt.cleaning, debt.released) == (True, False)
     recompute(w.space, 33)
     batches = list(provider.batches)
-    monkeypatch.setattr(type_documents.audit, "record", original_audit)
     assert response_pair(w.client.delete(url)) == (204, None)
     assert (used(w.space), used(w.other), audits.count(), provider.batches) == (23, 41, 1, batches)
     recompute(w.space, 23)

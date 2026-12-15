@@ -83,10 +83,23 @@ def test_bsuid_stop_without_context_probe_then_every_later_delivery_suppressed(s
 
 
 def test_missing_probe_callback_expires_waiting_delivery_after_72h(space, member):
-    assert prepare_whatsapp(wa_leg(space, member, "first")) is True
-    MessagingRecipientCorrelation.objects.update(probe_started_at=timezone.now() - timedelta(hours=73))
+    first = wa_leg(space, member, "first")
+    assert prepare_whatsapp(first) is True
     waiting = held_back(wa_leg(space, member, "waiting"))
+    assert waiting.state == "retrying"
+    MessagingRecipientCorrelation.objects.update(probe_started_at=timezone.now() - timedelta(hours=73))
+    NotificationDelivery.objects.filter(pk=waiting.pk).update(next_attempt_at=timezone.now() - timedelta(minutes=1))
+    claimed = claim(waiting.pk)
+    assert claimed is not None
+    waiting = held_back(claimed)
     assert (waiting.state, waiting.last_error, waiting.retryable) == ("skipped", "identity_unconfirmed", False)
+    assert claim(waiting.pk) is None
+    assert MessagingRecipientCorrelation.objects.get().probe_notification_delivery_id == first.pk
+    assert held_back(first).state == "held"
+    fresh = wa_leg(space, member, "fresh")
+    assert prepare_whatsapp(fresh) is True
+    assert MessagingRecipientCorrelation.objects.get().probe_notification_delivery_id == fresh.pk
+    assert held_back(wa_leg(space, member, "after-replacement")).state == "retrying"
 
 
 def test_ambiguous_probe_never_resubmitted_and_late_opaque_callback_confirms(space, member):

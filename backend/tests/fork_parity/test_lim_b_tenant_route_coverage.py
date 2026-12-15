@@ -109,12 +109,15 @@ def test_live_urlconf_has_no_unresolvable_tenant_writes():
 @pytest.fixture(scope="module")
 def locked_tenant(django_db_setup, django_db_blocker):
     from apps.separability.registry import runtime_active
+    from tests.completeness.test_bulk_lookup_contract import _row as bulk_row
     from tests.fork_parity.test_lim_b_api_tenant_routes import _legacy_target
 
     with django_db_blocker.unblock(), transaction.atomic():
+        bulk_apps = {app for app in ("bookings", "events") if runtime_active(app)}
         space = make_space("lim-b5-locked")
-        space.enabled_modules = sorted(set(space.enabled_modules or ()) | {"public_inventory"})
-        space.save(update_fields=["enabled_modules"])
+        space.enabled_modules = sorted(set(space.enabled_modules or ()) | {"public_inventory", "request_workflow"} | bulk_apps)
+        space.enabled_features = sorted(set(space.enabled_features) | {"events.account_registration"})
+        space.save(update_fields=["enabled_modules", "enabled_features"])
         other = make_space("lim-b5-other")
         member = make_user("lim-b5-member", role=User.Role.REQUESTER)
         make_membership(member, space)
@@ -129,12 +132,18 @@ def locked_tenant(django_db_setup, django_db_blocker):
         for target, app in (("room", "bookings"), ("event", "events"), ("series", "events"), ("shop_product", "shop")):
             if runtime_active(app):
                 rows.append(_legacy_target(space, target, manager))
+        kinds = ["requests"]
+        if "bookings" in bulk_apps:
+            kinds.append("bookings")
+        if "events" in bulk_apps:
+            kinds.append("event-registrations")
+        bulk_rows = {kind: bulk_row(kind, space, member, manager) for kind in kinds}
         _lock(space, "frozen")
         try:
             yield SimpleNamespace(
                 space=space, product=product, objects={row._meta.label_lower: row for row in rows},
                 member=member, outsider=outsider,
-                inventory_staff=inventory_staff, manager_client=recent_manager,
+                inventory_staff=inventory_staff, manager=manager, manager_client=recent_manager, bulk_rows=bulk_rows,
             )
         finally:
             transaction.set_rollback(True)
@@ -150,6 +159,10 @@ def _assert_same_missing(missing, concealed, code="not_found"):
     assert (missing.status_code, missing.json().get("code")) == (404, code), missing.content
     assert (concealed.status_code, concealed.json().get("code")) == (404, code), concealed.content
     assert concealed.content == missing.content
+    _assert_same_headers(missing, concealed)
+
+
+def _assert_same_headers(missing, concealed):
     for header in ("Allow", "WWW-Authenticate", "Content-Type", "Content-Language", "Vary", "Retry-After",
                    "Access-Control-Allow-Origin", "Cache-Control", "Referrer-Policy", "Set-Cookie"):
         assert concealed.get(header) == missing.get(header), header
@@ -185,6 +198,38 @@ def _operation_path(operation, tenant, address, object_address):
     return "/" + re.sub(r"<(?:(\w+):)?(\w+)>", capture, operation.route).lstrip("/")
 
 
+def _assert_bulk_concealment(operation, world, monkeypatch):
+    # Bulk admission happens in the real view's initial() after it parses the row IDs.
+    name = operation.name.rsplit(":", 1)[-1]
+    kind = name.removeprefix("admin-bulk-")
+    decision = "accept" if kind == "requests" else "approve"
+    path = reverse(name, args=[decision])
+    match = resolve(path)
+    assert match.route == operation.route
+    sentinel = Mock(side_effect=AssertionError("Refusal reached the bulk write handler"))
+    monkeypatch.setattr(match.func.cls, "post", sentinel)
+    row_id = world.bulk_rows[kind].pk
+    assert not type(world.bulk_rows[kind]).objects.filter(pk=MISSING).exists()
+    for actor in (world.member, world.outsider, world.manager):
+        client = APIClient()
+        client.force_authenticate(user=actor)
+        with connection.execute_wrapper(_assert_no_db_write):
+            missing = client.post(path, {"ids": [MISSING]}, format="json")
+            concealed = client.post(path, {"ids": [row_id]}, format="json")
+        if actor == world.member:
+            _assert_same_missing(missing, concealed)
+            continue
+        bodies = []
+        for response, expected_id in ((missing, MISSING), (concealed, row_id)):
+            body = response.json()
+            assert (response.status_code, body.get("code"), body.get("cause")) == (409, "bulk_failed", "not_found"), body
+            assert int(body.pop("failed_id")) == expected_id
+            bodies.append(body)
+        assert bodies[0] == bodies[1]
+        _assert_same_headers(missing, concealed)
+    sentinel.assert_not_called()
+
+
 @pytest.mark.django_db
 @pytest.mark.parametrize("operation", [
     pytest.param(operation, id=f"{operation.method} {operation.route}") for operation in tenant_write_operations()
@@ -192,6 +237,9 @@ def _operation_path(operation, tenant, address, object_address):
 def test_tenant_writes_conceal_before_dispatch(operation, locked_tenant, settings, monkeypatch):
     """Check common admission for every live route with two real account types."""
     assert operation.resolvable
+    if operation.declaration.resolver == "bulk":
+        _assert_bulk_concealment(operation, locked_tenant, monkeypatch)
+        return
     space = locked_tenant.space
     object_address = _object_address(operation, locked_tenant.objects)
     locked = _operation_path(operation, space, space.pk, object_address)

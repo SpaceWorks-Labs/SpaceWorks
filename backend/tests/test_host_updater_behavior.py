@@ -228,7 +228,9 @@ def test_success_finishes_and_releases_both_locks(host):
     first_pull = next(index for index, line in enumerate(image_calls) if ": bundled pull " in line)
     assert any(line.startswith("current: bundled run ") and "rollback-state.py backup" in line
                for line in image_calls[:first_pull])
-    assert all(line.startswith(f"{NEW}: bundled ") for line in image_calls[first_pull:])
+    prior_lookup = f"{OLD}: bundled ps -a -q backend"
+    assert image_calls[first_pull:].count(prior_lookup) == 1
+    assert all(line.startswith(f"{NEW}: bundled ") or line == prior_lookup for line in image_calls[first_pull:])
     assert not (root / ".spaceworks-update.lock").exists()
     curl = (root / "curl.log").read_text(encoding="utf-8")
     assert "--max-time 30" in curl and "--retry 2" in curl
@@ -460,7 +462,7 @@ def test_invalid_repository_refuses_before_network(host, repository):
 def test_database_pointer_name_is_validated_before_backup(host):
     result, log = run(host, TEST_DATABASE_NAME="bad/name")
     assert result.returncode != 0
-    assert "pg_dump" not in log and "pull " not in log
+    assert "rollback-state.py backup" not in log and "pull " not in log
 
 
 def test_configuration_refresh_failure_has_host_recovery_instructions(host):
@@ -530,10 +532,11 @@ def test_selected_bundle_is_downloaded_validated_executed_and_installed(host):
 def test_force_and_explicit_version_cannot_downgrade_or_replace_same_run(host, version):
     result, log = run(host, "--force", "--version", version, TEST_RELEASE=version)
     assert result.returncode != 0 and "Refusing release downgrade" in result.stderr
-    # Decision 219g: forward-only; the refusal names the restore-from-backup path.
-    assert "forward-only" in result.stderr and "restore the pre-upgrade backup" in result.stderr
+    # Decision 1703: the only rollback path checks database activity before restoring.
+    assert "forward-only" in result.stderr
+    assert "scripts/update.sh --rollback can restore the previous release if the database activity check passes" in result.stderr
     assert "docs/install-and-update.md#rolling-back" in result.stderr
-    assert "pg_dump" not in log and "stop backend" not in log
+    assert "rollback-state.py backup" not in log and "stop backend" not in log
     assert "archive/" not in (host[0] / "curl.log").read_text()
 
 
@@ -542,7 +545,7 @@ def test_bad_archive_refuses_before_backup_or_configuration_replacement(host):
     result, log = run(host)
     # The selected bundle is now verified member by member against its Git tree.
     assert result.returncode != 0 and "Could not verify the complete selected release bundle" in result.stderr
-    assert "pg_dump" not in log and "stop backend" not in log
+    assert "rollback-state.py backup" not in log and "stop backend" not in log
     assert (host[0] / ".spaceworks-version").read_text() == OLD
 
 

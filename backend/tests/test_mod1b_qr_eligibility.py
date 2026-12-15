@@ -123,8 +123,12 @@ def test_a_box_with_an_available_asset_is_eligible_even_without_a_loose_product(
     space = space_with("mod1b-elig-box-asset")
     box = Box.objects.create(makerspace=space, code="mod1b-box-3", label="Shelf")
     parent = product(space, tracking_mode=TrackingMode.INDIVIDUAL)
-    InventoryAsset.objects.create(makerspace=space, product=parent, asset_tag="B-1", box=box, public_self_checkout_enabled=True)
+    asset = InventoryAsset.objects.create(
+        makerspace=space, product=parent, asset_tag="B-1", box=box, public_self_checkout_enabled=True,
+    )
     qr = qr_for(space, QrCode.TargetType.BOX, box)
+    assert _qr_checkout_eligible(qr, require_public=True) is False
+    qr_for(space, QrCode.TargetType.ASSET, asset)
     assert _qr_checkout_eligible(qr, require_public=True) is True
 
 

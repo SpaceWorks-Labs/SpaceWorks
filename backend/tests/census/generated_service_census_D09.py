@@ -131,7 +131,10 @@ def service_plan(operation, who, view, inspector, calls, actions, gates):
                  f"{operation.key}: input schema is not one concrete Serializer")
     declared = {int(code) for code in (inspector.get_response_serializers() or {}) if str(code).isdigit()
                 and 200 <= int(code) < 300}
-    required(declared == {effect.status}, f"{operation.key}: declared OpenAPI success {sorted(declared)} != {effect.status}")
+    expected = {effect.status}
+    if effect.replay_status is not None:
+        expected.add(effect.replay_status)
+    required(declared == expected, f"{operation.key}: declared OpenAPI success {sorted(declared)} != {sorted(expected)}")
     prove_projections(operation, effect, schema, calls, who)
     text = "\n".join([*(_source(site.function) for site in {id(c[0].function): c[0] for c in calls}.values()),
                       *(_source(_function(name)) for name in effect.sources), _source(schema) if schema else "",

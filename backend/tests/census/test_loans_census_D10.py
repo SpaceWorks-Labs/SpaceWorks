@@ -8,7 +8,7 @@ from rest_framework.exceptions import ValidationError
 from apps.audit.models import AuditLog
 from apps.hardware_requests import workflow
 from apps.hardware_requests.exceptions import workflow_exception_handler
-from apps.hardware_requests.models import HardwareRequest
+from apps.hardware_requests.models import HardwareRequest, PublicProblemReport, PublicToolLoan
 from apps.hardware_requests.models import RequesterAccountability, ReturnEvent
 from apps.integrations.models_contract import NotificationEnvelope
 from tests.census.discovery_census_D10 import choices
@@ -73,6 +73,14 @@ def test_every_request_command_from_every_choice(name, monkeypatch):
     for state in choices(HardwareRequest):
         with rolled_back():
             starting_state(row, product, state, actor, now)
+            if name == "close_returned_with_issue":
+                loan = PublicToolLoan.objects.create(
+                    makerspace=row.makerspace, requester=actor, request=row,
+                    target_type="direct", target_id=row.pk, status="returned",
+                )
+                report = PublicProblemReport.objects.create(
+                    makerspace=row.makerspace, requester=actor, request=row, loan=loan,
+                )
             before, audits = snapshot(), AuditLog.objects.count()
             if state not in allowed:
                 if name == "expire_request":
@@ -97,7 +105,8 @@ def test_every_request_command_from_every_choice(name, monkeypatch):
                      "set_return_due": "return_due_changed"}.get(name)
             assert_actions(audits, actions, row, actor, event=event, outcome=name == "set_return_due")
             expected = ((8, 2, 0) if name == "accept_request" else (8, 0, 2) if name == "issue_request"
-                        else (10, 0, 0) if name in {"return_items", "cancel_request", "expire_request", "reject_request"}
+                        else (10, 0, 0) if name in {"return_items", "cancel_request", "expire_request", "reject_request",
+                                                   "close_returned_with_issue"}
                         else (8, 2, 0) if state == "accepted"
                         else (9, 0, 1) if state == "partially_returned" else (8, 0, 2))
             assert (product.available_quantity, product.reserved_quantity, product.issued_quantity) == expected
@@ -107,6 +116,9 @@ def test_every_request_command_from_every_choice(name, monkeypatch):
                 assert photo.consumption_state == "consumed"
             if name == "renew_loan":
                 assert (row.renewal_count, row.return_due_at) == (1, now + timedelta(days=4))
+            elif name == "close_returned_with_issue":
+                logged = AuditLog.objects.get(action="request.closed_with_issue", target_id=str(row.pk))
+                assert logged.meta == {"problem_report_id": report.pk}
             elif name == "set_return_due":
                 assert row.return_due_at == now + timedelta(days=7)
             if destination:

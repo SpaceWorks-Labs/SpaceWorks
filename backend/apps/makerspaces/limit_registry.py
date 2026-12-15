@@ -73,7 +73,7 @@ ENFORCEMENT = {
     "devices": ("devices/services_identity.py", '"devices"'),
     "adapter_bridges": ("devices/services_identity.py", "adapter_bridges"),
     "adapter_watch_streams": ("devices/services_adapter_media.py", "adapter_watch_streams"),
-    "adapter_snapshots": ("devices/services_adapter_watch.py", "adapter_snapshots"),
+    "adapter_snapshots": ("devices/services_adapter_commands.py", "adapter_snapshots"),
     "adapter_artifacts": ("devices/services_adapter_artifacts.py", "adapter_artifacts"),
     "machine_jobs_monthly": ("machines/service_workflow_actions.py", "machine_jobs_monthly"),
     "machine_sessions_monthly": ("machines/sessions_service.py", "machine_sessions_monthly"),
@@ -101,7 +101,7 @@ ENFORCEMENT = {
     "reimbursement_claims_monthly": ("event_reimbursements/claim_workflow.py", "reimbursement_claims_monthly"),
     "public_page_assets": ("makerspaces/public_page_assets.py", "public_page_assets"),
     "scheduled_reports": ("operations/views_report_schedules.py", "scheduled_reports"),
-    "adapter_media_bytes": ("devices/services_adapter_artifacts.py", "adapter_media_bytes"),
+    "adapter_media_bytes": ("devices/services_adapter_recording.py", "adapter_media_bytes"),
     "adapter_telemetry_points": ("devices/services_adapter_history.py", "adapter_telemetry_points"),
     "anthias_players": ("presence/views_anthias.py", "anthias_players"),
 }

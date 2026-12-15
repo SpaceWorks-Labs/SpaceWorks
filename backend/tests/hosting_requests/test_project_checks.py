@@ -17,6 +17,9 @@ def test_hosting_requests_has_no_pending_migration():
 @pytest.mark.django_db
 def test_system_checks_pass(settings):
     from cryptography.fernet import Fernet
-    # The isolated runner exports no PII_MASTER_KEY; encryption.E001 is a deployment check.
+    from django.core.management.utils import get_random_secret_key
+
+    # Supply production-shaped credentials to exercise the real deployment checks.
+    settings.SECRET_KEY = get_random_secret_key()
     settings.PII_MASTER_KEY = settings.PII_MASTER_KEY or Fernet.generate_key().decode()
     call_command("check", "--fail-level", "ERROR")

@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from functools import lru_cache
 from types import SimpleNamespace
+from urllib.parse import urlencode
 
 import pytest
 from django.db import transaction
@@ -15,7 +16,7 @@ from apps.makerspaces.origin_scope_routes import (
 )
 from tests.census.assertions_census_D07 import AuthenticationConcealmentDefect, canonical_auth_refusal
 from tests.census.inventory_census_D07 import (
-    MISSING, answer, clients_for, operations, send, staff,
+    MISSING, answer, clients_for, kwargs_for, operations, send, staff, url_for,
 )
 from tests.fixed_roles.helpers import staff_account
 from tests.modules.switch_matrix_helpers import MODULE_KEYS, live_space
@@ -23,6 +24,38 @@ from tests.census.guard_census_D07 import domain_audit_count, no_domain_writes
 from tests.census.oracles_census_D07 import RESTRICTED_PROBE_EXEMPTIONS, foreign_answer, restricted_answer
 
 pytestmark = [pytest.mark.django_db, pytest.mark.area_tenancy, pytest.mark.area_auth]
+REPORT_TICKET_ROUTES = {
+    "platform-tenant-report-download", "report-export-job-download", "report-export-job-download-aggregate",
+}
+INVALID_REPORT_TICKET = (401, "report_download_ticket_invalid")
+
+
+def _report_ticket_post(op):
+    return op.method == "POST" and op.bare_name in REPORT_TICKET_ROUTES
+
+
+def _send_probe(client, op, transport, *, tenant, body=None, query=None):
+    if not _report_ticket_post(op):
+        return send(client, op, tenant=tenant, body=body, query=query)
+    from django.core.cache import cache
+    from rest_framework.test import APIClient
+
+    from apps.accounts.tokens import SpaceWorksAccessToken
+    from apps.operations.report_download_ticket import ReportDownloadToken
+
+    assert body is None and query is None
+    path = url_for(op, kwargs_for(op, tenant=tenant))
+    raw = client._credentials["HTTP_AUTHORIZATION"].removeprefix("Bearer ")
+    cache.clear()
+    if transport == "native":
+        # A native access token cannot serve as the browser form's ticket.
+        return client.post(path, urlencode({"ticket": raw}), content_type="application/x-www-form-urlencoded")
+    # Supply the path-bound credential for the actor under test, while exercising
+    # the same form transport and live session checks as an attachment download.
+    ticket = ReportDownloadToken.for_path(SpaceWorksAccessToken(raw), path)
+    headers = {key: value for key, value in client._credentials.items() if key != "HTTP_AUTHORIZATION"}
+    return APIClient().post(path, urlencode({"ticket": str(ticket)}),
+                            content_type="application/x-www-form-urlencoded", **headers)
 
 
 @lru_cache(maxsize=1)
@@ -98,13 +131,15 @@ def test_each_staff_operation_conceals_foreign_and_missing_tenant(op, location, 
         body = {key: tenant} if location == "body" else None
         query = {key: tenant} if location == "query" else None
         with no_domain_writes(route_name=op.bare_name):
-            response = send(client, op, tenant=tenant, body=body, query=query)
+            response = _send_probe(client, op, transport, tenant=tenant, body=body, query=query)
         assert domain_audit_count() == before
         assert list(Makerspace.objects.filter(pk__in=[world.home.pk, world.away.pk]).order_by("pk").values()) == rows
         responses.append(response)
     for response in responses:
         with canonical_auth_refusal(response):
-            assert answer(response) == foreign_answer(op, transport, tenant_slot=True), (op.key, transport, response.data)
+            expected = INVALID_REPORT_TICKET if transport == "native" and _report_ticket_post(op) else (
+                foreign_answer(op, transport, tenant_slot=True))
+            assert answer(response) == expected, (op.key, transport, response.data)
     from tests.census.assertions_census_D07 import (
         identical_native_refusals, native_tenant_path_oracle,
     )
@@ -125,8 +160,9 @@ def test_each_staff_operation_conceals_foreign_and_missing_tenant(op, location, 
 def test_every_staff_operation_refuses_restricted_and_suspended_accounts(op, transport, status, world):
     before = domain_audit_count()
     with no_domain_writes(route_name=op.bare_name):
-        response = send(world.blocked[status][transport], op, tenant=world.home.pk)
-    assert answer(response) == restricted_answer(op, status), (op.key, transport, response.data)
+        response = _send_probe(world.blocked[status][transport], op, transport, tenant=world.home.pk)
+    expected = INVALID_REPORT_TICKET if transport == "native" and _report_ticket_post(op) else restricted_answer(op, status)
+    assert answer(response) == expected, (op.key, transport, response.data)
     assert domain_audit_count() == before
 
 

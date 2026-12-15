@@ -253,6 +253,7 @@ class RegistrationBulkDecideView(TenantBulkAdmission, _BulkView):
 
 
 class RefundCaseBulkDecideView(_BulkView):
+    decisions = ("approve", "decline")
     needs_reason = ("decline",)
 
     @extend_schema(tags=["Payments"], summary="Approve or decline many refund cases (all or nothing)",
@@ -262,7 +263,7 @@ class RefundCaseBulkDecideView(_BulkView):
                                 "individual receipts and fail the batch."),
                    request=RefundBulkIds, responses={200: BulkResultSerializer, **ERRORS})
     def post(self, request, makerspace_id, decision):
-        if decision not in ("approve", "decline"):
+        if decision not in self.decisions:
             raise serializers.ValidationError({"decision": gettext("Use approve or decline.")})
         self.makerspace_id = makerspace_id
         from apps.payments.refund_case_access import require_queue

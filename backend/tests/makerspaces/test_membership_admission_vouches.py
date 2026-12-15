@@ -12,7 +12,7 @@ from apps.makerspaces.membership_admission_payments import resume_after_payment
 from apps.makerspaces.membership_admission_settings import AdmissionError
 from apps.makerspaces.membership_vouching import valid_vouches, vouch_for_request
 from apps.makerspaces.models import MakerspaceMembership, MembershipVouch
-from apps.payments.models import ManualSettlement, Payment
+from apps.payments.models import ManualSettlement, Payment, RefundCase
 from apps.payments.reconciliation import mark_offline
 from tests.makerspaces.test_membership_admission_matrix import _application, _setup, _voucher
 from tests.makerspaces.test_membership_j1 import member_role, space, user
@@ -150,7 +150,7 @@ def test_vouch_can_replace_approval_but_cannot_replace_payment(paid):
 
 
 @pytest.mark.parametrize("loss", ["revoked", "restricted", "expired"])
-def test_settlement_rechecks_vouchers_and_replacement_recovers_paid_admission(loss, monkeypatch):
+def test_settlement_rechecks_vouchers_and_opens_a_refund_for_unfulfilled_admission(loss, monkeypatch):
     makerspace, actor, applicant, _, _ = _setup(
         "vouch", True, "before_activation", vouch_expiry_days=1,
     )
@@ -174,16 +174,21 @@ def test_settlement_rechecks_vouchers_and_replacement_recovers_paid_admission(lo
     payment.refresh_from_db()
     assert payment.status == Payment.Status.PAID_OFFLINE
     assert ManualSettlement.objects.filter(payment=payment).exists()
-    assert row.state == "awaiting_payment" and row.approved_at == original_approval
+    assert row.state == "canceled" and row.approved_at == original_approval
     assert not MakerspaceMembership.objects.filter(makerspace=makerspace, user=applicant).exists()
-    with pytest.raises(AdmissionError):
-        resume_after_payment(payment.pk)
+    assert resume_after_payment(payment.pk).pk == row.pk
+    case = payment.refund_cases.get()
+    assert (case.reason_code, case.status, case.due_amount, case.refund_id) == (
+        RefundCase.ReasonCode.MEMBERSHIP_CANCELLED, RefundCase.Status.OPEN, payment.amount, None,
+    )
     replacement, _ = _voucher(makerspace, "replacement-voucher")
-    vouch_for_request(replacement, row)
+    with pytest.raises(AdmissionError) as refused:
+        vouch_for_request(replacement, row)
+    assert (refused.value.status_code, refused.value.detail["code"]) == (400, "membership_vouch_unavailable")
     row.refresh_from_db()
-    assert row.state == "active" and row.approved_at == original_approval
+    assert row.state == "canceled" and row.approved_at == original_approval
     assert Payment.objects.filter(subject_type="membership_request", subject_id=row.pk).count() == 1
-    assert MembershipVouch.objects.filter(request=row).count() == 2
+    assert MembershipVouch.objects.filter(request=row).count() == 1
 
 
 def test_revocation_flags_vouchers_without_restricting_them():

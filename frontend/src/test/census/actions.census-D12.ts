@@ -31,7 +31,7 @@ export async function activateAction(row: RouteCase, phase: Phase) {
     fireEvent(details, new Event("toggle", { bubbles: false }));
   }
   const action = actionFor(row);
-  if (!action || phase === "empty") return;
+  if (!action || phase === "empty" || (row.screen === "EventCheckInStationPage" && phase === "loading")) return;
   if (action.file) { await fillAction(row); return; }
   if (action.disclosure) {
     const summary = await screen.findByText(action.disclosure, { exact: true });

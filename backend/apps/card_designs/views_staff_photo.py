@@ -14,7 +14,6 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.audit import services as audit
 from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
 from apps.openapi_errors import errors
@@ -51,7 +50,7 @@ class _StaffCardPhotoView(APIView):
     permission_classes = [IsAuthenticated]
     kind = ""
 
-    def card(self, request, pk):  # pragma: no cover - each subclass resolves its own kind
+    def card_for(self, actor, pk):  # pragma: no cover - each subclass resolves its own kind
         raise NotImplementedError
 
     def _presign(self, card, content_type, size=None):
@@ -68,12 +67,13 @@ class _StaffCardPhotoView(APIView):
             return finalize_photo(actor, card, object_key=values["object_key"], content_type=values["content_type"],
                                   consent=consent)
         from .photos import finalize
-        return finalize(actor, self.kind, card, object_key=values["object_key"], consent=consent)
+        return finalize(actor, self.kind, card, object_key=values["object_key"], consent=consent,
+                        staff_card_for=self.card_for)
 
     @extend_schema(tags=TAGS, summary="Start a holder photo upload for this card (staging presign only)",
                    request=StaffPhotoPresignSerializer, responses={201: PhotoUploadSerializer, **errors(401, 403, 404, 503), **UPLOAD_ERRORS})
     def post(self, request, pk):
-        card = self.card(request, pk)
+        card = self.card_for(request.user, pk)
         data = StaffPhotoPresignSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         try:
@@ -85,23 +85,21 @@ class _StaffCardPhotoView(APIView):
                    request=StaffPhotoFinalizeSerializer,
                    responses={200: StaffPhotoResultSerializer, **errors(401, 403, 404, 503), **UPLOAD_ERRORS})
     def put(self, request, pk):
-        card = self.card(request, pk)
+        card = self.card_for(request.user, pk)
         data = StaffPhotoFinalizeSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         try:
             card = self._finalize(request.user, card, data.validated_data)
         except StorageUnavailable:
             return storage_unavailable_response()
-        audit.record(request.user, "card.photo_set_by_staff", makerspace=card.makerspace, target=card,
-                     meta={"holder_kind": self.kind, "card_id": card.pk, "holder_consented": True})
+        if self.kind == "member_card":
+            from .photos import record_staff_photo
+            record_staff_photo(request.user, self.kind, card)
         return Response({"photo_set": True})
 
 
 class MemberCardStaffPhotoView(_StaffCardPhotoView):
     kind = "member_card"
-
-    def card(self, request, pk):
-        return self.card_for(request.user, pk)
 
     def card_for(self, actor, pk):
         from rest_framework.exceptions import ValidationError
@@ -119,10 +117,10 @@ class MemberCardStaffPhotoView(_StaffCardPhotoView):
 class ProgrammeCardStaffPhotoView(_StaffCardPhotoView):
     kind = "programme_card"
 
-    def card(self, request, pk):
+    def card_for(self, actor, pk):
         from rest_framework.exceptions import ValidationError
         from apps.id_programmes.access import MANAGE, card_for
-        card = card_for(request.user, pk, MANAGE)
+        card = card_for(actor, pk, MANAGE)
         if card.status not in ("pending", "approved"):
             raise ValidationError({"detail": gettext("Only a waiting or approved card can take a photo.")})
         return card
@@ -130,9 +128,6 @@ class ProgrammeCardStaffPhotoView(_StaffCardPhotoView):
 
 class EventCardStaffPhotoView(_StaffCardPhotoView):
     kind = "event_card"
-
-    def card(self, request, pk):
-        return self.card_for(request.user, pk)
 
     def card_for(self, actor, pk):
         from rest_framework.exceptions import ValidationError

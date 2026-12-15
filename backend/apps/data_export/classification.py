@@ -225,7 +225,7 @@ for _label, _fields in {
     "maintenance.MaintenanceLogDocument": "original_filename content_type",
     "payments.LedgerEntry": "event_id_snapshot",
     "payments.Payment": "event_id_snapshot programme_generation",
-    "payments.Refund": "request_key_hash",
+    "payments.Refund": "request_key_hash dispatch_requested dispatch_attempted_at",
     "procurement.ToBuyItem": "estimated_currency actual_currency",
     "procurement.ToBuyReceipt": "size_bytes",
     "event_reimbursements.ReimbursementProgramme": "clock_paused_at",

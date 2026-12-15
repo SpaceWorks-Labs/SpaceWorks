@@ -99,7 +99,7 @@ def test_deposit_settlement_before_the_event_ends_is_refused_and_writes_nothing(
 
 
 @pytest.mark.parametrize("status", CLOSED)
-def test_team_charge_raise_still_records_the_debt_on_a_closed_event(status):
+def test_team_charge_raise_records_debt_only_if_the_closed_event_still_owes_it(status):
     space, client, _foreign, rows = staff_world(False)
     event, actor, team = rows["event"], rows["role"].member, rows["team"]
     model("HackathonProgrammeOptions").objects.create(event=event, team_fee=Decimal("12"))
@@ -108,9 +108,15 @@ def test_team_charge_raise_still_records_the_debt_on_a_closed_event(status):
     disable(space, "payments")  # a recorded debt needs no rail (#184)
     close(event, status)
     response = send(client, "admin-team-charges-raise", {"pk": event.pk, "team_id": team.pk}, command(0))
-    assert response_pair(response) == (200, None), response.data
-    payment = apps.get_model("payments", "Payment").objects.get(
+    payments = apps.get_model("payments", "Payment").objects.filter(
         makerspace=space, subject_type="team_registration", subject_id=team.pk)
+    if status == "cancelled":
+        assert response_pair(response) == (404, "not_found"), response.data
+        assert not payments.exists()
+        assert audits(space, actor, "event.team.payment_raised").count() == 0
+        return
+    assert response_pair(response) == (200, None), response.data
+    payment = payments.get()
     assert (payment.member_id, payment.amount, payment.status, payment.provider) == (
         team.leader_id, Decimal("12"), "pending", "unclaimed")
     assert audits(space, actor, "event.team.payment_raised").count() == 1

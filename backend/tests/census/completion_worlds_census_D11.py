@@ -114,6 +114,7 @@ def construct(operation, contract, world, transport):
         if owner != "AssetGenerateView":
             generated, _batch = services.generate_assets_with_qr(actor, objects["product"], {"count": 1})
             objects["asset"] = generated[0]["asset"]
+            objects["asset_qr"] = generated[0]["qr"]
             if owner == "AssetQrView":
                 from apps.boxes.services import revoke_qr_code
                 revoke_qr_code(actor, generated[0]["qr"])
@@ -158,6 +159,11 @@ def refusal_state(case):
     if owner == "MemberUnitRestoreView":
         member_units.archive_unit(world.actor, world.objects["parent_unit"])
         return 400, "member_unit_archived"
+    if owner == "InventoryAssetRetireView":
+        from tests.census.generated_proofs_census_D11 import committed_send
+        from tests.modules.switch_matrix_object_helpers import response_pair
+        assert response_pair(committed_send(case)) == (200, None)
+        return 409, "asset_retired"
     if owner == "AssetQrView":
         # Valid local standing, missing MANAGE_QR: decision 593 requires 403.
         from tests.accounts.account_factories import make_staff

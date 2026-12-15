@@ -18,7 +18,9 @@ class ReportExportJob(models.Model):
     failure_code = models.CharField(max_length=32, blank=True, default="")
     disclosure_signature = models.CharField(max_length=64, blank=True, default="")
     size_bytes = models.PositiveBigIntegerField(default=0)
-    download_tickets = models.JSONField(default=dict)
+    # The previous application image still uses this column during rollback.
+    download_ticket_id = models.CharField(max_length=32, null=True, blank=True)
+    download_tickets = models.JSONField(default=dict, db_default={})
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField(db_index=True)
 

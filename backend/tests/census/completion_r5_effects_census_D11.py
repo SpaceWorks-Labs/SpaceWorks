@@ -16,7 +16,7 @@ ALLOWED = {
     "AssignBoxView": {"request": {"assigned_box_id", "updated_at"}},
     "StaffRequestCancelView": {"request": {"status", "closed_by_id", "closed_at", "updated_at"},
                                "product_r5": STOCK},
-    "ProblemReportResolveView": {"report": {"resolved_at", "resolved_by_id"}},
+    "ProblemReportResolveView": {"report": {"outcome", "resolved_at", "resolved_by_id"}},
     "ProblemReportTriageView": {"report": {"outcome", "triage_note", "resolved_at", "resolved_by_id"}},
 }
 SUBJECTS = ("request", "item", "product_r5", "report", "bystander", "bystander_item", "bystander_product")
@@ -60,11 +60,12 @@ def assert_effect(case, before, response):
         assert counts == dict.fromkeys(COUNTED, 0)
         if owner.endswith("TriageView"):
             assert (report.outcome, report.triage_note, data["outcome"]) == ("no_issue", case.body["note"], "no_issue")
-            action = "problem_report.triaged"
         else:
-            assert report.outcome == "" and report.triage_note == ""
-            action = "public_problem.resolved"
-        return [(action, report._meta.label_lower, str(report.pk))]
+            assert (report.outcome, report.triage_note) == ("no_issue", "")
+        entries = [("problem_report.triaged", report._meta.label_lower, str(report.pk))]
+        if owner.endswith("ResolveView"):
+            entries.append(("public_problem.resolved", report._meta.label_lower, str(report.pk)))
+        return entries
     row = request_model.objects.get(pk=objects["request"].pk)
     assert row.makerspace_id == world.space.pk
     assert (data["id"], data["status"]) == (row.pk, row.status)
@@ -86,7 +87,7 @@ def assert_effect(case, before, response):
         # The accepted reservation (2 of 3) goes back to available through availability.
         assert (item.accepted_quantity, product.total_quantity, product.available_quantity,
                 product.reserved_quantity) == (2, 10, 10, 0)
-        return [("request.cancelled", target, str(row.pk))]
+        return [("request.cancelled", target, str(row.pk)), ("loan.charge_checked", target, str(row.pk))]
     if owner == "AssignBoxView":
         box = objects["box"]
         assert (row.status, row.assigned_box_id) == ("accepted", box.pk)
@@ -108,10 +109,13 @@ def assert_audit_meta(case, entries):
     elif owner == "StaffRequestCancelView":
         assert (meta["request.cancelled"]["from_status"], meta["request.cancelled"]["by_owner"],
                 meta["request.cancelled"]["released_units"]) == ("accepted", False, 2)
+        assert meta["loan.charge_checked"] == {
+            "request_id": objects["request"].pk, "stage": "pickup_close", "subject_type": "loan_deposit",
+        }
     elif owner == "AssignBoxView":
         assert meta["box.assigned"]["box_id"] == objects["box"].pk
-    elif owner == "ProblemReportTriageView":
+    elif owner.startswith("ProblemReport"):
         assert meta["problem_report.triaged"]["outcome"] == "no_issue"
         assert meta["problem_report.triaged"]["loan_id"] == objects["report"].loan_id
-    elif owner == "ProblemReportResolveView":
-        assert meta["public_problem.resolved"]["loan_id"] == objects["report"].loan_id
+        if owner.endswith("ResolveView"):
+            assert meta["public_problem.resolved"] == {"loan_id": objects["report"].loan_id}

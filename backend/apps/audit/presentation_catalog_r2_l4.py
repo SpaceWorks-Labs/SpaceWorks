@@ -13,7 +13,7 @@ ENTRIES = (
     P("membership.plan_restored", gettext_noop("Membership plan restored"), ("plan_id",)),
     P("membership.term_status_changed", gettext_noop("Membership term standing changed"),
       ("membership_id", "term_id", "status", "event_id", "effective_at")),
-    P("membership.extended", gettext_noop("Membership extended by staff"), ("membership_id", "term_id", "from", "to")),
+    P("membership.extended", gettext_noop("Membership extended by staff")),
     P("membership.renewal_reminder_sent", gettext_noop("Renewal reminder sent"), ("membership_id", "term_id", "day")),
     P("membership.record_updated", gettext_noop("Member record updated"), ("membership_id", "fields")),
     P("membership.title_created", gettext_noop("Member title created"), ("title_id", "fields")),

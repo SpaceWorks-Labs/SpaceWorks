@@ -132,7 +132,7 @@ OMITTED_MODELS = {
     ),
     "operations.ReportDelivery": "Report delivery telemetry and a short-lived download coordination key; not rebuild data.",
     "operations.ReportExportJob": (
-        "Private prepared reports, request owners and one-use ticket IDs with their expiries stay on the source deployment."
+        "Private prepared reports, request owners, the one-use ticket map and its legacy slot stay on the source deployment."
     ),
     "bookings.BookingSubmission": "Deployment-local booking replay receipt whose result contains source object IDs.",
     "makerspaces.TenantPurgeObjectReceipt": "A source storage deletion journal that continues independently of tenant portability.",

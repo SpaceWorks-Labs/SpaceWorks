@@ -238,7 +238,7 @@ def mock_machine_document_storage(monkeypatch):
         lambda key, content_type: {"url": "http://x", "fields": {}},
     )
     monkeypatch.setattr(
-        "apps.machines.storage.presigned_get_url", lambda key: "http://signed"
+        "apps.machines.storage.presigned_get_url", lambda key, *, filename: "http://signed"
     )
     monkeypatch.setattr("apps.machines.storage.delete_object", lambda key: None)
     monkeypatch.setattr("apps.machines.storage.ext_for", lambda *args: "pdf")

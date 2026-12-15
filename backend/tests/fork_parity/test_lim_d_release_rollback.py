@@ -1,10 +1,8 @@
 """Release rollback refuses unsafe input and durably records the restored version."""
 
-import hashlib
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 
@@ -19,7 +17,6 @@ NEW = "1.0.0-main.129.123456789abc"
 DUMP = "pre-h1-20261214T010203Z-12.dump"
 CONFIG = "host-config-20261214T010203Z-12"
 IDENTITY = "makerspace_manager|16384"
-LOSS = DUMP.replace("pre-h1", "before-rollback-pre-h1").replace(".dump", ".loss.json")
 
 pytestmark = pytest.mark.skipif(os.name != "posix" or not (ROOT / "install.sh").is_file(),
                                 reason="release rollback records use POSIX host permissions")
@@ -44,7 +41,7 @@ def deployment(tmp_path):
     dump.write_bytes(b"pre-update data")
     dump.chmod(0o600)
     baseline = backups / f"{DUMP}.state.json"
-    baseline.write_text('{"authority": {}, "money": {}}', encoding="utf-8")
+    baseline.write_text(json.dumps({"schema": 2, "backup": DUMP, "tables": []}), encoding="utf-8")
     baseline.chmod(0o600)
     config = backups / CONFIG
     config.mkdir(mode=0o700)
@@ -69,9 +66,10 @@ def test_missing_record_refuses_even_when_backup_files_exist(deployment):
 @pytest.mark.parametrize("changed", [DUMP, f"{DUMP}.state.json", f"{CONFIG}/.env"])
 def test_changed_content_refuses_before_rollback_is_logged(deployment, changed):
     prepare(deployment)
+    record_checkpoint(deployment)
     result = run("verify", deployment)
     assert result.returncode == 0, result.stderr
-    assert result.stdout.split() == [OLD, NEW, IDENTITY, DUMP, CONFIG, "prepared"]
+    assert result.stdout.split() == [OLD, NEW, IDENTITY, DUMP, CONFIG, "prepared", "checkpoint"]
     (deployment / "backups" / changed).write_text("different", encoding="utf-8")
     assert_refused(run("verify", deployment))
     assert not (deployment / "deployment.log").exists()
@@ -79,10 +77,8 @@ def test_changed_content_refuses_before_rollback_is_logged(deployment, changed):
 
 def test_rollback_completion_consumes_the_snapshot_and_records_both_releases(deployment):
     prepare(deployment)
+    record_checkpoint(deployment)
     assert_refused(run("complete", deployment))
-    report = deployment / "backups" / LOSS
-    report.write_text('{"authority": [], "reconciliation": []}', encoding="utf-8")
-    report.chmod(0o600)
     for phase in ("restoring", "restored", "complete"):
         result = run(phase, deployment)
         assert result.returncode == 0, result.stderr
@@ -101,77 +97,38 @@ def test_record_for_a_different_release_cannot_restore(deployment):
     assert_refused(run("verify", deployment))
 
 
-def test_resume_refuses_when_the_preserved_loss_report_has_changed(deployment):
+def test_deployed_release_requires_a_migration_checkpoint(deployment):
     prepare(deployment)
-    report = deployment / "backups" / LOSS
-    report.write_text('{"authority": [], "reconciliation": []}', encoding="utf-8")
-    report.chmod(0o600)
-    result = run("restoring", deployment)
-    assert result.returncode == 0, result.stderr
-    report.write_text("changed", encoding="utf-8")
     assert_refused(run("verify", deployment))
 
 
-@pytest.mark.parametrize(("change", "accept", "status"), [
-    (False, 0, 0),
-    (True, 0, 65),
-    (True, 1, 0),
-])
-def test_loss_admission_groups_rows_and_requires_explicit_acceptance(deployment, change, accept, status):
-    bash = shutil.which("bash")
-    if bash is None or shutil.which("python3") is None:
-        pytest.skip("The rollback hook requires Bash and Python 3.")
-    report = deployment / "probe.json"
-    refund = {"table": "payments_refund", "id": 17, "status": "open",
-              "row": {"external_refund_id": "re_private"}}
-    report.write_text(json.dumps({"schema": 1, "backup": DUMP, "authority": [],
-                                  "reconciliation": [refund] if change else []}), encoding="utf-8")
-    shell = r"""
-    set -euo pipefail
-    source "$1"
-    ROOT="$2" backup_name="$3" ACCEPT_POST_UPDATE_LOSS="$4"
-    name=spaceworks oid=17 uuid=
-    rollback_state_run() { cat "$ROOT/probe.json"; }
-    say() { printf '%s\n' "$*"; }
-    die() { printf '%s\n' "$*" >&2; exit 1; }
-    check_rollback_loss preview
-    check_rollback_loss preserve
-    """
+def test_old_replay_journal_refuses(deployment):
+    prepare(deployment)
+    journal = deployment / ".spaceworks-rollback.json"
+    record = json.loads(journal.read_text())
+    journal.write_text(json.dumps({**record, "schema": 1, "phase": "restored", "loss": "old digest"}))
+    assert_refused(run("verify", deployment))
+
+
+def record_checkpoint(deployment):
     result = subprocess.run(
-        [bash, "-c", shell, "rollback-loss", str(SCRIPT.with_name("update-rollback-state.sh")),
-         str(deployment), DUMP, str(accept)],
-        capture_output=True, text=True, check=False, timeout=15,
+        [sys.executable, str(SCRIPT), "checkpoint", str(deployment), REPO],
+        input=json.dumps({"schema": 2, "backup": DUMP, "tables": []}),
+        capture_output=True, text=True, check=False, timeout=10,
     )
-    assert result.returncode == status, result.stderr
-    if status:
-        assert result.stderr.split(":", 1)[0] == "rollback_post_update_loss"
-        assert not (deployment / "backups" / LOSS).exists()
-    else:
-        preserved = deployment / "backups" / LOSS
-        assert json.loads(preserved.read_bytes()) == json.loads(report.read_bytes())
-        assert preserved.stat().st_mode & 0o777 == 0o600
-    assert ("payments_refund (1): 17" in result.stdout) == change
-    assert "re_private" not in result.stdout + result.stderr
+    assert result.returncode == 0, result.stderr
 
 
-def exercise_rollback(deployment, *, accept=False, resolution="", fail_start=False, fail_replay=False):
+def exercise_rollback(deployment, *, change="none", fail_start=False):
     tools = SCRIPT.parent
     (deployment / "update-tools").mkdir(exist_ok=True)
     (deployment / "ops").mkdir(exist_ok=True)
     (deployment / "ops/database-pointer.env").touch()
     (deployment / "docker-compose.prod.yml").write_text("x-spaceworks-host-orchestration: {}\n")
-    (deployment / "probe.json").write_text(json.dumps({
-        "schema": 1, "backup": DUMP, "authority": [], "reconciliation": [
-            {"table": "payments_refund", "id": 17, "status": "open", "row": {"provider": "re_private"}},
-            {"table": "payments_payment", "id": 17, "status": "open", "row": None},
-        ],
-    }))
     shell = r"""
     set -euo pipefail
-    ROOT="$1" tools="$2" cli="$3" SPACEWORKS_REPOSITORY="$4"
-    ACCEPT_POST_UPDATE_LOSS="$5" RECONCILIATION_FILE="$6" FAIL_START="$7"
+    ROOT="$1" tools="$2" cli="$3" SPACEWORKS_REPOSITORY="$4" CHANGE="$5" FAIL_START="$6"
     OPS_DIR="$ROOT/ops" HOST_STATE_DIR="$ROOT/state"
-    FAIL_REPLAY="$8"
     SPACEWORKS_OPERATION_LOCK_HELD=1 VERSION_FILE="$ROOT/.spaceworks-version"
     APP_SERVICE=backend WORKER_SERVICES=(worker beat live) COMPOSE=(compose)
     UPDATE_SCRIPT_DIR="$ROOT/update-tools" BUNDLE_STAGE=
@@ -202,15 +159,9 @@ def exercise_rollback(deployment, *, accept=False, resolution="", fail_start=Fal
     }
     rollback_state_run() {
       note "$1"
-      if [[ "$1" == compare ]]; then
-        if [[ -e "$ROOT/.spaceworks-rollback-active" ]]; then
-          cat "$ROOT/probe.json"
-        else
-          printf '{"schema":1,"backup":"%s","authority":[],"reconciliation":[]}\n' "$backup_name"
-        fi
-      elif [[ "$1" == reconcile ]]; then
-        [[ "$FAIL_REPLAY" != 1 ]] || return 1
-        printf '%s\n' "$6"
+      if [[ "$1" == compare && ( "$CHANGE" == early ||
+           ( "$CHANGE" == late && -e "$ROOT/.spaceworks-rollback-active" ) ) ]]; then
+        post_update_activity
       fi
     }
     rollback_require_image() { :; }
@@ -225,86 +176,67 @@ def exercise_rollback(deployment, *, accept=False, resolution="", fail_start=Fal
     """
     return subprocess.run(
         ["bash", "-c", shell, "rollback", str(deployment), str(tools), sys.executable, REPO,
-         str(int(accept)), str(resolution), str(int(fail_start)), str(int(fail_replay))],
+         change, str(int(fail_start))],
         capture_output=True, text=True, check=False, timeout=15,
     )
 
 
-def test_declining_the_first_post_fence_loss_report_restarts_current_release(deployment):
+def test_post_update_activity_refuses_before_stopping_current_release(deployment):
     prepare(deployment)
+    record_checkpoint(deployment)
+    result = exercise_rollback(deployment, change="early")
+    assert (result.returncode, result.stderr.split(":", 1)[0]) == (65, "rollback_post_update_activity")
+    assert "Roll forward with a fixed release" in result.stderr
+    assert (deployment / "commands").read_text().splitlines() == ["compare"]
+    assert (deployment / ".spaceworks-version").read_text().strip() == NEW
+    assert not (deployment / ".spaceworks-rollback-active").exists()
+    assert not (deployment / "deployment.log").exists()
+
+
+def test_activity_between_backup_and_migrations_cannot_be_rebaselined(deployment):
+    prepare(deployment)
+    assert run("activity", deployment).returncode == 0
     result = exercise_rollback(deployment)
-    assert (result.returncode, result.stderr.split(":", 1)[0]) == (65, "rollback_post_update_loss")
+    assert (result.returncode, result.stderr.split(":", 1)[0]) == (65, "rollback_post_update_activity")
+    assert not (deployment / "commands").exists()
+    assert not (deployment / ".spaceworks-rollback-active").exists()
+
+
+def test_late_activity_restarts_the_current_release_and_records_the_abort(deployment):
+    prepare(deployment)
+    record_checkpoint(deployment)
+    result = exercise_rollback(deployment, change="late")
+    assert (result.returncode, result.stderr.split(":", 1)[0]) == (65, "rollback_post_update_activity")
     assert (deployment / "commands").read_text().splitlines() == [
         "compare", "db verify", f"{NEW} stop backend worker beat live",
         "compare", f"{NEW} start backend worker beat live", "ready", "edges",
     ]
     assert (deployment / ".spaceworks-version").read_text().strip() == NEW
     assert not (deployment / ".spaceworks-rollback-active").exists()
-    assert not (deployment / "backups" / LOSS).exists()
     log = (deployment / "deployment.log").read_text().strip().split(" ", 1)[1]
     assert log == f"rollback_aborted {NEW} -> {OLD} backups/{DUMP}"
-    assert run("verify", deployment).stdout.split()[-1] == "prepared"
+    assert run("verify", deployment).stdout.split()[-2:] == ["prepared", "checkpoint"]
 
 
-def test_money_fence_resumes_from_a_complete_audited_receipt_after_restart_failure(deployment):
+@pytest.mark.parametrize("fail_start", [False, True])
+def test_clean_legacy_rollback_and_resume(deployment, fail_start):
     prepare(deployment)
-    first = exercise_rollback(deployment, accept=True)
-    assert first.returncode == 1 and first.stderr.splitlines()[-1].startswith("rollback_reconciliation_required:")
-    assert "--rollback --complete-reconciliation " in first.stderr
-    assert "re_private" not in first.stdout + first.stderr
-    assert " up " not in (deployment / "commands").read_text()
-    assert (deployment / ".spaceworks-rollback-active").is_file()
-    assert (deployment / ".spaceworks-version").read_text().strip() == NEW
-    assert_refused(run("complete", deployment))
-
-    report = deployment / "backups" / LOSS
-    sealed = report.read_bytes()
-    digest = hashlib.sha256(sealed).hexdigest()
-    resolution = deployment / "resolution.json"
-    entries = [
-        {"table": "payments_refund", "id": 17, "reference": "Bank statement item 4"},
-        {"table": "payments_payment", "id": 17, "reference": "Ledger correction 8"},
-    ]
-    body = {"schema": 1, "backup": DUMP, "report_sha256": digest, "items": entries}
-    for invalid in (
-        {**body, "items": entries[:1]}, {**body, "items": entries * 2}, {**body, "report_sha256": "0" * 64},
-    ):
-        resolution.write_text(json.dumps(invalid))
-        refusal = exercise_rollback(deployment, resolution=resolution)
-        assert (refusal.returncode, refusal.stderr.split(":", 1)[0]) == (1, "rollback_reconciliation_unverified")
-        assert " up " not in (deployment / "commands").read_text()
+    record_checkpoint(deployment)
+    result = exercise_rollback(deployment, fail_start=fail_start)
+    if fail_start:
+        assert (result.returncode, result.stderr.strip()) == (
+            1, "The restored release failed to start. Writers remain stopped.",
+        )
         assert (deployment / ".spaceworks-rollback-active").is_file()
-
-    resolution.write_text(json.dumps(body))
-    failed_replay = exercise_rollback(deployment, resolution=resolution, fail_replay=True)
-    assert (failed_replay.returncode, failed_replay.stderr.split(":", 1)[0]) == (
-        1, "rollback_reconciliation_unverified",
-    )
-    assert " up " not in (deployment / "commands").read_text()
-    assert_refused(run("complete", deployment))
-    assert (deployment / ".spaceworks-rollback-active").is_file()
-
-    failed_start = exercise_rollback(deployment, resolution=resolution, fail_start=True)
-    assert (failed_start.returncode, failed_start.stderr.strip()) == (
-        1, "The restored release failed to start. Writers remain stopped.",
-    )
-    record = json.loads((deployment / ".spaceworks-rollback.json").read_text())
-    assert record["phase"] == "restored"
-    assert record["reconciliation_receipt"]["resolution"] == body
-    assert record["reconciliation_receipt"]["operator_uid"] == os.getuid()
-    resolution.unlink()
-
-    resumed = exercise_rollback(deployment)
-    assert resumed.returncode == 0, resumed.stderr
-    assert not (deployment / ".spaceworks-rollback-active").exists()
+        assert run("verify", deployment).stdout.split()[-2:] == ["restored", "checkpoint"]
+        result = exercise_rollback(deployment)
+    assert result.returncode == 0, result.stderr
     assert (deployment / ".spaceworks-version").read_text().strip() == OLD
-    assert report.read_bytes() == sealed
+    assert not (deployment / ".spaceworks-rollback-active").exists()
     commands = (deployment / "commands").read_text().splitlines()
     assert commands.count("db restore") == 1 and commands.count("compare") == 2
-    assert commands.count("reconcile") == 3
-    assert commands.index("reconcile") < next(index for index, cmd in enumerate(commands) if " up " in cmd)
-    log = (deployment / "deployment.log").read_text().splitlines()
-    assert [line.split()[1] for line in log] == [
-        "rollback_restoring", "rollback_restored", "rollback_reconciled", "rollback_complete",
+    assert commands.index("restore host") < commands.index("rotate")
+    assert commands.index("rotate") < next(i for i, command in enumerate(commands) if " up " in command)
+    assert [line.split()[1] for line in (deployment / "deployment.log").read_text().splitlines()] == [
+        "rollback_restoring", "rollback_restored", "rollback_complete",
     ]
-    assert log[2].endswith(f"report_sha256={digest} operator_uid={os.getuid()}")

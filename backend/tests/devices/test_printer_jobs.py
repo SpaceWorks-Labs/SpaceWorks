@@ -57,6 +57,9 @@ def test_adapter_module_off_is_400_and_source_gate_refuses_delivery_and_results(
     assert case["client"].get(reverse("devices:admin-printer-job-list", args=[case["space"].pk])).status_code == 404
     frozen = printer_case("printer-job-source-gate", leased=True)
     close_gate(frozen["space"], make_actor("printer-job-gate"))
-    assert signed_post(frozen, reverse("devices:device-command-lease"), {}).status_code == 423
-    assert frozen["client"].post(reverse("devices:admin-printer-job-apply", args=[frozen["job"].pk]), {}, format="json").status_code == 423
+    # Only explicitly admitted device operations receive a maintenance notice.
+    response = signed_post(frozen, reverse("devices:device-command-lease"), {})
+    assert (response.status_code, response.data["code"]) == (401, "authentication_failed")
+    apply = frozen["client"].post(reverse("devices:admin-printer-job-apply", args=[frozen["job"].pk]), {}, format="json")
+    assert (apply.status_code, apply.data["code"]) == (423, "tenant_migration_quiesced")
     assert PrinterJob.objects.get(pk=frozen["job"].pk).reported_at is None

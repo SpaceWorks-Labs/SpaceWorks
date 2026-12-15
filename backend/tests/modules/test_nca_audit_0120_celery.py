@@ -118,13 +118,14 @@ def test_recording_retention_runs_per_space(monkeypatch):
     from apps.devices.services_adapter_retention import sweep_recordings
     from tests.parity_0120.adapter_api.test_media_label_notify import watching
     monkeypatch.setattr("apps.devices.services_adapter_recording._presign",
-                        lambda key, ct: {"url": "https://s.test/u", "fields": {}})
+                        lambda key, ct, size, ttl: {"url": "https://s.test/u", "fields": {}})
     deleted = []
     monkeypatch.setattr("apps.machines.service_storage.purge_object", deleted.append)
-    case, _plain = watching("nca-record")
-    recorded = case["client"].post(reverse("devices:admin-adapter-watch-create", args=[case["binding_id"]]),
-                                   {"record": True}, format="json")
-    assert case["sim"].post(f"media/{recorded.data['id']}/recording", {"content_type": "video/webm"}).status_code == 201
+    case, recorded = watching("nca-record", record=True)
+    assert (recorded.status_code, recorded.data.get("code")) == (201, None)
+    accepted = case["sim"].post(f"media/{recorded.data['id']}/recording",
+                                {"content_type": "video/webm", "size_bytes": 1024})
+    assert (accepted.status_code, accepted.data.get("code")) == (201, None)
     assert sweep_recordings(now=timezone.now() + timedelta(days=8)) == {"purged": 1, "skipped": 0}
     watch = AdapterWatch.objects.get(pk=recorded.data["id"])
     assert watch.recording_purged_at is not None
@@ -132,7 +133,8 @@ def test_recording_retention_runs_per_space(monkeypatch):
     from apps.machines.service_storage import staging_key
     assert set(deleted) == {watch.recording_key, staging_key(watch.recording_key)}
     assert sweep_recordings(now=timezone.now() + timedelta(days=8)) == {"purged": 0, "skipped": 0}
-    bad = case["sim"].post(f"media/{recorded.data['id']}/recording", {"content_type": "text/html"})
+    bad = case["sim"].post(f"media/{recorded.data['id']}/recording",
+                          {"content_type": "text/html", "size_bytes": 1024})
     assert bad.status_code == 400 and bad.data["code"] == "content_type_not_allowed"
 
 

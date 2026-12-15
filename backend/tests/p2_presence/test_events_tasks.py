@@ -185,7 +185,7 @@ def test_outbox_failure_still_expires_and_retries_reminder(lane, monkeypatch):
     assert sweep_presence()["reminded"] == 1
 
 
-def test_source_gate_and_module_off_skip_task(lane):
+def test_source_gate_defers_expiry_and_module_off_suppresses_its_reminder(lane):
     from apps.tenant_migration.models_source_gate import SourceMigrationGate
     row = due_session(lane)
     gate = SourceMigrationGate.objects.create(makerspace=lane.space, state="draining",
@@ -197,7 +197,10 @@ def test_source_gate_and_module_off_skip_task(lane):
     gate.delete()
     lane.space.enabled_modules.remove("presence")
     lane.space.save(update_fields=["enabled_modules"])
-    assert sweep_presence()["expired"] == 0
+    assert sweep_presence() == {"expired": 1, "reminded": 0, "skipped": 0, "failed": 0}
+    row.refresh_from_db()
+    assert (row.ended_at, row.end_reason) == (row.expires_at, "expired")
+    assert row.expiry_reminded_at is not None
 
 
 def test_live_presence_is_drop_on_tenant_import(lane):

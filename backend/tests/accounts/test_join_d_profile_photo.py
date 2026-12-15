@@ -4,7 +4,7 @@ from io import BytesIO
 import pytest
 from django.urls import reverse
 from PIL import Image
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import ErrorDetail, ValidationError
 
 from apps.accounts import profile_photo_storage as photos
 from apps.accounts.models import AccountProfilePhoto, User
@@ -59,7 +59,8 @@ def test_presign_only_hands_out_the_staging_key_in_the_account_namespace(person,
     monkeypatch.setattr(storage, "presigned_upload", fake_presign)
     client = authenticated_client(person)
     url = reverse("member-profile-photo")
-    assert client.post(url, {"content_type": "application/pdf"}, format="json").status_code == 400
+    refused = client.post(url, {"content_type": "application/pdf"}, format="json")
+    assert (refused.status_code, refused.data["content_type"][0].code) == (400, "invalid")
     response = client.post(url, {"content_type": "image/jpeg", "size": 1000}, format="json")
     assert response.status_code == 201
     assert response.data["object_key"].startswith(f"account/{person.pk}/profile/")
@@ -71,7 +72,8 @@ def test_finalize_needs_consent_strips_exif_and_stamps_the_row(person, objects):
     client = authenticated_client(person)
     key = stage(person, objects)
     url = reverse("member-profile-photo")
-    assert client.put(url, {"object_key": key, "consent": False}, format="json").status_code == 400
+    refused = client.put(url, {"object_key": key, "consent": False}, format="json")
+    assert (refused.status_code, refused.data["consent"][0].code) == (400, "invalid")
     assert not AccountProfilePhoto.objects.exists() and storage.staging_key(key) in objects
     crop = {"x": 0.1, "y": 0.2, "width": 0.5, "height": 0.6}
     response = client.put(url, {"object_key": key, "consent": True, "crop": crop}, format="json")
@@ -96,6 +98,20 @@ def test_finalize_needs_consent_strips_exif_and_stamps_the_row(person, objects):
     assert AuditLog.objects.filter(action="account.profile_photo_updated", actor=person).count() == 1
     missing = client.put(url, {"object_key": f"{photos.key_prefix(person)}missing", "consent": True}, format="json")
     assert (missing.status_code, missing.data["object_key"][0].code) == (400, "invalid")
+
+
+def test_finalize_returns_a_coded_field_error_for_another_accounts_upload(person, objects):
+    other = User.objects.create_user(username="join-d-foreign", email="join-d-foreign@example.test", password="pw")
+    key = stage(other, objects)
+    response = authenticated_client(person).put(
+        reverse("member-profile-photo"), {"object_key": key, "consent": True}, format="json",
+    )
+    assert response.status_code == 400
+    error, = response.data["object_key"]
+    assert isinstance(error, ErrorDetail) and error.code == "invalid"
+    assert response.json() == {"object_key": ["Unknown upload."]}
+    assert set(objects) == {storage.staging_key(key)}
+    assert not AccountProfilePhoto.objects.exists()
 
 
 def test_replace_deletes_the_old_object_and_remove_deletes_the_row_and_bytes(person, objects, django_capture_on_commit_callbacks):

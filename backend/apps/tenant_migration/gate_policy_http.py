@@ -125,6 +125,9 @@ HTTP_EXEMPTIONS = {
 
 
 HTTP_ANONYMOUS_EXEMPTIONS = {
+    "apps.hosting_requests.views_public.HostingRequestResendConfirmationView.post": (
+        "Confirmation resend rotates a pre-provisioning applicant token; the request has no tenant to gate."
+    ),
     "apps.presence.views_display.DisplayRegisterView.post": (
         "A wall display announces itself before any space claims it: the row has no makerspace, so there is no tenant to gate."),
     "apps.operations.cloud_jobs.tick_views.FreeTickView.post": "Free-only authenticated deployment coordination, with per-chunk source gates.",

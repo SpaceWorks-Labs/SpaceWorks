@@ -92,15 +92,17 @@ def test_unrelated_control_edit_preserves_a_concurrent_restriction():
     from apps.accounts.admin import UserAdmin
 
     operator = _operator()
-    target = User.objects.create_user("fx-u-stale-profile")
+    target = User.objects.create_user("fx-u-stale-profile", first_name="Original name")
     User.objects.filter(pk=target.pk).update(access_status="restricted", restriction_reason="New hold")
-    target.first_name = "Updated name"
+    target.username = "fx-u-stale-profile-renamed"
+    target.first_name = "Masked edit"
     request = RequestFactory().post("/control/")
     request.user = operator
-    UserAdmin(User, admin.site).save_model(request, target, SimpleNamespace(changed_data=["first_name"]), True)
+    form = SimpleNamespace(changed_data=["username", "first_name"])
+    UserAdmin(User, admin.site).save_model(request, target, form, True)
     target.refresh_from_db()
-    assert (target.first_name, target.access_status, target.restriction_reason) == (
-        "Updated name", "restricted", "New hold",
+    assert (target.username, target.first_name, target.access_status, target.restriction_reason) == (
+        "fx-u-stale-profile-renamed", "Original name", "restricted", "New hold",
     )
 
 
@@ -136,12 +138,18 @@ def test_enable_reserves_an_active_community_seat(monkeypatch):
     assert not target.is_active
 
 
-def test_control_api_client_uses_original_form_baseline_and_does_not_copy_on_move(settings):
+def test_control_api_client_uses_original_form_baseline_and_does_not_copy_on_move(settings, monkeypatch):
+    import socket
     from cryptography.fernet import Fernet
     from apps.apiclients.admin_clients import ApiClientAdmin
     from apps.apiclients.models import ApiClient
     from apps.apiclients.services import sync_makerspace_origins
 
+    def public_smtp_dns(host, port, *, type):
+        assert host in {"old.example.test", "new.example.test", "b.example.test"}
+        return [(socket.AF_INET, type, socket.IPPROTO_TCP, "", ("8.8.8.8", port))]
+
+    monkeypatch.setattr("apps.integrations.smtp_validation.socket.getaddrinfo", public_smtp_dns)
     settings.API_CLIENT_ENC_KEY = Fernet.generate_key().decode()
     operator = _operator()
     a = Makerspace.objects.create(name="Origin", slug="fx-u-client-origin", smtp_host="old.example.test",

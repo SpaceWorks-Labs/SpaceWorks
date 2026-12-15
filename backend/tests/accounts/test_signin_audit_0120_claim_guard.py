@@ -26,6 +26,6 @@ def test_a_deny_rule_refuses_claim_redemption_before_the_code_is_read():
     IPAccessRule.objects.create(cidr="203.0.113.0/24", action="deny", created_by=root)
     body = {"makerspace_slug": "no-such-space", "code": "AAAA-BBBB-CCCC"}
     refused = APIClient().post(REDEEM, body, format="json", REMOTE_ADDR="203.0.113.9")
-    assert refused.status_code == 429 and refused.json()["code"] == "ip_blocked"
+    assert (refused.status_code, refused.json()["code"]) == (429, "ip_blocked")
     elsewhere = APIClient().post(REDEEM, body, format="json", REMOTE_ADDR="198.51.100.9")
-    assert elsewhere.status_code != 429
+    assert (elsewhere.status_code, elsewhere.json()["code"]) == (404, "not_found")

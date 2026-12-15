@@ -108,7 +108,7 @@ def test_scheduled_artifacts_use_the_same_allowlisted_rows(leaky_report, monkeyp
     )
     captured = []
     monkeypatch.setattr(schedules, "store_report_object", lambda _key, payload, _fmt: captured.append(payload))
-    monkeypatch.setattr(schedules, "signed_download_url", lambda _key: "https://example.test/report")
+    monkeypatch.setattr(schedules, "signed_download_url", lambda _key, _day: "https://example.test/report")
     monkeypatch.setattr(schedules, "_send", lambda *_args, **_kwargs: [])  # _send(..., delivery=)
     delivery = schedules._build_and_deliver(schedule, leaky_report[0], timezone.now(), actor)
     assert delivery.status == "sent" and len(captured) == 1

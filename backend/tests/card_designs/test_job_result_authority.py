@@ -20,6 +20,9 @@ pytestmark = pytest.mark.django_db
 ])
 def test_revoked_requester_loses_job_and_worker_cancels(scope, subject, monkeypatch):
     w = rich_world("job-auth")
+    if scope == "event":
+        w.event.status = "published"
+        w.event.save(update_fields=["status"])
     job = w.job
     job.scope, job.scope_id, job.kind = scope, getattr(getattr(w, subject, None), "pk", None) if subject else None, "email"
     job.state, job.result_key = "succeeded", "private/test-result"

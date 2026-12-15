@@ -62,7 +62,7 @@ PY
 
 # Upgrades are forward-only (decision 219g): no flag, --force included, selects an older or
 # same-run release. Rollback restores the database and its matching host bundle.
-FORWARD_ONLY_HINT='Upgrades are forward-only: use scripts/update.sh --rollback to restore the pre-upgrade backup and its release (docs/install-and-update.md#rolling-back).'
+FORWARD_ONLY_HINT='Upgrades are forward-only: scripts/update.sh --rollback can restore the previous release if the database activity check passes (docs/install-and-update.md#rolling-back).'
 
 refuse_release_downgrade() {
   [[ -n "$current" ]] || return 0

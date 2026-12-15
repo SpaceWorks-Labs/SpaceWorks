@@ -33,7 +33,9 @@ def test_machine_definitions_declare_privacy_grains_action_and_chart(key):
     assert definition.identity_bearing == (key == "machine-usage-members")
     assert definition.deployment_aggregate == (key != "machine-usage-members")
     assert definition.schedulable == (key != "machine-usage-members")
-    if key in {"machine-usage", "maintenance-activity", "machine-service"}:
+    if key == "maintenance-activity":
+        assert definition.version == 3
+    elif key in {"machine-usage", "machine-service"}:
         assert definition.version == 2
     if key in {"machine-usage-members", "machine-usage-heatmap", "service-queue-times"}:
         assert key in EXCLUDED_ORGANIZATION_REPORT_KEYS
@@ -72,11 +74,12 @@ def test_service_rate_combines_summed_samples_in_each_period():
 
 
 def test_maintenance_averages_use_cost_and_interval_denominators():
-    rows = [(1, [dict(period="2026-10-12", machine_id=1, total_cost=10, costed_log_count=1,
+    rows = [(1, [dict(period="2026-10-12", machine_id=1, currency="usd", total_cost=10, costed_log_count=1,
                      _interval_total_days=2, _interval_gap_count=1)]),
-            (2, [dict(period="2026-10-12", machine_id=1, total_cost=90, costed_log_count=9,
+            (2, [dict(period="2026-10-12", machine_id=1, currency="usd", total_cost=90, costed_log_count=9,
                       _interval_total_days=18, _interval_gap_count=9)])]
-    total = aggregate_rows("maintenance-activity", rows, limit=10)[0]
+    total, = aggregate_rows("maintenance-activity", rows, limit=10)
+    assert (total["currency"], total["total_cost"], total["costed_log_count"]) == ("usd", 100, 10)
     assert total["average_cost"] == 10
     assert total["average_interval_days"] == 2
 

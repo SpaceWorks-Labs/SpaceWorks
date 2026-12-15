@@ -89,15 +89,17 @@ def test_discounts_and_event_promo_use_the_quote_currency(currency, expected):
 
 @pytest.mark.parametrize("currency,share", [("usd", "3.33"), ("kwd", "3.33"), ("jpy", "3")])
 def test_event_seat_and_shop_unit_refund_shares_floor_without_overpaying(currency, share):
-    # services_returns._share takes the last unit as line_total minus what earlier returns already refunded (line.returns.aggregate);
-    # no earlier return exists here, so the tally is None.
+    # The final unit takes the balance left by earlier refunded or pending units.
     row = NS(line_total=Decimal("10"), quantity=3, seats_per_unit=1, order=NS(currency=currency),
              returns=NS(aggregate=lambda **_: {"total": None}))
     assert orders_refunds.seat_share(NS(line=row)) == Decimal(share)
-    assert _share(row, 1) == Decimal(share)
-    assert _share(row, 3) == Decimal("10")
+    first = _share(row, 1, row.line_total)
+    assert first == Decimal(share)
+    assert _share(row, 3, row.line_total) == Decimal("10")
+    last = _share(row, 1, row.line_total, already=2, pending_amount=first * 2)
+    assert first * 2 + last == row.line_total
     row.line_total = Decimal(0)
-    assert orders_refunds.seat_share(NS(line=row)) == _share(row, 1) == Decimal(0)
+    assert orders_refunds.seat_share(NS(line=row)) == _share(row, 1, row.line_total) == Decimal(0)
 
 
 @pytest.mark.parametrize("currency", ("usd", "kwd", "jpy"))

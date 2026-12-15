@@ -29,7 +29,6 @@ ROLE = 'apps/events/contributions/role_workflow.py'
 BRANCH = ("feature = context.get('feature')", 'if feature:', 'from apps.makerspaces.guards import require_feature',
           'require_feature(target.makerspace, feature)')
 FEATURE_FN = "def _feature(role):\n    return {'mentor': 'events.mentoring', 'volunteer': 'events.volunteering'}.get(role)"
-CONTEXT_ARGS = {'command', 'capability_command', 'capability_context', 'context'}
 OWNERS = ('apps/events/', 'apps/event_reimbursements/')
 WRAPPERS = {'write_boundary': 'capability_context', 'read_boundary': 'context', 'admit_capabilities': 'context'}
 # Non-constant command arguments the survey accepts: (path, callee, keyword) -> why no `CMDS` name can arrive there.
@@ -172,6 +171,18 @@ def _default_command():
     return default.value if isinstance(default, ast.Constant) else None
 
 
+def _external_uses_closed_command(call, commands):
+    if _callee(call) != 'write_boundary' or len(call.args) != 1:
+        return False
+    keywords = {k.arg: k.value for k in call.keywords}
+    if None in keywords or {'capability_command', 'capability_context', 'context'} & keywords.keys():
+        return False
+    command = keywords.get('command')
+    return command is None or (
+        isinstance(command, ast.Constant) and isinstance(command.value, str) and command.value not in commands
+    )
+
+
 def _routes_closed(commands):
     """Every non-constant command argument is a pinned pass-through; decorated functions never reach `CMDS` or carry `feature`."""
     found, decorated = set(), []
@@ -182,9 +193,8 @@ def _routes_closed(commands):
         if not rel.startswith(OWNERS):
             if any(token in source for token in ('admit_capabilities', 'write_boundary', 'read_boundary', 'services_capabilities')):
                 for call in (n for n in ast.walk(ast.parse(source)) if isinstance(n, ast.Call)):
-                    if _callee(call) in {*WRAPPERS, 'admit_capabilities'} and (
-                            _callee(call) != 'write_boundary' or {k.arg for k in call.keywords} & CONTEXT_ARGS):
-                        return False  # an outside caller may only use the default command and no context
+                    if _callee(call) in {*WRAPPERS, 'admit_capabilities'} and not _external_uses_closed_command(call, commands):
+                        return False
             continue
         tree = ast.parse(source)
         for node in ast.walk(tree):

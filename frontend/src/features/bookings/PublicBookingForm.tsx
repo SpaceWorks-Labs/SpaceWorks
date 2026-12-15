@@ -33,13 +33,13 @@ function apiFieldError(error: StructuredApiError | null, field: keyof StandardEr
 
 function failureMessage(error: StructuredApiError | null) {
   if (!error) return t`The booking could not be submitted. Please try again.`;
-  const refusal = bookingRefusalText(error);
-  if (refusal) return refusal;
-  if (error.status === 409 && error.code === "booking_conflict") return t`That time now overlaps a confirmed booking. Choose another slot and try again.`;
   if (error.status === 429) return t`Too many booking attempts were made. Please wait before trying again.`;
   if (error.status === 401) return t`Sign in to submit a booking.`;
   const eligibility = eligibilityMessage(error);
   if (eligibility) return eligibility;
+  const refusal = bookingRefusalText(error);
+  if (refusal) return refusal;
+  if (error.status === 409 && error.code === "booking_conflict") return t`That time now overlaps a confirmed booking. Choose another slot and try again.`;
   if (error.status === 400) return error.detail ?? t`Review the highlighted fields and try again.`;
   return error.detail ?? t`The booking service is unavailable. Please try again.`;
 }

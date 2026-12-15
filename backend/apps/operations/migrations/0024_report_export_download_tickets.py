@@ -9,9 +9,10 @@ def preserve_live_tickets(apps, schema_editor):
     now = timezone.now()
     # The signed token still enforces its real expiry. A legacy ticket can have at most 45 seconds left.
     latest_expiry = int((now + timedelta(seconds=45)).timestamp())
-    pending = jobs.filter(expires_at__gt=now).exclude(download_ticket_id="")
+    pending = jobs.filter(expires_at__gt=now, download_ticket_id__isnull=False).exclude(download_ticket_id="")
     for job in pending.only("pk", "download_ticket_id").iterator():
-        jobs.filter(pk=job.pk).update(download_tickets={job.download_ticket_id: latest_expiry})
+        # Transfer the ticket so it cannot also be redeemed by the fallback image.
+        jobs.filter(pk=job.pk).update(download_tickets={job.download_ticket_id: latest_expiry}, download_ticket_id="")
 
 
 class Migration(migrations.Migration):
@@ -21,8 +22,12 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="reportexportjob",
             name="download_tickets",
-            field=models.JSONField(default=dict),
+            field=models.JSONField(default=dict, db_default={}),
+        ),
+        migrations.AlterField(
+            model_name="reportexportjob",
+            name="download_ticket_id",
+            field=models.CharField(max_length=32, null=True, blank=True),
         ),
         migrations.RunPython(preserve_live_tickets, migrations.RunPython.noop),
-        migrations.RemoveField(model_name="reportexportjob", name="download_ticket_id"),
     ]

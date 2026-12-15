@@ -205,7 +205,7 @@ def test_async_enqueue_failure_is_durable_and_does_not_raise(
 
     log.refresh_from_db()
     assert log.status == NotificationDeliveryStatus.FAILED
-    assert log.error == "notification_delivery_failed:RuntimeError"
+    assert log.error == "notification_enqueue_failed"
 
 
 def test_notification_claim_skips_active_and_reclaims_retryable_rows():
@@ -256,7 +256,7 @@ def test_managed_channel_cap_blocks_second_send(monkeypatch):
 
     assert first.status == NotificationDeliveryStatus.SENT
     assert second.status == NotificationDeliveryStatus.FAILED
-    assert second.error == "Daily slack notification limit reached for this space."
+    assert second.error == "notification_quota_exceeded"
     assert post.call_count == 1
     counter = DailyNotificationCounter.objects.get()
     assert (counter.channel, counter.count) == ("slack", 1)

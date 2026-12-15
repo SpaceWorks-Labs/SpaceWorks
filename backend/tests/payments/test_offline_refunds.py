@@ -60,7 +60,7 @@ def test_cash_deposit_release_without_rail_is_audited_and_payment_stays_unchange
     assert Payment.objects.filter(pk=payment.pk).values().get() == original
     audit = AuditLog.objects.get(action="payment.refund_recorded")
     assert audit.actor == staff and audit.makerspace == space
-    assert audit.meta == {"payment_id": payment.pk, "refund_id": refund.pk, "amount": "4.00", "method": "cash"}
+    assert audit.meta == {"payment_id": payment.pk, "refund_id": refund.pk, "amount": "4.00", "method": "cash", "currency": "usd"}
     provider.assert_not_called()
 
 

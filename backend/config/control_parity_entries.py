@@ -33,6 +33,7 @@ ENTRIES = (
     ("hosting_requests.hostingrequest.accept_selected", web(f"{SP} → Onboarding", "admin-platform-hosting-request-approve")),
     ("hosting_requests.hostingrequest.reject_selected", web(f"{SP} → Onboarding", "admin-platform-hosting-request-reject")),
     ("hosting_requests.hostingrequest.request_changes_selected", web(f"{SP} → Onboarding", "admin-platform-hosting-request-changes")),
+    ("hosting_requests.hostingrequest.resend_links_selected", web(f"{SP} → Onboarding", "admin-platform-hosting-request-resend-link")),
     ("view:hosting_requests_hostingrequest_create_makerspace", web(f"{SP} → Onboarding → Approve (creates the space)",
                                                                    "admin-platform-hosting-request-approve")),
     ("view:makerspaces_makerspace_security", web(f"{SEC} → Space security locks; {S} → Security (locks)", "admin-makerspace-security-settings",

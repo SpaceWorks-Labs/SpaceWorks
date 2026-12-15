@@ -41,7 +41,8 @@ def test_card_photo_requires_consent_then_attaches_to_a_new_server_owned_key(mon
     staged, final = {}, {}
     monkeypatch.setattr(photos, "presign_staging", lambda key, content_type, cap: {
         "url": "https://private.test/staging/" + key, "method": "PUT"})
-    monkeypatch.setattr(photos, "take_staging", lambda key, cap: staged.pop(key, None))
+    monkeypatch.setattr(photos, "take_staging", lambda key, cap: staged.get(key))
+    monkeypatch.setattr(photos, "discard_staging_on_commit", lambda key: staged.pop(key))
     monkeypatch.setattr(photos, "put_bytes", lambda key, data, content_type: final.update({key: data}))
     api = client(w.sm)
     url = f"{API}/event-id-cards/{w.card.pk}/photo"
@@ -55,19 +56,21 @@ def test_card_photo_requires_consent_then_attaches_to_a_new_server_owned_key(mon
     w.card.refresh_from_db()
     assert w.card.photo_object_key == "" and final == {}
     assert not AuditLog.objects.filter(makerspace=w.space, action="card.photo_set_by_staff").exists()
-    retry = api.post(url, {"content_type": "image/png"}, format="json")
-    assert retry.status_code == 201
-    key = retry.json()["object_key"]
-    staged[key] = png()
+    assert staged == {key: png()}
     result = api.put(url, {"object_key": key, "holder_consented": True}, format="json")
     assert result.status_code == 200 and result.json() == {"photo_set": True}
     w.card.refresh_from_db()
-    assert w.card.photo_object_key != key
+    assert w.card.photo_object_key == key
     assert w.card.photo_object_key in final and w.card.photo_content_type == "image/png"
     assert w.card.photo_consent_at is not None and staged == {}
     assert AuditLog.objects.filter(makerspace=w.space, action="event_card.photo_updated", target_id=str(w.card.pk)).count() == 1
     assert AuditLog.objects.filter(makerspace=w.space, action="card.photo_set_by_staff", target_id=str(w.card.pk)).count() == 1
-    missing = api.put(url, {"object_key": key, "holder_consented": True}, format="json")
+    original = final[key]
+    staged[key] = b"replacement bytes from the still-valid presign"
+    replay = api.put(url, {"object_key": key, "holder_consented": True}, format="json")
+    assert (replay.status_code, replay.json()) == (200, {"photo_set": True})
+    assert final == {key: original}
+    missing = api.put(url, {"object_key": first.json()["object_key"] + "-missing", "holder_consented": True}, format="json")
     field_error(missing, "object_key", "invalid")
     assert AuditLog.objects.filter(makerspace=w.space, action="card.photo_set_by_staff", target_id=str(w.card.pk)).count() == 1
 

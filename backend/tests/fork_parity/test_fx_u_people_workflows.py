@@ -381,13 +381,16 @@ def test_failed_member_details_notification_consumes_no_round(monkeypatch):
     assert notify.call_count == 2
 
 
-def test_hosting_links_can_be_reissued_after_mail_failure(monkeypatch, django_capture_on_commit_callbacks):
+def test_hosting_links_can_be_reissued_after_mail_failure(settings, monkeypatch, django_capture_on_commit_callbacks):
     from django.http import Http404
     from apps.hosting_requests import notifications, tokens, workflow
     from apps.hosting_requests.admin import HostingRequestAdmin
     from apps.hosting_requests.models import HostingRequest
     from apps.integrations.models import EmailLog
+    from tests.accounts.reauth_helpers import force_recent_authenticate, session_token
+    from rest_framework.test import APIClient
 
+    settings.PUBLIC_SPACE_REQUESTS_ENABLED = True
     operator = _operator()
     row = HostingRequest.objects.create(space_name="Resend test", applicant_email="fx-u-link@example.test",
                                         status=HostingRequest.Status.SUBMITTED, verified_at=timezone.now())
@@ -401,11 +404,27 @@ def test_hosting_links_can_be_reissued_after_mail_failure(monkeypatch, django_ca
     previous_digest = updated.access_token_digest
     previous_token = schedule.call_args.args[1]
     assert not EmailLog.objects.filter(source_id=row.pk).exclude(text_body="").exists()
-    replaced = workflow.resend_link(operator, row.pk)
+    client = APIClient()
+    url = reverse("admin-platform-hosting-request-resend-link", args=[row.pk])
+    if settings.PLATFORM_STAFF_ORIGINS:
+        client.credentials(HTTP_ORIGIN=settings.PLATFORM_STAFF_ORIGINS[0])
+    client.force_authenticate(user=operator, token=session_token(operator))
+    denied = client.post(url)
+    assert (denied.status_code, denied.json()["code"]) == (403, "recent_reauth_required")
+    row.refresh_from_db()
+    assert row.access_token_digest == previous_digest and attempt.call_count == 1
+
+    force_recent_authenticate(client, operator)
+    with django_capture_on_commit_callbacks(execute=True):
+        response = client.post(url)
+    assert (response.status_code, response.content) == (204, b"")
+    row.refresh_from_db()
     raw = schedule.call_args.args[1]
-    assert replaced.access_token_digest == tokens.digest(raw) != previous_digest
+    assert row.access_token_digest == tokens.digest(raw) != previous_digest
     with pytest.raises(Http404):
         workflow.open_by_token(previous_token)
+    assert attempt.call_count == 2
+    assert not EmailLog.objects.filter(source_id=row.pk).exclude(text_body="").exists()
     assert AuditLog.objects.filter(action="hosting_request.link_resent", target_id=str(row.pk)).count() == 1
 
 

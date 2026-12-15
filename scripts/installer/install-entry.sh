@@ -125,7 +125,7 @@ elif [[ "$SETUP_NON_INTERACTIVE" == 0 && "$INSTALL_RESUME" == 0 && -f "$INSTALL_
   {
     IFS= read -r INSTALL_MENU_CHOICE || exit 1
     if [[ "$INSTALL_MENU_CHOICE" == 8 ]]; then
-      printf 'Restore the pre-update database and discard database changes since the backup? [y/N]: ' >&2
+      printf 'Check for post-update activity and restore the previous release if safe? [y/N]: ' >&2
       IFS= read -r rollback_answer || exit 130
       [[ "$rollback_answer" =~ ^[Yy]$ ]] || exit 130
     fi
@@ -143,18 +143,7 @@ elif [[ "$SETUP_NON_INTERACTIVE" == 0 && "$INSTALL_RESUME" == 0 && -f "$INSTALL_
          [[ "$rollback_stage" =~ ^\.spaceworks-update\.[A-Za-z0-9]+$ && ! -L "$INSTALL_DIR/$rollback_stage" ]] || exit 64
          rollback_script="$rollback_stage/scripts/update.sh"
        fi
-       rollback_status=0
-       (cd "$INSTALL_DIR" && SPACEWORKS_UPDATE_INSTALL_DIR="$INSTALL_DIR" bash "$rollback_script" --rollback) || rollback_status=$?
-       [[ "$rollback_status" == 65 ]] || exit "$rollback_status"
-       printf 'Type ACCEPT POST-UPDATE LOSS to proceed with the listed changes: ' >&2
-       IFS= read -r rollback_answer <&7 || exit 130
-       [[ "$rollback_answer" == 'ACCEPT POST-UPDATE LOSS' ]] || exit 130
-       if [[ -f "$INSTALL_DIR/.spaceworks-rollback-active" && ! -L "$INSTALL_DIR/.spaceworks-rollback-active" ]]; then
-         rollback_stage="$(cat "$INSTALL_DIR/.spaceworks-rollback-active")"
-         [[ "$rollback_stage" =~ ^\.spaceworks-update\.[A-Za-z0-9]+$ && ! -L "$INSTALL_DIR/$rollback_stage" ]] || exit 64
-         rollback_script="$rollback_stage/scripts/update.sh"
-       fi
-       (cd "$INSTALL_DIR" && SPACEWORKS_UPDATE_INSTALL_DIR="$INSTALL_DIR" bash "$rollback_script" --rollback --accept-post-update-loss); exit $? ;;
+       (cd "$INSTALL_DIR" && SPACEWORKS_UPDATE_INSTALL_DIR="$INSTALL_DIR" bash "$rollback_script" --rollback); exit $? ;;
     4) echo 'Cancelled; existing deployment was not changed.'; exit 130 ;;
     *) echo 'Invalid menu choice.' >&2; exit 64 ;;
   esac

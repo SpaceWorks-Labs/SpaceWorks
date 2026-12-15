@@ -49,7 +49,7 @@ def test_signed_receipt_ingress_does_not_take_an_outer_source_lock(monkeypatch):
     monkeypatch.setattr(middleware, "_makerspace_ids", unexpected_resolution)
     for name in PROVIDER_INGRESS_ROUTES:
         match = SimpleNamespace(view_name=name)
-        monkeypatch.setattr(middleware, "resolve", lambda _path: match)
+        monkeypatch.setattr(middleware, "resolve", lambda _path, *, urlconf=None: match)
         request = SimpleNamespace(method="POST", path_info="/provider/callback")
         handler = middleware.SourceMigrationGateMiddleware(lambda _request: "signature-owning-view")
         assert handler(request) == "signature-owning-view"

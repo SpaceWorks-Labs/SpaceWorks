@@ -59,8 +59,10 @@ def test_first_decorated_signature_retains_exact_debt_at_the_former_expiry(setti
     row = StorageQuotaReservation.objects.get(makerspace=space)
     assert (row.size_bytes, row.expires_at, row.converted, row.cleaning, row.released) == (
         exact or 10, former_expiry + timedelta(seconds=7), False, False, False)
-    bucket = settings.PUBLIC_IMAGE_BUCKET if public else settings.AWS_STORAGE_BUCKET_NAME
-    assert (row.bucket, row.final_bucket, row.object_key, row.staging_key) == (bucket, bucket, key, "staging/" + key)
+    bucket = settings.AWS_STORAGE_BUCKET_NAME
+    final_bucket = settings.PUBLIC_IMAGE_BUCKET if public else bucket
+    staging_key = f"staging/public-images/{key}" if public else f"staging/{key}"
+    assert (row.bucket, row.final_bucket, row.object_key, row.staging_key) == (bucket, final_bucket, key, staging_key)
     client.generate_presigned_post.assert_called_once_with(
         Bucket=bucket, Key=row.staging_key, Fields={"Content-Type": mime},
         Conditions=[{"Content-Type": mime}, ["content-length-range", 1, exact or 10]], ExpiresIn=ttl)

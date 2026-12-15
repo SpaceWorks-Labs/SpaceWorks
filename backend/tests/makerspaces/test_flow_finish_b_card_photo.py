@@ -24,7 +24,8 @@ def test_only_the_holder_copies_a_profile_photo_and_a_stranger_is_refused_like_a
     stranger = authenticated_client(user("fb-card-stranger"))
     real = stranger.post(url, {"consent": True}, format="json")
     unknown = stranger.post(ghost, {"consent": True}, format="json")
-    assert (real.status_code, real.data) == (unknown.status_code, unknown.data) and real.status_code == 403
+    assert (real.status_code, unknown.status_code) == (404, 404)
+    assert real.data == unknown.data == {"detail": "Not found.", "code": "not_found"}
     card.refresh_from_db()
     assert card.photo_object_key == "" and not AuditLog.objects.filter(action="member_card.photo_updated").exists()
     assert copy(holder, card).status_code == 200

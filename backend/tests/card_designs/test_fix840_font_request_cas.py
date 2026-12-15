@@ -13,13 +13,17 @@ def _request_family():
 def test_update_filters_on_failed_state():
     updates = [n for n in ast.walk(_request_family()) if isinstance(n, ast.Call)
                and ast.unparse(n.func).endswith(".update")]
-    assert updates
-    for call in updates:
-        filter_call = call.func.value
-        keywords = {k.arg for k in filter_call.keywords}
-        assert {"pk", "state"} <= keywords, "update must be filtered by pk AND state=FAILED"
+    assert len(updates) == 1
+    lookup = updates[0].func.value
+    assert ast.unparse(lookup.func) == "CardFont.objects.filter"
+    assert {kw.arg: ast.unparse(kw.value) for kw in lookup.keywords} == {
+        "pk": "font.pk", "state": "font.state", "requested_at": "font.requested_at",
+    }
 
 
 def test_only_a_winning_update_queues_the_weight():
-    src = ast.unparse(_request_family())
-    assert "if CardFont.objects.filter(pk=font.pk, state=CardFont.State.FAILED).update(" in src
+    winners = [node for node in ast.walk(_request_family()) if isinstance(node, ast.If)
+               and isinstance(node.test, ast.Call) and ast.unparse(node.test.func).endswith(".update")]
+    assert len(winners) == 1
+    assert [ast.unparse(statement) for statement in winners[0].body] == ["pending.append(weight)"]
+    assert winners[0].orelse == []

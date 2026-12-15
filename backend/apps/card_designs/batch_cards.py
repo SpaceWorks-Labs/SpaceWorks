@@ -7,6 +7,7 @@ from django.utils import timezone
 from apps.makerspaces.servability import servable_q
 
 from .holders import spec_for
+from .holders_member import is_revoked as member_card_is_revoked
 from .models import CardHolderExtras, CardPhotoRequest, CardVerifyToken
 from .models_cutout import CardPhotoCutout
 
@@ -23,13 +24,16 @@ def load(kind, makerspace_id, ids, *, scope_id=None, scoped=False, skip_revoked=
     parent = {"programme_card": "programme_id", "event_card": "event_id"}.get(kind)
     if scoped and parent:
         filters[parent] = scope_id
-    rows = spec_for(kind).model().objects.filter(**filters)
+    spec = spec_for(kind)
+    rows = spec.model().objects.filter(**filters)
     if kind == "member_card":
         rows = rows.filter(servable_q("makerspace"))
-    spec = spec_for(kind)
+    # A member card's terms determine expiry, while revocation only needs
+    # the joined membership. Term state is batched later for rendering.
+    is_revoked = member_card_is_revoked if kind == "member_card" else lambda row: spec.standing(row) == "revoked"
     cards = {}
     for row in rows.select_related(*RELATIONS[kind]):
-        if skip_revoked is not None and spec.standing(row) == "revoked":
+        if skip_revoked is not None and is_revoked(row):
             skip_revoked.append(row.pk)
         else:
             cards[row.pk] = row

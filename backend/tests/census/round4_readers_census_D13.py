@@ -4,7 +4,7 @@ from tests.census.links_census_D13 import gate_sites
 REPORT_READERS = (
     ('apps/operations/report_sources.py', 'definition_live'),
     ('apps/operations/report_subjects.py', 'authorize'),
-    ('apps/operations/report_schedule_services.py', '_skip_reason'),
+    ('apps/operations/report_schedule_services.py', '_source_skip_reason'),
 )
 MATRIX_READERS = (
     ('apps/operations/platform_overview_ops.py', 'module_matrix'),

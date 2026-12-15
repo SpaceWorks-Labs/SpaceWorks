@@ -27,6 +27,7 @@ beforeEach(() => {
     const method = init?.method ?? "GET";
     if (path === "/member/project-notices") return { invites: [], added: [], blocks: [] };
     if (path === "/member/projects/1/invitations") return invites;
+    if (path === "/member/projects/2/invitations") return [];
     if (path === "/member/projects/1/invitations/23" && method === "DELETE") { invites = []; return; }
     if (method === "GET" && path.startsWith("/member/projects/teammate-search")) return { results: [person(7, "Gracie")] };
     if (method === "GET" && path.startsWith("/member/projects")) return { count: rows.length, next: null, previous: null, results: rows };

@@ -14,7 +14,7 @@ ENTRIES = (
     P("membership.guardian_terms_published", gettext_noop("Guardian consent text published"), ("version",)),
     P("membership.guardian_consent_signed", gettext_noop("Guardian consent signed"), ("terms_version", "method")),
     P("membership.guardian_consent_revoked", gettext_noop("Guardian consent revoked")),
-    P("membership.volunteer_hours_logged", gettext_noop("Volunteer hours logged"), ("minutes", "by_staff")),
+    P("membership.volunteer_hours_logged", gettext_noop("Volunteer hours logged")),
     P("membership.volunteer_hours_decided", gettext_noop("Volunteer hours decided"), ("approved", "minutes")),
     P("membership.volunteer_hours_imported", gettext_noop("Event shift hours imported"), ("count",)),
     P("membership.volunteer_hours_corrected", gettext_noop("Imported volunteer hours corrected"),

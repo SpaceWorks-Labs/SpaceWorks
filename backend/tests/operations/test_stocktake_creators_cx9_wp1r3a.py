@@ -10,12 +10,10 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
-from apps.managed_hosting.extra_quotas import ExtraQuotaReached
 from apps.operations.models import StocktakeSchedule, StocktakeSession
 from tests.accounts.reauth_helpers import force_recent_control_login
 from tests.modules.switch_matrix_object_helpers import object_world
-from tests.operations.test_scheduled_stocktake_quota_cx7 import dispatch
-from tests.operations.test_stocktake_quota_cx9_wp1r3a import creators
+from tests.operations.test_stocktake_quota_cx9_wp1r3a import creators, dispatch_scheduled
 from tests.r2_superadmin_local.helpers import superadmin
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_stocktake, pytest.mark.area_inventory]
@@ -26,7 +24,7 @@ KINDS = (*sorted(CREATORS.values()), "control")
 
 @pytest.mark.parametrize("native", [False, True], ids=["web", "native"])
 @pytest.mark.parametrize("kinds", tuple(combinations_with_replacement(KINDS, 2)))
-def test_every_real_creator_pair_admits_one_and_preserves_the_losing_schedule(kinds, native, client, settings):
+def test_every_real_creator_pair_admits_one_and_advances_due_schedules(kinds, native, client, settings):
     assert creators() == set(CREATORS)
     assert connection.vendor == "postgresql", "This proof requires the production row-lock semantics"
     settings.MANAGED_PLANS_ENABLED = False
@@ -62,10 +60,9 @@ def test_every_real_creator_pair_admits_one_and_preserves_the_losing_schedule(ki
                 caller.cookies = client.cookies.copy()
             barrier.wait(timeout=15)
             if kinds[index] == "scheduled":
-                try:
-                    dispatch(space, schedules[index])
-                except ExtraQuotaReached as exc:
-                    return exc.status_code, str(exc.detail["code"])
+                result = dispatch_scheduled(space, schedules[index])
+                if result is not None:
+                    return "scheduled_skip", result.scheduled
                 return 201, None
             if kinds[index] == "manual":
                 response = caller.post(reverse("stocktakes", args=[space.pk]), {"notes": "Manual " + str(index)}, format="json")
@@ -86,12 +83,16 @@ def test_every_real_creator_pair_admits_one_and_preserves_the_losing_schedule(ki
     winners = [index for index, result in enumerate(results) if result == (201, None)]
     assert len(winners) == int(any(kind != "control" for kind in kinds)), (kinds, results)
     for index, kind in enumerate(kinds):
-        if kind != "control" and index not in winners:
+        if kind == "manual" and index not in winners:
             assert results[index] == (409, "stocktake_sessions_monthly_quota_reached")
+        if kind == "scheduled" and index not in winners:
+            assert results[index] == ("scheduled_skip", False)
+            skipped = AuditLog.objects.get(makerspace=space, action="stocktake.schedule_skipped", target_id=str(schedules[index].pk))
+            assert skipped.meta["reason"] == "stocktake_sessions_monthly_quota_reached"
     assert StocktakeSession.objects.filter(makerspace=space, started_at__gte=month_start()).count() == len(winners)
     for index, schedule in enumerate(schedules):
         schedule.refresh_from_db()
-        assert (schedule.next_due > timezone.localdate()) is (index in winners and kinds[index] == "scheduled")
+        assert (schedule.next_due > timezone.localdate()) is (kinds[index] == "scheduled")
     intended = list(AuditLog.objects.exclude(pk__in=before_audits).filter(
         action__in=["stocktake.created", "stocktake.scheduled"]).values_list("action", flat=True))
     assert intended == ([] if not winners else [

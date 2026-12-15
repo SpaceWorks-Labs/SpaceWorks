@@ -12,6 +12,7 @@ from apps.accounts import rbac
 from apps.audit.models import AuditLog
 from apps.makerspaces.models import MakerspaceMembership, MakerspaceRole
 from apps.operations import report_schedule_services as services
+from apps.operations.report_delivery_retention import sweep_report_files
 from apps.operations.models import ReportDelivery, ReportSchedule
 from apps.operations.report_registry import REPORT_REGISTRY
 from apps.operations.report_schedule_rules import condition_matches, recipient_emails, validate_condition
@@ -37,7 +38,7 @@ def reader(space, name, *, actions=None):
 def transport(monkeypatch):
     stored, sent = [], []
     monkeypatch.setattr(services, "store_report_object", lambda *args: stored.append(args))
-    monkeypatch.setattr(services, "signed_download_url", lambda key: f"https://private.test/{key}")
+    monkeypatch.setattr(services, "signed_download_url", lambda key, _day: f"https://private.test/{key}")
     monkeypatch.setattr(services, "delete_report_object", lambda key: None)
     monkeypatch.setattr(services.reports, "report_rows", lambda *args, **kwargs: [["product_name", "times_lent", "total_quantity_lent"], ["Drill", 2, 4]])
     def send(**kwargs):
@@ -205,7 +206,7 @@ def test_presign_failure_retains_stored_key_for_expiry_cleanup_and_omits_secrets
     space = make_space("schedule-presign-failure")
     actor = make_member("schedule-presign-failure-manager", space)
     row = schedule(space, actor, recipient_actions=[rbac.Action.VIEW_AUDIT])
-    def failed_url(key):
+    def failed_url(key, day):
         raise RuntimeError("SECRET-PRESIGN-CREDENTIAL")
     monkeypatch.setattr(services, "signed_download_url", failed_url)
     delivery = services.run_schedule(row.pk)
@@ -214,8 +215,7 @@ def test_presign_failure_retains_stored_key_for_expiry_cleanup_and_omits_secrets
     assert delivery.expires_at is not None
     assert "SECRET-PRESIGN-CREDENTIAL" not in caplog.text
     deleted = []
-    monkeypatch.setattr(services, "delete_report_object", deleted.append)
-    services._sweep_expired(row, delivery.expires_at + timedelta(seconds=1))
+    sweep_report_files(delivery.expires_at + timedelta(seconds=1), delete_object=deleted.append)
     assert deleted == [delivery.object_key]
 
 
@@ -235,13 +235,14 @@ def test_expired_delivery_retries_a_failed_object_delete(monkeypatch):
     row = schedule(space, actor, recipient_actions=[rbac.Action.VIEW_AUDIT])
     delivery = ReportDelivery.objects.create(schedule=row, object_key=f"reports/{space.pk}/old.csv",
         expires_at=timezone.now() - timedelta(seconds=1), status="sent")
-    monkeypatch.setattr(services, "delete_report_object", lambda key: False)
-    services._sweep_expired(row, timezone.now())
+    now = timezone.now()
+    sweep_report_files(now, delete_object=lambda key: False)
     delivery.refresh_from_db()
     assert delivery.object_key
     removed = []
-    monkeypatch.setattr(services, "delete_report_object", lambda key: removed.append(key) or True)
-    services._sweep_expired(row, timezone.now())
+    sweep_report_files(now + timedelta(minutes=15) - timedelta(seconds=1), delete_object=removed.append)
+    assert removed == []
+    sweep_report_files(now + timedelta(minutes=15), delete_object=removed.append)
     assert removed == [delivery.object_key]
     delivery.refresh_from_db()
     assert delivery.object_key == ""

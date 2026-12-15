@@ -122,7 +122,7 @@ create_update_backup() {
   require_operation_capacity upgrade || die 'Measured peak capacity admission failed; update cancelled.'
   [[ "$backup_database" == "$SPACEWORKS_PRIVILEGED_TARGET_NAME" ]] || die 'The backup database changed.'
   create_rollback_snapshot "$backup_database" "$SPACEWORKS_PRIVILEGED_TARGET_OID" "$SPACEWORKS_PRIVILEGED_TARGET_UUID" \
-    || die 'Cannot snapshot the database and its authority and money state. Update cancelled.'
+    || die 'Cannot snapshot the database and its rollback watermarks. Update cancelled.'
 }
 
 # Use the outside database's direct or session owner connection and matching pg_dump.
@@ -132,4 +132,48 @@ create_external_update_backup() {
   require_operation_capacity upgrade || die 'Measured peak capacity admission failed; update cancelled.'
   ( umask 077; create_rollback_snapshot "$SPACEWORKS_PRIVILEGED_TARGET_NAME" "$SPACEWORKS_PRIVILEGED_TARGET_OID" \
     "$SPACEWORKS_PRIVILEGED_TARGET_UUID" ) || die 'Cannot snapshot the outside database. Check the owner connection and database identity.'
+}
+
+# Complete migrations and installer-owned repairs while the runtime writers are stopped.
+prepare_update_runtime() {
+  local infrastructure=() jobs=(orchestration-ready) service container result
+  case "$(deployment_value SPACEWORKS_REDIS)" in
+    ''|bundled) infrastructure+=(redis) ;;
+  esac
+  if [[ "$(deployment_value SPACEWORKS_STORAGE)" != external ]]; then
+    jobs+=(createbuckets)
+  fi
+  if (("${#infrastructure[@]}")); then
+    "${COMPOSE[@]}" up -d --wait "${infrastructure[@]}" || return
+  fi
+  "${COMPOSE[@]}" up -d "${jobs[@]}" || return
+  for service in "${jobs[@]}"; do
+    container="$("${COMPOSE[@]}" ps -a -q "$service")" || return
+    [[ "$container" =~ ^[0-9a-f]{64}$ ]] || return 1
+    result="$(docker wait "$container")" || return
+    [[ "$result" == 0 ]] || return 1
+  done
+  recompute_storage_once
+  local handles="$ROOT/.spaceworks-handles-claimed-0.12.0"
+  if [[ ! -e "$handles" ]]; then
+    say "Giving existing accounts their username as profile handle where it is free (one-off)."
+    if "${COMPOSE[@]}" run --rm --no-deps -T "$APP_SERVICE" --role management python manage.py claim_default_handles; then
+      : > "$handles"
+    else
+      warn "Handle backfill did not finish; run 'python manage.py claim_default_handles' with the management role."
+    fi
+  fi
+}
+
+start_update_runtime() {
+  local configured service services=()
+  configured="$("${COMPOSE[@]}" config --services)" || return
+  while IFS= read -r service; do
+    case "$service" in
+      ''|db|redis|minio|orchestration-init|migrate|orchestration-ready|createbuckets) ;;
+      *) services+=("$service") ;;
+    esac
+  done <<< "$configured"
+  [[ " ${services[*]} " == *" $APP_SERVICE "* ]] || return 1
+  "${COMPOSE[@]}" up -d --no-deps --remove-orphans "${services[@]}"
 }

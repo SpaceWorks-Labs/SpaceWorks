@@ -17,7 +17,7 @@ GATES = {
 def prove_gates(case):
     owner = case.contract.owner.rsplit(".", 1)[-1]
     gates = GATES[case.contract.family]
-    if owner in {"InventoryAssetDetailView", "InventoryAssetStatusActionView"}:
+    if owner in {"InventoryAssetDetailView", "InventoryAssetStatusActionView", "InventoryAssetRetireView"}:
         gates = ("public_inventory", *gates)
     retained = rows()
     for gate in gates:

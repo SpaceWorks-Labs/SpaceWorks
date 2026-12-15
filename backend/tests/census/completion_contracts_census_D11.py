@@ -35,6 +35,8 @@ CONTRACTS = (
          "inventory.asset_updated", "asset", "asset_tag"),
     item("assets", "admin_api.views_assets", "InventoryAssetStatusActionView", "POST", 200,
          "inventory.asset_needs_fix_shelve", "asset", "action", "invalid_choice"),
+    item("assets", "admin_api.views_assets", "InventoryAssetRetireView", "POST", 200,
+         "inventory.asset_retired", "asset"),
     item("quantity", "admin_api.views_inventory_products", "InventoryQuantityAdjustmentView", "POST", 200,
          "inventory.quantity_adjusted", "product", "delta_available"),
     item("containers", "operations.views_containers", "ContainerListCreateView", "POST", 201,

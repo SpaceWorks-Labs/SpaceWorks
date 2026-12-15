@@ -1,8 +1,8 @@
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ConfirmDialog } from "../../../components/ui";
+import { ConfirmDialog, SearchField } from "../../../components/ui";
 import { formatMoney } from "../../../lib/money";
 import { eventKeys, type StaffEvent } from "../eventsApiTypes";
 import { eventOptions } from "../eventTicketingApi";
@@ -30,6 +30,7 @@ export function SponsorCharges({ makerspaceId, sponsorId, canRecord, moneyOn = t
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [eventId, setEventId] = useState("");
+  const searchId = useId();
   const [eventSearch, setEventSearch] = useState("");
   const [prizePool, setPrizePool] = useState(false);
   const [returning, setReturning] = useState<number | null>(null);
@@ -97,9 +98,10 @@ export function SponsorCharges({ makerspaceId, sponsorId, canRecord, moneyOn = t
         required pattern="[0-9]+(\.[0-9]{1,2})?" value={amount} onChange={event => setAmount(event.target.value)} /></label>
       <label className="grid flex-1 gap-1 text-sm font-semibold text-ink">{t`For`}<input className="desk-input" maxLength={200}
         value={description} onChange={event => setDescription(event.target.value)} /></label>
-      <label className="grid gap-1 text-sm font-semibold text-ink">{t`Search events`}
-        <input type="search" className="desk-input" value={eventSearch} onChange={event => setEventSearch(event.target.value)} />
-      </label>
+      <div className="grid gap-1 text-sm font-semibold text-ink">
+        <label htmlFor={searchId}>{t`Search events`}</label>
+        <SearchField id={searchId} value={eventSearch} onChange={event => setEventSearch(event.target.value)} />
+      </div>
       {events.error ? <p role="alert" className="text-sm text-danger">{fundraisingError(events.error)}</p> : null}
       <label className="grid gap-1 text-sm font-semibold text-ink">{t`Event (optional)`}<select className="desk-input" value={eventId} aria-busy={events.isFetching}
         onChange={event => { setEventId(event.target.value); if (!event.target.value) setPrizePool(false); }}>

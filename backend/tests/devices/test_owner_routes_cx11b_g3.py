@@ -19,7 +19,7 @@ CASES = [(op, key, native) for op, child in OPS.items() for key in
 def test_owner_route_effect_standing_and_switch(op, key, native, monkeypatch):
     w = world(native)
     url = "https://storage.example.test/owner-retained"
-    monkeypatch.setattr("apps.machines.service_storage.presigned_download_url", lambda *a: url)
+    monkeypatch.setattr("apps.machines.service_storage.presigned_download_url", lambda *a, filename: url)
     method, body, status, audits = "get", {}, 200, {}
     if op == "start":
         name, args, method, status = "member-adapter-watch-start", [w.job.pk], "post", 201

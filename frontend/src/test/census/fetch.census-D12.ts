@@ -179,7 +179,11 @@ export function installFetch(phase: Phase, platform = false, row?: RouteCase, ta
         resolveResponse(json({ code: "cancelled", detail: "Census cancelled." }, 499));
       }, { once: true });
     });
-    const result = activePhase === "empty" ? emptyResponse(path, method) : {
+    // A fresh browser has no event-station session cookie and must remain at the PIN screen.
+    const missingStationCookie = method === "GET" && /^\/event-checkin-stations\/[^/]+\/session$/.test(path);
+    const result = activePhase === "empty" ? (missingStationCookie ? {
+      status: 403, body: { code: "permission_denied", detail: "Invalid station request." },
+    } : emptyResponse(path, method)) : {
       status: REFUSALS[activePhase].status, body: REFUSALS[activePhase],
     };
     exchange.status = result.status; exchange.body = result.body;

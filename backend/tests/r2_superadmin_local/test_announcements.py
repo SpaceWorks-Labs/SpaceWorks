@@ -85,7 +85,9 @@ def test_email_goes_once_to_the_targeted_space_managers(world):
     assert send_due_emails() == {"announcements": 0}
     row = PlatformAnnouncement.objects.get()
     assert row.email_sent_at is not None and row.email_recipient_count == 2
-    assert AuditLog.objects.get(action="space_control.announcement_emailed").meta == {"recipient_count": 2}
+    assert AuditLog.objects.get(action="space_control.announcement_emailed").meta == {
+        "recipient_count": 2, "failed_count": 0, "skipped_count": 0, "pending": False,
+    }
 
 
 def test_only_the_superadmin_manages_announcements(world):

@@ -45,12 +45,12 @@ def test_upstream_fanout_last_destination_sends_next_records_exact_failure(chann
     space, sent = setup(channel, monkeypatch)
     rows = fanout(space, channel)
     assert sorted((row.status, row.error) for row in rows) == [
-        ("failed", f"Daily {channel} notification limit reached for this space."), ("sent", "")]
+        ("failed", "notification_quota_exceeded"), ("sent", "")]
     assert len(sent) == 1
     assert DailyNotificationCounter.objects.get(makerspace=space, channel=channel).count == 1
     again = fanout(space, channel)
     assert [(row.status, row.error) for row in again] == [
-        ("failed", f"Daily {channel} notification limit reached for this space.")] * 2
+        ("failed", "notification_quota_exceeded")] * 2
     assert len(sent) == 1
     assert DailyNotificationCounter.objects.get(makerspace=space, channel=channel).count == 1
 
@@ -63,7 +63,7 @@ def test_parallel_upstream_fanouts_share_one_last_destination_slot(channel, monk
     space, sent = setup(channel, monkeypatch)
     results = race(lambda _: [(row.status, row.error) for row in fanout(space, channel)])
     assert sorted(item for batch in results for item in batch) == [
-        ("failed", f"Daily {channel} notification limit reached for this space.")] * 3 + [("sent", "")]
+        ("failed", "notification_quota_exceeded")] * 3 + [("sent", "")]
     assert len(sent) == 1
     assert DailyNotificationCounter.objects.get(makerspace=space, channel=channel).count == 1
 
@@ -118,5 +118,5 @@ def test_channel_module_off_spends_no_fanout_quota_and_on_restores_destinations(
     space.save(update_fields=["enabled_modules"])
     restored = fanout(space, channel)
     assert sorted((row.status, row.error) for row in restored) == [
-        ("failed", f"Daily {channel} notification limit reached for this space."), ("sent", "")]
+        ("failed", "notification_quota_exceeded"), ("sent", "")]
     assert len(sent) == 1

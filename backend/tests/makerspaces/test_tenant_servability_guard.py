@@ -146,12 +146,16 @@ EXEMPTIONS = {
     # CARD DESIGN's own `archived_at` (a retired row kept for its history), never the makerspace's. Staff routes resolve the space through the rbac-scoped
     # `_makerspace` first, member routes through `active_membership` (servable), and the services receive an already-resolved space or row, as for the
     # member-unit exemptions above.
+    ("admin_api/views_machine_quiz.py", "MachineQuizView.get"),
+    ("admin_api/views_machine_quiz.py", "MachineQuizView.patch"),
     ("admin_api/serializers_membership_plan_rules.py", "_validate_renew_into"),
     ("admin_api/serializers_membership_plan_rules.py", "_validate_renewal_smart_group"),
+    ("forms_quiz/serializers.py", "QuizMemberListItemSerializer.get_archived"),
+    ("forms_quiz/serializers.py", "QuizMemberListItemSerializer.get_attempts_left"),
     ("forms_quiz/services_attempts.py", "submit_attempt"),
     ("forms_quiz/services_quiz.py", "set_archived"),
-    ("forms_quiz/views_member.py", "MemberQuizListView.get"),
-    ("forms_quiz/views_member.py", "_quiz"),
+    ("forms_quiz/views_member.py", "MemberAttemptsView.get"),
+    ("forms_quiz/views_member.py", "_accessible_quizzes"),
     ("forms_quiz/views_staff.py", "QuizListView.get"),
     ("groupings/assign.py", "_live_value"),
     ("groupings/assign.py", "apply_request_values"),
@@ -180,14 +184,24 @@ EXEMPTIONS = {
     ("integrations/reminder_routing.py", "eligible_memberships"),
     ("inventory/tracking_conversion_blockers.py", "conversion_blockers"),
     ("makerspaces/membership_auto_approval.py", "_check_target"),
+    ("makerspaces/membership_auto_approval.py", "_smart_group"),
     ("makerspaces/membership_invite_links.py", "_clean_grouping_presets"),
     ("makerspaces/membership_renewal_conditions.py", "renewal_group_eligible"),
     ("makerspaces/membership_renewal_conditions.py", "target_plan"),
     ("operations/requests_hub/sources_people.py", "_card_designs"),
-    # Decision 1119 (FIX-W5-B): the PLAN's / SPONSOR's own `archived_at`, never the makerspace's. `_refuse_if_a_plan_renews_by_it` runs under
+    # Decision 1119 (FIX-W5-B): the PLAN's / SPONSOR's own `archived_at`, never the makerspace's. `_refuse_if_referenced` runs under
     # `locked_space` (servable) in `set_smart_group_archived`; `raise_charge` resolves the space through `require_fundraising_locked` first.
-    ("groupings/smart_services.py", "_refuse_if_a_plan_renews_by_it"),
+    ("groupings/smart_services.py", "_refuse_if_referenced"),
     ("payments/donations/sponsors.py", "raise_charge"),
+    # The member view passes a servable active membership's tenant to the quiz read.
+    ("machines/views_member_machine_access.py", "_required_tests"),
+    # The already-authorized To-Buy command checks only its source variant/product.
+    ("shop/restock.py", "restock_from_to_buy"),
+    # The archive timestamp invalidates a private export's disclosure signature.
+    ("operations/report_export_authority.py", "_space_configuration"),
+    # Platform archive commands need the transition timestamp to schedule purge.
+    ("space_controls/services_schedule.py", "run_archive"),
+    ("space_controls/views_lifecycle.py", "ArchiveNowView.run"),
     # Decision 1119: the public lifecycle probe is a status-only boundary like `public_availability_queryset`: it deliberately reads the makerspace's own
     # `archived_at` to answer paused/archived/moved, and answers None (one identical 404) for every state that must stay concealed.
     ("space_controls/public_state.py", "public_state"),

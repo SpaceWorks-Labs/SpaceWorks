@@ -107,13 +107,14 @@ def test_legacy_ready_artifact_never_subtracts_an_unrelated_charge(receipt_kind,
     assert AdapterArtifact.objects.get(pk=row.pk).status == "ready"
     assert AuditLog.objects.filter(action="devices.adapter_artifact_purged", makerspace=case["space"]).count() == 0
     failing.clear()
-    assert purge_expired(now=row.expires_at, space_id=case["space"].pk) == 1
+    retry_at = row.expires_at + timedelta(hours=1)
+    assert purge_expired(now=retry_at, space_id=case["space"].pk) == 1
     assert used(case["space"]) == 23
     assert objects == {}
     assert AuditLog.objects.filter(action="devices.adapter_artifact_purged", makerspace=case["space"]).count() == 1
     recompute(case["space"], 23)
     recompute(case["space"], 23)
-    assert purge_expired(now=row.expires_at, space_id=case["space"].pk) == 0
+    assert purge_expired(now=retry_at, space_id=case["space"].pk) == 0
 
 
 @pytest.mark.parametrize("cleaning", [False, True])

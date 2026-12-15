@@ -9,6 +9,7 @@ from django.utils.translation import gettext
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed, SourceMigrationGateUnavailable
 from apps.tenant_migration.gate_locks import acquire_shared, is_tenant_lock_key, shared_boundary
 from apps.tenant_migration.models_source_gate import SourceMigrationGate
+from apps.transaction_guards import in_domain_transaction
 
 
 _archive_authority = ContextVar("source_migration_archive_authority", default=None)
@@ -71,7 +72,7 @@ def boundary_tenant_write(makerspace_id):
         assert_write_allowed(makerspace_id)
         yield
         return
-    in_atomic = transaction.get_connection().in_atomic_block
+    in_atomic = in_domain_transaction()
     if in_atomic:
         acquire_shared(makerspace_id)
     with nullcontext() if in_atomic else shared_boundary(makerspace_id):

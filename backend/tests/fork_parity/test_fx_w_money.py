@@ -514,16 +514,18 @@ def test_legacy_credit_only_cancellation_audits_the_missing_renewal_link():
     remaining, used = reduce_charge(space, user, plan.renewal_price, plan.currency, term_days=30)
     assert remaining == 0
     stamp_applied(staff, space, used, None)
-    term.renewal_covered_at = timezone.now()
+    covered_at = timezone.now()
+    term.renewal_covered_at = covered_at
     term.save(update_fields=["renewal_covered_at"])
 
     cancel_term(staff, term)
 
     term.refresh_from_db()
-    assert (term.status, term.renewal_covered_at) == ("cancelled", None)
+    assert (term.status, term.renewal_covered_at) == ("cancelled", covered_at)
+    assert term.renewal_credit_review_at is not None
     assert not VolunteerCredit.objects.filter(split_from=credit, status="available").exists()
     assert AuditLog.objects.filter(
-        makerspace=space, actor=staff, action="membership.volunteer_credit_restore_unlinked", target_id=str(term.pk),
+        makerspace=space, actor=staff, action="membership.renewal_credit_review_opened", target_id=str(term.pk),
     ).count() == 1
 
 

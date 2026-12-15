@@ -39,7 +39,7 @@ def round8_proofs():
     return proofs
 
 
-SCHEDULE_CLAIM = ('apps/operations/report_schedule_services.py', '_claim')
+SCHEDULE_CLAIM = ('apps/operations/report_schedule_services.py', '_source_skip_reason')
 SCHEDULE_RUN_NOW = ('apps/operations/views_report_schedules.py', 'ReportScheduleRunNowView.post')
 SCHEDULE_PREFIX = 'tests/census/test_connections_census_D13_r8_schedules.py::'
 

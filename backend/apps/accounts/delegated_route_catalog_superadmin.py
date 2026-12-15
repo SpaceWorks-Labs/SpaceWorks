@@ -16,6 +16,7 @@ admin-space-suspend admin-space-unsuspend admin-space-read-only admin-space-read
 admin-space-schedule admin-space-schedule-cancel admin-space-archive admin-space-unarchive admin-space-purge
 admin-space-transfer-ownership admin-platform-hosting-requests admin-platform-hosting-request
 admin-platform-hosting-request-approve admin-platform-hosting-request-changes admin-platform-hosting-request-reject
+admin-platform-hosting-request-resend-link
 admin-platform-announcements admin-platform-announcement admin-platform-announcement-cancel admin-platform-announcement-retry-email
 admin-platform-hosting-plans admin-platform-hosting-plan admin-space-plan admin-platform-space-plan-bulk admin-platform-hosting-invoices
 admin-platform-hosting-invoice-payment admin-platform-hosting-invoice-void admin-platform-hosting-billing-settings admin-platform-hosting-switch admin-space-limits admin-platform-space-limits-bulk admin-space-hosting-type admin-platform-request-limits admin-platform-request-limit admin-platform-limit-defaults

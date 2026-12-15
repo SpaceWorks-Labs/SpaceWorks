@@ -54,6 +54,7 @@ FANOUT_RATCHET = {
     "accounts/authority_summary_notices.py": _OUTBOX + "enqueue() records the access-change summary notice in the command's transaction",
     "machines/authority_notices.py": _OUTBOX + "changed() records the machine-access change notice in the command's transaction",
     "managed_hosting/billing_notices.py": _OUTBOX + "notify() records the hosting invoice notice; the rest is the billing sweeper (beat task)",
+    "member_answers/notifications.py": _OUTBOX + "notify_needed records one member envelope with no staff or room fan-out",
     "payments/event_payouts/review_notices.py": _OUTBOX + "enqueue_locked() records the payee-review notice inside the review transaction",
     "integrations/operation_failure_notifications.py": _OUTBOX + "queue() records the operation-failure attention notice",
     "integrations/security_purpose.py": _OUTBOX + "queue() records the security-alert and authority notice with its own routing",

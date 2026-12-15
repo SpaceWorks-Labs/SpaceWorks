@@ -56,7 +56,8 @@ def installer(tmp_path):
         .replace('command -v docker >/dev/null 2>&1', '[[ "${TEST_DOCKER_INSTALLED:-1}" == 1 || -f "$TEST_DOCKER_SENTINEL" ]]'), newline="\n")
     # The re-entry menu answer feeds the selected action through install-finish.sh.
     finish = source / "scripts/installer/install-finish.sh"
-    finish.write_text(finish.read_text().replace("/dev/tty", '"$TEST_TTY"'), newline="\n")
+    finish.write_text(finish.read_text().replace("/dev/tty", '"$TEST_TTY"')
+                      .replace("(( EUID != 0 ))", '[[ "$(id -u)" != 0 ]]'), newline="\n")
     preflight = source / "scripts/installer/host-preflight.sh"
     preflight.write_text(preflight.read_text().replace("/etc/os-release", '"$TEST_OS_RELEASE"')
         .replace('! -w "$write_path"', '"${TEST_DIRECTORY_WRITABLE:-1}" == 0')
@@ -92,6 +93,7 @@ python3 scripts/installer/state.py phase --root "$PWD" --repository "$SPACEWORKS
                           "mode": "100755" if file.stat().st_mode & 0o111 else "100644",
                           "sha": hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest()})
             bundle.add(file, arcname="release/" + relative, recursive=False)
+    (tmp_path / "release.tar.gz").write_bytes(archive_buffer.getvalue())
     requests = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -124,7 +126,18 @@ python3 scripts/installer/state.py phase --root "$PWD" --repository "$SPACEWORKS
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    write_script(bins / "python3", 'exec "$TEST_PYTHON" "$@"\n')
+    # The protected installer has dedicated tests. This fixture checks the release given to it
+    # and models its host write without touching the machine's root-owned tooling directory.
+    write_script(bins / "python3", '''
+if [[ "$1" == -I && "$2" == - && "$3" == install ]]; then
+  [[ "${TEST_UID:-1000}" == 0 && -d "$4" && -s "$6" ]] || exit 64
+  [[ "$(sha256sum "$6" | cut -d ' ' -f 1)" == "$7" ]] || exit 64
+  cat >/dev/null
+  printf 'recovery uid=%s release=%s repository=%s\n' "$TEST_UID" "$5" "$8" >> "$TEST_HOST_LOG"
+  exit 0
+fi
+exec "$TEST_PYTHON" "$@"
+''')
     write_script(bins / "uname", '[[ "$1" == -m ]] && echo x86_64 || echo Linux\n')
     write_script(bins / "id", 'case "$1" in -u|-g) echo "${TEST_UID:-1000}" ;; -un) echo operator ;; esac\n')
     write_script(bins / "sudo", 'printf "sudo %s\\n" "$*" >> "$TEST_HOST_LOG"\nexport TEST_UID=0\nexec "$@"\n')
@@ -177,8 +190,10 @@ def run(installer, *args, **changes):
     root, env, _ = installer
     stage = root / f"stage-{len(list(root.glob('stage-*')))}"
     shutil.copytree(root / "release-source", stage / "runtime")
+    archive = stage / f"spaceworks-{VERSION}.tar.gz"
+    shutil.copyfile(root / "release.tar.gz", archive)
     staged = {"SPACEWORKS_STAGED_DIR": stage.as_posix(), "SPACEWORKS_STAGED_VERSION": VERSION,
-              "SPACEWORKS_STAGED_COMMIT": COMMIT, "SPACEWORKS_STAGED_SHA256": "c" * 64}
+              "SPACEWORKS_STAGED_COMMIT": COMMIT, "SPACEWORKS_STAGED_SHA256": hashlib.sha256(archive.read_bytes()).hexdigest()}
     result = subprocess.run([BASH, str(stage / "runtime/scripts/installer/install-entry.sh"), *args], cwd=root,
                              env={**env, **staged, **changes}, capture_output=True, text=True, timeout=45)
     return result, (root / "host.log").read_text() if (root / "host.log").exists() else ""
@@ -192,7 +207,7 @@ def test_user_writable_install_still_uses_sudo_for_docker_access(installer):
     result, log = fresh(installer)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "sudo docker info" in log and "sudo usermod -aG docker operator" in log
-    assert f"setup uid={OPERATOR_UID} group=docker" in log
+    assert log.index(f"setup uid={OPERATOR_UID} group=docker") < log.index(f"recovery uid=0 release={VERSION}")
     assert (installer[0] / "installed/.spaceworks-version").read_text().strip() == VERSION
 
 
@@ -205,7 +220,9 @@ def test_root_with_sudo_user_keeps_setup_root_owned_and_runner_opt_in(installer)
 def test_existing_docker_group_access_needs_no_host_escalation(installer):
     result, log = fresh(installer, TEST_GROUP="docker")
     assert result.returncode == 0, result.stderr
-    assert "sudo " not in log and "usermod " not in log
+    sudo_calls = [line for line in log.splitlines() if line.startswith("sudo ")]
+    assert len(sudo_calls) == 1 and sudo_calls[0].startswith("sudo python3 -I - install ")
+    assert f"recovery uid=0 release={VERSION}" in log and "usermod " not in log
 
 
 def test_directory_escalation_returns_fresh_install_to_the_operator(installer):

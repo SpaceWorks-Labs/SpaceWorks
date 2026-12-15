@@ -1,8 +1,7 @@
 """EVT-GAP-CD: edit-flow evidence for the design-id routes (`/api/v1/admin/card-designs/<pk>/...`).
 
 Role families + tenancy for every design-id write route (one parametrised test, one case per route), then the live and
-archived states of the routes whose archived answer has its own contract (decision 219(h): an archived override is an
-editable draft that no holder resolves to; going live again is `unarchive`)."""
+archived states of the routes that edit or publish designs. Archived overrides retain their history until unarchived."""
 from uuid import uuid4
 
 import pytest
@@ -59,42 +58,48 @@ def _doc(design):
     return {"document": template("bold", "member_cards"), "revision": design.revision}
 
 
-def test_save_reset_and_template_apply_work_on_a_live_and_an_archived_draft_without_unarchiving():
+def test_save_reset_and_template_apply_require_an_unarchived_design():
     w, live, gone = _two("cdf-edit")
     for design in (live, gone):
+        expected = (409, "card_design_conflict") if design.archived_at else (200, None)
         saved = send(w.sm, "admin-card-design", {"pk": design.pk}, _doc(design), "put")
-        assert pair(saved) == (200, None), saved.content
+        assert pair(saved) == expected, saved.content
         design.refresh_from_db()
-        assert saved.json()["revision"] == design.revision == 2
+        if not design.archived_at:
+            assert saved.json()["revision"] == design.revision == 2
         reset = send(w.sm, "admin-card-design-reset", {"pk": design.pk}, {"template": "minimal", "theme": "light"})
-        assert pair(reset) == (200, None), reset.content
+        assert pair(reset) == expected, reset.content
         design.refresh_from_db()
         applied = send(w.sm, "admin-card-design-apply-template", {"pk": design.pk},
                        {"template": "builtin:classic", "expected_revision": design.revision})
-        assert pair(applied) == (200, None), applied.content
+        assert pair(applied) == expected, applied.content
         stale = send(w.sm, "admin-card-design-apply-template", {"pk": design.pk},
                      {"template": "builtin:classic", "expected_revision": 1})
-        assert stale.status_code == 409
+        if design.archived_at:
+            assert pair(stale) == (409, "card_design_conflict")
+        else:
+            assert (stale.status_code, stale.data["revision"].code) == (409, "card_design_conflict")
     gone.refresh_from_db()
     live.refresh_from_db()
     assert gone.archived_at is not None and live.archived_at is None
-    assert AuditLog.objects.filter(action="card_design.reset", target_id=str(gone.pk)).count() == 1
+    assert gone.revision == 1
+    assert AuditLog.objects.filter(action="card_design.reset", target_id=str(live.pk)).count() == 1
+    assert not AuditLog.objects.filter(action="card_design.reset", target_id=str(gone.pk)).exists()
 
 
-def test_publish_goes_live_for_a_live_draft_and_never_reaches_holders_while_archived():
+def test_publish_goes_live_for_a_live_draft_and_refuses_archived_designs():
     w, live, gone = _two("cdf-publish")
-    for design in (live, gone):
-        assert send(w.sm, "admin-card-design", {"pk": design.pk}, _doc(design), "put").status_code == 200
+    assert pair(send(w.sm, "admin-card-design", {"pk": live.pk}, _doc(live), "put")) == (200, None)
     ok = send(w.sm, "admin-card-design-publish", {"pk": live.pk})
     assert pair(ok) == (200, None)
     live.refresh_from_db()
     assert live.status == "published" and resolved_row(w.space, live.plan) == live
     archived = send(w.sm, "admin-card-design-publish", {"pk": gone.pk})
-    assert pair(archived) == (200, None)
+    assert pair(archived) == (409, "card_design_conflict")
     gone.refresh_from_db()
-    assert gone.archived_at is not None and gone.status == "published"
-    assert resolved_row(w.space, gone.plan) != gone  # holders fall back past an archived override
-    assert AuditLog.objects.filter(action="card_design.published").count() == 2
+    assert gone.archived_at is not None and gone.status == "draft" and gone.published_revision is None
+    assert resolved_row(w.space, gone.plan) != gone
+    assert AuditLog.objects.filter(action="card_design.published").count() == 1
 
 
 def test_archive_unarchive_are_idempotent_and_delete_refuses_anything_ever_published():
@@ -113,24 +118,32 @@ def test_archive_unarchive_are_idempotent_and_delete_refuses_anything_ever_publi
     for design in (slive, sgone):
         assert send(sw.sm, "admin-card-design", {"pk": design.pk}, method="delete").status_code == 204
         assert not CardDesign.objects.filter(pk=design.pk).exists()
+    assert pair(send(w.sm, "admin-card-design-unarchive", {"pk": gone.pk})) == (200, None)
     for design in (live, gone):
-        assert send(w.sm, "admin-card-design", {"pk": design.pk}, _doc(design), "put").status_code == 200
-        assert send(w.sm, "admin-card-design-publish", {"pk": design.pk}).status_code == 200
+        assert pair(send(w.sm, "admin-card-design", {"pk": design.pk}, _doc(design), "put")) == (200, None)
+        assert pair(send(w.sm, "admin-card-design-publish", {"pk": design.pk})) == (200, None)
+        if design == gone:
+            assert pair(send(w.sm, "admin-card-design-archive", {"pk": design.pk})) == (200, None)
         refused = send(w.sm, "admin-card-design", {"pk": design.pk}, method="delete")
         assert pair(refused) == (409, "archive_instead")
         assert CardDesign.objects.filter(pk=design.pk).exists()
 
 
-def test_restore_a_revision_works_for_a_live_and_an_archived_draft():
+def test_restore_a_revision_requires_an_unarchived_design():
     w, live, gone = _two("cdf-restore")
     for design in (live, gone):
+        if design == gone:
+            assert pair(send(w.sm, "admin-card-design-unarchive", {"pk": design.pk})) == (200, None)
         saved = send(w.sm, "admin-card-design", {"pk": design.pk}, _doc(design), "put")
-        assert saved.status_code == 200
+        assert pair(saved) == (200, None), saved.content
+        if design == gone:
+            assert pair(send(w.sm, "admin-card-design-archive", {"pk": design.pk})) == (200, None)
         design.refresh_from_db()
-        ok = send(w.sm, "admin-card-design-restore", {"pk": design.pk, "revision": 1}, {"revision": design.revision})
-        assert pair(ok) == (200, None), ok.content
+        expected = (409, "card_design_conflict") if design.archived_at else (200, None)
+        restore = send(w.sm, "admin-card-design-restore", {"pk": design.pk, "revision": 1}, {"revision": design.revision})
+        assert pair(restore) == expected, restore.content
         design.refresh_from_db()
-        assert design.revision == 3
+        assert design.revision == (2 if design.archived_at else 3)
         missing = send(w.sm, "admin-card-design-restore", {"pk": design.pk, "revision": 99}, {"revision": design.revision})
         assert pair(missing) == (404, "not_found")
     assert gone.archived_at is not None
@@ -154,10 +167,11 @@ def test_submit_approve_and_reject_with_nothing_waiting_are_refused_in_every_sta
     w, live, gone = _two("cdf-decide")
     for design in (live, gone):
         submit = send(w.sm, "admin-card-design-submit", {"pk": design.pk})
-        assert submit.status_code == 400  # an approver publishes directly; there is nothing to submit
+        expected = (409, "card_design_conflict") if design.archived_at else (400, "invalid")
+        assert pair(submit) == expected
         for name in ("admin-card-design-approve", "admin-card-design-reject"):
             nothing = send(w.sm, name, {"pk": design.pk}, {"note": "n"})
-            assert nothing.status_code == 400, (name, nothing.content)
+            assert pair(nothing) == expected, (name, nothing.content)
     assert not AuditLog.objects.filter(action__in=["card_design.submitted", "card_design.approved",
                                                    "card_design.rejected"]).exists()
     assert send(w.sm, "admin-card-design", {"pk": ABSENT}, method="delete").status_code == 404
@@ -174,13 +188,15 @@ def _event_design(slug):
     return w, editor, design
 
 
-def test_submit_approve_and_reject_over_http_for_a_live_and_an_archived_event_design():
+def test_submit_approve_and_reject_resume_after_unarchiving_an_event_design():
     from apps.card_designs.models import CardDesign
     for state in ("live", "archived"):
         w, editor, design = _event_design(f"cdf-flow-{state}")
-        if state == "archived":
-            assert send(w.sm, "admin-card-design-archive", {"pk": design.pk}).status_code == 200
         url = {"pk": design.pk}
+        if state == "archived":
+            assert pair(send(w.sm, "admin-card-design-archive", url)) == (200, None)
+            assert pair(send(editor, "admin-card-design-submit", url)) == (409, "card_design_conflict")
+            assert pair(send(w.sm, "admin-card-design-unarchive", url)) == (200, None)
         saved = send(editor, "admin-card-design", url, {"document": template("bold", "event_card"),
                                                         "revision": design.revision}, "put")
         assert pair(saved) == (200, None), saved.content
@@ -194,7 +210,7 @@ def test_submit_approve_and_reject_over_http_for_a_live_and_an_archived_event_de
         approved = send(w.sm, "admin-card-design-approve", url, {"note": "ok"})
         assert pair(approved) == (200, None)
         design.refresh_from_db()
-        assert design.status == "published" and (design.archived_at is not None) == (state == "archived")
+        assert design.status == "published" and design.archived_at is None
         assert send(w.sm, "admin-card-design-approve", url, {}).status_code == 400  # nothing waiting any more
         # A second round: the editor saves again, submits, and the manager rejects with a note.
         again = send(editor, "admin-card-design", url, {"document": template("minimal", "event_card"),

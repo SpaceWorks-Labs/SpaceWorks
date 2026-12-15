@@ -8,6 +8,7 @@ from django.db import DatabaseError, transaction
 from django.urls import reverse
 
 from apps.payments.models import Payment
+from apps.shop import services_pos
 from apps.shop.models import ShopOrder
 from apps.shop.services_pos import collect_payment
 from tests.modules.test_switch_matrix_objects_rest_support import no_domain_writes, switch
@@ -101,18 +102,24 @@ def test_shop_debt_can_be_paid_at_the_desk_or_claimed_by_the_first_checkout(stri
 
     received = datetime(2025, 2, 4, 12, tzinfo=timezone.utc)
     settlement = {"method": "cash", "reference": "MM2-DESK-RECEIPT", "received_at": received}
+    settle = services_pos._settle
 
     def fail_after_receipt(*args, **kwargs):
+        settle(*args, **kwargs)
         assert desk.manual_settlements.count() == 1
+        desk_order.refresh_from_db()
+        variant.refresh_from_db()
+        assert (desk_order.status, variant.on_hand) == ("collected", 3)
         raise RuntimeError("shop settlement interrupted")
 
     with monkeypatch.context() as patch:
-        patch.setattr("apps.shop.settlement.settle_locked", fail_after_receipt)
+        patch.setattr(services_pos, "_settle", fail_after_receipt)
         with pytest.raises(RuntimeError, match="shop settlement interrupted"):
             collect_payment(desk_order, actor=seller, **settlement)
     desk.refresh_from_db()
     desk_order.refresh_from_db()
-    assert (desk.status, desk_order.status) == ("pending", "awaiting_payment")
+    variant.refresh_from_db()
+    assert (desk.status, desk_order.status, variant.on_hand) == ("pending", "awaiting_payment", 4)
     assert not desk.manual_settlements.exists()
 
     collect_payment(desk_order, actor=seller, **settlement)

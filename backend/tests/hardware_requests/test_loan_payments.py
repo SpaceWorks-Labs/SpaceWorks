@@ -122,7 +122,10 @@ def test_deposit_is_raised_on_issue_with_a_receipt_label(django_capture_on_commi
     assert deposit.member_id == request.requester_id
     assert subject_label(deposit, resolve_subject_labels([deposit])) == f"Loan deposit - request #{request.pk}"
     entry = AuditLog.objects.get(action="loan.deposit_raised")
-    assert entry.meta == {"request_id": request.pk, "payment_id": deposit.pk}
+    assert entry.meta == {
+        "request_id": request.pk, "payment_id": deposit.pk, "amount": "5.00", "currency": "usd",
+        "units": [{"basis": "per_loan", "quantity": "1"}],
+    }
 
     listed = authenticated_client(staff).get(f"/api/v1/admin/makerspace/{makerspace.pk}/payments")
     assert listed.status_code == 200
@@ -198,7 +201,7 @@ def test_late_fee_is_capped_computed_once_and_respects_grace(django_capture_on_c
     assert fee.amount == Decimal("15.00")  # 9 days late x 2.00 = 18.00, capped
     assert fee.status == Payment.Status.PENDING
     assert AuditLog.objects.get(action="loan.late_fee_raised").meta == {
-        "request_id": request.pk, "payment_id": fee.pk,
+        "request_id": request.pk, "payment_id": fee.pk, "amount": "15.00", "currency": "usd", "days_late": 10,
     }
 
     loan_payments.on_request_closed(request.pk, staff, now=timezone.now() + timedelta(days=30))

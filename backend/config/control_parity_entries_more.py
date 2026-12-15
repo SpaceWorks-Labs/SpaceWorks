@@ -38,7 +38,6 @@ MORE_ENTRIES = (
     ("hardware_requests.hardwarerequest.assign_box_selected", web(f"{S} → Requests → Container", "hardware_requests:request-assign-box")),
     ("hardware_requests.hardwarerequest.set_return_due", web(f"{S} → Requests → Return due", "hardware_requests:request-return-due")),
     ("view:hardware_requests_hardwarerequest_review", web(f"{S} → Requests → Review", "hardware_requests:request-accept", "hardware_requests:request-reject")),
-    ("hardware_requests.publicproblemreport", web(f"{S} → Problem reports", "problem-report-resolve", "problem-report-triage")),
     ("operations.qrprintbatch", web(f"{S} → QR tools → Print batches", "qr-print-batches", "qr-print-batch-detail")),
     ("operations.qrprintbatch.mark_printed_selected", web(f"{S} → QR tools → Print batches", "qr-print-batch-detail")),
     ("operations.qrprintbatch.download_zip_selected", web(f"{S} → QR tools → Print batches", "qr-print-batch-download")),

@@ -45,4 +45,9 @@ RELEASE2_FUNCTIONS = frozenset({
     "events_peopleschoice_scope_guard",
     # 0.12.0 SECURITY-REVIEW L-A4: adapter event, access and usage logs are append-only (devices 0013).
     "devices_adapter_log_append_only",
+    # Current trigger functions installed by events 0103, makerspaces 0167 and payments 0055/0057.
+    "events_help_action_assignment_guard",
+    "makerspaces_purge_receipt_guard",
+    "payments_event_snapshot_immutable",
+    "payments_guard_programme_generation",
 })

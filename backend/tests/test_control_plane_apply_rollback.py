@@ -171,13 +171,15 @@ def test_record_refuses_when_deployment_layers_are_invalid(tmp_path):
     scripts.mkdir()
     (scripts / "compose-deployment.sh").write_text(
         "append_deployment_layers() { return 64; }\n", newline="\n")
+    helper = scripts / "setup-host-orchestration.sh"
+    helper.write_bytes((ROOT / "scripts/setup-host-orchestration.sh").read_bytes())
     result = subprocess.run([BASH, "-c", '''
 source "$TEST_HELPER"
 docker() { echo docker >> docker-called; }
 ROOT="$PWD"
 if record_compose_config compose-topology.json; then exit 0; else exit "$?"; fi
 '''], cwd=tmp_path, env={**os.environ,
-        "TEST_HELPER": (ROOT / "scripts/setup-host-orchestration.sh").as_posix()},
+        "TEST_HELPER": helper.as_posix()},
         capture_output=True, text=True, timeout=10)
     assert result.returncode == 64, result.stderr
     assert not (tmp_path / "docker-called").exists()

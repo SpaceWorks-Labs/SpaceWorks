@@ -96,8 +96,7 @@ def report_reader_keys(path, function, kind, expression):
         ('apps/operations/report_sources.py', 'require_source', 'key'),
         ('apps/operations/report_sources.py', 'definition_live', 'definition.required_feature'),
         ('apps/operations/report_subjects.py', 'authorize', 'definition.required_feature'),
-        ('apps/operations/report_schedule_services.py', '_claim', 'definition.required_feature'),
-        ('apps/operations/report_schedule_services.py', '_skip_reason', 'definition.required_feature'),
+        ('apps/operations/report_schedule_services.py', '_source_skip_reason', 'definition.required_feature'),
         ('apps/operations/views_report_schedules.py', 'ReportScheduleRunNowView.post', 'definition.required_feature'),
     }
     if (path, function, expression) in consumers:

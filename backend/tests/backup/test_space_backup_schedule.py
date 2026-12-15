@@ -62,8 +62,11 @@ def test_switch_on_builds_the_oldest_due_spaces_first_bounded_per_tick(monkeypat
 
 def test_a_failed_nightly_is_due_again():
     space = _space("nightly-failed")
-    _archive(space, status="failed", age=timedelta(minutes=5))
-    assert [row.pk for row in due_spaces()] == [space.pk]
+    failed = _archive(space, status="failed", age=timedelta(minutes=5))
+    failed.refresh_from_db()
+    boundary = failed.created_at + timedelta(hours=20)
+    assert due_spaces(now=boundary) == []
+    assert [row.pk for row in due_spaces(now=boundary + timedelta(microseconds=1))] == [space.pk]
 
 
 def test_one_space_archives_go_to_the_platform_and_server_keys(settings):

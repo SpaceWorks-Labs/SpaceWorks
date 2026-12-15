@@ -168,7 +168,7 @@ flowchart TD
   pull --> ready{"Ready?"}
   ready -- yes --> rec["Record the new version"]
   ready -- no --> imgs["Application images roll back; database stays migrated"]
-  imgs -.-> want["Run --rollback to restore the pre-update database and release"]
+  imgs -.-> want["Run --rollback if the database activity check passes"]
   rec -.-> want
 ```
 
@@ -620,19 +620,26 @@ Rerun the installer and select **8) Roll back to the previous release and restor
 bash scripts/update.sh --rollback
 ```
 
-Pause automatic deploys and any outside database writers first. The command checks the recorded database
-backup and host snapshot from the latest update, stops local writers, restores the PostgreSQL snapshot,
-and starts the previous release on its pinned backend and website images. It keeps a separate database dump
-of the state just before the rollback in `backups/before-rollback-*.dump`. It records the result in
-`deployment.log` and updates `.spaceworks-version` after the previous release starts. Database changes
-made after the backup are lost. Keep a matching object-storage backup if you also need to recover uploaded files.
+Pause automatic deploys and any outside database writers first. The updater checks the verified
+pre-update dump and host snapshot. It exits with `rollback_post_update_activity` if it finds
+post-update activity, including audit entries, money changes and access changes. Roll forward with
+a fixed release instead. If activity
+first appears after the updater stops local writers, it restarts the current release and records the
+abort in `deployment.log`.
 
-Rollback uses the shared host operation lock. On Windows, run it inside WSL2. An outside PostgreSQL server
-requires a dedicated SpaceWorks database and its direct or session owner connection. If you have a dump from
-an older updater without a recorded snapshot, follow the [database recovery procedure](update-recovery.md#restore-a-pre-update-sql-dump).
+When the checks pass, the updater keeps a separate dump in `backups/before-rollback-*.dump`, restores
+PostgreSQL and the host snapshot, and starts the previous release on its pinned images. It records
+the result in `deployment.log` and updates `.spaceworks-version` after the previous release starts.
+Use a matching object-storage backup to recover uploaded files.
 
-The failed-update fallback can restart the prior application images while leaving forward migrations applied.
-Use the explicit rollback command to restore the database. `--version` continues to refuse older targets.
+Rollback uses the shared host operation lock. On Windows, run it inside WSL2. An outside PostgreSQL
+server requires a dedicated SpaceWorks database and its direct or session owner connection. Backups
+made by older updaters without the required database watermarks need the supervised
+[database recovery procedure](update-recovery.md#restore-a-pre-update-sql-dump).
+
+The automatic failed-update fallback can restart the prior application images while retaining forward
+migrations. The explicit rollback command restores the database only when the activity checks pass.
+`--version` continues to refuse older targets.
 
 Explicit `MAKERSPACE_BACKEND_IMAGE` / `MAKERSPACE_FRONTEND_IMAGE` values override the repository-derived
 image names. Forks need their own published release, runner and `SPACEWORKS_DEPLOY=true` variable.

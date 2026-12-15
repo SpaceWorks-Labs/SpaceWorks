@@ -35,7 +35,8 @@ def _storage(monkeypatch):
     monkeypatch.setattr("apps.machines.service_storage.cleanup_upload", lambda key: None)
     monkeypatch.setattr("apps.machines.service_storage.purge_upload", lambda key: None)
     monkeypatch.setattr("apps.evidence.storage.presigned_get_url", lambda key: "https://s.test/get")
-    monkeypatch.setattr("apps.machines.service_storage.presigned_download_url", lambda key, ct: "https://s.test/get")
+    monkeypatch.setattr("apps.machines.service_storage.presigned_download_url",
+                        lambda key, ct, *, filename: "https://s.test/get")
 
 
 # --- a) audio and talk ------------------------------------------------------------------------------------------
@@ -45,6 +46,10 @@ def test_audio_is_receive_only_by_default_and_needs_its_switch():
     case = adapter_case("audio-on", caps=STREAM)
     plain = _watch(case)
     assert plain.status_code == 201 and plain.data["audio"] is False and plain.data["talk"] is False
+    refused = _watch(case, audio=True)
+    assert (refused.status_code, refused.data["code"]) == (409, "watch_already_open")
+    closed = case["client"].delete(f"/api/v1/member/adapter-watch/{plain.data['id']}")
+    assert (closed.status_code, closed.data["status"]) == (200, "ended")
     heard = _watch(case, audio=True)
     assert heard.status_code == 201 and heard.data["audio"] is True and heard.data["talk"] is False
     polled = case["sim"].get(f"media/{heard.data['id']}/signal?after=0")
@@ -83,12 +88,17 @@ def test_talk_is_staff_only_push_to_talk_and_every_press_is_audited():
 def test_a_watch_without_talk_and_a_stranger_cannot_use_the_talk_route():
     case = adapter_case("talk-denied", caps=STREAM)
     listen = _watch(case, audio=True)
+    assert (listen.status_code, listen.data.get("code")) == (201, None)
     talk = f"/api/v1/member/adapter-watch/{listen.data['id']}/talk"
-    assert case["client"].post(talk, {"active": True}, format="json").status_code == 403
+    refused = case["client"].post(talk, {"active": True}, format="json")
+    assert (refused.status_code, refused.data["code"]) == (403, "permission_denied")
+    closed = case["client"].delete(f"/api/v1/member/adapter-watch/{listen.data['id']}")
+    assert (closed.status_code, closed.data["status"]) == (200, "ended")
     opened = _watch(case, talk=True)
+    assert (opened.status_code, opened.data.get("code")) == (201, None)
     stranger = authenticated_client(plain_member("talk-stranger", case["space"]))
-    assert stranger.post(f"/api/v1/member/adapter-watch/{opened.data['id']}/talk", {"active": True},
-                         format="json").status_code == 404
+    hidden = stranger.post(f"/api/v1/member/adapter-watch/{opened.data['id']}/talk", {"active": True}, format="json")
+    assert (hidden.status_code, hidden.data["code"]) == (404, "not_found")
     off = adapter_case("talk-off", caps=STREAM, features=tuple(f for f in ON if not f.endswith(".talk")))
     assert _watch(off, talk=True).status_code == 404
 

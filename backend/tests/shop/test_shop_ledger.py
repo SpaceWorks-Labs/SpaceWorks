@@ -64,9 +64,12 @@ def test_the_shop_reports_need_only_manage_shop():
     assert sales[0]["channel"] == "pos" and sales[0]["sales"] == Decimal("60.00") and sales[0]["units"] == 2
     ledger = build_finance_shop(space.pk, actor=seller).records
     assert ledger and {row["domain"] for row in ledger} == {"shop"}
-    summary = client(seller).get(f"/api/v1/admin/makerspaces/{space.pk}/shop/report/").json()
-    assert summary["totals"]["orders"] == 1 and Decimal(summary["totals"]["sales"]) == Decimal("60.00")
-    assert summary["by_method"] == [{"method": "cash", "amount": "60.00"}]
+    report = client(seller).get(f"/api/v1/admin/makerspaces/{space.pk}/shop/report/")
+    assert (report.status_code, report.json().get("code")) == (200, None)
+    currency, = report.json()["by_currency"]
+    assert currency["currency"] == sales[0]["currency"]
+    assert currency["totals"]["orders"] == 1 and Decimal(currency["totals"]["sales"]) == Decimal("60.00")
+    assert currency["by_method"] == [{"method": "cash", "amount": "60.00"}]
 
 
 def test_tax_classes_freeze_one_snapshot_from_the_lines():

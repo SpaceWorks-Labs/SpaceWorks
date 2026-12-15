@@ -25,7 +25,7 @@ rollback_application_images() {
   else
     "${COMPOSE[@]}" stop "$APP_SERVICE" "${WORKER_SERVICES[@]}" || true
     say "ERROR: automatic rollback to $previous_version failed."
-    say 'Run scripts/update.sh --rollback to restore the verified pre-update backup.'
+    say 'Run scripts/update.sh --rollback to check whether the verified pre-update backup can be restored.'
     return 1
   fi
 }

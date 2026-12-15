@@ -75,9 +75,15 @@ def test_each_capacity_writer_refuses_zero_then_admits_exact_last_slot(native, k
     admitted = send(prepared)
     assert response_pair(admitted) == (201, None), admitted.data
     assert extra_used(w.space, key) == used + 1
+    # Repeating the same viewer's live watch reuses its slot. Use a different
+    # viewer to exercise admission of a new watch at capacity.
+    overflow = prepared
+    if key == "adapter_watch_streams":
+        other_viewer = "owner_watch" if op == "staff_watch" else "staff_watch"
+        overflow = request(w, other_viewer)
     before = state()
     with no_domain_writes():
-        refused = send(prepared)
+        refused = send(overflow)
     assert response_pair(refused) == (409, key + "_quota_reached")
     assert state() == before
     action = "devices.created" if key in {"devices", "adapter_bridges"} else (

@@ -13,9 +13,9 @@ from tests.events.orders_helpers import l6_space, make_staff, verified
 pytestmark = pytest.mark.django_db
 
 
-def _draft(space):
+def _draft(space, payer):
     starts = timezone.now() + timedelta(days=2)
-    return Event.objects.create(makerspace=space, title="Outside meetup", starts_at=starts, ends_at=starts + timedelta(hours=3),
+    return Event.objects.create(makerspace=space, created_by=payer, title="Outside meetup", starts_at=starts, ends_at=starts + timedelta(hours=3),
                                 registration_audience="accounts", is_public=True, status="draft")
 
 
@@ -33,7 +33,7 @@ def test_live_overlapping_booking_of_the_same_room_refuses_the_fee(status):
     space = l6_space("clash-b9")
     staff, organiser = make_staff(space), verified("clash-organiser")
     room = BookableSpace.objects.create(makerspace=space, name="Hall")
-    event = _draft(space)
+    event = _draft(space, organiser)
     _book(room, event, status=status)
     response = _put(staff, event, {"payer_id": organiser.pk, "mode": "inherit", "room_id": room.pk})
     assert response.status_code == 409 and response.data["code"] == "venue_room_already_booked"
@@ -45,7 +45,7 @@ def test_dead_bookings_and_other_rooms_do_not_block(status):
     space = l6_space("clash-ok")
     staff, organiser = make_staff(space), verified("clash-ok-organiser")
     room, other = BookableSpace.objects.create(makerspace=space, name="Hall"), BookableSpace.objects.create(makerspace=space, name="Lab")
-    event = _draft(space)
+    event = _draft(space, organiser)
     _book(room, event, status=status)
     _book(other, event)
     response = _put(staff, event, {"payer_id": organiser.pk, "mode": "inherit", "room_id": room.pk})
@@ -56,7 +56,7 @@ def test_no_room_never_checks_bookings():
     space = l6_space("clash-none")
     staff, organiser = make_staff(space), verified("clash-none-organiser")
     room = BookableSpace.objects.create(makerspace=space, name="Hall")
-    event = _draft(space)
+    event = _draft(space, organiser)
     _book(room, event)
     assert _put(staff, event, {"payer_id": organiser.pk, "mode": "free"}).status_code == 200
 
@@ -65,7 +65,7 @@ def test_charge_now_refuses_when_a_booking_appeared_after_configuring():
     space = l6_space("clash-late")
     staff, organiser = make_staff(space), verified("clash-late-organiser")
     room = BookableSpace.objects.create(makerspace=space, name="Hall")
-    event = _draft(space)
+    event = _draft(space, organiser)
     assert _put(staff, event, {"payer_id": organiser.pk, "mode": "custom", "basis": "flat", "amount": "20.00",
                                "room_id": room.pk}).status_code == 200
     _book(room, event)

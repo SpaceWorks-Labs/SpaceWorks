@@ -1,25 +1,64 @@
 """Real HTTP attachment charges the immutable promoted bytes in both modes."""
 from datetime import timedelta
+from types import SimpleNamespace
 
 import pytest
+from botocore.exceptions import ClientError
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.bookings import storage
 from apps.bookings.models import BookableSpacePhoto
 from apps.events.models import Event, EventSeries
-from apps.inventory import public_image_storage
 from apps.makerspaces.models import AccountProject, MakerspaceMembership
 from apps.makerspaces.models_storage_reservations import StorageQuotaReservation
 from apps.makerspaces.profile_services import profile_for
-from .conftest import png
-from .test_image_promotion import signed_image_store  # noqa: F401
+from .conftest import image_store, png
 
 pytestmark = pytest.mark.django_db
 
 
+@pytest.fixture
+def signed_image_store(image_store, settings, monkeypatch):
+    settings.SPACEWORKS_DEPLOYMENT_MODE = "host"
+    settings.SPACEWORKS_DEPLOYMENT_PROFILE = "full"
+    settings.STORAGE_CAPABILITIES_FILE = ""
+    image_store.meta = SimpleNamespace(endpoint_url="https://objects.example.test", region_name="us-east-1")
+    get = image_store.get_object
+    put = image_store.put_object
+
+    def bucket_for(key):
+        return settings.AWS_STORAGE_BUCKET_NAME if key.startswith("staging/public-images/") else settings.PUBLIC_IMAGE_BUCKET
+
+    def get_object(*, Bucket, Key):
+        assert Bucket == bucket_for(Key)
+        return get(Bucket=Bucket, Key=Key)
+
+    def head_object(*, Bucket, Key):
+        assert Bucket == bucket_for(Key)
+        if Key not in image_store.objects:
+            raise ClientError({"Error": {"Code": "404"}, "ResponseMetadata": {"HTTPStatusCode": 404}}, "HeadObject")
+        data, mime = image_store.objects[Key]
+        return {"ContentLength": len(data), "ContentType": mime}
+
+    def put_object(*, Bucket, Key, Body, ContentType, IfNoneMatch=None):
+        assert Bucket == settings.PUBLIC_IMAGE_BUCKET
+        return put(Bucket=Bucket, Key=Key, Body=Body, ContentType=ContentType, IfNoneMatch=IfNoneMatch)
+
+    def delete_versions(_client, *, bucket, key):
+        assert bucket == bucket_for(key)
+        image_store.objects.pop(key, None)
+        return SimpleNamespace(absence_confirmed=True)
+
+    image_store.get_object = get_object
+    image_store.head_object = head_object
+    image_store.put_object = put_object
+    monkeypatch.setattr("apps.object_storage.delete_all_versions", delete_versions)
+    return image_store
+
+
 @pytest.mark.parametrize("raced", [False, True])
-def test_gallery_stages_promotes_charges_and_refuses_replay(world, signed_image_store, raced):
+def test_gallery_stages_promotes_charges_and_refuses_replay(world, signed_image_store, raced, settings):
     client, space = world.client(world.staff), world.resource
     staged_payload = png() + b"original staged size" if raced else png()
     presign = client.post(reverse("admin-bookable-space-photo-presign", kwargs={"pk": space.pk}),
@@ -27,10 +66,11 @@ def test_gallery_stages_promotes_charges_and_refuses_replay(world, signed_image_
                           format="json")
     assert presign.status_code == 201, presign.data
     key = presign.data["object_key"]
-    staged = storage.staging_key(key)
-    assert [call["Key"] for call in signed_image_store.signed] == [staged]
+    staged = f"staging/public-images/{key}"
+    assert [(call["Bucket"], call["Key"]) for call in signed_image_store.signed] == [(settings.AWS_STORAGE_BUCKET_NAME, staged)]
     reservation = StorageQuotaReservation.objects.get(makerspace=world.space, object_key=key)
     assert (reservation.staging_key, reservation.size_bytes, reservation.converted) == (staged, len(staged_payload), False)
+    assert (reservation.bucket, reservation.final_bucket) == (settings.AWS_STORAGE_BUCKET_NAME, settings.PUBLIC_IMAGE_BUCKET)
     world.space.refresh_from_db()
     assert world.space.storage_bytes_used == 0
     payload = staged_payload
@@ -61,7 +101,7 @@ def test_gallery_stages_promotes_charges_and_refuses_replay(world, signed_image_
 
 
 @pytest.mark.parametrize("target", ["avatar", "project", "event", "series"])
-def test_shared_image_owners_charge_once_and_keep_original_on_replay(world, signed_image_store, target):
+def test_shared_image_owners_charge_once_and_keep_original_on_replay(world, signed_image_store, target, settings):
     if target in {"event", "series"}:
         now = timezone.now() + timedelta(days=2)
         if target == "event":
@@ -87,10 +127,11 @@ def test_shared_image_owners_charge_once_and_keep_original_on_replay(world, sign
                                "size": len(payload), **extra}, format="json")
     assert presign.status_code == 201, presign.data
     key = presign.data["object_key"]
-    staged = public_image_storage.staging_key(key)
-    assert [call["Key"] for call in signed_image_store.signed] == [staged]
+    staged = f"staging/public-images/{key}"
+    assert [(call["Bucket"], call["Key"]) for call in signed_image_store.signed] == [(settings.AWS_STORAGE_BUCKET_NAME, staged)]
     reservation = StorageQuotaReservation.objects.get(makerspace=world.space, object_key=key)
     assert (reservation.staging_key, reservation.size_bytes, reservation.converted) == (staged, len(payload), False)
+    assert (reservation.bucket, reservation.final_bucket) == (settings.AWS_STORAGE_BUCKET_NAME, settings.PUBLIC_IMAGE_BUCKET)
     world.space.refresh_from_db()
     assert world.space.storage_bytes_used == 0
     signed_image_store.objects[staged] = (payload, "image/png")

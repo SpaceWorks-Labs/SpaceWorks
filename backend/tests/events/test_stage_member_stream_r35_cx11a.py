@@ -52,8 +52,8 @@ def test_member_stream_refreshes_account_before_storage_and_before_chunk_release
             result = client.get(url, HTTP_RANGE="bytes=2-2097160")
         assert response_pair(result) == (206, None)
         assert result["Content-Range"] == f"bytes 2-2097160/{size}"
-        calls = block_all_preparation(monkeypatch)
-        with ExitStack() as guards:
+        with monkeypatch.context() as refused_stream, ExitStack() as guards:
+            calls = block_all_preparation(refused_stream)
             if not during_read:
                 revoke()
             released = []

@@ -188,8 +188,11 @@ def test_path_visible_makerspace_mismatch_keeps_the_context_text_and_objects_nev
     assert foreign_event.data["detail"] != CONTEXT_MISMATCH
 
 
-def test_telegram_test_alert_takes_its_space_from_the_body(phone, monkeypatch):
+def test_telegram_test_alert_takes_its_space_from_the_body(phone, monkeypatch, settings):
     client, own, other = phone
+    settings.TELEGRAM_BOT_TOKEN = "fixture-bot-token"
+    own.telegram_group_chat_id = "-12345"
+    own.save(update_fields=["telegram_group_chat_id"])
     sends = []
     monkeypatch.setattr("apps.integrations.views.send_message", lambda space, message: sends.append((space.pk, message)) or True)
     refused = call(client, own, "post", "/api/v1/integrations/telegram/test-alert", data={"makerspace_id": other.pk}, format="json")

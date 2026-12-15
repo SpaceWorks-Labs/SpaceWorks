@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.devices.models import AdapterArtifact, AdapterWatch
+from apps.devices.services_adapter_cleanup import PURGE_RETRY_DELAY
 from apps.devices.services_adapter_recording import _presign as REAL_PRESIGN
 from apps.evidence.storage import StorageUnavailable
 from apps.makerspaces.models_storage_reservations import StorageQuotaReservation
@@ -40,9 +41,9 @@ def _storage(monkeypatch):
     monkeypatch.setattr("apps.private_uploads.presign", sign)
     monkeypatch.setattr("apps.machines.service_storage.finalize_upload", finalize)
     monkeypatch.setattr("apps.machines.service_storage.presigned_download_url",
-                        lambda key, ct: signed.append((key, ct)) or "https://s.test/get")
+                        lambda key, ct, *, filename: signed.append((key, ct, filename)) or "https://s.test/get")
     monkeypatch.setattr("apps.devices.services_adapter_recording._presign",
-                        lambda key, ct: {"url": "https://s.test/rec", "fields": {}})
+                        lambda key, ct, size, ttl: {"url": "https://s.test/rec", "fields": {}})
     return signed
 
 
@@ -57,6 +58,10 @@ def _complete_artifact(case, made):
     completed = case["sim"].post(f"artifacts/{artifact_id}/complete")
     assert (completed.status_code, completed.data) == (200, {"artifact_id": artifact_id, "status": "ready"})
     return artifact_id
+
+
+def _signed_thumbnail(artifact_id):
+    return [(AdapterArtifact.objects.get(pk=artifact_id).object_key, "image/png", f"thumbnail-{artifact_id}.png")]
 
 
 def _job(case, machine=None):
@@ -86,7 +91,8 @@ def test_a_pre_existing_cross_machine_link_is_not_served_to_the_owner(_storage):
     artifact_id = _complete_artifact(case, _artifact(case, service_request_id=own.pk))
     owner = authenticated_client(own.member or own.requester)
     url = owner.get(f"/api/v1/member/adapter-artifacts/{artifact_id}/url")
-    assert url.status_code == 200 and _storage == [(AdapterArtifact.objects.get().object_key, "image/png")]
+    assert (url.status_code, url.data.get("code")) == (200, None)
+    assert _storage == _signed_thumbnail(artifact_id)
     # A link written before the fix: the artifact names a job that runs on another machine.
     other_job = _job(case, machine(case["space"], name="Elsewhere"))
     AdapterArtifact.objects.update(service_request_id=other_job.pk)
@@ -96,14 +102,15 @@ def test_a_pre_existing_cross_machine_link_is_not_served_to_the_owner(_storage):
     missing = victim.get(f"/api/v1/member/adapter-artifacts/{uuid.uuid4()}/url")
     assert (hidden.status_code, hidden.data["code"]) == (404, "not_found")
     assert (missing.status_code, missing.data) == (404, hidden.data)
-    assert _storage == [(AdapterArtifact.objects.get().object_key, "image/png")]
+    assert _storage == _signed_thumbnail(artifact_id)
 
 
 def test_staff_artifact_links_are_signed_downloads_with_the_stored_type(_storage):
     case = adapter_case("f2-art-staff", caps=ARTIFACT)
     artifact_id = _complete_artifact(case, _artifact(case))
     url = case["client"].get(reverse("devices:admin-adapter-artifact-url", args=[artifact_id]))
-    assert url.status_code == 200 and _storage == [(AdapterArtifact.objects.get().object_key, "image/png")]
+    assert (url.status_code, url.data.get("code")) == (200, None)
+    assert _storage == _signed_thumbnail(artifact_id)
 
 
 # --- L-A5: an artifact is marked purged only after storage confirmed the delete ----------------------------------
@@ -116,12 +123,15 @@ def test_an_artifact_is_not_marked_purged_when_its_delete_fails(monkeypatch):
     def broken(key):
         raise StorageUnavailable()
     monkeypatch.setattr("apps.machines.service_storage.purge_upload", broken)
-    assert purge_expired() == 0
+    now = timezone.now()
+    assert purge_expired(now=now) == 0
     assert AdapterArtifact.objects.get().status == "ready"  # the attack: it used to read "purged" over live bytes
     assert not AuditLog.objects.filter(action="devices.adapter_artifact_purged").exists()
     deleted = []
     monkeypatch.setattr("apps.machines.service_storage.purge_upload", deleted.append)
-    assert purge_expired() == 1 and AdapterArtifact.objects.get().status == "purged"
+    assert purge_expired(now=now + PURGE_RETRY_DELAY - timedelta(seconds=1)) == 0
+    assert deleted == []
+    assert purge_expired(now=now + PURGE_RETRY_DELAY) == 1 and AdapterArtifact.objects.get().status == "purged"
     assert deleted == [AdapterArtifact.objects.get().object_key]
 
 
@@ -137,7 +147,7 @@ def _recording_watch(slug):
 def test_only_webm_and_mp4_recordings_are_accepted():
     case, watch = _recording_watch("f2-rec-types")
     for bad in ("text/html", "video/quicktime", "video/x-msvideo"):
-        refused = case["sim"].post(f"media/{watch}/recording", {"content_type": bad})
+        refused = case["sim"].post(f"media/{watch}/recording", {"content_type": bad, "size_bytes": 1024})
         assert refused.status_code == 400 and refused.data["code"] == "content_type_not_allowed", bad
     ok = case["sim"].post(f"media/{watch}/recording", {"content_type": "video/mp4", "size_bytes": 1024})
     assert ok.status_code == 201 and ok.data["object_key"].startswith("adapter-recordings/")
@@ -150,15 +160,17 @@ def test_the_recording_presign_signs_the_staging_key_with_the_recording_cap(monk
     monkeypatch.setattr("apps.evidence.storage._client", lambda: object())
     monkeypatch.setattr("apps.storage_capabilities.presigning.presign_upload",
                         lambda signing, **kwargs: seen.update(kwargs) or {"url": "https://s.test/rec"})
-    REAL_PRESIGN("adapter-recordings/1/w", "video/webm")  # the autouse fixture stubs the module attribute
+    REAL_PRESIGN("adapter-recordings/1/w", "video/webm", 1024, 60)
     assert seen["key"] == "staging/adapter-recordings/1/w" and seen["max_bytes"] == recording.RECORDING_MAX_BYTES
     assert seen["content_type"] == "video/webm"
+    assert (seen["exact_bytes"], seen["ttl"]) == (1024, 60)
 
 
 def test_a_recording_is_marked_purged_only_after_both_keys_are_confirmed_gone(monkeypatch):
     from apps.devices.services_adapter_media import purge_recordings
     case, watch = _recording_watch("f2-rec-purge")
-    assert case["sim"].post(f"media/{watch}/recording", {"content_type": "video/webm"}).status_code == 201
+    accepted = case["sim"].post(f"media/{watch}/recording", {"content_type": "video/webm", "size_bytes": 1024})
+    assert (accepted.status_code, accepted.data.get("code")) == (201, None)
 
     def broken(key):
         raise StorageUnavailable()
@@ -169,7 +181,9 @@ def test_a_recording_is_marked_purged_only_after_both_keys_are_confirmed_gone(mo
     assert not AuditLog.objects.filter(action="devices.adapter_watch_recording_purged").exists()
     deleted = []
     monkeypatch.setattr("apps.machines.service_storage.purge_object", deleted.append)
-    assert purge_recordings(now=later) == 1
+    assert purge_recordings(now=later + PURGE_RETRY_DELAY - timedelta(seconds=1)) == 0
+    assert deleted == []
+    assert purge_recordings(now=later + PURGE_RETRY_DELAY) == 1
     row = AdapterWatch.objects.get(pk=watch)
     assert row.recording_purged_at is not None
     assert set(deleted) == {row.recording_key, f"staging/{row.recording_key}"}
@@ -180,11 +194,14 @@ def test_the_devices_module_purge_collects_both_keys_of_every_artifact_and_recor
     from apps.makerspaces.module_purge_collectors_devices import devices_private_keys
     from apps.makerspaces.module_purge_plans import PLANS
     case, watch = _recording_watch("f2-purge-keys")
-    case["sim"].post(f"media/{watch}/recording", {"content_type": "video/webm"})
+    body = {"content_type": "video/webm", "size_bytes": 1024}
+    recorded = case["sim"].post(f"media/{watch}/recording", body)
+    assert (recorded.status_code, recorded.data.get("code")) == (201, None)
     other = adapter_case("f2-purge-keys-other", caps=STREAM)
     other_watch = other["client"].post(reverse("devices:admin-adapter-watch-create", args=[other["binding_id"]]),
                                        {"reason": "x", "record": True}, format="json").data["id"]
-    other["sim"].post(f"media/{other_watch}/recording", {"content_type": "video/webm"})
+    recorded = other["sim"].post(f"media/{other_watch}/recording", body)
+    assert (recorded.status_code, recorded.data.get("code")) == (201, None)
     keys = []
     devices_private_keys(case["space"], keys.append)
     recording_key = AdapterWatch.objects.get(pk=watch).recording_key

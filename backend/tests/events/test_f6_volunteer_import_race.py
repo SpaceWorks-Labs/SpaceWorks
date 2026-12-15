@@ -32,17 +32,23 @@ def test_imported_event_shift_entry_keeps_description_and_local_day(monkeypatch)
         monkeypatch.setattr(adapter, name, lambda *_: True)
 
     class Rows(list):
-        def exclude(self, **kwargs):
+        def annotate(self, **expressions):
+            return self
+
+        def filter(self, *conditions):
             return self
 
         def select_related(self, *fields):
             return self
 
+        def order_by(self, *fields):
+            return self
+
     shift = NS(task="Man the front desk " + "x" * 300, starts_at=datetime(2024, 3, 11, 3, 30, tzinfo=dt_timezone.utc))
-    row = NS(pk=41, minutes=90, signup=NS(member_id=7, member=None, shift=shift))
+    row = NS(pk=41, minutes=90, imported_status=None, signup=NS(member_id=7, member=None, shift=shift))
     monkeypatch.setattr(EventContributionHours, "objects", NS(filter=lambda **kwargs: Rows([row])))
     monkeypatch.setattr(adapter, "MakerspaceMembership",
-                        NS(objects=NS(filter=lambda **kwargs: NS(values_list=lambda *args, **kw: [7]))))
+                        NS(objects=NS(filter=lambda **kwargs: NS(values=lambda *fields: [7]))))
     monkeypatch.setattr(adapter.audit, "record", lambda *args, **kwargs: None)
     created = []
     monkeypatch.setattr(VolunteerHourEntry.objects, "create", lambda **kwargs: created.append(kwargs))

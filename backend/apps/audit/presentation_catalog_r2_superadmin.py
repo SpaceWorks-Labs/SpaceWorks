@@ -40,7 +40,7 @@ ENTRIES = (
     P("managed_hosting.plan_assigned", gettext_noop("Hosting plan assigned"), ("plan_id", "trial_days")),
     P("managed_hosting.plan_removed", gettext_noop("Hosting plan removed")),
     P("managed_hosting.trial_expired", gettext_noop("Hosting trial ended"), ("plan_id",)),
-    P("managed_hosting.invoice_created", gettext_noop("Hosting invoice recorded"), ("amount_minor", "currency", "due_on")),
+    P("managed_hosting.invoice_created", gettext_noop("Hosting invoice recorded")),
     P("managed_hosting.invoice_paid", gettext_noop("Hosting invoice paid"), ("method", "amount_minor")),
     P("managed_hosting.invoice_voided", gettext_noop("Hosting invoice voided")),
     P("managed_hosting.billing_settings_updated", gettext_noop("Hosting billing settings changed"), ("fields",)),

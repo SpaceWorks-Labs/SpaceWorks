@@ -316,6 +316,7 @@ docker() {
       printf 'compose|%s|%s\n' "$MAKERSPACE_IMAGE_TAG" "$*" >> "$ROOT/trace"
       case "$*" in
         *'ps -q backend') echo legacy-backend ;;
+        *'config --format json') printf '{"services":{"backend":{"image":"fixture/backend:%s"}}}\n' "$TARGET" ;;
         *'pg_dump'*) echo private-backup ;;
         *'exec -T backend'*) echo 'makerspace_manager|12345' ;;
         *'stop backend live worker beat') ;;
@@ -348,6 +349,9 @@ python3() {
   fi
 }
 validate_host_bundle() { test -f "$1/docker-compose.prod.yml"; }
+provision_update_recovery() {
+  validate_host_bundle "$1/runtime" && printf 'recovery|%s\n' "$version" >> "$ROOT/trace"
+}
 plan_key_backfill() { :; }
 apply_key_backfill() { :; }
 backfill_absent_continuity_keys() { :; }
@@ -360,7 +364,15 @@ install_staged_host_bundle() {
   validate_host_bundle "$1"
   cp "$UPDATE_SCRIPT_DIR/"{spaceworks-compose,setup-host-orchestration}.sh "$ROOT/scripts/"
 }
-wait_for_backend() { "${COMPOSE[@]}" exec -T backend readiness; }
+create_rollback_snapshot() { echo private-backup > "$ROOT/backups/$backup_name"; }
+prepare_host_bundle_snapshot() { :; }
+save_release_rollback() { :; }
+check_update_backup_before_migration() { printf 'compare-backup\n' >> "$ROOT/trace"; }
+checkpoint_migrated_release() { printf 'checkpoint\n' >> "$ROOT/trace"; }
+prepare_update_runtime() { "${COMPOSE[@]}" prepare; }
+start_update_runtime() { "${COMPOSE[@]}" up -d --no-deps --remove-orphans; }
+refresh_update_proxy_edges() { :; }
+verify_running_release() { "${COMPOSE[@]}" exec -T backend readiness; }
 source "$REPO/scripts/installer/pre-h1.sh"
 transition_pre_h1
 '''
@@ -386,11 +398,15 @@ def test_pre_h1_pins_every_compose_command_and_retries_failed_start(tmp_path, le
     compose = [line for line in trace if line.startswith("compose|")]
     assert {line.split("|")[1] for line in compose} == {VERSION}
     stop, = [line for line in compose if line.endswith("stop backend live worker beat")]
+    assert trace.index(f"verified|{VERSION}") < trace.index(f"recovery|{VERSION}") < trace.index(stop)
     assert trace.index(f"verified|{VERSION}") < trace.index(f"pull|fixture/backend:{VERSION}") < trace.index(stop)
     assert trace.index(f"pull|fixture/frontend:{VERSION}") < trace.index(stop)
     assert f"prepare|fixture/backend:{VERSION}|--image-pulled" in trace
-    assert compose.count(f"compose|{VERSION}|bundled up -d --remove-orphans|makerspace_manager|12345") == 2
-    assert compose[-3] == f"compose|{VERSION}|bundled stop backend worker beat live||"
+    assert compose.count(f"compose|{VERSION}|bundled prepare|makerspace_manager|12345") == 2
+    assert compose.count(f"compose|{VERSION}|bundled up -d --no-deps --remove-orphans||") == 2
+    assert compose[-4] == f"compose|{VERSION}|bundled stop backend worker beat live||"
+    assert trace.index("compare-backup") < trace.index(f"compose|{VERSION}|bundled prepare|makerspace_manager|12345")
+    assert trace.count("checkpoint") == 1
     assert compose[-1] == f"compose|{VERSION}|bundled exec -T backend readiness||"
     assert len(list((tmp_path / "backups").glob("*.dump"))) == 1
 

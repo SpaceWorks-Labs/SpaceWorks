@@ -312,12 +312,12 @@ def test_the_sweep_is_bounded_by_its_limit_and_always_takes_at_least_one(limit, 
     assert HardwareRequest.objects.filter(status=HardwareRequest.Status.EXPIRED).count() == expected
 
 
-def test_the_sweep_pages_the_pickup_rows_under_the_loan_pickups_label():
+def test_the_sweep_pages_the_pickup_and_waitlist_rows_under_separate_labels():
     from apps.operations.cloud_jobs import bounded
     space, product, rows, late = _two_due("mp-label")
     with patch("apps.operations.cloud_jobs.bounded.page", wraps=bounded.page) as page:
         request_lifecycle.expire_due_requests(now=late)
-    assert [call.args[1] for call in page.call_args_list] == ["loan-pickups"]
+    assert [call.args[1] for call in page.call_args_list] == ["loan-pickups", "loan-waitlist-lapse"]
 
 
 def test_the_sweep_runs_each_row_under_the_loan_pickup_expiry_operation():

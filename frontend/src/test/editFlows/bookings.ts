@@ -11,7 +11,6 @@ export const registry: AreaRegistry = {
     "features/staff/bookingToolsApi.ts",
     "features/staff/bookingPassApi.ts",
     "features/staff/bookingBroadcastsApi.ts",
-    "features/staff/bookingReportsApi.ts",
     "features/staff/BookingArrivalScanner.tsx",
     "features/staff/StaffOrganizationBookingForm.tsx",
     "features/bookings/BookingCalendar.tsx",
@@ -286,23 +285,6 @@ export const registry: AreaRegistry = {
         ],
         "check-out refused (not arrived / already out)": [
           "features/staff/bookingQueueApi.states.test.tsx > does not refresh anything when the check-out is refused"
-        ]
-      }
-    },
-    "features/staff/bookingReportsApi.ts": {
-      "flow": "Export a space's booking reports (CSV/PDF) for a period; the report query is read-only",
-      "states": {
-        "export": [
-          "features/staff/bookingReportsApi.states.test.tsx > exports a CSV for the resource and period without loading the report"
-        ],
-        "export refused": [
-          "features/staff/bookingReportsApi.states.test.tsx > shows the refusal when the export is refused"
-        ],
-        "inverted period": [
-          "features/staff/bookingReportsApi.states.test.tsx > does not load the report for an inverted period and says the period is invalid"
-        ],
-        "malformed report cell": [
-          "features/staff/bookingReportsApi.states.test.tsx > rejects a report cell that is not a scalar before it reaches the table"
         ]
       }
     },

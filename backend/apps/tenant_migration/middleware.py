@@ -3,6 +3,7 @@ from contextlib import ExitStack
 from django.http import JsonResponse
 from django.urls import Resolver404, resolve
 
+from apps.apiclients.read_prefixes import requires_signed_read
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.origin_scope import origin_scoped_makerspace_id
 from apps.makerspaces.origin_scope_routes import authoritative_route_resolution
@@ -50,6 +51,10 @@ class SourceMigrationGateMiddleware:
             return self._write(request, match)
 
     def _read(self, request, match):
+        if requires_signed_read(request.path_info) and match.view_name not in MUTATING_READS:
+            # HMAC admission resolves the tenant and checks servability after
+            # verifying the signature and claiming the nonce.
+            return self.get_response(request)
         # Freeze and read-only protect mutations. Suspension also conceals reads.
         if match.view_name not in HTTP_EXEMPTIONS or match.view_name in MUTATING_READS:
             try:
@@ -133,13 +138,6 @@ class SourceMigrationGateMiddleware:
         except SourceMigrationGateUnavailable as exc:
             return _unavailable_response(exc)
 
-    def process_view(self, request, view_func, view_args, view_kwargs):
-        refusal = getattr(request, "source_gate_refusal", None)
-        if refusal is None:
-            return None
-        targets, exc = refusal
-        return _api_refusal(request, request.resolver_match, targets, exc)
-
     def process_exception(self, request, exception):
         """Render refusals raised after authentication resolves the tenant."""
         if not isinstance(exception, (SourceMigrationGateClosed, SourceMigrationGateUnavailable)):
@@ -165,6 +163,23 @@ class SourceMigrationGateMiddleware:
             return _locked_response(exception)
         except SourceMigrationGateUnavailable as exc:
             return _unavailable_response(exc)
+
+
+class SourceMigrationRefusalMiddleware:
+    """Render pre-dispatch refusals after the sign-in IP guard has checked the request."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        return self.get_response(request)
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        refusal = getattr(request, "source_gate_refusal", None)
+        if refusal is None:
+            return None
+        targets, exc = refusal
+        return _api_refusal(request, request.resolver_match, targets, exc)
 
 
 def _api_refusal(request, match, targets, exc, *, original=None):

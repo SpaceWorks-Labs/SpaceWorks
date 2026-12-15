@@ -36,6 +36,7 @@ describe("MemberProfilePanel public content", () => {
       if (path.startsWith("/member/profile/timeline")) return { count: 0, next: null, previous: null, results: [] };
       if (path === "/member/profile/achievements") return [];
       if (path === "/member/project-notices") return { invites: [], added: [], blocks: [] };
+      if (path === "/member/projects/7/invitations") return [];
       if (path === "/member/projects/7") return { ...rover, ...JSON.parse(String(options?.body ?? "{}")) };
       if (path.startsWith("/member/projects")) return { count: 1, next: null, previous: null, results: [rover] };
       return profile;

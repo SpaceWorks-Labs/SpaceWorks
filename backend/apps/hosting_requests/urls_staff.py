@@ -1,6 +1,7 @@
 from django.urls import path
 
 from apps.hosting_requests.views_staff import (
+    HostingRequestResendLinkView,
     MakerspaceHostingInvitationCancelView,
     MakerspaceHostingInvitationsView,
     OrganizationHostingInvitationCancelView,
@@ -8,6 +9,11 @@ from apps.hosting_requests.views_staff import (
 )
 
 urlpatterns = [
+    path(
+        "platform/hosting-requests/<int:pk>/resend-link",
+        HostingRequestResendLinkView.as_view(),
+        name="admin-platform-hosting-request-resend-link",
+    ),
     path(
         "makerspaces/<int:makerspace_id>/hosting-invitations",
         MakerspaceHostingInvitationsView.as_view(),

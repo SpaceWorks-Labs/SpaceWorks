@@ -10,6 +10,7 @@ from rest_framework.test import APIClient
 from apps.accounts.models import User
 from apps.audit.models import AuditLog
 from apps.organizations import services_review
+from apps.organizations.exceptions import OrganizationConflict as InvitationConflict
 from apps.organizations.models import Organization, OrganizationMakerspace, OrganizationReview
 from apps.organizations.services_console import OrganizationConflict, change_link
 from apps.organizations.services_invitations import create_invitation
@@ -54,9 +55,10 @@ def test_pending_org_is_inert(pending):
     assert org.review_status == "pending_review"
     Organization.objects.filter(pk=org.pk).update(public_profile_enabled=True)
     response = APIClient().get(reverse("public-organization-detail", kwargs={"slug": org.slug}))
-    assert response.status_code == 404
-    with pytest.raises(OrganizationConflict):
+    assert (response.status_code, response.json()["code"]) == (404, "not_found")
+    with pytest.raises(InvitationConflict) as refused:
         create_invitation(org, actor=actor, governance_actions=[], granted_actions=[])
+    assert (refused.value.status_code, refused.value.detail["code"]) == (409, "organization_not_approved")
     assert AuditLog.objects.filter(action="organization.review_submitted", actor=actor).count() == 1
 
 

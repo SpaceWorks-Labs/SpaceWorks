@@ -116,7 +116,7 @@ export const flows: Record<string, EditFlow> = {
   "features/profile/edit/achievementsApi.ts": {
     flow: "Create, edit and delete self-reported achievements and import a submission into projects",
     states: {
-      "allowed create and update": ["features/profile/edit/__conditions__/achievementsApi.conditions.test.tsx > creates and edits a self-reported achievement and invalidates both views each time"],
+      "allowed create and update": ["features/profile/edit/__conditions__/achievementsApi.conditions.test.tsx > creates and edits a self-reported achievement and invalidates the editor and both profile views each time"],
       "allowed delete and invalidation": ["features/profile/edit/__conditions__/achievementsApi.conditions.test.tsx > deletes an owned achievement and reloads the achievement and owner profile caches"],
       "cancel and concealed achievement": ["features/profile/edit/__conditions__/achievementsApi.conditions.test.tsx > cancels deletion without writing and conceals a vanished achievement"],
       "pending import and duplicate copy": ["features/profile/edit/__conditions__/achievementsApi.conditions.test.tsx > disables a pending project import and places its duplicate refusal on the import panel"],

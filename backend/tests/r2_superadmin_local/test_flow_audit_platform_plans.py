@@ -131,14 +131,15 @@ def _invoice_body(lab, **fields):
 def test_an_invoice_is_raised_only_for_a_hosted_space(root):
     own = _own("inv-own")
     refused = root.post(PLATFORM + "/hosting-invoices", _invoice_body(own), format="json")
-    assert refused.status_code == 400 and "hosting_type" in refused.json()  # validation error on an own space, not a 403
+    assert (refused.status_code, refused.data["hosting_type"].code) == (400, "own_space")
     assert not HostingInvoice.objects.exists() and _audited("managed_hosting.invoice_created") == 0
     lab = _hosted("inv-hosted")
-    assert root.post(PLATFORM + "/hosting-invoices", _invoice_body(lab), format="json").status_code == 201
-    assert root.post(PLATFORM + "/hosting-invoices", _invoice_body(lab, amount_minor=0), format="json"
-                     ).status_code == 400
-    assert root.post(PLATFORM + "/hosting-invoices", _invoice_body(lab, makerspace_id=999999), format="json"
-                     ).status_code == 404
+    raised = root.post(PLATFORM + "/hosting-invoices", _invoice_body(lab), format="json")
+    assert (raised.status_code, raised.data.get("code")) == (201, None)
+    zero = root.post(PLATFORM + "/hosting-invoices", _invoice_body(lab, amount_minor=0), format="json")
+    assert (zero.status_code, [error.code for error in zero.data["amount_minor"]]) == (400, ["min_value"])
+    missing = root.post(PLATFORM + "/hosting-invoices", _invoice_body(lab, makerspace_id=999999), format="json")
+    assert (missing.status_code, missing.data["makerspace_id"].code) == (400, "invalid")
     assert HostingInvoice.objects.count() == 1 and _audited("managed_hosting.invoice_created") == 1
 
 

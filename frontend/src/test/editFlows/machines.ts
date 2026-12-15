@@ -71,6 +71,14 @@ export const registry: AreaRegistry = {
         ]
       }
     },
+    "features/machine-access/MachineRequiredQuiz.tsx": {
+      flow: "Set the required test for a machine",
+      states: { "scoped save": ["features/machine-access/MachineRequiredQuiz.test.tsx > saves a scoped test requirement and displays the setting returned by the API"] },
+    },
+    "features/staff/panels/machine/PublicPrinterQueueSetup.tsx": {
+      flow: "Change public print intake for the selected space",
+      states: { "intake opened": ["features/staff/panels/MachinesPanel.test.tsx > enables public print intake for the selected space and refreshes both public lists"] },
+    },
     "features/machine-access/OpenToAllToggle.tsx": {
       "flow": "Open a machine (type) to every member, or close it",
       "states": {
@@ -811,7 +819,7 @@ export const registry: AreaRegistry = {
           "features/staff/panels/machine/machineApis.states.test.tsx > logs a service and refreshes the logs, schedules, machine, lockout and downtime"
         ],
         "document upload": [
-          "features/staff/panels/machine/machineApis.states.test.tsx > presigns a document with a generic type when the file has none, then finalizes it"
+          "features/staff/panels/machine/machineApis.states.test.tsx > presigns a document with a generic type when the file has none and finalizes with its original name"
         ],
         "document open": [
           "features/staff/panels/machine/machineApis.states.test.tsx > opens a document's signed link in a new tab without leaking the opener"
@@ -1073,7 +1081,7 @@ export const registry: AreaRegistry = {
           "features/staff/repairs/repairsApi.states.test.tsx > flags a machine or room out of service and refreshes machines and room outages; a back-in-service call carries no reason"
         ],
         "photo upload / too large": [
-          "features/staff/repairs/repairsApi.states.test.tsx > stages the photo, uploads the bytes and returns the token to attach",
+          "features/staff/repairs/repairsApi.states.test.tsx > infers a missing photo MIME type, uploads the bytes and returns the token to attach",
           "features/staff/repairs/repairsApi.states.test.tsx > refuses a photo over the server's limit before uploading any bytes"
         ]
       }

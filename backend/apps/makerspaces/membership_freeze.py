@@ -23,7 +23,9 @@ class PausesActive(APIException):
 
     def __init__(self, count, memberships):
         super().__init__({"detail": gettext("Resume every paused membership before turning membership pause off."),
-                          "code": "pauses_active", "count": count, "memberships": memberships}, "pauses_active")
+                          "code": "pauses_active"}, "pauses_active")
+        # DRF coerces constructor values into strings. These are response data.
+        self.detail.update(count=count, memberships=memberships)
 
 
 def pauses_blocking_switch_off(space_id, new_features):

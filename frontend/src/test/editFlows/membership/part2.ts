@@ -54,17 +54,15 @@ export const flows: AreaRegistry["flows"] = {
       "titles": ["features/staff/membershipLifecycle/__conditions__/LifecycleEdits.conditions.test.tsx > a title can be added from the free ones and removed; an assigned title is not offered again"],
       "title refused": ["features/staff/membershipLifecycle/__conditions__/LifecycleEdits.conditions.test.tsx > a refused title change shows the server's sentence"],
     } },
-    "features/staff/membershipLifecycle/MemberRegisterList.tsx": { flow: "The member register and its bulk actions", states: {
-      "bulk action results": ["features/staff/membershipLifecycle/MemberRegisterList.test.tsx > applies a bulk action and shows a result for every member"],
-      "apply to all matches": ["features/staff/membershipLifecycle/MemberRegisterList.test.tsx > applies one action to every match by filter, after a count confirmation"],
-      "switch off": ["features/staff/membershipLifecycle/MemberRegisterList.test.tsx > hides bulk selection without the switch"],
-    } },
     "features/staff/membershipLifecycle/MonthlySummaryToggle.tsx": { flow: "Monthly membership summary email", states: {
       "Space Manager switches it": ["features/staff/__conditions__/SpaceSettingsToggles.conditions.test.tsx > the Space Manager switches it off; a person may opt out only while it is on"],
       "another manager": ["features/staff/__conditions__/SpaceSettingsToggles.conditions.test.tsx > another manager only reads the state and can still opt out"],
       "refused": ["features/staff/__conditions__/SpaceSettingsToggles.conditions.test.tsx > a refused change shows in an alert"],
     } },
     "features/staff/membershipLifecycle/RegisterBulkBar.tsx": { flow: "Bulk actions on the register", states: {
+      "result for every selected member": ["features/staff/membershipLifecycle/MemberRegisterList.test.tsx > applies a bulk action and shows a result for every member"],
+      "all matching members": ["features/staff/membershipLifecycle/MemberRegisterList.test.tsx > applies one action to every match by filter, after a count confirmation"],
+      "bulk feature off": ["features/staff/membershipLifecycle/MemberRegisterList.test.tsx > hides bulk selection without the switch"],
       "ability gating, applied once": ["features/staff/membershipLifecycle/__conditions__/JoiningEdits.conditions.test.tsx > nothing shows without any ability; a chosen action applies to the ticked members once"],
       "more than 200": ["features/staff/membershipLifecycle/__conditions__/JoiningEdits.conditions.test.tsx > more than 200 chosen members is refused in words before anything is sent"],
       "all matches confirm": ["features/staff/membershipLifecycle/__conditions__/JoiningEdits.conditions.test.tsx > applying to every match asks first and says how many it covers"],

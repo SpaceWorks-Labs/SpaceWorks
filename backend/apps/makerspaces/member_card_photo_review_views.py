@@ -13,7 +13,7 @@ import uuid
 from django.http import Http404
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -34,6 +34,7 @@ from apps.makerspaces.member_card_views import OwnMemberCardMixin
 from apps.makerspaces.member_unit_scope import require_member_in_scope
 from apps.makerspaces.throttles import MemberImagePresignThrottle
 from apps.openapi_errors import errors
+from apps.presence.guard import MemberPresenceRequired
 
 
 class PhotoReviewSerializer(serializers.Serializer):
@@ -86,7 +87,10 @@ class MemberCardPhotoFromProfileView(OwnMemberCardMixin):
                    request=FromProfileSerializer,
                    responses={200: MemberCardSerializer, **errors(400, 401, 403, 404, 503)})
     def post(self, request, makerspace_id):
-        card = self.card(request, makerspace_id)
+        try:
+            card = self.card(request, makerspace_id)
+        except MemberPresenceRequired:
+            raise NotFound() from None
         require_module(card.makerspace, "membership")
         if not review.profile_copy_on(card.makerspace):
             raise Http404()

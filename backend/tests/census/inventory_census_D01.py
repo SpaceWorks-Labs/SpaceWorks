@@ -92,9 +92,14 @@ def container_fields(field, path, lineage):
     assert child is not field, (path, "recursive container needs a finite fixture")
     key = "entry"
     if isinstance(field, s.DictField):
+        from tests.census.adapters.d01_domain_fields import domain_for
         from tests.census.adapters.d01_function_validators import function_fixture
+        domain = domain_for(field)
         fixture = function_fixture(field)
-        key = fixture.entry_key if fixture is not None else key
+        if domain is not None and domain.entry_key is not None:
+            key = domain.entry_key
+        elif fixture is not None:
+            key = fixture.entry_key
     current = (*path, key if isinstance(field, s.DictField) else 0)
     yield current, child
     if isinstance(child, s.BaseSerializer):

@@ -129,7 +129,11 @@ def assert_stage_file(op, response, content):
         assert response.streaming
         assert response["Content-Type"] == "image/png"
         assert response["Content-Length"] == str(len(content))
-        assert response["Content-Disposition"] == 'attachment; filename="stage-file"'
+        asset_id = response.wsgi_request.resolver_match.kwargs["asset_id"]
+        assert response["Content-Disposition"] == (
+            f'attachment; filename="stage-file-{asset_id}.png"; filename*=UTF-8\'\'private-filename.png'
+        )
+        assert response["Content-Security-Policy"] == "default-src 'none'; sandbox"
 
 
 @contextmanager

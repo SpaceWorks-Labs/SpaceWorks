@@ -21,6 +21,6 @@ it("polls restricted charges, member activity and usage after checkout", () => {
   act(() => vi.advanceTimersByTime(CHECKOUT_POLL_MS));
   expect(keys.every(key => client.getQueryState(key)?.isInvalidated)).toBe(true);
   const filter = invalidate.mock.calls.find(([options]) => Boolean(options?.predicate))?.[0];
-  const restricted = client.getQueryCache().find({ queryKey: ["member", "restricted-payments", 7] });
+  const restricted = client.getQueryCache().find({ queryKey: ["member", "restricted-payments", 7, 7, 1] });
   expect(restricted && filter?.predicate?.(restricted)).toBe(true);
 });

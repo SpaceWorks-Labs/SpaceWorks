@@ -96,7 +96,10 @@ def test_successful_membership_mutation_replay_audits_only_the_first_change():
     assert OrganizationMembership.objects.filter(organization=org).count() == 2
     log = AuditLog.objects.get(action="organization.membership_updated", target_id=str(member.pk))
     assert log.actor_id == actor.pk
-    assert log.meta == {"fields": ["status"], "status": "suspended"}
+    assert log.meta == {
+        "fields": ["status"], "status": "suspended", "before": {"status": "active"},
+        "after": {"status": "suspended"}, "grant_changes": {},
+    }
 
 
 def test_foreign_membership_id_is_identical_to_missing_with_recent_proof():

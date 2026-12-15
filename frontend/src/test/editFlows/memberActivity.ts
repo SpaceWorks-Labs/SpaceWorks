@@ -15,6 +15,7 @@ export const registry: AreaRegistry = {
     "features/members/InvitationRequestForm.tsx",
     "features/members/MemberAdmission.tsx",
     "features/members/MemberArea.tsx",
+    "features/members/MemberPayments.tsx",
     "features/members/MemberCalendarActions.tsx",
     "features/members/MemberDetailsTask.tsx",
     "features/members/MemberEventCancel.tsx",
@@ -84,6 +85,10 @@ export const registry: AreaRegistry = {
         "vouch eligibility, application state, scope and gate refusals": conditions("MemberAdmission", "shows vouch refusal %s %s without Retry"),
       },
     },
+    "features/members/MemberPayments.tsx": {
+      flow: "Open hosted checkout and refresh the member's payment history",
+      states: { "native checkout conflict": ["features/members/MemberArea.identity.test.tsx > P4-7 removes the browser action after a legacy endpoint returns a native rail conflict"] },
+    },
     "features/members/MemberArea.tsx": {
       flow: "Apply for membership, accept a waiver, refer someone, claim an invitation or generate a checkout link",
       states: {
@@ -95,7 +100,7 @@ export const registry: AreaRegistry = {
         "waiver already accepted": proof("MemberArea", "shows acceptance on file and active delegated-verifier controls"),
         "membership module off": proof("MemberAreaAdmission", "does not call admission endpoints when the membership module is off"),
         "desk-only charge for account-only borrower": proof("MemberAreaPortal", "keeps borrower debts available with no membership or payment rail module"),
-        "restricted or suspended account": proof("MemberAreaPortal", "shows only own payments for %s even from Home"),
+        "restricted or suspended account": proof("MemberAreaPortal", "opens the limited account screen for %s even from Home"),
         "walk-in claim stays within its own session": proof("MemberArea", "opens a bounded claim session without querying global account data (presence=%s)"),
       },
     },

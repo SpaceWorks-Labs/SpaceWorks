@@ -69,7 +69,7 @@ class VolunteerCredit(models.Model):
     applied_renewal_term = models.ForeignKey(
         "makerspaces.MembershipTerm", null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
     )
-    applied_renewal_currency = models.CharField(max_length=3, blank=True, default="")
+    applied_renewal_currency = models.CharField(max_length=3, blank=True, default="", db_default="")
     applied_amount = MoneyDecimalField(max_digits=11, decimal_places=3, null=True, blank=True)
     applied_at = models.DateTimeField(null=True, blank=True)
     split_from = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")

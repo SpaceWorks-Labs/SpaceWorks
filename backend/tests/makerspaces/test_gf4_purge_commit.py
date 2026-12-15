@@ -39,7 +39,7 @@ def test_purge_storage_is_deferred_until_every_database_transaction_commits(monk
     else:
         monkeypatch.setattr(module_purge, "_delete_private_keys", cleanup)
         monkeypatch.setattr(module_purge, "_delete_public_images_and_free_storage", cleanup)
-        monkeypatch.setattr(module_purge, "_purge", lambda *args: {})
+        monkeypatch.setattr(module_purge, "_purge", lambda *args, actor: {})
     with transaction.atomic():
         if whole_tenant:
             lifecycle_purge.purge(tenant, actor)

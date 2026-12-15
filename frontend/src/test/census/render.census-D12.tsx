@@ -197,6 +197,10 @@ describe(`D12 every ${mode} production route, at the real fetch boundary`, () =>
           const pending = screen.getByRole("button", { busy: true });
           expect(pending).toBeVisible(); expect(pending).toBeDisabled();
           expect(pending).toHaveAccessibleName();
+          if (row.screen === "EventCheckInStationPage") {
+            expect(pending).toHaveAccessibleName("Checking station session…");
+            expect(network.own().map(({ method, path }) => ({ method, path }))).toEqual([{ method: "GET", path: action.path }]);
+          }
         } else {
           // Accept only named loaders or this screen's source-pinned pending
           // live-region sentence, never an unrelated ready-state status.
@@ -213,6 +217,11 @@ describe(`D12 every ${mode} production route, at the real fetch boundary`, () =>
         if (action) {
           expect(screen.getByText(action.idle, { exact: true })).toBeVisible();
           expect(network.domain().filter(exchange => exchange.method !== "GET")).toEqual([]);
+          if (row.screen === "EventCheckInStationPage") {
+            expect(await screen.findByRole("button", { name: action.button })).toBeVisible();
+            expect(network.own().map(({ method, path, status, body }) => ({ method, path, status, code: (body as { code?: string })?.code })))
+              .toEqual([{ method: "GET", path: action.path, status: 403, code: "permission_denied" }]);
+          }
           expect(crashes).toEqual([]);
           return;
         }

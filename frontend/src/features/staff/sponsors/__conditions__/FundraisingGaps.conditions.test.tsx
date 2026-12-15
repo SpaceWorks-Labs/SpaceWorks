@@ -106,8 +106,7 @@ describe("a sponsor's money and event links (SponsorMoneyAndEvents)", () => {
     wrap(<SponsorEventLinks makerspaceId={1} sponsorId={7} canRecord />);
     fireEvent.change(await screen.findByLabelText("Event sponsor"), { target: { value: "4" } });
     fireEvent.click(screen.getByRole("button", { name: "Link" }));
-    const dialog = screen.getByRole("dialog", { name: "Acme Robotics" });
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent("no longer available in this space");
+    expect(await screen.findByRole("alert")).toHaveTextContent("no longer available in this space");
     expect(screen.getByLabelText("Event sponsor")).toHaveValue("4");
   });
   it("an existing link can be removed once, and a viewer sees links but no Unlink or form", async () => {

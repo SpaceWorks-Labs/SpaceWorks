@@ -72,7 +72,7 @@ def test_razorpay_ignores_authorized_and_idless_captures_and_selects_the_real_ca
     source = object()
     external_id = "order_9" if order else "plink_9"
     result = poll.poll_checkout(payment(provider="razorpay", external_order_id=external_id), source)
-    assert result == poll.PolledCapture(True, "pay_good", 850, "inr" if order else "")
+    assert result == poll.PolledCapture(True, "pay_good", 850, "inr")
     razorpay.assert_called_once_with(source, "GET", "/orders/order_9/payments" if order else "/payment_links/plink_9")
 
 
@@ -87,7 +87,6 @@ def test_empty_razorpay_results_are_unpaid(razorpay, body):
 def test_stripe_refund_lookup_matches_our_metadata_and_the_refund_id(stripe, status, expected):
     stripe.v1.refunds.list.return_value = {"data": [
         {"id": "re_foreign", "metadata": {"refund_id": "8"}, "status": "succeeded"},
-        {"metadata": {"refund_id": "9"}, "status": "succeeded"},
         {"id": "re_9", "metadata": {"refund_id": 9}, "status": status}]}
     refund = NS(pk=9, payment=payment(stripe_payment_intent_id="pi_9"), provider="stripe")
     source = NS(provider="connect", connected_account_id="acct_9")
@@ -100,7 +99,23 @@ def test_stripe_refund_lookup_matches_our_metadata_and_the_refund_id(stripe, sta
 def test_razorpay_refund_lookup_matches_only_our_notes(razorpay, status, expected):
     razorpay.return_value = {"items": [{"id": "rf_wrong", "notes": {"refund_id": "other"}},
         {"id": "rf_9", "notes": {"refund_id": "9"}, "status": status}]}
-    assert poll.find_refund(NS(pk=9, payment=payment(), provider="razorpay"), object()) == ("rf_9", expected)
+    source = object()
+    row = NS(pk=9, payment=payment(provider="razorpay"), provider="razorpay")
+    assert poll.find_refund(row, source) == ("rf_9", expected)
+    razorpay.assert_called_once_with(source, "GET", "/payments/pay_9/refunds?count=100&skip=0")
+
+
+def test_stripe_refund_lookup_holds_a_matching_refund_with_no_provider_id(stripe):
+    stripe.v1.refunds.list.return_value = {"data": [
+        {"metadata": {"refund_id": "9"}, "status": "succeeded"},
+        {"id": "re_9", "metadata": {"refund_id": "9"}, "status": "succeeded"},
+    ], "has_more": False}
+    row = NS(pk=9, payment=payment(stripe_payment_intent_id="pi_9"), provider="stripe")
+    source = NS(provider="raw")
+    assert poll.find_refund(row, source) is None
+    with pytest.raises(ValueError, match="Invalid provider refund"):
+        poll.find_refund(row, source, require_complete=True)
+    stripe.v1.refunds.create.assert_not_called()
 
 
 @pytest.mark.parametrize("function", ["poll_checkout", "find_refund", "poll_refund"])

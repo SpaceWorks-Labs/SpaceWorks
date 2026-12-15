@@ -44,26 +44,28 @@ def _machine_ids(pairs):
 
 def _owed_rows(space, view):
     """Charges still pending now, as (domain, type, machine, event, currency, amount)."""
-    from apps.payments.finance_rows import _event_ids, _machine_types, _session_types
+    from apps.events.orders_finance import subject_event_ids
+    from apps.payments.finance_rows import _machine_types, _session_types
     from apps.payments.finance_scope import PAYMENT_DOMAINS
     from apps.payments.models import Payment
 
     pending = list(Payment.objects.filter(makerspace=space, status=Payment.Status.PENDING).values_list(
-        "subject_type", "subject_id", "currency", "amount"))
-    pairs = [(kind, sid) for kind, sid, _currency, _amount in pending]
+        "subject_type", "subject_id", "currency", "amount", "event_id_snapshot"))
+    pairs = [(kind, sid) for kind, sid, _currency, _amount, _snapshot in pending]
     jobs = _machine_types([sid for kind, sid in pairs if kind == "machine_service_request"])
     sessions = _session_types([sid for kind, sid in pairs if kind == "machine_session"])
-    registrations = _event_ids([sid for kind, sid in pairs if kind == "event_registration"])
-    from apps.events.orders_finance import subject_event_ids
-    event_money = subject_event_ids(pairs)
+    event_money = subject_event_ids(
+        ((kind, sid) for kind, sid, _currency, _amount, snapshot in pending if snapshot is None),
+        makerspace_id=space.pk,
+    )
     machines = _machine_ids(pairs)
-    for kind, sid, currency, amount in pending:
+    for kind, sid, currency, amount, snapshot in pending:
         domain = PAYMENT_DOMAINS.get(kind, "general")
         type_id = jobs.get(sid) if kind == "machine_service_request" else (
             sessions.get(sid) if kind == "machine_session" else None)
         if not view.sees(domain, type_id):
             continue
-        event_id = registrations.get(sid) if kind == "event_registration" else event_money.get((kind, sid))
+        event_id = snapshot or event_money.get((kind, sid))
         yield domain, type_id, machines.get((kind, sid)), event_id, currency.lower(), Decimal(amount)
 
 

@@ -1,9 +1,9 @@
 import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { LogoLoader } from "../../components/LogoLoader";
-import { EmptyState, ErrorBlock, PagePager, StatusPill } from "../../components/ui";
+import { EmptyState, ErrorBlock, PagePager, SearchField, StatusPill } from "../../components/ui";
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { formatDateTime, formatNumber } from "../../lib/format";
 import { guestErrorText } from "../guestPasses/api";
@@ -60,6 +60,7 @@ function AttemptReview({ makerspaceId, attemptId, onDone }: { makerspaceId: numb
 /** Attempts of a test, newest first, filterable to those awaiting staff grading. */
 export function QuizAttempts({ makerspaceId, quizId }: { makerspaceId: number; quizId: number }) {
   const [status, setStatus] = useState("");
+  const searchId = useId();
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<number | null>(null);
@@ -74,9 +75,10 @@ export function QuizAttempts({ makerspaceId, quizId }: { makerspaceId: number; q
     <div className="flex flex-wrap items-end gap-3">
       <label className="grid gap-1 text-sm">{t`Show`}<select className="desk-input" value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}>
         <option value="">{t`All attempts`}</option><option value="pending_review">{t`Awaiting grading`}</option><option value="passed">{t`Passed`}</option><option value="failed">{t`Failed`}</option></select></label>
-      <label className="grid gap-1 text-sm">{t`Search attempts by member name or email`}
-        <input className="desk-input" type="search" maxLength={200} value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} />
-      </label>
+      <div className="grid gap-1 text-sm">
+        <label htmlFor={searchId}>{t`Search attempts by member name or email`}</label>
+        <SearchField id={searchId} maxLength={200} value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} />
+      </div>
       <button type="button" className="desk-button min-h-11" disabled={exportCsv.isPending || !list.data?.count}
         onClick={() => exportCsv.mutate()}>{exportCsv.isPending ? t`Preparing CSV…` : t`Download attempts CSV`}</button>
     </div>

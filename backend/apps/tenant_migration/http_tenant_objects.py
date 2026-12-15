@@ -7,6 +7,7 @@ OBJECT_TARGETS = {
     "admin-api-client": ("pk", "apiclients.ApiClient", "pk", "makerspace_id"),
     "admin-api-client-rotate-secret": ("pk", "apiclients.ApiClient", "pk", "makerspace_id"),
     "admin-backup-download-url": ("archive_id", "backup.BackupArchive", "pk", "makerspace_id"),
+    "admin-machine-required-quiz": ("pk", "machines.Machine", "pk", "makerspace_id"),
     **dict.fromkeys(("membership-invitation-claim", "membership-invitation-claim-legacy",
                      "membership-request-resubmit"),
                     ("pk", "makerspaces.MembershipRequest", "pk", "makerspace_id")),

@@ -73,7 +73,8 @@ def test_revert_red_without_the_revision_guard_a_stale_submit_is_graded_against_
     assert client.patch(url("admin-quiz", space, quiz["id"]), {"schema": changed}, format="json").status_code == 200
     original = services_attempts.submit_attempt
     monkeypatch.setattr(views_member.attempts, "submit_attempt",
-                        lambda user, q, answers, revision=None: original(user, q, answers))  # the pre-fix signature
+                        lambda user, q, answers, revision=None, *, operation_id=None:
+                        original(user, q, answers, operation_id=operation_id))
     # y1 is wrong too: with the old key "b" this scores 50% (pass mark), with the flipped key it scores 0%.
     stale = _post(mclient, space, quiz["id"], {"c1": {"option_id": "b"}, "y1": False}, revision=1)
     assert stale.status_code == 201 and stale.data["status"] == "failed"  # the bug the guard prevents

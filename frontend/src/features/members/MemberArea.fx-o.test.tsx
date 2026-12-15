@@ -32,7 +32,8 @@ it.each(["overview", "payments"])("treats prospect-only payment and messaging re
     <Route path="/m/:slug/member/:memberTab" element={<MemberArea />} />
   </Routes></MemoryRouter></QueryClientProvider>);
   await screen.findByRole("navigation", { name: "Member portal" });
-  await waitFor(() => expect(client.getQueryState(["member", "lab", "payments"])?.status).toBe("error"));
+  await waitFor(() => expect(client.getQueryState(["member", "lab", "payments", 7, 1])?.error)
+    .toMatchObject({ status: 403, code: "permission_denied" }));
   await waitFor(() => expect(memberRequest).toHaveBeenCalledWith(expect.stringMatching(/\/personal\/preferences$/)));
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.queryByText("Channels editor")).toBeNull();

@@ -24,8 +24,9 @@ def test_a_staff_token_for_a_foreign_space_answers_like_one_for_a_missing_space_
     home, away = make_space("rcp-token-home"), make_space("rcp-token-away")
     staff = _manager(home)
     foreign, missing = _create(staff, away.pk), _create(staff, MISSING)
-    assert (foreign.status_code, missing.status_code) == (400, 400)
-    assert foreign.json() == missing.json()
+    assert foreign.status_code == missing.status_code == 404
+    assert foreign.json()["code"] == missing.json()["code"] == "not_found"
+    assert foreign.content == missing.content
     assert not PersonalAccessToken.objects.exists() and not AuditLog.objects.filter(action="access_token.created").exists()
     accepted = _create(staff, home.pk)
     assert accepted.status_code == 201, accepted.content

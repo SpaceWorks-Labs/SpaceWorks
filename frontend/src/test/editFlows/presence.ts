@@ -6,9 +6,14 @@ export const registry: AreaRegistry = {
   owner: "UI-EDIT-A",
   owns: [
     "features/presence/",
+    "features/spaceDisplay/StaffScreenPrivacy.tsx",
   ],
   pendingCeiling: 0,
   flows: {
+    "features/spaceDisplay/StaffScreenPrivacy.tsx": {
+      flow: "Save the current staff member's display privacy in the selected space",
+      states: { "privacy changed": ["features/spaceDisplay/StaffScreenPrivacy.test.tsx > updates the signed-in staff member’s display privacy in the selected space"] },
+    },
     "features/presence/PresencePrivacySettings.tsx": {
       "flow": "Presence display privacy switches",
       "states": {

@@ -83,7 +83,6 @@ export const registry: AreaRegistry = {
     "features/staff/eventSpeakersApi.ts",
     "features/staff/eventStaffGrantsApi.ts",
     "features/staff/eventTicketing/DeskCollectPanel.tsx",
-    "features/staff/eventTicketing/EventOrdersList.tsx",
     "features/staff/eventTicketing/staffTicketingApi.ts",
     "features/staff/eventTicketingApi.ts",
     "features/staff/eventToolsApi.ts",
@@ -648,14 +647,6 @@ export const registry: AreaRegistry = {
       "pay on phone and emailed link": ["features/staff/eventTicketing/__conditions__/DeskCollect.conditions.test.tsx > pay on phone sends no method and shows the checkout link instead of a receipt","features/staff/eventTicketing/__conditions__/DeskCollect.conditions.test.tsx > emails the pay link and says so"],
       "refusal": ["features/staff/eventTicketing/__conditions__/DeskCollect.conditions.test.tsx > shows a refusal and does not claim the payment was recorded or call the caller back"],
       "double submit": ["features/staff/eventTicketing/__conditions__/DeskCollect.conditions.test.tsx > disables both collect buttons while the first request is in flight: one receipt per click"],
-    } },
-    "features/staff/eventTicketing/EventOrdersList.tsx": { flow: "Staff orders list and orders CSV export", states: {
-      "no orders": ["features/staff/eventTicketing/__conditions__/EventOrdersList.conditions.test.tsx > no orders: says so and offers no export"],
-      "disputed payment": ["features/staff/eventTicketing/__conditions__/EventOrdersList.conditions.test.tsx > a disputed payment is flagged and nothing is cancelled for the staff member"],
-      "unclaimed seats": ["features/staff/eventTicketing/__conditions__/EventOrdersList.conditions.test.tsx > unclaimed seats are listed with who they wait for, and a seat with no email says so"],
-      "exports off": ["features/staff/eventTicketing/__conditions__/EventOrdersList.conditions.test.tsx > exports switched off: no download button"],
-      "export failure": ["features/staff/eventTicketing/__conditions__/EventOrdersList.conditions.test.tsx > asks the report endpoint for this event and says nothing was lost when it fails"],
-      "double submit": ["features/staff/eventTicketing/__conditions__/EventOrdersList.conditions.test.tsx > is disabled while the file is being prepared: one export per click"],
     } },
     "features/staff/eventTicketing/staffTicketingApi.ts": { flow: "Add-ons, sales rules, refund policy, venue fee and pass types", states: {
       "add-on create, edit, delete": ["features/staff/__conditions__/TicketingHooks.conditions.test.tsx > an add-on create, edit and delete each reload the add-on list and the public shop"],

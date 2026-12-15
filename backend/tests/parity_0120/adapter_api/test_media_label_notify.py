@@ -52,16 +52,20 @@ def test_recording_is_opt_in_needs_its_switch_and_expires(monkeypatch):
     from datetime import timedelta
     from django.utils import timezone
     monkeypatch.setattr("apps.devices.services_adapter_recording._presign",
-                        lambda key, ct: {"url": "https://s.test/u", "fields": {}})
+                        lambda key, ct, size, ttl: {"url": "https://s.test/u", "fields": {}})
     monkeypatch.setattr("apps.machines.service_storage.purge_object", lambda key: None)
     case, plain = watching("media-record-off")
     assert plain.data["record"] is False
-    assert case["sim"].post(f"media/{plain.data['id']}/recording", {"content_type": "video/webm"}).status_code == 403
+    body = {"content_type": "video/webm", "size_bytes": 1024}
+    refused = case["sim"].post(f"media/{plain.data['id']}/recording", body)
+    assert (refused.status_code, refused.data["code"]) == (403, "permission_denied")
+    ended = case["client"].delete(f"/api/v1/member/adapter-watch/{plain.data['id']}")
+    assert (ended.status_code, ended.data["status"]) == (200, "ended")
     recorded = case["client"].post(reverse("devices:admin-adapter-watch-create", args=[case["binding_id"]]),
                                    {"record": True}, format="json")
     assert recorded.status_code == 201 and recorded.data["record"] is True
-    stored = case["sim"].post(f"media/{recorded.data['id']}/recording", {"content_type": "video/webm"})
-    assert stored.status_code == 201
+    stored = case["sim"].post(f"media/{recorded.data['id']}/recording", body)
+    assert (stored.status_code, stored.data.get("code")) == (201, None)
     assert purge_recordings(now=timezone.now() + timedelta(days=8)) == 1
     assert AdapterWatch.objects.get(pk=recorded.data["id"]).recording_purged_at is not None
 

@@ -14,14 +14,14 @@ def import_apply_url(makerspace):
 def test_bulk_import_apply_reports_row_integrity_error_and_continues(monkeypatch):
     makerspace = make_space("bulk-hardening-partial")
     admin = make_member("bulk-hardening-partial-admin", makerspace)
-    original_get_or_create = InventoryProduct.objects.get_or_create
+    original_create = InventoryProduct.objects.create
 
-    def flaky_get_or_create(*args, **kwargs):
+    def flaky_create(*args, **kwargs):
         if kwargs.get("name") == "Broken Meter":
             raise IntegrityError("forced inventory conflict")
-        return original_get_or_create(*args, **kwargs)
+        return original_create(*args, **kwargs)
 
-    monkeypatch.setattr(InventoryProduct.objects, "get_or_create", flaky_get_or_create)
+    monkeypatch.setattr(InventoryProduct.objects, "create", flaky_create)
 
     response = authenticated_client(admin).post(
         import_apply_url(makerspace),

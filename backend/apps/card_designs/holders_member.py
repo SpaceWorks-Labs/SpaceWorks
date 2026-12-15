@@ -51,11 +51,15 @@ def term_state(membership):
     return "ended", None
 
 
-def standing(card):
+def is_revoked(card):
     membership = card.membership
-    if card.revoked_at is not None or membership is None or membership.status != "active":
+    return card.revoked_at is not None or membership is None or membership.status != "active"
+
+
+def standing(card):
+    if is_revoked(card):
         return "revoked"
-    state, _term = term_state(membership)
+    state, _term = term_state(card.membership)
     return "expired" if state == "ended" else "valid"
 
 

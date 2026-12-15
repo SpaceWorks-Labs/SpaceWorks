@@ -90,7 +90,7 @@ def test_member_endpoint_matrix(case, authority):
         assert response.status_code in (200, 201), response.data
         audit = AuditLog.objects.filter(actor=actor, makerspace=space)
         if case == "role":
-            assert response.status_code == 200
+            assert (response.status_code, response.data.get("code")) == (200, None)
             assert not audit.exists()  # Reassigning the current role is a no-op.
         elif route[0] != "get":
             assert audit.exists()

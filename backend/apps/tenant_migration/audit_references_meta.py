@@ -92,3 +92,25 @@ AUDIT_META_REFERENCES.update(_reference(
     ("request.accepted", "items[].item_id"),
     ("request.accepted", "items[].product_id"),
 ))
+
+AUDIT_META_REFERENCES.update(_reference(
+    R, "events.Event",
+    ("card_design.badge_restarted", "event_id"),
+    ("card_design.event_reconcile_failed", "event_id"),
+    ("event.reimbursement.deadline_failed", "event_id"),
+    ("event.reimbursement.deadline_deferred", "event_id"),
+))
+AUDIT_META_REFERENCES.update(_reference(
+    R, "card_designs.CardDesign", ("card_design.badge_restarted", "design_id"),
+    ("card_design.event_reconcile_failed", "design_id"),
+))
+AUDIT_META_REFERENCES.update(_reference(
+    R, "payments.Payment", ("machine_service.quote_checkout_close_failed", "payment_id"),
+    ("membership.paid_admission_refused", "payment_id"),
+))
+AUDIT_META_REFERENCES.update(_reference(
+    R, "events.EventRegistration", ("presence.event_attendance_failed", "registration_id"),
+))
+AUDIT_META_REFERENCES.update(_reference(
+    R, "makerspaces.MakerspaceMembership", ("staff_card.roles_sync_failed", "membership_id"),
+))

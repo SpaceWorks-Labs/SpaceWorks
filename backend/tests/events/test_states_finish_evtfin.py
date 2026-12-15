@@ -124,8 +124,12 @@ def test_card_job_preview_and_bulk_job_apply_in_every_event_state(status):
     _space, event, manager, _registration = _desk("efin-bulk-" + status)
     _set(event, status)
     preview = client(manager).post(f"/api/v1/admin/events/{event.pk}/card-jobs/preview", {"roles": ["attendee"]}, format="json")
-    assert preview.status_code == 200 and preview.json()["total"] == 1, preview.content
     job = client(manager).post(f"/api/v1/admin/events/{event.pk}/card-jobs", {"kind": "bulk_per_person"}, format="json")
+    if status == "cancelled":
+        assert (preview.status_code, preview.json()["code"]) == (404, "not_found")
+        assert (job.status_code, job.json()["code"]) == (404, "not_found")
+        return
+    assert preview.status_code == 200 and preview.json()["total"] == 1, preview.content
     assert job.status_code == 201, job.content
     assert (job.json()["kind"], job.json()["state"], job.json()["total"], job.json()["scope_id"]) == (
         "bulk_per_person", "queued", 1, event.pk)

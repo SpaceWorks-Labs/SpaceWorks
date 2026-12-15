@@ -17,7 +17,7 @@ CASES = [(op, key, native) for op, child in OPS.items()
 def test_adapter_staff_media_effect_standing_and_switch(op, key, native, monkeypatch):
     w = world(native)
     url = "https://storage.example.test/private-retained"
-    monkeypatch.setattr("apps.machines.service_storage.presigned_download_url", lambda *a: url)
+    monkeypatch.setattr("apps.machines.service_storage.presigned_download_url", lambda *a, filename: url)
     args, method, body, status = [w.binding.pk], "get", {}, 200
     if op in {"artifacts", "artifact_url"}:
         row = artifact(w)

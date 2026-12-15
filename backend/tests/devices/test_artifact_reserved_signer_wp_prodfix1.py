@@ -143,13 +143,14 @@ def test_real_signer_completion_survives_url_expiry_and_retains_charge_until_bot
     assert objects == {debt.staging_key: b"late"}
     recompute(case["space"], 4)
     failing.clear()
-    assert purge_expired(now=due, space_id=case["space"].pk) == 1
+    retry_at = due + timedelta(hours=1)
+    assert purge_expired(now=retry_at, space_id=case["space"].pk) == 1
     row.refresh_from_db()
     debt.refresh_from_db()
     assert (row.status, row.size_bytes, used(case["space"]), debt.released, debt.cleaning) == ("purged", 4, 0, True, False)
     assert objects == {}
     assert AuditLog.objects.filter(action="devices.adapter_artifact_purged", makerspace=case["space"]).count() == 1
-    assert purge_expired(now=due, space_id=case["space"].pk) == 0
+    assert purge_expired(now=retry_at, space_id=case["space"].pk) == 0
     recompute(case["space"], 0)
     recompute(case["space"], 0)
 

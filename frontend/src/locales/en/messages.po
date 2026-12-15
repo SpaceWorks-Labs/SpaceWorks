@@ -22097,6 +22097,9 @@ msgstr "Download sample PDF"
 msgid "Download scores (CSV)"
 msgstr "Download scores (CSV)"
 
+msgid "Download started"
+msgstr "Download started"
+
 msgid "Download tax receipt (PDF)"
 msgstr "Download tax receipt (PDF)"
 
@@ -25800,6 +25803,9 @@ msgstr "File or job name on the printer"
 
 msgid "File purpose: {filePurpose}. The current form determines the upload policy."
 msgstr "File purpose: {filePurpose}. The current form determines the upload policy."
+
+msgid "File saved"
+msgstr "File saved"
 
 msgid "File selected"
 msgstr "File selected"

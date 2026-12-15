@@ -19,7 +19,7 @@ it("shows the estimate before queueing and downloads only after the job is ready
     if (url.endsWith("/job-1")) return { ...job, status: "ready" };
     return options?.method === "POST" ? job : { results: [] };
   });
-  vi.mocked(savePreparedReport).mockResolvedValue(undefined);
+  vi.mocked(savePreparedReport).mockResolvedValue("saved");
   render(<QueryClientProvider client={new QueryClient()}>
     <ReportExportDialog selection={{ path, query: "format=csv", filename: "audit-trail.csv", title: "Audit trail", format: "csv" }}
       onClose={vi.fn()} />
@@ -30,4 +30,5 @@ it("shows the estimate before queueing and downloads only after the job is ready
   fireEvent.click(await screen.findByRole("button", { name: "Prepare CSV in background" }));
   fireEvent.click(await screen.findByRole("button", { name: "Download CSV" }));
   await waitFor(() => expect(savePreparedReport).toHaveBeenCalledWith(`${path}/jobs/job-1/download`, "audit-trail.csv"));
+  expect(await screen.findByText("File saved")).toHaveAttribute("role", "status");
 });

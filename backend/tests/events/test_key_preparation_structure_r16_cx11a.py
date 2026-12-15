@@ -36,6 +36,10 @@ EXPECTED.update({
     'views_admin_event_detail._prepared.prepared': ('credentials.preparation.prepare_event_credentials',),
     # Ticket-type waitlist (TICKET-WAITLIST): same shape, authority (`_ticket`), preflight, admission, then preparation.
     'views_ticketing_edit._prepared.prepared': ('credentials.preparation.prepare_event_credentials',),
+    'contributions.sponsor_workflow.save_sponsor': ('programme.commands.execute_command',),
+    'contributions.views_sponsor_management.SponsorDetailView.delete': ('contributions.sponsor_workflow.save_sponsor',),
+    'contributions.views_sponsor_management.SponsorDetailView.patch': ('contributions.sponsor_workflow.save_sponsor',),
+    'contributions.views_sponsor_management.SponsorListView.post': ('contributions.sponsor_workflow.save_sponsor',),
 })
 
 

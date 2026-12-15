@@ -37,6 +37,8 @@ def test_every_signed_verb_refuses_each_independent_parent_without_domain_writes
             url += "?binding_id=" + str(case["binding_id"])
         elif operation[0].endswith("time"):
             url += "?nonce=abcdefghijklmnop"
+        elif operation[0].endswith("media-recording"):
+            body = {"content_type": "video/webm", "size_bytes": 123}
         with no_domain_writes():
             response = signed(case, operation, body, url=url)
         expected = (404, "module_disabled") if key == "devices" else (404, "not_found")

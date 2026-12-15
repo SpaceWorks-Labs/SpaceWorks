@@ -82,7 +82,7 @@ ENTRIES = (
        "machine_scope_outcome")),
     P("staff.invitation_revoked_by_migration", gettext_noop("Staff invitation revoked by role migration")),
     P("user.access_restored", gettext_noop("User access restored")),
-    P("user.access_restricted", gettext_noop("User access restricted"), ("status",)),
+    P("user.access_restricted", gettext_noop("User access restricted")),
     P("user.password_changed", gettext_noop("User password changed")),
     P("user.password_reset", gettext_noop("User password reset")),
     P("user.password_reset_via_email", gettext_noop("User password reset via email"), ("method",)),

@@ -73,6 +73,13 @@ export async function assertScreenRetries(row: RouteCase, network: { exchanges: 
       });
     } else {
       const choices = [...new Set(retryControls(row))];
+      const stationSession = row.screen === "EventCheckInStationPage";
+      if (stationSession && action) {
+        for (const name of ["Retry station session", action.button]) {
+          const button = screen.getByRole("button", { name });
+          if (!choices.includes(button)) choices.push(button);
+        }
+      }
       const usesAction = !choices.length && Boolean(action);
       if (usesAction && action) {
         await fillAction(row);
@@ -87,7 +94,8 @@ export async function assertScreenRetries(row: RouteCase, network: { exchanges: 
           if (action) await fillAction(row);
           let control!: HTMLElement;
           await waitFor(() => {
-            const current = usesAction && action ? screen.queryAllByRole("button", { name: action.button }) : retryControls(row);
+            const current = stationSession && label ? screen.queryAllByRole("button", { name: label })
+              : usesAction && action ? screen.queryAllByRole("button", { name: action.button }) : retryControls(row);
             control = current.filter(node => node.textContent === label)[occurrence];
             expect(control).toBeInTheDocument(); expect(control).toBeEnabled();
           });

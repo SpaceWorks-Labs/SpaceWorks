@@ -76,4 +76,5 @@ def save_sponsor(*, event, actor, payload, sponsor_id=None, delete=False):
         "event.programme.sponsor_updated" if sponsor_id else "event.programme.sponsor_created")
     return execute_command(event=event, actor=actor, permission=None, command=action,
         payload={**payload, "sponsor_id": sponsor_id}, expected_version=version, operation_id=operation_id,
-        version_getter=lambda locked: target(locked).version if sponsor_id else 0, execute=mutate)
+        version_getter=lambda locked: target(locked).version if sponsor_id else 0, execute=mutate,
+        capability_command="programme.commands.execute_command")

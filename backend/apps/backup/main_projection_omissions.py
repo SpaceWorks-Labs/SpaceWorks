@@ -12,6 +12,7 @@ OMITTED_OPERATIONAL_MODELS = frozenset({
     'operations.CloudTaskState', 'operations.CloudTickRun', 'operations.CloudTickRateWindow',
     'operations.CloudUsageSample', 'operations.CloudObjectUsageReceipt',
     "operations.AssetGenerationReceipt",  # Source request replay uses source asset and QR identifiers.
+    "operations.ReportExportJob",  # Temporary private renders and their download tickets expire on the source.
     'integrations.EmailProviderWebhookReceipt',
 })
 

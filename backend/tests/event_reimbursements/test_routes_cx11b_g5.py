@@ -41,7 +41,9 @@ def test_reimbursement_route_effect_standing_off_fence_and_restore(index, key, n
     w = world(space, client, url, op.method, body, (op.status, None), audit, check,
               probes=probes, audit_prefix=prefix)
     w.outside = op.name == "member-event-receipt-file-create"
-    cycle(w, key, (404, "feature_disabled" if "." in key else "module_disabled"))
+    # Finance can extend an existing claim while reimbursement intake is off.
+    retained_extension = op.name == "admin-event-reimbursement-claim-extend" and key == "event_reimbursements"
+    cycle(w, key, None if retained_extension else (404, "feature_disabled" if "." in key else "module_disabled"))
 
 pytestmark = ([pytestmark] if not isinstance(pytestmark, list) else pytestmark) + [
     pytest.mark.usefixtures("cx11b_isolated_phase")]

@@ -130,7 +130,7 @@ export const flows: Record<string, EditFlow> = {
   "features/staff/evidenceRetentionApi.ts": {
     flow: "Save evidence object expiry and abandoned-upload cleanup settings.",
     states: {
-      "object age patch": ["features/staff/EvidenceRetentionPanel.test.tsx > sends the numeric tenant override"],
+      "object age patch": ["features/staff/EvidenceRetentionPanel.test.tsx > previews the shorter draft and sends the numeric tenant override only after confirmation"],
       "cleanup opt-in and age patch": ["features/staff/EvidenceRetentionPanel.test.tsx > sends exact partial payloads for opt-in and age"],
       "disabled and inherited policy": ["features/staff/EvidenceRetentionPanel.test.tsx > shows inherited disabled state and the object-only expiry warning"],
       "preview and backlog": ["features/staff/EvidenceRetentionPanel.test.tsx > shows the separate default-off cleanup, its global state and the receipt backlog"],

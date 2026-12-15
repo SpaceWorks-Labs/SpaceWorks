@@ -67,7 +67,7 @@ export const flows: AreaRegistry["flows"] = {
     } },
     "features/staff/InvitationRequestsSection.tsx": { flow: "Invite or decline an invitation request", states: {
       "ordered, controls on pending": ["features/staff/InvitationRequestsSection.test.tsx > lists the queue with controls only on pending rows"],
-      "invite or decline": ["features/staff/InvitationRequestsSection.test.tsx > invites with the chosen role and declines through their endpoints"],
+      "invite or decline": ["features/staff/InvitationRequestsSection.test.tsx > invites only as Member and confirms a decline before posting"],
     } },
     "features/staff/MakerspaceArchiveRequestPanel.tsx": { flow: "Request archiving of a space", states: {
       "file a bounded reason": ["features/staff/MakerspaceArchiveRequestPanel.test.tsx > shows the empty state and files a bounded reason"],
@@ -152,10 +152,10 @@ export const flows: AreaRegistry["flows"] = {
       "active term: cancel confirms first; expired term shown as a word": ["features/staff/MembershipPlansSection.test.tsx > shows the member's terms, starts a new one on the chosen plan and cancels the active one"],
     } },
     "features/staff/MembersPanel.tsx": { flow: "Approve, decline, invite and revoke members", states: {
-      "approve": ["features/staff/MembersPanel.test.tsx > approves with the role the dropdown shows, without the dropdown being touched", "features/staff/MembersPanel.test.tsx > sends an optional plan with approval"],
+      "approve": ["features/staff/MembersPanel.test.tsx > approves as Member even when staff roles are listed first", "features/staff/MembersPanel.test.tsx > sends an optional plan with approval"],
       "invite": ["features/staff/MembersPanel.test.tsx > invites with the shown role, and posts a changed one"],
       "cancel invitation": ["features/staff/MembersPanel.test.tsx > lists invitations with the module off and lets staff cancel one"],
-      "decline or revoke confirm": ["features/staff/MembersPanel.test.tsx > posts decline and revoke reasons only after confirmation"],
+      "decline or revoke confirm": ["features/staff/MembersPanel.test.tsx > posts decline and revoke reasons only after confirmation and refreshes affected views"],
     } },
     "features/staff/MembershipAdmissionReview.tsx": { flow: "Review a membership application", states: {
       "hold": ["features/staff/MembershipAdmissionReview.hold.test.tsx > puts an application on hold with a note and an optional date", "features/staff/MembershipAdmissionReview.hold.test.tsx > a held application shows its note and resumes"],

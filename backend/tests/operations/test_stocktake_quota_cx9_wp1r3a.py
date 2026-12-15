@@ -2,6 +2,8 @@
 import ast
 from datetime import timedelta
 from pathlib import Path
+from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 import pytest
 from django.contrib import admin
@@ -11,18 +13,24 @@ from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.managed_hosting.extra_quota_counters import COUNTERS, month_start
-from apps.managed_hosting.extra_quotas import ExtraQuotaReached
 from apps.makerspaces.limit_modules import KEY_MODULE
+from apps.operations import stocktake_discipline
 from apps.operations.models import StocktakeSchedule, StocktakeSession
 from tests.limits_0120.admin_capacity_helpers_cx7 import bound_form
 from tests.modules.switch_matrix_object_helpers import object_world, response_pair, rolled_back
 from tests.operations.route_support_cx11b_g4 import snapshot
-from tests.operations.test_scheduled_stocktake_quota_cx7 import dispatch
 from tests.r2_superadmin_local.helpers import superadmin
 from tests.return_helpers import make_space
 
 pytestmark = [pytest.mark.django_db, pytest.mark.area_stocktake, pytest.mark.area_inventory]
 APPS = Path(__file__).resolve().parents[2] / "apps"
+
+
+def dispatch_scheduled(space, schedule):
+    now, tz = timezone.now(), ZoneInfo(space.timezone)
+    reminder = SimpleNamespace(subject=f"{schedule.pk}:{schedule.next_due}")
+    message = stocktake_discipline.build(space, reminder, now, tz)
+    return stocktake_discipline.dispatch(space, reminder, message, now, tz)
 
 
 def creators():
@@ -75,17 +83,20 @@ def test_each_creator_shares_the_real_monthly_counter_and_refuses_without_writes
     def attempt(index, admitted):
         audits = AuditLog.objects.count()
         before = snapshot()
+        before_schedules = list(StocktakeSchedule.objects.order_by("pk").values())
         if creator.startswith("manual"):
             response = client.post(reverse("stocktakes", args=[space.pk]), {"notes": "Manual " + str(index)}, format="json")
             assert response_pair(response) == ((201, None) if admitted else (409, "stocktake_sessions_monthly_quota_reached"))
         elif creator == "scheduled":
-            if admitted:
-                dispatch(space, schedule)
-            else:
-                with pytest.raises(ExtraQuotaReached) as refused:
-                    dispatch(space, schedule)
-                assert (refused.value.status_code, str(refused.value.detail["code"])) == (
-                    409, "stocktake_sessions_monthly_quota_reached")
+            previous_due = schedule.next_due
+            result = dispatch_scheduled(space, schedule)
+            if not admitted:
+                assert result.scheduled is False
+                audit = AuditLog.objects.get(makerspace=space, action="stocktake.schedule_skipped", target_id=str(schedule.pk))
+                schedule.refresh_from_db()
+                assert schedule.next_due > previous_due
+                assert audit.meta == {"reason": "stocktake_sessions_monthly_quota_reached",
+                                      "due": previous_due.isoformat(), "next_due": schedule.next_due.isoformat()}
         else:
             row = StocktakeSession(makerspace=space, started_by=root, notes="Control " + str(index))
             _, model_admin, request, _ = bound_form(row, root)
@@ -94,7 +105,18 @@ def test_each_creator_shares_the_real_monthly_counter_and_refuses_without_writes
             with pytest.raises(PermissionDenied):
                 model_admin.add_view(request)
         if not admitted:
-            assert snapshot() == before
+            after = snapshot()
+            if creator == "scheduled":
+                assert AuditLog.objects.count() == audits + 1
+                expected_schedules = [
+                    {**row, "next_due": schedule.next_due} if row["id"] == schedule.pk else row
+                    for row in before_schedules
+                ]
+                assert list(StocktakeSchedule.objects.order_by("pk").values()) == expected_schedules
+                for model in (StocktakeSchedule, AuditLog):
+                    before.pop(model._meta.label)
+                    after.pop(model._meta.label)
+            assert after == before
         elif creator != "control":
             assert list(AuditLog.objects.order_by("pk").values_list("action", flat=True)[audits:]) == [
                 "stocktake.scheduled" if creator == "scheduled" else "stocktake.created"]

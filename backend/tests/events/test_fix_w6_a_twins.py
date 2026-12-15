@@ -30,8 +30,8 @@ def test_twin_presentation_with_renamed_keys_breaks_the_contract(monkeypatch):
         presentation.test_presentation_get_uses_the_declared_field_names()
 
 
-def _assert_lookup_rewrite(monkeypatch, request_for, foreign_id, missing_id, model_name):
-    # With the stock lookup restored, the shared handler alone hides its model-specific miss.
+def _assert_lookup_rewrite(monkeypatch, request_for, foreign_id, missing_id, model_name, *, early_concealment=False):
+    # Check the actual route before exercising the legacy lookup boundary.
     foreign = request_for(foreign_id)
     missing = request_for(missing_id)
     assert foreign.status_code == missing.status_code == 404
@@ -39,6 +39,11 @@ def _assert_lookup_rewrite(monkeypatch, request_for, foreign_id, missing_id, mod
     assert foreign.json()["detail"] == "Not found."
     assert foreign.content == missing.content
 
+    if early_concealment:
+        # Reach the legacy view lookup in the mutation control. The real
+        # write route has already proved that early admission conceals it.
+        monkeypatch.setattr("apps.tenant_migration.middleware.tenant_target_absent", lambda *args: False)
+        assert request_for(missing_id).content == foreign.content
     monkeypatch.setattr("apps.hardware_requests.exceptions.bare_lookup_miss", lambda response: response)
     foreign = request_for(foreign_id)
     leaked = request_for(missing_id)
@@ -81,7 +86,7 @@ def test_twin_event_card_get_object_or_404_is_the_oracle(monkeypatch):
     def request_for(pk):
         return send(world.fsm, "admin-event-id-card-photo", {"pk": pk}, {"content_type": "image/png"})
 
-    _assert_lookup_rewrite(monkeypatch, request_for, world.ec.pk, ABSENT, "EventIdCard")
+    _assert_lookup_rewrite(monkeypatch, request_for, world.ec.pk, ABSENT, "EventIdCard", early_concealment=True)
 
 
 def test_twin_native_ticket_without_the_origin_lookup_is_refused(monkeypatch):

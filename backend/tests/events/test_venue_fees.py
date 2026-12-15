@@ -17,9 +17,9 @@ from tests.events.orders_helpers import l6_space, make_staff, verified
 pytestmark = pytest.mark.django_db
 
 
-def _draft(space, hours=3):
+def _draft(space, hours=3, *, payer=None):
     starts = timezone.now() + timedelta(days=2)
-    return Event.objects.create(makerspace=space, title="Outside meetup", starts_at=starts,
+    return Event.objects.create(makerspace=space, created_by=payer, title="Outside meetup", starts_at=starts,
                                 ends_at=starts + timedelta(hours=hours), registration_audience="accounts",
                                 is_public=True, status="draft")
 
@@ -31,7 +31,7 @@ def _put(staff, event, body):
 def test_custom_flat_fee_is_charged_on_publish(django_capture_on_commit_callbacks):
     space = l6_space()
     staff, organiser = make_staff(space), verified("organiser")
-    event = _draft(space)
+    event = _draft(space, payer=organiser)
     response = _put(staff, event, {"payer_id": organiser.pk, "mode": "custom", "basis": "flat", "amount": "50.00"})
     assert response.status_code == 200, response.data
     assert response.data["quote_total"] == "50.00"
@@ -52,7 +52,7 @@ def test_room_override_beats_space_default_per_hour():
     default = PricingDefault.objects.create(makerspace=space, domain="events", mode="paid")
     PricingDefaultLine.objects.create(default=default, component="venue_fee_per_hour", amount=Decimal(10))
     room = BookableSpace.objects.create(makerspace=space, name="Hall")
-    event = _draft(space, hours=3)
+    event = _draft(space, hours=3, payer=organiser)
     assert _put(staff, event, {"payer_id": organiser.pk, "mode": "inherit"}).data["quote_total"] == "30.00"
     PriceOverride.objects.create(makerspace=space, domain="events", component="venue_fee_per_hour",
                                  target_type="bookable_space", room=room, mode="custom", amount=Decimal(4))
@@ -63,12 +63,13 @@ def test_room_override_beats_space_default_per_hour():
 def test_free_fee_raises_nothing_and_switch_off_refuses(django_capture_on_commit_callbacks):
     space = l6_space()
     staff, organiser = make_staff(space), verified("organiser")
-    event = _draft(space)
-    _put(staff, event, {"payer_id": organiser.pk, "mode": "free"})
+    event = _draft(space, payer=organiser)
+    assert _put(staff, event, {"payer_id": organiser.pk, "mode": "free"}).status_code == 200
     with django_capture_on_commit_callbacks(execute=True):
         services.publish(event, actor=staff)
     assert EventVenueFee.objects.get().status == "free"
     assert not Payment.objects.filter(subject_type="event_venue_fee").exists()
     off = l6_space("off", features=[])
     other = _draft(off)
-    assert _put(make_staff(off), other, {"payer_id": organiser.pk, "mode": "free"}).status_code == 404  # off switch: no surface (#95)
+    response = _put(make_staff(off), other, {"payer_id": organiser.pk, "mode": "free"})
+    assert (response.status_code, response.data["code"]) == (404, "feature_disabled")

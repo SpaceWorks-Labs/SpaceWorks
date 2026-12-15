@@ -33,8 +33,11 @@ beforeEach(() => {
     modules: ["membership", "member_accounts"], features: [],
   } as unknown as Awaited<ReturnType<typeof bootstrapTenant>>);
   vi.mocked(refreshAccessToken).mockResolvedValue(true);
-  vi.mocked(tenantPublicRequest).mockImplementation(async (_slug, path) => path.endsWith("/membership-plans")
-    ? [] : { join_mode: "approval", payment_timing: "after_activation", joining_fee: "0.00" });
+  vi.mocked(tenantPublicRequest).mockImplementation(async (_slug, path) => {
+    if (path.endsWith("/membership-plans")) return [];
+    if (path.endsWith("/member-units")) return { levels: [], units: [], selected: null, plan_ids: null };
+    return { join_mode: "approval", payment_timing: "after_activation", joining_fee: "0.00" };
+  });
 });
 
 it.each([true, false])("P4-1 replaces the member area until password rotation (session restored: %s)", async restoresSession => {
@@ -126,7 +129,8 @@ it("P4-8 waits for session restoration before requesting member rows and payment
   expect(request.mock.calls.filter(([path]) => privatePaths.includes(path))).toHaveLength(0);
   await act(async () => resolve(true));
   await waitFor(() => {
-    for (const path of privatePaths) expect(request).toHaveBeenCalledWith(path);
+    for (const path of privatePaths.slice(0, 2)) expect(request).toHaveBeenCalledWith(path);
+    expect(request).toHaveBeenCalledWith(privatePaths[2], { signal: expect.any(AbortSignal) });
   });
 });
 

@@ -32,12 +32,12 @@ async function attachmentWorker() {
   return { worker, scope };
 }
 
-async function saveBrowserAttachment(path: string, filename: string): Promise<true> {
+async function saveBrowserAttachment(path: string, filename: string): Promise<"started"> {
   const localWorker = await attachmentWorker().catch(() => null);
   if (!localWorker) {
     // An authenticated GET can reach the API on split hosts under form-action 'self'.
     await guardNetwork(saveStaffDownload(path, filename));
-    return true;
+    return "started";
   }
   const action = new URL(`${API_V1_URL}${path}`, window.location.origin);
   const { ticket } = await staffRequest<{ ticket: string }>(`${path}-ticket`, { method: "POST" });
@@ -62,14 +62,14 @@ async function saveBrowserAttachment(path: string, filename: string): Promise<tr
     const anchor = document.createElement("a");
     anchor.href = attachment.href;
     anchor.click();
-    return true;
+    return "started";
   } finally {
     channel.port1.close();
   }
 }
 
-/** Stream into the chosen file on browsers that expose a native file writer. */
-export async function savePreparedReport(path: string, filename: string): Promise<true | undefined> {
+/** Report a saved file after the native writer closes, or a started browser download. */
+export async function savePreparedReport(path: string, filename: string): Promise<"started" | "saved" | undefined> {
   const browser = window as ExportFileWindow;
   if (!browser.showSaveFilePicker) return saveBrowserAttachment(path, filename);
   let file;
@@ -105,5 +105,5 @@ export async function savePreparedReport(path: string, filename: string): Promis
     return saveBrowserAttachment(path, filename);
   }
   await response.body.pipeTo(writer);
-  return true;
+  return "saved";
 }

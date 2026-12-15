@@ -132,6 +132,7 @@ MIDDLEWARE = [
     # Platform IP rules, automatic blocks and Turnstile on sign-in views only (S-C); before
     # axes so a refused request never reaches a credential check.
     "apps.accounts.ip_guard_middleware.LoginIPGuardMiddleware",
+    "apps.tenant_migration.middleware.SourceMigrationRefusalMiddleware",
     "axes.middleware.AxesMiddleware",
     # Masks tenant PII for a superadmin inside a space's staff routes (owner decision #115).
     "apps.accounts.platform_tenant_pii.PlatformTenantPiiMiddleware",

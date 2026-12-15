@@ -7,7 +7,7 @@ summary: Prepare, update with the installer or runner, verify readiness and know
 
 # Upgrade SpaceWorks safely
 
-An upgrade targets a newer release. To go back, use `scripts/update.sh --rollback` to restore the previous release with its pre-update database snapshot.
+An upgrade targets a newer release. `scripts/update.sh --rollback` can restore the previous release and its database snapshot if the activity check passes.
 
 ```mermaid
 flowchart TD
@@ -17,7 +17,9 @@ flowchart TD
   D --> E{"Healthy and ready?"}
   E -- "Yes" --> F["Verify, then resume deploys"]
   E -- "No" --> G["Images roll back by themselves; database stays migrated"]
-  G --> H["Fix forward, or run --rollback to restore the previous database and release"]
+  G --> H{"Post-update database activity?"}
+  H -- "Yes" --> I["Roll forward with a fixed release"]
+  H -- "No" --> J["Run --rollback to restore the previous database and release"]
 ```
 
 ## Before you update
@@ -56,7 +58,7 @@ Useful options: `--no-module-changes` (images only), `--modules-only`, `--all-mo
 ## If something goes wrong
 
 - **A failed update** restarts the previous application images by itself. Forward migrations stay applied, and the pre-update dump stays in `backups/`.
-- **To restore the previous release**, run `bash scripts/update.sh --rollback` or choose option **8** in the installer. Restore the matching object-storage backup separately if you also need to recover uploaded files. See [Database recovery after an update](../update-recovery.md).
+- **To restore the previous release**, run `bash scripts/update.sh --rollback` or choose option **8** in the installer. If the activity check refuses, roll forward with a fixed release. Use a matching object-storage backup to recover uploaded files. See [Database recovery after an update](../update-recovery.md).
 
 > **Warning** `--force` does not override the downgrade refusal. It fails with `Refusing release downgrade` before touching anything.
 

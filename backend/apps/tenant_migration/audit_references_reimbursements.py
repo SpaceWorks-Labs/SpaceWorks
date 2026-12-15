@@ -9,9 +9,12 @@ _INERT = AuditReference(AuditReferenceDisposition.SOURCE_LOCAL_SNAPSHOT, None, "
 
 EDGES = dict.fromkeys((
     ('finance.event_payout.held', 'obligation_id'),
+    ('finance.event_payout.hold_released', 'obligation_id'),
     ('event.registration_attendance_corrected', 'correction_id'),
     ('event.form_revised', 'stage_form_id'),
     ('event.reimbursement.claim_cancelled', 'cancellation_revision_id'),
+    ('event.reimbursement.deadline_deferred', 'request_id'),
+    ('event.reimbursement.deadline_failed', 'request_id'),
     ('event.reimbursement.module_purge_no_liability', 'claim_id'),
     ('event.reimbursement.requested', 'request_id'),
     ('event.stage_file.attached', 'asset_id'),
@@ -31,6 +34,10 @@ EDGES = dict.fromkeys((
     ('event.stage_form.opened', 'assignment_id'),
     ('event.stage_form.overdue', 'assignment_id'),
     ('event.stage_form.rescheduled', 'assignment_id'),
+    ('event.stage_form.reopened', 'assignment_id'),
+    ('event.stage_form.reopened', 'stage_form_id'),
+    ('event.stage_form.reopened', 'new_pinned_form_revision_id'),
+    ('event.stage_form.reopened', 'old_pinned_form_revision_id'),
     ('event.stage_form.response_locked', 'response_id'),
     ('event.stage_form.response_recovered', 'assignment_id'),
     ('finance.attachment.attached', 'asset_id'),

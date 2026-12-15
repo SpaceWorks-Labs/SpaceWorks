@@ -26,8 +26,7 @@ class Command:
     owner: str
     status: int
     audits: tuple          # exact ordered audit actions of one success
-    # Optional (non-core) module key whose switch-off answers 404 module_disabled. Empty for
-    # core modules (request_workflow is core and cannot be switched off), so there is no off state.
+    # Optional feature switch. Existing problem reports remain triageable until settled.
     gate: str
     # Refusal kinds proven in an independent world each. Allowed values:
     #   input   - dict poison on `poison` field -> 400 with the exact field code
@@ -43,6 +42,7 @@ class Command:
     notices: tuple = ()
     # Whether the route names its makerspace (decides the no-standing answer).
     tenant_path: bool = False
+    after_notices: tuple = ()  # Post-commit workflow audit rows with the command actor.
 
 
 INTENTS = ("notification.intent_created", "notification.intent_created")  # measured in ib1r-8
@@ -55,11 +55,13 @@ COMMANDS = (
     Command("lending_handover", HANDOVER + "AssignBoxView", 200, ("box.assigned", "box.scanned"),
             "", ("input", "state", "action"), ("box_code", "invalid")),
     Command("lending_review", DEPTH + "StaffRequestCancelView", 200, ("request.cancelled",), "",
-            ("input", "state", "action", "tenant"), ("reason", "invalid"), notices=INTENTS, tenant_path=True),
-    Command("problem_reports", PROBLEMS + "ProblemReportResolveView", 200, ("public_problem.resolved",),
-            "reports", ("absent", "action", "tenant"), tenant_path=True),
+            ("input", "state", "action", "tenant"), ("reason", "invalid"), notices=INTENTS, tenant_path=True,
+            after_notices=("loan.charge_checked",)),
+    Command("problem_reports", PROBLEMS + "ProblemReportResolveView", 200,
+            ("problem_report.triaged", "public_problem.resolved"),
+            "inventory.self_checkout", ("absent", "action", "tenant"), tenant_path=True),
     Command("problem_reports", PROBLEMS + "ProblemReportTriageView", 200, ("problem_report.triaged",),
-            "reports", ("input", "state", "action", "tenant"), ("outcome", "invalid_choice"), tenant_path=True),
+            "inventory.self_checkout", ("input", "state", "action", "tenant"), ("outcome", "invalid_choice"), tenant_path=True),
 )
 BY_OWNER = {(row.owner, row.method): row for row in COMMANDS}
 

@@ -3,7 +3,7 @@
 import logging
 
 from django.db import transaction
-from django.db.models import CharField, Exists, OuterRef, Q
+from django.db.models import CharField, Exists, F, OuterRef, Q
 from django.db.models.functions import Cast
 from django.utils import timezone
 
@@ -53,7 +53,7 @@ def resume_refund_dispatches(now=None, *, makerspace_id=None):
                 if not allowed:
                     continue
                 refunds = pending.filter(payment__makerspace_id=space_id).select_related("payment__makerspace")
-                _recover_batch(refunds.order_by("pk"), now)
+                _recover_batch(refunds.order_by(F("dispatch_attempted_at").asc(nulls_first=True), "pk"), now)
         except Exception as exc:  # One tenant cannot stop recovery for the others.
             logger.error("refund_dispatch_recovery_failed", extra={"makerspace_id": space_id,
                                                                    "failure_type": type(exc).__name__})
@@ -74,7 +74,7 @@ def _recover_batch(refunds, now):
                 _audit_blocked(refunds, refund, "provider_capture_unavailable")
                 continue
             attempts += 1
-            dispatch_refund(refund, actor=None, now=now, lookup_first=True)
+            dispatch_refund(refund, actor=None, now=now)
         except Exception as exc:  # A failed refund cannot stop recovery for the others.
             logger.error("refund_dispatch_recovery_row_failed", extra={
                 "makerspace_id": refund.payment.makerspace_id, "refund_id": refund.pk,

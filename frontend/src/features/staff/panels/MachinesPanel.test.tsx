@@ -6,6 +6,24 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrinterPool } from "../../../generated/api";
 import type { Machine, MachineStatus, MachineType } from "../machinesApi";
 import { MachinesPanel } from "./MachinesPanel";
+import { PublicPrinterQueueSetup } from "./machine/PublicPrinterQueueSetup";
+
+it("enables public print intake for the selected space and refreshes both public lists", async () => {
+  const path = "/admin/makerspaces/7/machine-service/public-printer-queue";
+  staffRequest.mockImplementation(async (_path: string, options?: RequestInit) => ({
+    id: options?.method === "POST" ? 4 : null, enabled: options?.method === "POST",
+  }));
+  const client = new QueryClient();
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  render(<QueryClientProvider client={client}><PublicPrinterQueueSetup makerspaceId={7} /></QueryClientProvider>);
+  const toggle = await screen.findByRole("switch", { name: "Accept public print requests" });
+  expect(toggle).not.toBeChecked();
+  fireEvent.click(toggle);
+  await waitFor(() => expect(toggle).toBeChecked());
+  expect(staffRequest).toHaveBeenCalledWith(path, { method: "POST", body: JSON.stringify({ enabled: true }) });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["public-printer-queues"] });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["public-machine-job-types"] });
+});
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 

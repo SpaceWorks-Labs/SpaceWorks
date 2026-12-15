@@ -112,7 +112,7 @@ def test_document_url_signs_an_attachment_filename_with_its_extension(monkeypatc
             size_bytes=87, uploaded_by=w.manager,
         )
         route = "admin-maintenance-log-document-url"
-        expected = f"maintenance-document-{document.pk}.pdf"
+        disposition = f'attachment; filename="maintenance-log-{log.pk}-doc-{document.pk}.pdf"'
         monkeypatch.setattr(maintenance_storage, "_public_client", lambda: signer)
     else:
         document = MachineDocument.objects.create(
@@ -121,7 +121,7 @@ def test_document_url_signs_an_attachment_filename_with_its_extension(monkeypatc
             content_type="application/pdf", size_bytes=100, uploaded_by=w.manager,
         )
         route = "admin-machine-document-url"
-        expected = "Guide%20caf%C3%A9.pdf"
+        disposition = "attachment; filename*=utf-8''Guide%20caf%C3%A9.pdf"
         monkeypatch.setattr(machine_storage, "_public_client", lambda: signer)
 
     response = authenticated_client(w.manager).get(reverse(route, args=[document.pk]))
@@ -131,7 +131,7 @@ def test_document_url_signs_an_attachment_filename_with_its_extension(monkeypatc
     query = parse_qs(url.query)
     assert url.path.endswith(f"/{document.object_key}")
     assert query["X-Amz-Signature"]
-    assert query["response-content-disposition"] == [f"attachment; filename*=UTF-8''{expected}"]
+    assert query["response-content-disposition"] == [disposition]
 
 
 @pytest.mark.parametrize("masked_fields", [{"telegram_handle": MASK}, {"email": MASK, "phone": MASK}])

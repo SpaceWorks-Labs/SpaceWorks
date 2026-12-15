@@ -90,11 +90,11 @@ def test_five_failures_in_a_row_switch_a_room_off_and_tell_staff(django_capture_
     for status in ("failed",) * 4:
         NotificationDeliveryLog.objects.create(makerspace=space, channel="telegram", destination=room,
                                                feature="hardware_requests", event="submitted", text_body="x",
-                                               status=status)
+                                               status=status, attempts=1, error="notification_delivery_failed")
     assert not destination_health.dead(room)
     NotificationDeliveryLog.objects.create(makerspace=space, channel="telegram", destination=room,
                                            feature="hardware_requests", event="submitted", text_body="x",
-                                           status="failed")
+                                           status="failed", attempts=1, error="notification_delivery_failed")
     with django_capture_on_commit_callbacks(execute=True):
         assert destination_health.disable_dead_destinations_task()["disabled"] == 1
     room.refresh_from_db()

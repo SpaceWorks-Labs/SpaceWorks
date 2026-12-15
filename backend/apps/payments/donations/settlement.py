@@ -11,7 +11,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
-from .gates import require_fundraising_locked
+from .gates import donation_write, require_fundraising_locked
 
 logger = logging.getLogger(__name__)
 SETTLED = ("paid_online", "paid_offline")
@@ -27,9 +27,14 @@ def resume_settlement(payment):
             return mark_gift(payment.subject_id, payment.status)
         return mark_sponsorship(payment.pk, payment.subject_id, payment.status)
     except Exception as exc:
-        audit.record(None, "donation.settlement_failed", makerspace=payment.makerspace, target=payment,
-                     meta={"subject_type": payment.subject_type, "subject_id": payment.subject_id,
-                           "failure_type": type(exc).__name__})
+        try:
+            with donation_write(payment.makerspace_id, key=None) as space:
+                audit.record(None, "donation.settlement_failed", makerspace=space, target=payment,
+                             meta={"subject_type": payment.subject_type, "subject_id": payment.subject_id,
+                                   "failure_type": type(exc).__name__})
+        except Exception as audit_failure:
+            logger.warning("donation_settlement_audit_failed", extra={
+                "payment_id": payment.pk, "failure_type": type(audit_failure).__name__})
         logger.warning("donation_settlement_failed", extra={
             "payment_id": payment.pk, "failure_type": type(exc).__name__})
         return None

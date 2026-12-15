@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Capture with the pinned image and prove the database name/OID/UUID as its owner.
 rollback_state_run() {
-  local action="$1" database="$2" database_oid="$3" database_uuid="$4" input="${5:-}" facts=("${@:6}")
+  local action="$1" database="$2" database_oid="$3" database_uuid="$4" input="${5:-}"
   local tools="${ROLLBACK_TOOLS:-$UPDATE_SCRIPT_DIR/installer}" mounts=() url='' mode=direct user='' password=''
   local no_pathconv="${MSYS_NO_PATHCONV:-}"
   if [[ "$(deployment_value SPACEWORKS_DATABASE)" == external ]]; then
@@ -28,7 +28,7 @@ rollback_state_run() {
     "${COMPOSE[@]}" run --rm --no-deps -T --user 0:0 --entrypoint python \
     -e SW_ROLLBACK_OWNER_URL -e SW_ROLLBACK_OWNER_USER -e SW_ROLLBACK_OWNER_PASSWORD -e DATABASE_CONNECTION_MODE \
     -v "$tools:/rollback-state:ro" "${mounts[@]}" "$APP_SERVICE" \
-    /rollback-state/rollback-state.py "$action" "$database" "$database_oid" "$database_uuid" "$backup_name" "${facts[@]}"
+    /rollback-state/rollback-state.py "$action" "$database" "$database_oid" "$database_uuid" "$backup_name"
 }
 
 create_rollback_snapshot() {
@@ -43,58 +43,38 @@ create_rollback_snapshot() {
   fi
 }
 
-rollback_report_path() {
-  printf '%s/backups/before-rollback-%s.loss.json\n' "$ROOT" "${backup_name%%.*}"
+post_update_activity() {
+  printf '%s\n' 'rollback_post_update_activity: Post-update activity exists. Roll forward with a fixed release instead.' >&2
+  return 65
 }
 
-describe_rollback_report() {
-  python3 -I - "$1" "$backup_name" <<'PY'
-from collections import defaultdict
-import json
-from pathlib import Path
-import sys
-
-path, backup = sys.argv[1:]
-with Path(path).open(encoding="utf-8") as source:
-    report = json.load(source)
-assert (report["schema"], report["backup"]) == (1, backup)
-for field, heading in (("authority", "Access and permission changes"),
-                       ("reconciliation", "Open money reconciliation items")):
-    groups = defaultdict(list)
-    for item in report[field]:
-        key = (item["before"] or item["after"])["id"] if field == "authority" else item["id"]
-        groups[item["table"]].append(str(key))
-    if groups:
-        print(f"{heading}:")
-    for table, ids in sorted(groups.items()):
-        print(f"  {table} ({len(ids)}): {', '.join(ids)}")
-sys.exit(10 if report["authority"] or report["reconciliation"] else 0)
-PY
+check_rollback_activity() {
+  case "$proof" in
+    dirty) post_update_activity ;;
+    checkpoint) rollback_state_run compare "$name" "$oid" "$uuid" "$ROOT/.spaceworks-rollback.json" ;;
+    *) printf '%s\n' 'rollback_state_unverified: No verified migration checkpoint.' >&2; return 1 ;;
+  esac
 }
 
-check_rollback_loss() {
-  local mode="$1" report temporary status=0
-  report="$(rollback_report_path)"
-  [[ ! -L "$report" ]] || die 'The post-update loss report is redirected.'
-  temporary="$(mktemp "$ROOT/backups/.rollback-loss.XXXXXX")" || die 'Cannot create the private rollback report.'
-  if ! rollback_state_run compare "$name" "$oid" "$uuid" "$ROOT/backups/$backup_name.state.json" > "$temporary"; then
-    rm -f -- "$temporary"
-    die 'rollback_state_unverified: Cannot check post-update changes.'
-  fi
-  describe_rollback_report "$temporary" || status=$?
-  if [[ "$status" == 10 && "$ACCEPT_POST_UPDATE_LOSS" != 1 ]]; then
-    rm -f -- "$temporary"
-    printf '%s\n' 'rollback_post_update_loss: Review the rows above and pass --accept-post-update-loss to proceed.' >&2
-    return 65
-  fi
-  if [[ "$status" != 0 && "$status" != 10 ]]; then
-    rm -f -- "$temporary"
-    die 'rollback_state_unverified: Cannot read the report of post-update changes.'
-  fi
-  if [[ "$mode" == preserve ]]; then
-    mv -fT -- "$temporary" "$report" || die 'Cannot preserve the report of post-update changes.'
-    say "Kept the post-update report at backups/${report##*/}."
-  else
+check_update_backup_before_migration() {
+  # Old writers can commit between the dump and the stop. Such an update can
+  # proceed, but will never get a checkpoint that would hide those writes.
+  UPDATE_ROLLBACK_ACTIVITY=0
+  rollback_state_run compare-backup "$@" "$ROOT/backups/$backup_name.state.json" || UPDATE_ROLLBACK_ACTIVITY=1
+}
+
+checkpoint_migrated_release() {
+  local rollback_image="$MAKERSPACE_BACKEND_IMAGE:$version" temporary status=0
+  if [[ "$UPDATE_ROLLBACK_ACTIVITY" == 0 ]]; then
+    temporary="$(mktemp "$ROOT/backups/.rollback-checkpoint.XXXXXX")" || return
+    rollback_state_run arm "$@" > "$temporary" || status=$?
+    if [[ "$status" == 0 ]]; then
+      rollback_record checkpoint < "$temporary" || status=$?
+      rm -f -- "$temporary"
+      return "$status"
+    fi
     rm -f -- "$temporary"
   fi
+  rollback_record activity || return
+  warn 'Rollback is unavailable for this update. Roll forward with a fixed release if needed.'
 }

@@ -133,5 +133,30 @@ SOURCE_LOCAL_AUDIT_EDGES = frozenset(
         ("storage.bucket_binding_migrated", "receipt_id"),
         ("storage.bucket_handoff_resumed", "receipt_id"),
         ("storage.legacy_receipt_bound", "receipt_id"),
+        # Control-plane changes and source-only jobs, credentials and cleanup history.
+        ("api_client.updated", "after.makerspace_id"),
+        ("booking.staff_grant_email_failed", "invite_id"),
+        ("card.photo_cleanup_discarded", "job_id"),
+        ("devices.adapter_safety_failed", "binding_id"),
+        ("event.website_revisions_pruned", "revision_ids"),
+        ("event_badge.printed", "job_id"),
+        ("managed_hosting.plan_assigned", "previous_plan_id"),
+        ("organization.membership_created", "user_id"),
+        ("presence.anthias_player_removed", "cleanup_failed_asset_ids"),
+        ("presence.anthias_purge_cleanup_failed", "cleanup_failed_asset_ids"),
+        ("presence.anthias_synced", "skipped_display_ids"),
+        ("procurement.receipt_delete_failed", "makerspace_id"),
+        ("procurement.receipt_delete_failed", "receipt_id"),
+        ("space_control.schedule_cancelled", "scheduled_by_id"),
+        ("wallet_pass.push_failed", "pass_id"),
+        ("warranty.document_delete_failed", "document_id"),
+        ("warranty.document_delete_failed", "makerspace_id"),
+        # Document asset UUIDs are external asset identities, not row PKs.
+        ("card_design.background_updated", "asset_id"),
+        ("card_design.image_uploaded", "asset_id"),
+        ("card_design.watermark_updated", "asset_id"),
+        ("donation.settlement_failed", "subject_id"),  # Polymorphic ledger subject.
+        ("event.mentor_help.assigned", "request_id"),
+        ("member.project_invite_cancelled", "project_id"),  # Account-level history.
     }
 )

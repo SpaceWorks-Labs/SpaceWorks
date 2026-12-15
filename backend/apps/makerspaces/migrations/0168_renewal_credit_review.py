@@ -16,6 +16,6 @@ class Migration(migrations.Migration):
         ),
         migrations.AddField(
             model_name="volunteercredit", name="applied_renewal_currency",
-            field=models.CharField(max_length=3, blank=True, default=""),
+            field=models.CharField(max_length=3, blank=True, default="", db_default=""),
         ),
     ]

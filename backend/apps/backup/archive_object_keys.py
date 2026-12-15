@@ -18,4 +18,11 @@ EXTRA_NON_OBJECT_KEY_FIELDS = frozenset({
     ("payments.DonationPledge", "idempotency_key"),
     # Digest of the provider payment identifier used to anchor a refund to its capture.
     ("payments.Refund", "capture_payment_key"),
+    # Replay identifiers for command submissions, shelf checks and announcements.
+    ("devices.AdapterCommand", "submission_key"),
+    ("devices.ShelfCheck", "submission_key"),
+    ("space_controls.PlatformAnnouncement", "submission_key"),
+    # The report definition selector and the display provisioning credential.
+    ("operations.ReportExportJob", "report_key"),
+    ("presence.DisplayScreen", "provision_key"),
 })

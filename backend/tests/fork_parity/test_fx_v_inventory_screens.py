@@ -113,7 +113,7 @@ def test_manual_to_buy_costs_capture_currency_when_entered(staff_space):
     assert ToBuyItem.objects.get(pk=created.json()["id"]).actual_currency == "inr"
 
 
-def test_to_buy_backfill_uses_proven_currency_then_space_default(staff_space):
+def test_to_buy_backfill_only_uses_currency_proven_by_the_ledger(staff_space):
     space, _, client = staff_space
     MakerspacePaymentSettings.objects.update_or_create(makerspace=space, defaults={"default_currency": "inr"})
     bought = ToBuyItem.objects.create(makerspace=space, kind="hardware", name="Drill", estimated_unit_cost=4000)
@@ -128,7 +128,7 @@ def test_to_buy_backfill_uses_proven_currency_then_space_default(staff_space):
     migration.backfill_cost_currencies(registry, SimpleNamespace(connection=connection))
 
     assert set(ToBuyItem.objects.filter(makerspace=space).values_list("pk", "estimated_currency", "actual_currency")) == {
-        (bought.pk, "inr", "usd"), (manual.pk, "", "inr"), (unpriced.pk, "", ""),
+        (bought.pk, "", "usd"), (manual.pk, "", ""), (unpriced.pk, "", ""),
     }
 
 
@@ -200,7 +200,8 @@ def test_inventory_export_filters_match_the_scoped_list(staff_space):
         listed = client.get(list_url, params)
         assert listed.status_code == 200, listed.content
         exported = _csv_rows(client.get(export_url, params))
-        assert {row["name"] for row in listed.json()["results"]} == {row["name"] for row in exported} == expected
+        assert exported[-1]["name"] == f"TOTAL ({len(expected)} items)"
+        assert {row["name"] for row in listed.json()["results"]} == {row["name"] for row in exported[:-1]} == expected
 
 
 @pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "cp1252"])

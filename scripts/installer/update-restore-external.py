@@ -31,7 +31,7 @@ def main(mode, name, oid, identity):
                 raise ValueError("Outside database owner or identity differs")
             cursor.execute("SELECT nspname FROM pg_namespace WHERE nspname !~ '^pg_' AND nspname NOT IN "
                            "('information_schema', 'public', 'spaceworks_analytics', "
-                           "'spaceworks_analytics_platform', 'spaceworks_analytics_admin')")
+                           "'spaceworks_analytics_platform', 'spaceworks_analytics_admin', 'spaceworks_rollback')")
             if cursor.fetchone():
                 raise ValueError("Outside database must be dedicated to SpaceWorks")
             cursor.execute("SHOW server_version_num")

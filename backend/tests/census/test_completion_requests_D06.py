@@ -110,7 +110,8 @@ def test_requests_completion_refuses_selected_call(site, fault, monkeypatch, set
     call, expected, message = _prepare(site, injected, monkeypatch, settings)
     result, error = invoke_failure(call, injected)
     if site.owner == "_razorpay_close":
-        assert (result, error) == (None, None)  # best-effort: never raised, and only the status is read (a 200 with a bad body is a success)
+        # Closure confirmation follows the HTTP status. A 200 with a bad body succeeds.
+        assert result is (fault == "malformed") and error is None
         assert [(r.getMessage(), r.__dict__.get("provider")) for r in caplog.records if r.name == "apps.managed_hosting.online"] == (
             [] if fault == "malformed" else [("hosting_checkout_close_failed", "razorpay")])
     elif expected is None:

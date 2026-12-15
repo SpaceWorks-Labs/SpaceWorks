@@ -8952,13 +8952,17 @@ legacy handle references, correct schema objects and subsequent staff grant deci
 Repair audits commit with the changes, and the updater prints the committed `SpaceWorks pre-1.0 repair:`
 summaries before removing the migration service container. A reverse migration plan skips this hook.
 
-**Explicit update rollback restores the database and release together.** `update.sh --rollback` and
-installer option 8 verify the recorded pre-update database backup and host snapshot under the host
-operation lock. The rollback stops local writers, saves a separate pre-rollback dump, restores the
-verified PostgreSQL backup in one transaction, restores host configuration and starts the prior pinned
-images. A durable record in `deployment.log` tracks progress and supports resuming an interrupted
-rollback. The automatic failed-update fallback can restart older images while leaving forward migrations
-applied. See [database recovery](update-recovery.md) for operator steps.
+**Explicit release rollback requires a clean database.** The updater takes the pre-update
+watermarks and dump from the same PostgreSQL snapshot. With local writers fenced, it verifies the
+watermarks before migrating and records a checkpoint after installer-owned changes and before reopening
+writes. The live audit watermark, table census, row marks and committed write guard must agree with
+the checkpoint. Unknown or unclassified tables block rollback. The known scheduler bookkeeping table
+stays in the census, with its diagnostic writes ignored. The updater checks before and after
+stopping writers. If it finds late activity, it restarts the current release and records the abort.
+A clean rollback saves a separate pre-rollback dump, restores the pre-update database and host
+configuration, rotates session authority and starts the prior pinned images under the host operation
+lock. The automatic failed-update fallback can restart older images while retaining forward migrations.
+See [database recovery](update-recovery.md) for operator steps.
 
 **`ffprobe` in the backend image is source-built, pinned and bumped with releases (#222b).** `backend/Dockerfile` compiles a static, minimal `ffprobe` in the `ffprobe-build` stage from an FFmpeg release tarball pinned by `FFMPEG_VERSION` and verified by `FFMPEG_SHA256`, and copies only that binary to `/usr/local/bin/ffprobe`. The image must never `apt-get install ffmpeg` (or any `libav*`/`libxml2` consumer of it) again: that returned ~150 packages and the libxml2 critical finding. The configure line is `--disable-everything --disable-autodetect --disable-network` plus only the mov and matroska demuxers, the file and pipe protocols and the codec parsers; widening it needs the probe's `-format_whitelist`/`-protocol_whitelist` in `events/submissions/probing.py` and `probe_sandbox.py` to still match. Bump the version and checksum together on every release and record it in `docs/security/backend-image-cve-notes-0.12.0.md`; `tests/test_ffprobe_dockerfile_guard.py` pins these rules. There is no `ffmpeg` binary in the image, so nothing may probe for one.
 

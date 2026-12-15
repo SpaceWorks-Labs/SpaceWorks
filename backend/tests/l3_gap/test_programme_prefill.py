@@ -19,6 +19,13 @@ def _base(row):
     return f"/api/v1/public/organizations/{row.organization.slug}/id-programmes/{row.slug}"
 
 
+def public_programme(slug):
+    space, org, manager, row = programme(slug)
+    org.public_profile_enabled = True
+    org.save(update_fields=["public_profile_enabled"])
+    return space, org, manager, row
+
+
 def test_only_non_sensitive_single_value_keys_may_prefill():
     assert prefill.allowed("institution") and prefill.allowed("phone")
     for key in ("date_of_birth", "emergency_contact", "dietary_needs", "accessibility_needs", "resume", "skills",
@@ -32,15 +39,17 @@ def test_only_non_sensitive_single_value_keys_may_prefill():
 
 
 def test_public_page_says_which_questions_can_prefill_but_never_the_key():
-    space, _org, sm, row = programme("gap-pf-public")
+    space, _org, sm, row = public_programme("gap-pf-public")
     services.update(sm, row, {"form_schema": SCHEMA})
-    body = client(member(space, "gap-pf-viewer")[0]).get(_base(row)).json()
+    response = client(member(space, "gap-pf-viewer")[0]).get(_base(row))
+    body = response.json()
+    assert (response.status_code, body.get("code")) == (200, None)
     assert [question["prefill"] for question in body["questions"]] == [True, True, False]
     assert "saved_details_key" not in str(body)
 
 
 def test_prefill_returns_only_mapped_matching_values_and_is_not_stored(monkeypatch):
-    space, _org, sm, row = programme("gap-pf-values")
+    space, _org, sm, row = public_programme("gap-pf-values")
     services.update(sm, row, {"form_schema": SCHEMA})
     asked = {}
 
@@ -59,13 +68,15 @@ def test_prefill_returns_only_mapped_matching_values_and_is_not_stored(monkeypat
 
 
 def test_prefill_needs_a_signed_in_account():
-    _space, _org, sm, row = programme("gap-pf-anon")
+    _space, _org, _sm, row = public_programme("gap-pf-anon")
     from rest_framework.test import APIClient
-    assert APIClient().get(f"{_base(row)}/prefill").status_code in (401, 403)
+    response = APIClient().get(f"{_base(row)}/prefill")
+    assert (response.status_code, response.json()["code"]) == (401, "not_authenticated")
 
 
 def test_no_mapped_questions_means_no_vault_read(monkeypatch):
-    space, _org, _sm, row = programme("gap-pf-none")
+    space, _org, _sm, row = public_programme("gap-pf-none")
     monkeypatch.setattr(prefill, "saved_values", lambda user, keys: pytest.fail("vault read"))
     user, _m = member(space, "gap-pf-nobody")
-    assert client(user).get(f"{_base(row)}/prefill").json() == {"values": {}}
+    response = client(user).get(f"{_base(row)}/prefill")
+    assert (response.status_code, response.json()) == (200, {"values": {}})

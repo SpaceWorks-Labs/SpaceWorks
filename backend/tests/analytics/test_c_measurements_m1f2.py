@@ -107,7 +107,7 @@ def test_health_and_warranty_counts_use_their_tracked_sources(c_lab):
     assert sum(row["log_count"] or 0 for row in maintenance) == 1
     assert sum(row["active_schedules"] or 0 for row in maintenance) == 1
     logs = next(row for row in maintenance if row["period"])
-    assert logs["currency"] == "unknown"
+    assert logs["currency"] == "usd"
     assert logs["average_cost"] == "12.50"
     warranties = reports.report_data("warranty-expiry", space_id, actor=c_lab["manager"], date_range=c_lab["date_range"])["typed_rows"]
     assert len(warranties) == 1

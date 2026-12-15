@@ -7,6 +7,14 @@ from .gate_policy_programme import MULTI_SCOPE_BOUNDARIES
 from .source_gate_ast import APPS_DIR, all_functions, parents
 
 
+# These callbacks receive one specific row from a sweep and record its failure
+# only if the same tenant remains writable.
+SINGLE_TENANT_FAILURE_CALLBACKS = frozenset({
+    "apps.payments.refund_membership_term.finish_term_end",
+    "apps.shop.tasks._record_sweep_failure",
+})
+
+
 def validate_fanout_gate_coverage(
     apps_dir=APPS_DIR, *, participants=FANOUT_GATE_PARTICIPANTS, error_class=AssertionError
 ):
@@ -40,9 +48,10 @@ def validate_fanout_gate_coverage(
         for call in (node for node in ast.walk(function) if isinstance(node, ast.Call)):
             name = getattr(call.func, "id", None) or getattr(call.func, "attr", None)
             if name == "fanout_tenant_write":
-                if not _has_loop_parent(call, parent_map, function) or not (
-                    _continues_when_skipped(call, parent_map)
-                ):
+                in_loop = _has_loop_parent(call, parent_map, function)
+                if not ((in_loop and _checks_admission(call, parent_map, in_loop=True))
+                        or (target in SINGLE_TENANT_FAILURE_CALLBACKS
+                            and _checks_admission(call, parent_map, in_loop=False))):
                     unsafe_helper_usage.append(target)
                 continue
             if name not in {"boundary_tenant_write", "tenant_write"}:
@@ -98,7 +107,7 @@ def _has_loop_parent(node, parent_map, function):
     return False
 
 
-def _continues_when_skipped(call, parent_map):
+def _checks_admission(call, parent_map, *, in_loop):
     with_item = parent_map.get(call)
     with_node = parent_map.get(with_item)
     if not isinstance(with_item, ast.withitem) or not isinstance(with_node, ast.With):
@@ -107,12 +116,20 @@ def _continues_when_skipped(call, parent_map):
     if not isinstance(variable, ast.Name) or not with_node.body:
         return False
     first = with_node.body[0]
+    if len(with_node.body) == 1 and isinstance(first, ast.If) and not first.orelse:
+        test = first.test
+        if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And):
+            test = test.values[0]
+        if isinstance(test, ast.Name) and test.id == variable.id:
+            return True
     return (
-        isinstance(first, ast.If)
+        in_loop
+        and isinstance(first, ast.If)
         and isinstance(first.test, ast.UnaryOp)
         and isinstance(first.test.op, ast.Not)
         and isinstance(first.test.operand, ast.Name)
         and first.test.operand.id == variable.id
+        and not first.orelse
         and len(first.body) == 1
         and isinstance(first.body[0], ast.Continue)
     )

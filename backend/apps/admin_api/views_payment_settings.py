@@ -2,6 +2,7 @@ from django.utils.translation import gettext
 from django.db import transaction
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiResponse, extend_schema
+from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework import status
@@ -123,9 +124,7 @@ class StripeConnectOnboardingView(APIView):
     )
     def post(self, request, makerspace_id):
         if not hosts_other_spaces():
-            return Response(
-                {"detail": gettext("Not found.")}, status=status.HTTP_404_NOT_FOUND
-            )
+            raise NotFound()
         makerspace = gate_local_action(
             request.user, rbac.Action.MANAGE_MAKERSPACE, servable_queryset(),
             field="id", pk=makerspace_id,

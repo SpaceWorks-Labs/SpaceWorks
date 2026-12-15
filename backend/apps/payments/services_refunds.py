@@ -1,25 +1,20 @@
 """Refund a paid-online charge through the provider seam.
 
-Three steps, and the split is deliberate:
-
-1. Under the Payment row lock: validate and write a PENDING `Refund` row. Pending rows
-   count against the refundable balance, so two staff refunding at once cannot both pass.
-2. Outside any row lock: call the provider. A webhook for the same payment must not queue
-   behind vendor I/O, and a lock held across a network call is how deadlocks start.
-3. Settle the row from the synchronous answer. Async providers leave it PENDING and the
-   webhook (`services_refund_webhooks`) finishes the job idempotently.
-
-The Payment row itself is never touched: it is terminal and the database forbids it.
+1. Validate and reserve the refundable balance under the Payment row lock.
+2. Call the provider outside row locks so a webhook can settle concurrently.
+3. Settle the Refund from the answer, or leave an async refund pending for its webhook.
+The terminal Payment row is immutable.
 """
 
-from django.utils.translation import gettext
 import logging
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 from hashlib import sha256
 
-from django.db import transaction
+from django.core.exceptions import ValidationError
+from django.db import DatabaseError, transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.audit import services as audit
 from apps.payments.exceptions_refunds import RefundCaseConflict, RefundNotAllowed, RefundProviderFailure
@@ -42,20 +37,17 @@ def refund_payment(payment, *, amount, reason, actor, idempotency_key=""):
     return refund
 
 
-def dispatch_refund(refund, *, actor, now=None, lookup_first=False):
+def dispatch_refund(refund, *, actor, now=None):
     """Steps 2 and 3: provider I/O outside every lock, then settle. Returns (refund, failed)."""
     now = now or timezone.now()
-    with transaction.atomic():
-        refund = Refund.objects.select_for_update().get(pk=refund.pk)
-        last_attempt = refund.dispatch_attempted_at
-        if (not refund.dispatch_requested or refund.status != Refund.Status.PENDING
-                or refund.external_refund_id
-                or (last_attempt and (now - last_attempt < DISPATCH_LEASE
-                                      or now - refund.created_at >= DISPATCH_RETRY_WINDOW))):
-            return refund, refund.status == Refund.Status.FAILED
-        refund.dispatch_attempted_at = now
-        refund.save(update_fields=["dispatch_attempted_at"])
-    if lookup_first or last_attempt is not None:
+    refund = Refund.objects.get(pk=refund.pk)
+    last_attempt = refund.dispatch_attempted_at
+    if (not refund.dispatch_requested or refund.status != Refund.Status.PENDING
+            or refund.external_refund_id
+            or (last_attempt and (now - last_attempt < DISPATCH_LEASE
+                                  or now - refund.created_at >= DISPATCH_RETRY_WINDOW))):
+        return refund, refund.status == Refund.Status.FAILED
+    if last_attempt is not None:
         from apps.payments_rail.provider_poll import find_refund
 
         try:
@@ -69,22 +61,23 @@ def dispatch_refund(refund, *, actor, now=None, lookup_first=False):
             external_id, status = found
             settled = settle_refund(refund, external_refund_id=external_id, status=status, actor=actor)
             return settled, settled.status == Refund.Status.FAILED
-    result, failed = _send_to_provider(refund)
+    sent = _send_to_provider(refund, now)
+    if sent is None:
+        refund.refresh_from_db()
+        return refund, refund.status == Refund.Status.FAILED
+    result, failed = sent
     if failed is None or (failed and last_attempt is not None):
-        # Audit 0.12.0 C-1: a timeout, dropped connection or provider 5xx says nothing about
-        # whether the money went back. Marking the row FAILED freed its share of the balance,
-        # so a retry raised a SECOND provider refund (new idempotency key) for the same money.
-        # It stays PENDING and reserved; the provider's webhook binds and settles it.
+        # Keep ambiguous outcomes pending and reserved so a new key cannot refund the same money.
         refund = Refund.objects.select_related("payment__makerspace").get(pk=refund.pk)
         audit.record(actor, "payment.refund_requested", makerspace=refund.payment.makerspace,
                      target=refund.payment, meta={"payment_id": refund.payment_id, "refund_id": refund.pk,
                                                   "amount": str(refund.amount), "outcome_unknown": True})
         return refund, False
     if failed:
-        settle_refund(refund, external_refund_id=None, status=Refund.Status.FAILED, actor=actor)
+        refund = settle_refund(refund, external_refund_id=None, status=Refund.Status.FAILED, actor=actor,
+                               only_current_attempt=True)
     else:
-        settle_refund(refund, external_refund_id=result.refund_id, status=result.status, actor=actor)
-    refund.refresh_from_db()
+        refund = settle_refund(refund, external_refund_id=result.refund_id, status=result.status, actor=actor)
     return refund, failed and refund.status == Refund.Status.FAILED
 
 
@@ -160,7 +153,7 @@ def _minor(refund):
         raise PaymentsUnavailable("The refund amount is finer than the provider can move.") from exc
 
 
-def _send_to_provider(refund):
+def _send_to_provider(refund, now):
     payment = refund.payment
     try:
         source = source_for_payment(payment)
@@ -169,38 +162,49 @@ def _send_to_provider(refund):
         from apps.payments.refund_policy import provider_capture_for_refund
 
         provider_payment_id = provider_capture_for_refund(refund)
-        if refund.capture_payment_key and not provider_payment_id:
+        if not provider_payment_id:
             raise PaymentsUnavailable("The refund has no local provider capture.")
-        result = get_provider(payment.provider).create_refund(
-            source,
-            RefundRequest(
-                payment_id=provider_payment_id or "",
-                # Integer minor units; a float here reconciles as a real money difference.
-                amount_minor=_minor(refund),
-                currency=refund.currency,
-                reference=str(refund.pk),
-                idempotency_key=f"payment-refund-{refund.pk}",
-                metadata={"refund_id": refund.pk, "payment_id": payment.pk},
-                # Connect uses direct charges: the platform fee was taken from this
-                # charge, so it is returned pro rata. There is no transfer to reverse.
-                refund_application_fee=(
-                    payment.stripe_provider == Payment.StripeProvider.CONNECT
-                    and (payment.stripe_application_fee_amount or 0) > 0
-                ),
+        provider = get_provider(payment.provider)
+        request = RefundRequest(
+            payment_id=provider_payment_id,
+            # Integer minor units; a float here reconciles as a real money difference.
+            amount_minor=_minor(refund),
+            currency=refund.currency,
+            reference=str(refund.pk),
+            idempotency_key=f"payment-refund-{refund.pk}",
+            metadata={"refund_id": refund.pk, "payment_id": payment.pk},
+            # Connect uses direct charges: the platform fee was taken from this
+            # charge, so it is returned pro rata. There is no transfer to reverse.
+            refund_application_fee=(
+                payment.stripe_provider == Payment.StripeProvider.CONNECT
+                and (payment.stripe_application_fee_amount or 0) > 0
             ),
         )
-        return result, False
-    except PaymentsUnavailable as exc:
-        if outcome_unknown(exc):
-            logger.warning("payment_refund_outcome_unknown", extra={"refund_id": refund.pk})
-            return None, None
-        logger.warning("payment_refund_provider_failed", extra={"refund_id": refund.pk})
-        return None, True
+        attempt_at = max(now, timezone.now())
+        if refund.dispatch_attempted_at and attempt_at - refund.created_at >= DISPATCH_RETRY_WINDOW:
+            return None
+        # Recheck the refund after lookup and validate the balance before recording a send.
+        with transaction.atomic():
+            locked = Refund.objects.select_for_update().filter(
+                pk=refund.pk, dispatch_requested=True, status=Refund.Status.PENDING,
+                external_refund_id=refund.external_refund_id, dispatch_attempted_at=refund.dispatch_attempted_at,
+            ).first()
+            if locked is None:
+                return None
+            locked.dispatch_attempted_at = attempt_at
+            locked.save(update_fields=["dispatch_attempted_at"])
+        refund.dispatch_attempted_at = attempt_at
+        return provider.create_refund(source, request), False
+    except (DatabaseError, ValidationError):
+        raise
     except Exception as exc:
         if outcome_unknown(exc):
             logger.warning("payment_refund_outcome_unknown", extra={"refund_id": refund.pk})
             return None, None
-        logger.exception("payment_refund_provider_error", extra={"refund_id": refund.pk})
+        if isinstance(exc, PaymentsUnavailable):
+            logger.warning("payment_refund_provider_failed", extra={"refund_id": refund.pk})
+        else:
+            logger.exception("payment_refund_provider_error", extra={"refund_id": refund.pk})
         return None, True
 
 
@@ -236,7 +240,7 @@ def outcome_unknown(exc):
     return False
 
 
-def settle_refund(refund, *, external_refund_id, status, actor):
+def settle_refund(refund, *, external_refund_id, status, actor, only_current_attempt=False):
     """Move a PENDING refund to its final state exactly once; later calls are no-ops.
 
     Shared by the synchronous path and the webhook path so both write the same audit
@@ -248,6 +252,9 @@ def settle_refund(refund, *, external_refund_id, status, actor):
         # Lock order Payment -> RefundCase -> Refund, as everywhere a case is touched.
         cases = approved_cases_for_refund(refund.pk)
         locked = Refund.objects.select_for_update(of=("self",)).select_related("payment__makerspace").get(pk=refund.pk)
+        if only_current_attempt and (locked.dispatch_attempted_at != refund.dispatch_attempted_at
+                                     or locked.external_refund_id):
+            return locked
         fields = []
         if external_refund_id and not locked.external_refund_id:
             locked.external_refund_id = external_refund_id

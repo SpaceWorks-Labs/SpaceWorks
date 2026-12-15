@@ -99,7 +99,11 @@ def test_each_loan_charge_follows_the_rail_switch_exactly(rail, checkout, django
     fee = one(space, "loan_late_fee", request.pk)
     assert (fee.status, fee.provider, fee.amount) == (Payment.Status.PENDING, expected, D("15.00"))
     assert AuditLog.objects.filter(action="loan.late_fee_raised", target_id=str(request.pk)).count() == 1
-    assert checkout.call_count == (3 if rail else 0)
+    recovered_rental = one(space, "loan_rental", request.pk)
+    assert (recovered_rental.status, recovered_rental.provider, recovered_rental.amount) == (
+        Payment.Status.PENDING, expected, D("3.00"),
+    )
+    assert checkout.call_count == (4 if rail else 0)
 
     manager = staff_account(space, f"mod1b-dmg-{rail}", "space_manager")
     damaged = damaged_return(space, manager, make_product(space), callbacks=django_capture_on_commit_callbacks)
@@ -110,9 +114,15 @@ def test_each_loan_charge_follows_the_rail_switch_exactly(rail, checkout, django
     damage = one(space, "loan_damage", row.pk)
     assert (damage.status, damage.provider, damage.amount) == (Payment.Status.PENDING, expected, D("4.00"))
     assert AuditLog.objects.filter(action="loan.damage_charged", meta__accountability_id=row.pk).count() == 1
-    assert checkout.call_count == (4 if rail else 0)
+    damaged_rental = one(space, "loan_rental", damaged.pk)
+    assert (damaged_rental.status, damaged_rental.provider, damaged_rental.amount) == (
+        Payment.Status.PENDING, expected, D("3.00"),
+    )
+    assert checkout.call_count == (6 if rail else 0)
     if rail:
-        assert [c.args[0].pk for c in checkout.call_args_list] == [deposit.pk, rental.pk, fee.pk, damage.pk]
+        assert [c.args[0].pk for c in checkout.call_args_list] == [
+            deposit.pk, rental.pk, recovered_rental.pk, fee.pk, damaged_rental.pk, damage.pk,
+        ]
     else:
         assert not any(p.checkout_url for p in Payment.objects.filter(makerspace=space))
 

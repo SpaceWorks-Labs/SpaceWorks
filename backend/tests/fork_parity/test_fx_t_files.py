@@ -240,18 +240,18 @@ def test_machine_maintenance_warranty_and_receipt_puts_sign_canonical_mime(setti
     log = MaintenanceLog.objects.create(machine=w.machine, summary="Inspection", performed_by=w.actor)
     warranty_row = Warranty.objects.create(makerspace=w.space, machine=w.machine)
     item = ToBuyItem.objects.create(makerspace=w.space, name="Parts", kind="hardware")
-    for storage, route, pk in (
-        (machine, "admin-machine-document-presign", w.machine.pk),
-        (maintenance, "admin-maintenance-log-document-presign", log.pk),
-        (warranty, "admin-warranty-document-presign", warranty_row.pk),
-        (procurement, "procurement:to-buy-receipt-presign", item.pk),
+    for storage, route, pk, expected_status in (
+        (machine, "admin-machine-document-presign", w.machine.pk, 201),
+        (maintenance, "admin-maintenance-log-document-presign", log.pk, 200),
+        (warranty, "admin-warranty-document-presign", warranty_row.pk, 201),
+        (procurement, "procurement:to-buy-receipt-presign", item.pk, 201),
     ):
         provider = download_signer(monkeypatch, storage)
         provider.meta.endpoint_url = "https://storage.example.test"
         monkeypatch.setattr(storage, "_client", lambda: provider)
         upload = result(w.client.post(reverse(route, args=[pk]), {
             "filename": "upload.jpg", "content_type": "image/pjpeg", "size": 12,
-        }, format="json"), 201)
+        }, format="json"), expected_status)
         assert upload["upload"]["headers"] == {"Content-Type": "image/jpeg", "Content-Length": "12"}
         signed = provider.generate_presigned_url.call_args.kwargs["Params"]
         assert (signed["ContentType"], signed["ContentLength"]) == ("image/jpeg", 12)

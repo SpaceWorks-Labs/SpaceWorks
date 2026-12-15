@@ -77,12 +77,20 @@ def test_the_monthly_limit_refuses_an_online_print_start_but_never_receipts():
     assert EventBadgePrint.objects.filter(event=event).count() == 2
 
 
-def test_a_bulk_job_records_receipts_when_queued_and_is_refused_over_the_limit():
+def test_a_bulk_job_records_receipts_after_success_and_is_refused_over_the_limit():
+    from apps.card_designs.job_runner import run_chunk
+    from apps.card_designs.models import CardJob
+
     space, event, sm, _registration = _desk("e2-bulk")
     url = f"/api/v1/admin/events/{event.pk}/card-jobs"
     first = client(sm).post(url, {"kind": "bulk_per_person"}, format="json")
-    assert first.status_code in (200, 201)
+    assert (first.status_code, first.json().get("code")) == (201, None)
+    assert not EventBadgePrint.objects.filter(event=event, method="bulk").exists()
+    assert run_chunk(first.json()["id"]) is False
+    job = CardJob.objects.get(pk=first.json()["id"])
+    assert job.state == CardJob.State.SUCCEEDED
     assert EventBadgePrint.objects.filter(event=event, method="bulk").count() == 1
     space.resource_limit_overrides = {"event_badge_prints_monthly": 1}
     space.save(update_fields=["resource_limit_overrides"])
-    assert client(sm).post(url, {"kind": "zip"}, format="json").status_code == 409
+    refused = client(sm).post(url, {"kind": "zip"}, format="json")
+    assert (refused.status_code, refused.json()["code"]) == (409, "event_badge_prints_monthly_quota_reached")

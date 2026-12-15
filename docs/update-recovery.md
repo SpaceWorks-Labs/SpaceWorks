@@ -1,14 +1,15 @@
 # Database recovery after an update
 
-Use `bash scripts/update.sh --rollback` to restore the verified database backup and host configuration
-from the latest update and start the previous release. The installer offers the same action as
-**8) Roll back to the previous release and restore the pre-update database**.
-The command writes its progress and result to `deployment.log`. To finish an interrupted rollback,
-run the printed resume command or select option 8 again. The updater keeps the rollback tooling available
-while it restores the previous release's host files.
+Use `bash scripts/update.sh --rollback` or installer option **8** to restore the verified
+pre-update database and host configuration and start the previous release. This requires a verified
+record of database activity from the update. The command refuses if the live database has changed.
+Keep the current release running and roll forward with a fixed release. If the change is first found
+after local writers stop, the updater restarts them and logs the abort.
 
-The failed-update fallback changes application images only. A database restore discards changes made
-since the dump. Uploaded object bytes need their own backup. See [Rolling back](install-and-update.md#rolling-back).
+The command records progress and results in `deployment.log`. To finish an interrupted restore,
+run the printed resume command or select option 8 again. The updater keeps the rollback tooling
+available while it restores the previous release's host files. Use a matching object backup to recover
+uploaded files. See [Rolling back](install-and-update.md#rolling-back).
 
 The updater downloads the selected repository's exact release commit archive over HTTPS,
 checks the tag's commit suffix, archive paths, release version and complete runtime manifest,
@@ -23,7 +24,8 @@ Before Compose can run migrations, the updater stops **backend, worker, beat and
 This is done on every release replacement, so pending data migrations run with local writers stopped.
 Operators must also fence external clients, schedulers and other writers; the updater cannot stop
 processes outside its Compose installation. If migration fails, image rollback keeps the forward
-schema. Use the explicit release rollback above when you need to restore the pre-update database.
+schema. Explicit rollback requires a verified migration checkpoint. Use the supervised recovery
+procedure below if the updater stopped before it could record one.
 
 When updating an earlier 1.0 source build, forward `migrate` checks the known pre-1.0 profile and
 machine-access differences and repairs them in place. `update.sh` prints the `SpaceWorks pre-1.0 repair:`

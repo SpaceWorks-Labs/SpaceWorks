@@ -16,8 +16,9 @@ pytestmark = [pytest.mark.django_db, pytest.mark.area_events, pytest.mark.area_n
 def test_the_venue_fee_charge_tells_the_payer_once_and_a_second_charge_none(django_capture_on_commit_callbacks):
     space = l6_space("d15-venue-fee")
     staff, organiser = make_staff(space), verified("d15-organiser")
-    event = _draft(space)
-    _put(staff, event, {"payer_id": organiser.pk, "mode": "custom", "basis": "flat", "amount": "50.00"})
+    event = _draft(space, payer=organiser)
+    configured = _put(staff, event, {"payer_id": organiser.pk, "mode": "custom", "basis": "flat", "amount": "50.00"})
+    assert configured.status_code == 200, configured.data
     assert envelopes(space, "charge_raised") == []
     with django_capture_on_commit_callbacks(execute=True):
         services.publish(event, actor=staff)

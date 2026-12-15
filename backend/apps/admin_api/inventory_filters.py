@@ -16,7 +16,7 @@ def apply_inventory_list_filters(queryset, query_params):
     if out_of_stock not in {"", "true", "false"}:
         raise ValidationError({"out_of_stock": gettext("Use true or false.")})
     if out_of_stock == "true":
-        queryset = queryset.filter(available_quantity=0, is_archived=False)
+        queryset = queryset.filter(available_quantity=0)
     archived = query_params.get("archived")
     if archived in {"true", "false"}:
         queryset = queryset.filter(is_archived=(archived == "true"))

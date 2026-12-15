@@ -433,7 +433,7 @@ def test_deleting_a_room_keeps_its_delivery_history_and_stops_queued_sends(monke
     redelivered = _deliver_notification(log)
 
     # It must NOT fall through to the makerspace-wide webhook.
-    assert redelivered.status == NotificationDeliveryStatus.FAILED
+    assert redelivered.status == NotificationDeliveryStatus.SKIPPED
     assert redelivered.error == "notification_destination_deleted"
 
 

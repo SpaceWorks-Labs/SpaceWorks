@@ -92,7 +92,7 @@ def test_org_inventory_authority_reaches_assets_but_never_machine_warranties(
     ) = _hosts(makerspace, "org-warranty")
     foreign_asset, *_rest = _hosts(foreign_space, "org-warranty-foreign")
     monkeypatch.setattr(
-        "apps.warranty.storage.presigned_get_url", lambda key: "https://signed.test/doc"
+        "apps.warranty.storage.presigned_get_url", lambda key, *, filename: "https://signed.test/doc"
     )
     client = _client(actor)
 

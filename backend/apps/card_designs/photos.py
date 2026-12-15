@@ -10,6 +10,7 @@ import uuid
 from datetime import timedelta
 
 from django.db import transaction
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
@@ -93,15 +94,22 @@ def _purge_stale_cutout(kind, card):
 
 
 @transaction.atomic
-def finalize(actor, kind, card, *, object_key, consent):
+def finalize(actor, kind, card, *, object_key, consent, staff_card_for=None):
     from apps.makerspaces.models import Makerspace
     from apps.makerspaces.models_storage_reservations import StorageQuotaReservation
     from .holder_access import own_card
 
     _valid_key(card, object_key)
     Makerspace.objects.select_for_update(no_key=True).get(pk=card.makerspace_id)
-    _spec, card = own_card(actor, kind, card.pk, write=True)
-    if consent and card.photo_object_key:
+    if staff_card_for is None:
+        _spec, card = own_card(actor, kind, card.pk, write=True)
+    else:
+        # Staff edits recheck organiser or programme authority against the locked card.
+        get_object_or_404(type(card).objects.select_for_update(), pk=card.pk, makerspace_id=card.makerspace_id)
+        card = staff_card_for(actor, card.pk)
+    if not consent:
+        raise ValidationError({"consent": gettext("A photo needs the holder's consent to be stored.")})
+    if card.photo_object_key:
         if card.photo_object_key == object_key or StorageQuotaReservation.objects.filter(
                 makerspace_id=card.makerspace_id, object_key=object_key,
                 final_key=card.photo_object_key, converted=True).exists():
@@ -111,7 +119,14 @@ def finalize(actor, kind, card, *, object_key, consent):
         raise ValidationError({"object_key": gettext("Upload not found; upload the photo first.")})
     row = attach_bytes(actor, kind, card, data, consent=consent, upload_key=object_key, object_key=object_key)
     discard_staging_on_commit(object_key)
+    if staff_card_for is not None:
+        record_staff_photo(actor, kind, row)
     return row
+
+
+def record_staff_photo(actor, kind, card):
+    audit.record(actor, "card.photo_set_by_staff", makerspace=card.makerspace, target=card,
+                 meta={"holder_kind": kind, "card_id": card.pk, "holder_consented": True})
 
 
 def remove(actor, kind, card):

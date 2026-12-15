@@ -28,6 +28,36 @@ def http_link_cases(field, world):
             _boundary("link:ftp", "ftp://a.co/x", "invalid"))
 
 
+def mime_cases(field, world):
+    return (_boundary("mime:jpeg_alias", "image/jpg", expected="image/jpeg"),
+            _boundary("mime:case_and_whitespace", " IMAGE/PNG ", expected="image/png"))
+
+
+def job_id_map_sized(field, size, world):
+    from copy import deepcopy
+    from tests.census.boundaries_census_D01 import seed
+
+    item = seed(field.child, world)
+    return {str(pk): deepcopy(item) for pk in range(1, size + 1)}
+
+
+def job_id_map_seed(field, world):
+    return job_id_map_sized(field, 1, world)
+
+
+def job_id_map_cases(field, world):
+    limit = job_id_map_sized(field, 50, world)
+    item = limit["1"]
+    return (
+        _boundary("job_map:max_count", limit, expected={int(key): value for key, value in limit.items()}, field_only=True),
+        _boundary("job_map:over_count", {**limit, "51": item}, "max_length", field_only=True),
+        _boundary("job_map:max_id", {"9223372036854775807": item},
+                  expected={9223372036854775807: item}, field_only=True),
+        *(_boundary(f"job_map:invalid_key:{key}", {key: item}, "invalid", field_only=True)
+          for key in ("0", "01", "-1", "1.0", "١", "9223372036854775808", "18446744073709551616")),
+    )
+
+
 def _distinct_choices(field, size, world):
     keys = list(field.child.choices)
     return keys[:size] if size <= len(keys) else SKIP
@@ -54,7 +84,9 @@ def _pass_through(base, reason, *pins, **hooks):
 
 def round3_registry():
     from apps.admin_api.serializers_creation_setup import ModuleKeyListField
+    from apps.admin_api.views_machine_jobs import _JobIdMap
     from apps.event_reimbursements.serializers_request import Currency as ReimbursementCurrency
+    from apps.evidence.serializers import NormalisedMimeChoiceField
     from apps.events.serializers_website_content import HttpLinkField
     from apps.hardware_requests.replay_payload_serializers import ReplayPayloadField
     from apps.integrations.notification_event_preferences import (
@@ -71,6 +103,15 @@ def round3_registry():
     currency_pin = ("apps.payments.currencies:normalize_supported_currency", "2718c021ed7d0ccc")
     pe = "apps.integrations.notification_event_preferences"
     return {
+        NormalisedMimeChoiceField: Domain(
+            s.ChoiceField, "Canonical image MIME aliases are normalized before validating the declared choices.",
+            (("apps.evidence.serializers:NormalisedMimeChoiceField.to_internal_value", "6a41e27c5d68996c"),
+             ("apps.maker_formats:normalise_declared_mime", "5003952ece303cc5")), extra=mime_cases),
+        _JobIdMap: Domain(
+            None, "Up to 50 positive signed-64-bit ASCII job IDs, returned as integer keys.",
+            (("apps.admin_api.views_machine_jobs:_JobIdMap.to_internal_value", "18e48b1ba1b98e6e"),),
+            extra=job_id_map_cases, seed=job_id_map_seed, sized=job_id_map_sized,
+            finite=lambda field: True, entry_key="1"),
         ReimbursementCurrency: Domain(
             None, "Supported 3-letter tender code, normalised to upper case by normalize_supported_currency.",
             (("apps.event_reimbursements.serializers_request:Currency.to_internal_value", "69f7bc66e7de980d"),

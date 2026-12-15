@@ -81,7 +81,7 @@ class FakeOpener:
 
 
 @uses_deadline
-@pytest.mark.parametrize(("settings", "code", "reads"), [
+@pytest.mark.parametrize(("response_options", "code", "reads"), [
     ({"status": 302}, "unexpected_status", []),
     ({"content_type": "text/html"}, "invalid_content_type", []),
     ({"length": "1025"}, "invalid_metadata_length", []),
@@ -92,8 +92,8 @@ class FakeOpener:
     ({"body": b'{"revision": "a", "extra": true}'}, "invalid_metadata", [1025]),
     ({"length": "1024", "body": DOCUMENT.ljust(1024)}, None, [1025]),
 ])
-def test_d2_checks_headers_before_read_and_bounds_exact_metadata(checker, settings, code, reads):
-    response = Response(**settings)
+def test_d2_checks_headers_before_read_and_bounds_exact_metadata(checker, response_options, code, reads):
+    response = Response(**response_options)
     opener = FakeOpener([response])
     endpoint = checker.metadata_endpoint("https://example.test")
     assert checker.check_once(opener, endpoint, REVISION) == code

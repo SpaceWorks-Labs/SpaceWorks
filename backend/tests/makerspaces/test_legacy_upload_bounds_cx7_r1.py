@@ -70,8 +70,9 @@ def test_legacy_post_omission_reserves_and_enforces_the_whole_domain_ceiling(mod
     assert StorageQuotaReservation.objects.get(object_key=key).size_bytes == 7
     provider.generate_presigned_url.assert_not_called()
     provider.generate_presigned_post.assert_called_once_with(
-        Bucket=settings.PUBLIC_IMAGE_BUCKET if public else settings.AWS_STORAGE_BUCKET_NAME,
-        Key="staging/" + key, Fields={"Content-Type": "image/png"},
+        Bucket=settings.AWS_STORAGE_BUCKET_NAME,
+        Key=("staging/public-images/" if public else "staging/") + key,
+        Fields={"Content-Type": "image/png"},
         Conditions=[{"Content-Type": "image/png"}, ["content-length-range", 1, 7]],
         ExpiresIn=settings.PUBLIC_IMAGE_URL_TTL_SECONDS if public else settings.EVIDENCE_URL_TTL_SECONDS,
     )
@@ -85,8 +86,9 @@ def test_legacy_put_with_size_reserves_and_signs_exact_bytes(module, prefix, ext
     assert StorageQuotaReservation.objects.get(object_key=key).size_bytes == 4
     assert result["headers"] == {"Content-Type": "image/png", "Content-Length": "4"}
     provider.generate_presigned_url.assert_called_once_with("put_object", Params={
-        "Bucket": settings.PUBLIC_IMAGE_BUCKET if public else settings.AWS_STORAGE_BUCKET_NAME,
-        "Key": "staging/" + key, "ContentType": "image/png", "ContentLength": 4,
+        "Bucket": settings.AWS_STORAGE_BUCKET_NAME,
+        "Key": ("staging/public-images/" if public else "staging/") + key,
+        "ContentType": "image/png", "ContentLength": 4,
     }, ExpiresIn=settings.PUBLIC_IMAGE_URL_TTL_SECONDS if public else settings.EVIDENCE_URL_TTL_SECONDS)
     provider.generate_presigned_post.assert_not_called()
 

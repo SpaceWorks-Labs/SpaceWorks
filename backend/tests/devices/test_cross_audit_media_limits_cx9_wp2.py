@@ -122,15 +122,23 @@ def test_artifact_retention_keeps_metadata_until_both_keys_are_confirmed_and_aud
     monkeypatch.setattr("apps.machines.service_storage.purge_upload", unavailable)
     before = snapshot()
     assert purge_expired(now=now, space_id=case["space"].pk) == 0
-    assert snapshot() == before
+    artifacts, audits = snapshot()
+    assert artifacts == [{**prior, "purge_attempted_at": now} if prior["id"] == row.pk else prior
+                         for prior in before[0]]
+    assert audits[:-1] == before[1]
+    assert (audits[-1]["action"], audits[-1]["meta"]) == (
+        "devices.adapter_artifact_purge_failed", {"artifact_id": str(row.pk)})
     assert attempts == [row.object_key]
     confirmed = []
     monkeypatch.setattr("apps.machines.service_storage.purge_upload", confirmed.append)
-    assert purge_expired(now=now, space_id=case["space"].pk) == 1
+    retry_at = now + timedelta(hours=1)
+    assert purge_expired(now=retry_at - timedelta(seconds=1), space_id=case["space"].pk) == 0
+    assert confirmed == []
+    assert purge_expired(now=retry_at, space_id=case["space"].pk) == 1
     row.refresh_from_db()
-    assert (row.status, row.purged_at, row.size_bytes, row.content_type) == ("purged", now, 10, "image/jpeg")
+    assert (row.status, row.purged_at, row.size_bytes, row.content_type) == ("purged", retry_at, 10, "image/jpeg")
     assert confirmed == [row.object_key]
     assert AuditLog.objects.filter(action="devices.adapter_artifact_purged").count() == 1
     before = snapshot()
-    assert purge_expired(now=now, space_id=case["space"].pk) == 0
+    assert purge_expired(now=retry_at, space_id=case["space"].pk) == 0
     assert snapshot() == before

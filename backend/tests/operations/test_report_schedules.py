@@ -22,7 +22,7 @@ pytestmark = pytest.mark.django_db
 def fake_storage(monkeypatch):
     stored, deleted = {}, []
     monkeypatch.setattr(services, "store_report_object", lambda key, payload, fmt: stored.__setitem__(key, payload))
-    monkeypatch.setattr(services, "signed_download_url", lambda key: f"https://bucket.test/{key}?sig=1")
+    monkeypatch.setattr(services, "signed_download_url", lambda key, _day: f"https://bucket.test/{key}?sig=1")
     monkeypatch.setattr(services, "delete_report_object", deleted.append)
     return {"stored": stored, "deleted": deleted}
 

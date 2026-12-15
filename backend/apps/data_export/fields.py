@@ -34,6 +34,8 @@ ALWAYS_OMITTED = {
     ("card_designs.CardDesign", "event_reconcile_due_at"): "Source card reconciliation schedule.",
     ("devices.ShelfCheck", "submission_key"): "Device submission replay state belongs to the source deployment.",
     ("payments.Refund", "request_key_hash"): "Source refund command replay state.",
+    ("payments.Refund", "dispatch_requested"): "Source gateway refund dispatch coordination.",
+    ("payments.Refund", "dispatch_attempted_at"): "Source gateway refund dispatch attempt timestamp.",
     ("hardware_requests.HardwareRequest", "return_reminder_retry_at"): "Source retry schedule; the target schedules its own reminders.",
     ("operations.StockTransfer", "idempotency_key_hash"): "Replay state belongs to the source deployment.",
     ("operations.StockTransfer", "request_fingerprint"): "Replay state belongs to the source deployment.",

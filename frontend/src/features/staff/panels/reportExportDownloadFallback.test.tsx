@@ -60,7 +60,8 @@ it("shows an error and retries a prepared download when split-host CSP and brows
   expect(save).not.toHaveBeenCalled();
 
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-  expect(await screen.findByText("Done")).toHaveAttribute("role", "status");
+  expect(await screen.findByText("Download started")).toHaveAttribute("role", "status");
+  expect(screen.queryByText(/^(Done|File saved)$/)).not.toBeInTheDocument();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(register).toHaveBeenCalledTimes(2);
   expect(form).not.toHaveBeenCalled();

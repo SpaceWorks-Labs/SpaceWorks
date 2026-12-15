@@ -188,7 +188,7 @@ FIRST_PARTY_FIELD_NAMES = {
     'operations.ReportRollupCursor': frozenset('id last_error_code last_success_at makerspace rolled_through source_module updated_at'.split()),
     'operations.ReportSchedule': frozenset('cadence condition created_at created_by destination filters format grain id is_active last_run_at makerspace next_run_at recipient_actions recipient_emails recipient_roles report_key updated_at'.split()),
     'operations.ReportDelivery': frozenset('created_at error expires_at id object_key schedule status'.split()),
-    'operations.ReportExportJob': frozenset('created_at disclosure_signature download_tickets expires_at failure_code id makerspace object_key parameters report_key requested_by size_bytes status'.split()),
+    'operations.ReportExportJob': frozenset('created_at disclosure_signature download_ticket_id download_tickets expires_at failure_code id makerspace object_key parameters report_key requested_by size_bytes status'.split()),
     'operations.ReportFileCleanup': frozenset('id next_attempt_at object_key source_makerspace_id'.split()),
     'operations.AssetGenerationReceipt': frozenset('id key_fingerprint makerspace request_fingerprint result'.split()),
     'operations.StockTransfer': frozenset('applied_at created_at created_by destination_container destination_makerspace id idempotency_key_hash makerspace reason request_fingerprint source_container source_makerspace status'.split()),

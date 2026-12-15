@@ -1,8 +1,7 @@
 """EVT-GAP-C2: the staff help raise, comment and reopen commands by event state (decision 1172).
 
-The queue is clock-enforced (`mentoring/help_expiry.py::require_live`) and never reads `Event.status`. While the event is still
-running, a published and a cancelled event take a mentor-raised request, a mentor comment and a reopen with the exact row,
-action and audit effect. Once the event has ended, comment and reopen are refused 409 `help_expired` and change nothing.
+Existing requests accept mentor comments and reopen before their expiry. A new request requires a published event.
+After the event has ended, comment and reopen refuse with 409 `help_expired` and change nothing.
 """
 from datetime import timedelta
 
@@ -61,13 +60,17 @@ def test_staff_raise_comment_and_reopen_apply_until_the_event_ends(status):
     help_.save(update_fields=["state"])
     raised = send(client, "admin-help-collection", {"pk": event.pk},
                   command(0, team_id=rows["team"].pk, type_key=rows["help_type"].key, summary="EVTC2 mentor raised"))
-    assert response_pair(raised) == (201, None), raised.data
-    created = model("EventHelpRequest").objects.get(pk=raised.data["id"])
-    assert (created.origin, created.team_id, created.raised_by_role_assignment_id, created.state) == (
-        "mentor", rows["team"].pk, role.pk, "open")
     assert audit(rows, "event.programme.help.comment", help_.comments.get()).count() == 1
     assert audit(rows, "event.programme.help.reopen", help_).count() == 1
-    assert audit(rows, "event.programme.help.raise_mentor", created).count() == 1
+    if status == "cancelled":
+        assert response_pair(raised) == (409, "event_help_unavailable"), raised.data
+        assert list(model("EventHelpRequest").objects.filter(event=event).values_list("pk", flat=True)) == [help_.pk]
+    else:
+        assert response_pair(raised) == (201, None), raised.data
+        created = model("EventHelpRequest").objects.get(pk=raised.data["id"])
+        assert (created.origin, created.team_id, created.raised_by_role_assignment_id, created.state) == (
+            "mentor", rows["team"].pk, role.pk, "open")
+        assert audit(rows, "event.programme.help.raise_mentor", created).count() == 1
 
 
 @pytest.mark.parametrize("name", ["comments", "reopen"])

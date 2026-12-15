@@ -80,8 +80,10 @@ def test_one_failing_fee_does_not_stop_the_rest_or_leak_details(monkeypatch, cap
         counts = retry_unraised_venue_fees()
     assert counts == {"charged": 1, "failed": 1}
     assert set(seen) == {first.event_id, second.event_id}
-    record = next(r for r in caplog.records if r.message == "event_venue_fee_retry_failed")
-    assert record.fee_id == first.pk and record.failure_type == "RuntimeError"
+    record = next(r for r in caplog.records if r.message == "event_venue_fee_charge_failed")
+    assert record.fee_id == first.pk and record.failure_code == "charge_failed"
+    first.refresh_from_db()
+    assert first.charge_attempts == 1 and not first.charge_retry_blocked
     assert "secret-token-123" not in caplog.text
 
 

@@ -22,7 +22,7 @@ def test_retained_decision_blocks_configuration_and_delayed_charge(django_captur
     maker = l6_space("venue-owned-booking")
     staff, organiser = make_staff(maker), verified("venue-owned-organiser")
     start = timezone.now() + timedelta(days=2)
-    event = Event.objects.create(makerspace=maker, title="Workshop", starts_at=start,
+    event = Event.objects.create(makerspace=maker, title="Workshop", starts_at=start, created_by=organiser,
                                  ends_at=start + timedelta(hours=1), registration_audience="accounts",
                                  is_public=True, status="draft")
     fee = venue_fees.configure(event, actor=staff, payer=organiser, mode="custom", basis="flat", amount="10.00")

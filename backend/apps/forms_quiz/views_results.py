@@ -109,7 +109,8 @@ class QuizAttemptsView(APIView):
         page = paginator.paginate_queryset(rows, request, view=self)
         response = paginator.get_paginated_response(QuizAttemptStaffSerializer(page, many=True).data)
         response.data["truncated"] = response.data["next"] is not None
-        response.headers.update(NO_STORE)
+        for name, value in NO_STORE.items():
+            response[name] = value
         return response
 
 

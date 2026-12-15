@@ -30,6 +30,7 @@ class Domain:
     sized: object = None   # (field, size, world) -> value of that length, or SKIP
     extra: object = None   # (field, world) -> extra Boundary cases
     finite: object = None  # (field) -> True when the entry itself supplies a finite contract
+    entry_key: str | None = None  # Valid input key for nested DictField boundaries.
 
 
 @lru_cache(maxsize=None)

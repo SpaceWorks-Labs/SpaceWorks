@@ -109,12 +109,23 @@ def test_provider_budget_counts_attempt_day_and_recipient(contract, monkeypatch)
     monkeypatch.setattr("apps.makerspaces.limits.reserve_notification_quota", lambda *args: True)
     c.config.quotas = {"daily_limit": 10, "recipient_daily_limit": 1}
     c.config.save()
+    next_envelope = c.envelope(dedup_key="contract:next-delivery")
+    ensure_deliveries(next_envelope)
+    next_delivery = next_envelope.deliveries.get(channel="telegram")
     assert reserve(row) is True
-    assert reserve(row) is False
+    first_reserved_at = row.quota_reserved_at
+    assert first_reserved_at is not None
+    assert reserve(row) is True and row.quota_reserved_at == first_reserved_at
+    assert reserve(next_delivery) is False
+    next_delivery.refresh_from_db()
+    assert next_delivery.quota_reserved_at is None
     c.config.refresh_from_db()
-    c.config.usage["day"] = (timezone.now() - timedelta(days=1)).date().isoformat()
+    assert c.config.usage["total"] == 1
+    assert c.config.usage["recipients"] == {str(c.user.pk): 1}
+    c.config.usage["day"] = (timezone.now() - timedelta(days=2)).date().isoformat()
     c.config.save(update_fields=["usage"])
-    assert reserve(row) is True
+    assert reserve(next_delivery) is True
+    assert next_delivery.quota_reserved_at is not None
 
 
 def test_crashed_last_attempt_exhausts_instead_of_staying_retrying(contract):

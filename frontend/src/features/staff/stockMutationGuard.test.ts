@@ -70,9 +70,9 @@ it("keeps stock-changing callbacks wired to the central invalidation", () => {
     expect(successCallback(archive, mutation)).toContain("invalidate()");
   }
   expect(source("panels/TrackingConversionDialog.tsx")).toMatch(/const refresh = \(\) => \{\s*invalidateInventoryViews\(/);
-  expect(source("panels/BulkImport.tsx")).toMatch(/const refreshInventory = \(\) => \{\s*invalidateInventoryViews\(/);
+  expect(source("panels/BulkImport.tsx")).toMatch(/const refreshInventory = \(\) => \{\s*void invalidateInventoryViews\(/);
   expect(source("panels/BulkImport.tsx")).toMatch(/if \(appliedJobDone !== null\) refreshInventory\(\)/);
-  expect(source("panels/QueuesInvalidation.ts")).toMatch(/if \(scope.inventory\) \{\s*invalidateInventoryViews\(/);
+  expect(source("panels/QueuesInvalidation.ts")).toMatch(/if \(scope.inventory\) \{\s*(?:void )?invalidateInventoryViews\(/);
   expect(source("panels/machine/ConsumablesTab.tsx")).toContain("onLogged={refresh}");
   expect(source("panels/machine/ConsumablesTab.tsx")).toContain("const refresh = () => invalidateInventoryViews(queryClient)");
   expect(source("panels/LinkedConsumableUse.tsx")).toMatch(/await submitLinkedUse\([\s\S]*?invalidateInventoryViews\(/);

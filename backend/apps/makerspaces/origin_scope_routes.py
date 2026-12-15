@@ -242,14 +242,10 @@ def _positive_int(value):
 def _lookup_makerspace_id(url_name, pk):
     model_path, field = MODEL_LOOKUPS[url_name]
     model = apps.get_model(model_path)
-    # Staff role targets are staff-track rows; the default manager is community-only.
-    # This resolves ownership only; session binding, MFA and RBAC still authorize it.
-    if url_name == "admin-membership-revoke":
-        # The legacy endpoint resolves both tracks before directing community
-        # revocations to their own workflow.
+    # These endpoints address either track. The default manager sees only
+    # community rows, while the view applies the authority rules for each track.
+    if url_name in {"admin-membership-revoke", "admin-membership-role-m2"}:
         manager = model.both_tracks()
-    elif url_name == "admin-membership-role-m2":
-        manager = model.staff_tracks
     else:
         manager = model.objects
     try:

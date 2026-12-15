@@ -117,7 +117,9 @@ OBJECT_MUTATION_PARTICIPANTS = {
     # account purge), never from a tenant-resolved source-gate boundary.
     "apps.accounts.profile_photo_storage.presign": "Account-global profile photo: only the account's own authenticated route calls it.",
     "apps.accounts.profile_photo_storage.finalize": "Account-global profile photo: only the account's own authenticated route calls it.",
-    "apps.accounts.profile_photo_storage.remove": "Account-global profile photo: the account's own route and the account purge call it.",
+    "apps.accounts.profile_photo_storage._delete_detached_photo": (
+        "Account-global profile-photo deletion runs after commit and rechecks that the exact object is detached."
+    ),
     "apps.accounts.profile_photo_storage._write": "Reached only through finalize of the account-global profile photo.",
     "apps.makerspaces.showcase_images.vet_key": "Account project images live in the account namespace; called by the member's own project routes.",
     "apps.makerspaces.showcase_images._discard": "Releases an account project image after the member's own project route commits.",

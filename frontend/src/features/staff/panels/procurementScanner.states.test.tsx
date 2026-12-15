@@ -94,8 +94,8 @@ describe("ProcurementReceipts", () => {
     mount(<ProcurementReceipts itemId={4} receipts={[]} onChanged={onChanged} />);
     fireEvent.change(screen.getByLabelText("Add receipt"), { target: { files: [new File(["x"], "r.pdf", { type: "application/pdf" })] } });
     expect(await screen.findByRole("alert")).toHaveTextContent(/^Could not upload r\.pdf\. Storage upload failed \(403\)$/);
-    expect(onChanged).not.toHaveBeenCalled();
-    expect(staffRequest).not.toHaveBeenCalledWith("/procurement/to-buy/4/receipts", expect.anything());
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    expect(posts().map(([path]) => path)).toEqual(["/procurement/to-buy/4/receipts/presign"]);
     vi.unstubAllGlobals();
   });
 

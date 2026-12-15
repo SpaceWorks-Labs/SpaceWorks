@@ -100,7 +100,7 @@ def test_requeue_with_the_broker_down_leaves_the_row_failed(monkeypatch, django_
     assert response.status_code == 200
     failed.refresh_from_db()
     assert failed.status == NotificationDeliveryStatus.FAILED
-    assert failed.error == "notification_delivery_failed:ConnectionError"
+    assert failed.error == "notification_enqueue_failed"
 
 
 def test_a_space_manager_cannot_reach_the_requeue_action(monkeypatch):

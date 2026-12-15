@@ -120,7 +120,7 @@ def mock_warranty_storage(monkeypatch, *, size=123, content_type="application/pd
         "apps.warranty.storage.validate_warranty_object",
         lambda object_key: SimpleNamespace(size=size, content_type=content_type),
     )
-    monkeypatch.setattr("apps.warranty.storage.presigned_get_url", lambda object_key: "https://signed")
+    monkeypatch.setattr("apps.warranty.storage.presigned_get_url", lambda object_key, *, filename: "https://signed")
     delete = Mock()
     monkeypatch.setattr("apps.warranty.storage.delete_object", delete)
     return delete

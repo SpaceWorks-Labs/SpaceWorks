@@ -29,7 +29,7 @@ def test_programme_photo_presign_finalize_and_request_keep_photo_and_consent(nat
     assert exact(send(client, "admin-id-programme-card-photo", kwargs, body, "put")) == {"photo_set": True}
     card.refresh_from_db()
     retained_key = card.photo_object_key
-    assert retained_key != presign["object_key"] and retained_key in final
+    assert retained_key == presign["object_key"] and retained_key in final
     assert card.photo_consent_at is not None and card.photo_content_type == "image/png"
     audit(space, "id_programme.card_photo_updated", card)
     audit(space, "card.photo_set_by_staff", card)
@@ -49,8 +49,12 @@ def test_programme_photo_presign_finalize_and_request_keep_photo_and_consent(nat
     def restored():
         card.refresh_from_db()
         assert card.photo_object_key == retained_key and card.photo_consent_at is not None
-        assert exact(send(client, calls[0][0], kwargs, presign_body), 201)["object_key"] != retained_key
+        replacement = exact(send(client, calls[0][0], kwargs, presign_body), 201)
+        assert replacement["object_key"] != retained_key
         exact(send(client, calls[1][0], kwargs, body, "put"))
+        request.refresh_from_db()
+        assert request.resolved_at is None
+        exact(send(client, calls[1][0], kwargs, {**body, "object_key": replacement["object_key"]}, "put"))
         request.refresh_from_db()
         assert request.resolved_at is not None
         exact(send(client, calls[2][0], kwargs, {"reason": "New request"}), 201)

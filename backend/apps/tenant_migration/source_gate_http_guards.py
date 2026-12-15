@@ -8,10 +8,10 @@ from .source_gate_ast import APPS_DIR, calls_gate, trees
 
 MUTATING_METHODS = frozenset({"post", "put", "patch", "delete"})
 GATE_AUTHENTICATOR = "SpaceWorksJWTAuthentication"
-# The one other authenticator a mutating view may declare -- singly, never mixed. It is
-# admitted only because `_validate_device_authenticator` proves its late-gate order.
+# Device authentication has a verified late-gate hook.
 DEVICE_AUTHENTICATOR = "DeviceAuthentication"
 DEVICE_AUTHENTICATION_MODULE = ("devices", "authentication.py")
+EVENT_STATION_SESSION = "apps.events.views_checkin_station.EventStationSessionView"
 
 
 def validate_authenticated_http_boundary(apps_dir, error_class):
@@ -35,11 +35,12 @@ def validate_authenticated_http_boundary(apps_dir, error_class):
 
 
 def _validate_view_class(klass, module, error_class):
-    if not any(
-        isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    methods = {
+        node.name: node for node in klass.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
         and node.name in MUTATING_METHODS
-        for node in klass.body
-    ):
+    }
+    if not methods:
         return
     assignment = next(
         (
@@ -60,6 +61,14 @@ def _validate_view_class(klass, module, error_class):
         for item in assignment.value.elts
     }
     if authenticators == {DEVICE_AUTHENTICATOR} and len(assignment.value.elts) == 1:
+        return
+    if (f"{module}.{klass.name}" == EVENT_STATION_SESSION
+            and authenticators == {"EventStationCookieAuthentication"}
+            and len(assignment.value.elts) == 1):
+        # The cookie authenticator is a schema marker. Both handlers must
+        # resolve the Station and enforce their own gate before session effects.
+        if set(methods) != {"post", "delete"} or not all(calls_gate(method) for method in methods.values()):
+            raise error_class(f"{EVENT_STATION_SESSION} must gate both PIN exchange and session revocation")
         return
     if authenticators != {GATE_AUTHENTICATOR}:
         raise error_class(

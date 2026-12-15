@@ -32,7 +32,7 @@ def _storage(monkeypatch, settings):
     monkeypatch.setattr("apps.machines.service_storage.presigned_upload",
                         lambda *args, **kwargs: {"url": "https://s.test/u", "method": "PUT"})
     monkeypatch.setattr("apps.machines.service_storage.finalize_upload", lambda *args, **kwargs: 123)
-    monkeypatch.setattr("apps.devices.services_adapter_recording._presign", lambda key, ct: {"url": "https://s.test/u", "fields": {}})
+    monkeypatch.setattr("apps.devices.services_adapter_recording._presign", lambda key, ct, size, ttl: {"url": "https://s.test/u", "fields": {}})
 
 
 def test_kiosk_start_opens_a_session_return_needs_remark_and_photo_and_end_closes_it():
@@ -85,12 +85,16 @@ def test_staff_snapshot_request_queues_one_command_while_open_and_is_refused_aft
 
 def test_recording_is_stored_for_an_opt_in_watch_and_refused_for_a_plain_one():
     case, plain = watching("mfin-rec")
-    refused = call(case, "devices:device-adapter-media-recording", [plain.data["id"]], {"content_type": "video/webm"})
-    assert refused.status_code == 403, refused.data
+    body = {"content_type": "video/webm", "size_bytes": 123}
+    refused = call(case, "devices:device-adapter-media-recording", [plain.data["id"]], body)
+    assert (refused.status_code, refused.data["code"]) == (403, "permission_denied"), refused.data
+    ended = case["client"].delete(reverse("devices:admin-adapter-watch-detail", args=[plain.data["id"]]))
+    assert (ended.status_code, ended.data.get("code"), ended.data["status"]) == (200, None, "ended")
     recorded = case["client"].post(reverse("devices:admin-adapter-watch-create", args=[case["binding_id"]]),
                                    {"record": True}, format="json")
-    stored = call(case, "devices:device-adapter-media-recording", [recorded.data["id"]], {"content_type": "video/webm"})
-    assert stored.status_code == 201, stored.data
+    assert (recorded.status_code, recorded.data.get("code"), recorded.data["record"]) == (201, None, True)
+    stored = call(case, "devices:device-adapter-media-recording", [recorded.data["id"]], body)
+    assert (stored.status_code, stored.data.get("code")) == (201, None), stored.data
 
 
 def test_artifact_request_stages_an_upload_for_a_thumbnail():

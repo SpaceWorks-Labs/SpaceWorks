@@ -84,7 +84,8 @@ def test_hours_review_from_every_live_state_and_decision(state, command):
         assert VolunteerCredit.objects.filter(pk=credit.pk).values().get() == {
             "id": credit.pk, "makerspace_id": w.space.pk, "member_id": w.member.pk, "minutes_converted": 60,
             "kind": "discount", "amount": Decimal("5"), "days": 0, "currency": w.currency, "status": "available",
-            "applied_payment_id": None, "applied_amount": None, "applied_at": None, "split_from_id": None,
+            "applied_payment_id": None, "applied_renewal_term_id": None, "applied_renewal_currency": "",
+            "applied_amount": None, "applied_at": None, "split_from_id": None,
             "void_reason": "", "created_by_id": w.actor.pk, "created_at": credit.created_at}
         expected.append(audit_row(w.actor, w.space, "membership.volunteer_credit_created", credit,
                                   {"minutes": 60, "kind": "discount"}))
@@ -177,7 +178,7 @@ def test_credit_from_every_live_state_and_command(state, command):
                      "applied_at": saved["applied_at"]}
     assert saved["applied_at"] is not None
     assert audits_since(offset) == [audit_row(w.actor, w.space, "membership.volunteer_credit_applied", credit, {
-        "payment_id": None, "applied_amount": str(used[0][1])})]
+        "payment_id": None, "applied_amount": str(used[0][1]), "renewal_term_id": None, "currency": ""})]
 
 
 def test_convert_blocks_remainder_and_void_never_reminted():
@@ -220,7 +221,8 @@ def test_partial_application_splits_and_stamps(kind, gross, floor, left):
     assert VolunteerCredit.objects.filter(pk=remainder.pk).values().get() == {
         "id": remainder.pk, "makerspace_id": w.space.pk, "member_id": w.member.pk, "minutes_converted": 0,
         "kind": kind, "amount": left["amount"], "days": left["days"], "currency": credit.currency,
-        "status": "available", "applied_payment_id": None, "applied_amount": None, "applied_at": None,
+        "status": "available", "applied_payment_id": None, "applied_renewal_term_id": None,
+        "applied_renewal_currency": "", "applied_amount": None, "applied_at": None,
         "split_from_id": credit.pk, "void_reason": "", "created_by_id": credit.created_by_id,
         "created_at": remainder.created_at}
     credits.stamp_applied(w.actor, w.space, used, None)

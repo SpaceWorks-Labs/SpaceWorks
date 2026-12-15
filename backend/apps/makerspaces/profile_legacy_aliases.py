@@ -1,14 +1,15 @@
 """The per-space profile routes, kept as thin DEPRECATED aliases onto the account profile.
 
 Decision 304 made the profile global, but shipped clients still call
-`/member/makerspaces/<id>/profile/...`. Each alias keeps its old guard (an active membership of
-that space plus the `membership` module -> the same 403) and then does exactly what the
+`/member/makerspaces/<id>/profile/...`. Each alias requires active membership of that space
+plus the `membership` module and then does exactly what the
 account-level route does, so there is one implementation and no second place to forget a rule.
 The path space only scopes the audit row; it no longer selects a profile.
 """
 
 from drf_spectacular.openapi import AutoSchema
 from drf_spectacular.utils import extend_schema
+from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
 from apps.accounts.account_kind_guards import require_member_account
@@ -33,11 +34,12 @@ class DeprecatedSchema(AutoSchema):
 
 class LegacyMembershipMixin:
     schema = DeprecatedSchema()
+    membership_refusal = MemberPresenceRequired
 
     def actor(self, request, makerspace_id=None, **kwargs):
         membership = active_membership(request.user, makerspace_id)
         if membership is None:
-            raise MemberPresenceRequired()
+            raise self.membership_refusal()
         require_module(membership.makerspace, "membership")
         require_member_account(request.user)
         self.audit_space = membership.makerspace
@@ -67,23 +69,23 @@ class LegacyProfileView(LegacyMembershipMixin, GlobalProfileView):
 
 
 class LegacyHandleView(LegacyMembershipMixin, AccountHandleView):
-    pass
+    membership_refusal = NotFound
 
 
 class LegacyTimelineListView(LegacyMembershipMixin, TimelineListView):
-    pass
+    membership_refusal = NotFound
 
 
 class LegacyTimelineDetailView(LegacyMembershipMixin, TimelineDetailView):
-    pass
+    membership_refusal = NotFound
 
 
 class LegacyAchievementListView(LegacyMembershipMixin, AchievementListView):
-    pass
+    membership_refusal = NotFound
 
 
 class LegacyAchievementDetailView(LegacyMembershipMixin, AchievementDetailView):
-    pass
+    membership_refusal = NotFound
 
 
 class LegacyProjectImportView(LegacyMembershipMixin, ProjectImportView):

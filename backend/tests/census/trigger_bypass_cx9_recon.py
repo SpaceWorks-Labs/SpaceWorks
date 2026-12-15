@@ -17,8 +17,11 @@ ENABLING = re.compile(r"allow_immutable_delete\s*=\s*'on'|set_config\('app\.allo
 PURGE = "Authorized tenant/module purge: removes the whole retained scope, never rewrites a kept row."
 SITES = {
     "makerspaces/lifecycle_purge_graph.py::_delete_object_graph": PURGE,
-    "makerspaces/capability_purge.py::purge_capability": PURGE,
-    "makerspaces/module_purge.py::purge_module": PURGE,
+    "makerspaces/module_purge.py::purge_delete_context": PURGE,
+    "events/website_revisions.py::prune_history_locked": (
+        "Page-locked retention deletes bounded old revisions, preserves the latest 20 and both live snapshots, "
+        "restores the trigger setting, and audits the exact deleted IDs."
+    ),
     "integrations/messaging/purge.py::consent_purge": PURGE,
     "backup/main_projection.py::_apply_projection_scope": "Deployment restore projects a verified archive into the replaced scope.",
     "backup/space_restore_apply.py::apply_space_restore": "One-space restore replaces the space's rows with the archive's exact rows.",

@@ -1,9 +1,9 @@
 import { plural, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { LogoLoader } from "../../components/LogoLoader";
-import { ConfirmDialog, ErrorText, StatusPill } from "../../components/ui";
+import { ConfirmDialog, ErrorText, SearchField, StatusPill } from "../../components/ui";
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { isRetryable, StructuredApiError } from "../../lib/api/errors";
 import { isSurfaceOff } from "../../lib/api";
@@ -104,6 +104,7 @@ function TestTaker({ makerspaceId, summary, onDone }: { makerspaceId: number; su
 /** Member Home › Tests (JOIN-B). Renders nothing while the switch is off (the server answers 404) or when there is no test. */
 export function MemberQuizzes({ makerspaceId }: { makerspaceId: number }) {
   const [open, setOpen] = useState<MemberQuiz | null>(null);
+  const searchId = useId();
   const [search, setSearch] = useState("");
   const query = search.trim();
   const list = useQuery({ queryKey: quizKeys.member(makerspaceId, query), queryFn: () => quizMemberApi.list(makerspaceId, query), retry: false });
@@ -114,9 +115,10 @@ export function MemberQuizzes({ makerspaceId }: { makerspaceId: number }) {
   return <section aria-label={t`Tests`} className="grid gap-3 rounded-2xl border border-line bg-panel p-4">
     <h2 className="title-section">{t`Tests`}</h2>
     {list.error ? <ErrorText message={guestErrorText(list.error)} onRetry={isRetryable(list.error) ? () => { void list.refetch(); } : undefined} /> : null}
-    {!open && (search || list.data?.truncated) ? <label className="grid max-w-xs gap-1 text-sm">{t`Find a test by title`}
-      <input type="search" className="desk-input" maxLength={200} value={search} onChange={event => setSearch(event.target.value)} />
-    </label> : null}
+    {!open && (search || list.data?.truncated) ? <div className="grid max-w-xs gap-1 text-sm">
+      <label htmlFor={searchId}>{t`Find a test by title`}</label>
+      <SearchField id={searchId} maxLength={200} value={search} onChange={event => setSearch(event.target.value)} />
+    </div> : null}
     {query && list.isSuccess && !rows.length ? <p role="status">{t`No matching tests.`}</p> : null}
     {open === null && list.data?.truncated ? <p className="text-sm text-muted">{t`Showing ${formatNumber(rows.length)} of ${formatNumber(list.data.count)} tests.`}</p> : null}
     {open !== null ? <TestTaker makerspaceId={makerspaceId} summary={rows.find(row => row.id === open.id) ?? open} onDone={() => setOpen(null)} />

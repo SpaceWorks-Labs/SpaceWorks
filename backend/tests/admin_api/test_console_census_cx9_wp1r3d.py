@@ -1,6 +1,4 @@
 """Console structural auth census and live bulk-decision boundary census."""
-import ast
-import inspect
 from datetime import timedelta
 from functools import lru_cache
 
@@ -40,10 +38,7 @@ def console_routes():
 def bulk_routes():
     return tuple((entry, decision) for _, entry, method in console_routes()
         if method == "POST" and issubclass(entry.callback.cls, _BulkView)
-        for node in ast.walk(ast.parse(inspect.getsource(entry.callback.cls)))
-        if isinstance(node, ast.Compare) and isinstance(node.left, ast.Name) and node.left.id == "decision"
-        and len(node.comparators) == 1 and isinstance(node.comparators[0], ast.Tuple)
-        for decision in ast.literal_eval(node.comparators[0]))
+        for decision in entry.callback.cls.decisions)
 
 
 def test_every_console_operation_authenticates_and_refuses_claim_sessions():

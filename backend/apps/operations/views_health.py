@@ -1,7 +1,7 @@
 from ipaddress import ip_address
 
 from django.db import DatabaseError
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import APIException
 from rest_framework.permissions import AllowAny
@@ -63,7 +63,7 @@ class ReadinessView(APIView):
         responses={
             200: ReadinessSerializer,
             **errors(400, 401, 429),
-            503: ReadinessFailureSerializer,
+            503: OpenApiResponse(ReadinessFailureSerializer, description="A required deployment service is unavailable."),
         },
     )
     def get(self, request, *args, **kwargs):

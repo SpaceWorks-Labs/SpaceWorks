@@ -123,9 +123,10 @@ Extract the space on a trusted machine and copy only the decrypted directory to 
 ## Roll back an upgrade
 
 Run `bash scripts/update.sh --rollback` or select installer option **8**. The command verifies the latest
-pre-update database and host snapshot before restoring them, then starts the pinned previous release.
-Database changes made after the snapshot are discarded. Restore a matching object-storage backup separately
-if uploaded files need to be recovered. Older dumps without a rollback record can be used with the
+pre-update database and host snapshot and checks for post-update activity. Roll forward with a fixed release
+if activity exists. A clean rollback restores the database and host snapshot and starts the pinned previous
+release. Restore a matching object-storage backup separately if uploaded files need to be recovered.
+Older dumps without database watermarks can be used with the
 [manual recovery procedure](update-recovery.md#restore-a-pre-update-sql-dump).
 
 ## Verify a backup

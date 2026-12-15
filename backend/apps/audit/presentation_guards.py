@@ -52,6 +52,9 @@ def presentation_catalog_errors(*, discovery=None, sites=None):
     missing = discovery.actions - set(PRESENTATION_CATALOG)
     if missing:
         errors.append(f"literal audit actions without a catalogue entry: {sorted(missing)}")
+    missing_dynamic = exact - discovery.actions - set(PRESENTATION_CATALOG)
+    if missing_dynamic:
+        errors.append(f"resolved dynamic audit actions without a catalogue entry: {sorted(missing_dynamic)}")
     paths = {}
     for action, path in discovery.meta_paths:
         paths.setdefault(action, set()).add(path)

@@ -37,7 +37,8 @@ SpaceWorks installer - installs or updates SpaceWorks on this server.
 
 With no options it asks a few questions (press Enter for the suggested answer), installs,
 and finishes by printing the address to open and where the log is. Running it again updates.
-For an existing install, choose option 8 to restore its verified pre-update backup.
+For an existing install, option 8 restores the previous release if the database activity check passes.
+If the updater refuses, roll forward with a fixed release.
 
 Options:
   --version X.Y.Z[-main.N.sha]  Install that release instead of the latest (or SPACEWORKS_VERSION).

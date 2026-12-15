@@ -31,7 +31,7 @@ ROUTE_NAMES = frozenset({  # pinned; each route's methods are read live from its
     "admin-machine-usage", "admin-machine-consumables", "admin-machine-consumable-candidates",
     "admin-machine-operators", "admin-machine-operator-candidates", "admin-machine-document-presign",
     "admin-machine-documents", "admin-machine-error-logs", "admin-machine-open-access",
-    "admin-machine-usage-candidates", "admin-machine-warranty",
+    "admin-machine-usage-candidates", "admin-machine-warranty", "admin-machine-required-quiz",
     "admin-machine-tagout", "admin-machine-tagout-release",  # safety.tagout, b246a8aa5
 })
 REFUSED = (404, "not_found")

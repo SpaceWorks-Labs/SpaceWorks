@@ -76,8 +76,11 @@ def test_coverage_command_and_system_check_derive_exact_methods(settings, monkey
     monkeypatch.setitem(DECLARATIONS, ("coverage:coverage-record-list", "POST"), WriteAuthority(
         authority=None, reason="The test operation requires tenant membership.",
     ))
-    monkeypatch.setitem(scope_registry.SCOPE_REGISTRY, ("coverage:coverage-token", "PUT"),
-                        scope_registry.ScopeRegistryEntry(frozenset({"public:write"}), scope_registry.TARGET_TENANT_TOKEN))
+    registry = dict(scope_registry.SCOPE_REGISTRY)
+    registry["coverage:coverage-token", "PUT"] = scope_registry.ScopeRegistryEntry(
+        frozenset({"public:write"}), scope_registry.TARGET_TENANT_TOKEN,
+    )
+    monkeypatch.setattr(scope_registry, "SCOPE_REGISTRY", registry)
 
     declared, default_concealed, unresolvable = tenant_write_coverage()
     assert (declared, default_concealed) == (1, 2)

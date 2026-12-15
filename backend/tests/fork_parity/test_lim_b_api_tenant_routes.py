@@ -354,7 +354,8 @@ _LEGACY_TARGETS = {
 
 
 def _action_concealment_cases():
-    for _route, name, method, declaration in _concealment_cases():
+    for case in _concealment_cases():
+        _route, name, method, declaration = case.values
         if (target := _LEGACY_TARGETS.get((name, method))) is not None:
             yield pytest.param(name, method, declaration, *target, id=f"{method} {name}")
 

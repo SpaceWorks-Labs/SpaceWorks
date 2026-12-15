@@ -47,9 +47,12 @@ def test_all_registered_loan_charges_have_exact_rows_amounts_currency_and_provid
     assert rail_matrix.AuditLog.objects.filter(action="loan.lost_charged", meta__accountability_id=accountability.pk).count() == 1
     rows = list(Payment.objects.order_by("subject_type").values_list(
         "subject_type", "amount", "currency", "provider", "status"))
+    # The test fixtures create already-issued loans. Return recovers the missed checkout-time rental
+    # for each of the late, damaged and lost loans, in addition to the rental charged at issue above.
+    expected_subjects = sorted([*SUBJECTS, "loan_rental", "loan_rental", "loan_rental"])
     assert rows == [(subject, EXPECTED[subject], "usd", "stripe" if rail else "unclaimed", "pending")
-                    for subject in sorted(SUBJECTS)]
-    assert checkout.call_count == (len(SUBJECTS) if rail else 0)
+                    for subject in expected_subjects]
+    assert checkout.call_count == (len(expected_subjects) if rail else 0)
 
 
 @pytest.mark.parametrize("disabled", ["charges.enabled", "charges.loans"])

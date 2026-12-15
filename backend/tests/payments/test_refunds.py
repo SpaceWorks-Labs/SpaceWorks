@@ -120,7 +120,7 @@ def test_partial_refunds_sum_and_over_refund_is_refused(monkeypatch):
 
     entry = AuditLog.objects.filter(action="payment.refunded").order_by("pk").first()
     refund = Refund.objects.filter(payment=payment).order_by("pk").first()
-    assert entry.meta == {"payment_id": payment.pk, "refund_id": refund.pk, "amount": "4.00"}
+    assert entry.meta == {"payment_id": payment.pk, "refund_id": refund.pk, "amount": "4.00", "currency": "usd"}
 
 
 def test_pending_refund_holds_the_balance_and_the_webhook_settles_it_once(monkeypatch):

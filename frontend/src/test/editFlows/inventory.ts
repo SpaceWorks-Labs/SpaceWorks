@@ -7,7 +7,6 @@ export const registry: AreaRegistry = {
   owns: [
     "features/staff/shelf/",
     "features/staff/WarrantySection.tsx",
-    "features/staff/EquipmentSubjectReport.tsx",
     "features/staff/panels/AssetEditForm.tsx",
     "features/staff/panels/BulkImport.tsx",
     "features/staff/panels/Categories.tsx",
@@ -245,32 +244,6 @@ export const registry: AreaRegistry = {
         ]
       }
     },
-    "features/staff/EquipmentSubjectReport.tsx": {
-      "flow": "Download an event or booking equipment, loan-timeline or consumables report as CSV",
-      "states": {
-        "open preview": [
-          "features/staff/EquipmentSubjectReport.test.tsx > opens and exports only the exact %s subject",
-          "features/staff/EquipmentSubjectReport.timeline.test.tsx > opens and exports the exact %s loan timeline",
-          "features/staff/EquipmentSubjectReport.consumables.test.tsx > loads the %s consumables summary without the loan workflow"
-        ],
-        "preview refused": [
-          "features/staff/EquipmentSubjectReport.states.test.tsx > a refused preview says the report is unavailable for this access and offers no download"
-        ],
-        "download ok": [
-          "features/staff/EquipmentSubjectReport.states.test.tsx > a loaded report downloads as a CSV file named for the subject and report"
-        ],
-        "download failed": [
-          "features/staff/EquipmentSubjectReport.test.tsx > opens and exports only the exact %s subject"
-        ],
-        "collapsed": [
-          "features/staff/EquipmentSubjectReport.states.test.tsx > Hide collapses an open report"
-        ],
-        "role / module gates": [
-          "features/staff/EquipmentSubjectReport.test.tsx > hides %s reports without tenant, actions or either source",
-          "features/staff/EquipmentSubjectReport.consumables.test.tsx > hides the %s consumables summary without its switch, module or actions"
-        ]
-      }
-    },
     "features/staff/WarrantySection.tsx": {
       "flow": "Edit a warranty record and its documents",
       "states": {
@@ -496,7 +469,8 @@ export const registry: AreaRegistry = {
       "flow": "Move a to-buy item through requested -> approved -> ordered -> received -> moved to inventory",
       "states": {
         "requested / approved": [
-          "features/staff/panels/ProcurementPanelRows.test.tsx > requested approves and approved marks ordered, saving the full draft with the new status",
+          "features/staff/panels/ProcurementPanelRows.test.tsx > approves by sending only the status change",
+          "features/staff/panels/ProcurementPanelRows.test.tsx > approved marks ordered",
           "features/staff/panels/ProcurementPanelRows.test.tsx > Cancel request asks first, then saves the cancelled status"
         ],
         "ordered": [

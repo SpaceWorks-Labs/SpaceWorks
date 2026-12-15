@@ -8,7 +8,6 @@ from django.test import RequestFactory
 from apps.tenant_migration import gate_locks
 from apps.tenant_migration.gate_locks import (
     SOURCE_GATE_LOCK_NAMESPACE,
-    acquire_exclusive,
     acquire_shared,
     shared_boundary,
 )
@@ -45,16 +44,20 @@ def test_shared_writer_blocks_exclusive_and_exclusive_refuses_tenant_write(
         with transaction.atomic():
             acquire_shared(space.pk)
             assert _try_xact_lock(secondary, "exclusive", space.pk) is False
-        with transaction.atomic():
-            acquire_exclusive(space.pk)
-            assert _try_xact_lock(secondary, "shared", space.pk) is False
+        secondary.set_autocommit(False)
+        try:
+            assert _try_xact_lock(secondary, "exclusive", space.pk) is True
             response = middleware(
                 RequestFactory().post(
                     f"/api/v1/public/{space.slug}/membership-requests"
                 )
             )
             assert response.status_code == 503
+            assert json.loads(response.content)["code"] == "tenant_migration_gate_unavailable"
             assert dispatches == []
+        finally:
+            secondary.rollback()
+            secondary.set_autocommit(True)
         assert middleware(
             RequestFactory().post(
                 f"/api/v1/public/{space.slug}/membership-requests"
@@ -124,28 +127,36 @@ def test_nested_boundary_references_each_release_exactly_once():
         secondary.close()
 
 
-def test_live_request_uses_no_session_lock_across_app_transaction_boundary():
+@pytest.mark.parametrize("testcase_wrapper", [True, False])
+def test_live_request_does_not_outlive_its_write_boundary(testcase_wrapper):
     space = make_space("request-no-session-lock")
     secondary = connections["default"].copy()
     observed = []
 
     def dispatch(_request):
         observed.append(_current_app_connection_lock_count(space.pk))
-        with transaction.atomic():
+        outer = transaction.atomic()
+        outer._from_testcase = testcase_wrapper  # Django TestCase uses this marker on its wrapper.
+        with outer:
             observed.append(_current_app_connection_lock_count(space.pk))
         observed.append(_current_app_connection_lock_count(space.pk))
         observed.append(_try_xact_lock(secondary, "exclusive", space.pk))
         return HttpResponse(status=204)
 
     try:
-        response = SourceMigrationGateMiddleware(dispatch)(
-            RequestFactory().post(
-                f"/api/v1/public/{space.slug}/membership-requests"
+        with transaction.atomic():
+            response = SourceMigrationGateMiddleware(dispatch)(
+                RequestFactory().post(
+                    f"/api/v1/public/{space.slug}/membership-requests"
+                )
             )
-        )
+            app_lock_count = 0 if testcase_wrapper else 1
+            assert _current_app_connection_lock_count(space.pk) == app_lock_count
+            assert _try_xact_lock(secondary, "exclusive", space.pk) is testcase_wrapper
 
         assert response.status_code == 204
-        assert observed == [0, 0, 0, False]
+        assert observed == [app_lock_count, app_lock_count, app_lock_count, False]
+        assert _try_xact_lock(secondary, "exclusive", space.pk) is True
     finally:
         secondary.close()
 

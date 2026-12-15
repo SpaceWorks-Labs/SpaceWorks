@@ -115,7 +115,7 @@ def test_deposit_settlement_switch_refuses_before_dml_and_restores_staff_decisio
             assert list(logs.filter(action="event.deposit.forfeited").values_list("meta", flat=True)) == [
                 {"event_id": event.pk, "payment_id": payment.pk, "reason_code": "deposit_forfeited"}]
             assert list(logs.filter(action="event.deposit.settled").values_list("meta", flat=True)) == [
-                {"event_id": event.pk, "return": 0, "void": 0, "keep": 1}]
+                {"event_id": event.pk, "return": 0, "void": 0, "keep": 1, "closing_payment_ids": []}]
         audits()
         from django.urls import reverse
         from tests.modules.switch_matrix_object_helpers import response_pair

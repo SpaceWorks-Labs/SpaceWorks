@@ -93,9 +93,20 @@ def showcase_environment(settings):
 
 @pytest.fixture
 def world(settings):
+    from apps.machines.models import MachineSession
+    from apps.machines.sessions_service import confirm, stop
+    from apps.machines.sessions_state import needs_review
+
     settings.DEBUG = True
     call_command("seed_showcase", password="pw-switch-matrix-1")
-    return Makerspace.objects.get(slug=data.SLUG), User.objects.filter(is_superuser=True).first()
+    space = Makerspace.objects.get(slug=data.SLUG)
+    actor = User.objects.filter(is_superuser=True).first()
+    for session in MachineSession.objects.filter(makerspace=space).order_by("pk"):
+        if session.ended_at is None:
+            session = stop(session, actor=actor, reason=MachineSession.StopReason.STAFF)
+        if needs_review(session):
+            confirm(session, actor)
+    return space, actor
 
 
 # --- scheduled work ---------------------------------------------------------------------------------------------

@@ -35,7 +35,7 @@ def max_bytes():
 def presign(user, content_type, size=None):
     content_type = normalise_declared_mime(content_type)
     if content_type not in settings.EVIDENCE_ALLOWED_MIME:
-        raise ValidationError({"content_type": gettext("Unsupported image type.")})
+        raise ValidationError({"content_type": [gettext("Unsupported image type.")]})
     final_key = f"{key_prefix(user)}{uuid.uuid4().hex}"
     extra = {"exact_bytes": size} if size is not None else {}
     upload = storage.presigned_upload(final_key, content_type, max_bytes=max_bytes(), **extra)
@@ -46,7 +46,7 @@ def _validate_key(user, object_key):
     prefix = key_prefix(user)
     # The prefix test stops one person attaching another person's (or a space's) object.
     if not object_key.startswith(prefix) or "/" in object_key[len(prefix):]:
-        raise ValidationError({"object_key": gettext("Unknown upload.")})
+        raise ValidationError({"object_key": [gettext("Unknown upload.")]})
 
 
 def _clean_crop(crop):
@@ -57,9 +57,9 @@ def _clean_crop(crop):
     try:
         values = {key: float(crop[key]) for key in keys}
     except (KeyError, TypeError, ValueError):
-        raise ValidationError({"crop": gettext("Send the crop as x, y, width and height.")}) from None
+        raise ValidationError({"crop": [gettext("Send the crop as x, y, width and height.")]}) from None
     if not all(0 <= values[key] <= 1 for key in keys) or values["width"] <= 0 or values["height"] <= 0:
-        raise ValidationError({"crop": gettext("The crop must sit inside the picture.")})
+        raise ValidationError({"crop": [gettext("The crop must sit inside the picture.")]})
     return values
 
 
@@ -67,7 +67,7 @@ def _clean_crop(crop):
 def finalize(user, *, object_key, consent, crop=None):
     _validate_key(user, object_key)
     if not consent:
-        raise ValidationError({"consent": gettext("A photo needs your consent to be stored.")})
+        raise ValidationError({"consent": [gettext("A photo needs your consent to be stored.")]})
     box = _clean_crop(crop)
     from apps.accounts.account_obligations import lock_obligation_owner
 
@@ -78,15 +78,15 @@ def finalize(user, *, object_key, consent, crop=None):
     staging = storage.staging_key(object_key)
     size = storage.object_size(staging)
     if not size:
-        raise ValidationError({"object_key": gettext("Upload not found; upload the photo first.")})
+        raise ValidationError({"object_key": [gettext("Upload not found; upload the photo first.")]})
     if size > max_bytes():
         storage.delete_object(staging)
-        raise ValidationError({"object_key": gettext("Photo exceeds the size limit.")})
+        raise ValidationError({"object_key": [gettext("Photo exceeds the size limit.")]})
     storage.validate_evidence_object(staging)
     from apps.card_designs.images import normalise
     data = _read(staging)
     if not data:
-        raise ValidationError({"object_key": gettext("Upload not found; upload the photo first.")})
+        raise ValidationError({"object_key": [gettext("Upload not found; upload the photo first.")]})
     png, width, height, _mean = normalise(data, max_edge=MAX_EDGE, keep_alpha=False)
     _write(object_key, png)
     transaction.on_commit(lambda: storage.delete_object(staging), robust=True)

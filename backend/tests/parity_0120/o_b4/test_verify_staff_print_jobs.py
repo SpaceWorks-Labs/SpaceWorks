@@ -1,5 +1,6 @@
 """O-B4: the staff verify panel (uniform 404), desk print-face, bulk jobs from the register filter."""
 import io
+from uuid import uuid4
 
 import pytest
 from PIL import Image
@@ -39,13 +40,24 @@ def test_print_face_is_a_300_dpi_png_audited_once_per_card_and_gated_by_its_swit
     space = card_space("pf-on", features=("membership.card_desk_print",))
     sm = manager(space)
     card, _ = _card_with_token(space, sm)
-    response = client(sm).get(f"/api/v1/admin/member-cards/{card.pk}/print-face?side=front&stock=4x6")
+    staff = client(sm)
+    url = f"/api/v1/admin/member-cards/{card.pk}/print-face"
+    response = staff.get(f"{url}?side=front&stock=4x6")
     assert response.status_code == 200 and response["Content-Type"] == "image/png"
     image = Image.open(io.BytesIO(response.content))
     assert image.size == (round(101.6 * 300 / 25.4), round(152.4 * 300 / 25.4))
-    client(sm).get(f"/api/v1/admin/member-cards/{card.pk}/print-face?side=back")
+    assert staff.get(f"{url}?side=back").status_code == 200
+    card.refresh_from_db()
+    assert card.print_count == 0
+    operation = str(uuid4())
+    body = {"operation_id": operation, "card_ids": [card.pk]}
+    for _ in range(2):
+        recorded = staff.post(url, body, format="json")
+        assert (recorded.status_code, recorded.content) == (204, b"")
     card.refresh_from_db()
     assert card.print_count == 1
+    assert AuditLog.objects.filter(action="member_card.printed", target_id=str(card.pk),
+                                   makerspace=space, meta__desk_print_operation=operation).count() == 1
     assert client(sm).get(f"/api/v1/admin/member-cards/{card.pk}/print-face?stock=nope").status_code == 400
     off = card_space("pf-off")
     off_card, _ = _card_with_token(off, manager(off))

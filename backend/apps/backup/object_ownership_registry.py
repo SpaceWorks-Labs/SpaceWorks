@@ -68,6 +68,9 @@ FIELD_OBJECT_RULES = (
     FieldObjectRule("makerspaces.StorageQuotaReservation", "staging_key", BucketRule.FROM_ROW,
                     ReferencePolicy.COORDINATION_ONLY, coordination_path="makerspace_id",
                     coordination_reason="staged_object_quota_cleanup_debt", bucket_name_field="bucket"),
+    FieldObjectRule("makerspaces.TenantPurgeObjectReceipt", "object_key", BucketRule.FROM_ROW,
+                    ReferencePolicy.COORDINATION_ONLY, coordination_path="source_makerspace_id_snapshot",
+                    coordination_reason="tenant_purge_deletion_journal", bucket_name_field="bucket"),
     FieldObjectRule("accounts.AccountPurgeObject", "object_key", BucketRule.PUBLIC_IMAGE,
                     ReferencePolicy.COORDINATION_ONLY,
                     coordination_path="makerspace_id",
@@ -194,6 +197,12 @@ FIELD_OBJECT_RULES = (
                     ReferencePolicy.COORDINATION_ONLY,
                     coordination_path="schedule__makerspace_id",
                     coordination_reason="report_delivery_coordination"),
+    FieldObjectRule("operations.ReportExportJob", "object_key", BucketRule.PRIVATE,
+                    ReferencePolicy.COORDINATION_ONLY, coordination_path="makerspace_id",
+                    coordination_reason="temporary_report_export"),
+    FieldObjectRule("operations.ReportFileCleanup", "object_key", BucketRule.PRIVATE,
+                    ReferencePolicy.COORDINATION_ONLY, coordination_path="source_makerspace_id",
+                    coordination_reason="report_file_deletion_journal"),
     FieldObjectRule("organizations.Organization", "logo_key", BucketRule.PUBLIC_IMAGE),
     FieldObjectRule("procurement.ToBuyReceipt", "object_key", BucketRule.PRIVATE),
     FieldObjectRule("warranty.WarrantyDocument", "object_key", BucketRule.PRIVATE),
@@ -208,9 +217,14 @@ FIELD_OBJECT_RULES += (FieldObjectRule("payments.Sponsor", "logo_key", BucketRul
 # Release 2 L22: a shop product's public image.
 FIELD_OBJECT_RULES += (FieldObjectRule("shop.ShopProduct", "image_key", BucketRule.PUBLIC_IMAGE),)
 
-AUDIT_META_OBJECT_VARIANTS = {
-    "machine.document_added": "object_key",
-    "machine.document_removed": "object_key",
+# Private object locators in immutable audit history. The value is the owning module.
+AUDIT_META_OBJECT_MODULES = {
+    "machine.document_added": "machines",
+    "machine.document_removed": "machines",
+    "procurement.receipt_removed": "procurement",
+    "procurement.receipt_delete_failed": "procurement",
+    "tenant_migration.tenant_dump_artifact_cleanup_required": "",
+    "warranty.document_delete_failed": "",
 }
 
 

@@ -4,11 +4,6 @@ while (($# > 0)); do
   case "$1" in
     --force) ;;
     --rollback) RELEASE_ROLLBACK=1 ;;
-    --accept-post-update-loss) ACCEPT_POST_UPDATE_LOSS=1 ;;
-    --complete-reconciliation)
-      shift; (($# > 0)) && [[ -n "$1" ]] || die '--complete-reconciliation requires a resolution JSON file.'
-      RECONCILIATION_FILE="$1"
-      ;;
     --version)
       [[ -z "$REQUESTED_VERSION" ]] || die "--version may only be specified once."
       shift; (($# > 0)) || die "--version requires an immutable main release version."
@@ -35,9 +30,7 @@ while (($# > 0)); do
     -h|--help)
       cat <<'EOF'
 Usage: scripts/update.sh [--force] [--version <version>] [module options]
-  --rollback                restore the verified pre-update backup and pin the previous release
-  --accept-post-update-loss explicitly acknowledge post-update access and money changes during rollback
-  --complete-reconciliation <file>  submit sealed reconciliation references and replay provider outcomes before restart
+  --rollback                restore the previous release and backup if post-update activity is absent
   --version <version>       deploy this exact published main release of the configured repository
   --modules                 interactively review current areas (on/partial/off)
   --modules-only            change modules without checking for a release
@@ -57,17 +50,8 @@ EOF
   shift
 done
 if [[ "$RELEASE_ROLLBACK" == 1 ]]; then
-  if [[ -n "$RECONCILIATION_FILE" ]]; then
-    [[ "${#UPDATE_ARGUMENTS[@]}" == 3 && "${UPDATE_ARGUMENTS[0]}" == --rollback &&
-       "${UPDATE_ARGUMENTS[1]}" == --complete-reconciliation ]] \
-      || die 'Use --rollback --complete-reconciliation <file> by itself.'
-  else
-    [[ "${UPDATE_ARGUMENTS[*]}" == --rollback || "${UPDATE_ARGUMENTS[*]}" == "--rollback --accept-post-update-loss" ]] \
-      || die 'Use --rollback with no other options, or add --accept-post-update-loss.'
-  fi
-else
-  [[ "$ACCEPT_POST_UPDATE_LOSS" == 0 && -z "$RECONCILIATION_FILE" ]] \
-    || die 'Loss acceptance and reconciliation options require --rollback.'
+  [[ "${#UPDATE_ARGUMENTS[@]}" == 1 && "${UPDATE_ARGUMENTS[0]}" == --rollback ]] \
+    || die 'Use --rollback by itself.'
 fi
 [[ "$MODULE_ALL_MAKERSPACES" == 0 || -z "$MODULE_MAKERSPACE" ]] \
   || die "Use either --makerspace or --all-makerspaces, not both."

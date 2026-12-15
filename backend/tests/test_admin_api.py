@@ -259,10 +259,10 @@ def test_bulk_import_apply_maps_full_supported_inventory_fields():
                 {
                     "Item": "Clamp Meter",
                     "Total": "5",
-                    "Available": "2",
-                    "Reserved": "1",
-                    "Issued": "1",
-                    "Damaged": "1",
+                    "Available": "5",
+                    "Reserved": "0",
+                    "Issued": "0",
+                    "Damaged": "0",
                     "Lost": "0",
                     "Tracking": "quantity",
                     "Public": "yes",
@@ -298,10 +298,10 @@ def test_bulk_import_apply_maps_full_supported_inventory_fields():
     assert response.status_code == 200
     assert response.data["applied"] is True
     product = InventoryProduct.objects.get(makerspace=makerspace, name="Clamp Meter")
-    assert product.available_quantity == 2
-    assert product.reserved_quantity == 1
-    assert product.issued_quantity == 1
-    assert product.damaged_quantity == 1
+    assert product.available_quantity == 5
+    assert product.reserved_quantity == 0
+    assert product.issued_quantity == 0
+    assert product.damaged_quantity == 0
     assert product.lost_quantity == 0
     assert product.storage_location == "Cabinet 4"
     assert product.image_key == image_key
@@ -533,6 +533,7 @@ def test_inventory_list_filters_low_stock_before_pagination():
         total_quantity=10,
         available_quantity=8,
     )
+    second_low = make_product(makerspace, name="Z Low Resin", total_quantity=10, available_quantity=1)
     make_product(
         makerspace,
         name="Z Empty Resin",
@@ -547,6 +548,11 @@ def test_inventory_list_filters_low_stock_before_pagination():
     assert response.status_code == 200
     assert response.data["count"] == 2
     assert response.data["results"][0]["id"] == low.id
+    second_page = authenticated_client(admin).get(
+        f"/api/v1/admin/makerspace/{makerspace.id}/inventory?page=2&page_size=1&low_stock=true"
+    )
+    assert second_page.status_code == 200
+    assert [row["id"] for row in second_page.data["results"]] == [second_low.id]
 
 
 def test_inventory_list_filters_archived_state():

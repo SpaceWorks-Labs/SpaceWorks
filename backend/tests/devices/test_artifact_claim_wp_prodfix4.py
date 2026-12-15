@@ -95,11 +95,12 @@ def test_purge_audit_failure_rolls_back_terminal_marker_and_release_then_retry_c
     assert AuditLog.objects.filter(action="devices.adapter_artifact_purged", makerspace=case["space"]).count() == 0
     recompute(case["space"], 4 if ready else 0)
     monkeypatch.setattr(artifacts.audit, "record", original)
-    assert artifacts.purge_expired(now=row.expires_at, space_id=case["space"].pk) == 1
+    retry_at = row.expires_at + timedelta(hours=1)
+    assert artifacts.purge_expired(now=retry_at, space_id=case["space"].pk) == 1
     row.refresh_from_db()
     debt.refresh_from_db()
     assert (row.status, debt.released, debt.cleaning, used(case["space"]), reserved_bytes(case["space"])) == (
         "purged", True, False, 0, 0)
     assert AuditLog.objects.filter(action="devices.adapter_artifact_purged", makerspace=case["space"]).count() == 1
-    assert artifacts.purge_expired(now=row.expires_at, space_id=case["space"].pk) == 0
+    assert artifacts.purge_expired(now=retry_at, space_id=case["space"].pk) == 0
     recompute(case["space"], 0)

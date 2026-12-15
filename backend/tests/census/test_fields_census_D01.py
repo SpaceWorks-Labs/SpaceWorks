@@ -81,14 +81,16 @@ def get_field(root, path):
 
 def decoded_path(root, path):
     """Track source aliases as well as external field names; never lose truncation."""
+    from apps.admin_api.views_machine_jobs import _JobIdMap
+
     current, output = root, []
     for part in path:
         if isinstance(part, int):
             current = current.child if hasattr(current, "child") else current.child_relation
             output.append(part)
         elif isinstance(current, s.DictField):
+            output.append(int(part) if isinstance(current, _JobIdMap) else part)
             current = current.child
-            output.append(part)
         else:
             current = current.fields[part]
             assert current.source != "*", (path, "flattened source requires a domain fixture")
@@ -130,7 +132,8 @@ def assert_field_case(field, case):
             field.run_validation(deepcopy(case.value))
         assert failure.value.get_codes() == (list(case.code) if isinstance(case.code, tuple) else [case.code])
         return
-    assert comparable(field.run_validation(deepcopy(case.value))) == comparable(case.value), (case.label, "size bound changed the value")
+    expected = case.value if case.expected is SAME else case.expected
+    assert comparable(field.run_validation(deepcopy(case.value))) == comparable(expected), case.label
 
 
 def assert_case(variant, path, case, adapter=None):

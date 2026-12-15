@@ -29,9 +29,15 @@ start_pre_h1_target() {
   if [[ "${2:-}" == resume ]]; then
     "${COMPOSE[@]}" stop "$APP_SERVICE" "${WORKER_SERVICES[@]}" || die "Could not fence writers. Retry with: $retry"
   fi
-  # The new entrypoints prove the original database identity before granting access.
+  # Prove the original database before enabling the new release writers.
   SPACEWORKS_INITIALIZE_DATABASE_NAME="${identity%%|*}" SPACEWORKS_INITIALIZE_DATABASE_OID="${identity#*|}" \
-    "${COMPOSE[@]}" up -d --remove-orphans || die "Pre-H1 startup failed. Retry with: $retry"
+    prepare_update_runtime || die "Pre-H1 migration failed. Retry with: $retry"
+  if [[ "${2:-}" != resume ]]; then
+    checkpoint_migrated_release "${identity%%|*}" "${identity#*|}" "" \
+      || die "Could not record the pre-H1 migration checkpoint. Retry with: $retry"
+  fi
+  start_update_runtime || die "Pre-H1 startup failed. Retry with: $retry"
+  refresh_update_proxy_edges || die "Pre-H1 edge startup failed. Retry with: $retry"
   verify_running_release "$version" || die "Pre-H1 revision or readiness verification failed. Retry with: $retry"
   source "$UPDATE_SCRIPT_DIR/setup-host-orchestration.sh"
   install_producer_capability || die "Could not install the producer proof. Retry with: $retry"
@@ -125,7 +131,7 @@ transition_pre_h1() {
     || die 'The legacy Compose service cannot run the selected backup tooling image.'
   (umask 077; MAKERSPACE_IMAGE_TAG="$version" ROLLBACK_TOOLS="$BUNDLE_STAGE/runtime/scripts/installer" \
     create_rollback_snapshot "$active_name" "${old_identity#*|}" "") \
-    || die 'Cannot snapshot the legacy database and its authority and money state.'
+    || die 'Cannot snapshot the legacy database and its rollback watermarks.'
   COMPOSE=("${previous_compose[@]}")
   [[ -s "$backup" ]] || die 'Empty legacy backup; no transition was started.'
   cp -p "$ROOT/.env" "$backup.env"; chmod 600 "$backup.env"
@@ -154,6 +160,11 @@ PY
   save_release_rollback "$current" "$old_identity"
   COMPOSE=("${previous_compose[@]}")
   "${legacy[@]}" stop backend live worker beat
+
+  COMPOSE=("${legacy[@]}")
+  MAKERSPACE_IMAGE_TAG="$version" ROLLBACK_TOOLS="$BUNDLE_STAGE/runtime/scripts/installer" \
+    check_update_backup_before_migration "$active_name" "${old_identity#*|}" ""
+  COMPOSE=("${previous_compose[@]}")
   source "$UPDATE_SCRIPT_DIR/setup-question-input.sh"
   source "$UPDATE_SCRIPT_DIR/setup-write-environment.sh"
   source "$UPDATE_SCRIPT_DIR/installer/environment-continuity.sh"

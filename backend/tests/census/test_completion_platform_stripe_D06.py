@@ -97,12 +97,12 @@ def test_platform_stripe_refuses_failed_exchange(site, fault, monkeypatch, accou
         except Exception as exc:
             error = exc
         selected.assert_called_once()
-        assert result is None
         if site.owner == "_stripe_live":
+            assert result is None
             exact_error(error, online.ProviderUnavailable)
             assert (error.status_code, error.detail["code"]) == (409, "online_billing_unavailable")
         else:
-            assert error is None
+            assert result is False and error is None
         assert {model._meta.label: list(model.objects.order_by("pk").values()) for model in models} == before
         logged = "hosting_checkout_failed" if site.owner == "_stripe_live" else "hosting_checkout_close_failed"
         assert [(r.getMessage(), r.__dict__.get("provider")) for r in caplog.records

@@ -75,7 +75,7 @@ def test_managed_notification_cap_blocks_transport_and_preserves_counter(
 
     assert first.status == NotificationDeliveryStatus.SENT
     assert second.status == NotificationDeliveryStatus.FAILED
-    assert second.error == f"Daily {channel} notification limit reached for this space."
+    assert second.error == "notification_quota_exceeded"
     assert second.attempts == 0
     assert transports == [channel]
     counter = DailyNotificationCounter.objects.get(makerspace=space, channel=channel)
@@ -94,7 +94,7 @@ def test_self_host_notification_delivery_honors_explicit_quota(
 
     # Decision 281: explicit overrides apply on self-host too.
     assert [log.status for log in logs] == [NotificationDeliveryStatus.SENT, NotificationDeliveryStatus.FAILED]
-    assert logs[1].error == f"Daily {channel} notification limit reached for this space."
+    assert logs[1].error == "notification_quota_exceeded"
     assert transports == [channel]
     assert DailyNotificationCounter.objects.get(makerspace=space, channel=channel).count == 1
 

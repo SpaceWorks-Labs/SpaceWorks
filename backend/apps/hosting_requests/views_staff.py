@@ -5,6 +5,7 @@ authenticated source gate resolve their tenant. Organization routes have no tena
 are central-origin only, like every other organization governance route.
 """
 
+from django.http import Http404
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.pagination import PageNumberPagination
@@ -12,9 +13,10 @@ from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
-from apps.admin_api.permissions import IsActiveStaff
+from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
+from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin
 from apps.hosting_requests import authority, workflow
-from apps.hosting_requests.availability import require_public_available
+from apps.hosting_requests.availability import admin_available, require_public_available
 from apps.hosting_requests.models import HostingRequest
 from apps.hosting_requests.serializers import (
     HostingInvitationCreateSerializer,
@@ -119,3 +121,15 @@ class OrganizationHostingInvitationCancelView(APIView):
         require_public_available()
         row = workflow.cancel_invitation(request.user, pk=invitation_id, organization_id=pk)
         return Response(HostingInvitationSerializer(row).data)
+
+
+class HostingRequestResendLinkView(RecentReauthenticationMixin, APIView):
+    permission_classes = [IsActiveSuperAdmin]
+
+    @extend_schema(tags=TAGS, summary="Resend a hosting applicant link", request=None,
+                   responses={204: None, **errors(401, 403, 404, 409)})
+    def post(self, request, pk):
+        if not admin_available():
+            raise Http404()
+        workflow.resend_link(request.user, pk)
+        return Response(status=status.HTTP_204_NO_CONTENT)

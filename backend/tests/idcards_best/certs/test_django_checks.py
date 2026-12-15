@@ -2,16 +2,17 @@
 from io import StringIO
 
 import pytest
+from cryptography.fernet import Fernet
 from django.core.checks import run_checks
 from django.core.management import call_command
-
-# The isolated runner has no PII master key; that check is environmental.
-ENVIRONMENTAL = {"encryption.E001"}
+from django.core.management.utils import get_random_secret_key
 
 
 @pytest.mark.django_db
-def test_system_checks_pass():
-    errors = [item for item in run_checks() if item.is_serious() and item.id not in ENVIRONMENTAL]
+def test_system_checks_pass(settings):
+    settings.SECRET_KEY = get_random_secret_key()
+    settings.PII_MASTER_KEY = settings.PII_MASTER_KEY or Fernet.generate_key().decode()
+    errors = [item for item in run_checks() if item.is_serious()]
     assert errors == []
 
 

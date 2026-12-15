@@ -44,7 +44,7 @@ def test_each_live_input_operation_and_field_type_has_a_reviewed_case():
         ("evidence-upload-url", "POST"): {"size", "evidence_type", "content_type", "size_bytes"},
         ("evidence-retention-policy", "PATCH"): {"object_retention_days", "abandoned_upload_cleanup_enabled",
                                                "abandoned_upload_retention_days"},
-        ("evidence-retention-preview", "POST"): {"limit"},
+        ("evidence-retention-preview", "POST"): {"limit", "object_retention_days"},
     }
     assert all(isinstance(field, SUPPORTED) for _, _, field in FIELDS)
 

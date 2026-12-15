@@ -26,6 +26,7 @@ NON_TENANT = {
         admin-platform-hosting-invoice-void admin-platform-hosting-invoices admin-platform-hosting-plan
         admin-platform-hosting-plans admin-platform-hosting-request admin-platform-hosting-request-approve
         admin-platform-hosting-request-changes admin-platform-hosting-request-reject admin-platform-hosting-requests
+        admin-platform-hosting-request-resend-link
         admin-platform-hosting-switch admin-platform-image-adapter admin-platform-image-adapter-test
         admin-platform-inbox admin-platform-ip-block-unblock admin-platform-ip-blocks admin-platform-ip-rule
         admin-platform-ip-rules admin-platform-legal-page admin-platform-limit-defaults admin-platform-login-methods

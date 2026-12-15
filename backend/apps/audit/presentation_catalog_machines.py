@@ -21,7 +21,7 @@ ENTRIES = (
     P("machine_access.early_release_conversion_repaired", gettext_noop("Certification conversion repaired"),
       ("grants_created", "grant_expiries_corrected")),
     P("machine.open_access_changed", gettext_noop("Machine open to all members changed")),  # metadata is denied: the emitter builds meta at runtime
-    P("machine.required_quiz_changed", gettext_noop("Machine test requirement changed"), ("from_quiz_id", "to_quiz_id")),
+    P("machine.required_quiz_changed", gettext_noop("Machine test requirement changed")),
     P("machine_consumable_pool.reconcile_clamped", gettext_noop("Consumable pool reconcile clamped")),  # metadata is denied: the namespace is a reviewed wrapper prefix
     P("machine.created", gettext_noop("Machine created")),
     P("machine.publicity_changed", gettext_noop("Machine publicity changed")),

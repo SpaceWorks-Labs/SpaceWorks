@@ -41,8 +41,6 @@ MODULE_CONFIRM_REMOVALS=0
 NO_MODULE_CHANGES=0
 REQUESTED_VERSION=""
 RELEASE_ROLLBACK=0
-ACCEPT_POST_UPDATE_LOSS=0
-RECONCILIATION_FILE=""
 BUNDLE_STAGE="" PRE_H1_BACKUP=""
 say() { printf '[Space Works updater] %s\n' "$*"; }
 warn() { printf '[Space Works updater] WARNING: %s\n' "$*" >&2; }
@@ -90,10 +88,8 @@ cleanup() {
   fi
   release_update_lock
   if [[ "$exit_code" != 0 && "${ROLLBACK_IN_PROGRESS:-0}" == 1 ]]; then
-    if [[ "${ROLLBACK_RECONCILIATION_REQUIRED:-0}" != 1 ]]; then
-      printf 'Resume with: SPACEWORKS_UPDATE_INSTALL_DIR=%q SPACEWORKS_OPS_HOST_DIR=%q SPACEWORKS_HOST_STATE_DIR=%q bash %q --rollback\n' \
-        "$ROOT" "$OPS_DIR" "$HOST_STATE_DIR" "$BUNDLE_STAGE/scripts/update.sh" >&2
-    fi
+    printf 'Resume with: SPACEWORKS_UPDATE_INSTALL_DIR=%q SPACEWORKS_OPS_HOST_DIR=%q SPACEWORKS_HOST_STATE_DIR=%q bash %q --rollback\n' \
+      "$ROOT" "$OPS_DIR" "$HOST_STATE_DIR" "$BUNDLE_STAGE/scripts/update.sh" >&2
   elif [[ -n "$BUNDLE_STAGE" && "$BUNDLE_STAGE" == "$ROOT"/.spaceworks-update.* ]]; then
     rm -rf -- "$BUNDLE_STAGE"
   fi
@@ -211,24 +207,19 @@ if [[ -z "${PRE_H1_BACKUP:-}" ]]; then
   # Always exclude every local writer before the migrate dependency can start.
   # This also covers irreversible data migrations; external writers must be fenced by the operator.
   deployment_started=1
-  "${COMPOSE[@]}" stop backend worker beat live
-  ${COMPOSE[@]+"${COMPOSE[@]}"} up -d --remove-orphans
+  "${COMPOSE[@]}" stop "$APP_SERVICE" "${WORKER_SERVICES[@]}"
+  rollback_target=("$SPACEWORKS_PRIVILEGED_TARGET_NAME" "$SPACEWORKS_PRIVILEGED_TARGET_OID" "$SPACEWORKS_PRIVILEGED_TARGET_UUID")
+  check_update_backup_before_migration "${rollback_target[@]}"
+  prepare_update_runtime
+  if [[ -n "$previous_version" ]]; then
+    checkpoint_migrated_release "${rollback_target[@]}" || die 'Could not record the migration checkpoint.'
+  fi
+  start_update_runtime
   refresh_update_proxy_edges
   verify_running_release "$version" || die "Could not verify the revision and readiness of release $version. The backup is backups/$backup_name."
 fi
 source "$UPDATE_SCRIPT_DIR/installer/completion.sh"
 verify_full_host_completion "$UPDATE_SCRIPT_DIR" || die 'Required full-host runtime checks failed.'
-recompute_storage_once
-# Decision 308(c): existing accounts get their username as handle when it is valid and free (idempotent).
-handle_marker="$ROOT/.spaceworks-handles-claimed-0.12.0"
-if [[ ! -e "$handle_marker" ]]; then
-  say "Giving existing accounts their username as profile handle where it is free (one-off)."
-  if "${COMPOSE[@]}" run --rm --no-deps -T backend --role management python manage.py claim_default_handles; then
-    : > "$handle_marker"
-  else
-    warn "Handle backfill did not finish; run 'python manage.py claim_default_handles' with the management role."
-  fi
-fi
 if [[ ! -e "$ROOT/.git" ]]; then
   host_bundle_files
   metadata="$(cd "$UPDATE_SCRIPT_DIR/.." && pwd)/.spaceworks-release.json"

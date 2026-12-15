@@ -33,7 +33,7 @@ it.each([
   vi.mocked(memberRequest).mockRejectedValueOnce(new StructuredApiError(status, { code, detail }));
   const client = show();
   expect(await screen.findByRole("alert")).toHaveTextContent(message);
-  expect(client.getQueryState(["member", "restricted-payments", 7])?.error).toMatchObject({ status, code });
+  expect(client.getQueryState(["member", "restricted-payments", 7, 7, 1])?.error).toMatchObject({ status, code });
   expect(screen.queryByText("Own charges")).toBeNull();
   expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
 });
@@ -43,7 +43,7 @@ it.each([503])("shows a retryable %i failure without cached charges", async stat
     .mockResolvedValue([{ id: 1 }]);
   const client = show();
   expect(await screen.findByRole("alert")).toHaveTextContent("Charges unavailable");
-  expect(client.getQueryState(["member", "restricted-payments", 7])?.error).toMatchObject({ status, code: "service_unavailable" });
+  expect(client.getQueryState(["member", "restricted-payments", 7, 7, 1])?.error).toMatchObject({ status, code: "service_unavailable" });
   expect(screen.queryByText("Own charges")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   expect(await screen.findByText("Own charges")).toBeVisible();

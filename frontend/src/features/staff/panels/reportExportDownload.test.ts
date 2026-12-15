@@ -49,7 +49,7 @@ it.each([
     status: 503, code: "storage_unavailable",
   });
   expect(click).not.toHaveBeenCalled();
-  await savePreparedReport(path, "report.csv");
+  await expect(savePreparedReport(path, "report.csv")).resolves.toBe("started");
   expect(staffFetch).toHaveBeenNthCalledWith(1, `${path}-ticket`, { method: "POST" }, false, expect.anything());
   expect(staffFetch).toHaveBeenNthCalledWith(2, `${path}-ticket`, { method: "POST" }, false, expect.anything());
   expect(postMessage).toHaveBeenNthCalledWith(2, {
@@ -62,17 +62,25 @@ it.each([
   expect(click).toHaveBeenCalledOnce();
 });
 
-it("pipes the prepared response to an available file writer", async () => {
+it("reports the file saved after the native writer closes", async () => {
   const bytes = new TextEncoder().encode("product,quantity\nDrill,2");
   const write = vi.fn();
-  const createWritable = vi.fn().mockResolvedValue(new WritableStream({ write }));
+  let finishClose!: () => void;
+  const close = vi.fn(() => new Promise<void>(resolve => { finishClose = resolve; }));
+  const createWritable = vi.fn().mockResolvedValue(new WritableStream({ write, close }));
   const picker = vi.fn().mockResolvedValue({ createWritable });
   vi.stubGlobal("showSaveFilePicker", picker);
   vi.mocked(staffFetch).mockResolvedValue(new Response(bytes));
   const path = "/admin/reports/recently-added/export/jobs/job-id/download";
 
-  await savePreparedReport(path, "report.csv");
+  const completed = vi.fn();
+  const download = savePreparedReport(path, "report.csv").then(completed);
+  await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
+  expect(completed).not.toHaveBeenCalled();
+  finishClose();
+  await download;
 
+  expect(completed).toHaveBeenCalledExactlyOnceWith("saved");
   expect(picker).toHaveBeenCalledWith({ suggestedName: "report.csv" });
   expect(staffFetch).toHaveBeenCalledWith(path);
   expect(write).toHaveBeenCalledWith(bytes, expect.anything());

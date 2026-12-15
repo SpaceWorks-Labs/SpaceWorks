@@ -1,7 +1,7 @@
 from contextlib import contextmanager
 
 import psycopg2
-from django.db import connection, connections
+from django.db import connection
 
 from apps.tenant_migration.gate_errors import SourceMigrationGateUnavailable
 
@@ -141,7 +141,6 @@ def _new_lock_connection():
     # Bypass Django's connection lifecycle: this transaction exists only to pin
     # one PostgreSQL backend and hold the source-gate advisory lock. Each call
     # must return a distinct connection so nested boundaries remain independent.
-    params = connections["default"].get_connection_params()
     from config.cloud_database import django_database_spec
     return psycopg2.connect(**django_database_spec().kwargs())
 

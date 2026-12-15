@@ -163,7 +163,9 @@ def test_early_conversion_repairs_missing_space_and_purpose_without_reinstating_
     booking_grant = CertificationGrant.objects.create(membership=membership, certification_type=booking,
                                                        expires_at=short)
     second_cert = _certify(second, kind, second_membership, service=True, expires=long)
-    revoked_cert = _certify(second, kind, revoked_membership, service=True, expires=long)
+    revoked_cert = CertificationGrant.objects.create(
+        membership=revoked_membership, certification_type=second_cert.certification_type, expires_at=long,
+    )
     purpose_only, purpose_membership = _member(first, "lim-c-service-only")
     CertificationGrant.objects.create(membership=purpose_membership, certification_type=service.certification_type,
                                       expires_at=long)

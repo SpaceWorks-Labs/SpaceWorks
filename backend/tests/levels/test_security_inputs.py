@@ -34,7 +34,7 @@ def _url(space):
 
 
 @pytest.mark.parametrize("mime", ["image/svg+xml", "text/html", "application/pdf", "image/gif", "application/x-php",
-                                  "IMAGE/PNG", "image/png; charset=x", "", "../../etc/passwd"])
+                                  "image/png; charset=x", "", "../../etc/passwd"])
 def test_a_content_type_outside_the_allow_list_is_refused_before_anything_is_signed(uploader, mime):
     space, client, presign = uploader
     response = client.post(_url(space), {"evidence_type": "issue", "content_type": mime}, format="json")
@@ -51,13 +51,13 @@ def test_an_unknown_evidence_type_is_refused(uploader):
     presign.assert_not_called()
 
 
-@pytest.mark.parametrize("mime", settings.EVIDENCE_ALLOWED_MIME)
+@pytest.mark.parametrize("mime", [*settings.EVIDENCE_ALLOWED_MIME, "IMAGE/PNG"])
 def test_every_allowed_type_is_signed_on_the_staging_key_only(uploader, mime):
     space, client, presign = uploader
     response = client.post(_url(space), {"evidence_type": "issue", "content_type": mime, "size_bytes": 1000}, format="json")
     assert response.status_code == 201, response.data
     photo = EvidencePhoto.objects.get(pk=response.data["evidence_id"])
-    presign.assert_called_once_with(photo.object_key, mime, max_bytes=1000, exact_bytes=1000)
+    presign.assert_called_once_with(photo.object_key, mime.lower(), max_bytes=1000, exact_bytes=1000)
     assert AuditLog.objects.filter(action="evidence.upload_url_issued", makerspace=space).count() == 1
 
 

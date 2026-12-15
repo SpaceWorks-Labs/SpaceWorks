@@ -28,6 +28,9 @@ def test_no_missing_migrations_with_production_defaults():
 @pytest.mark.django_db
 def test_system_checks_pass(settings):
     from cryptography.fernet import Fernet
+    from django.core.management.utils import get_random_secret_key
+
+    settings.SECRET_KEY = get_random_secret_key()
     # The isolated runner exports no PII_MASTER_KEY; encryption.E001 is a deployment check.
     settings.PII_MASTER_KEY = settings.PII_MASTER_KEY or Fernet.generate_key().decode()
     call_command("check", "--fail-level", "ERROR")

@@ -1,7 +1,4 @@
-"""#115 parity guard: every Space-Manager surface is reachable by the superadmin, in every space.
-
-No allow-list: a route a Space Manager can open and the superadmin cannot is a gap to fix.
-"""
+"""#115 parity guard for Space Manager authority across all makerspaces."""
 
 import pytest
 
@@ -75,8 +72,14 @@ def test_superadmin_reaches_every_space_manager_route(world, pii_window):
     gaps = []
     for route, name in census():
         path = path_for(route, space.pk, name)
-        sm = manager.get(path).status_code
-        sa = superadmin.get(path).status_code
+        manager_response = manager.get(path)
+        platform_response = superadmin.get(path)
+        sm, sa = manager_response.status_code, platform_response.status_code
+        if name == "admin-presence-my-screen-privacy":
+            # This is the caller's personal preference and requires a staff-track membership.
+            assert (sm, manager_response.json()) == (200, {"hidden_from_screens": False})
+            assert (sa, platform_response.json()["code"]) == (404, "not_found")
+            continue
         # A route that errors for the Space Manager too is a domain bug, not a parity gap.
         if sm in DENIED or sm >= 500:
             continue

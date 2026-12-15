@@ -17,7 +17,7 @@ def test_sensitive_artifact_kind_is_hidden_off_and_same_bytes_return_on(kind, ke
     w = world(native)
     row = artifact(w, kind)
     signed = "https://storage.example.test/retained-sensitive"
-    monkeypatch.setattr("apps.machines.service_storage.presigned_download_url", lambda *a: signed)
+    monkeypatch.setattr("apps.machines.service_storage.presigned_download_url", lambda *a, filename: signed)
     name, args = ("admin-adapter-artifact-url", [row.pk]) if url_route else ("admin-adapter-artifacts", [w.binding.pk])
 
     def check(response):

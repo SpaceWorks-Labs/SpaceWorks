@@ -163,6 +163,7 @@ def test_model_ordering_indexes_and_constraints_match_contract():
         "bookspace_max_duration_gte_min",
         "bookspace_advance_positive",
         "bookspace_payment_nonnegative",
+        "bookspace_clone_replay_once",
     }
     assert {index.name for index in Booking._meta.indexes} == {
         "booking_space_status_idx",

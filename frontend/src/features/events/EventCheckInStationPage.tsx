@@ -51,8 +51,14 @@ function Station({ stationToken }: { stationToken: string }) {
     return () => { live = false; };
   }, [online, restoring, stationToken]);
 
-  async function submit(pin: string) { setPending(true); setError(null); setRestoreFailed(false);
-    try { await startStationSession(stationToken, pin); setActive(true); }
+  async function submit(pin: string) {
+    setPending(true);
+    setError(null);
+    try {
+      await startStationSession(stationToken, pin);
+      setRestoreFailed(false);
+      setActive(true);
+    }
     catch (failure) {
       if (failure instanceof TypeError) setError(t`Can't reach the server. Check the connection and try again.`);
       else if (failure instanceof StructuredApiError && failure.status === 429) setError(t`Too many attempts. Wait a minute and try again.`);
@@ -109,7 +115,7 @@ function Station({ stationToken }: { stationToken: string }) {
       submitLabel: t`Unlock station`, pendingLabel: restoring ? t`Checking station session…` : t`Unlocking…`, onSubmit: pin => { void submit(pin); } }}
     headerActions={revocationPending ? [{ label: t`Retry station lock`, pending, pendingLabel: t`Locking…`, onClick: () => { void revoke(); } }]
       : active ? [{ label: t`Lock station`, onClick: () => { void requestExit(); } }]
-      : restoreFailed && online ? [{ label: t`Retry station session`, onClick: () => {
+      : restoreFailed && online ? [{ label: t`Retry station session`, disabled: pending, onClick: () => {
         setError(null); setRestoreFailed(false); setRestoring(true);
       } }] : []}
     confirmLock={pendingCount !== null ? { pendingCount, title: t`Discard check-ins and lock?`,

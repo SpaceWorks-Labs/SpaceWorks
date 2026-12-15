@@ -6,7 +6,7 @@ from django.db import IntegrityError, transaction
 
 from apps.payments.availability import charge_tracking_enabled, online_payments_enabled
 from apps.payments.models import Payment
-from apps.payments.refund_cancellation import cancel_or_hold, record_pending_release_failure
+from apps.payments.refund_cancellation import cancel_or_hold
 from apps.payments.services import create_checkout, create_payment
 
 logger = logging.getLogger(__name__)
@@ -119,21 +119,11 @@ def _schedule_checkout(payment):
 
 def cancel_for_booking(booking, actor, by_staff=False):
     makerspace = booking.space.makerspace
-    try:
-        return cancel_or_hold(
-            makerspace=makerspace,
-            subject_type=Payment.SubjectType.BOOKING,
-            subject_id=booking.pk,
-            actor=actor,
-            reason_code="staff_cancelled" if by_staff else "booking_cancelled",
-            cancelled_at=booking.cancelled_at,
-        )
-    except Exception:
-        # A settled booking's due case still commits together with its cancellation.
-        if not record_pending_release_failure(
-            makerspace=makerspace, subject_type=Payment.SubjectType.BOOKING,
-            subject_id=booking.pk, actor=actor,
-        ):
-            raise
-        logger.exception("booking_charge_release_failed", extra={"booking_id": booking.pk})
-        return None
+    return cancel_or_hold(
+        makerspace=makerspace,
+        subject_type=Payment.SubjectType.BOOKING,
+        subject_id=booking.pk,
+        actor=actor,
+        reason_code="staff_cancelled" if by_staff else "booking_cancelled",
+        cancelled_at=booking.cancelled_at,
+    )

@@ -23,7 +23,7 @@ def test_direct_and_scheduled_execution_preserve_disabled_source_before_claim(ke
         cadence="weekly", next_run_at=now, created_by=actor, recipient_emails=["resume@example.test"])
     stored, sent = [], []
     monkeypatch.setattr(services, "store_report_object", lambda *args: stored.append(args))
-    monkeypatch.setattr(services, "signed_download_url", lambda key: f"https://storage.example.test/{key}")
+    monkeypatch.setattr(services, "signed_download_url", lambda key, _day: f"https://storage.example.test/{key}")
     monkeypatch.setattr(services, "dispatch_email",
         lambda **kwargs: sent.append(kwargs) or SimpleNamespace(status="sent"))
     original = switch(space, key)

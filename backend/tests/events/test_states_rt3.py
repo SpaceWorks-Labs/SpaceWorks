@@ -155,6 +155,10 @@ def test_staff_issues_event_id_cards_by_event_state(card_event, status):
 
     response = client.post(reverse("admin-event-id-cards", kwargs={"pk": event.pk}), {}, format="json")
 
+    if status == "cancelled":
+        assert (response.status_code, response.data["code"]) == (404, "not_found")
+        assert not cards.exists()
+        return
     assert response.status_code == 200 and response.data == {"issued": 1, "revoked": 0}, response.data
     card = cards.get()
     assert (card.status, card.person_id, card.valid_until) == (

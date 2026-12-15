@@ -2,7 +2,7 @@
 
 The home control (rule 1215): a member of space A who owns a feed there revokes it with 204, so the route does answer a
 real own object with a non-404, and
-the foreign and the missing space both answer 403 `permission_denied` (not a 404, but identical: no existence oracle). Then a member who belongs only to space B, aiming at A's id, gets exactly what a
+the foreign and the missing space both answer 404 `not_found`. A member who belongs only to space B, aiming at A's id, gets exactly what a
 missing makerspace id gets: the same status and the same body, and A's feed is untouched.
 """
 import pytest
@@ -27,9 +27,9 @@ def test_a_foreign_space_answers_a_revoke_exactly_like_a_missing_space_and_the_h
     feed = _issue(home, owner)
     foreign = client_for(outsider).delete(reverse("member-event-calendar-feed", kwargs={"makerspace_id": home.pk}))
     missing = client_for(outsider).delete(reverse("member-event-calendar-feed", kwargs={"makerspace_id": home.pk + 1000000}))
-    assert foreign.status_code == missing.status_code == 403, (foreign.data, missing.data)
-    assert foreign.data["code"] == "permission_denied"
-    assert foreign.data == missing.data
+    assert foreign.status_code == missing.status_code == 404, (foreign.data, missing.data)
+    assert foreign.data["code"] == missing.data["code"] == "not_found"
+    assert foreign.content == missing.content
     feed.refresh_from_db()
     assert feed.revoked_at is None
     mine = client_for(owner).delete(reverse("member-event-calendar-feed", kwargs={"makerspace_id": home.pk}))

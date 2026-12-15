@@ -67,7 +67,7 @@ host_bundle_files() {
     scripts/installer/uninstall-admission.py
     scripts/installer/uninstall-files.py
     scripts/installer/update-backup.sh scripts/installer/update-rollback-record.py
-    scripts/installer/update-rollback-state.sh scripts/installer/rollback-state.py scripts/installer/rollback_apply.py scripts/installer/rollback_money.py
+    scripts/installer/update-rollback-state.sh scripts/installer/rollback-state.py scripts/installer/rollback_watermarks.py
     scripts/installer/update-restore-db.sh scripts/installer/update-restore-release.sh scripts/installer/update-options.sh
     scripts/installer/update-restore-external.py scripts/installer/update-restore-reset.sql scripts/installer/update-restore-check.sql
     docker-compose.prod.yml docker-compose.cloud.yml docker-compose.free.yml deploy/cloud/free.env.example

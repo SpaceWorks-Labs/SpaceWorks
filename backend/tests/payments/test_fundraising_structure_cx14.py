@@ -27,7 +27,8 @@ ROUTES = {
     "admin-sponsor-perks": "get post", "admin-sponsor-perk-fulfil": "post", "admin-sponsor-charge-return": "post",
     "admin-sponsor-event-link": "delete", "admin-sponsor-event-sponsors": "get", "admin-sponsor": "get patch",
     "admin-sponsor-archive": "post", "admin-sponsor-restore": "post", "admin-sponsor-logo": "post put delete",
-    "admin-sponsor-charges": "get post", "admin-sponsor-event-links": "get post",
+    "admin-sponsor-charges": "get post", "admin-sponsor-charge-event-options": "get",
+    "admin-sponsor-event-links": "get post",
     "member-donations": "get", "member-donation-tax-receipt": "get", "member-pledges": "get",
     "member-pledge": "post",
 }
@@ -39,8 +40,8 @@ SERVICES = {
     "sponsors.fulfil_perk", "sponsors.raise_charge", "sponsors.link_event_sponsor", "sponsors.unlink_event_sponsor",
     "tasks.raise_pledges_task", "tasks.remind_perk", "tasks.remind_perks_task", "tax_receipts.freeze",
     "refunds.open_return_case", "notices.notify_receipt", "notices.notify_pledge_due", "notices.notify_perk_due",
-    "settlement.after_settlement", "settlement.after_settlement.resume", "settlement.mark_gift",
-    "settlement.mark_sponsorship",
+    "settlement.after_settlement", "settlement.resume_settlement", "settlement.mark_gift",
+    "settlement.mark_sponsorship", "tasks.sweep_paid_donations",
 }
 
 
@@ -123,10 +124,11 @@ def test_only_reviewed_core_paths_may_bypass_fundraising_admission():
                 if keyword.arg == "key" and any(isinstance(child, ast.Constant) and child.value is None
                                                 for child in ast.walk(keyword.value)):
                     bypasses.add((name.removeprefix(PACKAGE + "."), ast.unparse(keyword.value)))
-    # after_settlement contains the callback body, which has no gate of its own.
+    # Failure auditing and settlement finish existing obligations even when fundraising is off.
     assert bypasses == {
         ("services.checkout_url", "None"), ("tax_receipts.freeze", "None"),
         ("settlement.mark_gift", "None"), ("settlement.mark_sponsorship", "None"),
+        ("settlement.resume_settlement", "None"),
         ("notices._send", "None if event == 'donation_received' else PLEDGES"),
     }
     for entry, predicate, write in (

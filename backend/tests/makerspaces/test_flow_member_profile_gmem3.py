@@ -97,6 +97,6 @@ def test_a_non_member_addressing_a_space_profile_gets_exactly_what_an_unknown_sp
     for verb, suffix, body in calls:
         real = getattr(outsider, verb)(f"/api/v1/member/makerspaces/{space.pk}/profile{suffix}", body, format="json")
         unknown = getattr(outsider, verb)(f"/api/v1/member/makerspaces/{10 ** 9}/profile{suffix}", body, format="json")
-        assert real.status_code == unknown.status_code, suffix
-        assert real.status_code == 403 and real.data == unknown.data, suffix
+        assert (real.status_code, unknown.status_code) == (404, 404), suffix
+        assert real.data == unknown.data == {"detail": "Not found.", "code": "not_found"}, suffix
     assert not ProfileAchievement.objects.exists()

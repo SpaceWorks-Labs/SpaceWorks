@@ -1,9 +1,8 @@
 """Gate, success and every declared refusal for one round-5 command, in committed worlds.
 
-Order is fixed: module-off first (typed, silent, restored), then the audited
-success with its exact footprint, then each refusal in an INDEPENDENT fresh world
-built through the same services (a committed success is never a refusal fixture).
-A refusal must leave the whole product snapshot unchanged and write no audit row.
+Success pins exact persisted effects and audit. Independent service-built worlds
+prove input, role, state and tenancy refusals. Problem reports stay actionable
+with self-checkout off until their outstanding quarantine is settled.
 """
 from django.core.cache import cache
 
@@ -20,20 +19,24 @@ from tests.modules.switch_matrix_object_helpers import response_pair
 from tests.modules.test_switch_matrix_objects_rest_support import no_domain_writes, switch
 
 
-def prove_gate(case):
+def prove_problem_report_gate(case):
     space, gate = case.world.space, case.command.gate
-    retained = stored(case)
-    original = switch(space, gate)
+    original_modules = switch(space, "reports")
+    original_features = switch(space, gate)
     try:
+        success(case)
         before, audits = snapshot(authenticated_read=True), audit_rows()
+        retained = stored(case)
         with no_domain_writes():
             response = send(case)
-        assert response_pair(response) == (404, "module_disabled"), getattr(response, "data", None)
-        assert response.data["module"] == gate
+        assert response_pair(response) == (404, "feature_disabled"), getattr(response, "data", None)
+        assert response.data["feature"] == gate
         assert snapshot(authenticated_read=True) == before
         assert_delta(audits, [])
+        assert stored(case) == retained
     finally:
-        switch(space, gate, original=original)
+        switch(space, gate, original=original_features)
+        switch(space, "reports", original=original_modules)
     assert stored(case) == retained
 
 
@@ -44,8 +47,9 @@ def success(case):
     assert response_pair(response) == (case.command.status, None), getattr(response, "data", None)
     expected = assert_effect(case, before, response)
     assert_footprint(case, before, stored(case))
-    assert [action for action, _type, _id in expected] == list(case.command.audits)
-    assert_delta(audits, [*case.command.audits, *case.command.notices])
+    command = case.command
+    assert [action for action, _type, _id in expected] == [*command.audits, *command.after_notices]
+    assert_delta(audits, [*command.audits, *command.notices, *command.after_notices])
     prior = {row["id"] for row in audits}
     written = [row for row in AuditLog.objects.exclude(pk__in=prior).order_by("pk")
                if row.action not in case.command.notices]  # the worker's actor-less notice rows: pinned by the delta above
@@ -79,8 +83,8 @@ def refusal(operation, command, transport, kind):
 def prove(operation, command, world, transport):
     case = build(operation, command, world, transport)
     if command.gate:
-        prove_gate(case)
-    # A refusal alone never certifies a command: the audited success must pass first.
-    success(case)
+        prove_problem_report_gate(case)
+    else:
+        success(case)
     for kind in command.refusals:
         refusal(operation, command, transport, kind)

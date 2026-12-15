@@ -460,14 +460,15 @@ def test_failed_team_close_is_listed_and_staff_can_close_it(world, monkeypatch, 
             team.state = "disbanded"
             team.save()
     assert AuditLog.objects.filter(action="event.team.payment_close_failed", target_id=str(team.pk)).exists()
-    listing = reverse("admin-team-charges-missing", kwargs={"pk": world.event.pk})
-    closing = reverse("admin-team-charges-raise", kwargs={"pk": world.event.pk, "team_id": team.pk})
+    listing = reverse("events-programme-admin-team-charges-missing", kwargs={"pk": world.event.pk})
+    closing = reverse("events-programme-admin-team-charges-raise", kwargs={"pk": world.event.pk, "team_id": team.pk})
     client = client_for(world.manager)
     response = client.get(listing)
-    assert response.status_code == 200
+    assert (response.status_code, response.data.get("code")) == (200, None)
     assert [(row["team_id"], row["required_action"]) for row in response.data["results"]] == [(team.pk, "close")]
     with django_capture_on_commit_callbacks(execute=True):
-        assert client.post(closing, command(0, action="close"), format="json").status_code == 200
+        closed = client.post(closing, command(0, action="close"), format="json")
+        assert (closed.status_code, closed.data.get("code")) == (200, None)
     assert Payment.objects.get(pk=payment.pk).status == "canceled"
     assert client.get(listing).data["results"] == []
 
@@ -561,7 +562,12 @@ def test_membership_expiry_scans_use_distinct_cursor_labels(monkeypatch):
         None, SimpleNamespace(makerspace=space, user=verified("fx-p-admitted")),
     )
     membership_admission_payments.sweep_admissions()
-    assert len({call.args[1] for call in pages.call_args_list}) == 2
+    assert sorted(call.args[1] for call in pages.call_args_list) == [
+        "membership-admissions:expiry",
+        "membership-admissions:form-reminder",
+        "membership-admissions:settlement",
+        "membership-admissions:unhold",
+    ]
 
 
 def test_member_can_reapply_for_a_withdrawn_shift_signup():

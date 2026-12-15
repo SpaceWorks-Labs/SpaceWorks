@@ -76,6 +76,7 @@ if [[ "$1" == inspect && "$*" == *Health* ]]; then echo "running|healthy"; exit 
 if [[ "$1" == inspect && "$*" == *org.opencontainers.image.revision* ]]; then
   printf '%s%028d\\n' "${TEST_RELEASE##*.}" 0; exit 0
 fi
+if [[ "$1" == wait ]]; then echo 0; exit 0; fi
 if [[ "$1" == exec && "${TEST_FAILURE:-}" == readiness && "${MAKERSPACE_IMAGE_TAG:-}" == "$TEST_RELEASE" ]]; then exit 1; fi
 [[ "$1" != inspect ]] || echo "${TEST_JOB_STATE:-exited 0}"
 if [[ "$1" == run && "$*" == *statvfs* ]]; then echo 1099511627776; fi
@@ -120,6 +121,13 @@ printf '[{"tag_name":"v%s","draft":false,"prerelease":false,"published_at":"2026
 printf '%s\\n' "$*" >> "$TEST_COMPOSE_LOG"
 printf '%s: %s\\n' "${MAKERSPACE_IMAGE_TAG:-current}" "$*" >> "$TEST_IMAGE_LOG"
 case "$*" in
+  *"config --services"*)
+    printf '%s\\n' db redis orchestration-init migrate orchestration-ready backend live worker beat
+    if grep -q "^SPACEWORKS_RUN_FRONTEND='no'" "$SPACEWORKS_UPDATE_INSTALL_DIR/.env"; then
+      echo api-edge
+    else
+      printf '%s\\n' minio createbuckets frontend
+    fi ;;
   *"config --format json"*) echo '{"name":"fixture"}' ;;
   *"Validate a release commit"*)
     while [[ "$1" != -c ]]; do shift; done
@@ -137,9 +145,11 @@ case "$*" in
     for argument in "$@"; do
       if [[ "$argument" == *:/rollback-backup ]]; then printf 'fixture dump\\n' > "${argument%:/rollback-backup}"; fi
     done
-    printf '{"authority":{},"money":{}}\\n' ;;
+    printf '{"schema":2,"backup":"%s","tables":[]}\\n' "${!#}" ;;
+  *"/rollback-state/rollback-state.py arm "*)
+    printf '{"schema":2,"backup":"%s","tables":[]}\\n' "${!#}" ;;
   *"manage.py recompute_storage"*) [[ "${TEST_FAILURE:-}" != storage ]] || exit 1 ;;
-  *"ps -a -q"*) echo job-container ;;
+  *"ps -a -q"*) printf '%064d\\n' 2 ;;
   *"ps --quiet backend"*) printf '%064d\\n' 1 ;;
   *"ps -q "*) echo service-container ;;
   *"exec -T"*"python -c"*)
@@ -206,7 +216,11 @@ def test_success_finishes_and_releases_both_locks(host):
     root, _ = host
     assert result.returncode == 0, result.stderr
     assert (root / ".spaceworks-version").read_text(encoding="utf-8").strip() == NEW
-    assert log.index("rollback-state.py backup") < log.index("pull ") < log.index("up -d --remove-orphans\n")
+    assert log.index("rollback-state.py backup") < log.index("pull ") < log.index("up -d --no-deps --remove-orphans")
+    assert log.index("stop backend") < log.index("rollback-state.py compare-backup")
+    assert log.index("rollback-state.py compare-backup") < log.index("up -d orchestration-ready")
+    assert log.index("up -d orchestration-ready") < log.index("rollback-state.py arm")
+    assert log.index("rollback-state.py arm") < log.index("up -d --no-deps --remove-orphans")
     assert "rollback-state.py backup spaceworks_after_restore 16384 1b4e28ba-2fa1-4d2e-8f1c-3d7a1e0f9b21" in log
     assert "rm -f -s orchestration-init migrate orchestration-ready createbuckets" in log
     assert "update_control" not in log
@@ -244,7 +258,7 @@ def test_updater_keeps_current_release_when_recovery_provisioning_fails(host):
         1, "[Space Works updater] ERROR: Could not provision protected recovery tools for the selected release.",
     )
     assert (root / ".spaceworks-version").read_text().strip() == OLD
-    assert "stop backend" not in log and "up -d --remove-orphans" not in log
+    assert "stop backend" not in log and "up -d --no-deps --remove-orphans" not in log
 
 
 def test_storage_recompute_retries_same_release_until_it_can_write_marker(host):
@@ -262,7 +276,7 @@ def test_storage_recompute_retries_same_release_until_it_can_write_marker(host):
     assert f"{NEW} is already installed and verified." in result.stdout
     assert marker.is_file()
     assert log.count("manage.py recompute_storage") == 2
-    assert log.count("up -d --remove-orphans") == 1
+    assert log.count("up -d --no-deps --remove-orphans") == 1
 
     result, log = run(host)
     assert result.returncode == 0, result.stderr
@@ -276,7 +290,7 @@ def test_failed_deployment_rolls_back_and_resets_the_version_marker(host, failur
     assert result.returncode != 0
     assert "Rollback complete" in result.stdout
     assert "up -d --no-deps backend live worker beat frontend" in log
-    assert log.count("bundled up -d --remove-orphans\n") == 1
+    assert log.count("bundled up -d --no-deps --remove-orphans") == 1
     assert (root / ".spaceworks-version").read_text(encoding="utf-8").strip() == OLD
     assert "rm -f -s" in log
     assert not (root / ".spaceworks-update.lock").exists()
@@ -456,7 +470,7 @@ def test_configuration_refresh_failure_has_host_recovery_instructions(host):
     # The staged bundle always records its exact backup directory before the refresh.
     assert "Restored the exact previous host files" in result.stdout
     assert "database was not replaced" in result.stderr
-    assert "bundled up -d --remove-orphans\n" not in log and "rm -f -s" not in log
+    assert "bundled up -d --no-deps --remove-orphans" not in log and "rm -f -s" not in log
 
 
 @pytest.mark.parametrize("failure", ["", "readiness"])
@@ -507,7 +521,7 @@ def test_selected_bundle_is_downloaded_validated_executed_and_installed(host):
     urls = (root / "curl.log").read_text()
     assert f"repos/Example-Owner/MyFork/commits/v{NEW}" in urls
     assert f"Example-Owner/MyFork/archive/{NEW.split('.')[-1]}" in urls
-    assert log.index("stop backend worker beat live") < log.index("up -d --remove-orphans")
+    assert log.index("stop backend worker beat live") < log.index("up -d --no-deps --remove-orphans")
     assert "up -d --no-deps --force-recreate frontend" in log
     assert not list(root.glob(".spaceworks-update.*"))
 

@@ -280,6 +280,6 @@ def test_global_control_client_has_no_tenant_settings_or_public_identifiers(setu
     assert obj.get_secret()
     row = AuditLog.objects.get(action="api_client.created", target_id=str(obj.pk), target_type="apiclients.apiclient")
     assert row.makerspace_id is None
-    assert row.meta == {"surface": "control"}
+    assert row.meta == {"surface": "control", "settings_fields": []}
     model_admin.delete_model(request, obj)
     assert ApiClient.objects.count() == 0

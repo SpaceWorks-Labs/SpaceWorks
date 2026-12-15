@@ -27,11 +27,14 @@ def success(case):
     assert response_pair(result) == (case.contract.status, None), getattr(result, "data", None)
     target_type, target_id = assert_effect(case, before, result)
     assert_footprint(case, before, rows())
-    assert_delta(audits, [case.contract.action])
+    expected = [(case.contract.action, case.world.actor.pk, case.world.space.pk, target_type, target_id)]
+    if case.contract.action == "inventory.asset_retired":
+        qr = case.world.objects["asset_qr"]
+        expected.insert(0, ("qr.revoked", case.world.actor.pk, case.world.space.pk, "boxes.qrcode", str(qr.pk)))
+    assert_delta(audits, [action for action, *_ in expected])
     prior = {row["id"] for row in audits}
     assert list(AuditLog.objects.exclude(pk__in=prior).order_by("pk").values_list(
-        "action", "actor_id", "makerspace_id", "target_type", "target_id")) == [
-            (case.contract.action, case.world.actor.pk, case.world.space.pk, target_type, target_id)]
+        "action", "actor_id", "makerspace_id", "target_type", "target_id")) == expected
 
 
 def prove(operation, contract, world, transport):

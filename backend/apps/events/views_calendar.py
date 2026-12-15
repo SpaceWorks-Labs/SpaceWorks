@@ -71,9 +71,11 @@ def _calendar_response(payload, filename, request, *, private=False):
     return response
 
 
-def _member_membership(request, makerspace_id):
+def _member_membership(request, makerspace_id, *, conceal=False):
     membership = active_membership(request.user, makerspace_id)
     if membership is None:
+        if conceal:
+            raise NotFound()
         raise PermissionDenied(gettext("Active membership is required."))
     require_module(membership.makerspace, "events")
     return membership
@@ -152,7 +154,7 @@ class MemberEventCalendarFeedView(APIView):
                    409: OpenApiResponse(ErrorSerializer, description="Concurrent rotation conflict.")},
     )
     def post(self, request, makerspace_id):
-        membership = _member_membership(request, makerspace_id)
+        membership = _member_membership(request, makerspace_id, conceal=True)
         _require_feed_switch(membership.makerspace)
         serializer = MemberCalendarFeedIssueSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -173,7 +175,7 @@ class MemberEventCalendarFeedView(APIView):
                    404: ErrorSerializer, 400: ErrorSerializer},
     )
     def delete(self, request, makerspace_id):
-        membership = _member_membership(request, makerspace_id)
+        membership = _member_membership(request, makerspace_id, conceal=True)
         revoke_feed(membership, actor=request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 

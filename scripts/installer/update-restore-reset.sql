@@ -15,7 +15,7 @@ BEGIN
     END IF;
     IF EXISTS (SELECT FROM pg_namespace WHERE nspname !~ '^pg_'
                AND nspname NOT IN ('information_schema', 'public', 'spaceworks_analytics',
-                                   'spaceworks_analytics_platform', 'spaceworks_analytics_admin')) THEN
+                                   'spaceworks_analytics_platform', 'spaceworks_analytics_admin', 'spaceworks_rollback')) THEN
         RAISE EXCEPTION 'Unexpected schema in rollback database';
     END IF;
     IF EXISTS (SELECT FROM pg_stat_activity WHERE datname = current_database()
@@ -24,7 +24,7 @@ BEGIN
     END IF;
 END;
 $rollback$;
-DROP SCHEMA IF EXISTS spaceworks_analytics, spaceworks_analytics_platform, spaceworks_analytics_admin, public CASCADE;
+DROP SCHEMA IF EXISTS spaceworks_analytics, spaceworks_analytics_platform, spaceworks_analytics_admin, spaceworks_rollback, public CASCADE;
 CREATE SCHEMA public AUTHORIZATION pg_database_owner;
 GRANT USAGE ON SCHEMA public TO PUBLIC;
 COMMENT ON SCHEMA public IS 'standard public schema';

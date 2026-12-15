@@ -9,6 +9,7 @@ export const registry: AreaRegistry = {
   owns: [
     "features/staff/membershipLifecycle/",
     "features/staff/modules/",
+    "features/staff/RenewalCreditReview.tsx",
     "features/staff/groupings/",
     "features/staff/notificationDestinations/",
     "features/staff/memberImport/",
@@ -61,5 +62,15 @@ export const registry: AreaRegistry = {
     "features/staff/settingsAuthorityApi.ts",
   ],
   pendingCeiling: 0,
-  flows: { ...part1Flows, ...part2Flows },
+  flows: {
+    ...part1Flows, ...part2Flows,
+    "features/staff/modules/ModulePurgeDrawer.tsx": {
+      flow: "Preview records before authorizing module purge",
+      states: { "counts and typed confirmation": ["features/staff/modules/ModulePurgeDrawer.test.tsx > loads row counts before enabling typed confirmation"] },
+    },
+    "features/staff/RenewalCreditReview.tsx": {
+      flow: "Resolve renewal credit review after confirmation",
+      states: { "restore selected credits": ["features/staff/MembershipPlansSection.test.tsx > lists candidate credits and submits the staff selection after confirmation"] },
+    },
+  },
 };

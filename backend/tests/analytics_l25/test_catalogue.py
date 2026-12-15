@@ -80,7 +80,7 @@ def test_domains_are_registered_modules_and_names_unique():
                               "access_safety", "release_devices_cards")
     names = [view.name for view in all_views()]
     assert len(names) == len(set(names))
-    assert VIEWS_VERSION == 3 and all(view.since <= VIEWS_VERSION for view in all_views())
+    assert VIEWS_VERSION == 4 and all(view.since <= VIEWS_VERSION for view in all_views())
 
 
 def test_release_two_views_are_registered_at_version_two():

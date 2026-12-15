@@ -13,7 +13,7 @@ from apps.backup.object_ownership import (
     ObjectReference,
 )
 from apps.backup.object_ownership_registry import (
-    AUDIT_META_OBJECT_VARIANTS,
+    AUDIT_META_OBJECT_MODULES,
     BucketRule,
     ReferencePolicy,
     validate_object_reference_registry,
@@ -28,7 +28,7 @@ def build_object_ownership_plan():
     for rule in validate_object_reference_registry():
         # Deployment-local cleanup locators cannot assert byte-retention state.
         # Canonical domain references independently supply live bytes or tombstones.
-        if rule.model_label == "makerspaces.StorageQuotaReservation":
+        if rule.model_label in {"makerspaces.StorageQuotaReservation", "makerspaces.TenantPurgeObjectReceipt"}:
             continue
         model = apps.get_model(rule.model_label)
         table_rule = rules_by_model[rule.model_label]
@@ -108,20 +108,20 @@ def _audit_meta_references():
         meta = row["meta"]
         if not isinstance(meta, dict) or "object_key" not in meta:
             continue
-        field = AUDIT_META_OBJECT_VARIANTS.get(row["action"])
-        if field is None:
+        module = AUDIT_META_OBJECT_MODULES.get(row["action"])
+        if module is None:
             raise BackupBuildError(
                 "AuditLog.meta contains an undeclared object-reference variant."
             )
-        key = meta.get(field)
+        key = meta["object_key"]
         if not isinstance(key, str) or not key:
             raise BackupBuildError("AuditLog.meta object reference is malformed.")
         owner_id = row["makerspace_id"]
         result.append(ObjectReference(
             bucket_kind="private", object_key=key,
-            site=f"audit.AuditLog:{row['pk']}:meta:{row['action']}.{field}",
+            site=f"audit.AuditLog:{row['pk']}:meta:{row['action']}.object_key",
             candidate_owner=None, canonical_makerspace_id=owner_id,
-            module_key="machines", coordination_policy="audit_history_reference",
+            module_key=module, coordination_policy="audit_history_reference",
             coordination_makerspace_id=owner_id,
         ))
     return result

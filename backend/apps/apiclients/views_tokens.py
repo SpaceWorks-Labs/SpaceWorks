@@ -12,7 +12,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiExample, OpenApiParameter, PolymorphicProxySerializer, extend_schema
 from rest_framework import serializers, status
-from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -132,7 +132,7 @@ class AccessTokenListCreateView(RecentReauthenticationMixin, APIView):
         request=AccessTokenCreateSerializer, responses={201: AccessTokenCreatedSerializer,
             409: PolymorphicProxySerializer(component_name="AccessTokenConflict",
                 serializers=[AccessTokenReplaySerializer, AccessTokenLimitSerializer],
-                resource_type_field_name=None), **errors(400, 401, 403, 429)},
+                resource_type_field_name=None), **errors(400, 401, 403, 404, 429)},
         examples=[OpenApiExample("Read my own account for 30 days", request_only=True, value={
             "name": "Calendar sync", "scopes": ["account:read"], "expires_in_days": 30})],
     )
@@ -145,7 +145,7 @@ class AccessTokenListCreateView(RecentReauthenticationMixin, APIView):
         space_id = values.get("makerspace")
         makerspace = spaces.get(space_id) if space_id is not None else None
         if space_id is not None and makerspace is None:
-            raise ValidationError({"makerspace": gettext("You hold no staff role in that space.")})
+            raise NotFound()
         try:
             scopes = person_scopes.validate(values["scopes"], makerspace=makerspace, staff_space_ids=set(spaces))
         except ValueError as exc:

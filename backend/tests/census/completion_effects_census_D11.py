@@ -5,7 +5,7 @@ from django.apps import apps
 LABELS = {
     "machine_type": "machines.MachineType", "asset": "inventory.InventoryAsset",
     "product": "inventory.InventoryProduct", "box": "boxes.Box",
-    "batch": "operations.QrPrintBatch", "stocktake": "operations.StocktakeSession",
+    "batch": "operations.QrPrintBatch", "stocktake": "operations.StocktakeSession", "asset_qr": "boxes.QrCode",
     "transfer": "operations.StockTransfer", "unit": "makerspaces.MemberUnit",
     "unit_settings": "makerspaces.MemberUnitSettings",
 }
@@ -132,6 +132,13 @@ def assert_effect(case, before, response):
                 response.data["id"], world.space.pk, "asset", objects["asset"].pk, "active", world.actor.pk)
         elif owner == "InventoryAssetDetailView":
             assert (row.asset_tag, row.notes, row.status) == (data["asset_tag"], "D11 edited", "available")
+        elif owner == "InventoryAssetRetireView":
+            product = type(objects["product"]).objects.get(pk=row.product_id)
+            qr = objects["asset_qr"]
+            qr.refresh_from_db()
+            assert (row.status, response.data["status"], qr.status) == ("retired", "retired", "revoked")
+            assert qr.revoked_at is not None
+            assert (product.available_quantity, product.total_quantity) == (0, 0)
         else:
             assert row.status == "maintenance"
             product = type(objects["product"]).objects.get(pk=row.product_id)

@@ -23,6 +23,9 @@ class PrivateView(BasePrivateView):
         from apps.payments.event_payouts.errors import PayoutError
         if isinstance(exc, PayoutValidationError) and exc.code == "budget_exhausted":
             exc = PayoutError(exc.code, status=409)
+        elif isinstance(exc, PayoutError) and exc.status_code == 404 and exc.detail["code"] == "not_found":
+            # The source gate also returns this shape for a missing tenant or event.
+            exc = NotFound()
         return super().handle_exception(exc)
 
 

@@ -111,7 +111,7 @@ it.each(screens)("$label payment read conceals an out-of-scope list without offe
     {surface.label === "archived" ? <ArchivedPayments /> : <RestrictedPayments makerspaceId={7} name="Lab" />}
   </MemoryRouter></QueryClientProvider>);
   expect(await screen.findByText("This item doesn't exist or you can't access it.")).toBeVisible();
-  expect(client.getQueryState(surface.cache)?.error).toMatchObject({ status: 404, code: "not_found" });
+  expect(client.getQueryState([...surface.cache, 7, 1])?.error).toMatchObject({ status: 404, code: "not_found" });
   expect(screen.queryByText("Laser booking")).toBeNull();
   expect(screen.queryByRole("button", { name: "Generate payment link" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();

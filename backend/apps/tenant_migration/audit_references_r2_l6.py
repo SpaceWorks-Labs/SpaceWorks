@@ -36,7 +36,9 @@ EDGES = {
     **_remap("events.EventTicketTransfer", ("event.ticket_transfer_offered", "transfer_id"),
              ("event.ticket_transferred", "transfer_id")),
     **_remap("events.EventTicketType", ("event.ticket_type_changed", "from_ticket_type_id"),
-             ("event.ticket_type_changed", "ticket_type_id")),
+             ("event.ticket_type_changed", "ticket_type_id"), ("event.ticket_type_changed", "before"),
+             ("event.ticket_type_changed", "after"), ("event.order_created", "before"),
+             ("event.order_created", "after")),
     **_remap("events.EventPromoCode", ("event.order_created", "promo_id")),
     # Accounts are source-local snapshots in audit history, like every other account id there.
     ("event.ticket_transferred", "from_member_id"): AuditReference(S, "accounts.User"),

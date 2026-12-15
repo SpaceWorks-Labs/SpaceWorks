@@ -1,8 +1,8 @@
 import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 
-import { ErrorBlock, PagePager } from "../../components/ui";
+import { ErrorBlock, PagePager, SearchField } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
 import type { Page } from "./api";
 
@@ -10,6 +10,7 @@ type Quiz = { id: number; title: string };
 type Setting = { required_quiz: Quiz | null; quizzes_enabled: boolean };
 
 export function MachineRequiredQuiz({ machineId }: { machineId: number }) {
+  const searchId = useId();
   const [search, setSearch] = useState("");
   const [selection, setSelection] = useState("");
   const [page, setPage] = useState(1);
@@ -42,10 +43,11 @@ export function MachineRequiredQuiz({ machineId }: { machineId: number }) {
       {!setting.quizzes_enabled && setting.required_quiz ? <span className="block">{t`Tests are disabled. Access stays blocked until tests are enabled or the requirement is removed.`}</span> : null}
     </p> : null}
     {setting?.quizzes_enabled ? <div className="grid gap-3 sm:grid-cols-2">
-      <label className="grid gap-1 text-sm">{t`Find a test`}
-        <input type="search" maxLength={200} className="desk-input" value={search}
+      <div className="grid gap-1 text-sm">
+        <label htmlFor={searchId}>{t`Find a test`}</label>
+        <SearchField id={searchId} maxLength={200} value={search}
           onChange={event => { setSearch(event.target.value); setPage(1); setSelection(""); }} />
-      </label>
+      </div>
       <label className="grid gap-1 text-sm">{t`Test to require`}
         <select className="desk-input" value={selection} onChange={event => setSelection(event.target.value)} disabled={choices.isFetching}>
           <option value="">{t`Choose a test`}</option>

@@ -36,7 +36,7 @@ def test_report_definition_policy_reader(path, function, upstream):
         if function == 'definition_live':
             from apps.operations.report_sources import definition_live
             return definition_live(space, definition)
-        if function == '_skip_reason':
+        if function == '_source_skip_reason':
             from apps.operations.report_schedule_services import _skip_reason
             return _skip_reason(schedule, definition)
         from apps.operations.report_subjects import authorize
@@ -46,8 +46,8 @@ def test_report_definition_policy_reader(path, function, upstream):
         except APIException as exc:
             return (exc.status_code, str(exc.detail['code']), str(exc.detail['feature']))
 
-    on = True if function == 'definition_live' else '' if function == '_skip_reason' else ('allowed', space.pk)
+    on = True if function == 'definition_live' else '' if function == '_source_skip_reason' else ('allowed', space.pk)
     off = False if function == 'definition_live' else (
-        'feature_disabled:' + key if function == '_skip_reason' else (404, 'feature_disabled', key))
+        'feature_disabled:' + key if function == '_source_skip_reason' else (404, 'feature_disabled', key))
     reader_cycle(space, upstream, call, expected_on=on, expected_off=off,
                  readers={(path, function)}, retained=retained)

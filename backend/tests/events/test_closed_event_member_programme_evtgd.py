@@ -4,7 +4,7 @@ The live proofs are the cx11a_a2/a3/a4 route tests. Each wrapper below runs the 
 effect, audit row, receipt, switch-off and foreign-actor assertions, against a world whose event was created
 `cancelled` or `completed` (the event factory is patched everywhere it is bound). Whatever the original asserts about
 the success path therefore must hold on a closed event too, or this fails. Decided contract (decision 1172): the
-programme commands depend on the member's own row and the tenant switches, never on `Event.status`.
+existing programme rows remain actionable under their own gates. New help requests require an open event.
 """
 import sys
 from contextlib import ExitStack
@@ -139,8 +139,35 @@ def test_team_commands_apply_on_a_closed_event(closed, operation, hits):
 
 @pytest.mark.parametrize("operation", ["help-collection:post", "help-comments:post", "help-cancel", "help-reopen",
                                        "office-hours-booking-create", "office-hours-booking-cancel"])
-def test_help_and_office_hours_commands_apply_on_a_closed_event(closed, operation, hits):
-    mentoring.test_member_help_and_office_hours_keep_owned_rows_across_each_switch(operation, False)
+def test_help_and_office_hours_commands_enforce_closed_event_contract(closed, operation, hits):
+    if operation == "help-collection:post":
+        from tests.events.route_helpers_cx11a_a2 import audits, command, model, participant, staff_world
+        from tests.events.route_helpers_cx11a_a3 import send
+        from tests.events.checkin_helpers import make_member
+        from tests.makerspaces.test_membership_switch_gaps_cx11a import member_client
+        from tests.modules.switch_matrix_object_helpers import response_pair
+
+        space, _, _, rows = staff_world(False)
+        event, actor, team = rows["event"], rows["membership"].user, rows["team"]
+        application = model("HackathonApplication").objects.get(event=event, member=actor)
+        application.state, application.registration = "confirmed", rows["registration"]
+        application.save(update_fields=["state", "registration"])
+        team.state = "locked"
+        team.save(update_fields=["state"])
+        rows["help"].state = "cancelled"
+        rows["help"].save(update_fields=["state"])
+        inputs = command(0, team_id=team.pk, type_key=rows["help_type"].key, summary="A new question")
+        route = {"makerspace_id": space.pk, "pk": event.pk}
+        outsider = member_client(make_member(space, username="closed-help-outsider"), False)
+        foreign = send(outsider, "member-help-collection", route, inputs)
+        assert response_pair(foreign) == (404, "not_found"), foreign.data
+        response = send(participant(rows, False), "member-help-collection", route, inputs)
+        assert response_pair(response) == (409, "event_help_unavailable"), response.data
+        assert list(model("EventHelpRequest").objects.filter(event=event).values_list("pk", flat=True)) == [rows["help"].pk]
+        assert not model("EventCommandReceipt").objects.filter(event=event, operation_uuid=inputs["operation_id"]).exists()
+        assert not audits(space, actor, "event.programme.help.raise_team").exists()
+    else:
+        mentoring.test_member_help_and_office_hours_keep_owned_rows_across_each_switch(operation, False)
     reached(hits, *ROUTES["help"][operation])
 
 

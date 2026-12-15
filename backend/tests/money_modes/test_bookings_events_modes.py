@@ -73,6 +73,8 @@ def test_a_venue_fee_resolves_in_every_mode(mode, monkeypatch, django_capture_on
     checkout = fake_provider(monkeypatch) if mode == ONLINE else None
     _space, event, staff, _ticket = ticketed_event(space)
     payer = verified(f"mm-venue-{mode}-payer")
+    event.created_by = payer
+    event.save(update_fields=["created_by"])
     configure(event, actor=staff, payer=payer, mode=EventVenueFee.Mode.CUSTOM, basis=EventVenueFee.Basis.FLAT,
               amount=Decimal("100.00"))
     with django_capture_on_commit_callbacks(execute=True):

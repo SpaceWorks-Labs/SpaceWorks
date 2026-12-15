@@ -13,6 +13,7 @@ from apps.payments.gateway_poll import run_gateway_poll
 from apps.payments.models import Payment, PaymentCaptureFlag, PaymentDocument, Refund, RefundCase
 from apps.payments.resolution import source_for_payment
 from tests.l5_local.helpers import switch
+from tests.payments.test_razorpay_refund_sync import _paid_razorpay_deposit
 from tests.payments.test_refunds import FakeStripe, paid_deposit, stripe_space
 
 pytestmark = pytest.mark.django_db
@@ -169,6 +170,91 @@ def test_pre_0059_pending_refunds_lookup_before_reusing_the_original_provider_ke
                 meta__refund_id=refund.pk, meta__reason="provider_key_window_elapsed").count() == 1
         else:
             refund_api.list.assert_called_once()
+
+
+@pytest.mark.parametrize("provider_state", ["first_dispatch", "processed", "absent", "second_page_unavailable"])
+def test_stripe_refund_recovery_with_more_than_one_page_of_history(monkeypatch, provider_state):
+    space, actor = stripe_space("refund-recovery-pages", monkeypatch, [])
+    payment = paid_deposit(space, actor, intent="pi_many_refunds")
+    prior_attempt = None if provider_state == "first_dispatch" else timezone.now() - timedelta(minutes=10)
+    if provider_state == "first_dispatch":
+        # Even a full backlog of previously attempted refunds leaves a slot for the first send.
+        monkeypatch.setattr(refund_dispatch_recovery, "BATCH_SIZE", 1)
+        Refund.objects.create(
+            payment=payment, amount=Decimal("1"), currency="usd", provider="stripe", created_by=actor,
+            dispatch_requested=True, dispatch_attempted_at=timezone.now() - timedelta(minutes=10),
+        )
+    refund = Refund.objects.create(
+        payment=payment, amount=Decimal("1"), currency="usd", provider="stripe", created_by=actor,
+        dispatch_requested=True, dispatch_attempted_at=prior_attempt,
+    )
+    now = timezone.now()
+    history = [{"id": f"re_history_{index}", "metadata": {}, "status": "succeeded"} for index in range(101)]
+    if provider_state == "processed":
+        history[-1]["metadata"] = {"refund_id": str(refund.pk)}
+    refund_api = Mock()
+    refund_api.list.side_effect = [
+        {"has_more": True, "data": history[:100]},
+        TimeoutError("Second page timed out") if provider_state == "second_page_unavailable"
+        else {"has_more": False, "data": history[100:]},
+    ]
+
+    def create(**kwargs):
+        refund.refresh_from_db()
+        assert refund.dispatch_attempted_at >= now
+        return {"id": "re_dispatched", "status": "succeeded"}
+
+    refund_api.create.side_effect = create
+    monkeypatch.setattr(stripe_client, "build_client", lambda _source: SimpleNamespace(
+        v1=SimpleNamespace(refunds=refund_api),
+    ))
+    refund_dispatch_recovery.resume_refund_dispatches(now, makerspace_id=space.pk)
+    refund.refresh_from_db()
+
+    if provider_state == "first_dispatch":
+        refund_api.list.assert_not_called()
+    else:
+        params = {"payment_intent": "pi_many_refunds", "limit": 100}
+        assert [call.kwargs["params"] for call in refund_api.list.call_args_list] == [
+            params, {**params, "starting_after": "re_history_99"},
+        ]
+    if provider_state in {"first_dispatch", "absent"}:
+        refund_api.create.assert_called_once()
+        assert refund_api.create.call_args.kwargs["options"]["idempotency_key"] == f"payment-refund-{refund.pk}"
+        assert (refund.status, refund.external_refund_id) == ("succeeded", "re_dispatched")
+        assert [call[0] for call in refund_api.method_calls] == (
+            ["create"] if provider_state == "first_dispatch" else ["list", "list", "create"]
+        )
+    else:
+        refund_api.create.assert_not_called()
+        expected = ("succeeded", "re_history_100") if provider_state == "processed" else ("pending", None)
+        assert (refund.status, refund.external_refund_id) == expected
+        assert refund.dispatch_attempted_at == prior_attempt
+
+
+def test_razorpay_refund_recovery_finds_the_match_after_the_first_page(monkeypatch):
+    from apps.payments.providers.razorpay import RazorpayProvider
+
+    space, actor, payment = _paid_razorpay_deposit("refund-recovery-razorpay-pages")
+    now = timezone.now()
+    prior_attempt = now - timedelta(minutes=10)
+    refund = Refund.objects.create(
+        payment=payment, amount=Decimal("1"), currency="inr", provider="razorpay", created_by=actor,
+        dispatch_requested=True, dispatch_attempted_at=prior_attempt,
+    )
+    first_page = [{"id": f"rfnd_history_{index}", "notes": [], "status": "processed"} for index in range(100)]
+    match = {"id": "rfnd_recovered", "notes": {"refund_id": str(refund.pk)}, "status": "processed"}
+    request = Mock(side_effect=[{"items": first_page}, {"items": [match]}])
+    monkeypatch.setattr(RazorpayProvider, "_request", request)
+
+    refund_dispatch_recovery.resume_refund_dispatches(now, makerspace_id=space.pk)
+    refund.refresh_from_db()
+
+    path = "/payments/pay_rzp_1/refunds?count=100&skip="
+    assert [call.args[1:] for call in request.call_args_list] == [("GET", path + "0"), ("GET", path + "100")]
+    assert (refund.status, refund.external_refund_id, refund.dispatch_attempted_at) == (
+        "succeeded", "rfnd_recovered", prior_attempt,
+    )
 
 
 def test_cancelled_razorpay_backlog_is_bounded_and_rotates_after_refund_polling(monkeypatch):

@@ -19,7 +19,7 @@ from apps.hardware_requests.models import HardwareRequest, ReplayCommand
 from apps.hardware_requests.models_loans import LoanWaitlistEntry
 from apps.hardware_requests.request_lifecycle import expire_due_requests, expire_request
 from apps.hardware_requests.waitlist import lapse_due_offers
-from apps.machines import job_sweeps, sessions_billing, sessions_service, sessions_state, supervised
+from apps.machines import job_sweeps, service_workflow_review, sessions_billing, sessions_service, sessions_state, supervised
 from apps.machines.access_grants import MachineAccessRefused, require_type_access
 from apps.machines.access_grants_services import grant_access
 from apps.machines.models import Machine, MachineAccessGrant, MachineServiceRequest, MachineSession, SupervisedSession
@@ -32,7 +32,7 @@ from tests.cloud.jobs.test_integration_closure import context
 from tests.hardware_requests.loan_policy_helpers import setup_loan
 from tests.hardware_requests.replay_helpers import envelope, execute, prepare, replay_env  # noqa: F401
 from tests.hardware_requests.test_loan_payments import accepted_loan
-from tests.machines.eta_helpers import approved, interleave, world
+from tests.machines.eta_helpers import approved, interleave, job, world
 from tests.machines.session_helpers import features, session_world
 from tests.payments.pricing.helpers import pricing_space, rate, switch
 from tests.return_helpers import authenticated_client, make_accepted_request, make_product, make_user
@@ -43,6 +43,14 @@ pytestmark = pytest.mark.django_db
 def machine_job(w, **fields):
     return MachineServiceRequest.objects.create(makerspace=w.space, queue=w.queue, requester=w.staff,
                                                 title="Test job", **fields)
+
+
+def approved_priced_job(world, minutes):
+    submitted = job(world)
+    quote = service_workflow_review.send_quote(submitted, world.staff, estimated_minutes=minutes)
+    accepted = service_workflow_review.approve_quote(quote, submitted.member, digest=quote.quote_digest)
+    assert accepted.status == MachineServiceRequest.Status.ACCEPTED
+    return accepted
 
 
 def charge(space, actor, subject, row, *, status="pending", currency="usd", amount="12.00", payer=None):
@@ -147,7 +155,7 @@ def test_m06_batch_allocates_the_whole_run_without_discarding_remainders(total, 
     w = world("fx-q-split")
     features(w.space, ("machines.job_requests", "machines.batch_start", "charges.enabled", "charges.machines", "charges.pricing"))
     rate(w.space, "machines", time=("120.00", {"minimum": 15}))
-    jobs = [approved(w, 5, created=0) for _ in range(count)]
+    jobs = [approved_priced_job(w, 5) for _ in range(count)]
     batch, _ = start_batch(jobs, w.staff, machine_id=w.machines[0].pk)
 
     completed = complete_batch(batch, w.staff, actual_minutes=total)
@@ -567,7 +575,7 @@ def test_m06_short_weighted_run_bills_as_many_jobs_as_possible_and_refuses_zero_
     w = world("fx-q-weighted-batch")
     features(w.space, ("machines.job_requests", "machines.batch_start", "charges.enabled", "charges.machines", "charges.pricing"))
     rate(w.space, "machines", time=("120.00", {"minimum": 15}))
-    jobs = [approved(w, estimate, created=0) for estimate in (100, 3, 2, 1)]
+    jobs = [approved_priced_job(w, estimate) for estimate in (100, 3, 2, 1)]
     batch, _ = start_batch(jobs, w.staff, machine_id=w.machines[0].pk)
     url = reverse("admin-machine-job-batch-complete", args=[batch.pk])
     client = authenticated_client(w.staff)

@@ -143,7 +143,7 @@ CALLERS = (
     ('apps/shop/checkout.py::_place_online_order', 'db7564bc727c4f3bb309e7258aff70e5db0a89af55cb2e2957d4ae8ffa49ece1'),
     ('apps/shop/notices.py::buyer_notice', '9d1f62675402b82a15b0a063059e8022fec718a609ac2c894bd549bb327656a7'),
     ('apps/shop/receipts.py::email_receipt', '94b39917f23964c3b70b574aff340c5f656515ff617a7fce9dad46bd7e9e6f2c'),
-    ('apps/shop/reorder.py::stock_fell', '7ce6054f70171769dd1054daf5df137218a72aa04f1913e66f1a57f4ad53e86e'),
+    ('apps/shop/reorder.py::stock_fell', 'eaa86280f4f2b6c9d2509bae0f78184f385f33f1081031e0126a996cce18defa'),
     ('apps/shop/services_orders.py::cancel_uncollected', 'feca98befb9cf449e26cd28f6cc024f8eadfe6ec19e0214549111120963e31a7'),
     ('apps/shop/services_orders.py::collect', '9ad005c315d41906842f9ff79a2639a605937a17092908ca885def8a6a4da791'),
     ('apps/shop/services_orders.py::lapse', 'c8a2d41b6d9b1954144aef4cfc2f01bd3a705adc65dfbf9549a1b96ab1253e75'),

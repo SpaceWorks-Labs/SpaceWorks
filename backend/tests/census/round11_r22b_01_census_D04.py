@@ -58,7 +58,9 @@ def by_range(function):
 
 
 def shop_summary(invoke, tenant, window):
-    return invoke(tenant.space, *window)
+    from apps.operations.reports_shop import shop_summary as summary
+
+    return summary(tenant.space, *window)
 
 
 def _case(module, name, call, makers, **options):
@@ -68,7 +70,7 @@ def _case(module, name, call, makers, **options):
 
 CASES = dict([
     _case("operations.reports_shop", "build_shop_sales", by_range(None), ((order, HALF_OPEN),)),
-    _case("operations.reports_shop", "shop_summary", shop_summary, ((order, HALF_OPEN),)),
+    _case("operations.reports_shop", "_currency_summary", shop_summary, ((order, HALF_OPEN),)),
     _case("operations.reports_events", "build_event_attendance", by_range(None), ((event, HALF_OPEN),)),
     _case("operations.reports_bookings", "build_booking_utilization", by_range(None),
           ((booking_starts, STARTS_BEFORE), (booking_ends, ENDS_AFTER)), setup=rooms),

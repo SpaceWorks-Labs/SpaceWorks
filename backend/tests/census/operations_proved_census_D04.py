@@ -33,7 +33,7 @@ OPERATIONS = {
     'apps/makerspaces/membership_plan_types.py::interval_end': '78fdece5f4037c17c0e6539fa9ecd8e69ec506db15b6b40f8c3348cf466afc87',
     'apps/makerspaces/membership_plan_types.py::late_renewal_start': 'e2341d49a8faeceb9214276bb31d2e8a4cab5e2edce7239476e57adb24d4955a',
     'apps/makerspaces/membership_plan_types.py::term_end': '7711d37275c2652ea4749571fedcea54424c3f29a139e9125df4fa674dea1812',
-    'apps/makerspaces/membership_renewals.py::grace_end': 'eceabec122496fc70e8aae11a1958f3d12b84d345b107ac0e349f6593d1f5a9b',
+    'apps/makerspaces/membership_renewals.py::grace_end': '386fc079a6db8db3fc9f73360a3078edf94a4d08f0ec71a77ceb1ead9bff1757',
     'apps/makerspaces/membership_summary.py::_first_of_next_month': '14e2aac8d46fcc680086eafc4af4f588a27a9ccd503c4c70e0ddeac816c2ff9c',
     'apps/makerspaces/opening_hours.py::advance_open': '568bcf9bad873ffea3d1e964bc6de0c154c2a6502d150e7a9c983c7ec5802185',
     'apps/makerspaces/opening_hours.py::closing_time': 'd4d94342010bfa93fc913b98fd0b8b23958166dc8bbca3e250252d7783969bc2',
@@ -62,5 +62,5 @@ OPERATIONS = {
     'apps/payments/event_payouts/retention_policy.py::Closure.expires_at': 'b68be08cf6c9e3c1604981a090e3d714a58486bb3caf1e0c0f9812594c21e79e',
     'apps/payments/event_payouts/retention_policy.py::deletion_due': 'c5f8cae95b22153b8ed6018f1469eeaec3000ced45d73be326eb16c40b198978',
     'apps/presence/public_feed.py::calendar_events': '18ef0e0e5b91c0e07f6fe0283702de21ca8ba3d5927bd5fb0449bec5fdd3417d',
-    'apps/payments/donations/tasks.py::_local_candidates': '5ed354092ef67dc171ebd5d83e15b800063e602c7629624e77f1ce5c70555cd3',
+    'apps/payments/donations/tasks.py::_local_candidates': '832535317e040b53d8f4ebfcceb760a0286f0a6c9cc21fb11cea9750384b9c46',
 }

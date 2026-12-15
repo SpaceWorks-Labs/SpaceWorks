@@ -123,9 +123,9 @@ def end(response=None):
     ATTEMPT.reset(token)
     if response is None or not candidates:
         return
-    body = getattr(response, "data", None)
-    actual = (getattr(response, "status_code", None),
-              str(body["code"]) if isinstance(body, dict) and "code" in body else None)
+    from tests.modules.switch_matrix_object_helpers import response_pair
+
+    actual = response_pair(response)
     try:
         after = database_snapshot()
         for candidate in candidates:

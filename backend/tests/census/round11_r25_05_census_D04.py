@@ -6,6 +6,7 @@ The station window is ``[starts_at - EVENT_CHECKIN_WINDOW_BEFORE_HOURS, ends_at 
 * ``views_checkin_station.EventStationSessionView.post`` 204 inside the window with a cookie whose ``max-age`` is the seconds left to the sync deadline; 403 outside it
 """
 from datetime import timedelta
+from types import SimpleNamespace as NS
 from uuid import uuid4
 
 from cryptography.fernet import Fernet
@@ -84,8 +85,42 @@ def view(scenario, patch):
             assert response.status_code == 403, (scenario.name, at, response.status_code)
 
 
+def admit_pin(scenario, patch):
+    from apps.audit.models import AuditLog
+    from apps.tenant_migration.http_tenant_protocols import admits_station_pin
+
+    event, payload, opens, closes, _ = _world(scenario, patch)
+    request = NS(data={"pin": payload["pin"]}, headers={"Origin": ORIGIN, "X-Station-CSRF": "present"},
+                 resolver_match=NS(url_name="event-check-in-station-session"))
+    view = NS(request=request, kwargs={"public_token": payload["public_token"]})
+    before = AuditLog.objects.filter(makerspace_id=event.makerspace_id).count()
+    for at, open_ in _probes(opens, closes):
+        freeze(patch, at)
+        assert admits_station_pin(view, {event.makerspace_id}) is open_
+        assert admits_station_pin(view, {event.makerspace_id + 1}) is False
+    assert AuditLog.objects.filter(makerspace_id=event.makerspace_id).count() == before
+
+
+def end_session(scenario, patch):
+    from apps.events.services_station import end_session, start_session
+    from apps.makerspaces.models_station_leases import StationSessionRevocation
+
+    event, payload, opens, _, deadline = _world(scenario, patch)
+    for at, revoked in ((deadline - EDGE, True), (deadline, True), (deadline + EDGE, False)):
+        freeze(patch, opens)
+        _, credential, session_id, cookie, expiry = start_session(payload["public_token"], pin=payload["pin"])
+        assert expiry == deadline
+        freeze(patch, at)
+        assert end_session(event, public_token=payload["public_token"], cookie_value=cookie) is None
+        assert end_session(event, public_token=payload["public_token"], cookie_value=cookie) is None
+        rows = StationSessionRevocation.objects.filter(session_id=session_id, station_id=credential.station_id)
+        assert list(rows.values_list("expires_at", flat=True)) == ([deadline] if revoked else [])
+
+
 CASES = {
     key(_E + "services_station", "start_session"): start,
     key(_E + "views_checkin_station", "EventStationSessionView.post"): view,
+    key(_E + "services_station", "end_session"): end_session,
+    key("tenant_migration.http_tenant_protocols", "admits_station_pin"): admit_pin,
 }
 DATABASE_CASES = set(CASES)

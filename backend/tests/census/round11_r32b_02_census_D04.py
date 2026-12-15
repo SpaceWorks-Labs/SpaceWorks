@@ -83,8 +83,12 @@ def lease_resolve(invoke, case, patch):
     freeze(patch, lease.expires_at - EDGE)
     assert invoke(token, station=station, credential=credential, session_id=session_id, user=staff).pk == lease.pk, case.name
     freeze(patch, lease.expires_at)
-    with pytest.raises(PermissionDenied):
+    with pytest.raises(leases.LeaseExpired) as refused:
         invoke(token, station=station, credential=credential, session_id=session_id, user=staff)
+    assert (refused.value.status_code, refused.value.get_codes()) == (409, "lease_expired")
+    with pytest.raises(PermissionDenied) as concealed:
+        invoke(token, station=station, credential=credential, session_id=uuid4(), user=staff)
+    assert (concealed.value.status_code, concealed.value.get_codes()) == (403, "permission_denied")
 
 
 def session_expiry(invoke, case, patch):

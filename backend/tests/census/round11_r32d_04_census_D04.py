@@ -1,10 +1,11 @@
 """Round 32 lane D shard 04 (decisions 627, 760, 1016): card downloads, card email and card jobs (persisted ``tests/l3_local`` card world), real function bodies.
 
 * ``downloads.record_download``   one audit row per card per 10 elapsed minutes: a second download at ``first + 10 min`` is still deduplicated (``created_at >= now - WINDOW``), one microsecond later it is audited
-* ``email.send_card_email``       an explicit resend is refused while ``last_emailed_at > now - 10 min`` (strict: exactly at the cooldown it is queued) and stamps ``last_emailed_at`` = the call instant
+* ``email.card_email_outcome``    an explicit resend is refused during the cooldown and stamps ``last_emailed_at`` at the instant the outbox accepts it
 * ``jobs.enqueue``                an identical finished job is returned as-is only while ``result_expires_at > now`` (strict); at the expiry instant a NEW job is queued
 """
 from datetime import timedelta
+from types import SimpleNamespace
 from uuid import uuid4
 
 from tests.census.ad_common_census_D04 import freeze
@@ -43,15 +44,16 @@ def card_email(case, patch):
     from apps.card_designs import email
     _space, _sm, card = _card("r32d-mail")
     queued = []
-    patch.setattr(email, "_queue_card_email", lambda kind, row: queued.append(kind))
+    patch.setattr(email, "_write_card_email", lambda kind, row: queued.append(kind) or SimpleNamespace(status="pending"))
     cooldown = email.EXPLICIT_COOLDOWN
     last = case.bounds[1]
-    for at, sent in ((last + cooldown - EDGE, False), (last + cooldown, True)):
+    for at, sent in ((last + cooldown - EDGE, False), (last + cooldown, True), (last + cooldown + EDGE, True)):
         type(card).objects.filter(pk=card.pk).update(last_emailed_at=last)
         card.refresh_from_db()
         freeze(patch, at)
         del queued[:]
-        assert email.send_card_email("member_card", card, explicit=True) is sent and bool(queued) is sent, (case.name, at)
+        assert email.card_email_outcome("member_card", card, explicit=True) == ("queued" if sent else "refused")
+        assert queued == (["member_card"] if sent else []), (case.name, at)
         card.refresh_from_db()
         assert card.last_emailed_at == (at if sent else last), (case.name, at)
 
@@ -71,5 +73,5 @@ def enqueue(case, patch):
 
 
 _C = "card_designs."
-CASES = {key(_C + "downloads", "record_download"): download, key(_C + "email", "send_card_email"): card_email, key(_C + "jobs", "enqueue"): enqueue}
+CASES = {key(_C + "downloads", "record_download"): download, key(_C + "email", "card_email_outcome"): card_email, key(_C + "jobs", "enqueue"): enqueue}
 DATABASE_CASES = set(CASES)

@@ -69,7 +69,8 @@ def job_finish(invoke, case, patch):
         assert (stored.result_key, stored.result_size, stored.result_content_type) == result
         assert stored.result_expires_at == at + 7 * DAY, at
         assert list(job_audits(row).values_list("action", "meta")) == [
-            ("card_job.succeeded", {"job_id": row.pk, "kind": row.kind, "done": row.done, "failed": row.failed}),
+            ("card_job.succeeded", {"job_id": row.pk, "kind": row.kind, "done": row.done, "failed": row.failed,
+                                   "capped": 0, "revoked_skips": 0}),
         ]
 
         for change in ({"lease_until": end + DAY}, {"state": "cancelled"}):
@@ -89,7 +90,8 @@ def job_finish(invoke, case, patch):
         "failed", end, None, None, "census",
     )
     assert list(job_audits(failed).values_list("action", "meta")) == [
-        ("card_job.failed", {"job_id": failed.pk, "kind": failed.kind, "done": failed.done, "failed": failed.failed}),
+        ("card_job.failed", {"job_id": failed.pk, "kind": failed.kind, "done": failed.done, "failed": failed.failed,
+                            "capped": 0, "revoked_skips": 0}),
     ]
 
 
@@ -170,7 +172,7 @@ def job_purge(case, patch):
 
     world, end = seed_world(case.now), case.bounds[1]
     deleted = []
-    patch.setattr(storage, "delete_quietly", deleted.append)
+    patch.setattr(storage, "delete", deleted.append)
     for at, gone in zip(edges(case), (False, True, True), strict=True):
         row = card_job(world, state="succeeded", result_key="census/" + uuid4().hex[:8], result_size=9,
                        result_expires_at=end)

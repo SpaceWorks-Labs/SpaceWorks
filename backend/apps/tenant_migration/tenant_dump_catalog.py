@@ -107,7 +107,8 @@ class TenantDumpCatalogError(AssertionError):
 # Added the omitted asset-generation receipt, retry schedule and transfer/pledge replay fields.
 # Fork parity and PR38: the prior 834-model pin reproduced before applying the reviewed field additions.
 # Report export tickets: both the ticket map and the previous image's compatibility slot are deployment-local.
-CATALOG_SCHEMA_SHA256 = "6ba8a76639a5bacf36e2097083b84ef688f48c60fb1094cd58ae20b790c6e87c"
+# Check-in intent: events 0106 EventCheckInEvent.intent_sha256 (classified, in the field snapshot); re-pinned.
+CATALOG_SCHEMA_SHA256 = "b69b8105c3cb129215f51d3711239171fd60eeac94d1ebef288fd8d8333020da"
 
 
 def catalog_models(apps_registry=apps):

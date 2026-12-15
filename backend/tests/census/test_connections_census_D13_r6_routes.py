@@ -4,6 +4,7 @@ from django.db import connection
 from django.urls import reverse
 
 from apps.inventory.models import InventoryProduct
+from apps.makerspaces.platform import feature_enabled
 from tests.census.read_sites_census_D13 import reader_cycle
 from tests.census.switches_census_D13 import world
 from tests.return_helpers import make_member, make_product
@@ -34,9 +35,13 @@ def test_ownerless_capability_route_reads_its_switch_both_ways(path, function, u
     def call():
         response = space._d13_settings_client.get(url)
         if name.endswith('direct-loans'):
-            # Lending switched off still leaves direct-loan history readable.
-            assert (response.status_code, response.data.get('code')) == (200, None), response.data
-            assert response.data['count'] == 0 and response.data['results'] == []
+            # Off keeps the return queue only when there is a loan to return.
+            space.refresh_from_db()
+            if feature_enabled(space, key):
+                assert (response.status_code, response.data.get('code')) == (200, None), response.data
+                assert response.data['count'] == 0 and response.data['results'] == []
+            else:
+                assert (response.status_code, response.data.get('code'), response.data.get('feature')) == (*FEATURE_OFF, key)
             issue = space._d13_settings_client.post(url, {}, format='json')
             if issue.status_code == 400:
                 assert {field: [detail.code for detail in errors] for field, errors in issue.data.items()} == {

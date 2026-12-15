@@ -144,7 +144,7 @@ WRITERS = (
     ('apps/card_designs/jobs.py::cancel', '017261749c4ca0ddb9f8a203cffc4e0f1dfea7d53b57f683576ec4cd93811591'),
     ('apps/card_designs/jobs.py::enqueue', '8fb099f178dff990818ceff920aad7be83dfd84e47d794add85af7893066a3fc'),
     ('apps/card_designs/jobs.py::result_link', '50544da28b0087c79fd6191ab6279d55d78f4ad4acd5cb0a45c227a466e153d9'),
-    ('apps/card_designs/notifications.py::design_published', 'd81661825053a81ad51168621630c9503d19e827d1a9ed41e9de4584eb7e7a7e'),
+    ('apps/card_designs/notifications.py::design_published', 'c5a4139c5be5a546685778021de60b9c6b16afba283d3be6405f2888af9b8534'),
     ('apps/card_designs/numbering_publish.py::publish_for', '1aa00f7702e9a2d5c9c2ea38ddf8cbd3d0d2153c971a5d7824c80401bd5aeccd'),
     ('apps/card_designs/org_default.py::create', '16534a80e5382d11175f7a46ed6bc7c64756fe6cc1b23532ae67fd96a3bab9ea'),
     ('apps/card_designs/photo_batch.py::add_files', 'ab93962e7f0766a1541804c704941a53feabe3103830672ac965789d0c83ca4e'),

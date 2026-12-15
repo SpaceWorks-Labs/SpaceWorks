@@ -7,6 +7,7 @@ from django.urls import reverse
 from tests.census.guard_census_D07 import no_domain_writes
 from tests.census.inventory_census_D07 import answer
 from tests.census.read_sites_census_D13 import reader_cycle
+from tests.census.shadow_census_D13 import shadow_cycle
 from tests.census.switches_census_D13 import world
 
 from apps.audit.models import AuditLog
@@ -71,3 +72,31 @@ def test_quiz_readers_apply_each_switch_without_changing_a_machine_or_attempt(up
                   QuizAttempt.objects.filter(pk=attempt.pk),
                   AuditLog.objects.filter(makerspace=space, action="machine.required_quiz_changed")),
     )
+
+
+def test_machine_module_guards_quiz_settings_and_shadows_the_locked_write():
+    space = world("d13-machine-quiz-module", {"machines"})
+    kind = MachineType.objects.create(makerspace=space, slug="laser", name="Laser")
+    machine = Machine.objects.create(makerspace=space, machine_type=kind, name="Laser")
+    client = space._d13_settings_client
+    route = "admin-machine-required-quiz"
+    path = reverse(route, args=[machine.pk])
+    projection = {"required_quiz": None, "quizzes_enabled": False}
+    allowed = (200, None, projection)
+    refused = (404, "module_disabled", "machines")
+
+    def call(method):
+        with no_domain_writes(route_name=route):
+            response = client.get(path) if method == "get" else client.patch(path, {"quiz_id": None}, format="json")
+        machine.refresh_from_db()
+        assert machine.required_quiz_id is None
+        assert not AuditLog.objects.filter(makerspace=space, action="machine.required_quiz_changed").exists()
+        if response.status_code == 200 and method == "get":
+            assert response.data == {"count": 0, "next": None, "previous": None, "results": [], **projection}
+            return (*answer(response), {key: response.data[key] for key in projection})
+        return (*answer(response), response.data if response.status_code == 200 else response.data["module"])
+
+    reader_cycle(space, "machines", lambda: call("get"), expected_on=allowed, expected_off=refused,
+                 readers={(ADMIN, "_machine")}, retained=(Machine.objects.filter(pk=machine.pk),))
+    shadow_cycle(space, "machines", lambda _space, _key: call("patch"),
+                 expected_on=allowed, expected_off=refused, readers={(ADMIN, "MachineQuizView.patch")})

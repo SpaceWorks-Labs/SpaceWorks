@@ -90,7 +90,24 @@ def _target(func, names, module, stack):
     return None
 
 
-def _key_of(call, helper, constants):
+def _literal_strings(tree):
+    return {target.id: node.value.value for node in tree.body if isinstance(node, ast.Assign)
+            and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)
+            for target in node.targets if isinstance(target, ast.Name)}
+
+
+@lru_cache(maxsize=None)
+def _imported_string(module, name):
+    if not module.startswith("apps.") or not name or not name.isupper():
+        return None
+    path = APPS.joinpath(*module.split(".")[1:])
+    path = path / "__init__.py" if path.is_dir() else path.with_suffix(".py")
+    if not path.is_file():
+        return None
+    return _literal_strings(ast.parse(path.read_text(encoding="utf-8"))).get(name)
+
+
+def _key_of(call, helper, constants, imports):
     if helper in IMPLIED_KEYS:
         return IMPLIED_KEYS[helper]
     if helper == "charge_upload":
@@ -101,8 +118,13 @@ def _key_of(call, helper, constants):
         (k.value for k in call.keywords if k.arg in ("key", "channel")), None)
     if isinstance(argument, ast.Constant) and isinstance(argument.value, str):
         return (argument.value,)
-    if isinstance(argument, ast.Name) and argument.id in constants:
-        return (constants[argument.id],)
+    if isinstance(argument, ast.Name):
+        if argument.id in constants:
+            return (constants[argument.id],)
+        if argument.id in imports:
+            value = _imported_string(*imports[argument.id])
+            if value is not None:
+                return (value,)
     return ("<dynamic>",)
 
 
@@ -117,9 +139,7 @@ def scan():
         module = _module(path)
         tree = ast.parse(path.read_text(encoding="utf-8"))
         names = _imports(tree, module, path.name == "__init__.py")
-        constants = {t.id: n.value.value for n in tree.body if isinstance(n, ast.Assign)
-                     and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str)
-                     for t in n.targets if isinstance(t, ast.Name)}
+        constants = _literal_strings(tree)
 
         def visit(node, stack):
             for child in ast.iter_child_nodes(node):
@@ -138,7 +158,7 @@ def scan():
                     if target:
                         calls[target].add(caller)
                         if target[1] in HELPERS and target[0] in HELPER_MODULES and rel not in WRAPPER_FILES:
-                            sites[f"{rel}::{caller[1]}"].update(_key_of(child, target[1], constants))
+                            sites[f"{rel}::{caller[1]}"].update(_key_of(child, target[1], constants, names))
                 visit(child, stack)
         visit(tree, [])
     return {site: tuple(sorted(keys)) for site, keys in sites.items()}, calls

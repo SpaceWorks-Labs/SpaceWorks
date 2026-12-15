@@ -114,7 +114,7 @@ WRITERS = (
     ('apps/shop/event_offers.py::set_offers', '04764b85039d5983db8473945a26812babeb630bd28612944d15f0487e39e8e0'),
     ('apps/shop/receipts.py::email_receipt', '94b39917f23964c3b70b574aff340c5f656515ff617a7fce9dad46bd7e9e6f2c'),
     ('apps/shop/reorder.py::_draft', '0d7f8bcd1cf6b3210aa5782731d1575131a81f6025775917e6821f8ea0e5c3a6'),
-    ('apps/shop/reorder.py::stock_fell', '7ce6054f70171769dd1054daf5df137218a72aa04f1913e66f1a57f4ad53e86e'),
+    ('apps/shop/reorder.py::stock_fell', 'eaa86280f4f2b6c9d2509bae0f78184f385f33f1081031e0126a996cce18defa'),
     ('apps/shop/restock.py::restock_from_to_buy', '9fbc2dec37d89ad44607b11794d96bca667d9bda0487f4f7d0648fe0ef23a191'),
     ('apps/shop/services_cash.py::_finish', 'bafa606995c0b206d6bbc18e11d068d25b9dbf97ee14ad8b4b20b2b1402cfd44'),
     ('apps/shop/services_cash.py::close_cash', '28b6f6ca3b2767be9f89be0589aae74dd090abd653b072bb71c5747c08c80d4c'),

@@ -53,6 +53,11 @@ def redeem(browser, url, ticket):
                             HTTP_ORIGIN=browser._credentials["HTTP_ORIGIN"])
 
 
+def ticket_for(browser, path):
+    auth = SpaceWorksAccessToken(browser._credentials["HTTP_AUTHORIZATION"].removeprefix("Bearer "))
+    return ReportDownloadToken.for_path(auth, path)
+
+
 def refused(route, call, expected):
     with no_domain_writes(route_name=route):
         response = call()
@@ -91,8 +96,7 @@ def test_report_export_roles_recheck_the_live_action_and_own_the_job(role, stora
         # Seed that pre-existing state, then exercise the normal live admission.
         job_id = uuid4()
         download = report_url(DOWNLOAD, space, job_id)
-        auth = SpaceWorksAccessToken(browser._credentials["HTTP_AUTHORIZATION"].removeprefix("Bearer "))
-        token = ReportDownloadToken.for_path(auth, download)
+        token = ticket_for(browser, download)
         job = ReportExportJob.objects.create(
             id=job_id, makerspace=space, requested_by=actor, report_key=KEY,
             parameters={"format": "csv"}, object_key=f"reports/d07/{job_id}",
@@ -137,11 +141,19 @@ def test_report_export_roles_recheck_the_live_action_and_own_the_job(role, stora
         foreign = refused(route, partial(call, report_url(route, space, job.pk)), (404, "not_found"))
         missing = refused(route, partial(call, report_url(route, space, uuid4())), (404, "not_found"))
         assert foreign.json() == missing.json()
+    missing_download = report_url(DOWNLOAD, space, uuid4())
+    hidden = refused(DOWNLOAD, lambda: redeem(colleague, download, str(ticket_for(colleague, download))),
+                     (404, "not_found"))
+    missing = refused(DOWNLOAD, lambda: redeem(colleague, missing_download, str(ticket_for(colleague, missing_download))),
+                      (404, "not_found"))
+    assert hidden.data == missing.data
     assert_export(browser.get(download), job, storage, product)
 
     issued = browser.post(ticket)
     assert answer(issued) == (200, None)
     assert set(issued.data) == {"ticket"}
+    refused(DOWNLOAD, lambda: redeem(browser, missing_download, issued.data["ticket"]),
+            (401, "report_download_ticket_invalid"))
     assert_export(redeem(browser, download, issued.data["ticket"]), job, storage, product)
     refused(DOWNLOAD, lambda: redeem(browser, download, issued.data["ticket"]),
             (401, "report_download_ticket_invalid"))

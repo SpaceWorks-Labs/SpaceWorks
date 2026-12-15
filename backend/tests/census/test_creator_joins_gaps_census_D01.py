@@ -56,6 +56,7 @@ def test_container_reactivation_counts_only_active_boxes(native, route, method):
     def check_reactivation(response):
         first.refresh_from_db()
         assert (response.data["id"], response.data["is_active"], first.is_active) == (first.pk, True, True)
+        assert response.data["code"] == str(first.code)
         assert active.count() == used + 1
         assert AuditLog.objects.filter(makerspace=space, action="container.moved", target_id=str(first.pk)).count() == 1
 
@@ -147,6 +148,66 @@ def test_prepared_report_download_consumes_exactly_one_quota_slot(method, storag
     refusal = quota_attempt(lambda: fetch(next_attempt=True), key=key, phase="refused", querysets=rows,
                             status=409, code=code)
     assert str(refusal.data["limit"]) == str(used + 1)
+
+
+@pytest.mark.parametrize("preflight", ["queue", "ticket"])
+def test_report_preflight_checks_capacity_without_consuming_a_download(preflight, storage):
+    from apps.accounts.models import User
+    from apps.operations.models_report_exports import ReportExportJob
+    from apps.operations.report_download_ticket import ReportDownloadToken
+    from tests.census.inventory_census_D07 import answer, clients_for
+    from tests.fork_parity.test_lim_h2_report_exports import _render, _stream
+
+    space, _, _ = object_world(False)
+    actor = User.objects.get(username="sx-real-object-manager")
+    browser = clients_for(actor, space)["browser"]
+    args = [space.pk, "recently-added"]
+    queue = reverse("report-export-job", args=args)
+    assert answer(browser.get(queue)) == (200, None)
+    jobs = ReportExportJob.objects.filter(makerspace=space, requested_by=actor)
+    assert not jobs.exists()
+    audit = AuditLog.objects.filter(makerspace=space, actor=actor)
+    key = "report_exports_monthly"
+    code = "report_exports_monthly_quota_reached"
+    used = _counted(space, "report.downloaded")
+    path = queue
+    if preflight == "ticket":
+        _limit(space, key, used + 1)
+        queued = browser.post(queue)
+        assert answer(queued) == (202, None), queued.data
+        job = _render(queued.data["id"])
+        path = reverse("report-export-job-ticket", args=[*args, job.pk])
+
+    def call():
+        return browser.post(path)
+
+    def verify(result):
+        assert _counted(space, "report.downloaded") == used
+        retained = jobs.get()
+        if preflight == "queue":
+            assert (str(retained.pk), retained.status) == (result.data["id"], "queued")
+            action = "report.export_queued"
+        else:
+            token = ReportDownloadToken(result.data["ticket"])
+            assert retained.download_tickets == {token["jti"]: token["exp"]}
+            action = "report.export_download_authorized"
+        assert audit.get(action=action).target_id == str(retained.pk)
+
+    rows = (ReportExportJob.objects.all(), AuditLog.objects.all())
+    _limit(space, key, used)
+    quota_attempt(call, key=key, phase="refused", querysets=rows, status=409, code=code)
+    _limit(space, key, used + 1)
+    quota_attempt(call, key=key, phase="last_slot", querysets=rows,
+                  status=202 if preflight == "queue" else 200, check=verify)
+
+    if preflight == "queue":
+        job = _render(jobs.get().pk)
+    download = reverse("report-export-job-download", args=[*args, job.pk])
+    admitted = browser.get(download)
+    assert answer(admitted) == (200, None)
+    assert _stream(admitted, "text/csv") == storage[job.object_key]
+    assert _counted(space, "report.downloaded") == used + 1
+    quota_attempt(call, key=key, phase="refused", querysets=rows, status=409, code=code)
 
 
 @pytest.mark.parametrize("native", [False, True], ids=["web", "native"])

@@ -75,6 +75,95 @@ READ_PROOFS.update({
     )
 })
 READ_PROOFS.update({
+    (path, function, "asset_units"): (
+        "tests/census/test_connections_census_D13_inventory_stock.py::"
+        "test_stock_preview_and_creation_read_asset_units_and_preserve_existing_stock"
+    )
+    for path, function in (
+        ("apps/admin_api/bulk_import_rows.py", "initial_stock_problem"),
+        ("apps/admin_api/serializers_inventory_products.py", "InventoryProductAdminCreateSerializer.create"),
+    )
+})
+READ_PROOFS.update({
+    ("apps/admin_api/views_machine_quiz.py", function, "machines"): (
+        "tests/census/test_connections_census_D13_machine_quizzes.py::"
+        "test_machine_module_guards_quiz_settings_and_shadows_the_locked_write"
+    )
+    for function in ("_machine", "MachineQuizView.patch")
+})
+READ_PROOFS.update({
+    ("apps/hardware_requests/permissions.py", "scope_direct_loan_list", "feature:inventory.self_checkout"): (
+        "tests/census/test_connections_census_D13_direct_loan_list.py::"
+        "test_direct_loan_list_keeps_only_open_returns_while_lending_is_off"
+    ),
+    ("apps/boxes/api_views_eligibility.py", "_allowed_scanner_actions", "containers"): (
+        "tests/census/test_connections_census_D13_inventory_stock.py::"
+        "test_box_qr_contents_action_reads_the_container_switch"
+    ),
+    ("apps/payments/connect.py", "create_onboarding", "payments"): (
+        "tests/census/test_connections_census_D13_stripe_onboarding.py::"
+        "test_connect_onboarding_reads_locked_payment_switch_before_creating_state"
+    ),
+    ("apps/event_reimbursements/transactions.py", "command.revalidate", "events"): (
+        "tests/census/test_connections_census_D13_reimbursement_admission.py::"
+        "test_reimbursement_revalidation_refuses_when_events_switch_off_after_admission"
+    ),
+})
+READ_PROOFS.update({
+    (path, function, upstream): (
+        "tests/census/test_connections_census_D13_locked_inventory.py::"
+        "test_locked_inventory_and_machine_writes_hide_the_fence_when_the_module_is_off"
+    )
+    for path, function, upstream in (
+        ("apps/tenant_migration/http_tenant_authority.py", "_asset_edit", "asset_units"),
+        ("apps/tenant_migration/http_tenant_authority.py", "_asset_edit", "public_inventory"),
+        ("apps/tenant_migration/http_tenant_authority.py", "_asset_retire", "asset_units"),
+        ("apps/tenant_migration/http_tenant_authority.py", "_asset_retire", "public_inventory"),
+        ("apps/tenant_migration/http_tenant_authority.py", "_inventory_edit", "public_inventory"),
+        ("apps/tenant_migration/http_tenant_authority_machines.py", "_type_write", "machines"),
+    )
+})
+READ_PROOFS.update({
+    (path, function, upstream): (
+        "tests/census/test_connections_census_D13_locked_loans.py::"
+        "test_locked_loan_commands_hide_the_fence_when_the_lending_switch_is_off"
+    )
+    for path, function, upstream in (
+        ("apps/tenant_migration/http_tenant_authority.py", "_member_renew", "request_workflow"),
+        ("apps/tenant_migration/http_tenant_authority.py", "_member_renew", "feature:loans.renewals"),
+        ("apps/tenant_migration/http_tenant_authority.py", "_member_withdraw", "request_workflow"),
+        ("apps/tenant_migration/http_tenant_authority.py", "_member_withdraw", "feature:loans.enabled"),
+        ("apps/tenant_migration/http_tenant_authority.py", "_member_withdraw", "feature:loans.withdrawals"),
+        ("apps/tenant_migration/http_tenant_authority.py", "_staff_loan", "feature:loans.renewals"),
+        ("apps/tenant_migration/http_tenant_authority_loans.py", "_direct_issue", "feature:inventory.self_checkout"),
+        ("apps/tenant_migration/http_tenant_authority_loans.py", "_direct_return", "feature:inventory.self_checkout"),
+        ("apps/tenant_migration/http_tenant_authority_loans.py", "_waitlist_join", "feature:loans.waitlist"),
+        ("apps/tenant_migration/http_tenant_authority_loans.py", "_waitlist_leave", "request_workflow"),
+        ("apps/tenant_migration/http_tenant_authority_loans.py", "_waitlist_leave", "feature:loans.enabled"),
+    )
+})
+READ_PROOFS.update({
+    ("apps/tenant_migration/http_tenant_protocols.py", "admits_station_pin", upstream): (
+        "tests/census/test_connections_census_D13_station_admission.py::"
+        "test_station_pin_fence_admission_conceals_the_lock_when_the_capability_is_off"
+    )
+    for upstream in ("feature:events.offline_checkin", "feature:inventory.kiosk")
+})
+READ_PROOFS.update({
+    ("apps/operations/services_qr_assets.py", function, "asset_units"): (
+        "tests/census/test_connections_census_D13_asset_generation.py::"
+        "test_asset_generation_services_refuse_dormant_units_before_writes"
+    )
+    for function in ("generate_assets_response", "generate_assets_with_qr")
+})
+READ_PROOFS.update({
+    ("apps/admin_api/views_assets.py", "InventoryAssetRetireView.post", upstream): (
+        "tests/census/test_connections_census_D13_inventory_stock.py::"
+        "test_unit_retirement_rechecks_modules_and_keeps_stock_while_off"
+    )
+    for upstream in ("asset_units", "public_inventory")
+})
+READ_PROOFS.update({
     ("apps/operations/report_export_authority.py", "_member_reach", upstream): (
         "tests/census/test_connections_census_D13_report_reach.py::"
         "test_report_reach_reads_scope_switches_and_keeps_only_reachable_members"

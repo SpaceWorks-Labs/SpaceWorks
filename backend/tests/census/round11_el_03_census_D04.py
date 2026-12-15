@@ -194,11 +194,12 @@ def retired_key(case, invoke, patch):
 
 def hosting_verification(case, invoke, patch):
     from apps.hosting_requests.models import HostingRequest
+    from apps.hosting_requests.verification import RECOVERY_WINDOW
     from tests.hosting_requests.helpers import public_row
     end = case.bounds[1]
-    row, _ = public_row(HostingRequest.Status.PENDING_VERIFICATION, verification_expires_at=end)
-    for at, listed in zip(edges(case), (False, False, True), strict=True):
-        assert [r.pk for r in invoke(at)] == ([row.pk] if listed else []), at  # strictly after the expiry
+    row, _ = public_row(HostingRequest.Status.PENDING_VERIFICATION, verification_expires_at=end - RECOVERY_WINDOW)
+    for at, listed in zip(edges(case), (False, True, True), strict=True):
+        assert [r.pk for r in invoke(at)] == ([row.pk] if listed else []), at
 
 
 def hosting_retention(case, invoke, patch):

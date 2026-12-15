@@ -18,7 +18,7 @@ def sync_anthias_player_task(self, player_id):
     if player is None:
         return
     try:
-        sync_player(player)
+        player = sync_player(player) or player
     except SoftTimeLimitExceeded:
         _mark_timed_out(player)
     if player.status == AnthiasPlayer.Status.ERROR and player.last_error in RETRYABLE:

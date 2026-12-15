@@ -47,7 +47,7 @@ def arrivals(invoke, case, patch):
     own = tenants(mk_world(case))[0]
     event = _event(own, end)
     for moment in (end - EDGE, end):
-        registration = fill(EventRegistration, own.ctx, event=event, member=new_user("r15a"), status="registered", is_crew=False, email="r15a-" + uuid4().hex[:10] + "@example.test")
+        registration = fill(EventRegistration, own.ctx, event=event, member=new_user("r15a"), status="attended", is_crew=False, email="r15a-" + uuid4().hex[:10] + "@example.test")
         fill(EventCheckInEvent, own.ctx, makerspace=own.space, event=event, registration=registration, source="qr", actor=own.actor, attended_at=moment)
     timeline, methods, window = invoke(event)
     assert window == 15, case.name

@@ -56,16 +56,23 @@ def completion_row(invoke, case, patch):
 
 def recording_upload(invoke, case, patch):
     from apps.devices.models import AdapterBinding, AdapterWatch
+    from apps.devices.services_adapter_core import AdapterError
     from apps.devices.services_adapter_recording import RECORDING_DAYS
     world = _adapter(caps=("status", "media.stream"))
     binding = AdapterBinding.objects.get(pk=world["binding_id"])
     end = case.bounds[1]
-    watch = AdapterWatch.objects.create(makerspace=world["space"], binding=binding, viewer=world["manager"], record=True, expires_at=end + timedelta(hours=1))
     for at in (end - EDGE, end):
         freeze(patch, at)
+        watch = AdapterWatch.objects.create(makerspace=world["space"], binding=binding, viewer=world["manager"],
+                                           record=True, expires_at=end + timedelta(hours=1))
         invoke(world["principal"], watch.pk, {"content_type": "video/webm", "size_bytes": 1000})
         watch.refresh_from_db()
         assert watch.recording_expires_at == at + timedelta(days=RECORDING_DAYS), (case.name, at)  # elapsed days
+        with pytest.raises(AdapterError) as refused:
+            invoke(world["principal"], watch.pk, {"content_type": "video/webm", "size_bytes": 1000})
+        assert (refused.value.status_code, refused.value.detail["code"]) == (409, "recording_already_requested")
+        watch.refresh_from_db()
+        assert watch.recording_expires_at == at + timedelta(days=RECORDING_DAYS)
 
 
 def _case(module, name, run):

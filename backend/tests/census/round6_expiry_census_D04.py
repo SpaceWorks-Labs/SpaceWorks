@@ -222,10 +222,11 @@ def event_card_standing(case, patch):
 
     def bind(at):
         patch.setattr(id_cards_holder.timezone, "now", lambda: at)
-        return {"card": NS(status="issued", valid_until=end)}
+        return {"card": NS(status="issued", valid_until=end, event=NS(status="published"))}
 
     yield from edge_probes(end, (Probe(expected="valid"), Probe(expected="expired"), Probe(expected="expired")), bind)
     yield Probe({"card": NS(status="revoked", valid_until=end)}, "revoked")
+    yield Probe({"card": NS(status="issued", valid_until=end, event=NS(status="cancelled"))}, "revoked")
 
 
 def stale_claim(case, patch):

@@ -3,7 +3,7 @@ the trial stamp and the notification escalation sweep. Windows are ELAPSED durat
 
 * ``tenant_migration.import_job_cleanup.cleanup_abandoned_import_objects``  a job of a space still ``importing`` whose ``expires_at <= now`` hands its staged objects to the rollback (inclusive)
   (the task and Beat rows are credited through it: the task is a thin forwarder)
-* ``operations.report_schedule_services._sweep_expired``  a delivery's stored report object is deleted once ``expires_at < now`` (strict)
+* ``operations.report_delivery_retention._delete_scheduled_files``  a queued report object is deleted from its receipt's inclusive attempt time
 * ``operations.cloud_quotas.projection.tick_status``     a task is "late" once ``next_due_at < now - 2 x interval`` (strict) or its last completion is more than 2 x interval old
 * ``managed_hosting.billing._number``  hosting invoice numbers are the platform's own sequence, per UTC year (the platform has no tenant day): the next number continues THIS UTC year
 * ``managed_hosting.trials.expire``  the trial end is stamped with the sweep's ``now`` exactly, once
@@ -44,15 +44,26 @@ def _abandoned(invoke, tenant, at, row):
 
 
 def _delivery(tenant, value):
-    from apps.operations.models_report_schedules import ReportSchedule
+    from apps.operations.models_report_schedules import ReportFileCleanup, ReportSchedule
     schedule = fill(ReportSchedule, tenant.ctx, makerspace=tenant.space)
-    return make("apps.operations.models_report_schedules.ReportDelivery", "expires_at", schedule=schedule,
-                object_key="census/" + uuid4().hex)(tenant, value)
+    object_key = "census/" + uuid4().hex
+    row = make("apps.operations.models_report_schedules.ReportDelivery", "expires_at", schedule=schedule,
+               object_key=object_key)(tenant, value)
+    ReportFileCleanup.objects.create(source_makerspace_id=tenant.space.pk, object_key=object_key, next_attempt_at=value)
+    return row
 
 
-def _sweep_expired(invoke, tenant, at, row):
-    with mock.patch("apps.operations.report_schedule_services.delete_report_object", return_value=True):
-        invoke(row.schedule, at)
+def _delete_report(invoke, tenant, at, row):
+    from apps.operations.models_report_schedules import ReportFileCleanup
+
+    receipt = ReportFileCleanup.objects.get(object_key=row.object_key)
+    with mock.patch("apps.operations.report_delivery_retention.delete_report_object", return_value=True) as delete:
+        invoke([receipt.pk])
+        if at >= receipt.next_attempt_at:
+            delete.assert_called_once_with(row.object_key)
+            assert not ReportFileCleanup.objects.filter(pk=receipt.pk).exists()
+        else:
+            delete.assert_not_called()
 
 
 def _tick_status(operation):
@@ -94,13 +105,17 @@ def _trial_expire(operation):
         from apps.managed_hosting.models import HostingPlan, SpacePlanAssignment
         space = mk_world(case).space
         plan = fill(HostingPlan, {})
-        row = fill(SpacePlanAssignment, {}, makerspace=space, plan=plan, trial_ends_at=case.bounds[1])
-        assert invoke(row, case.now) is True
+        end = case.bounds[1]
+        row = fill(SpacePlanAssignment, {}, makerspace=space, plan=plan, trial_ends_at=end)
+        assert invoke(row, end - EDGE) is False
         row.refresh_from_db()
-        assert row.trial_expired_at == case.now
-        assert invoke(row, case.now + MIN) is False
+        assert row.trial_expired_at is None
+        assert invoke(row, end) is True
         row.refresh_from_db()
-        assert row.trial_expired_at == case.now
+        assert row.trial_expired_at == end
+        assert invoke(row, end + EDGE) is False
+        row.refresh_from_db()
+        assert row.trial_expired_at == end
     return callable_case(operation, exercise)
 
 
@@ -120,13 +135,13 @@ def _escalated(invoke, tenant, at, row):
     return [pk for pk in seen if pk == row.event_key]
 
 
-_T, _R, _P = "tenant_migration.import_job_cleanup", "operations.report_schedule_services", "operations.cloud_quotas.projection"
+_T, _R, _P = "tenant_migration.import_job_cleanup", "operations.report_delivery_retention", "operations.cloud_quotas.projection"
 _ESC = key("notifications.escalation", "escalate_unseen_task")
 CASES = {
     key(_T, "cleanup_abandoned_import_objects"): liveness(key(_T, "cleanup_abandoned_import_objects"), ((_job, "due_lte", ZERO),),
                                                           _abandoned, scoped=False),
-    key(_R, "_sweep_expired"): liveness(key(_R, "_sweep_expired"), ((_delivery, "due_lt", ZERO),),
-                                        effect(_sweep_expired, lambda row: row.object_key == ""), scoped=False, per_probe=True),
+    key(_R, "_delete_scheduled_files"): liveness(key(_R, "_delete_scheduled_files"), ((_delivery, "due_lte", ZERO),),
+                                                effect(_delete_report, lambda row: row.object_key == ""), scoped=False, per_probe=True),
     key(_P, "tick_status"): _tick_status(key(_P, "tick_status")),
     key("managed_hosting.billing", "_number"): _invoice_number(key("managed_hosting.billing", "_number")),
     key("managed_hosting.trials", "expire"): _trial_expire(key("managed_hosting.trials", "expire")),

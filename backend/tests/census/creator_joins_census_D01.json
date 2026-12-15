@@ -111,7 +111,7 @@
   "[\"card_designs/templates.py::create_from_design\",\"card_templates\",\"card_designs.views_templates::CardTemplateCollectionView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"card_designs/templates.py::create_from_document\",\"card_templates\",\"card_designs.views_templates::CardTemplateCollectionView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"card_designs/templates.py::duplicate\",\"card_templates\",\"card_designs.views_templates::CardTemplateDuplicateView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"card_designs/templates_files.py::import_file\",\"<dynamic>\",\"card_designs.views_templates::CardTemplateImportView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"card_designs/templates_files.py::import_file\",\"card_templates\",\"card_designs.views_templates::CardTemplateImportView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"card_designs/wallet/service.py::_check_platform_allowance\",\"platform_wallet_monthly\",\"card_designs.views_holder_photo::MyCardWalletView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"card_designs/wallet/service.py::issue_from_job\",\"platform_wallet_monthly\",\"card_designs.job_runner::_process_direct_chunk\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"card_designs/wallet/service.py::request_pass\",\"wallet_passes\",\"card_designs.views_holder_photo::MyCardWalletView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -1128,9 +1128,9 @@
   "[\"operations/stocktake_discipline.py::dispatch\",\"stocktake_sessions_monthly\",\"operations.stocktake_discipline::dispatch\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"operations/views_containers.py::ContainerListCreateView.perform_create\",\"boxes\",\"operations.views_containers::ContainerListCreateView.perform_create\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"operations/views_containers.py::ContainerMoveView.post\",\"boxes\",\"operations.views_containers::ContainerMoveView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"operations/views_report_export_jobs.py::ReportExportJobDownloadView._download\",\"<dynamic>\",\"operations.views_report_export_jobs::ReportExportJobDownloadView.get\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"operations/views_report_export_jobs.py::ReportExportJobDownloadView._download\",\"<dynamic>\",\"operations.views_report_export_jobs::ReportExportJobDownloadView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"operations/views_report_export_jobs.py::ReportExportJobTicketView.post\",\"<dynamic>\",\"operations.views_report_export_jobs::ReportExportJobTicketView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"operations/views_report_export_jobs.py::ReportExportJobDownloadView._download\",\"report_exports_monthly\",\"operations.views_report_export_jobs::ReportExportJobDownloadView.get\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"operations/views_report_export_jobs.py::ReportExportJobDownloadView._download\",\"report_exports_monthly\",\"operations.views_report_export_jobs::ReportExportJobDownloadView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"operations/views_report_export_jobs.py::ReportExportJobTicketView.post\",\"report_exports_monthly\",\"operations.views_report_export_jobs::ReportExportJobTicketView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"operations/views_report_schedules.py::ReportScheduleListCreateView.perform_create\",\"scheduled_reports\",\"operations.views_report_schedules::ReportScheduleListCreateView.perform_create\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"organizations/services_console.py::change_link\",\"organizations_linked\",\"organizations.admin_links::OrganizationMakerspaceAdmin.delete_model\",\"control\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"organizations/services_console.py::change_link\",\"organizations_linked\",\"organizations.admin_links::OrganizationMakerspaceAdmin.delete_queryset\",\"control\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -1206,7 +1206,7 @@
   "[\"payments/services_mobile.py::create_mobile_intent\",\"platform_payments_monthly_amount\",\"payments_rail.views_member_mobile::MemberMobilePaymentIntentView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"payments/services_mobile.py::create_mobile_intent\",\"platform_payments_monthly_count\",\"payments_rail.views_member_mobile::MemberMobilePaymentIntentView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"presence/display_pairing.py::_claim_waiting_screen\",\"paired_displays\",\"presence.views_display_admin::DisplayListClaimView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"presence/display_provision.py::provision\",\"<dynamic>\",\"presence.display_provision::provision\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"presence/display_provision.py::provision\",\"paired_displays\",\"presence.display_provision::provision\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"presence/views_anthias.py::AnthiasPlayersView.post\",\"anthias_players\",\"presence.views_anthias::AnthiasPlayersView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"procurement/storage.py::presigned_upload\",\"storage\",\"procurement.views_receipts::ToBuyReceiptPresignView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"procurement/views_receipts.py::ToBuyReceiptListCreateView.post\",\"storage_public_images_bytes\",\"procurement.views_receipts::ToBuyReceiptListCreateView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -2224,9 +2224,9 @@
    "site": "card_designs/templates.py::duplicate",
    "transport": "http"
   },
-  "[\"card_designs/templates_files.py::import_file\",\"<dynamic>\",\"card_designs.views_templates::CardTemplateImportView.post\",\"http\"]": {
+  "[\"card_designs/templates_files.py::import_file\",\"card_templates\",\"card_designs.views_templates::CardTemplateImportView.post\",\"http\"]": {
    "admitted": [],
-   "key": "<dynamic>",
+   "key": "card_templates",
    "last_slot": [],
    "refused": [],
    "root": "card_designs.views_templates::CardTemplateImportView.post",
@@ -11377,27 +11377,27 @@
    "site": "operations/views_containers.py::ContainerMoveView.post",
    "transport": "http"
   },
-  "[\"operations/views_report_export_jobs.py::ReportExportJobDownloadView._download\",\"<dynamic>\",\"operations.views_report_export_jobs::ReportExportJobDownloadView.get\",\"http\"]": {
+  "[\"operations/views_report_export_jobs.py::ReportExportJobDownloadView._download\",\"report_exports_monthly\",\"operations.views_report_export_jobs::ReportExportJobDownloadView.get\",\"http\"]": {
    "admitted": [],
-   "key": "<dynamic>",
+   "key": "report_exports_monthly",
    "last_slot": [],
    "refused": [],
    "root": "operations.views_report_export_jobs::ReportExportJobDownloadView.get",
    "site": "operations/views_report_export_jobs.py::ReportExportJobDownloadView._download",
    "transport": "http"
   },
-  "[\"operations/views_report_export_jobs.py::ReportExportJobDownloadView._download\",\"<dynamic>\",\"operations.views_report_export_jobs::ReportExportJobDownloadView.post\",\"http\"]": {
+  "[\"operations/views_report_export_jobs.py::ReportExportJobDownloadView._download\",\"report_exports_monthly\",\"operations.views_report_export_jobs::ReportExportJobDownloadView.post\",\"http\"]": {
    "admitted": [],
-   "key": "<dynamic>",
+   "key": "report_exports_monthly",
    "last_slot": [],
    "refused": [],
    "root": "operations.views_report_export_jobs::ReportExportJobDownloadView.post",
    "site": "operations/views_report_export_jobs.py::ReportExportJobDownloadView._download",
    "transport": "http"
   },
-  "[\"operations/views_report_export_jobs.py::ReportExportJobTicketView.post\",\"<dynamic>\",\"operations.views_report_export_jobs::ReportExportJobTicketView.post\",\"http\"]": {
+  "[\"operations/views_report_export_jobs.py::ReportExportJobTicketView.post\",\"report_exports_monthly\",\"operations.views_report_export_jobs::ReportExportJobTicketView.post\",\"http\"]": {
    "admitted": [],
-   "key": "<dynamic>",
+   "key": "report_exports_monthly",
    "last_slot": [],
    "refused": [],
    "root": "operations.views_report_export_jobs::ReportExportJobTicketView.post",
@@ -12079,9 +12079,9 @@
    "site": "presence/display_pairing.py::_claim_waiting_screen",
    "transport": "http"
   },
-  "[\"presence/display_provision.py::provision\",\"<dynamic>\",\"presence.display_provision::provision\",\"internal\"]": {
+  "[\"presence/display_provision.py::provision\",\"paired_displays\",\"presence.display_provision::provision\",\"internal\"]": {
    "admitted": [],
-   "key": "<dynamic>",
+   "key": "paired_displays",
    "last_slot": [],
    "refused": [],
    "root": "presence.display_provision::provision",
@@ -12233,7 +12233,365 @@
    "transport": "http"
   }
  },
- "observed_outside_sites": [],
+ "observed_outside_sites": [
+  {
+   "key": "report_exports_monthly",
+   "no_rows": true,
+   "nodeid": "tests/census/test_creator_joins_gaps_census_D01.py::test_report_export_creator_zero_last_slot_and_next_are_exact[web]",
+   "phase": "refused",
+   "refusal": [
+    409,
+    "report_exports_monthly_quota_reached"
+   ],
+   "root": "operations.route_metrics::RouteMetricsMiddleware.__call__",
+   "run": "b5ea3072-b143-4ee9-bcc3-081ae5d8f7a2",
+   "site": "operations/report_download.py::_export_response",
+   "transport": "internal",
+   "verified": true,
+   "when": "call"
+  },
+  {
+   "key": "report_exports_monthly",
+   "no_rows": false,
+   "nodeid": "tests/census/test_creator_joins_gaps_census_D01.py::test_report_export_creator_zero_last_slot_and_next_are_exact[web]",
+   "phase": "last_slot",
+   "refusal": null,
+   "root": "operations.route_metrics::RouteMetricsMiddleware.__call__",
+   "run": "b5ea3072-b143-4ee9-bcc3-081ae5d8f7a2",
+   "site": "operations/report_download.py::_export_response",
+   "transport": "internal",
+   "verified": true,
+   "when": "call"
+  },
+  {
+   "key": "report_exports_monthly",
+   "no_rows": true,
+   "nodeid": "tests/census/test_creator_joins_gaps_census_D01.py::test_report_export_creator_zero_last_slot_and_next_are_exact[web]",
+   "phase": "refused",
+   "refusal": [
+    409,
+    "report_exports_monthly_quota_reached"
+   ],
+   "root": "operations.route_metrics::RouteMetricsMiddleware.__call__",
+   "run": "b5ea3072-b143-4ee9-bcc3-081ae5d8f7a2",
+   "site": "operations/report_download.py::_export_response",
+   "transport": "internal",
+   "verified": true,
+   "when": "call"
+  },
+  {
+   "key": "report_exports_monthly",
+   "no_rows": true,
+   "nodeid": "tests/census/test_creator_joins_gaps_census_D01.py::test_report_export_creator_zero_last_slot_and_next_are_exact[native]",
+   "phase": "refused",
+   "refusal": [
+    409,
+    "report_exports_monthly_quota_reached"
+   ],
+   "root": "operations.route_metrics::RouteMetricsMiddleware.__call__",
+   "run": "b5ea3072-b143-4ee9-bcc3-081ae5d8f7a2",
+   "site": "operations/report_download.py::_export_response",
+   "transport": "internal",
+   "verified": true,
+   "when": "call"
+  },
+  {
+   "key": "report_exports_monthly",
+   "no_rows": false,
+   "nodeid": "tests/census/test_creator_joins_gaps_census_D01.py::test_report_export_creator_zero_last_slot_and_next_are_exact[native]",
+   "phase": "last_slot",
+   "refusal": null,
+   "root": "operations.route_metrics::RouteMetricsMiddleware.__call__",
+   "run": "b5ea3072-b143-4ee9-bcc3-081ae5d8f7a2",
+   "site": "operations/report_download.py::_export_response",
+   "transport": "internal",
+   "verified": true,
+   "when": "call"
+  },
+  {
+   "key": "report_exports_monthly",
+   "no_rows": true,
+   "nodeid": "tests/census/test_creator_joins_gaps_census_D01.py::test_report_export_creator_zero_last_slot_and_next_are_exact[native]",
+   "phase": "refused",
+   "refusal": [
+    409,
+    "report_exports_monthly_quota_reached"
+   ],
+   "root": "operations.route_metrics::RouteMetricsMiddleware.__call__",
+   "run": "b5ea3072-b143-4ee9-bcc3-081ae5d8f7a2",
+   "site": "operations/report_download.py::_export_response",
+   "transport": "internal",
+   "verified": true,
+   "when": "call"
+  },
+  {
+   "key": "report_exports_monthly",
+   "no_rows": true,
+   "nodeid": "tests/census/test_creator_joins_gaps_census_D01.py::test_prepared_report_download_consumes_exactly_one_quota_slot[GET]",
+   "phase": "refused",
+   "refusal": [
+    409,
+    "report_exports_monthly_quota_reached"
+   ],
+   "root": "operations.route_metrics::RouteMetricsMiddleware.__call__",
+   "run": "b5ea3072-b143-4ee9-bcc3-081ae5d8f7a2",
+   "site": "operations/views_report_export_jobs.py::ReportExportJobDownloadView._download",
+   "transport": "internal",
+   "verified": true,
+   "when": "call"
+  },
+  {
+   "key": "report_exports_monthly",
+   "no_rows": false,
+   "nodeid": "tests/census/test_creator_joins_gaps_census_D01.py::test_prepared_report_download_consumes_exactly_one_quota_slot[GET]",
+   "phase": "last_slot",
+   "refusal": null,
+   "root": "operations.route_metrics::RouteMetricsMiddleware.__call__",
+   "run": "b5ea3072-b143-4ee9-bcc3-081ae5d8f7a2",
+   "site": "operations/views_report_export_jobs.py::ReportExportJobDownloadView._download",
+   "transport": "internal",
+   "verified": true,
+   "when": "call"
+  },
+  {
+   "key": "report_exports_monthly",
+   "no_rows": true,
+   "nodeid": "tests/census/test_creator_joins_gaps_census_D01.py::test_prepared_report_download_consumes_exactly_one_quota_slot[GET]",
+   "phase": "refused",
+   "refusal": [
+    409,
+    "report_exports_monthly_quota_reached"
+   ],
+   "root": "operations.route_metrics::RouteMetricsMiddleware.__call__",
+   "run": "b5ea3072-b143-4ee9-bcc3-081ae5d8f7a2",
+   "site": "operations/views_report_export_jobs.py::ReportExportJobDownloadView._download",
+   "transport": "internal",
+   "verified": true,
+   "when": "call"
+  },
+  {
+   "key": "report_exports_monthly",
+   "no_rows": true,
+   "nodeid": "tests/census/test_creator_joins_gaps_census_D01.py::test_prepared_report_download_consumes_exactly_one_quota_slot[POST]",
+   "phase": "refused",
+   "refusal": [
+    409,
+    "report_exports_monthly_quota_reached"
+   ],
+   "root": "operations.route_metrics::RouteMetricsMiddleware.__call__",
+   "run": "b5ea3072-b143-4ee9-bcc3-081ae5d8f7a2",
+   "site": "operations/views_report_export_jobs.py::ReportExportJobDownloadView._download",
+   "transport": "internal",
+   "verified": true,
+   "when": "call"
+  },
+  {
+   "key": "report_exports_monthly",
+   "no_rows": false,
+   "nodeid": "tests/census/test_creator_joins_gaps_census_D01.py::test_prepared_report_download_consumes_exactly_one_quota_slot[POST]",
+   "phase": "last_slot",
+   "refusal": null,
+   "root": "operations.route_metrics::RouteMetricsMiddleware.__call__",
+   "run": "b5ea3072-b143-4ee9-bcc3-081ae5d8f7a2",
+   "site": "operations/views_report_export_jobs.py::ReportExportJobDownloadView._download",
+   "transport": "internal",
+   "verified": true,
+   "when": "call"
+  },
+  {
+   "key": "report_exports_monthly",
+   "no_rows": true,
+   "nodeid": "tests/census/test_creator_joins_gaps_census_D01.py::test_prepared_report_download_consumes_exactly_one_quota_slot[POST]",
+   "phase": "refused",
+   "refusal": [
+    409,
+    "report_exports_monthly_quota_reached"
+   ],
+   "root": "operations.route_metrics::RouteMetricsMiddleware.__call__",
+   "run": "b5ea3072-b143-4ee9-bcc3-081ae5d8f7a2",
+   "site": "operations/views_report_export_jobs.py::ReportExportJobDownloadView._download",
+   "transport": "internal",
+   "verified": true,
+   "when": "call"
+  },
+  {
+   "key": "member_cards_issued_monthly",
+   "no_rows": true,
+   "nodeid": "tests/census/test_creator_joins_gaps_census_D01.py::test_member_card_manual_issue_creator_zero_last_slot_and_next_are_exact[web]",
+   "phase": "refused",
+   "refusal": [
+    409,
+    "member_cards_issued_monthly_quota_reached"
+   ],
+   "root": "operations.route_metrics::RouteMetricsMiddleware.__call__",
+   "run": "b5ea3072-b143-4ee9-bcc3-081ae5d8f7a2",
+   "site": "makerspaces/member_card_services.py::issue_card",
+   "transport": "internal",
+   "verified": true,
+   "when": "call"
+  },
+  {
+   "key": "member_cards_issued_monthly",
+   "no_rows": false,
+   "nodeid": "tests/census/test_creator_joins_gaps_census_D01.py::test_member_card_manual_issue_creator_zero_last_slot_and_next_are_exact[web]",
+   "phase": "last_slot",
+   "refusal": null,
+   "root": "operations.route_metrics::RouteMetricsMiddleware.__call__",
+   "run": "b5ea3072-b143-4ee9-bcc3-081ae5d8f7a2",
+   "site": "makerspaces/member_card_services.py::issue_card",
+   "transport": "internal",
+   "verified": true,
+   "when": "call"
+  },
+  {
+   "key": "member_cards_issued_monthly",
+   "no_rows": true,
+   "nodeid": "tests/census/test_creator_joins_gaps_census_D01.py::test_member_card_manual_issue_creator_zero_last_slot_and_next_are_exact[web]",
+   "phase": "refused",
+   "refusal": [
+    409,
+    "member_cards_issued_monthly_quota_reached"
+   ],
+   "root": "operations.route_metrics::RouteMetricsMiddleware.__call__",
+   "run": "b5ea3072-b143-4ee9-bcc3-081ae5d8f7a2",
+   "site": "makerspaces/member_card_services.py::issue_card",
+   "transport": "internal",
+   "verified": true,
+   "when": "call"
+  },
+  {
+   "key": "member_cards_issued_monthly",
+   "no_rows": true,
+   "nodeid": "tests/census/test_creator_joins_gaps_census_D01.py::test_member_card_manual_issue_creator_zero_last_slot_and_next_are_exact[native]",
+   "phase": "refused",
+   "refusal": [
+    409,
+    "member_cards_issued_monthly_quota_reached"
+   ],
+   "root": "operations.route_metrics::RouteMetricsMiddleware.__call__",
+   "run": "b5ea3072-b143-4ee9-bcc3-081ae5d8f7a2",
+   "site": "makerspaces/member_card_services.py::issue_card",
+   "transport": "internal",
+   "verified": true,
+   "when": "call"
+  },
+  {
+   "key": "member_cards_issued_monthly",
+   "no_rows": false,
+   "nodeid": "tests/census/test_creator_joins_gaps_census_D01.py::test_member_card_manual_issue_creator_zero_last_slot_and_next_are_exact[native]",
+   "phase": "last_slot",
+   "refusal": null,
+   "root": "operations.route_metrics::RouteMetricsMiddleware.__call__",
+   "run": "b5ea3072-b143-4ee9-bcc3-081ae5d8f7a2",
+   "site": "makerspaces/member_card_services.py::issue_card",
+   "transport": "internal",
+   "verified": true,
+   "when": "call"
+  },
+  {
+   "key": "member_cards_issued_monthly",
+   "no_rows": true,
+   "nodeid": "tests/census/test_creator_joins_gaps_census_D01.py::test_member_card_manual_issue_creator_zero_last_slot_and_next_are_exact[native]",
+   "phase": "refused",
+   "refusal": [
+    409,
+    "member_cards_issued_monthly_quota_reached"
+   ],
+   "root": "operations.route_metrics::RouteMetricsMiddleware.__call__",
+   "run": "b5ea3072-b143-4ee9-bcc3-081ae5d8f7a2",
+   "site": "makerspaces/member_card_services.py::issue_card",
+   "transport": "internal",
+   "verified": true,
+   "when": "call"
+  },
+  {
+   "key": "analytics_connections",
+   "no_rows": true,
+   "nodeid": "tests/census/test_creator_joins_gaps_census_D01.py::test_analytics_connection_creator_zero_last_slot_and_next_are_exact[browser]",
+   "phase": "refused",
+   "refusal": [
+    409,
+    "analytics_connections_quota_reached"
+   ],
+   "root": "operations.route_metrics::RouteMetricsMiddleware.__call__",
+   "run": "b5ea3072-b143-4ee9-bcc3-081ae5d8f7a2",
+   "site": "analytics/services.py::update",
+   "transport": "internal",
+   "verified": true,
+   "when": "call"
+  },
+  {
+   "key": "analytics_connections",
+   "no_rows": false,
+   "nodeid": "tests/census/test_creator_joins_gaps_census_D01.py::test_analytics_connection_creator_zero_last_slot_and_next_are_exact[browser]",
+   "phase": "last_slot",
+   "refusal": null,
+   "root": "operations.route_metrics::RouteMetricsMiddleware.__call__",
+   "run": "b5ea3072-b143-4ee9-bcc3-081ae5d8f7a2",
+   "site": "analytics/services.py::update",
+   "transport": "internal",
+   "verified": true,
+   "when": "call"
+  },
+  {
+   "key": "analytics_connections",
+   "no_rows": true,
+   "nodeid": "tests/census/test_creator_joins_gaps_census_D01.py::test_analytics_connection_creator_zero_last_slot_and_next_are_exact[apple]",
+   "phase": "refused",
+   "refusal": [
+    409,
+    "analytics_connections_quota_reached"
+   ],
+   "root": "operations.route_metrics::RouteMetricsMiddleware.__call__",
+   "run": "b5ea3072-b143-4ee9-bcc3-081ae5d8f7a2",
+   "site": "analytics/services.py::update",
+   "transport": "internal",
+   "verified": true,
+   "when": "call"
+  },
+  {
+   "key": "analytics_connections",
+   "no_rows": false,
+   "nodeid": "tests/census/test_creator_joins_gaps_census_D01.py::test_analytics_connection_creator_zero_last_slot_and_next_are_exact[apple]",
+   "phase": "last_slot",
+   "refusal": null,
+   "root": "operations.route_metrics::RouteMetricsMiddleware.__call__",
+   "run": "b5ea3072-b143-4ee9-bcc3-081ae5d8f7a2",
+   "site": "analytics/services.py::update",
+   "transport": "internal",
+   "verified": true,
+   "when": "call"
+  },
+  {
+   "key": "analytics_connections",
+   "no_rows": true,
+   "nodeid": "tests/census/test_creator_joins_gaps_census_D01.py::test_analytics_connection_creator_zero_last_slot_and_next_are_exact[android]",
+   "phase": "refused",
+   "refusal": [
+    409,
+    "analytics_connections_quota_reached"
+   ],
+   "root": "operations.route_metrics::RouteMetricsMiddleware.__call__",
+   "run": "b5ea3072-b143-4ee9-bcc3-081ae5d8f7a2",
+   "site": "analytics/services.py::update",
+   "transport": "internal",
+   "verified": true,
+   "when": "call"
+  },
+  {
+   "key": "analytics_connections",
+   "no_rows": false,
+   "nodeid": "tests/census/test_creator_joins_gaps_census_D01.py::test_analytics_connection_creator_zero_last_slot_and_next_are_exact[android]",
+   "phase": "last_slot",
+   "refusal": null,
+   "root": "operations.route_metrics::RouteMetricsMiddleware.__call__",
+   "run": "b5ea3072-b143-4ee9-bcc3-081ae5d8f7a2",
+   "site": "analytics/services.py::update",
+   "transport": "internal",
+   "verified": true,
+   "when": "call"
+  }
+ ],
  "sites": {
   "accounts/staff_account_lifecycle.py::enable_account": {
    "keys": [
@@ -12692,7 +13050,7 @@
   },
   "card_designs/templates_files.py::import_file": {
    "keys": [
-    "<dynamic>"
+    "card_templates"
    ],
    "roots": [
     "card_designs.views_templates::CardTemplateImportView.post"
@@ -14492,7 +14850,7 @@
   },
   "operations/views_report_export_jobs.py::ReportExportJobDownloadView._download": {
    "keys": [
-    "<dynamic>"
+    "report_exports_monthly"
    ],
    "roots": [
     "operations.views_report_export_jobs::ReportExportJobDownloadView.get",
@@ -14501,7 +14859,7 @@
   },
   "operations/views_report_export_jobs.py::ReportExportJobTicketView.post": {
    "keys": [
-    "<dynamic>"
+    "report_exports_monthly"
    ],
    "roots": [
     "operations.views_report_export_jobs::ReportExportJobTicketView.post"
@@ -14650,7 +15008,7 @@
   },
   "presence/display_provision.py::provision": {
    "keys": [
-    "<dynamic>"
+    "paired_displays"
    ],
    "roots": [
     "presence.display_provision::provision"

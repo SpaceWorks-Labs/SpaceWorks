@@ -14528,7 +14528,7 @@
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/workshop-machines": [
    404,
    "module_disabled",
-   "events"
+   "machines"
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/finance/access": [
    200,
@@ -25397,7 +25397,8 @@
    ],
    "GET /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/workshop-machines": [
     "bookings",
-    "events"
+    "events",
+    "machines"
    ],
    "GET /api/v1/admin/makerspace/<int:makerspace_id>/finance/events/<int:event_id>/linked": [
     "events"
@@ -26529,7 +26530,7 @@
    "GET /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/workshop-machines": [
     404,
     "module_disabled",
-    "events"
+    "machines"
    ],
    "GET /api/v1/admin/makerspace/<int:makerspace_id>/finance/events/<int:event_id>/linked": [
     404,
@@ -28707,7 +28708,8 @@
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/workshop-machines": [
    "bookings",
-   "events"
+   "events",
+   "machines"
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/finance/events/<int:event_id>/linked": [
    "events"

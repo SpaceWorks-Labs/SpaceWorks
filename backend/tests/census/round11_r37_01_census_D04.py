@@ -111,7 +111,8 @@ def dead_window(case, patch):
         destination = _destination(world, edited, patch)
         for at in stamps:
             freeze(patch, at)  # the log is append-only: built at the instant
-            fill(NotificationDeliveryLog, world.ctx, makerspace=world.space, destination=destination, channel="telegram", status="failed")
+            fill(NotificationDeliveryLog, world.ctx, makerspace=world.space, destination=destination,
+                 channel="telegram", status="failed", attempts=1)
         return destination_health.dead(destination)
 
     assert probe(*[edited] * 5) is False, (case.name, "a delivery stamped at the edit instant is ignored")

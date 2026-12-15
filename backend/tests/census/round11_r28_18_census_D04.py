@@ -30,11 +30,19 @@ def _stage(w, **values):
     return admission_stages.create(event_id=w.event.pk, actor=w.owner, data=cmd(0, name="Screen", criteria=CRITERIA, **values))
 
 
+def _reviewer(world, name):
+    from tests.accounts.account_factories import make_membership
+    from tests.events.ticketing_helpers import account
+
+    person = account(name)
+    make_membership(person, world.space)
+    return person
+
+
 def set_panel(invoke, case, patch):
     from apps.events.hackathons.admission_stage_models import AdmissionStage, AdmissionStageReviewer
-    from tests.events.ticketing_helpers import account
     w = _world(case, patch)
-    people = [account("panel-" + str(index) + "-" + case.name) for index in range(4)]
+    people = [_reviewer(w, "panel-" + str(index) + "-" + case.name) for index in range(4)]
     stage = _stage(w)
     keep = people
     freeze(patch, case.bounds[1] - 30 * DAY)
@@ -52,11 +60,10 @@ def apply(invoke, case, patch):
     from apps.events.hackathons import admission_stage_assign as assign, admission_stages
     from apps.events.hackathons.admission_stage_models import AdmissionStage
     from tests.events.programme.admission.test_support import submitted
-    from tests.events.ticketing_helpers import account
     for at in probes(case)[1]:
         w = _world(case, patch)  # a fresh event per probe: an application stands in the event's first stage until it enters another
         stage = _stage(w, reviews_per_application=1, assignment_strategy="random")
-        reviewer = account("rev-" + uuid4().hex[:10])
+        reviewer = _reviewer(w, "rev-" + uuid4().hex[:10])
         stage.refresh_from_db()
         admission_stages.set_panel(event_id=w.event.pk, stage_id=stage.pk, actor=w.owner, data=cmd(stage.version, reviewer_ids=[reviewer.pk]))
         submitted(w, w.new_member(), state="submitted")

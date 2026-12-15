@@ -88,7 +88,7 @@ def cancel_after(ctx, at, outcome, value):
 
 def due_emails(invoke, ctx, at):
     from apps.integrations import dispatch
-    ctx.patch.setattr(dispatch, "dispatch_email", lambda **kwargs: None)
+    ctx.patch.setattr(dispatch, "dispatch_email", lambda **kwargs: NS(status="sent"))
     announcement_model().objects.create(title="Census", body="Body", starts_at=ctx.end, send_email=True)
     result = invoke(now=at)
     return NO if result == {"announcements": 0} else result

@@ -2,18 +2,25 @@
 from decimal import Decimal
 
 import pytest
+from django.urls import reverse
 
 from apps.audit.models import AuditLog
-from apps.payments.models import Payment
+from apps.payments.models import Payment, Refund, RefundCase
 from apps.shop.models import ShopOrder
+from apps.shop.services_pos import pos_sale
 from tests.census.adapters.d02_replay import prepare_replay, world_for
 from tests.census.defects_census_D02 import replay_assertion
 from tests.census.effects_census_D02 import unchanged
-from tests.census.fixtures_census_D02 import no_network, seed_context
+from tests.census.fixtures_census_D02 import no_network, seed_context  # noqa: F401
+from tests.census.inventory_census_D07 import answer
 from tests.shop.helpers import line, manager, member, payment_for, product, shop_space
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_shop, pytest.mark.area_payments_ledger]
-CASES = {"apps.shop.views_public.PublicShopOrderView:POST": ("free", "debt")}
+CASES = {
+    "apps.shop.views_public.PublicShopOrderView:POST": ("free", "debt"),
+    "apps.shop.views_staff_catalogue.ShopVariantStockView:POST": ("restock",),
+    "apps.shop.views_staff_orders.ShopOrderReturnView:POST": ("restock",),
+}
 
 
 # Built per test on committed rows: a module-long transaction keeps its source-gate advisory locks until the
@@ -89,3 +96,91 @@ def test_reused_order_key_refuses_changed_intent_without_writes(shop_world, chan
     with replay_assertion():
         assert (response.status_code, response.data.get("code")) == (409, "idempotency_key_reused")
         unchanged(before)
+
+
+@pytest.mark.parametrize("transport", ["browser", "native"])
+def test_stock_restock_replays_one_movement_and_refuses_changed_quantity(transport):
+    with seed_context(transactional=True):
+        space = shop_space("d02-stock-replay")
+        actor = manager(space)
+        _, variant = product(space, actor, stock=0)
+    path = reverse("admin-shop-variant-stock", args=[variant.pk])
+    request = observed(prepare_replay(world_for(space, actor, variant=variant), path, transport=transport,
+                                      values={"kind": "restock", "quantity": 2, "reason": "Delivery received"}))
+    different = request.changed({"quantity": 3})
+    assert different.headers == request.headers
+    key = request.headers["HTTP_IDEMPOTENCY_KEY"]
+    audits = AuditLog.objects.filter(makerspace=space, actor=actor, action="shop.stock_restocked",
+                                     target_id=str(variant.pk))
+    assert variant.movements.count() == audits.count() == 0
+
+    first = request.send()
+    assert answer(first) == (200, None), first.data
+    assert (first.data["id"], first.data["on_hand"], first.data["held"], first.data["available"]) == (
+        variant.pk, 2, 0, 2,
+    )
+    movement = variant.movements.get()
+    assert (movement.kind, movement.quantity, movement.balance_after, movement.reason, movement.actor_id) == (
+        "restock", 2, 2, "Delivery received", actor.pk,
+    )
+    receipt = audits.get()
+    from django.utils.crypto import salted_hmac
+
+    scope = f"{variant._meta.label_lower}:{variant.pk}"
+    assert receipt.meta["retry_key"] == salted_hmac(f"shop-retry-key:{scope}", key, algorithm="sha256").hexdigest()
+    assert receipt.meta["on_hand"] == 2
+
+    before = request.effects()
+    replay = request.send()
+    assert answer(replay) == (200, None) and replay.data == first.data
+    conflict = different.send()
+    assert answer(conflict) == (409, "idempotency_conflict"), conflict.data
+    assert variant.movements.get().pk == movement.pk and audits.get().pk == receipt.pk
+    unchanged(before)
+
+
+@pytest.mark.parametrize("transport", ["browser", "native"])
+def test_shop_return_replays_one_refund_case_and_refuses_changed_disposition(transport):
+    with seed_context(transactional=True):
+        space = shop_space("d02-return-replay", "shop.returns")
+        actor = manager(space)
+        _, variant = product(space, actor, price="40.00", stock=3)
+        order = pos_sale(space, actor=actor, lines=[line(variant, 2)], method="cash")
+    payment = payment_for(order)
+    order_line = order.lines.get()
+    path = reverse("admin-shop-order-returns", args=[order.pk])
+    request = observed(prepare_replay(world_for(space, actor, order=order), path, transport=transport, values={
+        "rows": [{"line_id": order_line.pk, "quantity": 1, "disposition": "restock"}],
+        "reason": "Unopened",
+    }))
+    different = request.changed({("rows", 0, "disposition"): "write_off"})
+    assert different.headers == request.headers
+    returns = order.returns.all()
+    movements = variant.movements.filter(kind="returned", order=order)
+    cases = RefundCase.objects.filter(payment=payment)
+    audits = AuditLog.objects.filter(makerspace=space, actor=actor, action="shop.refund_requested",
+                                     target_id=str(order.pk))
+    assert returns.count() == movements.count() == cases.count() == audits.count() == 0
+
+    first = request.send()
+    assert answer(first) == (200, None), first.data
+    returned, movement, case, receipt = returns.get(), movements.get(), cases.get(), audits.get()
+    assert (returned.line_id, returned.quantity, returned.disposition, returned.amount, returned.refund_case_id) == (
+        order_line.pk, 1, "restock", Decimal("40.00"), case.pk,
+    )
+    assert (movement.quantity, movement.balance_after) == (1, 2)
+    assert (case.due_amount, case.status) == (Decimal("40.00"), "open")
+    assert (first.data["id"], [row["id"] for row in first.data["returns"]]) == (order.pk, [returned.pk])
+    assert (receipt.meta["case_id"], receipt.meta["return_ids"]) == (case.pk, [returned.pk])
+    assert not Refund.objects.filter(payment=payment).exists()
+
+    before = request.effects()
+    replay = request.send()
+    assert answer(replay) == (200, None) and replay.data == first.data
+    conflict = different.send()
+    assert answer(conflict) == (409, "idempotency_conflict"), conflict.data
+    assert (returns.get().pk, movements.get().pk, cases.get().pk, audits.get().pk) == (
+        returned.pk, movement.pk, case.pk, receipt.pk,
+    )
+    assert not Refund.objects.filter(payment=payment).exists()
+    unchanged(before)

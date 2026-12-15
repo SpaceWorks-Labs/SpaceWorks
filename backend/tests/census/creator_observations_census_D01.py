@@ -127,8 +127,9 @@ def quota_attempt(call, *, key, phase, querysets, status, code=None, check=None)
         response = call()
     finally:
         ATTEMPT.reset(token)
-    actual = str(response.data.get("code")) if isinstance(getattr(response, "data", None), dict) and "code" in response.data else None
-    assert (response.status_code, actual) == (status, code)
+    from tests.modules.switch_matrix_object_helpers import response_pair
+
+    assert response_pair(response) == (status, code)
     if phase == "refused":
         assert snapshot(querysets) == before, "quota refusal changed creator or audit rows"
         after = database_snapshot()

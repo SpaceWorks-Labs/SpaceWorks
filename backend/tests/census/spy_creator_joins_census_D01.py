@@ -88,8 +88,11 @@ def _observe(code, exception=None):
                 site = (_rel(decorated.__code__.co_filename), _qual(decorated.__code__))
             elif site is None and rel not in WRAPPER_FILES:
                 site = (rel, _qual(walker.f_code))
-            if not rel.endswith(("middleware.py", "urls.py")) and "/middleware" not in rel:
-                root = (rel[:-3].replace("/", ".").removesuffix(".__init__"), _qual(walker.f_code))
+            qual = _qual(walker.f_code)
+            # HTTP middleware wraps the mounted creator without being a creator itself.
+            if (not rel.endswith(("middleware.py", "urls.py")) and "/middleware" not in rel
+                    and not qual.split(".", 1)[0].endswith("Middleware")):
+                root = (rel[:-3].replace("/", ".").removesuffix(".__init__"), qual)
         walker = walker.f_back
     if site is not None:
         root = "::".join(root or (site[0][:-3].replace("/", "."), site[1]))

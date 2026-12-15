@@ -1,10 +1,8 @@
 """Round 11 round-8 shard 13 (decision 832): hosting-request retention (``hosting_requests.retention.sweep``).
 
-Every rule compares a stored instant with ``now`` STRICTLY (``<``), so each stored column gets ``due_lt`` at the three probe
-clocks (``end - 1us`` / ``end`` / ``end + 1us`` of the New York scenario day); each probe gets a fresh request because the sweep
-moves it:
+Each probe gets a fresh request because the sweep deletes or redacts it.
 
-* an unconfirmed PUBLIC submission is DELETED once ``verification_expires_at < now``
+* an unconfirmed PUBLIC submission is deleted at the verification recovery deadline (inclusive)
 * a dead request is REDACTED 90 days after it died (``now - 90d``): rejected (``decided_at``), withdrawn (``withdrawn_at``),
   changes-requested (``changes_requested_at``) and an invitation never completed (``invite_expires_at``)
 
@@ -13,7 +11,7 @@ Crediting the Celery wrapper ``hosting_requests.tasks.sweep_hosting_requests_tas
 from datetime import timedelta
 
 from tests.census.round11_mk_world_census_D04 import fill
-from tests.census.round11_r8_world_census_D04 import ZERO, liveness
+from tests.census.round11_r8_world_census_D04 import liveness
 from tests.census.scenarios_census_D04 import key
 
 RETENTION = timedelta(days=90)
@@ -59,7 +57,12 @@ def _swept(invoke, tenant, at, row):
     return [row.pk] if left is None or left.redacted_at is not None else []
 
 
-_CHECKS = ((_unverified, "due_lt", ZERO), (_rejected, "due_lt", RETENTION), (_withdrawn, "due_lt", RETENTION),
+def _recovery_window():
+    from apps.hosting_requests.verification import RECOVERY_WINDOW
+    return RECOVERY_WINDOW
+
+
+_CHECKS = ((_unverified, "due_lte", _recovery_window), (_rejected, "due_lt", RETENTION), (_withdrawn, "due_lt", RETENTION),
            (_unanswered, "due_lt", RETENTION), (_invited, "due_lt", RETENTION))
 _OPERATION = key("hosting_requests.retention", "sweep")
 CASES = {_OPERATION: liveness(_OPERATION, _CHECKS, _swept, scoped=False, per_probe=True)}

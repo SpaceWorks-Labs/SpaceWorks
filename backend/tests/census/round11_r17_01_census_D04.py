@@ -12,6 +12,8 @@
 from datetime import timedelta
 from uuid import uuid4
 
+import pytest
+
 from tests.census.adapters.d04_callables import callable_case
 from tests.census.round11_mk_world_census_D04 import fill
 from tests.census.round11_r17_world_census_D04 import (DAY, claimed_request, help_request, help_world, probes, retire,
@@ -72,7 +74,9 @@ def projection(invoke, case, patch):
 
 
 def create_mutate(case, patch):
+    from apps.events.contributions.errors import ProgrammeError
     from apps.events.mentoring import help_workflow
+    from apps.events.mentoring.models import EventHelpRequest
     from tests.events.programme.mentoring.helpers import help_payload
     w = help_world(case, patch)
     minutes = timedelta(minutes=w.type.expiry_minutes)
@@ -81,6 +85,13 @@ def create_mutate(case, patch):
         _, clocks = probes(case)
         for at in clocks:
             freeze(patch, at)
+            if at >= ends:
+                before = EventHelpRequest.objects.filter(event=w.event).count()
+                with pytest.raises(ProgrammeError) as refused:
+                    help_workflow.create(actor=w.users[0], event_id=w.event.pk, payload=help_payload(w.team.pk))
+                assert (refused.value.status_code, refused.value.detail["code"]) == (409, "event_help_unavailable")
+                assert EventHelpRequest.objects.filter(event=w.event).count() == before
+                continue
             row = help_workflow.create(actor=w.users[0], event_id=w.event.pk, payload=help_payload(w.team.pk)).row
             assert row.expires_at == min(ends, at + minutes), (case.name, ends, at)
             assert row.exclusive_until == at + timedelta(minutes=5), (case.name, at)

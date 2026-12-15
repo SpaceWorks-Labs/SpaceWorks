@@ -6,8 +6,9 @@ Each probe builds a FRESH assignment (a real ``activate_locked`` row whose clock
                                             next gate (``event_date_changed``, fed by a prepared double that carries a stale date revision)
 * ``assignment_workflow.manage``            an extension needs ``due_at > max(now, opens_at)`` strictly (``invalid_stage_deadline`` 400 at the instant)
 * ``stage_workflow.request_activation``     an activation needs ``due_at > now`` strictly (``activation_confirmation_required`` at the instant)
-* ``upload_jobs._validate_asset``           validation starts only while ``now < asset.expires_at`` (410 ``stage_file_expired`` at the instant); a storage fault then re-leases the asset
+* ``upload_jobs._validate_asset``           validation starts only while ``now < asset.expires_at``; at the instant the worker marks it expired and makes cleanup due
 """
+from datetime import timedelta
 from types import SimpleNamespace as NS
 from uuid import uuid4
 
@@ -97,7 +98,7 @@ def validate(case, patch):
     class Store:
         def read_uploaded(self, asset):
             raise RuntimeError("storage down")
-    for expires, wanted in ((end, ("validating", "stage_file_expired", "stage_file_expired")), (None, ("validating",) * 3)):
+    for expires, wanted in ((end, ("validating", "expired", "expired")), (None, ("validating",) * 3)):
         for at, want in zip((end - EDGE, end, end + EDGE), wanted, strict=True):
             token = uuid4().hex
             row = StageFormAsset.objects.create(
@@ -107,14 +108,18 @@ def validate(case, patch):
             StageFileCleanup.objects.create(source_asset_id=row.pk, tenant_id=w.space.pk, event_id_snapshot=w.event.pk, bucket="b",
                                             staging_key=row.staging_key, object_key=row.object_key, not_before=end, next_attempt_at=end)
             freeze(patch, at)
-            result = []
-            got = _code(lambda: result.append(upload_jobs._validate_asset(row, store=Store())))
+            got = upload_jobs._validate_asset(row, store=Store())
             row.refresh_from_db()
-            assert (got, row.state) == (("ok", "validating") if want == "validating" else (want, "uploaded")), (case.name, expires, at, got)
+            assert (got, row.state) == (want, want), (case.name, expires, at)
             if want == "validating":
-                assert result == ["validating"] and row.attempts == 1, (case.name, expires, at)
+                assert (row.error_code, row.attempts, row.lease_until) == ("storage_unavailable", 1, at + timedelta(minutes=2))
+            else:
+                assert (row.expired_at, row.attempts, row.lease_until) == (at, 0, None)
+                cleanup = StageFileCleanup.objects.get(source_asset_id=row.pk)
+                assert (cleanup.not_before, cleanup.next_attempt_at) == (at, at)
 
 
 CASES = {key(_S + "response_workflow", "submit_locked"): submit, key(_S + "assignment_workflow", "manage"): manage,
-         key(_S + "stage_workflow", "request_activation"): activation, key(_S + "upload_jobs", "_validate_asset"): validate}
+         key(_S + "stage_workflow", "request_activation"): activation, key(_S + "upload_jobs", "_validate_asset"): validate,
+         key(_S + "upload_jobs", "validation_editable"): validate}
 DATABASE_CASES = set(CASES)

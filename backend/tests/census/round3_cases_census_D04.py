@@ -113,7 +113,7 @@ def deposit_summary(invoke, case, patch):
         patch.setattr(deposits.timezone, "now", lambda: at)
         assert invoke(event=event, actor=world.actor) == {
             "event_id": event.pk, "amount": Decimal("10"), "requires_submission": True,
-            "settled_at": None, "event_ended": ended, "rows": []}
+            "settled_at": None, "event_ended": ended, "rows": [], "retry_count": 0}
         options.refresh_from_db()
         assert (options.version, options.deposits_settled_at) == (1, None)
         assert AuditLog.objects.filter(makerspace=world.space).count() == before

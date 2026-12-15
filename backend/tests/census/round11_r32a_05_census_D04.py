@@ -90,17 +90,35 @@ def followups(invoke, case, patch):
         assert [(row["title"], row["status"], row["starts_at"]) for row in found] == [("r32a 0", status, start)], (case.name, now, found)
 
 
-def stocktake_dispatch(invoke, case, patch):
+def stocktake_dispatch(case, patch):
     from django.conf import settings
     from apps.operations.models_stocktake_discipline import StocktakeSchedule
+    from apps.operations.stocktake_discipline import dispatch
     own = tenants(mk_world(case))[0]
     patch.setattr(settings, "MANAGED_PLANS_ENABLED", False, raising=False)
     end = case.bounds[1]
     for now, days in ((end - EDGE, 7), (end, 14)):  # 6 days late on the local day D, 7 days late once the local day is D + 1
         row = fill(StocktakeSchedule, own.ctx, makerspace=own.space, name="r32a", interval_days=7, next_due=case.date - 6 * DAY, is_active=True)
-        invoke(own.space, NS(subject=f"{row.pk}:{row.next_due}"), NS(title="r32a", event="stocktake.scheduled"), now, ZoneInfo("UTC"))
+        dispatch(own.space, NS(subject=f"{row.pk}:{row.next_due}"), NS(title="r32a", event="stocktake.scheduled"), now, ZoneInfo("UTC"))
         row.refresh_from_db()
         assert row.next_due == case.date - 6 * DAY + timedelta(days=days), (case.name, now, row.next_due)
+
+
+def failed_stocktake(invoke, case, patch):
+    from apps.audit.models import AuditLog
+    from apps.operations.models_stocktake_discipline import StocktakeSchedule
+
+    own = tenants(mk_world(case))[0]
+    end, due = case.bounds[1], case.date - 6 * DAY
+    for at, days in ((end - EDGE, 7), (end, 14), (end + EDGE, 14)):
+        row = fill(StocktakeSchedule, own.ctx, makerspace=own.space, name="Failed count", interval_days=7, next_due=due)
+        invoke(own.space, row.pk, due, at)
+        invoke(own.space, row.pk, due, at)
+        row.refresh_from_db()
+        assert row.next_due == due + timedelta(days=days)
+        logs = AuditLog.objects.filter(makerspace=own.space, target_id=str(row.pk), action="stocktake.schedule_skipped")
+        assert list(logs.values_list("meta", flat=True)) == [
+            {"reason": "prior_dispatch_failed", "due": due.isoformat(), "next_due": row.next_due.isoformat()}]
 
 
 def funnel(invoke, case, patch):
@@ -173,7 +191,8 @@ CASES = {
     key(_L, "build_schedule_with_loans"): callable_case(key(_L, "build_schedule_with_loans"), loans_layer),
     key(_C, "build_schedule_full"): callable_case(key(_C, "build_schedule_full"), full_layer),
     key(_C, "followup_rows"): callable_case(key(_C, "followup_rows"), followups),
-    key(_S, "dispatch"): callable_case(key(_S, "dispatch"), stocktake_dispatch),
+    key(_S, "_advance_schedule"): stocktake_dispatch,
+    key(_S, "_advance_failed_schedule"): callable_case(key(_S, "_advance_failed_schedule"), failed_stocktake),
     key("operations.reports_events_programme", "project_funnel"): callable_case(key("operations.reports_events_programme", "project_funnel"), funnel),
     key("operations.reports_refunds", "build_refunds.add"): refunds_case,  # a nested closure: driven through its owner, build_refunds
     key("operations.reports_bookkeeping_fy", "build_subscription_income"): callable_case(key("operations.reports_bookkeeping_fy", "build_subscription_income"), subscription_income),

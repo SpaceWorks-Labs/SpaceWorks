@@ -80,7 +80,8 @@ def shop_report(invoke, case, patch):
     for day, label in ((case.date, "first local day"), (case.date + DAY, "next local day")):
         response = client(seller).get(url, {"from": day.isoformat(), "to": day.isoformat()})
         assert response.status_code == 200, (case.name, label, response.status_code, response.content)
-        totals = response.json()["totals"]
+        report, = response.json()["by_currency"]
+        totals = report["totals"]
         assert (totals["orders"], Decimal(totals["sales"])) == (1, Decimal("80.00")), (case.name, label, totals)
 
 

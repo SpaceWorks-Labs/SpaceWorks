@@ -111,10 +111,22 @@ def _export(world, extra, instant):
 def _export_run(now, patch):
     from django.utils import timezone
 
+    from apps.data_export import storage
+    from apps.data_export.models import DataExportJob
     from apps.data_export.tasks import purge_expired_exports_task
 
+    deleted = []
+
+    def delete_object(key):
+        deleted.append(key)
+        return True
+
+    patch.setattr(storage, "delete_object", delete_object)
+    expected = sorted(DataExportJob.objects.filter(expires_at__lte=now).values_list("object_key", flat=True))
     patch.setattr(timezone, "now", lambda: now)
-    return purge_expired_exports_task.run()
+    result = purge_expired_exports_task.run()
+    assert sorted(deleted) == expected
+    return result
 
 
 def _export_check(result, applied):

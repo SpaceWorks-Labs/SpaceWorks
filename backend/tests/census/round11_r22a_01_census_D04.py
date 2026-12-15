@@ -129,7 +129,6 @@ CASES = dict((
     (_k("accounts.services_mfa", "enable"), totp_case(("accounts.services_mfa", "enable"), lambda inv, user, row, secret, code: inv(user, row, secret, code), replay=False)),
     (_k("accounts.claim_sessions", "_claims_match_row"), callable_case(_k("accounts.claim_sessions", "_claims_match_row"), claims_match)),
     (_k("integrations.notification_personal_quiet", "validate"), lambda scenario, patch: quiet_validate(scenario, patch)),
-    _P("accounts.services_staff_invitations", "issue"),
     _P("accounts.views_self_service", "AccountSessionListView.get"),
     _P("integrations.mail_providers.outbox", "enqueue_inline_allowed"),
     _P("integrations.tasks", "deliver_email_task"),

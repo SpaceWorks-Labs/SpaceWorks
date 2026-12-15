@@ -58,11 +58,22 @@ def probe_expiry(maker, field):
     def run(invoke, case, patch):
         end = case.bounds[1]
         world = mk_world(case)
-        delivery = maker(world)
-        _correlation(delivery, end - HOURS72, field)
+        first = maker(world)
+        correlation = _correlation(first, end - HOURS72, field)
+        if field == "probe_notification_delivery":
+            delivery = maker(world, sender_key=first.sender_key, recipient_phone_hash=first.recipient_phone_hash,
+                             last_error="identity_unconfirmed")
+            for at, expected in ((end - EDGE, "wait"), (end, "expired"), (end + EDGE, "expired")):
+                freeze(patch, at)
+                assert invoke(delivery) == expected, (case.name, at)
+                assert invoke(first) == "ambiguous", (case.name, at)
+                correlation.refresh_from_db()
+                assert (correlation.probe_notification_delivery_id, correlation.probe_started_at) == (
+                    first.pk, end - HOURS72)
+            return
         for at, expired in zip((end - EDGE, end, end + EDGE), (False, True, True), strict=True):
             freeze(patch, at)
-            got = invoke(delivery) if field == "probe_notification_delivery" else invoke(delivery, delivery.recipient_phone_hash)
+            got = invoke(first, first.recipient_phone_hash)
             assert (got == "expired") is expired, (case.name, at, got)  # inclusive: exactly 72 h old is expired
     return run
 

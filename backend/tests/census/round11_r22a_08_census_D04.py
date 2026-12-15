@@ -94,10 +94,12 @@ def watch_open(invoke, case, patch):
     from apps.devices.services_adapter_watch import WATCH_SECONDS
     world = _adapter(caps=("status", "media.stream"))
     binding = AdapterBinding.objects.get(pk=world["binding_id"])
-    for at in (case.bounds[1] - EDGE, case.bounds[1]):
+    end = case.bounds[1]
+    first = end - timedelta(seconds=WATCH_SECONDS)
+    for at, expires in ((first, end), (end - EDGE, end), (end, end + timedelta(seconds=WATCH_SECONDS))):
         freeze(patch, at)
         watch = invoke(world["manager"], binding, "census", record=False)
-        assert watch.expires_at == at + timedelta(seconds=WATCH_SECONDS), (case.name, at)  # elapsed, never a local day
+        assert watch.expires_at == expires, (case.name, at)
 
 
 def label_command(invoke, case, patch):

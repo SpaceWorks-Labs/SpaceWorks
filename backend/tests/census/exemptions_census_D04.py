@@ -19,19 +19,19 @@ EXEMPTIONS = {
         'Only name matches on the quota keys (events_monthly, bookings_monthly); no clock is read here, the monthly window lives in check_space_quota / check_monthly (month_start is proven in quota_cases_census_D04) (round 32 lane B).'),
     'apps/admin_api/cloud_work.py::chunk': ('22810a25818b5233e011fd1a11e7f4a32e4d407b4111b57ab7d7ba68b9662426',
         'Only call:now stamps completed_at (failed branch and last page); no comparison, window or boundary decision in this body, the chunk budget is context.check() (round 32 lane B).'),
-    'apps/makerspaces/tasks.py::refresh_github_contributions_task': ('590214c20c2aec5a7b34e5743e367bcc2c870398e0c70b75c6ed1d753345f35c',
+    'apps/makerspaces/tasks.py::refresh_github_contributions_task': ('7a462cac30a42d9ba1c3eb0aef16bb52e41d4b3f643b31806bea2ea9a920cb11',
         'Only call:shared_task (decorator); the body names no clock, the sync window is decided by github_contributions.due_for_sync (its own census operation) (round 32 lane B).'),
-    'apps/makerspaces/tasks.py::verify_github_ownership_task': ('9b779a8d892213e4875c97b1e5fee1ba0b56f76907b1891ea14194a7ba567395',
+    'apps/makerspaces/tasks.py::verify_github_ownership_task': ('fa25bdb11935ca92b5ff3e863111432b3e32eae9b644e1c50e90cfc772321fbe',
         'Only call:shared_task; selects one profile, delegates to verify_ownership / refresh_calendar and invalidates a cache; no clock, comparison or window in this body (round 32 lane B).'),
     'apps/makerspaces/tasks_membership.py::run_membership_renewals_task': ('bb897c10ac240412d0b9f44da5ada611c935683658a0ee89fedab07d8499532f',
         'Only call:shared_task and name matches; the body is a sequence of sweep callees (run_membership_renewals, guest-pass, application-file, freeze sweeps ...) that each own their clock; none is read here (round 32 lane B).'),
     'apps/admin_api/tasks.py::process_bulk_import_job':('10fc67050f6f8aa60903a7b13b012cfd1da931bf1e459a4d86867d990273f3c3',
         'Only call:now stamps completed_at on the failure path (plus the shared_task decorator); no comparison, window or boundary decision (round 32 lane B).'),
     "apps/events/judging/peoples_choice_payouts.py::payable": (
-        "12ff3fcc12359305597e5451f99546149533275bd1fccf3db55fab50f46624e9",
+        "74b7b386e8bf0c980535630f9db5386fbba6eb6e0478c4aefec9505aef11daf2",
         "Only call:require_live; peoples_choice.require_live checks programme/gallery capabilities, not time (pinned in DEPENDENCIES); the added admit_finance_read is a money-authority admission, not a clock or window."),
     "apps/events/judging/peoples_choice_payouts.py::record_payout": (
-        "a96317ce2e220c174c1bf7bcaf3eeb5bdae7ae8d11478bfaf6d94bca69508bd5",
+        "b5927cd5819990dcc55705d1b20016611118a4138c8071da7839a060f893044f",
         "Only call:require_live; peoples_choice.require_live checks capabilities (pinned in DEPENDENCIES); paid_on is explicit caller input."),
     "apps/events/judging/pairwise_projection.py::valid_comparisons": (
         "1e2244c047437a2c43e67b619349825ed25ede6d8f13a942bab42907e69e6c5a",
@@ -43,7 +43,7 @@ EXEMPTIONS = {
         "9491088299d560d0ab67ceed341f8505ee97845a4b6bbbe63cbe32a42a5a2ac8",
         "Only call:require_live then ballot_projection; the voting window is decided in peoples_choice.state, proven by round11_el_02_census_D04."),
     "apps/events/submissions/entry_fees.py::on_reinstated": (
-        "a62890f4605c561df807c25b55034da95bfa2f49880e6ac5b9f09f3e2b448816",
+        "87ee8c7ae99a61b9d961362485f21b2b006ec708844048d588a4f583f053a97f",
         "Only temporal-comparison is the callee NAME void_reversed_due_case compared to None; no clock, window or date is read (refund balance and case status only)."),
     'apps/integrations/delivery_lease.py::lease_save': ('8fcebdaa415ed6e0e58b0d15c3672ba97b5534fff737427fde695f350a48ad21',
         'Only call:now stamps updated_at on a conditional (pk, lease_token) UPDATE; no comparison, window or boundary decision.'),
@@ -53,11 +53,11 @@ EXEMPTIONS = {
         'Only name:retention; combines supplied cohort counts, not a retention clock or expiry window.'),
     'apps/bookings/reminders.py::normalize_booking_claim': ('93f67985f6427631208bca98ed23c5f309ed6b53a76c30e6ee77023583227855',
         'Only temporal-comparison is schedule.subject != occurrence_subject(row.pk, row.starts_at), a string identity of the row own start; no clock, window or day arithmetic in this body.'),
-    'apps/payments/services_refund_partial.py::add_due_share': ('fcaa8678ad3ebaab73d453a9ae5989ab9f03a604dcb52922a116f998043f86db',
+    'apps/payments/services_refund_partial.py::add_due_share': ('58c91f019b058005181e29670ca333e0dbea303147cd42890e914f38820ff366',
         'Only name signal; grows a refund case by an amount capped at the refundable balance, reading no clock, date or window in this body.'),
     'apps/payments/event_payouts/purge.py::preserve_no_liability_locked': ('e80273b670952c830011d7726e2b291bd2ecdd513e8d5c950257cd29ca23348c',
         'Only temporal-comparison is is-not-None presence checks of stamped columns (terminal_financial_at, expires_at) before an audit write; no clock or window is read.'),
-    'apps/payments/capture_flags.py::_open_flag_case': ('2cdaf5dcde006ac6344d65eaba48067f2c13e7e17821b2b6b0e34a1ebea76d2a',
+    'apps/payments/capture_flags.py::_open_flag_case': ('8ead05908caa1467c45007d5faa04aef0dc1bb52b74faf88fb090e5b36c40e37',
         'The temporal-comparison signal comes from testing capture metadata and refund balances. The body does not read a clock or window.'),
     "apps/operations/management/commands/_seed_e2e_discovery.py::seed_discovery": (
         "5f01aa33eaf467364b4765fda31d674138cf6aa1fdf4ec04437c0980698eb082",
@@ -111,13 +111,10 @@ EXEMPTIONS = {
         "d771bc88530e676385fdad18d855d87a7075879b0ca7572008a361db777934e0",
         "Only a name match on cleanup_expired; the admin action sets request.axes_attempt_time = None and delegates to django-axes' AccessAttemptAdmin.cleanup_expired_attempts, which owns the expiry window; no clock, comparison or date arithmetic in this body."),
     "apps/events/ticketing_edit.py::_promote_waitlist": (
-        "ec91f8175e7a827617ae707f909cc2253faeeffa8d8d90fb621061c2f2ddb8a1",
+        "075b908b9b5b96dd59344f4faf73bbf79c92fde55d3a74d2ecffd093b3307f12",
         "Only call:now, read to hand timezone.now() to services_core._may_promote (pinned in DEPENDENCIES; its registration-window boundary is proven in round11_el_02_census_D04); the rest of the body is a confirmed-seat count against capacity and the approval flag, with no clock comparison of its own."),
-    "apps/groupings/smart_services.py::_refuse_if_a_plan_renews_by_it": (
-        "851c268387eb608c21a2a7d19e7e699060314bc09d59c463905dceda8bdc729f",
-        "Only a name match on archived_at__isnull; the body lists live (unarchived) plans naming the group and raises SmartGroupInUse; no clock, window or date is read."),
     "apps/makerspaces/membership_renewals.py::renewal_prepaid": (
-        "f1ba61b867931d6c5c863fe5587e2f59288478b055f11e8a4de392762f6eb41b",
+        "d7767badf0f9235a67c9be60c725e0319d8d97320be988f9ba21554b3425d725",
         "Only a name match on renewal_covered_at; the body tests that the stored coverage stamp is set or that the renewal payment status is paid/waived; no clock is read and no instant is compared."),
     "apps/makerspaces/minors.py::_revoke_for_new_guardian": (
         "601351c7ee1c60c0db2519f65c2c8b7b637f9b8e7b94e49d3a0a94df999e72f6",

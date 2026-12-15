@@ -97,7 +97,8 @@ def matrix_operations():
     from tests.census.test_machine_quiz_roles_census_D07 import MACHINE_QUIZ_ROLE_CASES
     from tests.census.test_related_census_D07 import ROLE_HTTP_CASES
     from tests.census.test_report_export_roles_census_D07 import REPORT_ROLE_CASES
-    dedicated = REPORT_ROLE_CASES | MACHINE_QUIZ_ROLE_CASES | SPONSOR_ROLE_CASES
+    from tests.census.test_screen_privacy_roles_census_D07 import SCREEN_PRIVACY_ROLE_CASES
+    dedicated = REPORT_ROLE_CASES | MACHINE_QUIZ_ROLE_CASES | SPONSOR_ROLE_CASES | SCREEN_PRIVACY_ROLE_CASES
     return [op for op in operations() if role_subject(op) and op.key not in ROLE_HTTP_CASES
             and (op.bare_name, op.method) not in dedicated]
 

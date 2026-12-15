@@ -96,11 +96,13 @@ def release_space_handle(invoke, case, patch):
 
 def evidence_claim(invoke, case, patch):
     from apps.evidence.models import EvidencePhoto
+    from apps.evidence.retention_policy import effective_retention_days
     from apps.evidence.retention_models import EvidenceObjectRetentionState
     end, probes = _probes(case)
     lease = timedelta(seconds=max(settings.EVIDENCE_URL_TTL_SECONDS, 60))
     for at, takeover in probes:
         own = tenants(mk_world(case))[0]
+        freeze(patch, end - timedelta(days=effective_retention_days(own.space.pk) + 1))
         photo = EvidencePhoto.objects.create(makerspace=own.space, evidence_type=EvidencePhoto.EvidenceType.ISSUE,
                                              object_key=f"evidence/{uuid4().hex}", uploaded_by=own.actor)
         EvidenceObjectRetentionState.objects.create(evidence=photo, status="expiring", claim_token=uuid4(),

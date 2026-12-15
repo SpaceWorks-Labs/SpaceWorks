@@ -19,7 +19,7 @@ def replace(invoke, case, patch):
         for at in probes(case)[1]:
             freeze(patch, at)
             rows = [{"member_id": member, "amount": Decimal("6")}, {"member_id": other, "amount": Decimal("4")}]
-            made = invoke(w.event, award, rows, actor=w.actor, confirmed_for={member})
+            made, _, _ = invoke(w.event, award, rows, actor=w.actor, confirmed_for={member})
             got = {row.member_id: (row.state, row.confirmed_at) for row in HackathonPrizeShare.objects.filter(award=award, pk__in=[m.pk for m in made])}
             assert got == {member: ("confirmed", at), other: ("proposed", None)}, (case.name, at, got)
 

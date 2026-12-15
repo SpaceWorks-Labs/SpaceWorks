@@ -6,7 +6,7 @@ STARTS, not a tenant calendar day (decision 898 family), so the proof is the exa
 * ``social_hosted_idp._assert_fresh``  ``iat`` accepted in ``[now - 5 min - skew, now + skew]`` (both ends INCLUSIVE, one microsecond either side refused)
 * ``social_hosted_idp.spend_token``    the replay ledger row expires at ``exp + skew`` (elapsed) and a second spend of the same token is refused
 * ``views_hosted_idp._verified``       burns the nonce FIRST, then verifies at the request clock
-* ``showcase_teammate_consent.enforce_rate_limit``  an add / invite counts while ``added_at >= now - 1 h`` (INCLUSIVE)
+* ``showcase_teammate_consent.enforce_rate_limit``  an audited add or invite counts through one elapsed hour
 * ``member_answers.reminders.claim_round``  a next round is due when ``now - last_sent_at >= 7 d`` (INCLUSIVE); ``send_details_reminders`` passes ONE clock to every space
 * ``notices._announce_if_due`` / ``post`` / ``update``  a pinned notice is announced once and only when ``starts_at <= now``
 * ``notice_sweeps.run_notice_announcements``  the hourly sweep announces a pinned notice from ``starts_at <= now`` (INCLUSIVE)
@@ -15,11 +15,12 @@ from datetime import timedelta
 
 import jwt
 from types import SimpleNamespace as NS
-from unittest import mock
 
 from tests.census.adapters.d04_callables import callable_case
+from tests.census.round11_mk_world_census_D04 import freeze_module
 from tests.census.round11_r19_world_census_D04 import EDGE, make, mk_world, refetched, stored
 from tests.census.round11_r5_world_census_D04 import freeze
+from tests.census.adapters.d04_world import seed_world
 from tests.census.scenarios_census_D04 import key
 
 HOUR, SPACING, FRESH = timedelta(hours=1), timedelta(days=7), timedelta(minutes=5)
@@ -72,23 +73,26 @@ def verified(invoke, case, patch):
     assert calls == [("nonce", "n"), ("verify", "t", case.now)], case.name  # nonce spent first, token judged at the request clock
 
 
-def _teammate(tenant, value):
-    return refetched(make("apps.makerspaces.models_showcase.ProjectTeammate", "added_at", added_by=lambda t, v: t.actor))(tenant, value)
+def _rate_limit(invoke, case, patch):
+    import pytest
 
-
-def _invite(tenant, value):
-    return refetched(make("apps.makerspaces.models_showcase.ProjectInvite", "created_at", invited_by=lambda t, v: t.actor))(tenant, value)
-
-
-def _throttled(invoke, tenant, at, row):
+    from apps.audit import services as audit
     from apps.makerspaces import showcase_teammate_consent
     from rest_framework.exceptions import Throttled
-    with mock.patch.object(showcase_teammate_consent, "ADDS_PER_HOUR", 1):  # one stored add is "too many": the window is the subject
-        try:
-            invoke(tenant.actor)
-        except Throttled:
-            return True
-        return False
+
+    end = case.bounds[1]
+    patch.setattr(showcase_teammate_consent, "ADDS_PER_HOUR", 1)
+    freeze_module(patch, audit, end - HOUR)
+    for action in ("member.project_teammate_added", "member.project_invite_sent"):
+        actor = seed_world(case.now).actor
+        audit.record(actor, action)
+        for at in (end - EDGE, end):
+            freeze(patch, at)
+            with pytest.raises(Throttled) as refused:
+                invoke(actor)
+            assert (refused.value.status_code, refused.value.get_codes()) == (429, "throttled")
+        freeze(patch, end + EDGE)
+        assert invoke(actor) is None
 
 
 def _reminder(tenant, value):
@@ -175,7 +179,7 @@ for _name, _exercise in (("social_hosted_idp._assert_fresh", assert_fresh), ("so
     CASES[key("accounts." + _module, _function)] = callable_case(key("accounts." + _module, _function), _exercise)
 CASES[key("accounts.views_hosted_idp", "_verified")] = callable_case(key("accounts.views_hosted_idp", "_verified"), verified)
 _RATE = key("makerspaces.showcase_teammate_consent", "enforce_rate_limit")
-CASES[_RATE] = stored(_RATE, ((_teammate, "live_gte", HOUR), (_invite, "live_gte", HOUR)), _throttled, scoped=False, flag=True)
+CASES[_RATE] = callable_case(_RATE, _rate_limit)
 _CLAIM = key("member_answers.reminders", "claim_round")
 CASES[_CLAIM] = stored(_CLAIM, ((_reminder, "due_lte", SPACING),), _claim, scoped=False, per_probe=True, flag=True)
 _DETAILS = key("member_answers.reminders", "send_details_reminders")

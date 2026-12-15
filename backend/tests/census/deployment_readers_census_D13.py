@@ -10,11 +10,15 @@ def main():
     settings.DATABASES = {'default': configuration['database']}
     settings.TOMBSTONED_APPS = frozenset(configuration['tombstones'])
     settings.SPACEWORKS_EDITION = 'makerspace'
+    settings.AUDIT_MAC_MASTER_KEY = configuration['audit_mac_master_key']
     import django
     django.setup()
+    from django.db import connections, transaction
+    from apps.audit.models import AuditLog
+    from apps.event_reimbursements.config_models import ReimbursementProgramme
     from apps.makerspaces.guards import SurfaceOff, require_module_for_servable
     from apps.makerspaces.models import Makerspace
-    from apps.makerspaces.module_install import ModuleInstallError, install_module, module_status
+    from apps.makerspaces.module_install import ModuleInstallError, install_module, module_status, uninstall_module
     from apps.makerspaces.module_registry import BY_KEY, with_dependencies
     from apps.makerspaces.platform import available_modules
     from apps.makerspaces.servability import servable_queryset
@@ -70,13 +74,31 @@ def main():
             else:
                 assert key in available
                 assert admitted.pk == space.pk
+        check_reimbursement_clock()
+
+    def check_reimbursement_clock():
+        key = 'event_reimbursements'
+        query = ReimbursementProgramme.objects.filter(pk=configuration['programme_id'], event__makerspace=space)
+        clocks = AuditLog.objects.filter(makerspace=space, action='event.reimbursement.claim_clock_paused')
+        assert query.get().clock_paused_at is None and not clocks.exists()
+        with transaction.atomic():
+            assert uninstall_module(space, key) == [key]
+            assert key not in space.enabled_modules
+            programme = query.get()
+            if key in available:
+                assert programme.clock_paused_at is not None
+                assert clocks.get().target_id == str(programme.pk)
+            else:
+                assert programme.clock_paused_at is None and not clocks.exists()
+            transaction.set_rollback(True)
+        space.refresh_from_db()
+        assert query.get().clock_paused_at is None and not clocks.exists()
 
     _, executed = observed(read)
     assert required <= executed.switches, ('unexecuted deployment operands', sorted(required - executed.switches))
     assert space.enabled_modules == configuration['modules']
     assert space.enabled_features == configuration['features']
     print(json.dumps({'read_sites': len(required), 'available': sorted(available)}))
-    from django.db import connections
     connections.close_all()
 
 

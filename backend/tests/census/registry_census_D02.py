@@ -16,6 +16,45 @@ class Proof:
 
 
 PROOFS = {
+    "apps.procurement.views_items.ToBuyListCreateView:POST": Proof(
+        "test_procurement_census_D02.py", "test_procurement_replay_preserves_one_draft_and_refuses_changed_quantity",
+        "test_procurement_replay_preserves_one_draft_and_refuses_changed_quantity", ("to-buy-list",)),
+    "apps.devices.views_adapter_admin_more.AdapterWatchSnapshotView:POST": Proof(
+        "test_device_media_census_D02.py", "test_snapshot_replay_keeps_one_command_and_refuses_a_different_watch",
+        "test_snapshot_replay_keeps_one_command_and_refuses_a_different_watch", ("admin-adapter-watch-snapshot",)),
+    "apps.devices.views_adapter_more.AdapterMediaRecordingView:POST": Proof(
+        "test_device_media_census_D02.py", "test_signed_recording_allows_only_one_reservation_per_watch",
+        "test_signed_recording_allows_only_one_reservation_per_watch", ("device-adapter-media-recording",)),
+    "apps.admin_api.views_community_volunteer.VolunteerHoursListView:POST": Proof(
+        "test_staff_service_replays_census_D02.py", "test_staff_volunteer_hours_replay_one_approved_entry_and_refuse_changed_minutes",
+        "test_staff_volunteer_hours_replay_one_approved_entry_and_refuse_changed_minutes", ("admin-volunteer-hours",)),
+    "apps.presence.views_display_admin.DisplayProvisionView:POST": Proof(
+        "test_staff_service_replays_census_D02.py", "test_display_provision_replays_the_same_link_and_refuses_changed_name",
+        "test_display_provision_replays_the_same_link_and_refuses_changed_name", ("admin-presence-display-link",)),
+    "apps.operations.views_qr_batches.AssetGenerateView:POST": Proof(
+        "test_asset_generation_census_D02.py", "test_asset_generation_replays_one_unit_and_refuses_changed_count",
+        "test_asset_generation_replays_one_unit_and_refuses_changed_count", ("asset-generate",)),
+    "apps.hardware_requests.direct_loan_views.DirectLoanListCreateView:POST": Proof(
+        "test_direct_loans_census_D02.py", "test_direct_issue_replays_one_loan_and_rejects_changed_quantity",
+        "test_direct_issue_replays_one_loan_and_rejects_changed_quantity", ("direct-loans",)),
+    "apps.hardware_requests.direct_loan_views.DirectLoanReturnView:POST": Proof(
+        "test_direct_loans_census_D02.py", "test_direct_return_replays_one_receipt_and_rejects_changed_notes",
+        "test_direct_return_replays_one_receipt_and_rejects_changed_notes", ("direct-loan-return",)),
+    "apps.hardware_requests.renewal_views.MemberLoanRenewView:POST": Proof(
+        "test_loan_renewal_census_D02.py", "test_loan_renewal_replays_one_audit_receipt_and_rejects_changed_body",
+        "test_loan_renewal_replays_one_audit_receipt_and_rejects_changed_body", ("member-loan-renew",)),
+    "apps.hardware_requests.renewal_views.StaffLoanRenewView:POST": Proof(
+        "test_loan_renewal_census_D02.py", "test_loan_renewal_replays_one_audit_receipt_and_rejects_changed_body",
+        "test_loan_renewal_replays_one_audit_receipt_and_rejects_changed_body", ("staff-loan-renew",)),
+    "apps.devices.views_shelf.ShelfCheckListView:POST": Proof(
+        "test_shelf_check_census_D02.py", "test_shelf_check_replays_the_findings_and_refuses_a_changed_note",
+        "test_shelf_check_replays_the_findings_and_refuses_a_changed_note", ("admin-shelf-checks",)),
+    "apps.shop.views_staff_catalogue.ShopVariantStockView:POST": Proof(
+        "test_shop_census_D02.py", "test_stock_restock_replays_one_movement_and_refuses_changed_quantity",
+        "test_stock_restock_replays_one_movement_and_refuses_changed_quantity", ("admin-shop-variant-stock",)),
+    "apps.shop.views_staff_orders.ShopOrderReturnView:POST": Proof(
+        "test_shop_census_D02.py", "test_shop_return_replays_one_refund_case_and_refuses_changed_disposition",
+        "test_shop_return_replays_one_refund_case_and_refuses_changed_disposition", ("admin-shop-order-returns",)),
     "apps.events.views_ticketing_claims.MemberSeriesPassView:POST": Proof(
         "test_ticket_sales_census_D02.py", "test_pass_purchase_replays_one_order_and_keeps_one_registration_per_occurrence",
         "test_pass_purchase_replays_one_order_and_keeps_one_registration_per_occurrence", ("member-series-passes",)),

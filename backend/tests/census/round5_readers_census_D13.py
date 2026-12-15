@@ -6,6 +6,7 @@ DEPLOYMENT_READERS = (
     ('apps/makerspaces/guards.py', 'require_module_for_servable'),
     ('apps/makerspaces/module_install.py', 'module_status'),
     ('apps/makerspaces/module_install.py', 'install_module'),
+    ('apps/makerspaces/module_install.py', '_apply'),
     ('apps/makerspaces/scheduled_scope.py', 'source_configured'),
     ('apps/operations/report_coverage.py', 'check_report_module_coverage'),
 )

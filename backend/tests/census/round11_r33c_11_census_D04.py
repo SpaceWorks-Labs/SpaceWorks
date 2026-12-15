@@ -19,7 +19,7 @@ from tests.census.round11_r5_world_census_D04 import freeze
 from tests.census.scenarios_census_D04 import EDGE, key
 
 
-def payment_history(invoke, case, patch):
+def payment_history(case, patch):
     from django.urls import reverse
     from apps.payments.services import create_payment
     from tests.bookings.staff_grant_helpers import client_for
@@ -65,7 +65,9 @@ def tentative(invoke, case, patch):
         assert (pending.pk in invoke(resource, start_at, end_at)) is held, (case.name, label)
 
 
-_K = (("payments.views_member", "MemberPaymentHistoryView.get", payment_history), ("bookings.event_holds", "tentative_booking_ids", tentative))
+_K = (("bookings.event_holds", "tentative_booking_ids", tentative),)
 CASES = {key(module, name): callable_case(key(module, name), fn) for module, name, fn in _K}
-TRANSACTIONAL_CASES = frozenset({key("payments.views_member", "MemberPaymentHistoryView.get")})  # an HTTP read: autocommit, no held gate lock
+FILTER = key("payments.views_member", "_filter_member_due")
+CASES[FILTER] = payment_history
+TRANSACTIONAL_CASES = frozenset({FILTER})  # an HTTP read: autocommit, no held gate lock
 DATABASE_CASES = set(CASES) - TRANSACTIONAL_CASES  # an autocommit case must not also be a plain database case (the registry gives the plain mark precedence)

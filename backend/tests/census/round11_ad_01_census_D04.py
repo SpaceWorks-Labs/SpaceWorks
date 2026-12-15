@@ -12,6 +12,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 from django.utils import timezone
+import pytest
 
 from tests.census.adapters.d04_callables import callable_case
 from tests.census.adapters.d04_world import seed_world
@@ -71,9 +72,8 @@ def available_job(world, expires_at):
 
 
 def issue_link(case, invoke, patch):
-    """``issue_download_token``: an export is linkable strictly before its expiry; the link lives TTL seconds."""
+    """The link expires at the earlier of the link TTL and the export deadline."""
     from django.conf import settings
-    from django.core.exceptions import ValidationError as DjangoValidationError
     from rest_framework.exceptions import ValidationError
 
     from apps.data_export.models import DataExportJob
@@ -82,21 +82,19 @@ def issue_link(case, invoke, patch):
     job = available_job(world, end)
     freeze(patch, end - EDGE)
     raw, link_expires = invoke(job, world.actor)
-    assert link_expires == end - EDGE + timedelta(seconds=settings.DATA_EXPORT_DOWNLOAD_TTL_SECONDS)
+    assert link_expires == end
     stored = DataExportJob.objects.get(pk=job.pk)
     assert stored.download_token_expires_at == link_expires and stored.download_issued_to_id == world.actor.pk
     assert stored.download_token_consumed_at is None and raw
     for at in (end, end + EDGE):
         freeze(patch, at)
-        try:
+        with pytest.raises(ValidationError) as refused:
             invoke(job, world.actor)
-        except (ValidationError, DjangoValidationError):
-            pass
-        else:
-            raise AssertionError(("expired export linked", at))
-    other = available_job(seed_world(case.now), end + DAY)  # another tenant's row never changes the answer
+        assert (refused.value.status_code, refused.value.get_codes()) == (400, {"detail": "invalid"})
+    ttl = timedelta(seconds=settings.DATA_EXPORT_DOWNLOAD_TTL_SECONDS)
+    other = available_job(world, end + ttl + DAY)
     freeze(patch, end)
-    assert invoke(other, world.actor)[1] == end + timedelta(seconds=settings.DATA_EXPORT_DOWNLOAD_TTL_SECONDS)
+    assert invoke(other, world.actor)[1] == end + ttl
 
 
 def consume_link(case, invoke, patch):

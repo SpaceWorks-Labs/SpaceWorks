@@ -64,5 +64,7 @@ def sweep_wallet(invoke, case, patch):
 
 
 _SWEEP = key("card_designs.wallet.service", "sweep_changed")
-CASES = {_SWEEP: callable_case(_SWEEP, sweep_wallet)}
+_REFRESH = key("card_designs.wallet.service", "_refresh_pass")
+_PROOF = callable_case(_SWEEP, sweep_wallet)
+CASES = {_SWEEP: _PROOF, _REFRESH: _PROOF}
 DATABASE_CASES = set(CASES)

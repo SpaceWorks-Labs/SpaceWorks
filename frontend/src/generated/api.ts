@@ -1580,6 +1580,7 @@ export const openApiPaths = [
   "/api/v1/admin/platform/hosting-requests/{id}/approve",
   "/api/v1/admin/platform/hosting-requests/{id}/reject",
   "/api/v1/admin/platform/hosting-requests/{id}/request-changes",
+  "/api/v1/admin/platform/hosting-requests/{id}/resend-link",
   "/api/v1/admin/platform/hosting-switch",
   "/api/v1/admin/platform/image-adapter",
   "/api/v1/admin/platform/image-adapter/test",

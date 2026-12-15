@@ -79,8 +79,14 @@ If a check fails, nothing was started.
 | `bash scripts/switch-services.sh storage --files-copied` | Point at another S3-compatible service, after you have copied both buckets. |
 | `bash scripts/switch-services.sh database` | Refuses and prints the steps. The database is never switched in place. |
 
-To move the database, take a backup, run setup in a new folder choosing the new database, restore the archive
-with `scripts/import-backup.sh`, check it, then retire the old install.
+To move the database, take a backup and run setup in a new folder choosing the new database. Import and restore
+the archive with the root-owned launcher, using the full, resolved path to the new install:
+
+```bash
+sudo python3 -I /usr/local/lib/spaceworks/recovery/run.py import-backup "<install-dir>" <archive.tar.age> <superadmin-username> [expected-sha256]
+```
+
+Check the restore before retiring the old install.
 
 ## Without Redis
 

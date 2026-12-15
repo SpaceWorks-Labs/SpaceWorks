@@ -437,7 +437,7 @@ If a check fails, nothing was started. Fix the named value in `.env` (or at the 
 
 **Backups and updates.** The pre-update backup and the in-app backup use the PostgreSQL client that matches the
 server's major version (16 and 17 ship in the image) and refuse a transaction pooler with a message naming
-`DATABASE_URL` and `SPACEWORKS_MAINTENANCE_DATABASE_URL`. The disaster-restore script (`scripts/restore.sh`) also works against an outside
+`DATABASE_URL` and `SPACEWORKS_MAINTENANCE_DATABASE_URL`. The disaster restore also works against an outside
 database: it runs the same steps (pre-restore dump, replace, rollback if anything fails) from a one-off backend
 container, using the version-matched `pg_dump`/`pg_restore` (16 or 17) and the **owner** login
 (`SPACEWORKS_MAINTENANCE_DATABASE_URL`, the direct or session connection, never the transaction pooler and never the
@@ -445,13 +445,24 @@ narrow runtime login). See [Restore into an outside database](#restore-into-an-o
 
 #### Restore into an outside database
 
-For a disaster restore on a new server whose `.env` has `SPACEWORKS_DATABASE=external`, run the same flow as for a
-bundled database (start the restore from the console or `scripts/import-backup.sh`, which calls the supervisor), then
-the host supervisor `scripts/restore.sh <restore-uuid>` replaces the contents of the outside database. Differences:
+For a disaster restore on a new server whose `.env` has `SPACEWORKS_DATABASE=external`, use the root-owned
+launcher with the full, resolved path to the install directory. For a restore requested in the console, use its
+restore ID:
+
+```bash
+sudo python3 -I /usr/local/lib/spaceworks/recovery/run.py restore "<install-dir>" <restore-uuid>
+```
+
+For a downloaded archive, this command imports it and starts the restore:
+
+```bash
+sudo python3 -I /usr/local/lib/spaceworks/recovery/run.py import-backup "<install-dir>" <archive.tar.age> <superadmin-username> [expected-sha256]
+```
 
 - **Confirmation.** The outside database always holds the freshly migrated tables, so the restore refuses to
-  replace it unless it holds no accounts yet or you confirm: pass `--replace` (`sudo bash scripts/restore.sh <uuid> --replace`),
-  set `SPACEWORKS_RESTORE_REPLACE=1`, or, from a terminal, type the database name when asked.
+  replace it unless it holds no accounts yet or you confirm. Add `--replace` after the restore ID on the
+  `restore` command, pass `SPACEWORKS_RESTORE_REPLACE=1` to the launcher through `sudo`, or type the database
+  name when asked.
 - **Safety.** The runtime pointer and the owner login must name the same database; a pre-restore dump is written to
   the private work directory before anything is replaced and is put back if the restore fails or is interrupted.
 - **Version.** The client is chosen by the server's major version (16 or 17); a different server major is refused.
@@ -471,9 +482,9 @@ The bundled-database path is unchanged.
 | `bash scripts/switch-services.sh storage --files-copied` | Points at another S3-compatible service. Objects are never copied for you: copy both buckets first (`mc mirror`), then run it. Moving files back onto this server is a reinstall-time choice |
 | `bash scripts/switch-services.sh database` | Refuses, and prints the steps. The database holds every record, so it is never switched in place or silently |
 
-To move the database in either direction: take a backup (Settings, Backups); run `setup.sh` in a new folder, choose the
-outside (or local) database and give it an empty database; restore the archive into the new install with
-`scripts/import-backup.sh`; check it; retire the old install. The old database is untouched throughout.
+To move the database in either direction, take a backup (Settings, Backups). Run `setup.sh` in a new folder
+and choose an empty outside or local database. Import and restore the archive with the launcher command above,
+using the new install path. Check the restore before retiring the old install. The old database is untouched throughout.
 
 #### Worked example: your server, Cloudflare R2, Supabase, Upstash and Resend
 

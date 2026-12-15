@@ -161,8 +161,8 @@ was deployed — follow the switch steps above, then retry.
 ## Restore a pre-update SQL dump
 
 This is an offline database-owner recovery procedure, separate from verified archive restore.
-Do not pass a `.sql.gz` file to `scripts/restore.sh`: that supervisor accepts a recorded restore UUID
-and a verified archive, not a SQL dump.
+The archive restore launcher takes a recorded restore UUID. Use the database-owner procedure below
+for a `.sql.gz` file.
 
 1. Suspend automatic deploys by setting the GitHub repository variable `SPACEWORKS_DEPLOY=false`,
    then stop the runner service with `sudo ./svc.sh stop` from its installation directory (default
@@ -202,10 +202,11 @@ workflow. Do not waive the host capability, signature, compatibility or quaranti
 
 The backup feature and its independent host supervisor remain. Request/confirm the restore through
 its existing backup workflow and obtain the recorded RestoreOperation UUID. For an admitted legacy
-in-place restore, run on Linux/WSL2 with the configured age identity and required host privileges:
+in-place restore, run the root-owned launcher on Linux/WSL2 with the configured age identity and the
+full, resolved path to the install directory:
 
 ```bash
-sudo bash scripts/restore.sh <restore-uuid>
+sudo python3 -I /usr/local/lib/spaceworks/recovery/run.py restore "<install-dir>" <restore-uuid>
 ```
 
 The supervisor verifies the archive and compatibility before destructive changes, drains writers,

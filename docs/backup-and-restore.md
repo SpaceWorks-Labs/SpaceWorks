@@ -10,7 +10,7 @@ Background and the exact commands for key rotation, drills and self-host moves s
 
 | Layer | What it holds | Made by | Restored with |
 | --- | --- | --- | --- |
-| **Whole-deployment archive** | The entire database (every space, every module, accounts, audit, money, the encrypted fields as stored, the database's own immutability triggers) plus the object files, signed and encrypted to the **platform key** | Nightly at 02:00, and on demand (Backup and restore, or `/control/`) | `scripts/import-backup.sh` then `scripts/restore.sh` (disaster restore) |
+| **Whole-deployment archive** | The entire database (every space, every module, accounts, audit, money, the encrypted fields as stored, the database's own immutability triggers) plus the object files, signed and encrypted to the **platform key** | Nightly at 02:00, and on demand (Backup and restore, or `/control/`) | [Disaster restore](#disaster-restore-bundled-database) |
 | **One-space archive** | One space's rows and files (guest passes, minors and consents, incidents, volunteer credits, supervised sessions, bookings, loans, events and so on). Accounts, the live audit history, money records and evidence photos are append-only and are never rolled back | Nightly, two spaces per ten minutes between 01:00 and 08:00, and **Back up now** | The app: Backup and restore, choose the space, preview, confirm with your password and the space slug |
 | **Pre-update dump** | A SQL dump of the active database, taken before every update | `scripts/update.sh` (and the automatic deploy runner) into `backups/` | The documented offline procedure, [below](#roll-back-an-upgrade) |
 | **Offsite copies** | A verified copy of any archive above on an S3-compatible destination you own | Every five minutes while a destination is enabled | [Offsite copies](#offsite-copies) |
@@ -77,8 +77,8 @@ flowchart TD
   q{"What went wrong?"}
   q -- "One space damaged" --> one["Restore one space in the app<br/>preview first, safety backup taken"]
   q -- "Server or database lost" --> where{"Where is the database?"}
-  where -- Bundled --> b["import-backup.sh, then restore.sh"]
-  where -- Outside --> o["Same commands with the owner login<br/>and --replace"]
+  where -- Bundled --> b["Run the protected recovery launcher"]
+  where -- Outside --> o["Run the protected recovery launcher<br/>with the database owner login"]
   b --> quar["Quarantine: a superadmin reviews, then writes resume"]
   o --> quar
   q -- "An update went wrong" --> u{"Did it fail midway?"}
@@ -92,11 +92,24 @@ flowchart TD
 1. Install the **same release** (or newer) on the new host, with the same `.env` keys (restore them from your off-server copy).
 2. Put the platform age identity on the host for this run only: `BACKUP_AGE_IDENTITY_FILE` (default
    `<ops>/work/age-identity.txt`). Remove it afterwards.
-3. `sudo bash scripts/import-backup.sh <archive.tar.age> <superadmin-username> [expected-sha256]` registers the archive and records the restore.
-4. `sudo bash scripts/restore.sh <restore-uuid>`. The supervisor verifies the archive, drains writers, takes its own
-   pre-restore snapshot, restores the database and objects, re-grants the runtime database login and checks readiness.
-   If anything fails it puts the snapshot back.
-5. A disaster restore enters **quarantine**: a superadmin reviews the result in `/control/` and acknowledges before
+3. Run the root-owned launcher installed by the verified installer. Use the full, resolved path to your install
+   directory in place of `<install-dir>`.
+
+   - For a downloaded archive, import it and start the restore with:
+
+     ```bash
+     sudo python3 -I /usr/local/lib/spaceworks/recovery/run.py import-backup "<install-dir>" <archive.tar.age> <superadmin-username> [expected-sha256]
+     ```
+
+   - For a restore already requested in the console, run it with its restore ID:
+
+     ```bash
+     sudo python3 -I /usr/local/lib/spaceworks/recovery/run.py restore "<install-dir>" <restore-uuid>
+     ```
+
+   The supervisor verifies the archive, drains writers, takes its own pre-restore snapshot, restores the database
+   and objects, re-grants the runtime database login and checks readiness. If anything fails it puts the snapshot back.
+4. A disaster restore enters **quarantine**: a superadmin reviews the result in `/control/` and acknowledges before
    normal writes resume. Then run the [verification](#verify-a-backup) checks.
 
 Restoring recreates every immutability trigger (guest passes, evidence, audit, booking decisions, equipment
@@ -110,8 +123,8 @@ The same two commands apply when `.env` has `SPACEWORKS_DATABASE=external`. Diff
 - The restore runs from a one-off backend container with the **owner** login (`SPACEWORKS_MAINTENANCE_DATABASE_URL`,
   the direct or session connection, never a transaction pooler and never the narrow runtime login).
 - Because the outside database always holds freshly migrated tables, the restore refuses to replace it unless it holds
-  no accounts yet or you confirm: `sudo bash scripts/restore.sh <uuid> --replace`, or `SPACEWORKS_RESTORE_REPLACE=1`,
-  or type the database name when asked.
+  no accounts yet or you confirm. Add `--replace` after the restore ID on the `restore` command, pass
+  `SPACEWORKS_RESTORE_REPLACE=1` to the launcher through `sudo`, or type the database name when asked.
 - A pre-restore dump is written to the private work directory first and put back if the restore fails or is interrupted.
 - The client is chosen by the server's major version (16 or 17); another major is refused.
 

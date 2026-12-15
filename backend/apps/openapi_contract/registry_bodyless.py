@@ -133,7 +133,7 @@ BODYLESS_POSTS = {
     "apps.hardware_requests.loan_depth_views": ("MemberWaitlistLeaveView",),
     "apps.hardware_requests.renewal_views": ("MemberLoanRenewView", "StaffLoanRenewView",),
     "apps.hosting_requests.views_staff": (
-        "MakerspaceHostingInvitationCancelView", "OrganizationHostingInvitationCancelView",
+        "HostingRequestResendLinkView", "MakerspaceHostingInvitationCancelView", "OrganizationHostingInvitationCancelView",
     ),
     "apps.id_programmes.views_archive": ("ProgrammeArchiveView", "ProgrammeUnarchiveView",),
     "apps.id_programmes.views_cards": ("ProgrammeCardEmailView",),

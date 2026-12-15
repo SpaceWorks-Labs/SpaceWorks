@@ -51,7 +51,7 @@ have not signed in within ten minutes. Keep at least one copy off the server.
 | Situation | Procedure |
 | --- | --- |
 | One space damaged or edited by mistake | **Restore one space** in the app: preview, confirm with your password and the space slug. A safety backup is taken first. |
-| Server lost or database unusable | Disaster restore on a new install: `scripts/import-backup.sh`, then `scripts/restore.sh`. |
+| Server lost or database unusable | Disaster restore on a new install using the protected recovery launcher below. |
 | An update went wrong | Roll back as described in [Upgrades](upgrades.md#rollback). |
 | Moving one space to another server | Tenant export and import (below). |
 
@@ -60,27 +60,33 @@ flowchart TD
   q{"What went wrong?"}
   q -- "One space damaged" --> one["Restore one space in the app"]
   q -- "Server or database lost" --> where{"Where is the database?"}
-  where -- Bundled --> b["import-backup.sh, then restore.sh"]
-  where -- Outside --> o["Same commands with the owner login and --replace"]
+  where -- Bundled --> b["Run the protected recovery launcher"]
+  where -- Outside --> o["Run the protected recovery launcher with the database owner login"]
   b --> quar["Quarantine: a superadmin reviews, then writes resume"]
   o --> quar
   q -- "An update went wrong" --> u["Images roll back by themselves, or restore the pre-update dump"]
   q -- "Moving one space" --> mv["Tenant export and import"]
 ```
 
-For a disaster restore, install the same release (or newer) with the same keys, put the platform age
-identity on the host for the run only, then:
+For a disaster restore, install the same release (or newer) with the same keys and put the platform age
+identity on the host for the run only. Run the root-owned launcher with the full, resolved path to the install
+directory. To import a downloaded archive and start its restore, use:
 
 ```bash
-sudo bash scripts/import-backup.sh <archive.tar.age> <superadmin-username> [expected-sha256]
-sudo bash scripts/restore.sh <restore-uuid>
+sudo python3 -I /usr/local/lib/spaceworks/recovery/run.py import-backup "<install-dir>" <archive.tar.age> <superadmin-username> [expected-sha256]
+```
+
+To run a restore already requested in the console, use its restore ID:
+
+```bash
+sudo python3 -I /usr/local/lib/spaceworks/recovery/run.py restore "<install-dir>" <restore-uuid>
 ```
 
 The supervisor verifies the archive, drains writers, takes its own pre-restore snapshot, restores the database
 and objects, re-grants the runtime login and checks readiness. If anything fails it puts the snapshot back. A
 disaster restore enters **quarantine**: a superadmin reviews it in `/control/` and acknowledges before normal
-writes resume. For an outside database the restore needs the owner login and `--replace` (or typing the
-database name when asked).
+writes resume. For an outside database use the owner login. If the database already has accounts, confirm
+replacement by adding `--replace` to the `restore` command or typing the database name when asked.
 
 ## Verify a backup
 

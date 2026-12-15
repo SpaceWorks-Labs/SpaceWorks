@@ -9065,7 +9065,8 @@ Missing recovery singleton rows and unknown recovery modes are routing-denied, n
 
 **The Lane E compound cutover coordinator was deleted in P1b (2026-10-27).** It only ever restored a
 partial archive (one carrying sovereign slices); with the superadmin always on no such archive exists, and
-`backup_control_preflight` refuses one before any effect. Whole-server restore is `scripts/restore.sh`.
+`backup_control_preflight` refuses one before any effect. Whole-server restore uses the
+[protected recovery launcher](backup-and-restore.md#disaster-restore-bundled-database).
 
 **Every legacy `scripts/restore.sh` `pg_restore --no-owner --no-acl` is followed immediately by shared
 role/grant reprovisioning before the next Django command.** This includes failure rollback, interrupted-run

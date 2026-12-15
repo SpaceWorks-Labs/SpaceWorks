@@ -221429,6 +221429,48 @@
                 }
             }
         },
+        "/api/v1/admin/platform/hosting-requests/{id}/resend-link": {
+            "post": {
+                "operationId": "api_v1_admin_platform_hosting_requests_resend_link_create",
+                "summary": "Resend a hosting applicant link",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "Hosting requests"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    },
+                    "401": {
+                        "description": "Not signed in."
+                    },
+                    "403": {
+                        "description": "Signed in, but this action or makerspace is not permitted (or the secret is wrong)."
+                    },
+                    "404": {
+                        "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
+                    },
+                    "409": {
+                        "description": "Conflicts with the current state."
+                    }
+                },
+                "x-request-body": "none"
+            }
+        },
         "/api/v1/admin/platform/hosting-switch": {
             "get": {
                 "operationId": "api_v1_admin_platform_hosting_switch_retrieve",
@@ -246784,6 +246826,9 @@
                     "403": {
                         "description": "Signed in, but this action or makerspace is not permitted (or the secret is wrong)."
                     },
+                    "404": {
+                        "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
+                    },
                     "429": {
                         "description": "Rate limit exceeded; retry after the interval in Retry-After."
                     },
@@ -246796,16 +246841,6 @@
                             }
                         },
                         "description": "Tenant admission is unavailable (`tenant_migration_gate_unavailable`)."
-                    },
-                    "404": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HardwareRequestError"
-                                }
-                            }
-                        },
-                        "description": "The target is missing or its tenant cannot be disclosed (`not_found`)."
                     },
                     "423": {
                         "content": {
@@ -264852,7 +264887,7 @@
                                 }
                             }
                         },
-                        "description": ""
+                        "description": "A required deployment service is unavailable."
                     }
                 }
             }

@@ -18,7 +18,7 @@ const destinations: Record<string, { tab: string; filters: Record<string, string
   pending_requests: { tab: "requests", filters: { queue: "pending" } },
   awaiting_issue: { tab: "requests", filters: { queue: "accepted" } },
   open_problem_reports: { tab: "needsfix", filters: { section: "problems" } },
-  low_stock: { tab: "inventory", filters: { out_of_stock: "true", archived: "all" } },
+  low_stock: { tab: "inventory", filters: { out_of_stock: "true", archived: "false" } },
   // Decision 242: the same targets the server's attention counters name (dashboard_attention.py).
   due_today_loans: { tab: "ledger", filters: { due: "today" } },
   due_soon_loans: { tab: "ledger", filters: { due: "soon" } },

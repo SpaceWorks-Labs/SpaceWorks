@@ -13,7 +13,7 @@ SpaceWorks makes encrypted archives on a schedule. An **offsite copy** puts a ve
 
 | Layer | When | Restore with |
 | --- | --- | --- |
-| Whole-deployment archive | Nightly at 02:00, or on demand | `scripts/import-backup.sh` then `scripts/restore.sh` (disaster restore) |
+| Whole-deployment archive | Nightly at 02:00, or on demand | [Disaster restore](../backup-and-restore.md#disaster-restore-bundled-database) |
 | One-space archive | Nightly, or **Back up now** | In the app: preview, confirm with your password and the space slug |
 | Pre-update dump | Before every update | The documented offline procedure |
 | Offsite copy | Every five minutes while a destination is enabled | Fetch it back, then restore as above |
@@ -42,7 +42,7 @@ The archive carries ciphertext. The platform backup key (`BACKUP_AGE_RECIPIENT`'
 | Situation | Do this |
 | --- | --- |
 | One space was damaged | **Backup & restore**, choose the space, preview, restore. A safety backup is taken first |
-| The server or database is lost | Disaster restore: install the same release or newer with the same `.env` keys, then `import-backup.sh` and `restore.sh` |
+| The server or database is lost | Install the same release or newer with the same `.env` keys, then follow the [disaster restore steps](../backup-and-restore.md#disaster-restore-bundled-database) |
 | An update went wrong | Failed updates roll the images back by themselves; going back on purpose means restoring the pre-update dump |
 | Moving a space | [Move a space](move-a-space.md) |
 

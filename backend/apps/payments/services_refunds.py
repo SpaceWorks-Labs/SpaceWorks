@@ -1,10 +1,4 @@
-"""Refund a paid-online charge through the provider seam.
-
-1. Validate and reserve the refundable balance under the Payment row lock.
-2. Call the provider outside row locks so a webhook can settle concurrently.
-3. Settle the Refund from the answer, or leave an async refund pending for its webhook.
-The terminal Payment row is immutable.
-"""
+"""Reserve, dispatch and settle a provider refund without changing the terminal Payment."""
 
 import logging
 from datetime import timedelta
@@ -38,7 +32,7 @@ def refund_payment(payment, *, amount, reason, actor, idempotency_key=""):
 
 
 def dispatch_refund(refund, *, actor, now=None):
-    """Steps 2 and 3: provider I/O outside every lock, then settle. Returns (refund, failed)."""
+    """Look up or send a provider refund outside row locks, then return (refund, failed)."""
     now = now or timezone.now()
     refund = Refund.objects.get(pk=refund.pk)
     last_attempt = refund.dispatch_attempted_at
@@ -54,9 +48,18 @@ def dispatch_refund(refund, *, actor, now=None):
             source = source_for_payment(refund.payment)
             found = find_refund(refund, source, True)
         except Exception:
-            # An unreadable lookup cannot authorize a new provider request.
+            # Back off an unreadable lookup without authorizing a new provider request.
             logger.warning("payment_refund_recovery_lookup_unverified", extra={"refund_id": refund.pk})
-            return refund, False
+            with transaction.atomic():
+                if Refund.objects.filter(
+                    pk=refund.pk, dispatch_requested=True, status=Refund.Status.PENDING,
+                    external_refund_id=refund.external_refund_id, dispatch_attempted_at=last_attempt,
+                ).update(dispatch_attempted_at=max(now, timezone.now())):
+                    audit.record(actor, "payment.refund_dispatch_blocked", makerspace=refund.payment.makerspace,
+                                 target=refund.payment, meta={"refund_id": refund.pk, "provider": refund.provider,
+                                                              "reason": "provider_lookup_unverified"})
+            refund.refresh_from_db()
+            return refund, refund.status == Refund.Status.FAILED
         if found is not None:
             external_id, status = found
             settled = settle_refund(refund, external_refund_id=external_id, status=status, actor=actor)

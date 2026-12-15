@@ -229,7 +229,13 @@ def test_stripe_refund_recovery_with_more_than_one_page_of_history(monkeypatch, 
         refund_api.create.assert_not_called()
         expected = ("succeeded", "re_history_100") if provider_state == "processed" else ("pending", None)
         assert (refund.status, refund.external_refund_id) == expected
-        assert refund.dispatch_attempted_at == prior_attempt
+        if provider_state == "processed":
+            assert refund.dispatch_attempted_at == prior_attempt
+        else:
+            assert refund.dispatch_attempted_at >= now
+            assert AuditLog.objects.get(
+                makerspace=space, action="payment.refund_dispatch_blocked", target_id=str(payment.pk),
+            ).meta == {"refund_id": refund.pk, "provider": "stripe", "reason": "provider_lookup_unverified"}
 
 
 def test_razorpay_refund_recovery_finds_the_match_after_the_first_page(monkeypatch):

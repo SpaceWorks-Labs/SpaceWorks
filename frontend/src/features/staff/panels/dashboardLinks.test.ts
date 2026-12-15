@@ -7,7 +7,7 @@ describe("dashboard drill-down URL state", () => {
     ["open_booking_issues", "bookings?view=issues"],
     // Decision 224(a): the lending area's own lists, not the people area's accountability page.
     ["overdue_loans", "ledger?overdue=true"], ["open_problem_reports", "to-be-fixed?section=problems"],
-    ["low_stock", "inventory?out_of_stock=true&archived=all"], ["pending_payments", "payments?status=pending"],
+    ["low_stock", "inventory?out_of_stock=true&archived=false"], ["pending_payments", "payments?status=pending"],
     ["stocktakes_awaiting_approval", "stocktake?status=completed"], ["failed_emails", "email-log?status=failed&recent_days=7"],
     ["pending_prints", "machines?work_queue=pending_prints"], ["active_prints", "machines?work_queue=active_prints"],
     ["prints_awaiting_collection", "machines?work_queue=prints_awaiting_collection"], ["maintenance_overdue", "machines?work_queue=maintenance_overdue"],

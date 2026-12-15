@@ -97,7 +97,7 @@ describe("DashboardPanel scope mode", () => {
       <DashboardPanel makerspace={{ ...makerspace, enabled_modules: ["staff_admin", "machines"] }}
         canManageMakerspace={false} allowedTabs={["inventory", "machines"]} />
     </MemoryRouter></QueryClientProvider>);
-    expect(await screen.findByRole("link", { name: /Out of stock 2/ })).toHaveAttribute("href", "/m/forge/admin/inventory?out_of_stock=true&archived=all");
+    expect(await screen.findByRole("link", { name: /Out of stock 2/ })).toHaveAttribute("href", "/m/forge/admin/inventory?out_of_stock=true&archived=false");
     expect(screen.queryByRole("link", { name: /Pending prints/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Pending requests/ })).not.toBeInTheDocument();
   });

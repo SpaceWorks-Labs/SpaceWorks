@@ -70,10 +70,17 @@ Run as the install owner from the install directory.
 | `scripts/control-plane-settings.sh` | Interactive control-plane access settings |
 | `scripts/apply-settings.sh` | Apply an edited `.env` without changing release. `--control-plane on\|off [--allow-cidrs "..."] [--tunnel-port N]` |
 | `scripts/switch-services.sh` | Move the database, Redis, storage or email outside or back |
-| `scripts/import-backup.sh <archive> <superadmin> [sha256]` | Register a whole-deployment archive for restore |
-| `scripts/restore.sh <restore-id>` | Run the disaster restore (add `--replace` for an outside database) |
 | `scripts/uninstall.sh` | Uninstall |
 | `scripts/spaceworks-compose.sh` | Compose wrapper for the install (`bundled` or outside-database shapes, `--profile tls`) |
+
+## Protected recovery launcher
+
+Use the full, resolved path to the install directory.
+
+| Command | Purpose |
+| --- | --- |
+| `sudo python3 -I /usr/local/lib/spaceworks/recovery/run.py import-backup "<install-dir>" <archive> <superadmin> [sha256]` | Import a whole-deployment archive and start its restore |
+| `sudo python3 -I /usr/local/lib/spaceworks/recovery/run.py restore "<install-dir>" <restore-id>` | Run the restore already requested in the console (add `--replace` to confirm replacement of an outside database) |
 
 ## Management commands (`manage.py`)
 

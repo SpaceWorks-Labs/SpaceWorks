@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 18:02+0000\n"
+"POT-Creation-Date: 2026-12-15 05:01+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2113,9 +2113,6 @@ msgstr ""
 msgid "The {channel} module is not installed."
 msgstr ""
 
-msgid "Not found."
-msgstr ""
-
 msgid "Stripe Connect is unavailable."
 msgstr ""
 
@@ -2455,9 +2452,6 @@ msgstr ""
 msgid ""
 "This token was already created. If you did not receive it, revoke it before "
 "creating a replacement."
-msgstr ""
-
-msgid "You hold no staff role in that space."
 msgstr ""
 
 msgid "The Idempotency-Key is too long."
@@ -7352,6 +7346,274 @@ msgstr ""
 msgid "Records deleted in /control/"
 msgstr ""
 
+msgid "Account PII keys erased"
+msgstr ""
+
+msgid "Account PII keys revoked"
+msgstr ""
+
+msgid "Analytics login removal failed"
+msgstr ""
+
+msgid "Orphaned analytics login revoked"
+msgstr ""
+
+msgid "Booking staff grant email failed"
+msgstr ""
+
+msgid "Card photo cleanup discarded"
+msgstr ""
+
+msgid "Badge design restarted"
+msgstr ""
+
+#, fuzzy
+#| msgid "Membership dues cancellation failed"
+msgid "Event card design reconciliation failed"
+msgstr "Membership dues cancellation failed"
+
+msgid "Card design image uploaded"
+msgstr ""
+
+#, fuzzy
+#| msgid "Staff role or machine scope changed"
+msgid "Adapter safety action failed"
+msgstr "Staff role or machine scope changed"
+
+msgid "Adapter webhook expired"
+msgstr ""
+
+msgid "Device revocation work cancelled"
+msgstr ""
+
+msgid "Donation settlement failed"
+msgstr ""
+
+#, fuzzy
+#| msgid "Contributor invitation declined"
+msgid "Contributor notice delivered"
+msgstr "Contributor invitation declined"
+
+msgid "Contributor notice queued for retry"
+msgstr ""
+
+#, fuzzy
+#| msgid "Stage form reassigned"
+msgid "Mentor help assigned"
+msgstr "Stage form reassigned"
+
+msgid "Mentor notice delivered"
+msgstr ""
+
+msgid "Mentor notice queued for retry"
+msgstr ""
+
+#, fuzzy
+#| msgid "Reimbursement awarded"
+msgid "Reimbursement claim clock paused"
+msgstr "Reimbursement awarded"
+
+#, fuzzy
+#| msgid "Reimbursement requested"
+msgid "Reimbursement claim clock resumed"
+msgstr "Reimbursement requested"
+
+#, fuzzy
+#| msgid "Reimbursement review queue"
+msgid "Reimbursement claim deadline resumed"
+msgstr "Reimbursement review queue"
+
+#, fuzzy
+#| msgid "Reimbursement awarded"
+msgid "Reimbursement deadline processing deferred"
+msgstr "Reimbursement awarded"
+
+#, fuzzy
+#| msgid "Reimbursement review queue"
+msgid "Reimbursement deadline processing failed"
+msgstr "Reimbursement review queue"
+
+#, fuzzy
+#| msgid "Stage form reassigned"
+msgid "Stage form draft saved"
+msgstr "Stage form reassigned"
+
+msgid "Stage form reopened"
+msgstr "Stage form reopened"
+
+#, fuzzy
+#| msgid "Stage form reassigned"
+msgid "Stage form submitted"
+msgstr "Stage form reassigned"
+
+msgid "Old event website revisions pruned"
+msgstr ""
+
+msgid "Finance attachment cleanup completed"
+msgstr ""
+
+msgid "Finance attachment cleanup queued for retry"
+msgstr ""
+
+msgid "Duplicate finance attachment detected"
+msgstr ""
+
+msgid "Finance attachment placed on hold"
+msgstr ""
+
+#, fuzzy
+#| msgid "Payout hold released"
+msgid "Finance attachment hold released"
+msgstr "Payout hold released"
+
+msgid "Finance attachment ready"
+msgstr ""
+
+#, fuzzy
+#| msgid "Payout payment recorded"
+msgid "Event payout amended"
+msgstr "Payout payment recorded"
+
+#, fuzzy
+#| msgid "Payout hold released"
+msgid "Event payout hold released"
+msgstr "Payout hold released"
+
+#, fuzzy
+#| msgid "Payout payment corrected"
+msgid "Event payout payee corrected"
+msgstr "Payout payment corrected"
+
+#, fuzzy
+#| msgid "Payout payment recorded"
+msgid "Event payout payee verified"
+msgstr "Payout payment recorded"
+
+#, fuzzy
+#| msgid "Payout payment recorded"
+msgid "Event payout recorded"
+msgstr "Payout payment recorded"
+
+#, fuzzy
+#| msgid "Payee details reminder"
+msgid "Event payout remainder closed"
+msgstr "Payee details reminder"
+
+#, fuzzy
+#| msgid "This feature is turned off here."
+msgid "Hosting applicant link resent"
+msgstr "This feature is turned off here."
+
+msgid "Loan charge checked"
+msgstr ""
+
+#, fuzzy
+#| msgid "Payout hold released"
+msgid "Loan charge failed"
+msgstr "Payout hold released"
+
+#, fuzzy
+#| msgid "Payout hold released"
+msgid "Loan charge closure failed"
+msgstr "Payout hold released"
+
+msgid "Machine-service quote checkout closure failed"
+msgstr ""
+
+msgid "Hosting invoice checkout closure failed"
+msgstr ""
+
+#, fuzzy
+#| msgid "Stage form incomplete"
+msgid "Membership answers could not be copied"
+msgstr "Stage form incomplete"
+
+msgid "Paid membership admission refused"
+msgstr ""
+
+#, fuzzy
+#| msgid "Stage form reminder"
+msgid "Membership renewal processing deferred"
+msgstr "Stage form reminder"
+
+msgid "Messaging verification probe expired"
+msgstr ""
+
+#, fuzzy
+#| msgid "Stage form incomplete"
+msgid "Refund-related membership term closure completed"
+msgstr "Stage form incomplete"
+
+msgid "Refund-related membership term closure deferred"
+msgstr ""
+
+msgid "Refund-related membership term closure queued"
+msgstr ""
+
+msgid "Refund dispatch blocked"
+msgstr ""
+
+#, fuzzy
+#| msgid "Payout hold released"
+msgid "Anthias purge cleanup failed"
+msgstr "Payout hold released"
+
+msgid "Event attendance could not be recorded"
+msgstr ""
+
+msgid "Automatic to-buy entry failed"
+msgstr ""
+
+#, fuzzy
+#| msgid "Membership dues cancellation failed"
+msgid "Procurement receipt deletion failed"
+msgstr "Membership dues cancellation failed"
+
+msgid "Procurement restock skipped"
+msgstr ""
+
+msgid "Shop reorder failed"
+msgstr ""
+
+msgid "Shop sale cost could not be recorded"
+msgstr ""
+
+msgid "Shop recovery sweep failed"
+msgstr ""
+
+msgid "Shop webhook failed"
+msgstr ""
+
+msgid "Announcement email retry requested"
+msgstr ""
+
+msgid "Announcement email skipped"
+msgstr ""
+
+msgid "Space archive schedule converted"
+msgstr ""
+
+msgid "Scheduled space control failed"
+msgstr ""
+
+#, fuzzy
+#| msgid "Staff role revoked summary"
+msgid "Staff card revocation failed"
+msgstr "Staff role revoked summary"
+
+#, fuzzy
+#| msgid "Staff role revoked summary"
+msgid "Staff card role sync failed"
+msgstr "Staff role revoked summary"
+
+msgid "Wallet pass update push failed"
+msgstr ""
+
+#, fuzzy
+#| msgid "Payout hold released"
+msgid "Warranty document deletion failed"
+msgstr "Payout hold released"
+
 #, fuzzy
 #| msgid "Loan return deadline changed"
 msgid "Who-can-use rule changed"
@@ -11075,6 +11337,9 @@ msgid "%(total)s %(noun)s for your approval."
 msgstr ""
 
 msgid "Open Events to approve or decline."
+msgstr ""
+
+msgid "Not found."
 msgstr ""
 
 msgid "Attendance can only be confirmed for an upcoming published event."
@@ -18837,9 +19102,6 @@ msgstr "Stage form reassigned"
 
 msgid "Stage form deadline extended"
 msgstr "Stage form deadline extended"
-
-msgid "Stage form reopened"
-msgstr "Stage form reopened"
 
 msgid "Stage form rescheduled"
 msgstr "Stage form rescheduled"

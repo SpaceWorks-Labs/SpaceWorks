@@ -29,7 +29,8 @@ AUDITS = {
 }
 
 
-def assertions(op, objects, body):
+def assertions(op, objects, body, *, silenced=False):
+    """`silenced`: the owning module is off, so the source enqueues no notice and audits no intent."""
     event = objects["reimbursement"]
     suffix = op.name.removeprefix("admin-event-reimbursement-")
     audit_key = f"{suffix}:{op.method}" if suffix in {
@@ -75,7 +76,7 @@ def assertions(op, objects, body):
         "finance.event_payout.held": 1,
     }
     audit = tuple(value for action in audit
-        for value in (action, *("notification.intent_created",) * inserts.get(action, 0)))
+        for value in (action, *("notification.intent_created",) * (0 if silenced else inserts.get(action, 0))))
     before_intent = AuditLog.objects.order_by("-pk").values_list("pk", flat=True).first() or 0
     versions = {key: row.version for key, row in objects.items() if hasattr(row, "version")}
     initial_assets = FinanceAttachment.objects.filter(event_id_snapshot=event.pk).count()
@@ -109,7 +110,7 @@ def assertions(op, objects, body):
             notices[action] = tuple(("reimbursement.queue", pk) for pk in
                 MakerspaceMembership.staff_tracks.filter(makerspace=event.makerspace).order_by("user_id")
                 .values_list("user_id", flat=True))
-        expected_notices = () if op.method == "GET" else notices.get(action, ())
+        expected_notices = () if op.method == "GET" or silenced else notices.get(action, ())
         assert list(AuditLog.objects.filter(pk__gt=before_intent, action="notification.intent_created")
             .order_by("pk").values_list("meta__event", "meta__recipient_id")) == list(expected_notices)
         if op.method == "GET":

@@ -57,6 +57,9 @@ def test_reimbursement_route_effect_standing_off_fence_and_restore(index, key, n
     assert domain_rows() == before
     w.disabled = True
     probe(w)
+    # With the module off the extension still commits, but the claim reminder is not enqueued:
+    # notices.enqueue_locked sends nothing unless events and event_reimbursements are both on.
+    w.check, w.audit, _ = assertions(op, objects, body, silenced=True)
     extended = success(w)
     written = domain_rows()
     switch(space, key, original=original)

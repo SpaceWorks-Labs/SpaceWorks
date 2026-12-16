@@ -47,6 +47,23 @@ def test_legacy_raw_main_install_sh_is_a_stub_for_the_release_asset():
     assert subprocess.run([SH, "-n", str(ROOT / "install.sh")]).returncode == 0
 
 
+@pytest.mark.parametrize("bad_repo", [
+    "../evil/repo", "owner/..", "owner/repo/extra", "owner/repo?x=1", "owner/repo#frag", "not a/repo", "-bad/repo",
+])
+def test_legacy_install_sh_refuses_unsafe_repository_slugs_before_network(tmp_path, bad_repo):
+    bins = tmp_path / "bin"
+    bins.mkdir()
+    curl = bins / "curl"
+    curl.write_text('#!/bin/sh\necho "$*" >> "$CURL_LOG"\nexit 22\n')
+    curl.chmod(0o755)
+    log = tmp_path / "curl.log"
+    env = {**os.environ, "PATH": f"{bins}{os.pathsep}{os.environ['PATH']}", "CURL_LOG": str(log),
+           "SPACEWORKS_REPOSITORY": bad_repo}
+    res = subprocess.run([SH, str(ROOT / "install.sh")], env=env, capture_output=True, text=True, timeout=10)
+    assert res.returncode == 64
+    assert not log.exists()
+
+
 def test_release_workflow_publishes_signed_installer_assets():
     workflow = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
     assets = workflow["jobs"]["assets"]

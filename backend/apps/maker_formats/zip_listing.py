@@ -25,10 +25,11 @@ def _name(raw, flags):
         value = raw.decode("utf-8" if flags & 0x800 else "cp437")
     except UnicodeError as exc:
         raise FormatError("unsafe_archive_path") from exc
-    if (not value or value.startswith(("/", "\\")) or "\\" in value or ":" in value or
-            any(unicodedata.category(c).startswith("C") for c in value)):
-        raise FormatError("unsafe_archive_path")
     normalized = unicodedata.normalize("NFKC", value)
+    for form in (value, normalized):
+        if (not form or form.startswith(("/", "\\")) or "\\" in form or ":" in form or
+                any(unicodedata.category(c).startswith("C") for c in form)):
+            raise FormatError("unsafe_archive_path")
     if any(part in {"..", ".", ""} for part in normalized.rstrip("/").split("/")):
         raise FormatError("unsafe_archive_path")
     return normalized

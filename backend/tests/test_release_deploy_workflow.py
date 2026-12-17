@@ -1,5 +1,6 @@
 """The only server runner job consumes a published version without checking out code."""
 from pathlib import Path
+import re
 
 import yaml
 
@@ -42,10 +43,25 @@ def test_multiarchitecture_build_and_queued_deploy_rechecks_main():
     workflow = yaml.safe_load((WORKFLOWS / "release.yml").read_text())
     jobs = workflow["jobs"]
     steps = jobs["publish"]["steps"]
-    assert any(step.get("uses") == "docker/setup-qemu-action@v3" for step in steps)
-    build = next(step for step in steps if step.get("uses") == "docker/build-push-action@v6")
+    assert any(re.fullmatch(r"docker/setup-qemu-action@[0-9a-f]{40}", step.get("uses", "")) for step in steps)
+    build = next(step for step in steps if re.fullmatch(r"docker/build-push-action@[0-9a-f]{40}", step.get("uses", "")))
     assert build["with"]["platforms"] == "linux/amd64,linux/arm64"
     assert jobs["promote-latest"]["outputs"]["eligible"] == "${{ steps.head.outputs.current }}"
     deploy = jobs["deploy"]["steps"][0]["run"]
     assert deploy.index("/commits/main") < deploy.index("scripts/update.sh")
     assert '"${BASH_REMATCH[1]}" != "$GITHUB_SHA"' in deploy
+
+
+def test_every_release_github_action_is_pinned_to_a_commit_sha():
+    files = [WORKFLOWS / "release.yml", ROOT / ".github/actions/promote-release/action.yml"]
+    for path in files:
+        document = yaml.safe_load(path.read_text())
+        steps = (
+            document["runs"]["steps"]
+            if "runs" in document
+            else [step for job in document["jobs"].values() for step in job.get("steps", [])]
+        )
+        for step in steps:
+            uses = step.get("uses")
+            if uses and not uses.startswith("./"):
+                assert re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[0-9a-f]{40}", uses), f"{path}: {uses}"

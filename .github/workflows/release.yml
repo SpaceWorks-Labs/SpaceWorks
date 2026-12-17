@@ -28,7 +28,7 @@ jobs:
       registry_owner: ${{ steps.release.outputs.registry_owner }}
       release: ${{ steps.release.outputs.release }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Build release identifiers
         id: release
@@ -57,24 +57,24 @@ jobs:
             dockerfile: frontend/Dockerfile
             image: spaceworks-frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # The frontend image's build context is ./frontend; /docs reads docs/ through this copy.
       - name: Snapshot docs into the frontend build context
         if: matrix.image == 'spaceworks-frontend'
         run: node frontend/scripts/docs-snapshot.mjs
 
-      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: docker/metadata-action@v5
+      - uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
         id: meta
         with:
           images: ghcr.io/${{ needs.prepare.outputs.registry_owner }}/${{ matrix.image }}
@@ -83,7 +83,7 @@ jobs:
             type=raw,value=sha-${{ needs.prepare.outputs.short_sha }}
 
       - name: Build and publish ${{ matrix.image }}
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: ./${{ matrix.context }}
           file: ./${{ matrix.dockerfile }}
@@ -118,9 +118,9 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: sigstore/cosign-installer@v3.7.0
+      - uses: sigstore/cosign-installer@dc72c7d5c4d10cd6bcb8cf6e3fd625a9e5e537da # v3.7.0
         with:
           cosign-release: v2.4.1
 
@@ -134,7 +134,7 @@ jobs:
           cd release-assets
           cosign sign-blob --yes --output-signature SHA256SUMS.sig --output-certificate SHA256SUMS.pem SHA256SUMS
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-assets
           path: release-assets/*
@@ -151,14 +151,14 @@ jobs:
     steps:
       - name: Download installer assets
         if: needs.prepare.outputs.release == 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: release-assets
           path: release-assets
 
       - name: Create GitHub Release
         if: needs.prepare.outputs.release == 'true'
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
           files: release-assets/*
           tag_name: ${{ needs.prepare.outputs.tag }}
@@ -188,7 +188,7 @@ jobs:
       group: main-release-promotion
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Promote the current release
         id: head
         uses: ./.github/actions/promote-release
@@ -259,7 +259,7 @@ jobs:
       contents: read
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.prepare.outputs.revision }}
           persist-credentials: false
@@ -277,7 +277,7 @@ jobs:
       contents: read
     timeout-minutes: 2
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
           persist-credentials: false

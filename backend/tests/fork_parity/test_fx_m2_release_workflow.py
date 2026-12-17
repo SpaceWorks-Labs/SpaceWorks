@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -32,7 +33,7 @@ def test_hosted_frontend_checks_the_published_sha_independently(jobs):
     )
     assert jobs["prepare"]["outputs"]["revision"] == "${{ github.sha }}"
     checkout, checker = frontend["steps"]
-    assert checkout["uses"] == "actions/checkout@v4"
+    assert re.fullmatch(r"actions/checkout@[0-9a-f]{40}", checkout["uses"])
     assert checkout["with"] == {
         "ref": "${{ needs.prepare.outputs.revision }}",
         "persist-credentials": False,

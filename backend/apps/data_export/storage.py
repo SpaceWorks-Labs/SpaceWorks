@@ -1,4 +1,6 @@
 from apps.storage_clients import s3_client
+from apps.constants import PRIVATE_NO_STORE
+
 """Private object-storage operations for completed export archives."""
 
 import logging
@@ -111,7 +113,7 @@ def signed_archive_url(object_key, ttl_seconds):
             "get_object", Params={
                 "Bucket": settings.AWS_STORAGE_BUCKET_NAME, "Key": object_key,
                 "ResponseContentDisposition": 'attachment; filename="spaceworks-personal-data.zip"',
-                "ResponseCacheControl": "private, no-store",
+                "ResponseCacheControl": PRIVATE_NO_STORE,
             }, ExpiresIn=ttl_seconds,
         )
     except (ResponseParserError, BotoCoreError, ClientError) as exc:

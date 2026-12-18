@@ -4,7 +4,7 @@ A copy verified once can still rot, be truncated or be replaced on a cold target
 re-reads verified copies older than `REVERIFY_AFTER` and compares them with the journal
 digest again. A mismatch is not repaired silently: the row returns to `pending` so the
 push uploads a fresh copy, and the event is logged critical and audited. A transport
-failure proves nothing either way and only records its code.
+failure records its code and defers another attempt.
 
 This does NOT prove an archive restores -- that needs the platform `age` identity, which
 lives only on the host.
@@ -25,19 +25,22 @@ from apps.backup.models import BackupDestinationUpload
 
 logger = logging.getLogger(__name__)
 REVERIFY_AFTER = timedelta(days=30)
+UNREADABLE_CODES = {
+    "digest_mismatch", "NoSuchKey", "s3_NoSuchKey", "s3_NotFound", "s3_404",
+    "s3_AccessDenied", "s3_403", "s3_InvalidObjectState",
+}
 
 
 def reverify_offsite_copies(limit=5):
-    cutoff = timezone.now() - REVERIFY_AFTER
-    rows = list(
-        BackupDestinationUpload.objects.select_related("destination")
-        .filter(
-            state=BackupDestinationUpload.State.BYTES_VERIFIED,
-            verified_at__lte=cutoff,
+    now = timezone.now()
+    verified = BackupDestinationUpload.objects.filter(state=BackupDestinationUpload.State.BYTES_VERIFIED)
+    rows = (
+        verified.select_related("destination").filter(
+            verified_at__lte=now - REVERIFY_AFTER, next_attempt_at__lte=now,
             destination__enabled=True,
             destination__retired_at__isnull=True,
         )
-        .order_by("verified_at", "pk")[:limit]
+        .order_by("pk")[:bounded.limit(limit)]
     )
     checked = 0
     for row in bounded.page(rows, "offsite-reverify"):
@@ -49,22 +52,20 @@ def reverify_offsite_copies(limit=5):
                 expected_size=row.expected_size_bytes, expected_sha256=row.expected_sha256,
             )
         except offsite_client.OffsiteDestinationError as exc:
-            if exc.code == "digest_mismatch":
-                _requeue(row.pk)
+            if exc.code in UNREADABLE_CODES:
+                _requeue(row.pk, exc.code)
             else:
-                BackupDestinationUpload.objects.filter(pk=row.pk).update(
-                    last_error_code=exc.code[:64]
+                verified.filter(pk=row.pk).update(
+                    last_error_code=exc.code[:64], next_attempt_at=now + timedelta(hours=6),
                 )
             continue
-        BackupDestinationUpload.objects.filter(
-            pk=row.pk, state=BackupDestinationUpload.State.BYTES_VERIFIED
-        ).update(verified_at=timezone.now(), last_error_code="")
+        verified.filter(pk=row.pk).update(verified_at=timezone.now(), last_error_code="")
         checked += 1
     return checked
 
 
 @transaction.atomic
-def _requeue(upload_id):
+def _requeue(upload_id, code):
     row = BackupDestinationUpload.objects.select_for_update().get(pk=upload_id)
     if row.state != BackupDestinationUpload.State.BYTES_VERIFIED:
         return
@@ -74,7 +75,7 @@ def _requeue(upload_id):
     row.verified_sha256 = ""
     row.attempts = 0
     row.next_attempt_at = timezone.now()
-    row.last_error_code = "reverify_digest_mismatch"
+    row.last_error_code = f"reverify_{code}"[:64]
     row.save()
     logger.critical(
         "backup_offsite_copy_corrupted",

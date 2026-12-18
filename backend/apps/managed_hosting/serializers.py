@@ -47,11 +47,15 @@ class OverLimitSpaceSerializer(serializers.Serializer):
 
 
 class HostingPlanPatchResultSerializer(HostingPlanSerializer):
-    over_limit = OverLimitSpaceSerializer(many=True, help_text="Spaces on this plan above its new limits (max 50).")
+    over_limit = OverLimitSpaceSerializer(many=True, help_text="Up to 50 affected spaces, ordered by makerspace ID.")
+    over_limit_total = serializers.IntegerField(required=False, min_value=0,
+                                                help_text="Total affected spaces when the full preview runs.")
+    checked = serializers.IntegerField(required=False, min_value=0,
+                                       help_text="Assignments checked when the full preview runs.")
     dry_run = serializers.BooleanField(help_text="True when this was a preview (`?dry_run=true`): nothing was saved.")
 
     class Meta(HostingPlanSerializer.Meta):
-        fields = (*HostingPlanSerializer.Meta.fields, "over_limit", "dry_run")
+        fields = (*HostingPlanSerializer.Meta.fields, "over_limit", "over_limit_total", "checked", "dry_run")
 
 
 class HostingPlanAssignmentSerializer(serializers.Serializer):

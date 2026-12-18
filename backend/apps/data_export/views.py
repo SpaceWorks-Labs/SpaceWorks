@@ -1,5 +1,6 @@
 from django.utils.translation import gettext
 from apps.operations.durable_dispatch import dispatch
+from django.conf import settings
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -23,9 +24,13 @@ from apps.data_export.serializers import (
 from apps.data_export.tasks import run_data_export_task
 from apps.data_export.throttles import DataExportCreateThrottle
 from apps.makerspaces.models import Makerspace
+from apps.constants import PRIVATE_NO_STORE
 
 
 def _authorized_makerspace(actor, makerspace_id):
+    if settings.DATA_EXPORT_CONCEAL_FORBIDDEN:
+        if not rbac.can(actor, rbac.Action.MANAGE_MAKERSPACE, makerspace_id):
+            raise NotFound()
     makerspace = get_object_or_404(Makerspace, pk=makerspace_id)
     require_action(actor, rbac.Action.MANAGE_MAKERSPACE, makerspace.pk)
     return makerspace
@@ -36,9 +41,12 @@ def _is_superadmin(actor):
 
 
 def _staff_jobs(actor):
-    return rbac.scope_by_action(
+    jobs = rbac.scope_by_action(
         actor, rbac.Action.MANAGE_MAKERSPACE, DataExportJob.objects.all(),
     ).exclude(fidelity="SUBJECT")
+    if settings.DATA_EXPORT_CONCEAL_FORBIDDEN and not _is_superadmin(actor):
+        return jobs.filter(fidelity="REDACTED")
+    return jobs
 
 
 class DataExportListCreateView(APIView):
@@ -47,7 +55,11 @@ class DataExportListCreateView(APIView):
     @extend_schema(
         tags=["Data exports"],
         summary="List makerspace data-export jobs",
-        responses={200: DataExportJobSerializer(many=True), 403: OpenApiResponse(description="MANAGE_MAKERSPACE is required.")},
+        responses={
+            200: DataExportJobSerializer(many=True),
+            403: OpenApiResponse(description="MANAGE_MAKERSPACE is required."),
+            404: OpenApiResponse(description="Makerspace not found or concealed."),
+        },
     )
     def get(self, request, makerspace_id):
         _authorized_makerspace(request.user, makerspace_id)
@@ -64,6 +76,7 @@ class DataExportListCreateView(APIView):
         responses={
             201: DataExportJobSerializer,
             400: OpenApiResponse(description="Invalid fidelity or quota/module policy failure."),
+            404: OpenApiResponse(description="Makerspace not found or concealed."),
             403: OpenApiResponse(description="MANAGE_MAKERSPACE is required."),
             429: OpenApiResponse(description="Export creation rate limit exceeded."),
             503: inline_serializer(
@@ -185,7 +198,7 @@ class DataExportDownloadView(APIView):
         response = FileResponse(body, content_type=content_type, as_attachment=True, filename=filename)
         if job.accounted_size_bytes:
             response["Content-Length"] = str(job.accounted_size_bytes)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         response["X-Content-Type-Options"] = "nosniff"
         response["Referrer-Policy"] = "no-referrer"
         return response

@@ -4,6 +4,7 @@ from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.audit import services as audit
@@ -41,8 +42,7 @@ def validate(space_id, ids):
 
 def replace(space, invoice_id, ids, *, actor):
     with tenant_write(space.pk), transaction.atomic():
-        from apps.makerspaces.models import Makerspace
-        Makerspace.objects.select_for_update(no_key=True).get(pk=space.pk)
+        lock_makerspace(space.pk, role="write", no_key=True)
         actor = User.objects.get(pk=actor.pk)
         # Recheck under the write transaction; the HTTP admission alone is not a grant.
         if not rbac.can(actor, rbac.Action.MANAGE_MAKERSPACE, space.pk):

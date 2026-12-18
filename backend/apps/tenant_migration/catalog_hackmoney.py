@@ -3,7 +3,8 @@
 Imported by the programme catalogue files with one explicit line each, after L21b's, so the
 programme guards (field snapshot, dataset, authority, uniqueness, purge) see these rows exactly
 like the other judging rows. User edges are classified in `accounts/merge_registry_rows_hackmoney.py`.
-A prize claim's payee details and PAN are always-encrypted scoped PII and travel only as envelopes.
+PORTABLE exports carry a prize claim's payee details and PAN as encrypted envelopes.
+REDACTED exports omit both fields.
 """
 
 _DEF = 'Authored round or event configuration; it travels as data and grants no target authority.'

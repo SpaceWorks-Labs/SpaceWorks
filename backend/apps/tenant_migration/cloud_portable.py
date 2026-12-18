@@ -83,7 +83,7 @@ def ensure_qualified():
 
 
 def check_allocations():
-    for _database, guard in _allocated.get().values():
+    for _database, guard, _alias in _allocated.get().values():
         guard.assert_valid()
 
 
@@ -119,7 +119,7 @@ def allocate(alias, *, migrate=False):
             if name in _allocated.get():
                 continue
             configuration = as_database(spec)
-            token = _allocated.set({**_allocated.get(), name: (configuration, guard)})
+            token = _allocated.set({**_allocated.get(), name: (configuration, guard, alias)})
             try:
                 _reset(database, identity, guard)
                 _register_alias(alias, name, configuration)
@@ -160,9 +160,12 @@ def _reset(database, identity, guard):
 
 def prepare_source_restore(using):
     """Data-only source capture uses the exact installed migration schema."""
+    configuration = connections.databases.get(using, {})
+    allocation = _allocated.get().get(configuration.get("NAME"))
+    if using == "default" or allocation is None or allocation[2] != using:
+        raise ScratchUnavailable("The source restore requires an allocated scratch database.")
     check_allocations()
-    connection = connections[using]
-    with connection.cursor() as cursor:
+    with connections[using].cursor() as cursor:
         tables = sorted(registered_tables())
         for table in tables:
             cursor.execute(sql.SQL("ALTER TABLE public.{} DISABLE TRIGGER USER").format(sql.Identifier(table)))

@@ -1,3 +1,4 @@
+from apps.core.lock_order import lock_makerspace
 from apps.backup.capture_managers import every_row
 """Reviewed authored-content/namespace portability for the public profile contract."""
 
@@ -70,8 +71,7 @@ def prepare_import_handle(row, reservations=None):
     if owner_key[0] == "user":
         every_row(get_user_model()).select_for_update(no_key=True).get(pk=owner_key[1])
     else:
-        from apps.makerspaces.models import Makerspace
-        Makerspace.objects.select_for_update().get(pk=owner_key[1])
+        lock_makerspace(owner_key[1], role="lock_only")
     lock_names(handle)
     if PublicHandle.objects.filter(**{f"{owner_key[0]}_id": owner_key[1]}).exists() or not name_available(handle):
         return False

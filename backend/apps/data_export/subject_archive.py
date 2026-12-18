@@ -13,6 +13,8 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db import connection, transaction
 from django.utils import timezone
 
+from apps.accounts.staff_identity import actor_ids_for
+
 from . import REGISTRY_VERSION
 from .archive import source_value, transform_value
 from .datasets import DATASETS
@@ -22,7 +24,9 @@ from .subject_selectors import subject_query
 from .types import Fidelity, Redacted
 
 
-def project_subject_row(dataset, row, subject_id):
+def project_subject_row(dataset, row, subject_id, *, subject_ids=None):
+    if subject_ids is None:
+        subject_ids = {subject_id}
     result = {}
     for column in dataset.columns:
         source = column.sources[0]
@@ -39,7 +43,7 @@ def project_subject_row(dataset, row, subject_id):
         model_field = row._meta.get_field(source)
         related = getattr(model_field, "related_model", None)
         if related is not None and related._meta.label == "accounts.User":
-            value = value if value == subject_id else None
+            value = value if value in subject_ids else None
         if source.endswith("_actor_snapshot"):
             value = None
         if (dataset.model, source) in EXTERNAL_REFERENCES:
@@ -78,6 +82,7 @@ def build_subject_archive(job, *, monotonic=time.monotonic):
             snapshot = timezone.now()
             from apps.operations.cloud_jobs.admission import assert_export
             assert_export(job)
+            subject_ids = actor_ids_for(job.requested_by)
             for dataset in DATASETS.values():
                 if dataset.fidelity is not Fidelity.PORTABLE:
                     continue
@@ -92,7 +97,7 @@ def build_subject_archive(job, *, monotonic=time.monotonic):
                     for row in query.order_by("pk").iterator(chunk_size=settings.DATA_EXPORT_PAGE_SIZE):
                         if monotonic() >= deadline:
                             raise ExportDeadlineExceeded(dataset.path, sum(counts.values()) + count)
-                        value = project_subject_row(dataset, row, job.requested_by_id)
+                        value = project_subject_row(dataset, row, job.requested_by_id, subject_ids=subject_ids)
                         if count:
                             output.write(b",")
                         output.write(json.dumps(value, cls=DjangoJSONEncoder, ensure_ascii=False).encode())

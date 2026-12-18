@@ -1,5 +1,3 @@
-from apps.operations.cloud_jobs import bounded
-from apps.operations.durable_dispatch import dispatch
 """Bounded retention jobs for tenant-import rows, archives, and object journals."""
 
 import logging
@@ -10,6 +8,8 @@ from django.db.models import CharField, Exists, OuterRef, Q, Value
 from django.db.models.functions import Cast, Concat
 from django.utils import timezone
 
+from apps.operations.cloud_jobs import bounded
+from apps.operations.durable_dispatch import dispatch
 from apps.operations.models import PeriodicTaskRun
 
 from .archive_retention import schedule_import_archive_unlink
@@ -27,13 +27,14 @@ CLEANUP_LEASE_DURATION = timedelta(minutes=15)
 FINALIZATION_SWEEP_LEASE_DURATION = timedelta(minutes=5)
 MATERIALIZATION_RESUME_GRACE = timedelta(minutes=2)
 DEFAULT_CLEANUP_BATCH_SIZE = 100
+RUNNING_STATES = (TenantImportJob.Status.MATERIALIZING, TenantImportJob.Status.FINALIZING)
 
 
 logger = logging.getLogger(__name__)
 
 
 def cleanup_expired_import_jobs(*, now=None, batch_size=DEFAULT_CLEANUP_BATCH_SIZE):
-    """Delete pre-tenant jobs and expire archives retained by terminal target jobs."""
+    """Expire terminal archives and abandoned uploads, keeping claimed runs intact."""
     batch_size = bounded.limit(batch_size)
     cleanup_at = now or timezone.now()
     if not _claim_named_cleanup_lease(CLEANUP_LEASE_NAME, cleanup_at):
@@ -41,6 +42,7 @@ def cleanup_expired_import_jobs(*, now=None, batch_size=DEFAULT_CLEANUP_BATCH_SI
 
     candidates = list(
         TenantImportJob.objects.filter(expires_at__lte=cleanup_at)
+        .exclude(status__in=RUNNING_STATES)
         .filter(
             Q(target_makerspace__isnull=True)
             | (
@@ -57,7 +59,9 @@ def cleanup_expired_import_jobs(*, now=None, batch_size=DEFAULT_CLEANUP_BATCH_SI
     if delete_ids:
         from .object_import import rollback_import_objects
 
-        for job in bounded.page(TenantImportJob.objects.filter(pk__in=delete_ids), "import-delete-jobs"):
+        for job in bounded.page(TenantImportJob.objects.filter(
+            pk__in=delete_ids, status__in=TenantImportJob.TERMINAL_STATUSES,
+        ), "import-delete-jobs"):
             rollback_import_objects(job)
 
     with transaction.atomic():
@@ -74,7 +78,7 @@ def cleanup_expired_import_jobs(*, now=None, batch_size=DEFAULT_CLEANUP_BATCH_SI
         ).order_by("pk"))
         delete_ids, cleared = [], 0
         for job in bounded.items(locked):
-            if job.expires_at > cleanup_at:
+            if job.expires_at > cleanup_at or job.status in RUNNING_STATES:
                 continue
             if job.target_makerspace_id is None:
                 delete_ids.append(job.pk)
@@ -108,6 +112,7 @@ def cleanup_abandoned_import_objects(*, now=None, batch_size=DEFAULT_CLEANUP_BAT
             ),
             import_objects__state__in=("staged", "promoted", "verified", "failed"),
         )
+        .exclude(status__in=RUNNING_STATES)
         .order_by("updated_at", "pk")
         .values_list("pk", flat=True)
         .distinct()[:batch_size]

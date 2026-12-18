@@ -52,6 +52,9 @@ def scheduled_space_backups_task(self):
 
 @shared_task(bind=True, max_retries=0)
 def purge_expired_backup_archives_task(self):
+    from apps.backup.restore_diff import purge_stored_credential_samples
+
+    purge_stored_credential_samples()
     return purge_expired_archives()
 
 

@@ -6,7 +6,7 @@ from .insertion_errors import ImportVerificationError
 from .references import (AUDIT_TARGET_DISPOSITIONS, SOURCE_LOCAL_SNAPSHOT_FIELDS,
                          DISCRIMINATOR_REFERENCES, PAYMENT_SUBJECT_REFERENCES, normalize_audit_target_type)
 from .audit_references import AuditReferenceDisposition
-from .semantic_remap import _remap_notification_url
+from .semantic_remap import _remap_notification_url, remap_quiz_form_key
 
 
 def _semantic_field_names(label):
@@ -21,6 +21,8 @@ def _semantic_field_names(label):
         names.append("owner_user_id")
     elif label == "audit.AuditLog":
         names.extend(("target_type", "target_id"))
+    elif label == "forms_quiz.FormVersion":
+        names.append("form_key")
     elif label == "notifications.Notification":
         names.append("url_path")
     elif label == "hardware_requests.PublicToolLoan":
@@ -75,6 +77,9 @@ def _verify_semantic_row(label, source, actual, pk_map, references):
             )
             if str(actual["target_id"]) != str(expected):
                 raise ImportVerificationError("An audit target reference is invalid.")
+    elif label == "forms_quiz.FormVersion":
+        if actual["form_key"] != remap_quiz_form_key(source["form_key"], pk_map):
+            raise ImportVerificationError("A quiz version key was not remapped.")
     elif label == "notifications.Notification":
         expected = _remap_notification_url(source["url_path"], pk_map)
         if actual["url_path"] != expected:

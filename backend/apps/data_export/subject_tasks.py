@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from apps.accounts import rbac
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
 from . import services
@@ -36,6 +37,7 @@ def sweep_subject_exports_task():
             if job.status == DataExportJob.Status.RUNNING:
                 if job.deadline_at and job.deadline_at < timezone.now():
                     with transaction.atomic():
+                        lock_makerspaces((job.makerspace_id,), role="write")
                         locked = rbac.scope_for_scheduled_work(
                             DataExportJob.objects.all(), makerspace_id=job.makerspace_id,
                         ).select_for_update().get(pk=job.pk)

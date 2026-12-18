@@ -9,6 +9,7 @@ says where to run it.
 """
 
 from django.utils.translation import gettext
+import logging
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
@@ -22,6 +23,7 @@ from apps.admin_api.permissions import IsActiveSuperAdmin
 from apps.audit import services as audit
 from apps.makerspaces.models import Makerspace
 from apps.openapi_errors import errors
+from apps.operations.durable_dispatch import resident_delivery
 
 from .models import PlatformBackupSettings
 from .models_drill import RestoreDrillReport
@@ -29,11 +31,19 @@ from .restore_drill import drills_configured, latest_restorable_archive
 
 TAGS = ["Backup"]
 KEY_ROTATION_HINT = "On the server: manage.py backup_keys (see docs/self-hosting.md, key rotation)."
+logger = logging.getLogger(__name__)
 
 
 class DrillConflict(APIException):
     status_code = status.HTTP_409_CONFLICT
     default_code = "drill_unavailable"
+
+
+def _worker_unavailable():
+    return Response(
+        {"detail": gettext("The backup worker is unavailable."), "code": "backup_worker_unavailable"},
+        status=status.HTTP_503_SERVICE_UNAVAILABLE,
+    )
 
 
 class RestoreDrillReportSerializer(serializers.ModelSerializer):
@@ -88,7 +98,7 @@ class RestoreDrillListView(RecentReauthenticationMixin, GenericAPIView):
         return self.get_paginated_response(RestoreDrillReportSerializer(page, many=True).data)
 
     @extend_schema(tags=TAGS, summary="Run a restore drill of one space now",
-                   request=DrillRunSerializer, responses={202: DrillQueuedSerializer, **errors(400, 401, 403, 404, 409)})
+                   request=DrillRunSerializer, responses={202: DrillQueuedSerializer, **errors(400, 401, 403, 404, 409, 503)})
     def post(self, request):
         body = DrillRunSerializer(data=request.data)
         body.is_valid(raise_exception=True)
@@ -100,8 +110,14 @@ class RestoreDrillListView(RecentReauthenticationMixin, GenericAPIView):
             raise DrillConflict(gettext("This space has no backup a drill can open yet. Back it up first."))
         from .tasks import run_restore_drill_now_task
 
+        if not resident_delivery():
+            return _worker_unavailable()
+        try:
+            run_restore_drill_now_task.delay(str(archive.pk), request.user.pk)
+        except Exception:
+            logger.warning("backup_drill_dispatch_failed", extra={"archive_id": str(archive.pk)})
+            return _worker_unavailable()
         audit.record(request.user, "backup.drill_requested", makerspace=space, target=archive)
-        run_restore_drill_now_task.delay(str(archive.pk), request.user.pk)
         return Response({"makerspace_id": space.pk, "archive_id": archive.pk, "status": "queued"},
                         status=status.HTTP_202_ACCEPTED)
 

@@ -61,6 +61,7 @@ def _assert_source_gate_state(makerspace_id):
     raise SourceMigrationGateClosed(
         "This makerspace is temporarily frozen for tenant migration.",
         purpose=gate.purpose,
+        source_state=gate.state,
     )
 
 
@@ -86,9 +87,14 @@ def boundary_tenant_write(makerspace_id):
             _boundary_shared_locks.reset(token)
 
 
+def has_held_tenant_boundary(makerspace_id):
+    """Whether this context already holds admission through the outer operation."""
+    return int(makerspace_id) in _boundary_shared_locks.get()
+
+
 def require_held_tenant_boundary(makerspace_id):
     """Require the caller's tenant boundary to remain held through the write."""
-    if int(makerspace_id) not in _boundary_shared_locks.get():
+    if not has_held_tenant_boundary(makerspace_id):
         raise SourceMigrationGateUnavailable(gettext("The source migration write gate is unavailable."))
 
 

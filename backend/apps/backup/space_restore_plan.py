@@ -54,6 +54,20 @@ def file_name(label):
     return f"{label.lower().replace('.', '_')}.json"
 
 
+def safe_object_path(objects_root, item):
+    kind = item.get("bucket_kind") if isinstance(item, dict) else None
+    key = item.get("key") if isinstance(item, dict) else None
+    if kind not in ("private", "public_image") or not isinstance(key, str) or (
+        any(part in {"", ".", ".."} for part in key.split("/")) or any(char in key for char in "\\:\0")
+    ):
+        raise SpaceRestoreError("archive_unreadable", "The archive contains an invalid object locator.")
+    base = objects_root.absolute() / kind
+    path = (base / key).resolve()
+    if not path.is_relative_to(base) or path == base:
+        raise SpaceRestoreError("archive_unreadable", "The archive contains an invalid object locator.")
+    return path
+
+
 class SpaceArchive:
     """Read-only view of one decrypted per-space archive directory."""
 
@@ -84,10 +98,14 @@ class SpaceArchive:
         return self._load(path, list) if path.exists() else []
 
     def objects(self):
-        return list(self.manifest.get("storage", {}).get("objects", []))
+        storage = self.manifest.get("storage", {})
+        objects = storage.get("objects", []) if isinstance(storage, dict) else None
+        if not isinstance(objects, list):
+            raise SpaceRestoreError("archive_unreadable", "The archive object manifest has the wrong shape.")
+        return objects
 
     def object_path(self, item):
-        return self.root / "objects" / item["bucket_kind"] / item["key"]
+        return safe_object_path(self.root / "objects", item)
 
     @staticmethod
     def _load(path, kind):

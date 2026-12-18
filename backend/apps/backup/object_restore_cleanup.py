@@ -1,23 +1,27 @@
 """Cleanup of rollback bytes after a restore has reached a terminal stage."""
 
 import logging
+from contextlib import nullcontext
 
 from django.db import connection, transaction
 from django.utils import timezone
+from rest_framework.exceptions import NotFound
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspace_rows
+from apps.core.makerspace_admission import archived_write_authority, retain_admission
 from apps.operations.cloud_jobs import bounded
 from apps.operations.models_cloud_jobs import CloudTaskState
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
 from apps.tenant_migration.gate_locks import SOURCE_GATE_LOCK_NAMESPACE
-from apps.tenant_migration.gate_runtime import assert_write_allowed
+from apps.tenant_migration.gate_runtime import has_tenant_lock_key
 
 from .models import DeploymentRecoveryState, RestoreOperation, RestoreRollbackObject
 from .operation_lock import OperationLockUnavailable, deployment_operation_lock
 
 logger = logging.getLogger(__name__)
 TERMINAL = (RestoreOperation.Stage.COMPLETED, RestoreOperation.Stage.RESTORED_QUARANTINED)
-SETTLED = (*TERMINAL, RestoreOperation.Stage.FAILED, RestoreOperation.Stage.ABORTED)
+RESTORE_CLEANUP_STAGES = (*TERMINAL, RestoreOperation.Stage.FAILED, RestoreOperation.Stage.ABORTED)
 HOST_CURSOR_KEY = "backup.rollback_cleanup.host"
 
 
@@ -29,7 +33,7 @@ def cleanup_expired_rollback_objects(limit=100):
         with deployment_operation_lock(blocking=False) as guard:
             acquired = True
             candidates = RestoreRollbackObject.objects.filter(
-                expires_at__lte=timezone.now(), restore__stage__in=SETTLED,
+                expires_at__lte=timezone.now(), restore__stage__in=RESTORE_CLEANUP_STAGES,
             )
             if bounded.active():
                 return _clean(candidates, limit=limit, guard=guard, scheduled=True)
@@ -92,18 +96,19 @@ def _clean(candidates, *, limit, guard, scheduled):
 
 @transaction.atomic
 def _clean_row(object_id, makerspace_id, *, guard, scheduled):
-    from . import object_restore, storage
-    from apps.makerspaces import limits
-
+    space = None
     if makerspace_id is not None:
+        if not has_tenant_lock_key(makerspace_id):
+            return False
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_try_advisory_xact_lock_shared(%s, %s)",
                            [SOURCE_GATE_LOCK_NAMESPACE, makerspace_id])
             if not cursor.fetchone()[0]:
                 return False
         try:
-            assert_write_allowed(makerspace_id)
-        except SourceMigrationGateClosed:
+            space = lock_makerspace_rows((makerspace_id,), role="write", no_key=True,
+                                         archived_cleanup=(makerspace_id,)).get()
+        except (SourceMigrationGateClosed, NotFound):
             return False
     row = RestoreRollbackObject.objects.select_for_update().filter(
         pk=object_id, makerspace_id=makerspace_id,
@@ -112,15 +117,29 @@ def _clean_row(object_id, makerspace_id, *, guard, scheduled):
         return False
     restore = RestoreOperation.objects.select_for_update().get(pk=row.restore_id)
     recovery = DeploymentRecoveryState.objects.select_for_update().filter(pk=1).first()
-    if restore.stage not in SETTLED or recovery is None:
+    if restore.stage not in RESTORE_CLEANUP_STAGES or recovery is None:
         return False
     if recovery.mode != DeploymentRecoveryState.Mode.NORMAL and not (
         not scheduled and recovery.mode == DeploymentRecoveryState.Mode.QUARANTINED
         and recovery.active_restore_id == restore.pk and restore.stage == RestoreOperation.Stage.RESTORED_QUARANTINED
     ):
         return False
-    if RestoreOperation.objects.exclude(stage__in=SETTLED).exists():
+    if RestoreOperation.objects.exclude(stage__in=RESTORE_CLEANUP_STAGES).exists():
         return False
+
+    if space is None:
+        authority = nullcontext()
+    elif space.archived_at is not None:
+        authority = archived_write_authority(space, "archived_cleanup")
+    else:
+        authority = retain_admission((space.pk,))
+    with authority:
+        return _delete_locked(row, restore, space, guard=guard, scheduled=scheduled)
+
+
+def _delete_locked(row, restore, space, *, guard, scheduled):
+    from . import object_restore, storage
+    from apps.makerspaces import limits
 
     _check(guard)
     client = None
@@ -134,7 +153,7 @@ def _clean_row(object_id, makerspace_id, *, guard, scheduled):
                                  VersionId=row.source_version_id)
     except Exception:
         logger.warning("rollback_object_cleanup_failed",
-                       extra={"error_code": "storage_unavailable", "rollback_object_id": object_id})
+                       extra={"error_code": "storage_unavailable", "rollback_object_id": row.pk})
         if not scheduled:
             raise
         return False
@@ -142,9 +161,9 @@ def _clean_row(object_id, makerspace_id, *, guard, scheduled):
         if client is not None and hasattr(client, "close"):
             client.close()
     _check(guard)
-    if row.makerspace_id and row.size_bytes:
-        limits.free_storage(row.makerspace, row.size_bytes)
-    audit.record(None, "backup.rollback_object_pruned", makerspace=row.makerspace, target=row,
+    if space is not None and row.size_bytes:
+        limits.free_storage(space, row.size_bytes)
+    audit.record(None, "backup.rollback_object_pruned", makerspace=space, target=row,
                  meta={"restore_id": str(restore.pk), "size_bytes": row.size_bytes})
     row.delete()
     return True

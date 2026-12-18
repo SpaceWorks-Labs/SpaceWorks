@@ -7,7 +7,7 @@ live progress. Every POST needs the /control/ re-authentication step-up.
 """
 
 from django.contrib import admin, messages
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError as DjangoValidationError
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
@@ -18,7 +18,7 @@ from apps.accounts.reauthentication import require_recent_reauth
 
 from .models import BackupArchive, BackupRunCoverage, MakerspaceRestoreOperation
 from . import space_restore_services as services
-from django.utils.translation import gettext_lazy
+from django.utils.translation import gettext, gettext_lazy
 
 
 def restore_timeline(space):
@@ -97,7 +97,11 @@ class MakerspaceBackupAdminMixin:
                 _dispatch(archive)
                 self.message_user(request, "Backup started. It appears in the timeline when it completes.")
             elif action == "restore":
-                archive = get_object_or_404(BackupArchive, pk=request.POST.get("archive_id"))
+                try:
+                    archive = get_object_or_404(BackupArchive, pk=request.POST.get("archive_id"))
+                except DjangoValidationError:
+                    self.message_user(request, gettext("That restore point does not exist."), messages.ERROR)
+                    return redirect(reverse("admin:makerspaces_makerspace_backup", args=[space.pk]))
                 op = services.request_restore(request.user, space, archive)
                 return redirect(reverse("admin:makerspaces_makerspace_space_restore", args=[space.pk, op.pk]))
         except APIException as exc:

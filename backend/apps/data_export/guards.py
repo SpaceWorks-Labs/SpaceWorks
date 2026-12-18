@@ -6,6 +6,7 @@ from django.apps import apps
 from django.core.exceptions import FieldDoesNotExist
 from django.db import models
 
+from apps.encryption.registry import all_fields as all_pii_fields
 from apps.separability.registry import runtime_active
 
 from .datasets import DATASETS
@@ -137,6 +138,15 @@ def validate_dataset_contract(datasets=DATASETS, fields=FIELDS, traversals=TRAVE
                 reason = omissions[(fidelity, label)].get(field_name)
                 if not reason:
                     raise RegistryError(f"unconsumed output promise: {fidelity} {label}.{field_name}")
+    validate_readable_pii(models_by_fidelity[Fidelity.REDACTED], fields)
+
+
+def validate_readable_pii(readable_models, fields):
+    for field in all_pii_fields():
+        label, name = field.model_label, field.field_name
+        if field.encryption_required and label in readable_models:
+            if not isinstance(fields.get((Fidelity.REDACTED, label, name)), Omitted):
+                raise RegistryError(f"REDACTED must omit encryption-required PII: {label}.{name}")
 
 
 def resolve_source_path(

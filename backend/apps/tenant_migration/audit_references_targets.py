@@ -8,6 +8,7 @@ from apps.data_export.types import Exported, GlobalReference, OmittedModel
 
 
 SOURCE_ID_PREFIX = "source:"
+UNRESOLVED_SOURCE_ID = "unresolved_source_id"
 
 
 class AuditReferenceDisposition(StrEnum):

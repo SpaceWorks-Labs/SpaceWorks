@@ -67,11 +67,8 @@ def _consumable_manage(view, _makerspace_id):
     if request.method == "DELETE":
         get_object_or_404(machine.consumables.all(), pk=view.kwargs["cid"])
     else:
-        payload = LinkMachineConsumableSerializer(data=request.data)
+        payload = LinkMachineConsumableSerializer(data=request.data, context={"makerspace_id": machine.makerspace_id})
         payload.is_valid(raise_exception=True)
-        product = payload.validated_data.get("product")
-        if product is not None and product.makerspace_id != machine.makerspace_id:
-            raise NotFound()
 
 
 def _consumable_operate(view, _makerspace_id):

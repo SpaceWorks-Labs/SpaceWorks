@@ -45,7 +45,15 @@ def assert_principal_allowed(user):
     state = DeploymentRecoveryState.objects.filter(pk=1).only(
         "mode", "recovery_principal_id"
     ).first()
-    if state and state.mode == DeploymentRecoveryState.Mode.QUARANTINED:
+    if state and state.mode == DeploymentRecoveryState.Mode.QUIESCED:
+        from apps.accounts.platform_authority import is_platform_superadmin
+
+        if not is_platform_superadmin(user):
+            raise AuthenticationFailed(
+                gettext("Only the platform superadmin may authenticate during restore quiescence."),
+                code="deployment_quiesced",
+            )
+    elif state and state.mode == DeploymentRecoveryState.Mode.QUARANTINED:
         if not is_recovery_principal(user, state):
             raise AuthenticationFailed(
                 gettext("Only the out-of-band recovery superadmin may authenticate during quarantine."),

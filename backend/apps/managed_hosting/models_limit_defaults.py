@@ -1,6 +1,6 @@
 from django.utils.translation import gettext_lazy
 from django.conf import settings
-from django.db import models
+from django.db import models, router, transaction
 
 
 class PlatformLimitDefault(models.Model):
@@ -26,12 +26,13 @@ class PlatformLimitDefault(models.Model):
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
         from .limit_defaults import invalidate
-        invalidate()
+        transaction.on_commit(invalidate, using=self._state.db)
 
-    def delete(self, *args, **kwargs):
-        result = super().delete(*args, **kwargs)
+    def delete(self, using=None, keep_parents=False):
+        using = using or router.db_for_write(type(self), instance=self)
+        result = super().delete(using=using, keep_parents=keep_parents)
         from .limit_defaults import invalidate
-        invalidate()
+        transaction.on_commit(invalidate, using=using)
         return result
 
 

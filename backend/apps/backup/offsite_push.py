@@ -104,6 +104,14 @@ def _push_one(upload_id, holder):
         _abandon(row, holder)
         return
     destination = row.destination
+    if row.holder != holder or row.state != BackupDestinationUpload.State.UPLOADING:
+        return
+    if destination.retired_at is not None:
+        _abandon(row, holder, "destination_retired")
+        return
+    if not destination.enabled:
+        _record_failure(row, holder, "destination_disabled")
+        return
     source = None
     try:
         s3 = offsite_client.destination_client(destination)
@@ -193,6 +201,13 @@ def _record_verified(row, holder, size, sha256):
     current = BackupDestinationUpload.objects.select_for_update().get(pk=row.pk)
     if current.holder != holder or current.state != BackupDestinationUpload.State.UPLOADING:
         return
+    destination = BackupDestination.objects.select_for_update().get(pk=current.destination_id)
+    if destination.retired_at is not None:
+        _abandon(current, holder, "destination_retired")
+        return
+    if not destination.enabled:
+        _record_failure(current, holder, "destination_disabled")
+        return
     current.state = BackupDestinationUpload.State.BYTES_VERIFIED
     current.holder = None
     current.claimed_until = None
@@ -221,14 +236,14 @@ def _record_verified(row, holder, size, sha256):
 
 
 @transaction.atomic
-def _abandon(row, holder):
+def _abandon(row, holder, reason="source_unavailable"):
     current = BackupDestinationUpload.objects.select_for_update().get(pk=row.pk)
     if current.holder != holder:
         return
     current.state = BackupDestinationUpload.State.ABANDONED
     current.holder = None
     current.claimed_until = None
-    current.last_error_code = "source_unavailable"
+    current.last_error_code = reason
     current.save(update_fields=(
         "state", "holder", "claimed_until", "last_error_code", "updated_at",
     ))

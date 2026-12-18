@@ -14,6 +14,11 @@ def notify_superadmins(invoice, reference):
 
     Fail-safe: a savepoint contains any failure so the audit write and the webhook response are unaffected.
     """
+    if invoice.makerspace_id is None:
+        logger.error("hosting_mismatch_notice_missing_space", extra={
+            "hosting_invoice_id": invoice.pk, "makerspace_id_snapshot": invoice.makerspace_id_snapshot,
+        })
+        return
     try:
         from apps.accounts.models import User
         from apps.accounts.platform_authority import is_platform_superadmin

@@ -1,7 +1,8 @@
-"""Build the obsolete ``spaceworks-tenant-migration-v1`` envelope.
+"""Build the encrypted ``spaceworks-tenant-migration-v1`` envelope.
 
-Lane D must never call this module: its legacy payload places plaintext DEKs inside
-the outer envelope. ``spaceworks-tenant-dump-v1`` uses the tenant_dump_* D4 modules.
+Migration export jobs, the legacy export command and self-host moves use this
+format, which carries DEKs inside the age stream. The separate
+``spaceworks-tenant-dump-v1`` format uses the tenant_dump_* modules.
 """
 
 import base64
@@ -15,7 +16,9 @@ from types import SimpleNamespace
 from django.conf import settings
 from django.utils import timezone
 
+from apps.backup.age_recipients import PLATFORM_RECIPIENT_LABEL
 from apps.backup.archive_builder import _build_info, _require_binary
+from apps.backup.platform_key_rotation import assert_not_retired
 from apps.backup.digests import build_content_ledger, sha256_bytes, sha256_file
 from apps.data_export.runner import build_archive
 from apps.data_export.types import Fidelity
@@ -57,7 +60,15 @@ def build_tenant_migration_archive(
         raise MigrationArchiveError(
             "BACKUP_AGE_RECIPIENT is required before tenant migration export can run."
         )
+    recipients = [recipient] if isinstance(recipient, str) else list(recipient)
+    if any(not value for value in recipients):
+        raise MigrationArchiveError("Tenant migration export requires a recipient for every key slot.")
     try:
+        # Check the actual envelope recipients, including keys supplied by callers.
+        assert_not_retired([
+            {"label": PLATFORM_RECIPIENT_LABEL, "public_recipient": value}
+            for value in recipients
+        ])
         _require_binary("age")
     except RuntimeError as exc:
         raise MigrationArchiveError(str(exc)) from exc
@@ -103,7 +114,7 @@ def build_tenant_migration_archive(
                 manifest_payload = _json_bytes(manifest)
                 output.parent.mkdir(parents=True, exist_ok=True)
                 _stream_age_archive(
-                    export_root, key_payload, manifest_payload, output, recipient
+                    export_root, key_payload, manifest_payload, output, recipients
                 )
                 return output, manifest, sha256_file(output)
             finally:

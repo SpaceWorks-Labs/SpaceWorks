@@ -11,11 +11,11 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_audited_rows, lock_makerspace
 from apps.audit import services as audit
 from apps.audit.batches import _scope_lock as acquire_audit_scope_lock
 from apps.backup import storage
 from apps.backup.digests import sha256_file
-from apps.makerspaces.models import Makerspace
 
 from .models import TenantDumpCapture
 from .tenant_dump_audit_anchors import prove_no_external_anchor
@@ -85,9 +85,7 @@ def publish_tenant_dump(capture_id):
     raw_token = secrets.token_urlsafe(32)
     refusal = ""
     with transaction.atomic():
-        makerspace = Makerspace.objects.select_for_update().get(
-            pk=_makerspace_id(capture_id)
-        )
+        makerspace = lock_makerspace(_makerspace_id(capture_id), role="lock_only")
         acquire_audit_scope_lock(makerspace.pk)
         prove_no_external_anchor(makerspace.pk)
         capture = TenantDumpCapture.objects.select_for_update().get(pk=capture_id)
@@ -200,7 +198,7 @@ def _delete_unpublished(key, capture_id):
 def _discard_failed_registration(capture_id, key):
     """Delete an unregistered upload or durably journal it for retry."""
     with transaction.atomic():
-        capture = TenantDumpCapture.objects.select_for_update().get(pk=capture_id)
+        capture = lock_audited_rows(TenantDumpCapture.objects.filter(pk=capture_id), role="lock_only").get()
         if capture.status == TenantDumpCapture.Status.PUBLISHED:
             return
         if storage.delete_archive(key):

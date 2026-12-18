@@ -6,6 +6,7 @@ Payment, Refund and HardwareRequest rows all travel in a tenant archive.
 """
 
 from .audit_references_targets import AuditReference, AuditReferenceDisposition
+from apps.audit.constants import PAYMENT_PAID_OFFLINE_ACTION
 
 R = AuditReferenceDisposition.REMAP
 
@@ -21,7 +22,7 @@ def _edges(model, pairs):
 #: like any other: left undeclared they would survive a Lane D import as stale SOURCE
 #: ids inside immutable audit metadata, pointing at whatever row happened to take that
 #: number on the target.
-_SETTLEMENT_ACTIONS = ("payment.paid_offline", "payment.settlement_amended")
+_SETTLEMENT_ACTIONS = (PAYMENT_PAID_OFFLINE_ACTION, "payment.settlement_amended")
 
 #: Refund-case decisions name the case, its payment and (on approval) the refund raised.
 _CASE_ACTIONS = ("payment.refund_case_opened", "payment.refund_case_updated", "payment.refund_case_approved",
@@ -46,6 +47,8 @@ PAYMENT_AUDIT_EDGES = {
         [(action, "payment_id") for action in (*_REFUND_ACTIONS, *_LOAN_ACTIONS)],
     ),
     **_edges("payments.Refund", [(action, "refund_id") for action in _REFUND_ACTIONS]),
+    # Dispatch recovery names the blocked refund; the payment is the audit target, not meta.
+    **_edges("payments.Refund", [("payment.refund_dispatch_blocked", "refund_id")]),
     **_edges("payments.RefundCase", [(action, "case_id") for action in _CASE_ACTIONS]),
     **_edges("makerspaces.MembershipPlan", [("payment.refund_policy_updated", "plan_id")]),
     **_edges("payments.Payment", [(action, "payment_id") for action in _CASE_ACTIONS]),

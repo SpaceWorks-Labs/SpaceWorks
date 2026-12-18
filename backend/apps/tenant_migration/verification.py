@@ -1,5 +1,7 @@
 """Pre-commit, database-only verification for tenant materialization."""
 
+from itertools import batched
+
 from django.apps import apps
 from django.db.models import Count
 
@@ -141,16 +143,11 @@ def _verify_reference_remaps(archive, models, pk_map, references):
         semantic_fields = _semantic_field_names(label)
         if not user_fields and not semantic_fields:
             continue
-        for source in archive.rows(label):
-            try:
-                target_pk = pk_map.lookup(model, source[model._meta.pk.attname])
-            except PrimaryKeyMapUnavailable:
-                continue
-            names = [field.attname for field in user_fields] + semantic_fields
-            equipment_receipt = label in {"inventory.EquipmentProposalReceipt", "inventory.EquipmentConsumableUseReceipt"}
-            if equipment_receipt:
-                names.append("imported_nonreplayable")
-            actual = model._base_manager.values(*names).get(pk=target_pk)
+        names = [field.attname for field in user_fields] + semantic_fields
+        equipment_receipt = label in {"inventory.EquipmentProposalReceipt", "inventory.EquipmentConsumableUseReceipt"}
+        if equipment_receipt:
+            names.append("imported_nonreplayable")
+        for source, actual in _reference_rows(archive, model, pk_map, names):
             for field in user_fields:
                 if field.attname not in source:
                     # An omitted user FK (Station.created_by) has no archived value;
@@ -182,6 +179,26 @@ def _verify_reference_remaps(archive, models, pk_map, references):
                         f"User reference was not remapped for {label}.{field.name}."
                     )
             _verify_semantic_row(label, source, actual, pk_map, references)
+
+
+def _reference_rows(archive, model, pk_map, names):
+    for batch in batched(archive.rows(model._meta.label), 500):
+        pairs = []
+        for source in batch:
+            try:
+                target_pk = pk_map.lookup(model, source[model._meta.pk.attname])
+            except PrimaryKeyMapUnavailable:
+                continue
+            pairs.append((source, target_pk))
+        actual_by_pk = {
+            row["pk"]: row for row in model._base_manager.filter(
+                pk__in=[target_pk for _, target_pk in pairs],
+            ).values("pk", *names)
+        }
+        for source, target_pk in pairs:
+            if target_pk not in actual_by_pk:
+                raise ImportVerificationError(f"A mapped {model._meta.label} row is missing.")
+            yield source, actual_by_pk[target_pk]
 
 
 # Compatibility exports keep callers of the original verification helpers working.

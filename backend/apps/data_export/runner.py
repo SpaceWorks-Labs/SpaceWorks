@@ -5,6 +5,7 @@ import shutil
 import tempfile
 import time
 from contextlib import nullcontext
+from itertools import batched
 from pathlib import Path
 
 from django.apps import apps
@@ -17,6 +18,7 @@ from .archive import write_dataset, write_manifest, write_readme
 from .datasets import DATASETS
 from .errors import ExportIntegrityError
 from .external_refs import ExternalReferenceWriter
+from .migration_admission import portable_approval, portable_projected_rows
 from .pii_raw import PiiAadCollector
 from .runner_queries import after_keyset, is_statement_timeout, key_value, select_declared_relations
 from .reference_provenance import ReferenceProvenanceWriter
@@ -43,7 +45,8 @@ def build_archive(
 ):
     """Project an export; ``package=False`` returns its directory instead of a ZIP."""
     fidelity = Fidelity(job.fidelity)
-    page_size = page_size or settings.DATA_EXPORT_PAGE_SIZE
+    # Audit and payment lookups use at most one target per row in a page.
+    page_size = min(page_size or settings.DATA_EXPORT_PAGE_SIZE, 1000)
     remaining = max(0.0, (job.deadline_at - timezone.now()).total_seconds())
     deadline_clock = monotonic() + remaining
     tempdir = tempfile.TemporaryDirectory(prefix="spaceworks-export-")
@@ -56,6 +59,7 @@ def build_archive(
     pii_collector = None
     external_writer = None
     reference_writer = None
+    snapshot_completed = False
     try:
         if existing_snapshot and not connection.in_atomic_block:
             raise ExportIntegrityError(
@@ -86,11 +90,13 @@ def build_archive(
             ]
             for dataset in datasets:
                 current_path = dataset.path
-                rows, count = _read_dataset(
+                pages = _read_dataset(
                     dataset, job.makerspace_id, closure, page_size, deadline_clock, monotonic
                 )
                 if fidelity is Fidelity.REDACTED:
-                    write_dataset(root / dataset.path, dataset, rows)
+                    count = write_dataset(root / dataset.path, dataset, pages)
+                else:
+                    count = sum(len(page) for page in pages)
                 counts[dataset.path] = count
                 total_rows += count
 
@@ -100,16 +106,9 @@ def build_archive(
                 users, closure, page_size, deadline_clock, monotonic
             )
             denied_ids = set()
-            from .migration_admission import portable_approval
-
             approval = portable_approval(job) if fidelity is Fidelity.PORTABLE else None
-            if fidelity is Fidelity.PORTABLE:
-                from apps.tenant_migration.admission import withheld_edges
             if approval is not None:
-                from apps.tenant_migration.admission import (
-                    canonical_identities,
-                    validate_snapshot_approval,
-                )
+                from apps.tenant_migration.admission import canonical_identities, validate_snapshot_approval
 
                 approved_ids = validate_snapshot_approval(
                     approval, canonical_identities(user_rows)
@@ -118,28 +117,31 @@ def build_archive(
                 user_rows = [row for row in user_rows if row.pk in approved_ids]
                 user_count = len(user_rows)
             if fidelity is Fidelity.PORTABLE:
-                write_user_sidecars(root, user_rows)
-                # Re-read one dataset at a time inside the same repeatable-read
-                # snapshot. Approval must see the complete closure before any PII is
-                # written, but retaining every tenant row in memory would be unbounded.
-                for dataset in datasets:
-                    current_path = dataset.path
-                    rows, _count = _read_dataset(
-                        dataset, job.makerspace_id, set(), page_size,
-                        deadline_clock, monotonic,
-                    )
+                from apps.tenant_migration.admission import withheld_edges
+
+                def prepare_page(dataset, rows):
                     withheld = withheld_edges([(dataset, rows)], denied_ids)
                     external_writer.prepare_rows(dataset.model, rows)
                     reference_writer.prepare_rows(dataset.model, rows)
+                    return withheld
+
+                write_user_sidecars(root, user_rows)
+                # Approval sees the complete user closure before PORTABLE rows are written.
+                for dataset in datasets:
+                    current_path = dataset.path
+                    pages = _read_dataset(
+                        dataset, job.makerspace_id, None, page_size,
+                        deadline_clock, monotonic,
+                    )
                     write_dataset(
-                        root / dataset.path, dataset, rows,
+                        root / dataset.path, dataset, pages,
                         pii_collector=pii_collector,
                         external_writer=external_writer,
                         reference_writer=reference_writer,
-                        withheld_user_edges=withheld,
+                        prepare_page=prepare_page,
                     )
             write_dataset(
-                root / users.path, users, user_rows,
+                root / users.path, users, batched(((row, ()) for row in user_rows), page_size),
                 pii_collector=pii_collector,
                 external_writer=external_writer,
                 reference_writer=reference_writer,
@@ -147,19 +149,18 @@ def build_archive(
             counts[users.path] = user_count
             total_rows += user_count
             _check_deadline(current_path, total_rows, deadline_clock, monotonic)
+        snapshot_completed = True
     except OperationalError as exc:
         if is_statement_timeout(exc):
-            tempdir.cleanup()
             raise ExportDeadlineExceeded(current_path, total_rows) from exc
-        raise
-    except Exception:
-        tempdir.cleanup()
         raise
     finally:
         if external_writer is not None:
             external_writer.close()
         if reference_writer is not None:
             reference_writer.close()
+        if not snapshot_completed:
+            tempdir.cleanup()
 
     if pii_collector is not None:
         pii_collector.write(root)
@@ -194,11 +195,11 @@ def _read_dataset(dataset, tenant_id, closure, page_size, deadline, monotonic):
     # portable migration; a readable export carries their headers and no rows.
     from apps.tenant_migration.catalog_reimbursements import PORTABLE_MODELS
     if dataset.fidelity is Fidelity.REDACTED and dataset.model in PORTABLE_MODELS:
-        return [], 0
+        return
     model = apps.get_model(dataset.model)
     queryset = every_row(model).filter(dataset.predicate.as_q(tenant_id))
     queryset = select_declared_relations(queryset, dataset)
-    cursor_values, rows, count = None, [], 0
+    cursor_values, count = None, 0
     while True:
         _check_deadline(dataset.path, count, deadline, monotonic)
         page_query = queryset
@@ -207,19 +208,17 @@ def _read_dataset(dataset, tenant_id, closure, page_size, deadline, monotonic):
         page = list(page_query.order_by(*dataset.keyset)[:page_size])
         if not page:
             break
-        from .migration_admission import portable_projected_rows
-
         emitted, contributors = portable_projected_rows(dataset, page)
-        dangling = _collect_user_ids(dataset, contributors, closure)
+        dangling = _collect_user_ids(dataset, contributors, closure if closure is not None else set())
         _validate_dataset_integrity(dataset, page, tenant_id)
-        rows.extend((row, dangling) for row in emitted)
         count += len(emitted)
         cursor_values = tuple(key_value(page[-1], name) for name in dataset.keyset)
         if any(value is None for value in cursor_values):
             raise ExportIntegrityError(
                 f"{dataset.path} row {page[-1].pk} has an unexpected null keyset value."
             )
-    return rows, count
+        if emitted:
+            yield [(row, dangling) for row in emitted]
 
 
 def _collect_user_ids(dataset, rows, closure):

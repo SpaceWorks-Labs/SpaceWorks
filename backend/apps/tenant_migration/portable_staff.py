@@ -5,7 +5,8 @@ roles and machine-type scopes, and the person's notification choices in this spa
 with that person under the ordinary link/create decision. Their built-in roles resolve by
 protected slug to the target's seeded roles. A person LINKED to an existing target person
 arrives with every staff-track row REVOKED unless the superadmin granted them explicitly
-(``ImportIdentityDecision.grant_staff_roles``); a created person keeps the source status.
+(``ImportIdentityDecision.grant_staff_roles``); a created person's staff track keeps its
+source membership status. Personal access restrictions are projected separately.
 
 An archive written before one account per person (the split format, Q11) converts one
 version back: its roster has no ``track`` column, and a staff account's rows (built-in

@@ -90,7 +90,9 @@ class DisclosureApprovalListCreateView(MigrationAPIView):
     @extend_schema(tags=["Tenant migration"], summary="List disclosure approvals", responses={200: ClosureApprovalSerializer(many=True), **AUTH_ERRORS})
     def get(self, request, makerspace_id):
         space = self.makerspace
-        rows = DisclosureClosureApproval.objects.filter(makerspace=space)[:20]
+        rows = DisclosureClosureApproval.objects.filter(makerspace=space).order_by(
+            "-approved_at", "-pk"
+        )[:20]
         audit.record(
             request.user, "tenant_migration.disclosure_approvals_read",
             makerspace=space, target=space,

@@ -3,13 +3,14 @@
 from dataclasses import dataclass
 
 from .tenant_dump_errors import TenantDumpTargetError
-from .tenant_dump_lineage import FORMAT, canonical_digest
+from .tenant_dump_lineage import canonical_digest
 from .tenant_dump_target_deks import install_target_deks
 from .tenant_dump_target_identities import preflight_target_identities
 from .tenant_dump_target_readiness import (
     rebuild_and_verify_target_encryption,
     run_target_encryption_readiness,
 )
+from apps.tenant_migration.constants import TENANT_DUMP_FORMAT
 
 
 @dataclass(frozen=True, repr=False)
@@ -30,7 +31,7 @@ def preflight_target_identity_input(
 ):
     """Run the identity checks that must precede sibling allocation or restore."""
     source = manifest.get("source") if isinstance(manifest, dict) else None
-    if manifest.get("format") != FORMAT or not isinstance(source, dict):
+    if not isinstance(source, dict) or manifest.get("format") != TENANT_DUMP_FORMAT:
         _refuse("The Lane D target manifest is invalid.", "manifest_invalid")
     makerspace_id = source.get("makerspace_id")
     mode = manifest.get("source_pii_mode")

@@ -4,6 +4,7 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import F, Q
 
+from apps.core.lock_order import lock_domain_parent, lock_makerspace
 from apps.makerspaces import limits
 from apps.makerspaces.models import Makerspace
 from apps.backup.capture_managers import every_row
@@ -40,9 +41,9 @@ def publish_assets(tenant_id, accepted_objects):
     from apps.events.submissions.portability import finalize_imported_assets
     events = Event.objects.filter(makerspace_id=tenant_id)
     series = events.exclude(series_id=None).values_list("series_id", flat=True)
-    list(EventSeries.objects.select_for_update().filter(pk__in=series).order_by("pk"))
-    locked = list(events.select_for_update().order_by("pk"))
-    space = Makerspace.objects.select_for_update().get(pk=tenant_id)
+    space = lock_makerspace(tenant_id, role="lock_only")
+    list(lock_domain_parent((tenant_id,), EventSeries.objects.filter(pk__in=series), role="lock_only", strength="update"))
+    locked = list(lock_domain_parent((tenant_id,), events, role="lock_only", strength="update"))
     if space.lifecycle_state != "importing":
         raise ValueError("Event asset publication requires the target import state.")
     for event in locked:

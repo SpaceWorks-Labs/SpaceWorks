@@ -14,6 +14,7 @@ from .limit_catalogue import label_of, registry_keys, unit_of
 from .limit_defaults import all_defaults
 from .limit_overview import overview_rows
 from .limit_services import set_platform_defaults
+from .models import PlatformLimitDefault
 from .views_space import _space
 from .serializers import CurrencyLimitUsageSerializer
 from apps.core.input_bounds import MaxItemsValidator
@@ -47,8 +48,7 @@ class LimitDefaultsUpdateSerializer(serializers.Serializer):
                   "null or -1 removes it. Keys left out are unchanged. Unknown or boolean keys are refused.", child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(1000)]), validators=[MaxItemsValidator(100)])
 
 
-def _payload():
-    stored = all_defaults()
+def _payload(stored):
     rows = [{"key": key, "label": label_of(key), "unit": unit_of(key), "module": module_of(key),
              "group": group_of(key), "default": stored.get(key)} for key in registry_keys()]
     return {"groups": groups_payload(), "rows": rows}
@@ -82,7 +82,7 @@ class PlatformLimitDefaultsView(RecentReauthenticationMixin, APIView):
     @extend_schema(tags=TAGS, summary="Read the platform default for every limit key",
                    responses={200: LimitDefaultsSerializer, **errors(401, 403)})
     def get(self, request):
-        return Response(_payload())
+        return Response(_payload(all_defaults()))
 
     @extend_schema(tags=TAGS, summary="Set or clear platform default limits", request=LimitDefaultsUpdateSerializer,
                    responses={200: LimitDefaultsSerializer, **errors(400, 401, 403)})
@@ -90,7 +90,7 @@ class PlatformLimitDefaultsView(RecentReauthenticationMixin, APIView):
         body = LimitDefaultsUpdateSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         set_platform_defaults(request.user, _clean(body.validated_data["defaults"]))
-        return Response(_payload())
+        return Response(_payload(dict(PlatformLimitDefault.objects.values_list("key", "value"))))
 
 
 class LimitUsageRowSerializer(serializers.Serializer):

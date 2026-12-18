@@ -63,6 +63,18 @@ def apply_user_closure(rows, closure):
         for row in result.get("makerspaces.MemberProject", ())
         if row["profile_id"] not in dropped_profiles
     )
+    for label in (
+        "makerspaces.MakerspacePublicPageRevisionMember",
+        "events.EventPageRevisionMember",
+        "organizations.OrganizationPublicPageRevisionMember",
+    ):
+        if label in result:
+            result[label] = tuple(
+                MappingProxyType({**row, "profile_id": None})
+                if row["profile_id"] in dropped_profiles
+                else row
+                for row in result[label]
+            )
     # Join package: a stub-linked person's answers (and reminder state) never travel, like their application answers.
     for label in ("member_answers.MemberAnswer", "member_answers.MemberDetailsReminder", "forms_quiz.QuizAttempt"):
         if label in result:

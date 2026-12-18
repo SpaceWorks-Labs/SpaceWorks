@@ -1,11 +1,12 @@
 """0.12.0 audit meta ids found by the consolidation drift guard (all rows travel; user ids are snapshots)."""
 from .audit_references_targets import AuditReference, AuditReferenceDisposition
+from apps.audit.constants import BOOKING_EVENT_ROOM_CANCELLED_ACTION
 
 R = AuditReferenceDisposition.REMAP
 S = AuditReferenceDisposition.SOURCE_LOCAL_SNAPSHOT
 
 EDGES = {
-    ("booking.cancelled_event_room_confirmed", "booking_id"): AuditReference(R, "bookings.Booking"),
+    (BOOKING_EVENT_ROOM_CANCELLED_ACTION, "booking_id"): AuditReference(R, "bookings.Booking"),
     ("event.created_with_room", "booking_id"): AuditReference(R, "bookings.Booking"),
     ("card_design.archived", "design_id"): AuditReference(R, "card_designs.CardDesign"),
     ("card_design.unarchived", "design_id"): AuditReference(R, "card_designs.CardDesign"),

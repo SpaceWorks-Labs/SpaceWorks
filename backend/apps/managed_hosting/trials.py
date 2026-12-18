@@ -12,6 +12,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.space_controls.errors import SpaceControlConflict
 from apps.space_controls.notifications import schedule_manager_mail
@@ -54,12 +55,11 @@ def remind(row, now):
 
 
 def expire(row, now):
-    from apps.makerspaces.models import Makerspace
     from apps.space_controls.models import SpaceControlState
     from apps.space_controls.services_access import set_read_only
 
     with transaction.atomic():
-        Makerspace.objects.select_for_update().get(pk=row.makerspace_id)
+        lock_makerspace(row.makerspace_id, role="lock_only")
         locked = SpacePlanAssignment.objects.select_for_update().get(pk=row.pk)
         # A plan assigned after the sweep read its copy restarted the trial (a new end date): that trial is not over.
         if (locked.trial_expired_at is not None or locked.trial_ends_at != row.trial_ends_at

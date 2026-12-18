@@ -14,16 +14,16 @@ What a quota may and may not do (docs/INVARIANTS.md, "Quotas never block settlin
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_noop
 from rest_framework.exceptions import APIException
 
 SPACE_QUOTA_KEYS = frozenset({"events_monthly", "bookings_monthly", "payments_monthly_count",
                               "payments_monthly_amount"})
 LABELS = {
-    "events_monthly": "events created this month",
-    "bookings_monthly": "bookings created this month",
-    "payments_monthly_count": "paid transactions this month",
-    "payments_monthly_amount": "money taken this month (per currency)",
+    "events_monthly": gettext_noop("events created this month"),
+    "bookings_monthly": gettext_noop("bookings created this month"),
+    "payments_monthly_count": gettext_noop("paid transactions this month"),
+    "payments_monthly_amount": gettext_noop("money taken this month (per currency)"),
 }
 CODES = {"events_monthly": "event_quota_reached", "bookings_monthly": "booking_quota_reached",
          "payments_monthly_count": "payment_quota_reached", "payments_monthly_amount": "payment_quota_reached"}
@@ -133,7 +133,7 @@ def usage_rows(makerspace):
         except Exception:
             used = None
         percent = round(used * 100 / limit, 1) if limit and used is not None else (100.0 if limit == 0 else None)
-        rows.append({"key": key, "label": LABELS[key], "area": area_of(key),
+        rows.append({"key": key, "label": gettext(LABELS[key]), "area": area_of(key),
                      "unit": "amount" if key.endswith("amount") else "count", "limit": limit,
                      "used": used, "percent": percent, "level": level(percent)})
         if key.endswith("amount"):

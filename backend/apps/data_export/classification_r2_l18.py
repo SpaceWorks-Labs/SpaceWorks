@@ -3,7 +3,7 @@
 Exported with the space: donation settings (page text, the 80G registration), campaigns and
 funds, gifts and pledges, sponsors, tiers, perks, sponsorship charges and event links. Donor
 and sponsor-contact details are scoped PII (`encryption/registry_r2_l18`); the donor PAN is
-ALWAYS encrypted and travels only as its envelope (reports read `Payment` rows, never a PAN).
+always encrypted. REDACTED exports omit it and PORTABLE exports carry its envelope.
 
 Omitted, deliberately: a guest's link secret (`access_secret`, `manage_secret`), which is
 bearer material (a moved space's guests get fresh links), and `events.PersonalCalendarFeed`,

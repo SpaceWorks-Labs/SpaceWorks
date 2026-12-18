@@ -38,7 +38,9 @@ def key_value(row, name):
 
 
 def is_statement_timeout(exc):
+    message = str(exc).lower()
     return (
-        sqlstate(exc) == "57014"
-        or "statement timeout" in str(exc).lower()
+        sqlstate(exc) in {"57014", "55P03"}
+        or "statement timeout" in message
+        or "lock timeout" in message
     )

@@ -22,6 +22,8 @@ USER_PROJECTIONS = {
             # travels in global/user-aliases.json). No staff tenant since one account per
             # person: staff roles are staff-track memberships in the roster.
             "account_kind",
+            "access_status",
+            "restriction_reason",
             "is_active",
             "preferred_locale",
         }
@@ -191,9 +193,20 @@ SAFE_TRANSFORMS = {
     ("procurement.ToBuyItem", "link"): "Strip userinfo, query and fragment.",
 }
 
+PORTABLE_ONLY_PII = {
+    ("payments.DonorTaxDetail", "pan"),
+    ("payments.EventPayeeRevision", "details"),
+    ("payments.EventPayoutObligationRevision", "cancellation_note"),
+    ("payments.EventPayoutObligationRevision", "decision_summary"),
+    ("events.HackathonPrizeClaim", "details"),
+    ("events.HackathonPrizeClaim", "pan"),
+}
+
 
 def _field_disposition(fidelity: Fidelity, label: str, field_name: str):
     pair = (label, field_name)
+    if fidelity is Fidelity.REDACTED and pair in PORTABLE_ONLY_PII:
+        return Omitted("Required-encrypted PII is omitted from readable exports.")
     if pair == ("makerspaces.GuestPass", "issuing_intent") and fidelity is Fidelity.REDACTED:
         return Omitted("Private issuing intent is retained only for portable replay.")
     if label == "events.EventBookingDecision" and field_name in {"intent", "operation_id", "generation"} and fidelity is Fidelity.REDACTED:

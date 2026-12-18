@@ -157,6 +157,11 @@ def _special_target(kind, selector, request, match):
             return None
         return _lookup("devices.Device", "pk", device_id, "makerspace_id")
     if kind == "path_token":
+        if match.url_name == "public-technician-opt-in":
+            from apps.maintenance.repairs.optin import makerspace_for_token
+
+            # An unavailable bearer link follows missing-target admission for every caller.
+            return makerspace_for_token(kwargs["token"])
         label, field, owner = selector
         return _lookup(label, field, sha256(kwargs["token"].encode()).hexdigest(), owner)
     if kind == "programme_slug":

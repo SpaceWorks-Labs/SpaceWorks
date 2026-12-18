@@ -135,6 +135,8 @@ def read_back(s3, bucket, locator, *, expected_size, expected_sha256, sink=None)
         body = s3.get_object(Bucket=bucket, Key=locator)["Body"]
         while chunk := body.read(CHUNK_SIZE):
             size += len(chunk)
+            if size > expected_size:
+                break
             digest.update(chunk)
             if sink is not None:
                 sink.write(chunk)

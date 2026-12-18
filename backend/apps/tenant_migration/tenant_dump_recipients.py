@@ -11,7 +11,9 @@ from dataclasses import dataclass
 from django.conf import settings
 from django.core.exceptions import ValidationError
 
-from apps.backup.age_recipients import canonical_recipient, fingerprint_for
+from apps.backup.age_recipients import PLATFORM_RECIPIENT_LABEL, canonical_recipient, fingerprint_for
+from apps.backup.build_errors import BackupBuildError
+from apps.backup.platform_key_rotation import assert_not_retired
 
 from .tenant_dump_errors import TenantDumpCustodyError
 
@@ -65,6 +67,10 @@ def recipient_sets(capture):
     ):
         raise TenantDumpCustodyError("The Lane D tenant recipient set is invalid.")
     platform = _platform_recipient()
+    try:
+        assert_not_retired([{"label": PLATFORM_RECIPIENT_LABEL, "public_recipient": platform}])
+    except BackupBuildError as exc:
+        raise TenantDumpCustodyError(str(exc)) from exc
     if platform in tenant_dek_recipients:
         raise TenantDumpCustodyError(
             "The Lane D platform and tenant recipient identities overlap."

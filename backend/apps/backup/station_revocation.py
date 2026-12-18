@@ -13,6 +13,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 
 
 @transaction.atomic
@@ -21,6 +22,7 @@ def revoke_station_credentials(*, makerspace=None, actor=None, now=None):
     from apps.makerspaces.models_stations import StationCredential
 
     now = now or timezone.now()
+    lock_makerspaces((getattr(makerspace, "pk", None),), role="lock_only")
     credentials = StationCredential.objects.select_for_update()
     if makerspace is not None:
         credentials = credentials.filter(station__makerspace=makerspace)

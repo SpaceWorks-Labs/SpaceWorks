@@ -1,4 +1,5 @@
 """Finite maintenance-only Lane D producer, distinct from ordinary tenant archives."""
+import os
 from pathlib import Path
 import shutil
 from django.core.management.base import BaseCommand, CommandError
@@ -39,10 +40,10 @@ class Command(BaseCommand):
             # Preserve the same existing artifact/format. Publication revalidates
             # source money and lineage before the local copy is handed out.
             register_unpublished_artifact(capture.pk, artifact)
-            with artifact.open("rb") as source, output.open("xb") as destination:
-                output.chmod(0o600)
-                shutil.copyfileobj(source, destination, 1024 * 1024)
+            fd = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             try:
+                with os.fdopen(fd, "wb") as destination, artifact.open("rb") as source:
+                    shutil.copyfileobj(source, destination, 1024 * 1024)
                 published, _token = publish_tenant_dump(capture.pk)
             except BaseException:
                 output.unlink(missing_ok=True)

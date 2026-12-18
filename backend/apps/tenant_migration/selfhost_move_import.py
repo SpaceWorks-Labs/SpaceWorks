@@ -13,6 +13,7 @@ import (#160(3)): pass ``decisions`` naming the person to link instead. Activati
 same object verification and readiness gates as a paired cutover, without the pairing
 receipt a file handed over offline cannot carry.
 """
+import os
 import shutil
 import uuid
 from pathlib import Path
@@ -21,6 +22,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 
 from .models_import_job import ImportIdentityDecision, TenantImportJob
@@ -48,24 +50,31 @@ def default_decisions(job):
 
 
 def import_selfhost_move(actor, archive, sha256, *, slug=None, decisions=None, activate=True):
-    from .services_import_job import claim_import_job, run_import_job, submit_identity_decisions
+    from .services_import_job import _require_superadmin, claim_import_job, run_import_job, submit_identity_decisions
     from .services_import_staging import accept_import_upload, stage_import_job
+    from .target_creation import validate_target_identity
 
+    _require_superadmin(actor)
+    target_identity = validate_target_identity({"slug": slug} if slug is not None else {})
     root = Path(settings.BACKUP_OPS_DIR, "tenant-imports")
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     copy = root / f"{uuid.uuid4()}.tar.age"
-    shutil.copyfile(archive, copy)  # the pipeline owns and later unlinks its own copy
-    copy.chmod(0o600)
-    job = accept_import_upload(actor=actor, archive_path=copy, size=copy.stat().st_size,
-                               source_archive_digest=sha256, expires_at=timezone.now() + timezone.timedelta(
-                                   seconds=settings.DATA_EXPORT_RETENTION_SECONDS))
+    fd = os.open(copy, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as destination, Path(archive).open("rb") as source:
+            shutil.copyfileobj(source, destination, 1024 * 1024)
+        job = accept_import_upload(actor=actor, archive_path=copy, size=copy.stat().st_size,
+                                   source_archive_digest=sha256, expires_at=timezone.now() + timezone.timedelta(
+                                       seconds=settings.DATA_EXPORT_RETENTION_SECONDS))
+    except BaseException:
+        copy.unlink(missing_ok=True)
+        raise
     job = stage_import_job(job.pk, actor_id=actor.pk)
     if job.status == TenantImportJob.Status.FAILED:
         raise SelfHostImportError(job.failure_code or "invalid_archive", job.failure_detail or "Staging failed.")
     if job.status == TenantImportJob.Status.AWAITING_IDENTITY:
         decisions = decisions or default_decisions(job)
         job = submit_identity_decisions(actor=actor, job=job, decisions=decisions)
-    target_identity = {"slug": slug} if slug else {}
     job = claim_import_job(actor=actor, job=job, target_identity=target_identity)
     job = run_import_job(job.pk, actor_id=actor.pk, target_identity=target_identity)
     if job.status != TenantImportJob.Status.COMPLETED:
@@ -89,9 +98,8 @@ def _activate(job):
     verify_import_objects(job)
     _require_activation_ready(job)
     with transaction.atomic():
-        from apps.makerspaces.models import Makerspace
         from apps.makerspaces.loan_context_generations import rotate
-        target = Makerspace.objects.select_for_update().get(pk=job.target_makerspace_id)
+        target = lock_makerspace(job.target_makerspace_id, role="lock_only")
         from apps.data_export.loan_context_integrity import validate_loan_context_import
         validate_loan_context_import(target.pk)
         rotate(target)

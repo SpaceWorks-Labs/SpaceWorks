@@ -12,16 +12,18 @@
 from datetime import UTC, datetime
 from decimal import Decimal
 
+from django.utils.translation import gettext, gettext_noop
+
 from apps.makerspaces.limits_core import PLATFORM_CREDENTIAL_LIMIT_KEYS
 
 LABELS = {
-    "platform_email_monthly": "emails sent with the platform mail account this month",
-    "platform_sms_monthly": "SMS sent with the platform SMS account this month",
-    "platform_whatsapp_monthly": "WhatsApp messages sent with the platform account this month",
-    "platform_push_monthly": "push deliveries (one per recipient or device) through the platform this month",
-    "platform_wallet_monthly": "new wallet passes signed with the platform certificates this month",
-    "platform_payments_monthly_count": "online payments through the platform rail this month",
-    "platform_payments_monthly_amount": "money taken through the platform rail this month (per currency)",
+    "platform_email_monthly": gettext_noop("emails sent with the platform mail account this month"),
+    "platform_sms_monthly": gettext_noop("SMS sent with the platform SMS account this month"),
+    "platform_whatsapp_monthly": gettext_noop("WhatsApp messages sent with the platform account this month"),
+    "platform_push_monthly": gettext_noop("push deliveries (one per recipient or device) through the platform this month"),
+    "platform_wallet_monthly": gettext_noop("new wallet passes signed with the platform certificates this month"),
+    "platform_payments_monthly_count": gettext_noop("online payments through the platform rail this month"),
+    "platform_payments_monthly_amount": gettext_noop("money taken through the platform rail this month (per currency)"),
 }
 CHANNEL_KEYS = {"email": "platform_email_monthly", "sms": "platform_sms_monthly",
                 "whatsapp": "platform_whatsapp_monthly", "native_push": "platform_push_monthly"}
@@ -104,6 +106,12 @@ def platform_used(makerspace, key, currency=None):
     return rows.aggregate(t=Sum("amount"))["t"] or Decimal("0")
 
 
+def _refusal_message(key, limit):
+    return gettext("This space has used the {what} allowed by the platform ({limit}).").format(
+        what=gettext(LABELS[key]), limit=limit,
+    )
+
+
 def platform_refusal(makerspace, key, adding=1, *, currency=None):
     """A refusal message when the limit would be exceeded, else None (unlimited by default)."""
     if key not in PLATFORM_CREDENTIAL_LIMIT_KEYS or makerspace is None:
@@ -113,7 +121,7 @@ def platform_refusal(makerspace, key, adding=1, *, currency=None):
         if limit is None:
             return None
         if platform_used(makerspace, key, currency) + adding > limit:
-            return f"This space has used the {LABELS[key]} allowed by the platform ({limit})."
+            return _refusal_message(key, limit)
     except Exception:  # never break delivery on a counting failure
         return None
     return None
@@ -178,7 +186,7 @@ def _charge_beyond_limit(makerspace, payment, key):
     else:
         before = earlier.filter(currency=payment.currency.lower()).aggregate(t=Sum("amount"))["t"] or Decimal("0")
     if before >= limit:
-        return f"This space has used the {LABELS[key]} allowed by the platform ({limit})."
+        return _refusal_message(key, limit)
     return None
 
 
@@ -203,10 +211,12 @@ def usage_rows(makerspace):
             used = None if key.endswith("amount") else platform_used(makerspace, key)
         except Exception:
             used = None
-        rows.append({"key": key, "label": LABELS[key], "unit": "amount" if key.endswith("amount") else "count",
+        rows.append({"key": key, "label": gettext(LABELS[key]), "unit": "amount" if key.endswith("amount") else "count",
                      "limit": limit, "used": used,
                      "percent": round(used * 100 / limit, 1) if limit and used is not None else None})
         if key.endswith("amount"):
             from .limit_catalogue import amount_usage
             rows[-1].update(amount_usage(makerspace, key, limit))
+        if limit == 0:
+            rows[-1]["percent"] = 100.0
     return rows

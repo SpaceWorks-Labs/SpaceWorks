@@ -1,5 +1,6 @@
 """Download-token and retained-byte lifecycle for completed archives."""
 from django.utils.translation import gettext
+from apps.core.lock_order import lock_audited_rows, lock_makerspaces
 from apps.operations.cloud_jobs import bounded
 
 
@@ -31,6 +32,7 @@ class DownloadTokenError(RuntimeError):
 
 @transaction.atomic
 def issue_download_token(archive, actor):
+    lock_makerspaces((archive.makerspace_id,), role="lock_only")
     locked = BackupArchive.objects.select_for_update().get(pk=archive.pk)
     if (
         locked.status != BackupArchive.Status.AVAILABLE
@@ -70,6 +72,7 @@ def _claim_download(archive_id, raw, opener):
     _validate_token(archive, expected, timezone.now())
     gate = http_boundary_tenant_write(archive.makerspace_id) if archive.makerspace_id else nullcontext()
     with gate, transaction.atomic():
+        lock_makerspaces((archive.makerspace_id,), role="lock_only")
         archive = query.select_for_update().first()
         now = timezone.now()
         _validate_token(archive, expected, now)
@@ -119,7 +122,7 @@ def purge_expired_archives(limit=100):
     return sum(_purge_archive(archive.pk) for archive in bounded.page(archives, "expired-archives"))
 
 
-def _prunable_archives():
+def archives_without_active_restores():
     pending_restore = RestoreOperation.objects.filter(archive_id=OuterRef("pk")).exclude(
         stage__in=TERMINAL_RESTORE_STAGES,
     )
@@ -128,6 +131,11 @@ def _prunable_archives():
     )
     return BackupArchive.objects.filter(
         ~Exists(pending_restore), ~Exists(pending_space_restore),
+    )
+
+
+def _prunable_archives():
+    return archives_without_active_restores().filter(
         expires_at__lte=timezone.now(),
         status__in=(BackupArchive.Status.AVAILABLE, BackupArchive.Status.FAILED),
     )
@@ -135,7 +143,7 @@ def _prunable_archives():
 
 @transaction.atomic
 def _purge_archive(archive_id):
-    archive = _prunable_archives().select_for_update(skip_locked=True).filter(pk=archive_id).first()
+    archive = lock_audited_rows(_prunable_archives().filter(pk=archive_id), role="lock_only", skip_locked=True).first()
     if archive is None or not _prunable_archives().filter(pk=archive_id).exists():
         return False
     if not storage.delete_archive(archive.object_key):

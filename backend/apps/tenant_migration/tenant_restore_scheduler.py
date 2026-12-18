@@ -48,13 +48,14 @@ class ExternalSchedulerCallbacks:
                 [self.executable, action],
                 input=json.dumps(payload, sort_keys=True, separators=(",", ":")),
                 text=True,
+                encoding="utf-8",
                 capture_output=True,
                 check=True,
                 timeout=self.timeout_seconds,
                 close_fds=True,
             )
             response = json.loads(completed.stdout)
-        except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
+        except (OSError, subprocess.SubprocessError, UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise TenantRestoreRefused(
                 f"External scheduler {action} callback failed or timed out."
             ) from exc

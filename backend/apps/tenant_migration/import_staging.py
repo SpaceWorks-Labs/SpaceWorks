@@ -3,7 +3,7 @@
 import base64
 from contextlib import contextmanager
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import subprocess
 import tarfile
 import tempfile
@@ -16,6 +16,8 @@ from .insertion_errors import ArchiveFormatError
 
 MAX_MEMBER_BYTES = 2 * 1024 * 1024 * 1024
 MAX_ARCHIVE_BYTES = 20 * 1024 * 1024 * 1024
+MAX_TRAILING_BYTES = 1024 * 1024
+AGE_EXIT_TIMEOUT_SECONDS = 10
 
 
 def seal_rows_sidecar(root, output_fd):
@@ -114,27 +116,36 @@ def decrypted_archive(encrypted_path, *, require_carried_keys=True):
                 with destination.open("wb") as output:
                     while chunk := source.read(1024 * 1024):
                         output.write(chunk)
-        if process.wait() != 0:
+            # Read through tar's buffer as it may already contain trailing bytes.
+            trailing = 0
+            while chunk := bundle.fileobj.read(64 * 1024):
+                trailing += len(chunk)
+                if trailing > MAX_TRAILING_BYTES:
+                    raise ArchiveFormatError("The migration archive contains too much trailing data.")
+        try:
+            exit_code = process.wait(timeout=AGE_EXIT_TIMEOUT_SECONDS)
+        except subprocess.TimeoutExpired as exc:
+            raise ArchiveFormatError("The age decryptor did not exit in time.") from exc
+        if exit_code != 0:
             raise ArchiveFormatError("The encrypted migration archive could not be decrypted.")
         if carried is None and require_carried_keys:
             raise ArchiveFormatError("The migration archive has no carried-key payload.")
         assert_archive(root)
         yield root, carried
-    except Exception:
-        if process.poll() is None:
-            process.kill()
-            process.wait()
-        raise
     finally:
         if process.poll() is None:
             process.kill()
             process.wait()
+        if process.stdout is not None:
+            process.stdout.close()
         tempdir.cleanup()
 
 
 def _safe_relative_path(name):
-    path = Path(name)
-    if path.is_absolute() or ".." in path.parts or not path.parts:
+    path = PurePosixPath(name)
+    if (path.is_absolute() or not path.parts
+            or any(not char.isprintable() or char in "\\:" for char in name)
+            or any(part.endswith((" ", ".")) for part in path.parts)):
         raise ArchiveFormatError("The migration archive contains an unsafe path.")
     return path
 

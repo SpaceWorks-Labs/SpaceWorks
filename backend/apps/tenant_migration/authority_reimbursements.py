@@ -1,7 +1,7 @@
 """Reimbursement, stage-form and payout authorization sources stay visible to the drift guard.
 
-Their own rows do not travel yet (catalog_reimbursements); these declarations cover the
-exported fields of travelling models that their authorization/eligibility code reads.
+The durable rows travel under catalog_reimbursements. These declarations cover the
+exported fields that each workflow reads for authorization and eligibility.
 """
 
 SOURCE_PATHS = (

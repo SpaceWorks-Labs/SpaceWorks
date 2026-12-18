@@ -1,3 +1,5 @@
+from inspect import signature
+
 from celery import Task
 from django.apps import apps
 from django.db import DatabaseError
@@ -63,15 +65,12 @@ class TenantGateTask(Task):
             # still mandatory; the task itself writes only a 60-second cache ack.
             return super().__call__(*args, **kwargs)
         resolver = TASK_TENANT_RESOLVERS.get(self.name)
-        makerspace_id = (
-            _resolve_makerspace_id(resolver, args, kwargs, task_name=self.name)
-            if resolver is not None else _direct_makerspace_id(self.name, args, kwargs)
-        )
         if self.name in TASK_EXEMPTIONS:
             return super().__call__(*args, **kwargs)
         if self.name in TASK_INTERNAL_PARTICIPANTS:
             return super().__call__(*args, **kwargs)
         if resolver is not None:
+            makerspace_id = _resolve_makerspace_id(resolver, self.run, args, kwargs)
             if makerspace_id is None:
                 return super().__call__(*args, **kwargs)
             with boundary_tenant_write(makerspace_id):
@@ -80,25 +79,18 @@ class TenantGateTask(Task):
             return super().__call__(*args, **kwargs)
 
 
-def _resolve_makerspace_id(resolver, args, kwargs, *, task_name=None):
+def _resolve_makerspace_id(resolver, run, args, kwargs):
     model_label, position, field = resolver
-    object_id = args[position] if len(args) > position else kwargs.get("job_id")
+    # Bind to the actual task signature so malformed calls fail before dispatch
+    # and keyword invocations use the same owner as positional ones.
+    task_signature = signature(run)
+    parameter = tuple(task_signature.parameters)[position]
+    bound = task_signature.bind(*args, **kwargs)
+    object_id = bound.arguments.get(parameter)
     if object_id is None:
-        object_id = kwargs.get("log_id")
-    if object_id is None:
-        parameter = {
-            "apps.events.certificates.tasks.process_batch": "batch_id",
-            "apps.events.certificates.tasks.render_one": "certificate_id",
-        }.get(task_name)
-        object_id = kwargs.get(parameter) if parameter else None
-    if object_id is None:
-        return None
+        raise TypeError(f"Tenant-resolved tasks require a value for {parameter}.")
     return (
         every_row(apps.get_model(model_label)).filter(pk=object_id)
         .values_list(field, flat=True)
         .first()
     )
-
-
-def _direct_makerspace_id(task_name, args, kwargs):
-    return kwargs.get("makerspace_id")

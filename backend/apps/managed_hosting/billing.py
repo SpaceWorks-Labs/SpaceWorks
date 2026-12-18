@@ -16,10 +16,10 @@ from django.utils import timezone
 from django.utils.crypto import salted_hmac
 from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.core.lock_order import lock_audited_rows, lock_makerspace_rows
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
 from apps.makerspaces.lifecycle_authority import require_platform_superadmin
-from apps.makerspaces.models import Makerspace
 from apps.space_controls.errors import SpaceControlConflict
 
 from .availability import require_plans_enabled
@@ -44,7 +44,7 @@ def create_invoice(actor, data, *, operation_key=""):
     require_platform_superadmin(actor)
     require_plans_enabled()
     with transaction.atomic():
-        space = Makerspace.objects.select_for_update().filter(pk=data["makerspace_id"]).first()
+        space = lock_makerspace_rows((data['makerspace_id'],), role="lock_only").first()
         if space is None:
             raise ValidationError({"makerspace_id": gettext("Choose an existing makerspace.")})
         if type(data["amount_minor"]) is not int or not 1 <= data["amount_minor"] <= 2147483647:
@@ -70,14 +70,13 @@ def create_invoice(actor, data, *, operation_key=""):
             meta.update(operation=digest, fingerprint=fingerprint)
         from .hosting_type import require_hosted
         require_hosted(space)  # decision 236: hosting billing is for hosted spaces only
-        from apps.accounts import rbac
         from apps.accounts.models import User
+        from .billing_contacts import authorized
         contacts = data.get("billing_contact_ids", [])
         if not isinstance(contacts, list) or len(contacts) > 50 or any(type(pk) is not int or pk < 1 for pk in contacts):
             raise ValidationError({"billing_contact_ids": gettext("Choose authorized billing contacts for this space.")})
         users = list(User.objects.filter(pk__in=contacts, is_active=True, access_status="active", is_tenant_dump_stub=False))
-        if len(users) != len(set(contacts)) or any(not (
-            rbac.can(user, rbac.Action.MANAGE_MAKERSPACE, space.pk) or rbac.can(user, rbac.Action.VIEW_FINANCE, space.pk)) for user in users):
+        if len(users) != len(set(contacts)) or any(not authorized(user, space.pk) for user in users):
             raise ValidationError({"billing_contact_ids": gettext("Choose authorized billing contacts for this space.")})
         from .enforcement import _assignment
         assignment = _assignment(space)
@@ -113,7 +112,7 @@ def record_payment(actor, invoice_id, *, method, reference, received_on, note=""
     if method.startswith("online_"):
         raise ValidationError({"method": gettext("Online payments are recorded by the provider's callback.")})
     with transaction.atomic():
-        invoice = HostingInvoice.objects.select_for_update().filter(pk=invoice_id).first()
+        invoice = lock_audited_rows(HostingInvoice.objects.filter(pk=invoice_id), role="lock_only", for_pii=True).first()
         if invoice is None:
             raise NotFound()
         if invoice.status != HostingInvoice.Status.OPEN:
@@ -131,7 +130,7 @@ def void(actor, invoice_id, reason):
     if not 3 <= len(reason) <= 300:
         raise ValidationError({"reason": gettext("Give a reason of 3 to 300 characters.")})
     with transaction.atomic():
-        invoice = HostingInvoice.objects.select_for_update().filter(pk=invoice_id).first()
+        invoice = lock_audited_rows(HostingInvoice.objects.filter(pk=invoice_id), role="lock_only", for_pii=True).first()
         if invoice is None:
             raise NotFound()
         if invoice.status != HostingInvoice.Status.OPEN:
@@ -145,6 +144,19 @@ def void(actor, invoice_id, reason):
     if invoice.makerspace_id:
         transaction.on_commit(lambda: lift_if_settled(invoice.makerspace_id), robust=True)
     return invoice
+
+
+def restore_checkout_marker(invoice, marker, handle=""):
+    from apps.tenant_migration.gate_errors import SourceMigrationGateError
+
+    rows = HostingInvoice.objects.filter(pk=invoice.pk, makerspace_id=invoice.makerspace_id,
+                                         status=HostingInvoice.Status.OPEN, provider_session_id=marker)
+    try:
+        with transaction.atomic():
+            current = lock_audited_rows(rows, role="write").first()
+            return bool(current and rows.update(provider_session_id=handle))
+    except (SourceMigrationGateError, NotFound):
+        return False  # The marker expires if the tenant becomes unavailable.
 
 
 def _clear_checkout(invoice, actor):
@@ -191,7 +203,7 @@ def _reconcile_overdue(makerspace_id, today, *, allow_enforce):
 
     source = SpaceControlState.ReadOnlySource.PAYMENT_OVERDUE
     with transaction.atomic():
-        space = Makerspace.objects.select_for_update().filter(pk=makerspace_id).first()
+        space = lock_makerspace_rows((makerspace_id,), role="lock_only").first()
         if space is None:
             return None
         settings_row = PlatformHostingBillingSettings.load()

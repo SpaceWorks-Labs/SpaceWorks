@@ -1,6 +1,6 @@
 """Export row-existence closure and typed inert snapshots."""
 
-from collections import defaultdict
+from itertools import batched
 
 from django.apps import apps
 
@@ -63,9 +63,9 @@ class ClosureReferenceProjector:
         self.dependent_rules = CROSS_TENANT_DEPENDENT_REFERENCES
         self.drop_disposition = MissingReferenceDisposition.DROP_WITH_PROVENANCE
         self.absent = {}
-        self.non_live_ids = defaultdict(set)
 
     def prepare_rows(self, model_label, rows):
+        self.absent.clear()
         plain = [item[0] if isinstance(item, tuple) else item for item in rows]
         self._prepare_direct(model_label, plain)
         self._prepare_lists(model_label, plain)
@@ -138,11 +138,6 @@ class ClosureReferenceProjector:
                         continue
                     field_name = "target_type+target_id"
                     self.absent[(model_label, str(row.pk), field_name)] = True
-                    if rule.disposition is self.drop_disposition:
-                        # Downstream edges must see the row's import disposition, not
-                        # merely that its CSV row exists. Otherwise immutable scans can
-                        # bind to a QR whose external target makes the QR itself inert.
-                        self.non_live_ids[model_label].add(row.pk)
                     self._write(
                         row,
                         field_name,
@@ -165,11 +160,11 @@ class ClosureReferenceProjector:
                     self.absent[(model_label, str(row.pk), "transfer")] = True
                     self._write_synthetic(row, "transfer", self._transfer(row.transfer))
         elif model_label == "warranty.WarrantyDocument":
+            ids = {row.warranty.asset_id for row in rows if row.warranty.asset_id}
+            present, _targets = self._closure("inventory.InventoryAsset", ids)
             for row in rows:
                 warranty = row.warranty
-                if warranty.asset_id and not self._is_in_closure(
-                    "inventory.InventoryAsset", warranty.asset_id
-                ):
+                if warranty.asset_id and warranty.asset_id not in present:
                     self._write_synthetic(
                         row,
                         "external_warranty",
@@ -191,15 +186,14 @@ class ClosureReferenceProjector:
             for item in DATASETS.values()
             if item.fidelity is Fidelity.PORTABLE and item.model == target_label
         )
-        present = set(
-            every_row(model).filter(
-                dataset.predicate.as_q(self.makerspace_id), pk__in=ids
-            ).values_list("pk", flat=True)
-        )
-        queryset = every_row(model).filter(pk__in=ids)
+        present, targets = set(), {}
+        queryset = every_row(model)
+        scoped = queryset.filter(dataset.predicate.as_q(self.makerspace_id))
         if target_label == "inventory.InventoryAsset":
             queryset = queryset.select_related("product")
-        targets = {item.pk: item for item in queryset}
+        for batch in batched(ids, 1000):
+            present.update(scoped.filter(pk__in=batch).values_list("pk", flat=True))
+            targets.update((item.pk, item) for item in queryset.filter(pk__in=batch))
 
         # Viability is recursive for a row such as QrCode: the QR CSV row can be in
         # this tenant's predicate while its discriminator names an asset that moved
@@ -215,14 +209,10 @@ class ClosureReferenceProjector:
                 {item.target_id for item in typed},
             )
             if rule.disposition is self.drop_disposition:
-                self.non_live_ids[target_label].update(
+                present.difference_update(
                     item.pk for item in typed if item.target_id not in viable
                 )
-        present.difference_update(self.non_live_ids[target_label])
         return present, targets
-
-    def _is_in_closure(self, target_label, target_id):
-        return target_id in self._closure(target_label, {target_id})[0]
 
     @staticmethod
     def _reference(target_label, source_id, targets):

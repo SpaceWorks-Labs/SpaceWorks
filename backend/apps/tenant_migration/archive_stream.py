@@ -6,6 +6,7 @@ from pathlib import Path
 
 from django.db import models
 
+from apps.data_export.archive import configure_portable_csv_reader
 from apps.data_export.datasets import DATASETS
 from apps.data_export.types import Fidelity
 
@@ -24,6 +25,7 @@ PREVIOUS_FORMAT_DRIFT = {
     "accounts.User": (frozenset(), frozenset({"staff_makerspace_id"})),
     "makerspaces.MakerspaceMembership": (frozenset({"track"}), frozenset()),
 }
+LEGACY_USER_STANDING_COLUMNS = frozenset({"access_status", "restriction_reason"})
 
 
 class PortableArchive:
@@ -33,12 +35,20 @@ class PortableArchive:
             raise ArchiveFormatError("The decrypted archive directory does not exist.")
         self._staff_context = None
 
-    def rows(self, model_label):
+    def _staff(self):
         from .portable_staff import StaffArchiveContext
         if self._staff_context is None:
             self._staff_context = StaffArchiveContext(self)
+        return self._staff_context
+
+    @property
+    def staff_user_ids(self):
+        return frozenset(self._staff().staff_users)
+
+    def rows(self, model_label):
+        staff = self._staff()
         for row in self.raw_rows(model_label):
-            yield self._staff_context.decorate(model_label, row)
+            yield staff.decorate(model_label, row)
 
     def raw_rows(self, model_label):
         dataset = PORTABLE_DATASETS.get(model_label)
@@ -51,27 +61,35 @@ class PortableArchive:
                 return
             raise ArchiveFormatError(f"Archive dataset is missing: {dataset.path}.")
         with path.open(encoding="utf-8", newline="") as handle:
-            reader = csv.DictReader(handle)
-            expected = {column.name for column in dataset.columns}
-            actual = set(reader.fieldnames or ())
-            if actual != expected and not self._previous_format_columns(model_label, expected, actual):
-                from .public_page_legacy import missing_columns_allowed
-                if actual - expected or not missing_columns_allowed(self, model_label, expected - actual):
-                    raise ArchiveFormatError(
-                        f"Archive columns drifted for {model_label}; "
-                        f"missing={sorted(expected - actual)}, extra={sorted(actual - expected)}."
-                    )
-            # Only the previous-format drift (a Format 1 archive) is filled with blanks for portable_staff
-            # to convert. A legacy public-page column stays ABSENT so `row_planning` reconstructs it
-            # (an `identity_id` of "" would be refused as an empty non-null value).
-            missing = ({name: "" for name in expected - actual}
-                       if self._previous_format_columns(model_label, expected, actual) else {})
-            if model_label == "accounts.User":
-                from .archive_user_lifecycle import lifecycle_rows
+            configure_portable_csv_reader()
+            reader = csv.DictReader(handle, strict=True)
+            try:
+                expected = {column.name for column in dataset.columns}
+                header = reader.fieldnames or ()
+                actual = set(header)
+                if len(header) != len(actual):
+                    raise ArchiveFormatError(f"Duplicate archive columns in {dataset.path}:1.")
+                if model_label == "accounts.User" and actual.isdisjoint(LEGACY_USER_STANDING_COLUMNS):
+                    expected -= LEGACY_USER_STANDING_COLUMNS
+                previous_format = self._previous_format_columns(model_label, expected, actual)
+                if actual != expected and not previous_format:
+                    from .public_page_legacy import missing_columns_allowed
+                    if actual - expected or not missing_columns_allowed(self, model_label, expected - actual):
+                        raise ArchiveFormatError(
+                            f"Archive columns drifted for {model_label}; "
+                            f"missing={sorted(expected - actual)}, extra={sorted(actual - expected)}."
+                        )
+                # Only Format 1 columns get blanks for portable_staff. Legacy
+                # public-page columns remain absent for row_planning to reconstruct.
+                missing = {name: "" for name in expected - actual} if previous_format else {}
+                rows = _validated_csv_rows(reader, dataset.path)
+                if model_label == "accounts.User":
+                    from .archive_user_lifecycle import lifecycle_rows
 
-                yield from ({**missing, **row} for row in lifecycle_rows(self, reader))
-            else:
-                yield from ({**missing, **row} for row in reader)
+                    rows = lifecycle_rows(self, rows)
+                yield from ({**missing, **row} for row in rows)
+            except (csv.Error, UnicodeError) as exc:
+                raise ArchiveFormatError(f"Invalid archive CSV in {dataset.path}:{max(reader.reader.line_num, 1)}.") from exc
 
     def format_version(self):
         if not hasattr(self, "_format_version"):
@@ -92,7 +110,7 @@ class PortableArchive:
         path = self.root / relative_path
         try:
             return json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
             raise ArchiveFormatError(f"Invalid archive JSON: {relative_path}.") from exc
 
     def json_lines(self, relative_path):
@@ -107,6 +125,15 @@ class PortableArchive:
                     raise ArchiveFormatError(
                         f"Invalid JSON line in {relative_path}:{line_number}."
                     ) from exc
+
+
+def _validated_csv_rows(reader, path):
+    for row in reader:
+        if None in row or None in row.values():
+            raise ArchiveFormatError(
+                f"Archive row has the wrong number of columns: {path}:{reader.line_num}."
+            )
+        yield row
 
 
 def database_value(field, raw):

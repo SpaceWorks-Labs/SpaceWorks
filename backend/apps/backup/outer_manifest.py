@@ -107,7 +107,7 @@ def verify_outer_manifest(manifest):
     try:
         raw_signature = base64.b64decode(signature["value"], validate=True)
         verify_bytes(_signature_payload(unsigned, ledger), raw_signature, public)
-    except (Ed25519Error, ValueError, KeyError) as exc:
+    except (Ed25519Error, ValueError, KeyError, TypeError) as exc:
         raise BackupBuildError("The outer archive signature is invalid.") from exc
     return True
 

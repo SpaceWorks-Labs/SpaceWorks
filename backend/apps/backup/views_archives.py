@@ -19,12 +19,15 @@ from apps.backup.serializers import (
     BackupDownloadSerializer,
 )
 from apps.backup.tasks import run_backup_archive_task
-from apps.backup.views_common import AUTH_ERRORS, NOT_FOUND, VALIDATION_ERROR
+from apps.backup.views_common import (
+    AUTH_ERRORS, NOT_FOUND, REAUTH_ERRORS, VALIDATION_ERROR, RecentRecoveryReauthentication,
+)
 from apps.makerspaces.models import Makerspace
+from apps.constants import PRIVATE_NO_STORE
 
 
 class DeploymentArchiveListCreateView(APIView):
-    permission_classes = [IsActiveSuperAdmin]
+    permission_classes = [IsActiveSuperAdmin, RecentRecoveryReauthentication]
 
     @extend_schema(tags=["Backup"], summary="List full-deployment backup archives and in-progress jobs", responses={200: BackupArchiveSerializer(many=True), **AUTH_ERRORS})
     def get(self, request):
@@ -33,7 +36,7 @@ class DeploymentArchiveListCreateView(APIView):
         )[:30]
         return Response(BackupArchiveSerializer(rows, many=True).data)
 
-    @extend_schema(tags=["Backup"], summary="Request an age-encrypted full-deployment backup", request=BackupArchiveCreateSerializer, responses={202: BackupArchiveSerializer, 409: OpenApiResponse(description="Managed host operation or unqualified writer drain is unavailable."), 503: OpenApiResponse(description="The backup worker is unavailable."), **AUTH_ERRORS})
+    @extend_schema(tags=["Backup"], summary="Request an age-encrypted full-deployment backup", request=BackupArchiveCreateSerializer, responses={202: BackupArchiveSerializer, 409: OpenApiResponse(description="Managed host operation or unqualified writer drain is unavailable."), 503: OpenApiResponse(description="The backup worker is unavailable."), **REAUTH_ERRORS})
     def post(self, request):
         archive = services.create_archive(request.user, scope=BackupArchive.Scope.DEPLOYMENT)
         if not _dispatch(archive):
@@ -44,7 +47,7 @@ class DeploymentArchiveListCreateView(APIView):
 class MakerspaceArchiveListCreateView(APIView):
     # Superadmin only (owner decision #111 Q2): Space Managers no longer request or
     # download archives; they keep a read-only "Last backup" line instead.
-    permission_classes = [IsActiveSuperAdmin]
+    permission_classes = [IsActiveSuperAdmin, RecentRecoveryReauthentication]
 
     def _makerspace(self, request, makerspace_id):
         return get_object_or_404(Makerspace, pk=makerspace_id)
@@ -57,7 +60,7 @@ class MakerspaceArchiveListCreateView(APIView):
         )[:30]
         return Response(BackupArchiveSerializer(rows, many=True).data)
 
-    @extend_schema(tags=["Backup"], summary="Request an age-encrypted makerspace backup", request=BackupArchiveCreateSerializer, responses={202: BackupArchiveSerializer, 409: OpenApiResponse(description="Managed host operation or unqualified writer drain is unavailable."), 404: NOT_FOUND, 503: OpenApiResponse(description="The backup worker is unavailable."), **AUTH_ERRORS})
+    @extend_schema(tags=["Backup"], summary="Request an age-encrypted makerspace backup", request=BackupArchiveCreateSerializer, responses={202: BackupArchiveSerializer, 409: OpenApiResponse(description="Managed host operation or unqualified writer drain is unavailable."), 404: NOT_FOUND, 503: OpenApiResponse(description="The backup worker is unavailable."), **REAUTH_ERRORS})
     def post(self, request, makerspace_id):
         makerspace = self._makerspace(request, makerspace_id)
         archive = services.create_archive(
@@ -70,9 +73,9 @@ class MakerspaceArchiveListCreateView(APIView):
 
 class BackupDownloadUrlView(APIView):
     # Every archive is opened by the platform key, so only the superadmin downloads.
-    permission_classes = [IsActiveSuperAdmin]
+    permission_classes = [IsActiveSuperAdmin, RecentRecoveryReauthentication]
 
-    @extend_schema(tags=["Backup"], summary="Issue a one-use backup download URL", request=None, responses={200: BackupDownloadSerializer, 400: VALIDATION_ERROR, 404: NOT_FOUND, **AUTH_ERRORS})
+    @extend_schema(tags=["Backup"], summary="Issue a one-use backup download URL", request=None, responses={200: BackupDownloadSerializer, 400: VALIDATION_ERROR, 404: NOT_FOUND, **REAUTH_ERRORS})
     def post(self, request, archive_id):
         archive = get_object_or_404(BackupArchive, pk=archive_id)
         token, expires_at = services.issue_download_token(archive, request.user)
@@ -93,7 +96,7 @@ class BackupArchiveDownloadView(APIView):
         response = StreamingHttpResponse(body.iter_chunks(), content_type="application/octet-stream")
         response["Content-Disposition"] = f'attachment; filename="spaceworks-{archive.scope}-{archive.id}.tar.age"'
         response["X-Content-Type-Options"] = "nosniff"
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         response["Referrer-Policy"] = "no-referrer"
         return response
 

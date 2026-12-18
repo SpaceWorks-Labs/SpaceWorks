@@ -177,7 +177,7 @@ OMITTED_MODELS = {
     "tenant_migration.MigrationPairing": "Deployment-local pinned peer trust configuration.",
     "tenant_migration.MigrationReceipt": "Single-use cross-deployment cutover authority.",
     "tenant_migration.ReceiptConsumption": "Deployment-local receipt replay state.",
-    "tenant_migration.MigratedOutHandoff": "Source-deployment tenant lifecycle state.",
+    "tenant_migration.MigratedOutHandoff": "Source-deployment tenant lifecycle and reopened handoff history.",
     "tenant_migration.SourceMigrationGate": (
         "Source-deployment coordination state must not travel inside a tenant archive."
     ),

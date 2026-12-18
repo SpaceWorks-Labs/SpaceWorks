@@ -9,10 +9,7 @@ from apps.makerspaces.origin_scope import origin_scoped_makerspace_id
 from apps.makerspaces.origin_scope_routes import authoritative_route_resolution
 from apps.makerspaces.servability import servable_queryset
 from apps.space_controls.errors import SpaceSuspended
-from apps.tenant_migration.gate_errors import (
-    SourceMigrationGateClosed,
-    SourceMigrationGateUnavailable,
-)
+from apps.tenant_migration.gate_errors import SourceMigrationGateClosed, SourceMigrationGateUnavailable
 from apps.tenant_migration.gate_locks import (
     shared_boundary,
     unscoped_writer_shared_boundary,
@@ -51,6 +48,8 @@ class SourceMigrationGateMiddleware:
             return self._write(request, match)
 
     def _read(self, request, match):
+        if request.method == "OPTIONS" and match.view_name == "public-technician-opt-in":
+            return self.get_response(request)
         if requires_signed_read(request.path_info) and match.view_name not in MUTATING_READS:
             # HMAC admission resolves the tenant and checks servability after
             # verifying the signature and claiming the nonce.
@@ -64,13 +63,13 @@ class SourceMigrationGateMiddleware:
                     ids = tuple(target for target in sorted(targets) if has_tenant_lock_key(target))
                     return self._dispatch(request, match, ids)
             except SourceMigrationGateUnavailable as exc:
-                return _unavailable_response(exc)
+                return self._refuse_before_dispatch(request, match, (), exc)
             if targets and conceals_suspended_read(declaration, match.view_name):
                 from apps.space_controls.superadmin_bypass import bearer_superadmin
 
                 if Makerspace.objects.filter(pk__in=targets, lifecycle_state=Makerspace.LifecycleState.SUSPENDED).exists():
                     if bearer_superadmin(request) is None:
-                        request.source_gate_refusal = (tuple(sorted(targets)), SpaceSuspended())
+                        return self._refuse_before_dispatch(request, match, tuple(sorted(targets)), SpaceSuspended())
         return self.get_response(request)
 
     def _write(self, request, match):
@@ -88,13 +87,10 @@ class SourceMigrationGateMiddleware:
             if not bulk and is_tenant_write(declaration, request.method) and tenant_target_absent(
                 request, match, declaration, targets,
             ):
-                # Missing and concealed targets share response-only admission, including
-                # the middleware that supplies CORS, locale and security headers.
-                request.source_gate_refusal = ((), None)
-                return self.get_response(request)
+                return self._refuse_before_dispatch(request, match, (), None)
             makerspace_ids = () if bulk else _makerspace_ids(request, match, targets, recognized)
         except SourceMigrationGateUnavailable as exc:
-            return _unavailable_response(exc)
+            return self._refuse_before_dispatch(request, match, (), exc)
         if targets:
             request.source_gate_tenant_targets = frozenset(targets)
         from apps.space_controls import superadmin_bypass
@@ -128,15 +124,20 @@ class SourceMigrationGateMiddleware:
                 finally:
                     del request._source_gate_locks
         except SourceMigrationGateClosed as exc:
-            exc = _lifecycle_refusal(exc, makerspace_ids)
             if hasattr(match.func, "cls") or api_route(match.route or ""):
-                # Stop at process_view after the ordinary request middleware has run.
-                # Response middleware then handles CORS, locale, and security headers.
-                request.source_gate_refusal = (makerspace_ids, exc)
-                return self.get_response(request)
-            return _locked_response(exc)
+                return self._refuse_before_dispatch(request, match, makerspace_ids, exc)
+            return _locked_response(_lifecycle_refusal(exc, makerspace_ids))
         except SourceMigrationGateUnavailable as exc:
+            return self._refuse_before_dispatch(request, match, (), exc)
+
+    def _refuse_before_dispatch(self, request, match, targets, exc):
+        # A technician bearer must go through the same admission as a missing link.
+        if match.view_name == "public-technician-opt-in":
+            targets, exc = (), None
+        elif isinstance(exc, SourceMigrationGateUnavailable):
             return _unavailable_response(exc)
+        request.source_gate_refusal = (targets, _lifecycle_refusal(exc, targets) if exc is not None else None)
+        return self.get_response(request)
 
     def process_exception(self, request, exception):
         """Render refusals raised after authentication resolves the tenant."""
@@ -148,10 +149,12 @@ class SourceMigrationGateMiddleware:
             locks = getattr(request, "_source_gate_locks", None)
             if locks is not None:
                 locks.close()
-            if isinstance(exception, SourceMigrationGateUnavailable):
-                return _unavailable_response(exception)
             match = getattr(request, "resolver_match", None)
             original = getattr(exception, "admission_request", None)
+            if getattr(match, "view_name", None) == "public-technician-opt-in":
+                return _api_refusal(request, match, (), None, original=original)
+            if isinstance(exception, SourceMigrationGateUnavailable):
+                return _unavailable_response(exception)
             if original is not None and match is not None and hasattr(match.func, "cls"):
                 targets, recognized = _http_route_targets(original, match)
                 targets = _makerspace_ids(original, match, targets, recognized)
@@ -244,8 +247,7 @@ def _makerspace_ids(request, match, targets, route_recognized):
         try:
             makerspace_id = Makerspace.objects.filter(
                 public_code__iexact=str(public_code or ""),
-                lifecycle_state=Makerspace.LifecycleState.ACTIVE,
-            ).values_list("pk", flat=True).first()
+            ).exclude(lifecycle_state=Makerspace.LifecycleState.ABORTED).values_list("pk", flat=True).first()
         except Exception:
             makerspace_id = None
         return (makerspace_id,) if has_tenant_lock_key(makerspace_id) else ()

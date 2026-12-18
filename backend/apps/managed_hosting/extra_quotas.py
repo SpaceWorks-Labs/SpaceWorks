@@ -11,6 +11,7 @@ Units: ``count`` (rows now or this UTC month), ``bytes`` (managed storage), ``pe
 from django.utils.translation import gettext
 from rest_framework.exceptions import APIException
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.makerspaces.limits_core import EXTRA_QUOTA_LIMIT_KEYS
 
 from .extra_quota_counters import COUNTERS
@@ -105,9 +106,8 @@ def check_extra_quota_locked(makerspace, key, *, adding=1):
     """
     if makerspace is None or not adding or quota_limit(makerspace, key) is None:
         return
-    from apps.makerspaces.models import Makerspace
 
-    Makerspace.objects.select_for_update().only("pk").get(pk=makerspace.pk)
+    lock_makerspace_rows((makerspace.pk,), role="lock_only").only('pk').get()
     check_extra_quota(makerspace, key, adding=adding)
 
 

@@ -12,6 +12,8 @@ EQUIPMENT_INTENT_LABELS = frozenset({"events.Event", "events.EventRegistration",
 class ReferenceState:
     def __init__(self, archive, *, using="default"):
         self.archive = archive
+        self.member_role_pk = None
+        self.unresolved_audit_meta_ids = 0
         self.connection = require_import_transaction(using)
         with self.connection.cursor() as cursor:
             cursor.execute(

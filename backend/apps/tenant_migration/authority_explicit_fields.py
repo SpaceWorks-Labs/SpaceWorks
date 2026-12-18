@@ -51,6 +51,9 @@ EXPLICIT_AUTHORITY_FIELDS = {
     ("makerspaces.MakerspaceRole", "is_protected"): "Required when resolving the protected target Member role.",
     ("machines.Machine", "makerspace"): "Machine authorization is bounded by this tenant relation.",
     ("machines.Machine", "machine_type"): "Type-level authority follows this remapped relation.",
+    ("machines.Machine", "open_to_all_members"): (
+        "The tenant's open-machine policy travels. Admission still checks live target membership and machine requirements."
+    ),
     ("machines.Machine", "status"): "AST over-approximation: operational state remains archive evidence.",
     ("machines.Machine", "is_active"): "AST over-approximation: lifecycle state remains archive evidence.",
     ("machines.MachineType", "makerspace"): "Distinguishes target globals from tenant custom types.",

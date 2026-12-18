@@ -8,7 +8,7 @@ from django.utils import timezone
 from apps.tenant_migration.models import ImportIdentityDecision, TenantImportJob
 from apps.audit import services as audit
 
-from .services_import_run import run_import_job
+from .services_import_run import extend_import_retention, run_import_job
 
 from .import_job_cleanup import (
     CLEANUP_LEASE_NAME,
@@ -89,7 +89,8 @@ def claim_import_job(*, actor, job, target_identity=None):
         raise ImportStateError("The import is not ready to run.")
     locked.status = TenantImportJob.Status.MATERIALIZING
     locked.run_request = {"actor_id": actor.pk, "target_identity": target_identity or {}}
-    locked.save(update_fields=("status", "run_request", "updated_at"))
+    extend_import_retention(locked)
+    locked.save(update_fields=("status", "run_request", "expires_at", "updated_at"))
     audit.record(
         actor, "tenant_migration.import_run_requested", target=locked,
         meta={"import_id": str(locked.pk), "format_version": 1},

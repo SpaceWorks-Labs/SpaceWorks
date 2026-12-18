@@ -208,7 +208,8 @@ def refuse_missing_target(view, name):
         from apps.maintenance.repairs.optin import contact_for_token
         from apps.maintenance.repairs.serializers_contacts import TechnicianOptInAcceptSerializer
 
-        TechnicianOptInAcceptSerializer(data=view.request.data).is_valid(raise_exception=True)
+        if view.request.method == "POST":
+            TechnicianOptInAcceptSerializer(data=view.request.data).is_valid(raise_exception=True)
         contact_for_token(None)
     if name == "auth-claim-redeem":
         from apps.accounts.serializers_claim import ClaimRedemptionSerializer

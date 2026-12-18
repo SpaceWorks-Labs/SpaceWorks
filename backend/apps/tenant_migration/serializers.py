@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -224,14 +225,18 @@ class ImportRunSerializer(serializers.Serializer):
     target_identity = serializers.DictField(required=False, default=dict, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)])
 
     def validate_target_identity(self, value):
-        if set(value) - {"name", "slug"}:
-            raise serializers.ValidationError(gettext("Only name and slug may be overridden."))
-        return value
+        from .target_creation import validate_target_identity
+
+        try:
+            return validate_target_identity(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages, code=exc.code) from exc
 
 
 class VerificationReportSerializer(serializers.Serializer):
     format_version = serializers.IntegerField()
     target_makerspace_id = serializers.IntegerField()
+    unresolved_audit_meta_ids = serializers.IntegerField(required=False, min_value=0)
     imported = serializers.DictField()
     resolved = serializers.DictField()
     dropped = serializers.DictField()

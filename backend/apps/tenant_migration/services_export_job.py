@@ -1,23 +1,24 @@
 """Source-superadmin lifecycle for encrypted tenant migration exports."""
 
 import os
-import re
 import tempfile
 import uuid
 import logging
 from datetime import timedelta
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
+from apps.backup.age_recipients import canonical_recipient
 from apps.accounts.models import User
 from apps.data_export import services as export_services, storage
 from apps.data_export.models import DataExportJob
 from apps.data_export.types import Fidelity
 from apps.makerspaces import limits
-from apps.makerspaces.models import Makerspace
 
 from .admission import compute_pending_closure, validate_snapshot_approval
 from .archive_envelope import build_tenant_migration_archive
@@ -29,20 +30,20 @@ from .protocol_errors import (
 )
 from . import source_gate
 
-AGE_RECIPIENT = re.compile(r"\A(?:age1|age-plugin-)[A-Za-z0-9_-]{16,}\Z")
 logger = logging.getLogger(__name__)
 
 
 def create_migration_export_job(*, actor, makerspace, approval, target_age_recipient):
     _require_superadmin(actor)
-    recipient = str(target_age_recipient).strip()
-    if not AGE_RECIPIENT.fullmatch(recipient):
-        raise ValueError("A valid target-superadmin age recipient is required.")
+    try:
+        recipient = canonical_recipient(target_age_recipient)
+    except ValidationError as exc:
+        raise ValidationError(exc.messages[0], code="recipient_key_invalid") from None
     current = compute_pending_closure(makerspace)
     validate_snapshot_approval(approval, current["identities"])
     now, job_id = timezone.now(), uuid.uuid4()
     with transaction.atomic():
-        locked = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        locked = lock_makerspace(makerspace.pk, role="write")
         approval = DisclosureClosureApproval.objects.select_for_update().get(pk=approval.pk)
         if approval.makerspace_id != locked.pk or approval.revoked_at is not None:
             raise ClosureChangedError("The disclosure approval is not active for this tenant.")
@@ -95,11 +96,11 @@ def run_migration_export_job(job_id):
             recipient=migration.target_age_recipient,
         )
         size = os.path.getsize(path)
-        storage.upload_archive(job.object_key, path, "application/octet-stream")
-        export_services._finalize_job(job.pk, manifest, size)
         TenantMigrationExportJob.objects.filter(export_job=job).update(
             archive_digest=digest
         )
+        storage.upload_archive(job.object_key, path, "application/octet-stream")
+        export_services._finalize_job(job.pk, manifest, size)
     except ClosureAdmissionError as exc:
         export_services._fail_job(job, DataExportJob.FailureCode.INTEGRITY_ERROR, str(exc))
     except Exception:

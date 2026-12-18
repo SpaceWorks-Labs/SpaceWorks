@@ -136,7 +136,7 @@ class TenantImportIdentityDecisionsView(MigrationAPIView):
             ) as (root, _carried):
                 archive = PortableArchive(root)
                 rows = list(archive.rows("accounts.User"))
-                staff = archive._staff_context.staff_users
+                staff = archive.staff_user_ids
                 rows = [{**row, "holds_staff_roles": str(row["id"]) in staff} for row in rows]
         except Exception as exc:
             return protocol_error(exc)

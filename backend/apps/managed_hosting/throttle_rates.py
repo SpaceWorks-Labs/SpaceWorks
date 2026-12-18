@@ -2,20 +2,23 @@
 
 Env/settings values (``REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]``) stay the defaults. A row in
 ``PlatformThrottleRate`` overrides one scope; the scope names never change. ``install()`` wraps
-``SimpleRateThrottle.get_rate`` once, so every throttle class (they all derive from it) reads the
-effective rate without being edited. The override map is cached and the cache is cleared on every
-save/delete, so a change applies at the next request. Any failure falls back to the default.
+``SimpleRateThrottle.get_rate`` once. Throttles with their own rate method read the same override map.
+The cache is cleared after override writes commit, and a cache miss loads the map from the database.
+Request throttles fall back to the deployment default on failure.
 """
 
+import logging
 import re
 
 from django.conf import settings
 from django.core.cache import cache
 
+logger = logging.getLogger(__name__)
+
 CACHE_KEY = "throttle-rate-overrides:v1"
 CACHE_TTL = 300
-_PERIOD_SECONDS = {"s": 1, "sec": 1, "m": 60, "min": 60, "h": 3600, "hour": 3600, "d": 86400, "day": 86400}
-_RATE = re.compile(r"^(\d{1,6})/(s|sec|m|min|h|hour|d|day)$")
+_PERIOD_SECONDS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
+_OVERRIDE_RATE = re.compile(r"(\d{1,6})/(s|sec|m|min|h|hour|d|day)")
 MIN_FACTOR = 10  # an override may be at most 10x stricter ...
 MAX_FACTOR = 10  # ... or 10x looser than the deployment default.
 ABSOLUTE_MAX_PER_SECOND = 1000
@@ -27,10 +30,12 @@ def defaults():
 
 
 def per_second(rate):
-    match = _RATE.match(str(rate).strip())
-    if match is None:
+    # DRF parses the count as an integer and uses only the first character of the period.
+    try:
+        count, period = str(rate).split("/")
+        return int(count) / _PERIOD_SECONDS[period[0]]
+    except (ValueError, KeyError, IndexError, OverflowError):
         return None
-    return int(match.group(1)) / _PERIOD_SECONDS[match.group(2)]
 
 
 def bounds(scope):
@@ -47,10 +52,10 @@ def validate(scope, rate):
         raise ValueError("Unknown throttle scope.")
     rate = str(rate or "").strip().lower()
     value = per_second(rate)
-    if value is None or value <= 0:
+    if _OVERRIDE_RATE.fullmatch(rate) is None or value <= 0:
         raise ValueError("Use a rate like 30/min (units: sec, min, hour, day).")
     low, high = bounds(scope)
-    if value < low or value > high:
+    if not low <= value <= high:
         raise ValueError(f"The rate must stay within 10 times either side of the default ({defaults()[scope]}).")
     return rate
 
@@ -67,7 +72,10 @@ def overrides():
 
 
 def invalidate():
-    cache.delete(CACHE_KEY)
+    try:
+        cache.delete(CACHE_KEY)
+    except Exception:  # noqa: BLE001 - cache failure must never break the write
+        logger.warning("platform_throttle_rate_cache_undeletable")
 
 
 def effective_rate(scope):

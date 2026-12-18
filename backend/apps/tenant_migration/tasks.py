@@ -1,3 +1,5 @@
+import logging
+
 from celery import shared_task
 
 from apps.tenant_migration.import_job_cleanup import (
@@ -16,6 +18,24 @@ from apps.tenant_migration.tenant_dump_cleanup import (
     cleanup_refused_tenant_dump_artifacts,
 )
 
+logger = logging.getLogger(__name__)
+
+
+@shared_task(name="apps.tenant_migration.tasks.sweep_tenant_migration_artifacts_task")
+def sweep_tenant_migration_artifacts_task():
+    from .selfhost_move import sweep_selfhost_move_artifacts
+    from .tenant_dump_database_cleanup import sweep_stale_databases
+    from .tenant_dump_staging import sweep_stale_staging
+
+    removed = 0
+    for sweep in (sweep_stale_staging, sweep_stale_databases, sweep_selfhost_move_artifacts):
+        try:
+            removed += sweep()
+        except Exception as exc:
+            logger.warning("tenant_migration_artifact_sweep_failed", extra={
+                "sweep": sweep.__name__, "exception_type": type(exc).__name__,
+            })
+    return removed
 
 @shared_task(name="apps.tenant_migration.tasks.cleanup_expired_import_jobs_task")
 def cleanup_expired_import_jobs_task():
@@ -62,4 +82,5 @@ def run_selfhost_move_export_task(move_id, recipient, actor_id):
     """Release 2 L11: the superadmin-run PORTABLE export of a self-host move (#128 C-23)."""
     from apps.tenant_migration.selfhost_move import run_export
 
-    return str(run_export(move_id, recipient, actor_id).status)
+    move = run_export(move_id, recipient, actor_id)
+    return str(move.status) if move is not None else None

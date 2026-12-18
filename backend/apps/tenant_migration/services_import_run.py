@@ -3,7 +3,9 @@
 from django.utils.translation import gettext
 import logging
 import uuid
+from datetime import timedelta
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -23,6 +25,11 @@ from .models_import_job import TenantImportJob
 
 
 logger = logging.getLogger(__name__)
+
+
+def extend_import_retention(job):
+    expires_at = timezone.now() + timedelta(seconds=settings.DATA_EXPORT_RETENTION_SECONDS)
+    job.expires_at = max(job.expires_at, expires_at)
 
 
 def run_import_job(job_id, *, actor_id, target_identity=None):
@@ -70,7 +77,8 @@ def _claim_attempt(job_id, lock):
         return None
     # Retention MUST be checked under this row lock, before writing the token.
     job.run_attempt = uuid.uuid4()
-    job.save(update_fields=("run_attempt", "updated_at"))
+    extend_import_retention(job)
+    job.save(update_fields=("run_attempt", "expires_at", "updated_at"))
     return job.run_attempt
 
 

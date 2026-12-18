@@ -64,6 +64,7 @@ def opened_space_archive(archive_row, makerspace):
 
 def _validated(archive, archive_row, makerspace):
     from apps.tenant_migration.deployment_keys import public_deployment_identity
+    from .space_restore_objects import validate_archive_objects
 
     manifest = archive.manifest
     if archive.makerspace_id != makerspace.pk or manifest.get("archive_id") != str(archive_row.pk):
@@ -74,4 +75,5 @@ def _validated(archive, archive_row, makerspace):
         raise SpaceRestoreError(
             "other_deployment", "This archive was made on another deployment; use tenant migration instead.",
         )
+    validate_archive_objects(archive)
     return archive

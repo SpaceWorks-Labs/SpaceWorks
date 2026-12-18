@@ -72,7 +72,6 @@ RELATIONAL_USER_FIELDS = frozenset({
     ("maintenance.RoomOutage", "ended_by"),
     ("maintenance.SubjectMaintenanceLog", "performed_by"),
 })
-# A contact's chosen channel names; no ids.
 JSON_FIELDS = frozenset({("maintenance.TechnicianContact", "channels")})
 OMITTED_MODELS = {}
 

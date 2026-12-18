@@ -12,9 +12,9 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.makerspaces.lifecycle_authority import require_platform_superadmin
-from apps.makerspaces.models import Makerspace
 
 from .availability import require_plans_enabled
 from .enforcement import PLAN_LIMIT_KEYS
@@ -78,7 +78,7 @@ def assign(actor, makerspace_id, plan_id, *, trial_days=None):
     from apps.space_controls.services_access import lift_read_only
 
     with transaction.atomic():
-        space = Makerspace.objects.select_for_update().get(pk=makerspace_id)
+        space = lock_makerspace(makerspace_id, role="lock_only")
         from .hosting_type import require_hosted
         require_hosted(space)  # decision 236: plans and trials are for hosted spaces only
         plan = HostingPlan.objects.filter(pk=plan_id, is_active=True).first()
@@ -109,7 +109,7 @@ def unassign(actor, makerspace_id):
     from apps.space_controls.services_access import lift_read_only
 
     with transaction.atomic():
-        space = Makerspace.objects.select_for_update().get(pk=makerspace_id)
+        space = lock_makerspace(makerspace_id, role="lock_only")
         deleted, _ = SpacePlanAssignment.objects.filter(makerspace=space).delete()
         if deleted:
             audit.record(actor, "managed_hosting.plan_removed", makerspace=space, target=space, meta={})

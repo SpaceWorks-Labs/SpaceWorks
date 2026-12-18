@@ -49,7 +49,7 @@ class Command(BaseCommand):
     _check_setting_policies = staticmethod(check_setting_policies)
     def add_arguments(self, parser):
         actions = parser.add_subparsers(dest="action", required=True)
-        for name in ("claim", "preflight", "quiesce", "decision", "complete", "fail", "quarantine", "validate", "pause", "rotate-context-generations", "purge-broker"):
+        for name in ("claim", "preflight", "quiesce", "decision", "complete", "fail", "quarantine", "validate", "pause", "rotate-context-generations", "purge-broker", "retry-space-objects"):
             command = actions.add_parser(name)
             command.add_argument("restore_id")
         actions.choices["fail"].add_argument("--message", required=True)
@@ -190,6 +190,17 @@ class Command(BaseCommand):
             with audit_object_attempt(restore, rollback=True):
                 rollback_objects(restore)
             self.stdout.write("objects-rolled-back")
+        elif action == "retry-space-objects":
+            from apps.backup.models import MakerspaceRestoreOperation
+            from apps.backup.space_restore_runner import retry_space_objects
+            from apps.backup.space_restore_plan import SpaceRestoreError
+            try:
+                op = retry_space_objects(restore_id)
+            except (MakerspaceRestoreOperation.DoesNotExist, SpaceRestoreError) as exc:
+                raise CommandError(str(exc)) from exc
+            if op is None or op.stage != MakerspaceRestoreOperation.Stage.COMPLETED:
+                raise CommandError(op.error_detail if op and op.error_detail else "The file restore did not complete.")
+            self.stdout.write("objects-restored")
         elif action == "cleanup-rollback":
             cleanup_rollback_objects(RestoreOperation.objects.get(pk=restore_id))
             self.stdout.write("rollback-cleaned")

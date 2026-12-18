@@ -1,12 +1,12 @@
 """Release-2 lane audit-meta reference edges, composed in lane order.
 
 Split out of `audit_references_meta.py` when it crossed the 300-line ceiling; each lane keeps
-its own `audit_references_*.py` and adds one line here. Later lanes win on a shared edge, as
-they did in the barrel.
+its own `audit_references_*.py` and adds one line here. Every edge has exactly one owner.
 """
 
 
 def lane_edges():
+    from .audit_references_meta_core import _merge_references
     from .audit_references_account_merge import EDGES as account_merge
     from .audit_references_l12 import EDGES as l12
     from .audit_references_l16 import EDGES as l16
@@ -33,7 +33,4 @@ def lane_edges():
     from .audit_references_r3_events_b6 import EDGES as events_b6
     from .audit_references_r3_events_badges import EDGES as events_badges
 
-    edges = {}
-    for lane in (l5, l15, l10, adapter, l12, account_merge, l23, l16, l3, l3a, l8, l6, l18, l21a, l21b, l24, l22, submit_content, hackmoney, peoples_choice, certificates, superadmin, events_b5, events_b6, events_badges):
-        edges.update(lane)
-    return edges
+    return _merge_references(l5, l15, l10, adapter, l12, account_merge, l23, l16, l3, l3a, l8, l6, l18, l21a, l21b, l24, l22, submit_content, hackmoney, peoples_choice, certificates, superadmin, events_b5, events_b6, events_badges)

@@ -9,6 +9,8 @@ would dangle (#113); the restore cannot be confirmed until that is resolved.
 import hashlib
 
 from django.apps import apps
+from django.conf import settings
+from itertools import batched
 from django.utils.dateparse import parse_datetime
 
 from .space_restore_graph import inbound_edges, resolve, foreign_pks
@@ -22,6 +24,15 @@ MONEY_LISTED = 200
 def live_fingerprint(makerspace):
     """Digest of the live rows a restore replaces or keeps; drift refuses the apply."""
     digest = hashlib.sha256(str(makerspace.pk).encode())
+    if settings.SPACE_RESTORE_VERIFY_ROW_CONTENT:
+        digest.update(b":row-content-v1")
+        for label in restorable_labels():
+            rows = live_queryset(label, makerspace.pk).order_by("pk").values_list()
+            digest.update(f"\x1e{label}\x1f".encode())
+            for values in rows.iterator(chunk_size=500):
+                normalized = tuple(bytes(value) if isinstance(value, memoryview) else value for value in values)
+                digest.update(repr(normalized).encode())
+                digest.update(b"\0")
     for label in (*restorable_labels(), *KEPT_LIVE):
         pks = sorted(str(pk) for pk in live_queryset(label, makerspace.pk).values_list("pk", flat=True))
         digest.update(f"\x1e{label}\x1f{len(pks)}\x1f".encode())
@@ -73,10 +84,10 @@ def _foreign_inbound(makerspace_id, label, pks):
         return 0
     total = 0
     for model, fk in inbound_edges(label):
-        rows = list(model._base_manager.filter(**{f"{fk.attname}__in": list(pks)[:5000]})
-                    .values_list("pk", flat=True)[:5000])
-        if rows:
-            total += len(foreign_pks(makerspace_id, model, rows))
+        for targets in batched(pks, 500):
+            rows = model._base_manager.filter(**{f"{fk.attname}__in": targets}).order_by("pk")
+            for ids in batched(rows.values_list("pk", flat=True).iterator(chunk_size=500), 500):
+                total += len(foreign_pks(makerspace_id, model, ids))
     return total
 
 

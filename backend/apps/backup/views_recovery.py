@@ -6,7 +6,7 @@ from rest_framework.views import APIView
 from apps.backup.models import DeploymentRecoveryState
 from apps.backup.recovery import acknowledge_quarantine, can_read_recovery_state
 from apps.backup.serializers import RecoveryAcknowledgeSerializer, RecoveryStateSerializer
-from apps.backup.views_common import AUTH_ERRORS, VALIDATION_ERROR
+from apps.backup.views_common import AUTH_ERRORS, REAUTH_ERRORS, VALIDATION_ERROR, RecentRecoveryReauthentication
 
 
 class IsSuperadminOrRecoveryPrincipal(BasePermission):
@@ -15,13 +15,13 @@ class IsSuperadminOrRecoveryPrincipal(BasePermission):
 
 
 class RecoveryStateView(APIView):
-    permission_classes = [IsSuperadminOrRecoveryPrincipal]
+    permission_classes = [IsSuperadminOrRecoveryPrincipal, RecentRecoveryReauthentication]
 
     @extend_schema(tags=["Backup recovery"], summary="Get deployment quarantine and residual-risk state", responses={200: RecoveryStateSerializer, **AUTH_ERRORS})
     def get(self, request):
         return Response(RecoveryStateSerializer(DeploymentRecoveryState.load()).data)
 
-    @extend_schema(tags=["Backup recovery"], summary="Acknowledge residual risk and lift quarantine", request=RecoveryAcknowledgeSerializer, responses={200: RecoveryStateSerializer, 400: VALIDATION_ERROR, **AUTH_ERRORS})
+    @extend_schema(tags=["Backup recovery"], summary="Acknowledge residual risk and lift quarantine", request=RecoveryAcknowledgeSerializer, responses={200: RecoveryStateSerializer, 400: VALIDATION_ERROR, **REAUTH_ERRORS})
     def post(self, request):
         serializer = RecoveryAcknowledgeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

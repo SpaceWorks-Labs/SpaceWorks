@@ -23,6 +23,12 @@ from .subject_boundary import subject_boundary, subject_write
 
 logger = logging.getLogger(__name__)
 SUBJECT_FIDELITY = "SUBJECT"
+SUBJECT_EXPORT_DAILY_ATTEMPTS = 3
+RETRYABLE_FAILURES = (
+    DataExportJob.FailureCode.INTERNAL_ERROR,
+    DataExportJob.FailureCode.STORAGE_ERROR,
+    DataExportJob.FailureCode.DEADLINE_EXCEEDED,
+)
 
 
 def own_jobs(user, makerspace_id):
@@ -37,9 +43,10 @@ def create_subject_export(user, makerspace):
         require_module(locked, "member_accounts")
         if active_membership(user, locked.pk) is None:
             raise ValidationError({"detail": gettext("An active membership is required.")})
-        # The DB lock makes the expensive-job limit hold even if distributed throttle
-        # cache is cold or two simultaneous browser requests reach different workers.
-        if own_jobs(user, locked.pk).filter(created_at__gt=timezone.now() - timedelta(days=1)).exists():
+        # The makerspace lock serializes admission, including retries after a platform failure.
+        recent = own_jobs(user, locked.pk).filter(created_at__gt=timezone.now() - timedelta(days=1))
+        blocking = recent.exclude(status=DataExportJob.Status.FAILED, failure_code__in=RETRYABLE_FAILURES)
+        if blocking.exists() or recent.count() >= SUBJECT_EXPORT_DAILY_ATTEMPTS:
             raise Throttled(wait=86400, detail=gettext("A personal export was already requested in the last day."))
         limits.check_quota(locked, "data_exports", adding=1)
         identifier = uuid.uuid4()

@@ -25,18 +25,18 @@ PERSON_KIND = "member"
 
 def write_credential_block(root, makerspace, keys):
     """Write the block for every person in ``root``'s users.csv; return the entry count."""
-    import csv
-
     from apps.accounts.models import User
     from apps.encryption.crypto import encrypt
+
+    from .archive_stream import PortableArchive
 
     active = [key for key in keys if key.get("status") == "active" and "dek" in key]
     path = root / "global" / "users.csv"
     if not active or not path.is_file():
         return 0
     key = active[-1]
-    with path.open(encoding="utf-8", newline="") as handle:
-        ids = [row["id"] for row in csv.DictReader(handle) if row.get("account_kind") == PERSON_KIND]
+    ids = [row["id"] for row in PortableArchive(root).raw_rows("accounts.User")
+           if row.get("account_kind") == PERSON_KIND]
     entries = []
     for user in User._base_manager.filter(pk__in=ids).order_by("pk"):
         payload = credentials_of(user)
@@ -79,22 +79,33 @@ def credentials_of(user):
 
 def read_credential_block(archive, source_makerspace_id, deks):
     """``{source_user_id: payload}`` decrypted with the carried DEKs (empty without a block)."""
-    from apps.encryption.crypto import decrypt_with_key_loader
+    from apps.encryption.crypto import PiiError, decrypt_with_key_loader
 
     from .insertion_errors import ArchiveFormatError
 
     if not (archive.root / BLOCK_PATH).is_file():
         return {}
     block = archive.json(BLOCK_PATH)
-    if block.get("version") != 1 or not isinstance(block.get("entries"), list):
+    if not isinstance(block, dict) or block.get("version") != 1 or not isinstance(block.get("entries"), list):
         raise ArchiveFormatError("The credential block has an unsupported shape.")
     result = {}
-    for entry in block["entries"]:
-        source_id = str(entry["source_user_id"])
-        plaintext = decrypt_with_key_loader(
-            entry["envelope"], makerspace_id=int(source_makerspace_id), table=CREDENTIAL_TABLE,
-            pk=int(source_id), field=CREDENTIAL_FIELD, load_dek=lambda version: deks[version])
-        result[source_id] = json.loads(plaintext)
+    for index, entry in enumerate(block["entries"], start=1):
+        try:
+            source_id = int(entry["source_user_id"])
+            if source_id < 1:
+                raise ValueError
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ArchiveFormatError(f"Invalid credential source_user_id in entry {index}.") from exc
+        try:
+            plaintext = decrypt_with_key_loader(
+                entry["envelope"], makerspace_id=int(source_makerspace_id), table=CREDENTIAL_TABLE,
+                pk=source_id, field=CREDENTIAL_FIELD, load_dek=lambda version: deks[version])
+            payload = json.loads(plaintext)
+            if not isinstance(payload, dict):
+                raise ValueError
+        except (KeyError, TypeError, ValueError, PiiError) as exc:
+            raise ArchiveFormatError(f"Invalid credential envelope for source user {source_id}.") from exc
+        result[str(source_id)] = payload
     return result
 
 

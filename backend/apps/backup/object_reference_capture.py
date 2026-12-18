@@ -103,7 +103,7 @@ def _owner_lookup(table_rule):
 def _audit_meta_references():
     AuditLog = apps.get_model("audit.AuditLog")
     result = []
-    rows = AuditLog._base_manager.values("pk", "makerspace_id", "action", "meta")
+    rows = AuditLog._base_manager.filter(meta__has_key="object_key").values("pk", "makerspace_id", "action", "meta")
     for row in rows.iterator(chunk_size=500):
         meta = row["meta"]
         if not isinstance(meta, dict) or "object_key" not in meta:

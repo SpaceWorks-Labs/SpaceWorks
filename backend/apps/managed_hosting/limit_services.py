@@ -7,8 +7,8 @@ cannot drift apart (Codex arch-1 #10). Every function runs in one transaction an
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.audit import services as audit
-from apps.makerspaces.models import Makerspace
 
 from .limit_defaults import invalidate
 from .models import PlatformLimitDefault
@@ -33,7 +33,7 @@ def _apply_overrides(actor, space, new):
 @transaction.atomic
 def replace_space_overrides(actor, makerspace_id, overrides):
     """Replace one space's override map (already validated). 404 for an unknown space."""
-    space = get_object_or_404(Makerspace.objects.select_for_update(), pk=makerspace_id)
+    space = get_object_or_404(lock_makerspace_rows((makerspace_id,), role="lock_only"))
     return _apply_overrides(actor, space, overrides)
 
 
@@ -44,7 +44,7 @@ def bulk_update_space_overrides(actor, makerspace_ids, to_set, to_clear, *, on_u
     ``on_unknown(pk)`` returns the exception to raise for an id that names no space; raising it rolls
     every earlier space back.
     """
-    spaces = {s.pk: s for s in Makerspace.objects.select_for_update().filter(pk__in=makerspace_ids)}
+    spaces = {s.pk: s for s in lock_makerspace_rows(makerspace_ids, role="lock_only")}
     for pk in makerspace_ids:
         space = spaces.get(pk)
         if space is None:
@@ -70,5 +70,5 @@ def set_platform_defaults(actor, changes):
             audit.record(actor, "managed_hosting.limit_defaults_changed", makerspace=None, target=None,
                          meta={"changed": changed, "from": {k: before.get(k) for k in changed},
                                "to": {k: after.get(k) for k in changed}})
-    invalidate()
+            transaction.on_commit(invalidate)
     return changed

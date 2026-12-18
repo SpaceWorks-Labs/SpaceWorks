@@ -1,6 +1,9 @@
 """Create the target tenant from source content plus target-owned projection."""
 
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_slug
 from django.utils.crypto import get_random_string
+from django.utils.translation import gettext
 
 from apps.makerspaces.models import Makerspace, MakerspaceMembershipSettings
 
@@ -10,14 +13,27 @@ from .omitted_fields import OMITTED_FIELD_RECONSTRUCTIONS, OmittedFieldDispositi
 from .target_projection import TARGET_FIELD_PROJECTION
 
 
+def validate_target_identity(identity):
+    if set(identity) - {"name", "slug"}:
+        raise ValidationError(gettext("Only name and slug may be overridden."), code="invalid")
+    result = {}
+    for name, value in identity.items():
+        limit = Makerspace._meta.get_field(name).max_length
+        if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
+            raise ValidationError(
+                gettext("Enter a nonempty name or slug within the allowed length."), code="invalid"
+            )
+        result[name] = value.strip()
+    if "slug" in result:
+        validate_slug(result["slug"])
+    return result
+
+
 def create_target_makerspace(
     archive, job, *, target_identity=None, object_key_map=None
 ):
     source = next(archive.rows("makerspaces.Makerspace"))
-    identity = dict(target_identity or {})
-    unknown = set(identity) - {"name", "slug"}
-    if unknown:
-        raise ValueError(f"Unsupported target identity fields: {sorted(unknown)}.")
+    identity = validate_target_identity(target_identity or {})
     values = {}
     for field in Makerspace._meta.local_concrete_fields:
         if field.primary_key or field.name in {"created_by", "archived_by"}:
@@ -62,12 +78,16 @@ def _omitted_value(field):
 
 
 def _available_slug(source_slug, job):
+    limit = Makerspace._meta.get_field("slug").max_length
+    source_slug = source_slug[:limit]
+    validate_slug(source_slug)
     if not Makerspace.objects.filter(slug=source_slug).exists():
         return source_slug
-    base = f"{source_slug}-import-{str(job.pk)[:8]}"[:100].rstrip("-")
+    suffix = f"-import-{str(job.pk)[:8]}"
+    base = f"{source_slug[:limit - len(suffix)].rstrip('-')}{suffix}"
     if not Makerspace.objects.filter(slug=base).exists():
         return base
-    return f"{base[:91]}-{get_random_string(8).lower()}"
+    return f"{base[:limit - 9]}-{get_random_string(8).lower()}"
 
 
 def _fresh_value(field):

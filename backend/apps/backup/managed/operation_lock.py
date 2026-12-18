@@ -20,6 +20,7 @@ def managed_operation_lock(*, blocking=False, timeout=30, environ=None):
 
     source = os.environ if environ is None else environ
     spec = database_spec(source.get("DATABASE_URL", ""), managed=True, environ=source)
+    body_error = None
     try:
         with connect_database(spec) as database:
             assert_binding(database, deployment_id(source))
@@ -36,7 +37,8 @@ def managed_operation_lock(*, blocking=False, timeout=30, environ=None):
             guard = TransactionGuard(database, pid, OPERATION_KEY)
             try:
                 yield guard
-                guard.assert_valid()
+            except BaseException as exc:
+                body_error = exc
             finally:
                 guard.assert_valid()
                 with database.cursor() as cursor:
@@ -47,3 +49,6 @@ def managed_operation_lock(*, blocking=False, timeout=30, environ=None):
         raise
     except Exception:
         raise OperationLockUnavailable("Managed operation exclusion was lost or unavailable.") from None
+    finally:
+        if body_error is not None:
+            raise body_error

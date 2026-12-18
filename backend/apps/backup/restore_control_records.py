@@ -14,9 +14,11 @@ from django.core.management.base import CommandError
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.audit import services as audit
 from apps.backup import storage
 from apps.backup.outer_manifest import manifest_digest
+from apps.backup.restore_diff import sanitize_restore_diff
 from apps.backup.models import (
     BackupArchive,
     DeploymentRecoveryState,
@@ -69,7 +71,7 @@ def export_control_record(restore_id, output, decision=None):
         "requested_by_id": restore.requested_by_id,
         "archive": archive_facts,
         "decision": recorded_decision,
-        "restore_diff": restore.restore_diff,
+        "restore_diff": sanitize_restore_diff(restore.restore_diff),
         "decision_deadline_at": (
             restore.decision_deadline_at.isoformat()
             if restore.decision_deadline_at else None
@@ -136,6 +138,8 @@ def rehydrate_control_record(restore_id, options):
         raise CommandError("The selected restore does not match its control record.")
     archive_id = str(options["archive_id"])
     fields = _archive_fields(control.get("archive"), manifest, archive_id)
+    from apps.makerspaces.models import Makerspace
+    spaces = list(lock_makerspace_rows(Makerspace.objects.values_list("pk", flat=True), role="lock_only"))
     archive = BackupArchive.objects.select_for_update().filter(pk=archive_id).first()
     if archive is None:
         archive = BackupArchive(id=archive_id, scope=BackupArchive.Scope.DEPLOYMENT)
@@ -165,7 +169,7 @@ def rehydrate_control_record(restore_id, options):
             "requested_by_username_snapshot": control.get("requested_by_username", ""),
             "stage": RestoreOperation.Stage.DB_RESTORING,
             "decision": decision,
-            "restore_diff": control.get("restore_diff") or {},
+            "restore_diff": sanitize_restore_diff(control.get("restore_diff") or {}),
             "decision_deadline_at": deadline,
             "fencing_token": control.get("fencing_token") or None,
         },
@@ -177,10 +181,9 @@ def rehydrate_control_record(restore_id, options):
     state.mode = DeploymentRecoveryState.Mode.QUIESCED
     state.active_restore = restore
     state.save(update_fields=("mode", "active_restore", "updated_at"))
-    from apps.makerspaces.models import Makerspace
     from apps.makerspaces.loan_context_generations import rotate
     from apps.data_export.loan_context_integrity import validate_loan_context_import
-    for space in Makerspace.objects.select_for_update().order_by('pk').iterator():
+    for space in spaces:
         validate_loan_context_import(space.pk)
         rotate(space)
     count = invalidate_download_tokens_after_restore()

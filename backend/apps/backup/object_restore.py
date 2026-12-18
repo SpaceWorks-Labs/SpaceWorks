@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 import hashlib
 import hmac
 import json
+import logging
 import os
 from pathlib import Path
 
@@ -225,8 +226,14 @@ def reconcile_rollback_journal(restore, journal_path):
     if not path.exists():
         return 0
     intents = {}
-    for line in path.read_text(encoding="utf-8").splitlines():
-        event = json.loads(line)
+    for line in path.read_bytes().splitlines(keepends=True):
+        try:
+            event = json.loads(line)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            if line.endswith(b"\n"):
+                raise
+            logging.getLogger(__name__).warning("restore_rollback_journal_torn_tail")
+            break
         row_id = event.get("row_id")
         if event.get("effect") == "rollback_intent":
             intents[row_id] = event

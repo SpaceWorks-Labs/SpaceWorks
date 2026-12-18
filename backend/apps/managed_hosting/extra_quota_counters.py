@@ -75,9 +75,9 @@ def analytics_connections(space):
 
 
 def webhook_endpoints(space):
-    """Active outbound webhook destinations."""
+    """Configured outbound webhook destinations, including disabled ones."""
     from apps.integrations.models_destinations import NotificationDestination
-    return NotificationDestination.objects.filter(makerspace=space, channel="webhook", is_active=True).count()
+    return NotificationDestination.objects.filter(makerspace=space, channel="webhook").count()
 
 
 def report_exports_monthly(space):

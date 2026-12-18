@@ -84,6 +84,9 @@ def protocol_error(exc):
     if isinstance(drf_detail, dict) and "detail" in drf_detail:
         detail = str(drf_detail["detail"])
     elif isinstance(exc, DjangoValidationError):
+        if getattr(exc, "code", None) == "recipient_key_invalid":
+            code = exc.code
+            detail = str(exc.messages[0])
         values = getattr(exc, "message_dict", {}).get("detail", ())
         if values:
             detail = str(values[0])

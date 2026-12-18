@@ -14,6 +14,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_audited_rows, lock_makerspace, lock_makerspaces
 from apps.audit import services as audit
 from apps.data_export import storage
 from apps.data_export.models import DataExportJob
@@ -24,7 +25,6 @@ from apps.data_export.runner import (
 )
 from apps.data_export.types import Fidelity
 from apps.makerspaces import limits
-from apps.makerspaces.models import Makerspace
 from apps.tenant_migration.gate_runtime import http_boundary_tenant_write
 
 logger = logging.getLogger(__name__)
@@ -39,7 +39,7 @@ def create_export_job(actor, makerspace):
     now = timezone.now()
     job_id = uuid.uuid4()
     with transaction.atomic():
-        locked = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        locked = lock_makerspace(makerspace.pk, role="write")
         limits.check_quota(locked, "data_exports", adding=1)
         job = DataExportJob.objects.create(
             id=job_id,
@@ -117,12 +117,8 @@ def _claim_job(job_id, *, queryset=None):
         recover_expired_job(queryset.exclude(fidelity="SUBJECT"), job_id)
         return None
     with transaction.atomic():
-        job = (
-            queryset.select_for_update(of=("self",))
-            .select_related("makerspace", "requested_by")
-            .filter(pk=job_id)
-            .first()
-        )
+        rows = queryset.select_related("makerspace", "requested_by").filter(pk=job_id)
+        job = lock_audited_rows(rows, role="write", of=("self",)).first()
         if job is None or job.status != DataExportJob.Status.PENDING:
             return None
         now = timezone.now()
@@ -152,11 +148,13 @@ def _claim_job(job_id, *, queryset=None):
 @transaction.atomic
 def _finalize_job(job_id, manifest, size, *, queryset=None):
     queryset = DataExportJob.objects.all() if queryset is None else queryset
-    job = queryset.select_for_update(of=("self",)).select_related(
-        "makerspace", "requested_by"
-    ).filter(pk=job_id).first()
+    jobs = queryset.filter(pk=job_id)
+    seed = jobs.first()
+    if seed is None:
+        storage.require_running(seed)
+    space = lock_makerspace(seed.makerspace_id, role="write")
+    job = jobs.select_for_update(of=("self",)).select_related("makerspace", "requested_by").filter(makerspace=space).first()
     storage.require_running(job)
-    space = Makerspace.objects.select_for_update(no_key=True).get(pk=job.makerspace_id)
     limits.add_storage(space, size)
     storage.require_running(job)
     job.status = DataExportJob.Status.AVAILABLE
@@ -182,7 +180,8 @@ def _fail_job(job, code, detail, manifest=None, *, queryset=None, delete_on_comm
     if job.status not in {DataExportJob.Status.PENDING, DataExportJob.Status.RUNNING}:
         return False
     with transaction.atomic():
-        claimed = queryset.filter(pk=job.pk, status=job.status).update(
+        lock_makerspaces((job.makerspace_id,), role="write")
+        claimed = queryset.filter(pk=job.pk, makerspace_id=job.makerspace_id, status=job.status).update(
             status=DataExportJob.Status.FAILED,
             failure_code=code,
             failure_detail=detail[:500],
@@ -214,6 +213,7 @@ def issue_download_token(job, actor):
         raise ValidationError({"detail": gettext("Personal exports require the owner download endpoint.")})
     raw = secrets.token_urlsafe(32)
     with transaction.atomic():
+        lock_makerspaces((job.makerspace_id,), role="write")
         locked = DataExportJob.objects.select_for_update(of=("self",)).select_related("makerspace").get(pk=job.pk)
         now = timezone.now()
         if locked.status != DataExportJob.Status.AVAILABLE or locked.expires_at <= now:
@@ -249,7 +249,8 @@ def _claim_download(job_id, raw_token, opener):
     job = query.first()
     _validate_download(job, digest, timezone.now())
     with http_boundary_tenant_write(job.makerspace_id), transaction.atomic():
-        job = query.select_for_update(of=("self",)).first()
+        lock_makerspaces((job.makerspace_id,), role="write")
+        job = query.filter(makerspace_id=job.makerspace_id).select_for_update(of=("self",)).first()
         now = timezone.now()
         _validate_download(job, digest, now)
         meta = {**_row_count_meta(job), "issuer_id": job.download_issued_to_id,

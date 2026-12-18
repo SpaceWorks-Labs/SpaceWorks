@@ -1,28 +1,24 @@
 """Bounded account closure reads; retired shells carry no exportable identity."""
 
+from itertools import batched
+
 from django.apps import apps
 
 from .errors import ExportIntegrityError
-from .runner_queries import after_keyset, key_value
 from apps.backup.capture_managers import every_row
 
 def _read_users(dataset, closure, page_size, deadline, monotonic):
     from .runner import _check_deadline
     model = apps.get_model("accounts.User")
-    queryset = every_row(model).filter(pk__in=closure, retired_at__isnull=True)
-    cursor_values, rows = None, []
-    while True:
+    rows = []
+    if dataset.keyset != ("id",):
+        raise ExportIntegrityError("global/users.csv must be ordered by id.")
+    queryset = every_row(model).filter(retired_at__isnull=True)
+    for ids in batched(sorted(closure), page_size):
         _check_deadline(dataset.path, len(rows), deadline, monotonic)
-        page_query = queryset
-        if cursor_values is not None:
-            page_query = page_query.filter(after_keyset(dataset.keyset, cursor_values))
-        page = list(page_query.order_by(*dataset.keyset)[:page_size])
-        if not page:
-            break
+        page = list(queryset.filter(pk__in=ids).order_by("pk"))
         rows.extend(scrub_shell_identities(page))
-        cursor_values = tuple(key_value(page[-1], name) for name in dataset.keyset)
-        if any(value is None for value in cursor_values):
-            raise ExportIntegrityError("global/users.csv contains a null keyset value.")
+    _check_deadline(dataset.path, len(rows), deadline, monotonic)
     return rows, len(rows)
 
 

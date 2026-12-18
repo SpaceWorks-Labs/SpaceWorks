@@ -6,6 +6,7 @@ import hashlib
 from apps.accounts.models import User
 
 from .portable_people import _create_walk_in, audit_staff_grant, create_person  # noqa: F401 -- re-exported
+from .portable_people import merge_person_standing
 from .insertion_errors import IdentityResolutionError, PrimaryKeyMapUnavailable
 from .models_import_job import ImportIdentityDecision
 from .transaction_state import require_import_transaction
@@ -178,11 +179,10 @@ def resolve_identities(archive, job, pk_map, required, deks=None):
             continue
         decision = _required_decision(job, source_id)
         if decision.identity_resolution == decision.IdentityResolution.LINK_EXISTING:
-            target = decision.target_user
-            if target is None:
-                raise IdentityResolutionError(
-                    f"Source user {source_id} has an incomplete LINK_EXISTING decision."
-                )
+            target = User._base_manager.select_for_update().filter(pk=decision.target_user_id).first()
+            if target is None or not staff_identity.is_person(target):
+                raise IdentityResolutionError("Member identities may link only to live member accounts.")
+            merge_person_standing(source, target, job.actor)
             pk_map.add_many(user_model, [(source_id, target.pk)])
             required.mark_resolved(source_id, target.pk)
             linked += 1

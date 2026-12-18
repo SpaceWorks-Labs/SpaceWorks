@@ -109,7 +109,7 @@ class ImportIdentityDecision(models.Model):
     # One account per person: a source person's staff-track rows travel with them. Linked
     # to an existing target person they arrive REVOKED unless the superadmin grants them
     # here, explicitly (audited tenant_migration.staff_roles_granted). Created people keep
-    # the source status.
+    # the source staff-track status. Account standing travels separately.
     grant_staff_roles = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

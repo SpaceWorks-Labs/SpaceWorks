@@ -46,18 +46,23 @@ def _existing(cursor, *, adopt, expected=None):
     cursor.execute("SELECT to_regclass('public.django_migrations')")
     existing = cursor.fetchone()[0] is not None
     if existing:
+        cursor.execute("SELECT to_regclass('public.backup_deploymentrecoverystate'), "
+                       "to_regclass('public.backup_deploymentdatabaseidentity')")
+        if None in cursor.fetchone():
+            raise ManagedAdmissionError("Upgrade the existing installation before managed adoption.")
         assert_recovery_normal(cursor)
-        cursor.execute("SELECT run_id, capture_id FROM public.backup_deploymentdatabaseidentity WHERE id=1")
-        if cursor.fetchone() != (None, None):
+        cursor.execute("SELECT run_id, capture_id, database_uuid::text FROM public.backup_deploymentdatabaseidentity WHERE id=1")
+        identity = cursor.fetchone()
+        if identity is None:
+            raise ManagedAdmissionError("The existing installation has no database identity.")
+        if identity[:2] != (None, None):
             raise ManagedAdmissionError("Restored database lineage requires offline recovery qualification.")
         cursor.execute("SELECT to_regclass('public.backup_manageddeploymentstate')")
         binding_table = cursor.fetchone()[0]
         if binding_table is not None:
             cursor.execute("SELECT deployment_id::text, database_uuid::text FROM public.backup_manageddeploymentstate WHERE id=1")
             binding = cursor.fetchone()
-            cursor.execute("SELECT database_uuid::text FROM public.backup_deploymentdatabaseidentity WHERE id=1")
-            identity = cursor.fetchone()
-            if binding is not None and binding != (str(expected), identity[0]):
+            if binding is not None and binding != (str(expected), identity[2]):
                 raise ManagedAdmissionError("Existing managed binding disagrees with the release identity.")
             if binding is None and not adopt:
                 raise ManagedAdmissionError("Existing installations require explicit managed adoption.")

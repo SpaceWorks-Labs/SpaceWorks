@@ -1,3 +1,4 @@
+from corsheaders.middleware import CorsMiddleware
 from django.db import OperationalError, ProgrammingError
 from django.http import JsonResponse
 from django.urls import Resolver404, resolve
@@ -26,8 +27,28 @@ class DeploymentRecoveryGateMiddleware:
 
     def __init__(self, get_response):
         self.get_response = get_response
+        self.cors = CorsMiddleware(get_response)
 
     def __call__(self, request):
+        response = self._dispatch(request)
+        if (response.status_code not in {400, 423, 503} or not request.path_info.startswith("/api/")
+                or hasattr(request, "_cors_enabled")):
+            return response
+        # The refusal was emitted before the normal CORS layer. Answer a valid
+        # preflight here without dispatching the protected request itself.
+        try:
+            if request.headers.get("Origin") and request.method == "OPTIONS":
+                preflight = self.cors.check_preflight(request)
+                if preflight is not None:
+                    self.cors.add_response_headers(request, preflight)
+                    if preflight.has_header("Access-Control-Allow-Origin"):
+                        return preflight
+            return self.cors.add_response_headers(request, response)
+        except (OperationalError, ProgrammingError):
+            # A dynamic origin may be unverifiable during a database outage.
+            return response
+
+    def _dispatch(self, request):
         try:
             mode = self._load_mode()
         except (OperationalError, ProgrammingError):

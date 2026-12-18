@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from apps.core.lock_order import lock_audited_rows, lock_makerspace, lock_makerspaces
 from apps.operations.cloud_jobs import bounded
 from celery import shared_task
 from django.conf import settings
@@ -32,7 +33,9 @@ def purge_expired_exports_task(self):
     jobs = rbac.scope_for_scheduled_work(DataExportJob.objects.all())
     counts = {"deleted": 0, "skipped": 0}
     stale_started = now - timedelta(seconds=settings.DATA_EXPORT_DEADLINE_SECONDS)
-    overdue = retention_jobs.filter(status=DataExportJob.Status.RUNNING).exclude(fidelity="SUBJECT").filter(
+    overdue = retention_jobs.filter(status=DataExportJob.Status.RUNNING).exclude(
+        fidelity="SUBJECT", expires_at__gt=now,
+    ).filter(
         Q(deadline_at__lte=now)
         | Q(deadline_at__isnull=True, started_at__lte=stale_started)
         | Q(deadline_at__isnull=True, started_at__isnull=True, created_at__lte=stale_started)
@@ -68,7 +71,8 @@ def purge_expired_exports_task(self):
 
 @transaction.atomic
 def recover_expired_job(jobs, job_id):
-    job = jobs.select_for_update(skip_locked=True).filter(pk=job_id, status=DataExportJob.Status.RUNNING).first()
+    candidates = jobs.filter(pk=job_id, status=DataExportJob.Status.RUNNING)
+    job = lock_audited_rows(candidates, role="write", skip_locked=True).first()
     if job is None or storage.job_deadline(job) > timezone.now():
         return False
     return _fail_job(
@@ -86,6 +90,7 @@ def _purge_expired_job(job, now):
             Makerspace.objects.filter(pk=job.makerspace_id),
         ))
         with transaction.atomic():
+            lock_makerspaces((job.makerspace_id,), role="write")
             locked = jobs.select_for_update(skip_locked=True).filter(
                 pk=job.pk, expires_at__lte=now,
             ).exclude(status=DataExportJob.Status.RUNNING).first()
@@ -103,11 +108,13 @@ def _purge_expired_job(job, now):
 
 @transaction.atomic
 def _retire_export(jobs, job_id):
-    locked = jobs.select_for_update().filter(pk=job_id).first()
+    seed = jobs.filter(pk=job_id).first()
+    if seed is None:
+        return False
+    space = lock_makerspace(seed.makerspace_id, role="write", no_key=True)
+    locked = jobs.select_for_update(of=("self",)).filter(pk=job_id, makerspace=space).first()
     if locked is None:
         return False
-
-    space = Makerspace.objects.select_for_update(no_key=True).get(pk=locked.makerspace_id)
     before = space.storage_bytes_used
     limits.free_storage(space, locked.accounted_size_bytes)
     space.refresh_from_db(fields=("storage_bytes_used",))

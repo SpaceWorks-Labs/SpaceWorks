@@ -10,6 +10,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspace
 from apps.makerspaces import limits
 
 from . import object_storage
@@ -107,6 +108,7 @@ def _verify_promoted_object(row):
 
 @transaction.atomic
 def _mark_promoted_and_charge(row_id, makerspace, *, claimed_at=None):
+    lock_makerspace(makerspace.pk, role="lock_only", no_key=True)
     row = TenantImportObject.objects.get(pk=row_id)
     claimed_at = row.claimed_at if claimed_at is None else claimed_at
     if row.state != TenantImportObject.State.STAGED or row.claimed_at != claimed_at:
@@ -153,6 +155,7 @@ def _clean_failed_promotion(row_id, makerspace, *, claimed_at):
 
 @transaction.atomic
 def _fence_failed_promotion(row_id, makerspace, *, claimed_at):
+    lock_makerspace(makerspace.pk, role="lock_only", no_key=True)
     row = TenantImportObject.objects.select_for_update().get(pk=row_id)
     if row.claimed_at != claimed_at or row.state not in {
         TenantImportObject.State.STAGED,

@@ -180,6 +180,7 @@ def materialize_tenant(
             locked_job.status = TenantImportJob.Status.FINALIZING
             locked_job.materialization_report = _report_for(result)
             locked_job.materialization_report["public_page_pointer_fixups"] = page_fixups
+            locked_job.materialization_report["unresolved_audit_meta_ids"] = references.unresolved_audit_meta_ids
             locked_job.materialization_report["accounts"] = {
                 "shells_created": identities.shells_created, "shells_remapped": identities.shells_remapped,
                 "credentials_installed": identities.credentials_installed,

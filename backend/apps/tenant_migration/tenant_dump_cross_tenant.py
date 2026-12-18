@@ -31,25 +31,25 @@ def inspect_cross_tenant_source(makerspace_id, *, using="default"):
     makerspace_id = int(makerspace_id)
     losses = []
 
-    Collaborator = apps.get_model("events.EventCollaborator")
-    collaborators = Collaborator._base_manager.using(using).filter(
-        Q(event__makerspace_id=makerspace_id) | Q(makerspace_id=makerspace_id)
-    ).values("id", "event__makerspace_id", "makerspace_id")
-    for row in collaborators:
-        if row["event__makerspace_id"] == makerspace_id != row["makerspace_id"]:
-            field = "makerspace"
-        elif row["makerspace_id"] == makerspace_id != row["event__makerspace_id"]:
-            field = "event"
-        else:
-            continue
-        losses.append(
-            _loss(
-                "events.EventCollaborator",
-                row["id"],
-                field,
-                "foreign_collaborator_dropped",
+    for label, host_field in (
+        ("events.EventCollaborator", "event"),
+        ("events.EventSeriesCollaborator", "series"),
+    ):
+        Collaborator = apps.get_model(label)
+        host_space = f"{host_field}__makerspace_id"
+        collaborators = Collaborator._base_manager.using(using).filter(
+            Q(**{host_space: makerspace_id}) | Q(makerspace_id=makerspace_id)
+        ).values("id", host_space, "makerspace_id")
+        for row in collaborators:
+            if row[host_space] == makerspace_id != row["makerspace_id"]:
+                field = "makerspace"
+            elif row["makerspace_id"] == makerspace_id != row[host_space]:
+                field = host_field
+            else:
+                continue
+            losses.append(
+                _loss(label, row["id"], field, "foreign_collaborator_dropped")
             )
-        )
 
     Transfer = apps.get_model("operations.StockTransfer")
     transfers = Transfer._base_manager.using(using).filter(

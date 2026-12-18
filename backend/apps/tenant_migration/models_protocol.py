@@ -94,6 +94,7 @@ class MigrationPairing(models.Model):
     approved_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        ordering = ("-approved_at", "-pk")
         constraints = [
             models.CheckConstraint(
                 condition=~models.Q(source_deployment_id=models.F("target_deployment_id")),
@@ -162,10 +163,10 @@ class MigratedOutHandoff(models.Model):
     class State(models.TextChoices):
         MIGRATED_OUT = "migrated_out", gettext_noop("Migrated out")
 
-    source_tenant = models.OneToOneField(
+    source_tenant = models.ForeignKey(
         "makerspaces.Makerspace",
         on_delete=models.CASCADE,
-        related_name="migration_handoff",
+        related_name="migration_handoffs",
     )
     pairing = models.OneToOneField(
         MigrationPairing,
@@ -205,7 +206,8 @@ class MigratedOutHandoff(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=("source_tenant", "archive_digest", "target_deployment_id"),
-                name="uniq_migrated_out_handoff_binding",
+                fields=("source_tenant",),
+                condition=models.Q(reopened_at__isnull=True),
+                name="uniq_active_migrated_out_handoff",
             ),
         ]

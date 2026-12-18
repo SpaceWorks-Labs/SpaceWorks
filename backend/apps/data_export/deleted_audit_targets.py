@@ -9,6 +9,7 @@ that exact ID. Any other missing EvidencePhoto target fails closed, as before.
 from collections import defaultdict
 
 from django.apps import apps
+from django.core.exceptions import ValidationError
 
 from apps.backup.capture_managers import every_row
 
@@ -41,6 +42,30 @@ def unavailable_audit_targets(makerspace_id, rows, target_for):
         found = {str(pk) for pk in scoped.values_list("pk", flat=True)}
         unavailable.update((label, key) for key in keys - found)
     return unavailable
+
+
+def unavailable_audit_meta_ids(makerspace_id, candidates):
+    """Resolve only against what each PORTABLE dataset can actually carry."""
+    from apps.tenant_migration.archive_stream import PORTABLE_DATASETS
+
+    missing = set()
+    for label, ids in candidates.items():
+        model = apps.get_model(label)
+        scope = PORTABLE_DATASETS[label].predicate.as_q(makerspace_id)
+        keys = {}
+        for value in ids:
+            try:
+                keys[value] = model._meta.pk.to_python(value)
+            except (ValidationError, ValueError, TypeError):
+                missing.add((label, value))
+        entries = list(keys.items())
+        for start in range(0, len(entries), 500):
+            batch = entries[start:start + 500]
+            found = {str(pk) for pk in every_row(model).filter(
+                scope, pk__in=[pk for _, pk in batch],
+            ).values_list("pk", flat=True)}
+            missing.update((label, value) for value, pk in batch if str(pk) not in found)
+    return missing
 
 
 def deleted_destination_targets(makerspace_id, rows):

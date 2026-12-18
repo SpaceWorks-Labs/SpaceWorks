@@ -93,7 +93,11 @@ class SelfHostMoveRequestAdmin(RecentReauthenticationAdminMixin, ReadOnlyMigrati
             handle = open(move.artifact_path, "rb")
         except OSError:
             raise Http404() from None
-        audit.record(request.user, "selfhost_move.downloaded", makerspace=move.makerspace, target=move,
-                     meta={"status": move.status, "artifact_sha256": move.artifact_sha256})
+        try:
+            audit.record(request.user, "selfhost_move.downloaded", makerspace=move.makerspace, target=move,
+                         meta={"status": move.status, "artifact_sha256": move.artifact_sha256})
+        except Exception:
+            handle.close()
+            raise
         return FileResponse(handle, as_attachment=True, filename=f"{move.makerspace.slug}-move.tar.age",
                             content_type="application/octet-stream")

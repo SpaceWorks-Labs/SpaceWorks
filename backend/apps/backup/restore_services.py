@@ -195,7 +195,8 @@ def record_restore_diff(restore_id, report):
         raise ValidationError(gettext("Restore diff can only be recorded while writers are quiesced."))
     if restore.decision != RestoreOperation.Decision.PENDING:
         return restore
-    restore.restore_diff = report
+    from .restore_diff import sanitize_restore_diff
+    restore.restore_diff = sanitize_restore_diff(report)
     restore.decision_deadline_at = timezone.now() + timedelta(
         seconds=settings.BACKUP_DECISION_SECONDS
     )

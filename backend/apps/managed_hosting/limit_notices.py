@@ -12,6 +12,8 @@ from uuid import NAMESPACE_URL, uuid5
 
 from django.utils.translation import gettext
 
+from apps.core.lock_order import lock_makerspaces
+
 logger = logging.getLogger(__name__)
 EVENT = "platform_limit.reached"
 USAGE_LINK = "/admin/usage"
@@ -89,6 +91,7 @@ def notify_reached(space, key, period, label, *, quota=False):
                    ) % {"what": gettext(label)}
         message = _summary(space, EVENT, title, summary, key, period, 100)
         with tenant_write(space.pk):
+            lock_makerspaces((space.pk,), role="write", for_pii=True)
             for user in recipients(space):
                 if not _enabled(space, user, EVENT):
                     continue
@@ -135,6 +138,7 @@ def notify_threshold(space, key, label, level, percent, period):
         event = EVENT if full else WARNING_EVENT
         message = _summary(space, event, title, summary, key, period, 100 if full else 80)
         with tenant_write(space.pk):
+            lock_makerspaces((space.pk,), role="write", for_pii=True)
             for user in recipients(space):
                 if not _enabled(space, user, event):
                     continue

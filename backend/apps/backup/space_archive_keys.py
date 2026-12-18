@@ -42,6 +42,14 @@ def _key(archive_id):
     return f"backup:space-archive-key-job:{archive_id}"
 
 
+def _reservation_key(archive_id):
+    return f"{_key(archive_id)}:reserved"
+
+
+def _archives_for(space):
+    return BackupArchive.objects.filter(scope=BackupArchive.Scope.MAKERSPACE, makerspace=space)
+
+
 def job_state(archive_id):
     return cache.get(_key(archive_id))
 
@@ -56,23 +64,29 @@ def stale_space_archives(space):
     from .archive_reencrypt import can_reencrypt
     from .platform_key_rotation import stale_archives
     return [{"archive": row, "reencryptable": can_reencrypt(row), "job": job_state(row.pk)}
-            for row in stale_archives() if row.scope == BackupArchive.Scope.MAKERSPACE and row.makerspace_id == space.pk]
+            for row in stale_archives(_archives_for(space))]
 
 
 def queue(actor, space, archive_id, action):
     from .archive_reencrypt import can_reencrypt
     from .platform_key_rotation import stale_archives
-    row = next((row for row in stale_archives() if str(row.pk) == str(archive_id)
-                and row.scope == BackupArchive.Scope.MAKERSPACE and row.makerspace_id == space.pk), None)
+    row = next(iter(stale_archives(_archives_for(space).filter(pk=archive_id))), None)
     if row is None:
         raise ArchiveKeyConflict("archive_not_stale", gettext("That archive is not one of this space's archives on a retired key."))
     if (job_state(row.pk) or {}).get("state") in {"queued", "running"}:
         raise ArchiveKeyConflict("archive_job_running", gettext("A job for this archive is already running."))
     if action == "reencrypt" and not can_reencrypt(row):
         raise ArchiveKeyConflict("not_reencryptable", gettext("This server cannot open that archive: purge it or let it expire."))
-    _set(row.pk, action, "queued")
-    audit.record(actor, "backup.archive_key_job_queued", makerspace=space, target=row,
-                 meta={"via": "console", "job": action})
+    reservation = _reservation_key(row.pk)
+    if not cache.add(reservation, True, TTL):
+        raise ArchiveKeyConflict("archive_job_running", gettext("A job for this archive is already running."))
+    try:
+        audit.record(actor, "backup.archive_key_job_queued", makerspace=space, target=row,
+                     meta={"via": "console", "job": action})
+        _set(row.pk, action, "queued")
+    except Exception:
+        cache.delete(reservation)
+        raise
 
     def send():
         from .tasks_space_keys import space_archive_key_task
@@ -81,6 +95,7 @@ def queue(actor, space, archive_id, action):
         except Exception:  # broker down: say so in the console instead of a silent "queued"
             logger.warning("space_archive_key_job_not_queued", extra={"action": action})
             _set(row.pk, action, "failed", "not_queued")
+            cache.delete(reservation)
     transaction.on_commit(send)
     return row
 
@@ -90,7 +105,10 @@ def run(archive_id, action, actor_id):
     from apps.accounts.models import User
     from .archive_reencrypt import purge_archive, reencrypt_archive
     row = BackupArchive.objects.filter(pk=archive_id).first()
-    if row is None or action not in ACTIONS:
+    if action not in ACTIONS:
+        return None
+    if row is None:
+        cache.delete(_reservation_key(archive_id))
         return None
     _set(row.pk, action, "running")
     try:
@@ -99,6 +117,8 @@ def run(archive_id, action, actor_id):
         code = str(getattr(exc, "code", "") or "failed")  # KeyRotationError carries its code
         logger.warning("space_archive_key_job_failed", extra={"action": action, "error_code": code})
         _set(row.pk, action, "failed", code[:64])
+        cache.delete(_reservation_key(row.pk))
         return "failed"
     _set(row.pk, action, "done")
+    cache.delete(_reservation_key(row.pk))
     return "done"

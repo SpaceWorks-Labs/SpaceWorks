@@ -6,10 +6,10 @@ from django.conf import settings
 from django.db import connection, transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_audited_rows, lock_makerspace
 from apps.audit import services as audit
 from apps.backup import storage
 from apps.backup.digests import sha256_file
-from apps.makerspaces.models import Makerspace
 
 from .deployment_keys import public_deployment_identity
 from .models import TenantDumpCapture
@@ -43,7 +43,7 @@ def request_tenant_dump_capture(actor, makerspace, *, recipients):
         from .cloud_portable import qualify_portable_export
         qualify_portable_export()
     with transaction.atomic():
-        makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        makerspace = lock_makerspace(makerspace.pk, role="lock_only")
         capture = TenantDumpCapture.objects.create(
             makerspace=makerspace,
             requested_by=actor,
@@ -181,7 +181,7 @@ def _complete_capture(
     object_ledger_sha256,
     money_fingerprint_sha256="",
 ):
-    capture = TenantDumpCapture.objects.select_for_update().get(pk=capture_id)
+    capture = lock_audited_rows(TenantDumpCapture.objects.filter(pk=capture_id), role="lock_only").get()
     if capture.status != TenantDumpCapture.Status.CAPTURING:
         raise TenantDumpBuildError("The Lane D capture changed state during capture.")
     capture.status = TenantDumpCapture.Status.CAPTURED

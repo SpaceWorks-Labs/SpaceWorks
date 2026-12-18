@@ -7,6 +7,7 @@ server; then run this with the decrypted directory. See docs/self-hosting.md.
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.accounts.models import User
+from apps.backup.build_errors import BackupBuildError
 from apps.backup.space_extract import extract_space_restore_point
 from apps.backup.space_restore_plan import SpaceRestoreError
 from apps.makerspaces.models import Makerspace
@@ -35,5 +36,7 @@ class Command(BaseCommand):
                                                   unification_ack=options["account_unification_ack"])
         except SpaceRestoreError as exc:
             raise CommandError(f"[{exc.code}] {exc}") from None
+        except BackupBuildError as exc:
+            raise CommandError(str(exc)) from None
         self.stdout.write(f"Restore point {archive.pk} is ready for {makerspace.slug}; "
                           "restore it from the Backup and restore page.")

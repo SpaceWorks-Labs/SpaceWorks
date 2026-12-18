@@ -10,9 +10,7 @@ from django.conf import settings
 from apps.storage_capabilities import CapabilityError
 from apps.storage_capabilities.budget import checkpoint
 from apps.storage_capabilities.promotion import promote
-
-
-CHUNK_SIZE = 1024 * 1024
+from apps.storage_capabilities.constants import OBJECT_STREAM_CHUNK_BYTES
 
 
 def staging_locator(artifact_id):
@@ -40,7 +38,7 @@ def stream_verify(key, *, expected_size, expected_sha256):
         )["Body"]
         digest = hashlib.sha256()
         size = 0
-        while chunk := body.read(CHUNK_SIZE):
+        while chunk := body.read(OBJECT_STREAM_CHUNK_BYTES):
             checkpoint()
             size += len(chunk)
             if size > expected_size:
@@ -77,7 +75,7 @@ def create_final_from_staging(staging_key, final_key, *, expected_size=None, exp
             raise storage.BackupVerificationError("Backup staging size changed before promotion.")
         if expected_sha256 is not None:
             digest = hashlib.sha256()
-            while chunk := spool.read(CHUNK_SIZE):
+            while chunk := spool.read(OBJECT_STREAM_CHUNK_BYTES):
                 checkpoint()
                 digest.update(chunk)
             if not hmac.compare_digest(digest.hexdigest(), expected_sha256):

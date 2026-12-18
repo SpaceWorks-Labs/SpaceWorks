@@ -1,5 +1,6 @@
 from django.utils.translation import gettext, gettext_lazy
 from django.conf import settings
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
@@ -90,10 +91,10 @@ class SourceArchiveView(MigrationAPIView):
     def post(self, request, makerspace_id, pairing_id):
         space = self.makerspace
         pair = get_object_or_404(MigrationPairing, pk=pairing_id)
-        get_object_or_404(
-            TenantMigrationExportJob.objects.select_related("export_job"),
+        if not TenantMigrationExportJob.objects.filter(
             export_job__makerspace=space, archive_digest=pair.archive_digest,
-        )
+        ).exists():
+            raise Http404()
         try:
             receipt = cutover.retire_source(pairing=pair, makerspace=space, actor=request.user)
         except Exception as exc:
@@ -107,9 +108,10 @@ class TargetActivateView(MigrationAPIView):
         import_job = _job(request.user, job_id)
         serializer = CutoverReceiptRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        pair = get_object_or_404(MigrationPairing, pk=pairing_id)
         try:
             receipt = cutover.activate_target(
-                pairing=get_object_or_404(MigrationPairing, pk=pairing_id),
+                pairing=pair,
                 import_job=import_job,
                 receipt_envelope=serializer.validated_data["receipt"], actor=request.user,
             )
@@ -122,9 +124,10 @@ class TargetAbortView(MigrationAPIView):
     @extend_schema(tags=["Tenant migration"], summary="Abort an importing target and issue its signed proof", request=None, responses={200: CutoverOutcomeSerializer, 404: NOT_FOUND, 409: CONFLICT, **AUTH_ERRORS})
     def post(self, request, job_id, pairing_id):
         import_job = _job(request.user, job_id)
+        pair = get_object_or_404(MigrationPairing, pk=pairing_id)
         try:
             receipt = cutover.abort_target(
-                pairing=get_object_or_404(MigrationPairing, pk=pairing_id),
+                pairing=pair,
                 import_job=import_job, actor=request.user,
             )
         except Exception as exc:
@@ -137,9 +140,10 @@ class SourceRecoverView(MigrationAPIView):
     def post(self, request, makerspace_id, pairing_id):
         serializer = CutoverReceiptRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        pair = get_object_or_404(MigrationPairing, pk=pairing_id)
         try:
             receipt = cutover.reopen_source(
-                pairing=get_object_or_404(MigrationPairing, pk=pairing_id),
+                pairing=pair,
                 makerspace=self.makerspace,
                 receipt_envelope=serializer.validated_data["receipt"], actor=request.user,
             )

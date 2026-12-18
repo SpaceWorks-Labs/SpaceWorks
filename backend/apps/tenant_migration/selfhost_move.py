@@ -15,15 +15,18 @@
 Every step is audited (``selfhost_move.*``); the space's Space Managers are told of each
 status change and the superadmins of a new request.
 """
-from django.utils.translation import gettext
+import hashlib
+from datetime import timedelta
 from pathlib import Path
 
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 from rest_framework.exceptions import APIException, ValidationError
 
+from apps.core.lock_order import lock_makerspace, lock_makerspace_rows, lock_related_makerspaces
 from apps.audit import services as audit
 
 from .models_selfhost_move import SelfHostMoveRequest
@@ -45,6 +48,7 @@ def latest_request(makerspace):
 def request_move(actor, makerspace, note=""):
     try:
         with transaction.atomic():
+            makerspace = lock_makerspace(makerspace.pk, role="write", no_key=True)
             move = SelfHostMoveRequest.objects.create(makerspace=makerspace, requested_by=actor,
                                                       note=str(note or "").strip()[:2000])
             audit.record(actor, "selfhost_move.requested", makerspace=makerspace, target=move,
@@ -58,7 +62,10 @@ def request_move(actor, makerspace, note=""):
 
 
 def _locked(move, *expected):
-    locked = SelfHostMoveRequest.objects.select_for_update().select_related("makerspace").get(pk=move.pk)
+    locked = lock_related_makerspaces(
+        SelfHostMoveRequest.objects.select_related('makerspace')
+        .filter(pk=move.pk), role="lock_only",
+    ).select_for_update(of=('self',)).get()
     if locked.status not in expected:
         code = "move_not_approved" if Status.APPROVED in expected else "move_request_closed"
         raise MoveConflict(code, gettext("This move request is %(status)s.") % {"status": locked.get_status_display().lower()})
@@ -127,12 +134,15 @@ def run_export(move_id, recipient, actor_id):
     from .admission import approve_closure, compute_pending_closure
     from .archive_envelope import build_tenant_migration_archive
 
-    move = SelfHostMoveRequest.objects.select_related("makerspace").get(pk=move_id)
+    move = SelfHostMoveRequest.objects.select_related("makerspace").filter(pk=move_id).first()
+    if move is None:
+        return None
     if move.status != Status.EXPORTING:
         return move
-    actor = User.objects.get(pk=actor_id)
+    actor = None
     output = Path(settings.BACKUP_OPS_DIR, "selfhost-moves", f"{move.pk}.tar.age")
     try:
+        actor = User.objects.get(pk=actor_id)
         _require_superadmin(actor)
         output.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         output.unlink(missing_ok=True)
@@ -142,15 +152,25 @@ def run_export(move_id, recipient, actor_id):
         _path, _manifest, digest = build_tenant_migration_archive(
             move.makerspace, output, actor=actor, disclosure_approval=approval,
             recipient=[recipient, settings.BACKUP_AGE_RECIPIENT])
+    except User.DoesNotExist:
+        output.unlink(missing_ok=True)
+        return _finish(move.pk, None, failure="actor_missing")
     except Exception as exc:
         output.unlink(missing_ok=True)
         return _finish(move.pk, actor, failure=getattr(exc, "code", None) or "export_failed")
-    return _finish(move.pk, actor, path=str(output), digest=digest)
+    try:
+        return _finish(move.pk, actor, path=str(output), digest=digest)
+    except SelfHostMoveRequest.DoesNotExist:
+        output.unlink(missing_ok=True)
+        return None
 
 
 def _finish(move_id, actor, *, path="", digest="", failure=""):
     with transaction.atomic():
-        move = SelfHostMoveRequest.objects.select_for_update().select_related("makerspace").get(pk=move_id)
+        move = lock_related_makerspaces(
+            SelfHostMoveRequest.objects.select_related('makerspace')
+            .filter(pk=move_id), role="lock_only",
+        ).select_for_update(of=('self',)).get()
         move.status = Status.FAILED if failure else Status.EXPORTED
         move.artifact_path, move.artifact_sha256 = path, digest
         move.failure_code, move.exported_at = str(failure)[:48], None if failure else timezone.now()
@@ -170,14 +190,51 @@ def _finish(move_id, actor, *, path="", digest="", failure=""):
 def discard_artifact(actor, move):
     _require_superadmin(actor)
     with transaction.atomic():
+        from apps.core.lock_order import lock_makerspaces
+        lock_makerspaces((move.makerspace_id,), role="lock_only")
         locked = SelfHostMoveRequest.objects.select_for_update().get(pk=move.pk)
-        if locked.artifact_path:
-            Path(locked.artifact_path).unlink(missing_ok=True)
-            locked.artifact_path = ""
-            locked.save(update_fields=["artifact_path", "updated_at"])
-            audit.record(actor, "selfhost_move.artifact_discarded", makerspace=locked.makerspace, target=locked,
-                         meta={"status": locked.status})
+        _delete_artifact(locked, actor, makerspace=locked.makerspace)
     return locked
+
+
+def _delete_artifact(move, actor, *, makerspace=None):
+    if not move.artifact_path:
+        return False
+    path_digest = hashlib.sha256(move.artifact_path.encode()).hexdigest()
+    Path(move.artifact_path).unlink(missing_ok=True)
+    move.artifact_path = ""
+    move.save(update_fields=["artifact_path", "updated_at"])
+    audit.record(actor, "selfhost_move.artifact_discarded", makerspace=makerspace,
+                 target=move, meta={"path_sha256": path_digest})
+    return True
+
+
+def sweep_selfhost_move_artifacts(*, now=None):
+    days = settings.SELFHOST_MOVE_ARTIFACT_RETENTION_DAYS
+    if days <= 0:
+        return 0
+    cutoff = (now or timezone.now()) - timedelta(days=days)
+    expired = SelfHostMoveRequest.objects.filter(
+        status__in=(Status.EXPORTED, Status.FAILED), updated_at__lte=cutoff,
+    ).exclude(artifact_path="")
+    removed = 0
+    for move_id, space_id in expired.order_by("pk").values_list("pk", "makerspace_id").iterator(chunk_size=100):
+        with transaction.atomic():
+            if lock_makerspace_rows((space_id,), role="lock_only").first() is None:
+                continue
+            move = expired.select_for_update().filter(pk=move_id).first()
+            if move is not None:
+                removed += _delete_artifact(move, None)
+    return removed
+
+
+def purge_selfhost_move_artifacts(makerspace, actor):
+    """The purge caller holds the makerspace lock before cascading move rows."""
+    moves = SelfHostMoveRequest.objects.select_for_update().filter(
+        makerspace=makerspace,
+    ).exclude(artifact_path="").order_by("pk")
+    for move in moves.iterator(chunk_size=100):
+        _delete_artifact(move, actor)
 
 
 def _require_superadmin(actor):

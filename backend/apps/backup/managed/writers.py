@@ -6,6 +6,7 @@ spans external I/O. Crashes leave active/uncertain rows and the pause intact.
 
 from contextlib import contextmanager
 from datetime import timedelta
+import logging
 import uuid
 import hashlib
 
@@ -19,6 +20,7 @@ from .models import ManagedCaptureState, ManagedWriterBoundary
 
 
 CATEGORIES = frozenset({"web", "worker", "cron", "job", "tick", "presign"})
+logger = logging.getLogger(__name__)
 
 
 def writer_key(boundary_id):
@@ -142,3 +144,25 @@ def finish_capture(owner, guard):
         state.paused_by = state.paused_at = state.drain_until = None
         state.save(update_fields=["paused_by", "paused_at", "drain_until"])
         record(None, "deployment.capture_resumed", meta={"generation": state.generation})
+
+
+@transaction.atomic
+def prune_writer_records(*, limit):
+    from .models_staging import ManagedPresignLease
+
+    if _state().paused_by is not None:
+        return 0, 0
+    now = timezone.now()
+    finished = ManagedWriterBoundary.objects.filter(finished_at__lt=now - timedelta(days=1), uncertain=False)
+    expired = ManagedPresignLease.objects.filter(expires_at__lt=now)
+    boundaries, _ = finished.filter(
+        pk__in=list(finished.order_by("finished_at", "pk").values_list("pk", flat=True)[:limit])
+    ).delete()
+    leases, _ = expired.filter(
+        pk__in=list(expired.order_by("expires_at", "pk").values_list("pk", flat=True)[:limit])
+    ).delete()
+    if boundaries or leases:
+        transaction.on_commit(lambda: logger.info(
+            "managed_writer_records_pruned", extra={"boundaries": boundaries, "presign_leases": leases}
+        ))
+    return boundaries, leases

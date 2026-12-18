@@ -4,6 +4,8 @@
 next create with ``plan_limit_reached``). Uses the same counters as enforcement.
 """
 
+from django.utils.translation import gettext
+
 from apps.makerspaces import limits
 from apps.makerspaces.limits_core import RESOURCE_LABELS
 
@@ -109,8 +111,12 @@ def plan_usage(makerspace):
         resources.append(_row(key, RESOURCE_LABELS.get(key, key), used, limits.resource_limit(makerspace, key),
                               unit_of(key)))
     resources = _amount_rows(makerspace, resources)
-    warnings = [f"{item['label'].capitalize()}: {item['percent']:.0f}% of the plan is used."
-                for item in resources if item["level"] != "ok"]
+    warnings = [
+        gettext("{label}: {percent} of the plan is used.").format(
+            label=item["label"].capitalize(), percent=f"{item['percent']:.0f}%",
+        )
+        for item in resources if item["level"] != "ok"
+    ]
     return {
         "plan": {"key": row.plan.key, "name": row.plan.name, "description": row.plan.description} if row else None,
         "trial_ends_at": row.trial_ends_at if row else None,

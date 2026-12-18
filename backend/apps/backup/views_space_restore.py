@@ -6,12 +6,11 @@ confirm with recent re-authentication and the typed slug, or cancel before it ap
 """
 
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.reauthentication import require_recent_reauth
 from apps.admin_api.permissions import IsActiveSuperAdmin
 from apps.backup import space_restore_services as services
 from apps.backup.models import MakerspaceRestoreOperation
@@ -21,10 +20,11 @@ from apps.backup.serializers_space_restore import (
     SpaceRestoreCreateSerializer,
     SpaceRestoreSerializer,
 )
-from apps.backup.views_common import AUTH_ERRORS, NOT_FOUND, VALIDATION_ERROR
+from apps.backup.views_common import (
+    AUTH_ERRORS, NOT_FOUND, REAUTH_ERRORS, VALIDATION_ERROR, RecentRecoveryReauthentication,
+)
 from apps.makerspaces.models import Makerspace
 
-REAUTH = OpenApiResponse(description="Recent re-authentication is required (code reauthentication_required).")
 TAGS = ["Backup"]
 
 
@@ -61,15 +61,14 @@ class SpaceRestoreDetailView(APIView):
 
 
 class SpaceRestoreConfirmView(APIView):
-    permission_classes = [IsActiveSuperAdmin]
+    permission_classes = [IsActiveSuperAdmin, RecentRecoveryReauthentication]
 
     @extend_schema(tags=TAGS, summary="Confirm a previewed makerspace restore",
                    description="Requires recent re-authentication and the makerspace's slug. A safety "
                    "backup of the live space is taken first; the restore refuses if it fails.",
                    request=SpaceRestoreConfirmSerializer,
-                   responses={202: SpaceRestoreSerializer, 400: VALIDATION_ERROR, 403: REAUTH, 404: NOT_FOUND})
+                   responses={202: SpaceRestoreSerializer, 400: VALIDATION_ERROR, 404: NOT_FOUND, **REAUTH_ERRORS})
     def post(self, request, restore_id):
-        require_recent_reauth(request)
         op = get_object_or_404(MakerspaceRestoreOperation.objects.select_related("makerspace"), pk=restore_id)
         serializer = SpaceRestoreConfirmSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

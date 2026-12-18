@@ -7,9 +7,10 @@ class SourceMigrationGateClosed(SourceMigrationGateError):
 
     code = "tenant_migration_quiesced"
 
-    def __init__(self, message, *, purpose=None):
+    def __init__(self, message, *, purpose=None, source_state=None):
         super().__init__(message)
         self.purpose = purpose
+        self.source_state = source_state
 
 
 class SourceMigrationGateUnavailable(SourceMigrationGateError):

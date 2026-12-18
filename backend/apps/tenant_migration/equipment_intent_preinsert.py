@@ -54,7 +54,10 @@ def rebind_receipt_before_insert(model, raw, *, source, row, job, target, deks, 
     names += ["borrower", "fingerprint_version", "request", "consumable_plan"] if model._meta.label == "inventory.EquipmentProposalReceipt" else ["product", "quantity", "allocation", "plan", "adjustment"]
     for name in names:
         field = model._meta.get_field(name)
-        source[field.attname] = database_value(field, source[field.attname])
+        try:
+            source[field.attname] = database_value(field, source[field.attname])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ArchiveFormatError(f"Invalid equipment receipt field {field.attname}.") from exc
 
     def retained(label, source_id):
         return retained_source(label, source_id, pk_map=pk_map, references=references, target=target)

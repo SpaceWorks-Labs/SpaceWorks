@@ -42,7 +42,7 @@ EDGES = {
     ("devices.adapter_auto_off", "command_id"): AuditReference(S, "devices.AdapterCommand"),
     # Ids the adapter audit rows carry beyond the device (printer job, label command, profile machine type, watched request).
     ("devices.adapter_job_file_fetched", "job_id"): AuditReference(R, "devices.PrinterJob"),
-    ("devices.adapter_label_queued", "label_command_id"): AuditReference(S, "devices.AdapterCommand"),
+    ("devices.adapter_label_queued", "label_command_id"): AuditReference(S, "devices.LabelPrintCommand"),
     ("devices.adapter_profile_set", "machine_type_id"): AuditReference(R, "machines.MachineType"),
     ("devices.adapter_watch_viewed", "service_request_id"): AuditReference(R, "machines.MachineServiceRequest"),
 }

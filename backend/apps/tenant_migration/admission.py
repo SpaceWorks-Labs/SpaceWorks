@@ -102,7 +102,7 @@ def approve_closure(*, actor, makerspace, digest, decisions):
     if digest != current["digest"]:
         raise ClosureChangedError("The disclosure closure changed; review it again.")
     identity_ids = [str(item["id"]) for item in current["identities"]]
-    decision_map = {str(item["user_id"]): bool(item["approved"]) for item in decisions}
+    decision_map = _disclosure_decisions(decisions)
     if set(decision_map) != set(identity_ids):
         raise ClosureAdmissionError("A decision is required for every identity in the closure.")
     approval = DisclosureClosureApproval.objects.create(
@@ -127,9 +127,25 @@ def approve_closure(*, actor, makerspace, digest, decisions):
     return approval
 
 
+def _disclosure_decisions(decisions):
+    if not isinstance(decisions, (list, tuple)):
+        raise ClosureAdmissionError("The disclosure decisions must be a list.")
+    result = {}
+    for item in decisions:
+        if not isinstance(item, dict) or type(item.get("approved")) is not bool or type(item.get("user_id")) is not int:
+            raise ClosureAdmissionError("A disclosure decision is malformed.")
+        identity = str(item["user_id"])
+        if identity in result:
+            raise ClosureAdmissionError("A disclosure identity has more than one decision.")
+        result[identity] = item["approved"]
+    return result
+
+
 @transaction.atomic
 def revoke_approval(*, actor, approval):
     _require_superadmin(actor)
+    from apps.core.lock_order import lock_makerspaces
+    lock_makerspaces((approval.makerspace_id,), role="lock_only")
     locked = DisclosureClosureApproval.objects.select_for_update().get(pk=approval.pk)
     if locked.revoked_at is None:
         locked.revoked_at = timezone.now()

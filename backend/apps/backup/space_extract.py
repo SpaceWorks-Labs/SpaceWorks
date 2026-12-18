@@ -28,7 +28,7 @@ from apps.audit import services as audit
 from . import age_recipients, storage
 from .digests import SUPPORTED_ARCHIVE_FORMATS, build_content_ledger, sha256_file
 from .models import BackupArchive, PlatformBackupSettings
-from .space_restore_plan import FORMAT, SpaceRestoreError
+from .space_restore_plan import FORMAT, SpaceRestoreError, safe_object_path
 
 AGE_IDENTITY_MARKER = "AGE-SECRET-KEY-"
 
@@ -47,7 +47,8 @@ def extract_space_restore_point(actor, source_dir, makerspace, *, unification_ac
         raise SpaceRestoreError("not_superadmin", "Only a platform superadmin account may extract a restore point.")
     root = _validated_source(Path(source_dir), makerspace)
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
-    if age_recipients.server_recipient() is None:
+    recipients = age_recipients.selection_for(BackupArchive(scope=BackupArchive.Scope.MAKERSPACE))
+    if len(recipients) != 2:
         raise SpaceRestoreError("server_identity_missing", "TENANT_MIGRATION_AGE_RECIPIENT is not configured.")
     with tempfile.TemporaryDirectory(prefix="spaceworks-space-extract-") as workdir:
         bundle = Path(workdir, "bundle")
@@ -55,7 +56,6 @@ def extract_space_restore_point(actor, source_dir, makerspace, *, unification_ac
                                           unification_ack=unification_ack)
         objects = _copy_objects(root, manifest, object_keys, bundle / "objects")
         archive_id = uuid.uuid4()
-        recipients = [age_recipients.platform_recipient(), age_recipients.server_recipient()]
         space_manifest = _manifest(archive_id, makerspace, manifest, objects, recipients)
         space_manifest["contents"] = build_content_ledger(bundle)
         (bundle / "manifest.json").write_text(json.dumps(space_manifest, sort_keys=True, default=str),
@@ -147,16 +147,16 @@ def _copy_objects(root, manifest, object_keys, destination):
     wanted = {(kind, key) for kind, keys in object_keys.items() for key in keys}
     copied = []
     for item in manifest.get("storage", {}).get("objects", []):
-        identity = (item.get("bucket_kind"), item.get("key"))
+        source = safe_object_path(root / "objects", item)
+        identity = (item["bucket_kind"], item["key"])
         if identity not in wanted:
             continue
         copied.append(item)
         if item.get("retention_state") == "expired":
             continue
-        source = (root / "objects" / identity[0] / identity[1]).resolve()
-        if root not in source.parents or not source.is_file():
+        if not source.is_file():
             raise SpaceRestoreError("archive_unreadable", f"Archived object {identity[1]!r} is missing.")
-        target = destination / identity[0] / identity[1]
+        target = safe_object_path(destination, item)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
     missing = wanted - {(item.get("bucket_kind"), item.get("key")) for item in copied}

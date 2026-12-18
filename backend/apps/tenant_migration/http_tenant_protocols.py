@@ -8,6 +8,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 from rest_framework.response import Response
 
 from .http_tenant_public_links import PUBLIC_LEDGER_LINKS, refuse_missing_ledger_link
+from apps.makerspaces.constants import KIOSK_FEATURE
 
 
 STATION_PIN_ROUTES = frozenset({"event-check-in-station-session", "kiosk-station-session"})
@@ -49,7 +50,7 @@ def admits_station_pin(view, targets):
         _assert_station_csrf(request, event)
         material = _pin_material(event.pk, credential.version, body.validated_data["pin"])
     else:
-        from apps.makerspaces.kiosk_station_services import KIOSK_FEATURE, KIOSK_KINDS, _pin_material
+        from apps.makerspaces.kiosk_station_services import KIOSK_KINDS, _pin_material
         from apps.makerspaces.station_serializers import KioskStationPinSerializer
         from apps.makerspaces.station_views_public import assert_station_csrf, permitted_operations
 
@@ -96,6 +97,8 @@ def missing_protocol_response(view, name):
     if name in {"notification-slack-oauth", "notification-mattermost-oauth", "notification-discord-oauth"}:
         from apps.integrations.notification_slack_views import oauth_state_refusal
 
+        if request.method == "POST":
+            _ = request.data  # Match the callback's DRF parser before concealing the target.
         raise oauth_state_refusal()
     if name == "admin-user-reset-password":
         from apps.accounts.models import User

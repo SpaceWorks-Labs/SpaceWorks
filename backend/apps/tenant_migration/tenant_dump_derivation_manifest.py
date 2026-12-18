@@ -1,7 +1,7 @@
 """Pure Lane D derivation manifest assembly."""
-from .tenant_dump_lineage import FORMAT
 from .tenant_dump_key_inventory import manifest_key_inventory
 from .tenant_dump_envelope import TENANT_DEKS_MEMBER
+from apps.tenant_migration.constants import TENANT_DUMP_FORMAT
 
 def _manifest(
     capture,
@@ -16,7 +16,7 @@ def _manifest(
     key_envelope,
 ):
     return {
-        "format": FORMAT,
+        "format": TENANT_DUMP_FORMAT,
         "capture_id": str(capture.pk),
         "source_pii_mode": pii_mode,
         "source": {
@@ -54,8 +54,8 @@ def _manifest(
                 "present": False,
             },
         },
-        "machine_operator_manifest": list(projection.machine_operator_manifest),
+        "machine_operator_manifest": [dict(entry) for entry in projection.machine_operator_manifest],
         "user_closure": projection.user_closure.manifest(),
-        "cross_tenant_lost_edges": list(projection.cross_tenant_lost_edges),
+        "cross_tenant_lost_edges": [dict(edge) for edge in projection.cross_tenant_lost_edges],
     }
 

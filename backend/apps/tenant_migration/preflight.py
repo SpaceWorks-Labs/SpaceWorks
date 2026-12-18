@@ -121,16 +121,14 @@ def _check_live_checkouts(makerspace):
         | ~Q(checkout_url="")
         | Q(stripe_checkout_session_id__isnull=False)
         | ~Q(stripe_checkout_url="")
-        # A native PaymentIntent is a live rail exactly like a hosted page: the member
-        # can still confirm it in the app. Omitting it let a pending row with an open
-        # intent pass a check whose whole purpose is "nothing is in flight".
-        | Q(stripe_payment_intent_id__isnull=False)
     )
     live = Payment.objects.filter(
         makerspace=makerspace,
         status=Payment.Status.PENDING,
-        stripe_checkout_session_expired_at__isnull=True,
-    ).filter(checkout_state)
+    ).filter(
+        Q(checkout_state, stripe_checkout_session_expired_at__isnull=True)
+        | Q(stripe_payment_intent_id__isnull=False)
+    )
     # Provider ids and checkout URLs are intentionally omitted from PORTABLE export.
     # Importing this row would mint a second payable checkout while the source link
     # remained live. The target cannot expire the old page because reconciliation

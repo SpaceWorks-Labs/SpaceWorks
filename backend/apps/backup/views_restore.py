@@ -15,7 +15,9 @@ from apps.backup.serializers import (
     RestoreDecisionSerializer,
     RestoreOperationSerializer,
 )
-from apps.backup.views_common import AUTH_ERRORS, NOT_FOUND, VALIDATION_ERROR
+from apps.backup.views_common import (
+    AUTH_ERRORS, NOT_FOUND, REAUTH_ERRORS, VALIDATION_ERROR, RecentRecoveryReauthentication,
+)
 
 
 class PlatformBackupSettingsView(APIView):
@@ -44,13 +46,13 @@ class PlatformBackupSettingsView(APIView):
 
 
 class RestoreOperationListCreateView(APIView):
-    permission_classes = [IsActiveSuperAdmin]
+    permission_classes = [IsActiveSuperAdmin, RecentRecoveryReauthentication]
 
     @extend_schema(tags=["Backup"], summary="List deployment restore operations", responses={200: RestoreOperationSerializer(many=True), **AUTH_ERRORS})
     def get(self, request):
         return Response(RestoreOperationSerializer(RestoreOperation.objects.all()[:20], many=True).data)
 
-    @extend_schema(tags=["Backup"], summary="Record restore intent for the privileged host supervisor", request=RestoreCreateSerializer, responses={202: RestoreOperationSerializer, 409: OpenApiResponse(description="Deployment restore requires a supervised host."), 400: VALIDATION_ERROR, **AUTH_ERRORS})
+    @extend_schema(tags=["Backup"], summary="Record restore intent for the privileged host supervisor", request=RestoreCreateSerializer, responses={202: RestoreOperationSerializer, 409: OpenApiResponse(description="Deployment restore requires a supervised host."), 400: VALIDATION_ERROR, **REAUTH_ERRORS})
     def post(self, request):
         serializer = RestoreCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -67,12 +69,13 @@ class RestoreOperationView(APIView):
 
 
 class RestoreDecisionView(APIView):
-    permission_classes = [IsActiveSuperAdmin]
+    permission_classes = [IsActiveSuperAdmin, RecentRecoveryReauthentication]
+    allow_abort_without_reauth = True
 
     @extend_schema(tags=["Backup"], summary="Decide a quiesced in-place restore", request=RestoreDecisionSerializer,
                    responses={200: RestoreOperationSerializer, 400: OpenApiResponse(
                        description="Invalid decision or a different decision already recorded (restore_decision_recorded)."
-                   ), 404: NOT_FOUND, **AUTH_ERRORS})
+                   ), 404: NOT_FOUND, **REAUTH_ERRORS})
     def post(self, request, restore_id):
         serializer = RestoreDecisionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

@@ -13,6 +13,9 @@ from apps.tenant_migration import object_storage
 from apps.tenant_migration.object_storage import TenantObjectStorageError
 
 from .archive_objects import collect_model_objects
+from .digests import sha256_file
+from .object_ownership_registry import FIELD_OBJECT_RULES, ReferencePolicy
+from .slice_rows import SLICE_ROW_SPECS
 from .space_restore_plan import KEPT_LIVE, SpaceRestoreError, live_queryset, restorable_labels
 
 
@@ -28,11 +31,38 @@ def referenced_keys(makerspace_id):
     return {(kind, key) for kind, keys in result.items() for key in keys}
 
 
-def restore_objects(archive, operation_id):
+def validate_archive_objects(archive):
+    required = set()
+    seen = set()
+    for item in archive.objects():
+        archive.object_path(item)
+        identity = (item["bucket_kind"], item["key"])
+        if identity in seen:
+            raise SpaceRestoreError("archive_unreadable", "The archive contains a duplicate object locator.")
+        seen.add(identity)
+        if item.get("retention_state") != "expired":
+            required.add(identity)
+    for rule in FIELD_OBJECT_RULES:
+        if not required:
+            return
+        if rule.model_label not in SLICE_ROW_SPECS or rule.policy == ReferencePolicy.COORDINATION_ONLY:
+            continue
+        for row in archive.rows(rule.model_label):
+            fields = row["fields"]
+            key = fields.get(rule.field_name)
+            if isinstance(key, str) and key:
+                required.discard((rule.bucket_for(fields), key))
+    if required:
+        raise SpaceRestoreError("archive_unreadable", "Some archived files have no matching archived row.")
+
+
+def restore_objects(archive, operation_id, *, allowed_keys=None):
     restored = verified = 0
     archived = set()
     for item in archive.objects():
         kind, key = item["bucket_kind"], item["key"]
+        if allowed_keys is not None and (kind, key) not in allowed_keys:
+            continue
         archived.add((kind, key))
         if item.get("retention_state") == "expired":
             continue
@@ -42,6 +72,8 @@ def restore_objects(archive, operation_id):
         path = archive.object_path(item)
         if not path.is_file():
             raise SpaceRestoreError("archive_unreadable", f"Archived object {key!r} is missing.")
+        if sha256_file(path) != item["sha256"]:
+            raise SpaceRestoreError("object_verification_failed", f"Archived object {key!r} did not verify.")
         staging = f"space-restores/{operation_id}/{uuid.uuid4().hex}"
         object_storage.upload_staged(staging, path)
         try:

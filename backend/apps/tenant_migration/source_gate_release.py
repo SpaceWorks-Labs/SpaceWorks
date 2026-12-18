@@ -8,16 +8,14 @@ from apps.audit import services as audit
 from .gate_errors import SourceMigrationOwnershipError
 from .gate_locks import acquire_exclusive
 from .models_source_gate import SourceMigrationGate
-from .source_gate import _require_live_owner
+from .source_gate import _gate_for_update, _require_live_owner
 
 
 def release_after_copy_capture(lease, *, actor=None):
     """Reopen only the live owner of a completed `copy_capture` lease."""
     with transaction.atomic():
         acquire_exclusive(lease.makerspace_id)
-        gate = SourceMigrationGate.objects.select_for_update().get(
-            makerspace_id=lease.makerspace_id
-        )
+        gate = _gate_for_update(lease.makerspace_id).get()
         _require_live_owner(
             gate,
             lease.owner_id,

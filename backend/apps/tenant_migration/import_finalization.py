@@ -4,6 +4,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspace_rows
 
 from .insertion_errors import ImportCompletionAuditError, ImportVerificationError
 from .models_import_job import TenantImportJob
@@ -28,10 +29,11 @@ def finalize_import_job(job, *, actor):
 
 @transaction.atomic
 def _commit_completion(job_id, *, actor):
-    # No `select_related("target_makerspace")` here: that FK is NULLABLE, and Postgres
-    # rejects `FOR UPDATE` on the nullable side of an outer join. It lazy-loads in one
-    # extra query, which is free next to the writes this transaction already performs.
-    job = TenantImportJob.objects.select_for_update().get(pk=job_id)
+    target_id = TenantImportJob.objects.values_list("target_makerspace_id", flat=True).get(pk=job_id)
+    spaces = lock_makerspace_rows((target_id,), role="lock_only")
+    if target_id is not None:
+        spaces.get()  # Asset publication needs the same write lock.
+    job = TenantImportJob.objects.select_for_update().get(pk=job_id, target_makerspace_id=target_id)
     if job.status == TenantImportJob.Status.COMPLETED:
         return job, False
     if job.status != TenantImportJob.Status.FINALIZING:

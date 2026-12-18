@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.backup.digests import sha256_file
+from apps.core.lock_order import lock_audited_rows
 
 from .models import TenantDumpCapture
 from .tenant_dump_builder import build_tenant_dump
@@ -29,7 +30,6 @@ from .tenant_dump_key_inventory import (
     retained_key_rows,
 )
 from .tenant_dump_lineage import (
-    FORMAT,
     canonical_digest,
     derivation_policy_digest,
 )
@@ -48,15 +48,17 @@ def derive_tenant_dump(capture_id, *, database=None):
         from .cloud_portable import ensure_qualified
         ensure_qualified()
     capture = _claim_derivation(capture_id)
-    root = require_owned_root(capture.pk)
-    source_image = root / "database.source.dump"
-    bundle = root / "derived"
-    artifact = root / "tenant-dump.tar.age"
+    bundle_created = artifact_written = False
     try:
+        root = require_owned_root(capture.pk)
+        source_image = root / "database.source.dump"
+        bundle = root / "derived"
+        artifact = root / "tenant-dump.tar.age"
         _verify_capture_bytes(capture, source_image)
         if bundle.exists():
             raise TenantDumpBuildError("The Lane D derivation output already exists.")
         bundle.mkdir(mode=0o700)
+        bundle_created = True
         with empty_verification_database(
             capture.makerspace_id,
             f"{capture.pk}source",
@@ -146,7 +148,9 @@ def derive_tenant_dump(capture_id, *, database=None):
                 capture, manifest["contents"], policy_digest, pii_mode
             ),
         )
+        artifact_written = True
         shutil.rmtree(bundle)
+        bundle_created = False
         from django.conf import settings
         if settings.SPACEWORKS_DEPLOYMENT_MODE == "managed":
             from .cloud_capture_staging import persist
@@ -154,10 +158,13 @@ def derive_tenant_dump(capture_id, *, database=None):
         _complete_derivation(capture.pk, manifest, policy_digest)
         return artifact, manifest
     except Exception as exc:
-        if bundle.exists():
-            shutil.rmtree(bundle)
-        artifact.unlink(missing_ok=True)
-        _fail_derivation(capture.pk, exc)
+        try:
+            if bundle_created:
+                shutil.rmtree(bundle)
+            if artifact_written:
+                artifact.unlink(missing_ok=True)
+        finally:
+            _fail_derivation(capture.pk, exc)
         raise
 
 
@@ -196,7 +203,7 @@ def _claim_derivation(capture_id):
 
 @transaction.atomic
 def _complete_derivation(capture_id, manifest, policy_digest):
-    capture = TenantDumpCapture.objects.select_for_update().get(pk=capture_id)
+    capture = lock_audited_rows(TenantDumpCapture.objects.filter(pk=capture_id), role="lock_only").get()
     if capture.status != TenantDumpCapture.Status.DERIVING:
         raise TenantDumpBuildError("The Lane D derivation changed state.")
     capture.status = TenantDumpCapture.Status.PENDING_PUBLICATION

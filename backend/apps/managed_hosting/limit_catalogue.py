@@ -4,6 +4,8 @@ Plan rows (``usage.plan_usage``) and ``makerspaces.usage_snapshot`` used to read
 keys. This module gives them the whole registry (``KNOWN_LIMIT_KEYS`` minus the boolean
 ``custom_domain``) grouped by console area, using the same counters enforcement uses.
 """
+from django.utils.translation import gettext
+
 from apps.makerspaces.limit_registry import AREA_ORDER, area_of
 from apps.makerspaces.limits_core import (
     BOOLEAN_LIMIT_KEYS, EXTRA_QUOTA_LIMIT_KEYS, KNOWN_LIMIT_KEYS, NUMERIC_LIMIT_KEYS,
@@ -58,7 +60,8 @@ def label_of(key):
         return RESOURCE_LABELS[key]
     if key in SPECS:
         return SPECS[key][1]
-    return QUOTA_LABELS.get(key) or PLATFORM_LABELS.get(key, key)
+    label = QUOTA_LABELS.get(key) or PLATFORM_LABELS.get(key)
+    return gettext(label) if label else key
 
 
 def unit_of(key):

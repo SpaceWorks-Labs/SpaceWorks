@@ -128,16 +128,17 @@ class SpaceLimitsView(RecentReauthenticationMixin, APIView):
         return Response(limit_rows(replace_space_overrides(request.user, makerspace_id, new)))
 
 
+def _rate_row(scope, default, override):
+    low, high = throttle_rates.bounds(scope)
+    return {"scope": scope, "default": default, "rate": override if override is not None else default,
+            "overridden": override is not None, "min_rate": f"{low * 3600:g}/hour",
+            "max_rate": f"{high * 3600:g}/hour", "env_key": f"THROTTLE_{scope.upper()}"}
+
+
 def _rate_rows():
     default = throttle_rates.defaults()
     over = throttle_rates.overrides()
-    rows = []
-    for scope in sorted(default):
-        low, high = throttle_rates.bounds(scope)
-        rows.append({"scope": scope, "default": default[scope], "rate": over.get(scope, default[scope]),
-                     "overridden": scope in over, "min_rate": f"{low * 3600:g}/hour",
-                     "max_rate": f"{high * 3600:g}/hour", "env_key": f"THROTTLE_{scope.upper()}"})
-    return rows
+    return [_rate_row(scope, default[scope], over.get(scope)) for scope in sorted(default)]
 
 
 class RequestRatesView(APIView):
@@ -172,7 +173,7 @@ class RequestRateDetailView(RecentReauthenticationMixin, APIView):
                 scope=scope, defaults={"rate": rate, "updated_by": request.user})
             audit.record(request.user, "managed_hosting.throttle_rate_changed", makerspace=None, target=row,
                          meta={"scope": scope, "from": before, "to": rate})
-        return Response(next(r for r in _rate_rows() if r["scope"] == scope))
+        return Response(_rate_row(scope, throttle_rates.defaults()[scope], row.rate))
 
     @extend_schema(request=None, tags=TAGS, summary="Restore a request rate to its env default",
                    responses={200: RequestRateSerializer, **errors(401, 403, 404)})
@@ -186,4 +187,4 @@ class RequestRateDetailView(RecentReauthenticationMixin, APIView):
                 row.delete()
                 audit.record(request.user, "managed_hosting.throttle_rate_changed", makerspace=None, target=None,
                              meta={"scope": scope, "from": before, "to": None})
-        return Response(next(r for r in _rate_rows() if r["scope"] == scope))
+        return Response(_rate_row(scope, throttle_rates.defaults()[scope], None))

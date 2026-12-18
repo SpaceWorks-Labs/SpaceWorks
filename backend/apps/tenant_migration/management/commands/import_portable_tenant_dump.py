@@ -41,6 +41,8 @@ class Command(BaseCommand):
             except (OSError, ValueError):
                 raise CommandError("--decisions must be a readable JSON list.") from None
         actor = User.objects.filter(pk=options["actor_id"]).first()
+        if actor is None:
+            raise CommandError("--actor-id must name an active platform superadmin.")
         try:
             job = import_selfhost_move(actor, archive, options["sha256"].strip().lower(), slug=options["slug"],
                                        decisions=decisions, activate=not options["no_activate"])

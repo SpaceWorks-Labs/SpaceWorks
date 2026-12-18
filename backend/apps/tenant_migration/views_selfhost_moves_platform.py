@@ -33,6 +33,7 @@ from config.redis_cache import SharedCacheUnavailable, claim_once
 from . import selfhost_move as moves
 from .gate_runtime import assert_write_allowed
 from .models_selfhost_move import SelfHostMoveRequest
+from apps.constants import PRIVATE_NO_STORE
 
 TAGS = ["Tenant migration"]
 SALT = "selfhost-move-download"
@@ -174,11 +175,15 @@ class SelfHostMoveDownloadView(APIView):
             handle = open(move.artifact_path, "rb")
         except OSError:
             return Response({"detail": gettext("The export file is no longer on this server.")}, status=404)
-        audit.record(actor, "selfhost_move.downloaded", makerspace=move.makerspace, target=move,
-                     meta={"status": move.status, "artifact_sha256": move.artifact_sha256})
+        try:
+            audit.record(actor, "selfhost_move.downloaded", makerspace=move.makerspace, target=move,
+                         meta={"status": move.status, "artifact_sha256": move.artifact_sha256})
+        except Exception:
+            handle.close()
+            raise
         response = FileResponse(handle, as_attachment=True, filename=f"{move.makerspace.slug}-move.tar.age",
                                 content_type="application/octet-stream")
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         response["Referrer-Policy"] = "no-referrer"
         return response
 

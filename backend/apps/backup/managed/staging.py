@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from datetime import timedelta
 from dataclasses import asdict
 import hashlib
+import logging
 from pathlib import Path
 import tempfile
 import uuid
@@ -22,6 +23,7 @@ from apps.storage_capabilities import capabilities_for
 from .models_staging import ManagedStagedObject
 
 PREFIX = "cloud-stage:"
+logger = logging.getLogger(__name__)
 
 
 def is_locator(value):
@@ -154,11 +156,13 @@ def retire_owner(owner):
 
 
 def cleanup(*, limit=5, check=lambda: None):
-    from django.db.models import Q
+    from django.db.models import F, Q
     from apps.object_storage import delete_all_versions
     now = timezone.now()
     rows = ManagedStagedObject.objects.filter(Q(expires_at__lte=now) |
-        Q(delete_requested_at__isnull=False)).filter(Q(retry_at=None) | Q(retry_at__lte=now)).order_by("retry_at", "created_at")[:limit]
+        Q(delete_requested_at__isnull=False)).filter(Q(retry_at=None) | Q(retry_at__lte=now)).order_by(
+            F("retry_at").asc(nulls_first=True), "created_at", "pk",
+        )[:limit]
     deleted = 0
     for row in rows:
         check()
@@ -176,6 +180,7 @@ def cleanup(*, limit=5, check=lambda: None):
             record(None, "deployment.staging_deleted", target=row, meta={"stage_id": str(row.pk)})
             deleted += 1
         except Exception:
+            logger.warning("managed_stage_cleanup_failed", extra={"stage_id": str(row.pk)})
             ManagedStagedObject.objects.filter(pk=row.pk).update(retry_at=now + timedelta(minutes=720))
         finally:
             if client is not None:
@@ -212,7 +217,14 @@ def cleanup_client(row):
 def cleanup_chunk(context):
     from apps.operations.cloud_jobs.contracts import ChunkResult
     from apps.storage_capabilities.budget import storage_budget
+    from .writers import prune_writer_records
+
+    context.check()
+    limit = context.limit
+    boundaries, leases = prune_writer_records(limit=limit)
     with storage_budget(deadline=context.deadline, check_active=context.check):
         count = cleanup(limit=min(5, context.limit), check=context.check)
     context.check()
-    return ChunkResult(count < min(5, context.limit), {}, count)
+    return ChunkResult(
+        count < min(5, limit) and boundaries < limit and leases < limit, {}, count + boundaries + leases,
+    )

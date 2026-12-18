@@ -10,25 +10,28 @@ import time
 import requests
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from rest_framework.exceptions import NotFound
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_audited_rows
 from apps.space_controls.errors import SpaceControlConflict
+from apps.space_controls.write_policy import ARCHIVED_SETTLEMENT, BOTH, permitted
+from apps.tenant_migration.gate_errors import SourceMigrationGateError
 
 from .availability import public_base_url, require_online_billing
+from .billing import restore_checkout_marker
 from .models import HostingInvoice, HostingInvoiceReceipt, PlatformHostingBillingSettings
 from .online_unapplied import flag_unapplied
 
 logger = logging.getLogger(__name__)
 TIMEOUT = 15
+PENDING = "pending:"
+PENDING_TTL = 120  # seconds; a crashed starter's marker is taken over after this
 
 
 class ProviderUnavailable(SpaceControlConflict):
     def __init__(self, detail="Online payment is not configured for hosting invoices."):
         super().__init__("online_billing_unavailable", detail)
-
-
-PENDING = "pending:"
-PENDING_TTL = 120  # seconds; a crashed starter's marker is taken over after this
 
 
 def _marker_live(handle):
@@ -39,13 +42,9 @@ def _marker_live(handle):
 
 
 def _claim(makerspace_id, invoice_id, provider, *, replacing=None):
-    """Under the invoice lock: return (invoice, live_handle) when a real session exists for this provider,
-    else stamp a short-lived pending marker (one starter at a time) and return (invoice, None, marker, stale),
-    where ``stale`` is the (provider, handle) of a live session of the OTHER provider that the marker overwrote
-    (the platform provider was switched), or None. The caller closes it once the invoice is unlocked.
-    Nothing here calls the provider: no lock is held across the network."""
     with transaction.atomic():
-        invoice = HostingInvoice.objects.select_for_update().get(pk=invoice_id, makerspace_id=makerspace_id)
+        invoice = lock_audited_rows(
+            HostingInvoice.objects.filter(pk=invoice_id, makerspace_id=makerspace_id), role="write").get()
         if invoice.status != HostingInvoice.Status.OPEN:
             raise SpaceControlConflict("invoice_not_open", gettext("This invoice is not open."))
         handle = invoice.provider_session_id
@@ -59,10 +58,6 @@ def _claim(makerspace_id, invoice_id, provider, *, replacing=None):
         marker = f"{PENDING}{time.time():.3f}"
         HostingInvoice.objects.filter(pk=invoice.pk).update(provider_session_id=marker)
         return invoice, None, marker, stale
-
-
-def _release(invoice_pk, marker):
-    HostingInvoice.objects.filter(pk=invoice_pk, provider_session_id=marker).update(provider_session_id="")
 
 
 def start_checkout(makerspace_id, invoice_id, *, actor=None):
@@ -82,8 +77,7 @@ def start_checkout(makerspace_id, invoice_id, *, actor=None):
             (_stripe_live if stale[0] == "stripe" else _razorpay_live)(settings_row, stale[1], invoice)
         except SpaceControlConflict as exc:
             # Keep the old handle when its payment is unsettled or its state is unknown.
-            restored = HostingInvoice.objects.filter(pk=invoice.pk, provider_session_id=marker,
-                status=HostingInvoice.Status.OPEN).update(provider_session_id=stale[1])
+            restored = restore_checkout_marker(invoice, marker, stale[1])
             if not restored and not HostingInvoice.objects.filter(pk=invoice.pk, status=HostingInvoice.Status.OPEN).exists():
                 from .billing import close_checkout
                 close_checkout(invoice, *stale, actor, settings_row=settings_row)
@@ -101,11 +95,12 @@ def start_checkout(makerspace_id, invoice_id, *, actor=None):
         back = f"{public_base_url()}/m/{invoice.makerspace.slug}/admin/usage?invoice={invoice.pk}"
         session_id, url = create(settings_row, invoice, back)
     except Exception:
-        _release(invoice.pk, marker)
+        restore_checkout_marker(invoice, marker)
         raise
     try:
         with transaction.atomic():
-            current = HostingInvoice.objects.select_for_update().get(pk=invoice.pk)
+            rows = HostingInvoice.objects.filter(pk=invoice.pk, makerspace_id=invoice.makerspace_id)
+            current = lock_audited_rows(rows, role="write").get()
             if current.status != HostingInvoice.Status.OPEN:
                 raise SpaceControlConflict("invoice_not_open", gettext("This invoice is not open."))
             if current.provider_session_id != marker:
@@ -113,9 +108,13 @@ def start_checkout(makerspace_id, invoice_id, *, actor=None):
             HostingInvoice.objects.filter(pk=invoice.pk).update(provider=provider, provider_session_id=session_id)
             audit.record(actor, "managed_hosting.invoice_checkout_started", makerspace=invoice.makerspace, target=invoice,
                          meta={"provider": provider})
+    except (SourceMigrationGateError, NotFound):
+        # Leave the expiring marker in place and close the unpublished session without a tenant write.
+        (_stripe_close if provider == "stripe" else _razorpay_close)(settings_row, session_id)
+        raise
     except (SpaceControlConflict, HostingInvoice.DoesNotExist):
         from .billing import close_checkout
-        _release(invoice.pk, marker)
+        restore_checkout_marker(invoice, marker)
         close_checkout(invoice, provider, session_id, actor, settings_row=settings_row)
         raise
     return url
@@ -259,13 +258,14 @@ def verify_razorpay(payload, signature):
             "reference": payment.get("id") or link.get("id"), "method": HostingInvoiceReceipt.Method.ONLINE_RAZORPAY}
 
 
+@permitted(BOTH | {ARCHIVED_SETTLEMENT})
 def settle(event):
     """Apply one verified paid event; returns True when this call settled the invoice."""
     from .billing import _settle
     if not event or not str(event.get("invoice_id") or "").isdigit():
         return False
     with transaction.atomic():
-        invoice = HostingInvoice.objects.select_for_update().filter(pk=int(event["invoice_id"])).first()
+        invoice = lock_audited_rows(HostingInvoice.objects.filter(pk=int(event["invoice_id"])), role="write", for_pii=True).first()
         if invoice is None or invoice.status != HostingInvoice.Status.OPEN:
             return invoice is not None and flag_unapplied(invoice, event)  # FLOW-MONEY: money for a closed invoice
         if event["amount_minor"] != invoice.amount_minor or event["currency"] != invoice.currency:

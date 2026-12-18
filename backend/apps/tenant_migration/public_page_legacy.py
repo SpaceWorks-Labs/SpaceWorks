@@ -9,8 +9,9 @@ import csv
 from django.apps import apps
 from django.db import connection
 from .catalog_public_pages import EXPORTED_FIELDS
-from .insertion_errors import ImportVerificationError
+from .insertion_errors import ArchiveFormatError, ImportVerificationError
 from apps.backup.capture_managers import every_row
+from apps.data_export.archive import configure_portable_csv_reader
 
 LEGACY_ADDITIONS = {
     "makerspaces.PublicHandle": {"makerspace_id": None, "organization_id": None},
@@ -21,8 +22,12 @@ LEGACY_ADDITIONS = {
 
 
 def _columns(path):
+    configure_portable_csv_reader()
     with path.open(encoding="utf-8", newline="") as handle:
-        return next(csv.reader(handle), [])
+        try:
+            return next(csv.reader(handle, strict=True), [])
+        except (csv.Error, UnicodeError) as exc:
+            raise ArchiveFormatError(f"Invalid archive CSV header in {path.name}:1.") from exc
 
 
 def legacy_archive(archive):

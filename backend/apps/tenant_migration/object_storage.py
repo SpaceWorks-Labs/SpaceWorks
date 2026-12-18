@@ -12,9 +12,7 @@ from django.conf import settings
 from apps.backup.storage import client
 from apps.object_storage import delete_all_versions
 from apps.backup.capture_managers import every_row
-
-
-CHUNK_SIZE = 1024 * 1024
+from apps.storage_capabilities.constants import OBJECT_STREAM_CHUNK_BYTES
 
 
 class TenantObjectStorageError(RuntimeError):
@@ -82,7 +80,7 @@ def digest_object(bucket_kind, object_key):
         if not callable(getattr(body, "read", None)) or not callable(getattr(body, "close", None)):
             raise TenantObjectStorageError(f"Could not verify tenant import object {object_key!r}.")
         try:
-            while chunk := body.read(CHUNK_SIZE):
+            while chunk := body.read(OBJECT_STREAM_CHUNK_BYTES):
                 size += len(chunk)
                 digest.update(chunk)
         finally:

@@ -81,6 +81,8 @@ LOST_EDGE_REASON_CODES = frozenset(
     {
         ("events.EventCollaborator", "event", "foreign_collaborator_dropped"),
         ("events.EventCollaborator", "makerspace", "foreign_collaborator_dropped"),
+        ("events.EventSeriesCollaborator", "series", "foreign_collaborator_dropped"),
+        ("events.EventSeriesCollaborator", "makerspace", "foreign_collaborator_dropped"),
         ("operations.StockTransfer", "makerspace", "foreign_owned_transfer_dropped"),
         ("operations.StockTransfer", "source_makerspace", "foreign_counterparty_nulled"),
         ("operations.StockTransfer", "destination_makerspace", "foreign_counterparty_nulled"),

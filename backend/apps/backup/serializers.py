@@ -72,6 +72,12 @@ class PlatformBackupSettingsSerializer(serializers.ModelSerializer):
 
 
 class RestoreOperationSerializer(serializers.ModelSerializer):
+    restore_diff = serializers.SerializerMethodField()
+
+    def get_restore_diff(self, obj) -> dict:
+        from .restore_diff import sanitize_restore_diff
+        return sanitize_restore_diff(obj.restore_diff)
+
     class Meta:
         model = RestoreOperation
         fields = (

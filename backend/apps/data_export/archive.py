@@ -17,32 +17,40 @@ from .types import Fidelity, Redacted, Transformed
 
 FREE_TEXT_TYPES = frozenset({"short_text", "paragraph"})
 THEME_KEYS = frozenset({"mode", "primary_color", "accent_color", "logo_url"})
+MAX_PORTABLE_CSV_FIELD_CHARS = 64 * 1024 * 1024
+
+
+def configure_portable_csv_reader():
+    # csv's limit is process-wide. All portable readers share the writer's
+    # ceiling, including readers that run while building an archive.
+    csv.field_size_limit(MAX_PORTABLE_CSV_FIELD_CHARS)
 
 
 def write_dataset(
-    path, dataset, rows, *, dangling_refs=None, pii_collector=None,
-    external_writer=None, reference_writer=None, withheld_user_edges=None,
+    path, dataset, pages, *, pii_collector=None, external_writer=None,
+    reference_writer=None, prepare_page=None,
 ):
     if pii_collector is not None:
         pii_collector.register_model(dataset.model)
     path.parent.mkdir(parents=True, exist_ok=True)
+    count = 0
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=[column.name for column in dataset.columns])
         writer.writeheader()
-        for item in rows:
-            if isinstance(item, tuple) and len(item) == 2 and isinstance(item[1], set):
-                row, row_dangling = item
-            else:
-                row, row_dangling = item, dangling_refs or set()
-            writer.writerow(
-                project_row(
-                    dataset, row, row_dangling,
-                    pii_collector=pii_collector,
-                    external_writer=external_writer,
-                    reference_writer=reference_writer,
-                    withheld_user_edges=withheld_user_edges or set(),
+        for page in pages:
+            withheld = prepare_page(dataset, page) if prepare_page is not None else None
+            for row, dangling in page:
+                writer.writerow(
+                    project_row(
+                        dataset, row, dangling,
+                        pii_collector=pii_collector,
+                        external_writer=external_writer,
+                        reference_writer=reference_writer,
+                        withheld_user_edges=withheld,
+                    )
                 )
-            )
+            count += len(page)
+    return count
 
 
 def project_row(
@@ -82,7 +90,12 @@ def project_row(
         )
         if dataset.fidelity is Fidelity.REDACTED:
             value = _export_cell(value)
-        projected[column.name] = csv_value(value)
+        if dataset.model == "accounts.User" and source == "restriction_reason" and row.account_kind != "member":
+            value = ""
+        cell = csv_value(value)
+        if dataset.fidelity is Fidelity.PORTABLE and len(cell) > MAX_PORTABLE_CSV_FIELD_CHARS:
+            raise ExportIntegrityError(f"Portable CSV cell is too large: {dataset.path}:{column.name}.")
+        projected[column.name] = cell
     return projected
 
 

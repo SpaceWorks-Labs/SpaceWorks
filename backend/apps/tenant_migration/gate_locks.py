@@ -30,6 +30,8 @@ def acquire_unscoped_writer_exclusive():
 
 
 def try_acquire_exclusive(makerspace_id):
+    if not connection.in_atomic_block:
+        raise RuntimeError("Source migration locks require an atomic transaction.")
     with connection.cursor() as cursor:
         cursor.execute(
             "SELECT pg_try_advisory_xact_lock(%s, %s)",

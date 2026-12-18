@@ -1,12 +1,7 @@
 """Restore seams must clear copied download bearers before a download route is added."""
 
 from apps.tenant_migration.models import TenantDumpCapture
-
-CLEARED_DOWNLOAD_BEARER = {
-    "download_token_digest": "",
-    "download_token_expires_at": None,
-    "download_token_consumed_at": None,
-}
+from apps.data_export.constants import CLEARED_DOWNLOAD_BEARER
 
 
 def invalidate_download_tokens_after_restore(*, using="default"):

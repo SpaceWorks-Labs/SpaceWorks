@@ -1,5 +1,6 @@
 """Rotation of restored concurrency tokens under host-controlled recovery."""
 from django.db import transaction
+from apps.core.lock_order import lock_makerspace_rows
 from apps.backup.models import RestoreOperation, DeploymentRecoveryState
 from apps.makerspaces.loan_context_generations import rotate
 from apps.makerspaces.models import Makerspace
@@ -14,6 +15,6 @@ def rotate_after_restore(restore_id):
     if state.mode != DeploymentRecoveryState.Mode.QUIESCED or state.active_restore_id != operation.pk:
         raise RuntimeError("Context rotation requires the active quiesced restore.")
     from apps.data_export.loan_context_integrity import validate_loan_context_import
-    for space in Makerspace.objects.select_for_update().order_by("pk").iterator():
+    for space in lock_makerspace_rows(Makerspace.objects.values_list("pk", flat=True), role="lock_only"):
         validate_loan_context_import(space.pk)
         rotate(space)

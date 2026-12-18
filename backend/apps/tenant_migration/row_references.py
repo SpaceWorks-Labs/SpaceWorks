@@ -35,7 +35,9 @@ def _remap_foreign_keys(model, source, row, job, pk_map, target, references):
         if edge_policy and edge_policy.disposition is ReferenceDisposition.DROP_ROW:
             return False
         if edge_policy and edge_policy.disposition is ReferenceDisposition.REMAP_TARGET_MEMBER:
-            row[field.column] = target.roles.get(slug="member").pk
+            if references.member_role_pk is None:
+                references.member_role_pk = target.roles.get(slug="member").pk
+            row[field.column] = references.member_role_pk
             continue
         if field.related_model._meta.label == "accounts.User":
             row[field.column] = pk_map.lookup(field.related_model, source_value)

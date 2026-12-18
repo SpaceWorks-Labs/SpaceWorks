@@ -89,7 +89,6 @@ class _ProviderCallbackView(APIView):
     signature_header = ""
 
     def receive(self, request):
-        require_online_billing()
         try:
             event = type(self).verify(request.body, request.headers.get(self.signature_header, ""))
         except Exception:

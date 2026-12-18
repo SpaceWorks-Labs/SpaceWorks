@@ -2,9 +2,9 @@
 
 from django.db import transaction
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts.models import User
 from apps.audit import services as audit
-from apps.makerspaces.models import Makerspace
 
 from . import target_state
 from .models_protocol import MigrationPairing, MigrationReceipt, ReceiptConsumption
@@ -21,6 +21,7 @@ from .receipts import (
     persisted_envelope,
     verify_and_persist_peer_receipt,
 )
+from apps.tenant_migration.constants import TENANT_DUMP_FORMAT
 
 
 def activate_target(*, pairing, import_job, receipt_envelope, actor):
@@ -42,15 +43,13 @@ def activate_target(*, pairing, import_job, receipt_envelope, actor):
 
 @transaction.atomic
 def _activate_target_transaction(*, pairing, import_job, receipt_envelope, actor):
-    pairing = MigrationPairing.objects.select_for_update().get(pk=pairing.pk)
-    job, target = _validated_target_job(pairing, import_job, lock_target=False)
+    pairing, job, target = _lock_target_scope(pairing, import_job)
     _require_activation_ready(job)
     receipt = verify_and_persist_peer_receipt(
         pairing,
         receipt_envelope,
         MigrationReceipt.Operation.SOURCE_CUTOVER,
     )
-    target = Makerspace.objects.select_for_update().get(pk=target.pk)
     consumed = ReceiptConsumption.objects.filter(receipt=receipt).first()
     if consumed is not None:
         _require_idempotent_consumption(
@@ -108,8 +107,7 @@ def abort_target(*, pairing, import_job, actor):
 
 @transaction.atomic
 def _abort_target_transaction(*, pairing, import_job, actor):
-    pairing = MigrationPairing.objects.select_for_update().get(pk=pairing.pk)
-    _job, target = _validated_target_job(pairing, import_job)
+    pairing, _job, target = _lock_target_scope(pairing, import_job)
     existing = MigrationReceipt.objects.filter(
         pairing=pairing,
         operation=MigrationReceipt.Operation.TARGET_ABORT,
@@ -146,15 +144,16 @@ def _abort_target_transaction(*, pairing, import_job, actor):
     return persisted_envelope(receipt)
 
 
-def _validated_target_job(pairing, import_job, *, lock_target=True):
+def _lock_target_scope(pairing, import_job):
+    seed = _validated_target_job_unlocked(pairing, import_job)
+    target = lock_makerspace(seed.target_makerspace_id, role="lock_only")
+    pairing = MigrationPairing.objects.select_for_update().get(pk=pairing.pk)
     job = import_job.__class__.objects.select_for_update().get(pk=import_job.pk)
     _require_matching_job(pairing, job)
-    targets = Makerspace.objects
-    if lock_target:
-        targets = targets.select_for_update()
-    target = targets.get(pk=job.target_makerspace_id)
+    if job.target_makerspace_id != target.pk:
+        raise TransitionConflictError("The import job does not match the pairing.")
     job.target_makerspace = target
-    return job, target
+    return pairing, job, target
 
 
 def _validated_target_job_unlocked(pairing, import_job):
@@ -207,11 +206,10 @@ def _require_lane_d_readiness(job):
     transaction - a readiness failure must block the transition itself, not just the preflight.
     Imported locally because apps.tenant_migration.tenant_dump_target imports back into this app.
     """
-    from .tenant_dump_lineage import FORMAT
     from .tenant_dump_target import assert_target_d5_activation_ready
 
     report = job.verification_report
-    if not isinstance(report, dict) or report.get("format") != FORMAT:
+    if not isinstance(report, dict) or report.get("format") != TENANT_DUMP_FORMAT:
         return
     assert_target_d5_activation_ready(job.target_makerspace_id)
 

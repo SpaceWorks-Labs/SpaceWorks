@@ -1,8 +1,8 @@
 """Deployment-global uniqueness for lane L3's rows (ID cards).
 
 Overrides and per-holder rows are unique per remapped parent, so they follow it. Design
-asset ids are preserved (documents reference them) and regenerated only on a
-collision; their object keys are rewritten by the private-object import. A programme
+asset ids are preserved because documents reference them. A collision refuses
+the import. Object keys are rewritten by the private-object import. A programme
 slug is unique within its organisation, and its card numbers within the programme.
 """
 
@@ -22,7 +22,7 @@ RULES = {
         "uniq_card_design_programme", "uniq_card_design_org_default", "uniq_card_design_event",
         "uniq_card_design_ticket_type")},
     ("card_designs.CardDesignAsset", "field:asset_id"): _policy(
-        PRESERVE, "Design documents reference the asset id; kept unless another space already holds it.",
+        PRESERVE, "Design documents reference the asset id. A target collision refuses the import.",
         field="asset_id", generator=_refuse_asset_collision),
     ("card_designs.CardDesignAsset", "field:object_key"): _policy(
         REMAP, "The verified private-object import allocates target keys."),

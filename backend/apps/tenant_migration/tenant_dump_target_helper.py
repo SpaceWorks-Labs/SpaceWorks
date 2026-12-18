@@ -1,5 +1,6 @@
 """Short-lived target child for tenant DEK installation."""
 
+from apps.core.lock_order import lock_makerspace_rows
 import json
 import os
 from pathlib import Path
@@ -19,7 +20,6 @@ def install_deks(request):
     from apps.audit import services as audit
     from apps.encryption.cache import dek_cache_disabled
     from apps.encryption.models import MakerspaceEncryptionKey
-    from apps.makerspaces.models import Makerspace
 
     from .import_keys import install_streamed_deks
     from .target_state import IMPORTING
@@ -49,9 +49,7 @@ def install_deks(request):
             if process.stdout is None:
                 raise OSError
             with dek_cache_disabled(), transaction.atomic():
-                makerspace = Makerspace.objects.select_for_update().get(
-                    pk=request["makerspace_id"], lifecycle_state=IMPORTING
-                )
+                makerspace = lock_makerspace_rows((request["makerspace_id"],), role="lock_only").get(lifecycle_state=IMPORTING)
                 _assert_derived_tables_empty()
                 _require_bytes(process.stdout, PAYLOAD_MAGIC)
                 count = struct.unpack(">I", _read_exact(process.stdout, 4))[0]

@@ -3,7 +3,8 @@
 Exported with the space: the per-space event money settings (prize tax rate/threshold switch and
 the accepted payee templates) and a sponsorship charge's event and prize-pool earmark. The prize
 shares, claims and outcomes are events programme rows (`tenant_migration/catalog_hackmoney`); a
-claim's payee details and PAN are always-encrypted scoped PII and travel only as their envelopes.
+claim's payee details and PAN are always-encrypted scoped PII. REDACTED exports omit them
+and PORTABLE exports carry their envelopes.
 """
 
 from .types import TenantPredicate as P

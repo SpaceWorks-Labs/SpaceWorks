@@ -3,17 +3,20 @@
 Preview opens the archive, computes the read-only preview and stores it with the live
 fingerprint. Apply takes a mandatory safety backup of the live space first (Q16; a
 failed safety backup refuses the restore), closes the space's source gate, re-checks the
-fingerprint and runs ``apply_space_restore`` in ONE transaction, then restores object
-bytes, reopens the gate, audits and notifies (Q15). The deployment must be NORMAL.
+fingerprint and runs ``apply_space_restore`` in ONE transaction. It reopens the gate,
+then restores object bytes, audits and notifies (Q15). The deployment must be NORMAL.
 """
 
 import logging
 import uuid
 
+from django.db import IntegrityError, transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from .models import BackupArchive, DeploymentRecoveryState, MakerspaceRestoreOperation as Op
 from .space_restore_plan import SpaceRestoreError
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 
 from .space_restore_services import fail, transition
@@ -48,16 +51,26 @@ def run_preview(op_id):
 
 def run_apply(op_id):
     op = Op.objects.select_related("makerspace", "archive").get(pk=op_id)
-    if op.stage != Op.Stage.APPLYING or op.applied_at is not None:
+    claimed = Op.objects.filter(pk=op_id, stage=Op.Stage.APPLYING, applied_at__isnull=True).update(
+        applied_at=timezone.now(),
+    )
+    if not claimed:
+        op.refresh_from_db()
         return op
-    Op.objects.filter(pk=op_id).update(applied_at=timezone.now())
+    op.refresh_from_db()
     try:
-        safety = _safety_backup(op)
-        _progress(op_id, "restoring", 50, safety_archive=safety)
-        report = _apply_and_restore_objects(op)
+        if op.report.get("objects_pending"):
+            report = _retry_object_copy(op)
+        else:
+            safety = _safety_backup(op)
+            _progress(op_id, "restoring", 50, safety_archive=safety)
+            report = _apply_and_restore_objects(op)
     except Exception as exc:
         logger.exception("space_restore_apply_failed", extra={"restore_id": str(op_id)})
-        return fail(op_id, (Op.Stage.APPLYING,), _typed(exc), actor=op.confirmed_by)
+        op.refresh_from_db(fields=("report",))
+        error = objects_incomplete() if op.report.get("objects_pending") else _typed(exc)
+        return fail(op_id, (Op.Stage.APPLYING,), error, actor=op.confirmed_by)
+    report.pop("objects_pending", None)
     done = transition(op_id, (Op.Stage.APPLYING,), Op.Stage.COMPLETED, report=report,
                       finished_at=timezone.now(), progress={"step": "completed", "percent": 100})
     if done is not None:
@@ -103,7 +116,7 @@ def _apply_and_restore_objects(op):
                 state = DeploymentRecoveryState.load()
                 if state.mode != DeploymentRecoveryState.Mode.NORMAL or state.active_restore_id:
                     raise SpaceRestoreError("deployment_busy", "A whole-platform restore or quiescence is active.")
-                locked = space.__class__.objects.select_for_update().get(pk=space.pk)
+                locked = lock_makerspace(space.pk, role="lock_only")
                 if live_fingerprint(locked) != op.preview_fingerprint:
                     raise SpaceRestoreError("live_drift", "The space changed after the preview; preview it again.")
                 money = rows_after_restore_point(locked, MONEY_LABELS, op.snapshot_at)
@@ -116,13 +129,14 @@ def _apply_and_restore_objects(op):
                 from .station_revocation import revoke_station_credentials
                 report["station_credentials_revoked"] = revoke_station_credentials(
                     makerspace=locked, actor=op.confirmed_by)
+                report.update(money_after_restore_point=money, rows_restored=True, objects_pending=True)
+                if not _progress(op.pk, "objects", 80, report=report):
+                    raise SpaceRestoreError("stage_conflict", gettext("The restore is no longer applying."))
         finally:
             # Reopen only the gate THIS restore closed, never another migration's.
             from apps.tenant_migration.models_source_gate import SourceMigrationGate
             if SourceMigrationGate.objects.filter(makerspace=space, owner_id=owner_id).exists():
                 reopen_after_verified_abort(space, op.confirmed_by)
-        report["money_after_restore_point"] = money
-        _progress(op.pk, "objects", 80)
         restored = restore_objects(archive, op.pk)
         archived = restored.pop("archived")
         report.update(restored)
@@ -130,8 +144,54 @@ def _apply_and_restore_objects(op):
     return report
 
 
+def objects_incomplete():
+    return SpaceRestoreError("objects_incomplete", gettext(
+        "The database rows were restored, but stored files may be incomplete. "
+        "Ask the platform operator to retry the file restore."
+    ))
+
+
+def retry_space_objects(op_id):
+    op = Op.objects.select_related("archive", "makerspace").get(pk=op_id)
+    if not op.applied_at or op.stage != Op.Stage.FAILED or op.error_code != "objects_incomplete":
+        raise SpaceRestoreError("stage_conflict", gettext("This restore has no incomplete file copy to retry."))
+    try:
+        with transaction.atomic():
+            lock_makerspace(op.makerspace_id, role="lock_only")
+            if Op.objects.filter(makerspace=op.makerspace, applied_at__gt=op.applied_at).exists():
+                raise SpaceRestoreError("newer_restore", gettext("A newer restore has already started for this makerspace."))
+            moved = Op.objects.filter(pk=op.pk, stage=Op.Stage.FAILED, error_code="objects_incomplete",
+                                      report__objects_pending=True).update(
+                stage=Op.Stage.APPLYING, applied_at=None, finished_at=None, error_code="", error_detail="",
+                progress={"step": "objects", "percent": 80}, updated_at=timezone.now(),
+            )
+            if not moved:
+                raise SpaceRestoreError("stage_conflict", gettext("This restore has no incomplete file copy to retry."))
+            audit.record(None, "backup.space_restore_objects_retried", makerspace=op.makerspace, target=op)
+    except IntegrityError:
+        raise SpaceRestoreError("restore_in_progress", gettext("Another restore is in progress.")) from None
+    return run_apply(op.pk)
+
+
+def _retry_object_copy(op):
+    from apps.tenant_migration.gate_runtime import http_boundary_tenant_write
+    from .space_restore_objects import referenced_keys, restore_objects
+    from .space_restore_staging import opened_space_archive
+
+    with http_boundary_tenant_write(op.makerspace_id):
+        state = DeploymentRecoveryState.load()
+        if state.mode != DeploymentRecoveryState.Mode.NORMAL or state.active_restore_id:
+            raise SpaceRestoreError("deployment_busy", gettext("A whole-platform restore or quiescence is active."))
+        with opened_space_archive(op.archive, op.makerspace) as archive:
+            restored = restore_objects(archive, op.pk, allowed_keys=referenced_keys(op.makerspace_id))
+    restored.pop("archived")
+    return {**op.report, **restored}
+
+
 def _progress(op_id, step, percent, **fields):
-    Op.objects.filter(pk=op_id).update(progress={"step": step, "percent": percent}, **fields)
+    return Op.objects.filter(pk=op_id, stage=Op.Stage.APPLYING).update(
+        progress={"step": step, "percent": percent}, **fields,
+    )
 
 
 def _typed(exc):

@@ -22,6 +22,7 @@ from .models import PlatformHostingBillingSettings
 from .models_hosting_type import SpaceHostingType
 from .models_limit_defaults import PlatformLimitDefault
 from .models_throttle import PlatformThrottleRate
+from apps.constants import PRIVATE_NO_STORE
 
 
 @admin.register(SpaceHostingType)
@@ -47,7 +48,7 @@ class SpaceHostingTypeAdmin(ControlRecordAdmin):
             **self.admin_site.each_context(request), **limits_overview(),
             "title": _("Per-space limits"), "opts": self.model._meta,
         })
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
 

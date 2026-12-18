@@ -9,6 +9,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_audited_rows, lock_makerspace
 from apps.audit import services as audit
 from apps.backup import storage
 from apps.backup.artifact_protocol import upload_verify_and_promote
@@ -28,7 +29,6 @@ from apps.backup.services_archive_failures import (
     sweep_stale_promotions,
 )
 from apps.backup.services_lease import _claim_lease, _release_lease
-from apps.makerspaces.models import Makerspace
 from apps.backup.space_restore_plan import FORMAT as SPACE_FORMAT
 
 
@@ -54,7 +54,7 @@ def create_archive(
     with transaction.atomic():
         locked_run = _lock_archive_run(backup_run)
         if makerspace is not None:
-            makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+            makerspace = lock_makerspace(makerspace.pk, role="lock_only")
             if (
                 locked_run is not None
                 and str(makerspace.pk) not in locked_run.flag_snapshot
@@ -227,11 +227,12 @@ def _complete_archive(archive_id, holder, manifest, size, archive_sha256):
 
 @transaction.atomic
 def _commit_archive_available(archive_id, holder, manifest, size, archive_sha256):
-    archive = BackupArchive.objects.select_for_update().filter(
+    candidates = BackupArchive.objects.filter(
         pk=archive_id,
         status=BackupArchive.Status.PROMOTING,
         build_holder=holder,
-    ).first()
+    )
+    archive = lock_audited_rows(candidates, role="lock_only").first()
     if archive is None:
         logger.warning(
             "backup_archive_completion_fence_lost",
@@ -253,6 +254,7 @@ def _commit_archive_available(archive_id, holder, manifest, size, archive_sha256
     if archive.backup_run_id is None:
         from apps.integrations.operation_failure_hooks import backup
         backup(archive)
+    if archive.scope == BackupArchive.Scope.DEPLOYMENT and archive.backup_run_id is None:
         PlatformBackupSettings.objects.update_or_create(
             pk=1, defaults={"last_success_at": completed_at, "last_error": ""}
         )

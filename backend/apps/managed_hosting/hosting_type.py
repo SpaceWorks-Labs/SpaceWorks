@@ -13,6 +13,7 @@ from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 
 from .models_hosting_type import SpaceHostingType
 
@@ -69,6 +70,7 @@ def set_type(actor, makerspace, value, *, reason="superadmin"):
     if value not in (OWN, HOSTED):
         raise ValidationError({"hosting_type": gettext("Use own or hosted.")})
     with transaction.atomic():
+        lock_makerspaces((_space_id(makerspace),), role="lock_only")
         row, created = SpaceHostingType.objects.select_for_update().get_or_create(
             makerspace_id=_space_id(makerspace), defaults={"hosting_type": value, "updated_by": actor})
         before = None if created else row.hosting_type

@@ -61,19 +61,20 @@ SECTIONS = {
 
 def assert_pack_classification():
     """Fail closed if a section drifts beyond its reviewed configuration subset."""
-    from apps.encryption.registry import ALL_FIELDS
+    from apps.encryption.registry import all_fields
 
     from .classification import EXPORTED_MODEL_FIELDS
 
-    pii_models = {field.model_label for field in ALL_FIELDS}
+    pii_models = {field.model_label for field in all_fields()}
+    forbidden_apps = ("accounts.", "payments.", "evidence.", "audit.", "hardware_requests.")
     for spec in SECTIONS.values():
-        assert not spec.model.startswith((
-            "accounts.", "payments.", "evidence.", "audit.", "hardware_requests.",
-        ))
-        assert spec.model not in pii_models
-        # Notification defaults and mutes now travel in tenant exports too, but
+        if spec.model.startswith(forbidden_apps) or spec.model in pii_models:
+            raise AssertionError(f"Configuration packs cannot include {spec.model}")
+        # Notification defaults and mutes travel in tenant exports too, but
         # packs retain only their reviewed space-wide configuration fields.
-        assert set(spec.fields) <= set(EXPORTED_MODEL_FIELDS[spec.model].split())
-    assert set(SETTINGS_FIELDS + HOURS_FIELDS) <= set(
+        if not set(spec.fields) <= set(EXPORTED_MODEL_FIELDS.get(spec.model, "").split()):
+            raise AssertionError(f"Unclassified configuration fields for {spec.model}")
+    if not set(SETTINGS_FIELDS + HOURS_FIELDS) <= set(
         EXPORTED_MODEL_FIELDS["makerspaces.Makerspace"].split()
-    )
+    ):
+        raise AssertionError("Unclassified makerspace configuration fields")

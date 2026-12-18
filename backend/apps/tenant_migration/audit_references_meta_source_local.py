@@ -137,6 +137,7 @@ SOURCE_LOCAL_AUDIT_EDGES = frozenset(
         ("api_client.updated", "after.makerspace_id"),
         ("booking.staff_grant_email_failed", "invite_id"),
         ("card.photo_cleanup_discarded", "job_id"),
+        ("control.objects_deleted", "object_ids"),
         ("devices.adapter_safety_failed", "binding_id"),
         ("event.website_revisions_pruned", "revision_ids"),
         ("event_badge.printed", "job_id"),

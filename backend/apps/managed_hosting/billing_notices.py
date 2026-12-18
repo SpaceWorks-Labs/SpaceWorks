@@ -1,20 +1,24 @@
 """Platform-owned hosting invoice notices and civil-date reminders (decision 605(b))."""
+import logging
 from decimal import Decimal
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_noop
 
+from apps.core.lock_order import lock_makerspaces
 from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
 from apps.integrations.notification_sources import NotificationSource
 from .availability import plans_enabled
-from .hosting_type import is_hosted
+from .billing_contacts import authorized
+from .hosting_type import hosted_q, hosting_active, is_hosted
 from .models import HostingInvoice
 
+logger = logging.getLogger(__name__)
 SOURCE = "platform.hosting_invoice"
 ACTION = "platform.hosting_invoice_notice"
 KINDS = ("issued", "paid", "voided", "due_soon", "overdue")
@@ -32,7 +36,7 @@ def recipients(invoice):
         .values_list("user_id", flat=True))
     # An operator-specified contact must still hold current authority in this space.
     for user in User.objects.filter(pk__in=invoice.billing_contact_ids, is_active=True, access_status="active"):
-        if rbac.can(user, rbac.Action.MANAGE_MAKERSPACE, invoice.makerspace_id) or rbac.can(user, rbac.Action.VIEW_FINANCE, invoice.makerspace_id):
+        if authorized(user, invoice.makerspace_id):
             ids.add(user.pk)
     operators = set(User.objects.filter(is_superuser=True, is_active=True, access_status="active",
         retired_at__isnull=True, is_tenant_dump_stub=False).values_list("pk", flat=True))
@@ -52,6 +56,7 @@ def notify(invoice, kind, *, slot=None):
     if kind not in KINDS:
         raise ValueError("Unknown invoice notice")
     with transaction.atomic():
+        lock_makerspaces((invoice.makerspace_id,), role="lock_only", for_pii=True)
         row = HostingInvoice.objects.select_for_update().get(pk=invoice.pk)
         if not _live(row, kind):
             return None
@@ -126,20 +131,25 @@ def prepare(log):
 
 
 def sweep(now=None):
-    if not plans_enabled():
+    if not plans_enabled() or not hosting_active():
         return 0
     now = now or timezone.now()
     count = 0
     from apps.operations.cloud_jobs import bounded
-    rows = HostingInvoice.objects.select_related("makerspace").filter(status="open", makerspace__isnull=False)
+    rows = HostingInvoice.objects.select_related("makerspace").filter(
+        hosted_q(), status="open", makerspace__isnull=False,
+    )
     for row in bounded.page(rows, "hosting_invoice_notices"):
-        if not is_hosted(row.makerspace):
+        try:
+            zone = ZoneInfo(row.makerspace.timezone)
+        except (ValueError, ZoneInfoNotFoundError):
+            logger.warning("hosting_invoice_timezone_invalid", extra={"makerspace_id": row.makerspace_id})
             continue
-        today = now.astimezone(ZoneInfo(row.makerspace.timezone)).date()
+        today = now.astimezone(zone).date()
         days = (row.due_on - today).days
         # A missed hourly tick catches up only the latest applicable milestone.
         # Never send an obsolete stack of reminders after a worker outage.
-        created_day = row.created_at.astimezone(ZoneInfo(row.makerspace.timezone)).date()
+        created_day = row.created_at.astimezone(zone).date()
         existed_for_week = (row.due_on - created_day).days >= 7
         existed_for_tomorrow = (row.due_on - created_day).days >= 1
         if days in (7, 1) or 1 < days < 7 and existed_for_week or days == 0 and existed_for_tomorrow:

@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.core.lock_order import lock_makerspaces
 from apps.accounts.platform_authority import is_platform_superadmin
 from apps.audit import services as audit
 
@@ -31,6 +32,7 @@ def request_restore(actor, makerspace, archive):
     try:
         require_server_identity()
         with transaction.atomic():
+            lock_makerspaces((makerspace.pk,), role="lock_only")
             archive = BackupArchive.objects.select_for_update().filter(pk=archive.pk).first()
             if archive is None:
                 raise SpaceRestoreError("archive_unavailable", "This restore point is not available.")
@@ -53,7 +55,8 @@ def request_restore(actor, makerspace, archive):
 @transaction.atomic
 def transition(op_id, expected, stage, **fields):
     """Compare-and-set one stage change; returns the locked row or None if it moved."""
-    op = Op.objects.select_for_update().filter(pk=op_id, stage__in=expected).first()
+    from apps.core.lock_order import lock_audited_rows
+    op = lock_audited_rows(Op.objects.filter(pk=op_id, stage__in=expected), role="lock_only").first()
     if op is None:
         return None
     op.stage = stage
@@ -104,7 +107,8 @@ def fail(op_id, stage_from, error, actor=None):
                            finished_at=timezone.now())
         if moved is not None:
             audit.record(actor, "backup.space_restore_failed", makerspace=moved.makerspace, target=moved,
-                         meta={"restore_id": str(moved.pk), "stage": stage_from[0], "error_code": code})
+                         meta={"restore_id": str(moved.pk), "stage": stage_from[0], "error_code": code,
+                               "rows_restored": bool(moved.report.get("rows_restored"))})
     if moved is not None:
         from .space_restore_notifications import notify_outcome
         notify_outcome(moved)

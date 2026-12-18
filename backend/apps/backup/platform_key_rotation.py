@@ -88,10 +88,12 @@ def assert_not_retired(selected):
                 f"{SETTING[kind]} names a key that was rotated out; configure a new key before backing up.")
 
 
-def stale_archives():
+def stale_archives(queryset=None):
     """Available archives still encrypted to a retired fingerprint, newest first."""
     gone = {kind: retired(kind) for kind in Kind.values}
-    rows = BackupArchive.objects.filter(status=BackupArchive.Status.AVAILABLE).order_by("-created_at")
+    if queryset is None:
+        queryset = BackupArchive.objects.all()
+    rows = queryset.filter(status=BackupArchive.Status.AVAILABLE).order_by("-created_at")
     return [row for row in rows.iterator() if any(found & gone[kind] for kind, found in archive_fingerprints(row).items())]
 
 

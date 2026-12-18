@@ -14,6 +14,7 @@ and SHA-256 before the row switches; the old object is deleted after commit.
 """
 from django.utils.translation import gettext
 import hashlib
+import logging
 import subprocess
 import tempfile
 import uuid
@@ -23,6 +24,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 
 from . import storage
@@ -30,8 +32,10 @@ from .age_recipients import selection_for
 from .artifact_ledger import mark_managed_bytes_deleted
 from .models import BackupArchive, BackupArtifactLedger
 from .platform_key_rotation import KeyRotationError, archive_fingerprints, fingerprint_of, stale_archives
+from .services_access import archives_without_active_restores
 
 BATCH = 5
+logger = logging.getLogger(__name__)
 
 
 def _identity_recipient(identity_file):
@@ -99,6 +103,7 @@ def reencrypt_archive(row, *, actor=None, identity_file=None):
             storage.delete_archive(new_key)
             raise KeyRotationError("reencrypt_unverified", gettext("The re-encrypted archive did not read back intact."))
     with transaction.atomic():
+        lock_makerspaces((row.makerspace_id,), role="lock_only")
         locked = BackupArchive.objects.select_for_update().get(pk=row.pk)
         if locked.archive_sha256 != row.archive_sha256 or locked.status != BackupArchive.Status.AVAILABLE:
             transaction.on_commit(lambda: storage.delete_archive(new_key))
@@ -117,16 +122,22 @@ def reencrypt_archive(row, *, actor=None, identity_file=None):
 
 def purge_archive(row, *, actor=None):
     """Delete a stale archive's bytes now; the row stays only if a restore names it."""
-    for key in (row.object_key, row.staging_object_key, storage.staging_locator(row.pk)):
-        if key and not storage.delete_archive(key):
-            raise KeyRotationError("purge_failed", gettext("The archive bytes could not be deleted; try again."))
-    storage.delete_archive_prefix(f"backup-archives/staging/{row.pk}/")
     with transaction.atomic():
+        lock_makerspaces((row.makerspace_id,), role="lock_only")
         locked = BackupArchive.objects.select_for_update().get(pk=row.pk)
+        eligible = (BackupArchive.Status.AVAILABLE, BackupArchive.Status.FAILED, BackupArchive.Status.EXPIRED)
+        if locked.status not in eligible or not archives_without_active_restores().filter(pk=locked.pk).exists():
+            raise KeyRotationError("archive_in_use", gettext("This backup archive is in use."))
         ledger = BackupArtifactLedger.objects.filter(pk=locked.pk).first()
+        keys = (locked.object_key, locked.staging_object_key, storage.staging_locator(locked.pk),
+                ledger.staging_locator if ledger else None)
+        if any(not storage.delete_archive(key) for key in dict.fromkeys(keys) if key) or not (
+            storage.delete_archive_prefix(f"backup-archives/staging/{locked.pk}/")
+        ):
+            raise KeyRotationError("purge_failed", gettext("The archive bytes could not be deleted; try again."))
         if ledger and ledger.state in {BackupArtifactLedger.State.AVAILABLE, BackupArtifactLedger.State.SUPERSEDED}:
             mark_managed_bytes_deleted(ledger.artifact_id)
-        kept = locked.restores.exists()
+        kept = locked.restores.exists() or locked.space_restores.exists()
         audit.record(actor, "backup.purged", makerspace=locked.makerspace, target=locked,
                      meta={"scope": locked.scope, "row_kept_for_restore_history": kept})
         if kept:
@@ -137,18 +148,20 @@ def purge_archive(row, *, actor=None):
 
 
 def run_requested_reencryption(limit=BATCH):
-    """One bounded batch of the re-encryption a superadmin requested; clears itself when done."""
+    """Complete up to limit re-encryptions for the current request."""
     from .models import PlatformBackupSettings
-    if PlatformBackupSettings.load().reencrypt_requested_at is None:
+    requested_at = PlatformBackupSettings.load().reencrypt_requested_at
+    if requested_at is None or limit <= 0:
         return 0
     pending = [row for row in stale_archives() if can_reencrypt(row)]
     done = 0
-    for row in pending[:limit]:
+    for row in pending:
+        if done >= limit:
+            return done
         try:
             reencrypt_archive(row)
             done += 1
-        except Exception:  # one bad archive never blocks the rest; it stays listed as stale
-            continue
-    if len(pending) <= limit:
-        PlatformBackupSettings.objects.filter(pk=1).update(reencrypt_requested_at=None)
+        except Exception:
+            logger.warning("backup_archive_reencrypt_failed", extra={"archive_id": str(row.pk)})
+    PlatformBackupSettings.objects.filter(pk=1, reencrypt_requested_at=requested_at).update(reencrypt_requested_at=None)
     return done

@@ -40,13 +40,14 @@ def write_outer_artifact(payload, destination, manifest):
                     _member_info(PAYLOAD_MEMBER, payload.stat().st_size), handle
                 )
         staging.chmod(0o600)
-        os.replace(staging, destination)
+        # Publish a complete file atomically while refusing an existing destination.
+        os.link(staging, destination)
     except (OSError, tarfile.TarError) as exc:
-        staging.unlink(missing_ok=True)
-        destination.unlink(missing_ok=True)
         raise TenantDumpBuildError(
             "The Lane D readable outer artifact could not be written."
         ) from exc
+    finally:
+        staging.unlink(missing_ok=True)
     return destination
 
 

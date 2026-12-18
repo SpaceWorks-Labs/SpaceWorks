@@ -116,6 +116,7 @@ def _text(value):
 
 def pairwise_results(snapshot_ids, comparisons, params, *, min_reviews=3):
     """Rank by mu descending; equal mu to four decimals is a shared rank (routed to the tie decision)."""
+    comparisons = tuple(comparisons)
     state = replay(comparisons, params)
     counts = {}
     for comparison in comparisons:

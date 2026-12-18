@@ -18,8 +18,7 @@ from .ports import boundary
 from .stage_judging import round_stage_id
 from .stage_triage import pending_count
 from .workflow import canonical_digest
-
-LIVE = ("submitted", "locked", "under_review", "judged")
+from apps.events.constants import ELIGIBLE_SUBMISSION_STATUSES
 
 
 def _stage(event, stage_id, *, lock=False):
@@ -35,7 +34,7 @@ def _stage(event, stage_id, *, lock=False):
 def candidates(stage):
     """{snapshot_id: submission} for the stage's current, eligible, live submissions."""
     rows = SubmissionStageEntry.objects.select_related("submission").filter(
-        stage=stage, current_snapshot__isnull=False, triage="eligible", submission__state__in=LIVE)
+        stage=stage, current_snapshot__isnull=False, triage="eligible", submission__state__in=ELIGIBLE_SUBMISSION_STATUSES)
     return {row.current_snapshot_id: row.submission for row in rows}
 
 
@@ -182,7 +181,7 @@ def recipients(kind, announcement_id):
     shortlist = announcement.shortlist
     chosen = set(shortlist.entries.values_list("submission_id", flat=True))
     rows = SubmissionStageEntry.objects.filter(stage=shortlist.stage, current_snapshot__isnull=False,
-                                               submission__state__in=LIVE)
+                                               submission__state__in=ELIGIBLE_SUBMISSION_STATUSES)
     picked = [r for r in rows if (r.submission_id in chosen) == (kind == "stage_shortlisted")]
     return tuple(sorted({pk for r in picked for pk in runtime().snapshot(r.current_snapshot_id).member_ids}))
 
@@ -190,6 +189,6 @@ def recipients(kind, announcement_id):
 def stage_entries(stage, limit=2000):
     """Every live submission of the stage with its triage, for hand-picking and bulk triage."""
     rows = (SubmissionStageEntry.objects.select_related("submission__team").filter(
-        stage=stage, current_snapshot__isnull=False, submission__state__in=LIVE).order_by("submission_id")[:limit])
+        stage=stage, current_snapshot__isnull=False, submission__state__in=ELIGIBLE_SUBMISSION_STATUSES).order_by("submission_id")[:limit])
     return [{"submission_id": r.submission_id, "team_id": r.submission.team_id, "team_name": r.submission.team.name,
              "snapshot_id": r.current_snapshot_id, "triage": r.triage, "submitted_at": r.submitted_at} for r in rows]

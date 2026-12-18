@@ -49,8 +49,8 @@ def recorder_owner(event, actor, *, award_id=None, payout_id=None, outcome_id=No
     if award_id is not None:
         award = _published_award(event, award_id)
         if share_id is not None:
-            from .models_prize_money import HackathonPrizeShare
-            if not HackathonPrizeShare.objects.filter(event=event, award=award, pk=share_id).exists():
+            from .payout_split import lineage_shares
+            if not lineage_shares(award).filter(event=event, pk=share_id).exists():
                 raise Http404
     if payout_id is not None:
         from .models_payouts import HackathonPrizePayout

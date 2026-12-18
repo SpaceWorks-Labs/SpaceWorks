@@ -14,6 +14,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 from apps.events import services
 from apps.events.certificate_storage import CertificateStorageUnavailable
 from apps.events.models import Event, EventAttendanceCertificate, EventFeedbackSurvey
@@ -59,7 +60,7 @@ def _manageable_certificate(actor, pk):
 class EventFeedbackSurveyView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], responses={200: FeedbackSurveyAdminEnvelopeSerializer, **ERRORS})
+    @extend_schema(summary="Get the event feedback survey", tags=["Admin events"], responses={200: FeedbackSurveyAdminEnvelopeSerializer, **ERRORS})
     def get(self, request, pk):
         event = _manageable_event(request.user, pk, EDIT_DETAILS)
         survey = getattr(event, "feedback_survey", None)
@@ -67,7 +68,7 @@ class EventFeedbackSurveyView(APIView):
             survey.response_count = survey.responses.count()
         return Response({"survey": None if survey is None else FeedbackSurveySerializer(survey).data})
 
-    @extend_schema(tags=["Admin events"], request=FeedbackSurveyWriteSerializer, responses={200: FeedbackSurveySerializer, **ERRORS})
+    @extend_schema(summary="Configure the event feedback survey", tags=["Admin events"], request=FeedbackSurveyWriteSerializer, responses={200: FeedbackSurveySerializer, **ERRORS})
     def put(self, request, pk):
         event = _manageable_event(request.user, pk, EDIT_DETAILS)
         serializer = FeedbackSurveyWriteSerializer(data=request.data)
@@ -98,7 +99,7 @@ class _SurveyActionView(APIView):
 class EventFeedbackSurveyOpenView(_SurveyActionView):
     operation = staticmethod(open_survey)
 
-    @extend_schema(tags=["Admin events"], request=EmptyActionSerializer, responses={200: FeedbackSurveySerializer, **ERRORS})
+    @extend_schema(summary="Open the event feedback survey", tags=["Admin events"], request=EmptyActionSerializer, responses={200: FeedbackSurveySerializer, **ERRORS})
     def post(self, request, pk):
         return self.execute(request, pk)
 
@@ -106,7 +107,7 @@ class EventFeedbackSurveyOpenView(_SurveyActionView):
 class EventFeedbackSurveyCloseView(_SurveyActionView):
     operation = staticmethod(close_survey)
 
-    @extend_schema(tags=["Admin events"], request=EmptyActionSerializer, responses={200: FeedbackSurveySerializer, **ERRORS})
+    @extend_schema(summary="Close the event feedback survey", tags=["Admin events"], request=EmptyActionSerializer, responses={200: FeedbackSurveySerializer, **ERRORS})
     def post(self, request, pk):
         return self.execute(request, pk)
 
@@ -114,7 +115,7 @@ class EventFeedbackSurveyCloseView(_SurveyActionView):
 class EventFeedbackResponseListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], responses={200: FeedbackResponseListSerializer, **ERRORS})
+    @extend_schema(summary="List event feedback responses", tags=["Admin events"], responses={200: FeedbackResponseListSerializer, **ERRORS})
     def get(self, request, pk):
         event = _manageable_event(request.user, pk, MANAGE_REGISTRATIONS)
         survey = get_object_or_404(EventFeedbackSurvey, event=event)
@@ -127,7 +128,7 @@ class EventFeedbackResponseListView(APIView):
 class EventRegistrationCorrectAttendanceView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=EmptyActionSerializer, responses={200: AttendanceCorrectionResponseSerializer, **ERRORS})
+    @extend_schema(summary="Correct a registration's attendance", tags=["Admin events"], request=EmptyActionSerializer, responses={200: AttendanceCorrectionResponseSerializer, **ERRORS})
     def post(self, request, pk):
         registration = _manageable_registration(request.user, pk, CHECK_IN)
         EmptyActionSerializer(data=request.data).is_valid(raise_exception=True)
@@ -140,7 +141,7 @@ class EventCertificateDownloadView(APIView):
     from apps.events.throttles import CredentialRenderThrottle
     throttle_classes = [CredentialRenderThrottle]
 
-    @extend_schema(tags=["Admin events"], description="Private audited certificate download; configurable renders are bounded to 30/hour per account.", responses={200: CertificateDownloadSerializer, 429: ErrorSerializer, 410: OpenApiResponse(ErrorSerializer, description="Certificate revoked."), 503: OpenApiResponse(ErrorSerializer, description="Certificate storage unavailable."), **ERRORS})
+    @extend_schema(summary="Get a certificate download link", tags=["Admin events"], description="Private audited certificate download; configurable renders are bounded to 30/hour per account.", responses={200: CertificateDownloadSerializer, 429: ErrorSerializer, 410: OpenApiResponse(ErrorSerializer, description="Certificate revoked."), 503: OpenApiResponse(ErrorSerializer, description="Certificate storage unavailable."), **ERRORS})
     def get(self, request, pk):
         certificate = _manageable_certificate(request.user, pk)
         if certificate.status == EventAttendanceCertificate.Status.REVOKED:
@@ -149,13 +150,14 @@ class EventCertificateDownloadView(APIView):
             certificate, url = download_url(certificate, actor=request.user)
         except CertificateStorageUnavailable:
             return Response({"detail": gettext("Certificate storage is unavailable."), "code": "storage_unavailable"}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
-        return Response({"url": url, "expires_at": timezone.now() + timedelta(seconds=settings.EVIDENCE_URL_TTL_SECONDS)})
+        return Response({"url": url, "expires_at": timezone.now() + timedelta(seconds=settings.EVIDENCE_URL_TTL_SECONDS)},
+                        headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class EventCertificateRevokeView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=CertificateRevokeSerializer, responses={200: CertificateSummarySerializer, **ERRORS})
+    @extend_schema(summary="Revoke an attendance certificate", tags=["Admin events"], request=CertificateRevokeSerializer, responses={200: CertificateSummarySerializer, **ERRORS})
     def post(self, request, pk):
         certificate = _manageable_certificate(request.user, pk)
         serializer = CertificateRevokeSerializer(data=request.data)
@@ -166,7 +168,7 @@ class EventCertificateRevokeView(APIView):
 class EventCertificateReissueView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=EmptyActionSerializer, responses={201: CertificateSummarySerializer, **ERRORS})
+    @extend_schema(summary="Reissue an attendance certificate", tags=["Admin events"], request=EmptyActionSerializer, responses={201: CertificateSummarySerializer, **ERRORS})
     def post(self, request, pk):
         certificate = _manageable_certificate(request.user, pk)
         EmptyActionSerializer(data=request.data).is_valid(raise_exception=True)

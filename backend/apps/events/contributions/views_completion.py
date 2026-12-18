@@ -1,6 +1,6 @@
-"""C2 command views; G must ratify and register urls_completion before mounting."""
+"""Contributor completion, resume and requirement operations."""
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema, OpenApiTypes
+from drf_spectacular.utils import extend_schema, extend_schema_view, OpenApiTypes
 from rest_framework import serializers
 from rest_framework.response import Response
 from .api_common import AdminView, ProgrammeView, envelope
@@ -30,7 +30,8 @@ class RoleCompletionView(AdminView):
     action = "complete"
     http_method_names = ["post", "options"]
 
-    @extend_schema(request=RoleReasonSerializer, responses={200: RoleSerializer, **ERRORS})
+    @extend_schema(summary="Complete a contributor role",
+                   request=RoleReasonSerializer, responses={200: RoleSerializer, **ERRORS})
     def post(self, request, pk, assignment_id):
         self.event(request, pk)
         result = role_workflow.transition(actor=request.user, event_id=pk, assignment_id=assignment_id,
@@ -38,14 +39,17 @@ class RoleCompletionView(AdminView):
         return Response(projections.role(result.row))
 
 
+@extend_schema_view(post=extend_schema(summary="Reject a contributor application"))
 class RoleRejectView(RoleCompletionView):
     action = "reject"
 
 
+@extend_schema_view(post=extend_schema(summary="Reopen contributor application answers"))
 class RoleReopenView(RoleCompletionView):
     action = "reopen_answers"
 
 
+@extend_schema_view(post=extend_schema(summary="Reconfirm an imported contributor role"))
 class RoleReconfirmView(RoleCompletionView):
     action = "reconfirm"
 
@@ -54,7 +58,8 @@ class RoleDeclineView(ProgrammeView):
     feature = None
     http_method_names = ["post", "options"]
 
-    @extend_schema(request=RoleReasonSerializer, responses={200: RoleSerializer, **ERRORS})
+    @extend_schema(summary="Decline a contributor invitation",
+                   request=RoleReasonSerializer, responses={200: RoleSerializer, **ERRORS})
     def post(self, request, pk, assignment_id, makerspace_id):
         self.event(request, pk, makerspace_id, standing=lambda event: get_object_or_404(
             EventRoleAssignment, event=event, pk=assignment_id, member=request.user))
@@ -66,7 +71,7 @@ class RoleDeclineView(ProgrammeView):
 class RoleOwnerExportView(ProgrammeView):
     feature = None
 
-    @extend_schema(responses={200: OpenApiTypes.OBJECT, **ERRORS})
+    @extend_schema(summary="Export my contributor application", responses={200: OpenApiTypes.OBJECT, **ERRORS})
     def get(self, request, pk, assignment_id, makerspace_id):
         self.event(request, pk, makerspace_id, standing=lambda event: get_object_or_404(
             EventRoleAssignment, event=event, pk=assignment_id, member=request.user))
@@ -83,7 +88,8 @@ class RequirementOverrideView(AdminView):
     feature = None
     permission = "view"
 
-    @extend_schema(request=requirements_workflow.RequirementOverrideSerializer,
+    @extend_schema(summary="Record a contributor requirement override",
+                   request=requirements_workflow.RequirementOverrideSerializer,
                    responses={201: AggregateSerializer, **ERRORS})
     def post(self, request, pk, assignment_id):
         self.event(request, pk)
@@ -96,7 +102,8 @@ class ContributorAdmissionView(AdminView):
     permission = None
     feature = None
 
-    @extend_schema(request=AdmissionSerializer, responses={201: AdmissionResultSerializer, **ERRORS})
+    @extend_schema(summary="Admit a contributor to the event",
+                   request=AdmissionSerializer, responses={201: AdmissionResultSerializer, **ERRORS})
     def post(self, request, pk, assignment_id):
         self.event(request, pk)
         result = admission_adapter.admit(actor=request.user, event_id=pk, assignment_id=assignment_id,
@@ -110,7 +117,8 @@ class RequirementCompletionView(AdminView):
     feature = None
     permission = "view"
 
-    @extend_schema(request=requirements_workflow.RequirementCompletionSerializer,
+    @extend_schema(summary="Verify a contributor requirement",
+                   request=requirements_workflow.RequirementCompletionSerializer,
                    responses={201: AggregateSerializer, **ERRORS})
     def post(self, request, pk, assignment_id):
         self.event(request, pk)

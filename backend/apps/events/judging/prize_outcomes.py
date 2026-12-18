@@ -22,7 +22,7 @@ from .boundary import command, mutation
 from .prize_access import recorder_owner
 from .errors import ProgrammeError
 from .models_payouts import HackathonPrizePayout
-from .models_prize_money import HackathonPrizeOutcome, HackathonPrizeShare
+from .models_prize_money import HackathonPrizeOutcome
 from .serializers import validated
 from .serializers_prize import ForfeitInput, FulfilInput, RecoveryResolveInput
 
@@ -83,7 +83,7 @@ def fulfil(event_id, award_id, *, actor, data):
 
 def forfeit(event_id, award_id, *, actor, data):
     """G4: after the claim window, staff mark an unpaid prize (or one unpaid share) forfeited."""
-    from .payouts import require_recorder
+    from .payout_split import lineage_shares
     from .prize_claims import claim_deadline
     from .prize_access import read_key
     from .prize_claims import clear_locked
@@ -105,10 +105,12 @@ def forfeit(event_id, award_id, *, actor, data):
                 raise ProgrammeError("claim_window_open", gettext("A prize is forfeited only after its claim window closes."))
             share = None
             if values.get("share_id"):
-                share = HackathonPrizeShare.objects.select_for_update().filter(award=award, pk=values["share_id"]).first()
+                share = lineage_shares(award).select_for_update().filter(pk=values["share_id"]).first()
                 if share is None:
                     raise Http404
                 from .prize_lineage import standing_payouts
+                if share.state == "forfeited":
+                    raise ProgrammeError("already_settled", gettext("This prize is already settled."))
                 if standing_payouts(award).filter(recipient_id=share.member_id).exists():
                     raise ProgrammeError("already_settled", gettext("This share was paid."))
                 share.state, share.version = "forfeited", share.version + 1
@@ -117,7 +119,7 @@ def forfeit(event_id, award_id, *, actor, data):
             elif _settled(award):
                 raise ProgrammeError("already_settled", gettext("This prize is already settled."))
             else:
-                for unpaid in HackathonPrizeShare.objects.filter(award=award):
+                for unpaid in lineage_shares(award):
                     clear_locked(unpaid, pan=True)
             row = _row(event, award, "forfeited", actor, share=share, note=values["note"])
             record(actor, "event.prize.forfeited", makerspace=event.makerspace, target=row,

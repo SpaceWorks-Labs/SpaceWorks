@@ -6,6 +6,7 @@ import logging
 
 from rest_framework.exceptions import PermissionDenied
 
+from apps.core.lock_order import lock_domain_parent
 from apps.makerspaces import resource_grants_services as lifecycle
 from apps.makerspaces.guards import require_module_locked
 from apps.makerspaces.servability import is_servable
@@ -25,10 +26,13 @@ def _target(row):
 
 
 def _locked_target(target):
-    # Preserve the events lock order: event/series -> makerspace -> credential.
-    locked = type(target).objects.select_for_update().get(pk=target.pk)
     from apps.tenant_migration.gate_runtime import assert_write_allowed
-    assert_write_allowed(locked.makerspace_id)
+    assert_write_allowed(target.makerspace_id)
+    if event_authority._is_series(target):
+        locked = lock_domain_parent((target.makerspace_id,), type(target).objects.all(), role="write").get(pk=target.pk)
+    else:
+        from .services_core import lock_event_parent
+        locked = lock_event_parent(target).get()
     locked.makerspace = require_module_locked(locked.makerspace_id, "events")
     if not is_servable(locked.makerspace):
         raise PermissionDenied()
@@ -95,7 +99,9 @@ def create_invite(target, *, actor, permissions, email="", send_email=False, rol
             track_ids=track_ids, valid_from=valid_from, valid_until=valid_until)
         with limits.limit_in_play(*current):
             _preflight(fresh, live, permissions, "create_invite")
-    with write_boundary(target, actor=actor, command="services_staff_grants.create_invite", revalidate=revalidate):
+    with write_boundary(target, lock_only_tenants=(),
+        pii_tenants=(target.makerspace_id,), write_tenants=(target.makerspace_id,),
+        actor=actor, command="services_staff_grants.create_invite", revalidate=revalidate):
         # Decision 221(i): a limited co-organizer's invite inherits (or narrows) their own limit.
         tracks, start, end = limits.resolve(actor=actor, event=target, permissions=permissions,
                                             track_ids=track_ids, valid_from=valid_from, valid_until=valid_until)
@@ -131,8 +137,10 @@ def _clear_manual_permissions(grant, *, actor, role_label=None):
 def update_permissions(grant, *, actor, permissions, role_label=None):
     from .services_write_boundary import write_boundary
     _preflight(_target(grant), actor, permissions, "update_permissions", grant)
-    with write_boundary(_target(grant), actor=actor, account_ids=(grant.user_id,), command="services_staff_grants.update_permissions",
-                        revalidate=lambda fresh: _preflight(fresh, actor, permissions, "update_permissions", grant)):
+    with write_boundary(_target(grant), lock_only_tenants=(),
+        pii_tenants=(grant.makerspace_id,), write_tenants=(grant.makerspace_id,),
+        actor=actor, account_ids=(grant.user_id,), command="services_staff_grants.update_permissions",
+        revalidate=lambda fresh: _preflight(fresh, actor, permissions, "update_permissions", grant)):
         held = bool(EventStaffGrant.objects.filter(pk=grant.pk).values_list("permissions", flat=True).first())
         if permissions:
             row = lifecycle.update_permissions(
@@ -151,8 +159,10 @@ def revoke_grant(grant, *, actor):
     from .services_write_boundary import write_boundary
     from apps.audit.services import record
     _preflight(_target(grant), actor, (), "revoke_grant", grant)
-    with write_boundary(_target(grant), actor=actor, account_ids=(grant.user_id,), command="services_staff_grants.revoke_grant",
-                        revalidate=lambda fresh: _preflight(fresh, actor, (), "revoke_grant", grant)):
+    with write_boundary(_target(grant), lock_only_tenants=(),
+        pii_tenants=(grant.makerspace_id,), write_tenants=(grant.makerspace_id,),
+        actor=actor, account_ids=(grant.user_id,), command="services_staff_grants.revoke_grant",
+        revalidate=lambda fresh: _preflight(fresh, actor, (), "revoke_grant", grant)):
         target = ADAPTER.lock_target(_target(grant))
         actor = lock_authority(actor, target)
         row = EventStaffGrant.objects.select_for_update().get(pk=grant.pk)
@@ -182,8 +192,10 @@ def revoke_grant(grant, *, actor):
 def revoke_invite(invite, *, actor):
     from .services_write_boundary import write_boundary
     _preflight(_target(invite), actor, (), "revoke_invite", invite)
-    with write_boundary(_target(invite), actor=actor, command="services_staff_grants.revoke_invite",
-                        revalidate=lambda fresh: _preflight(fresh, actor, (), "revoke_invite", invite)):
+    with write_boundary(_target(invite), lock_only_tenants=(),
+        pii_tenants=(invite.makerspace_id,), write_tenants=(invite.makerspace_id,),
+        actor=actor, command="services_staff_grants.revoke_invite",
+        revalidate=lambda fresh: _preflight(fresh, actor, (), "revoke_invite", invite)):
         return lifecycle.revoke_invite(ADAPTER, invite, actor=actor)
 
 
@@ -216,9 +228,11 @@ def redeem_invite(token, *, actor, makerspace_id=None):
     attempts = 1 if _held.get() is not None else SCOPE_RETRIES
     for attempt in range(attempts):
         try:
-            with write_boundary(_target(invite), actor=actor,
-                                account_ids=tuple(x for x in (invite.created_by_id,) if x), command="services_staff_grants.redeem_invite",
-                                revalidate=lambda fresh: _redeem_admission(fresh, invite, actor)):
+            with write_boundary(_target(invite), lock_only_tenants=(),
+                pii_tenants=(invite.makerspace_id,), write_tenants=(invite.makerspace_id,),
+                actor=actor,
+                account_ids=tuple(x for x in (invite.created_by_id,) if x), command="services_staff_grants.redeem_invite",
+                revalidate=lambda fresh: _redeem_admission(fresh, invite, actor)):
                 from .staff_grant_limits import limit_in_play
                 with limit_in_play(invite.track_ids, invite.valid_from, invite.valid_until):
                     return lifecycle.redeem_invite(ADAPTER, token, actor=actor, makerspace_id=makerspace_id)

@@ -118,10 +118,9 @@ def assert_encryption_ready(*, event_id):
     assert_mapped_write_allowed(Event.objects.values_list("makerspace_id", flat=True).get(pk=event_id))
 
 
-def has_submission(*, team_id):
+def has_submission(*, team_id, event_id):
     from apps.events.submissions.admission_reopen import has_submission as check
-    from apps.events.hackathons.team_models import HackathonTeam
-    return check(team_id=team_id, event_id=HackathonTeam.objects.values_list("event_id", flat=True).get(pk=team_id))
+    return check(team_id=team_id, event_id=event_id)
 
 
 def reopen_submission_locked(*, team_id, actor_id, reason_code, locks):

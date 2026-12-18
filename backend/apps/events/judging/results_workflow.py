@@ -27,6 +27,22 @@ def preview(event_id, *, actor, round_ids):
             "rounds": [{"id": r.pk, **round_calculation(r)} for r in rounds]}
 
 
+def require_preview_subjects(event, response):
+    from .provider_values import snapshot_is_eligible
+
+    rounds = JudgingRound.objects.filter(event=event).in_bulk(row["id"] for row in response["rounds"])
+    for row in response["rounds"]:
+        round = rounds.get(row["id"])
+        if round is None:
+            raise Http404
+        snapshot_ids = {result["snapshot_id"] for result in row["rows"]}
+        attached = set(round.projects.filter(snapshot_id__in=snapshot_ids).values_list("snapshot_id", flat=True))
+        if attached != snapshot_ids or any(
+            not snapshot_is_eligible(event.pk, pk, require_current=True) for pk in snapshot_ids
+        ):
+            raise Http404
+
+
 def finalize(event_id, *, actor, data, correction=False):
     values = validated(ResultsInput, data)
     with mutation(event_id, actor, permission=None, capability_command="judging.results_workflow.finalize", capability_context={'data': data}) as (event, _):

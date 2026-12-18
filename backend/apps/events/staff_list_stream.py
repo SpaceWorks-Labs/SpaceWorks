@@ -11,16 +11,20 @@ _END = object()
 
 def admitted_batches(event, actor, permission, chunks):
     """Yield ``chunks`` (bytes) joined per batch, each batch read under a fresh read admission."""
-    from apps.encryption.events_admission import grant_scope, strict_active
+    from apps.accounts.pii_presentation import require_pii_access
+    from apps.encryption.events_admission import grant_scope
     from . import event_authority
+    from .event_permissions import MANAGE_REGISTRATIONS
+    from .judging.feature import SAVED_VIEWS, require_capability
     from .services_capabilities import admit_capabilities
     from .services_preflight import fresh_actor
-    if not strict_active():
-        yield from chunks
-        return
 
     def standing(fresh):
-        event_authority.require(fresh_actor(actor), fresh, permission)
+        live_actor = fresh_actor(actor)
+        event_authority.require(live_actor, fresh, permission)
+        require_capability(fresh, SAVED_VIEWS)
+        if permission == MANAGE_REGISTRATIONS:
+            require_pii_access(live_actor, fresh.makerspace_id)
 
     source = iter(chunks)
     while True:

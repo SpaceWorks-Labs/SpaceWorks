@@ -24,6 +24,7 @@ from .serializers_staff_grants import (
     StaffGrantRedeemSerializer, StaffGrantSerializer, StaffGrantUpdateSerializer,
 )
 from .views_invites import PAGE_PARAMETERS, paginated
+from apps.constants import PRIVATE_NO_STORE
 
 ERRORS = {code: ErrorSerializer for code in (400, 401, 403, 404, 409, 423, 429, 503)}
 # Decision 15: an event co-organizer holding manage_team may delegate helper roles. It reaches
@@ -67,7 +68,7 @@ class EventStaffGrantListView(RecentReauthenticationMixin, APIView):
             rows = rows.filter(**{"granted_by" if model is EventStaffGrant else "created_by": actor})
         return rows.order_by("id")
 
-    @extend_schema(tags=["Admin events"], request=None, parameters=PAGE_PARAMETERS,
+    @extend_schema(summary="List event staff grants", tags=["Admin events"], request=None, parameters=PAGE_PARAMETERS,
                    description=CO_ORGANIZER_NOTE, responses={200: StaffGrantListSerializer, **ERRORS})
     def get(self, request, pk):
         rows = self.rows(EventStaffGrant, self.target(request, pk), request.user)
@@ -75,13 +76,13 @@ class EventStaffGrantListView(RecentReauthenticationMixin, APIView):
 
 
 class EventStaffInviteListView(EventStaffGrantListView):
-    @extend_schema(tags=["Admin events"], request=None, parameters=PAGE_PARAMETERS,
+    @extend_schema(summary="List event staff invitations", tags=["Admin events"], request=None, parameters=PAGE_PARAMETERS,
                    description=CO_ORGANIZER_NOTE, responses={200: StaffGrantInviteListSerializer, **ERRORS})
     def get(self, request, pk):
         rows = self.rows(EventStaffGrantInvite, self.target(request, pk), request.user)
         return paginated(request, rows, StaffGrantInviteSerializer)
 
-    @extend_schema(tags=["Admin events"], request=StaffGrantInviteInputSerializer, description=CO_ORGANIZER_NOTE,
+    @extend_schema(summary="Create an event staff invitation", tags=["Admin events"], request=StaffGrantInviteInputSerializer, description=CO_ORGANIZER_NOTE,
                    responses={201: StaffGrantInviteCreatedSerializer, **ERRORS})
     def post(self, request, pk):
         target = self.target(request, pk)
@@ -89,7 +90,7 @@ class EventStaffInviteListView(EventStaffGrantListView):
         serializer.is_valid(raise_exception=True)
         row, token = services.create_invite(target, actor=request.user, **serializer.validated_data)
         response = Response({**StaffGrantInviteSerializer(row).data, "token": token}, status=201)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
 
@@ -108,7 +109,7 @@ def _manageable_row(actor, model, pk):
 class EventStaffGrantDetailView(RecentReauthenticationMixin, APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=StaffGrantUpdateSerializer, description=CO_ORGANIZER_NOTE,
+    @extend_schema(summary="Update an event staff grant", tags=["Admin events"], request=StaffGrantUpdateSerializer, description=CO_ORGANIZER_NOTE,
                    responses={200: StaffGrantSerializer, **ERRORS})
     def patch(self, request, pk):
         row = _manageable_row(request.user, EventStaffGrant, pk)
@@ -122,7 +123,7 @@ class EventStaffGrantDetailView(RecentReauthenticationMixin, APIView):
 class EventStaffGrantRevokeView(RecentReauthenticationMixin, APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=EmptyActionSerializer,
+    @extend_schema(summary="Revoke an event staff grant", tags=["Admin events"], request=EmptyActionSerializer,
                    description=CO_ORGANIZER_NOTE, responses={200: StaffGrantSerializer, **ERRORS})
     def post(self, request, pk):
         row = _manageable_row(request.user, EventStaffGrant, pk)
@@ -133,7 +134,7 @@ class EventStaffGrantRevokeView(RecentReauthenticationMixin, APIView):
 class EventStaffInviteRevokeView(RecentReauthenticationMixin, APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=EmptyActionSerializer,
+    @extend_schema(summary="Revoke an event staff invitation", tags=["Admin events"], request=EmptyActionSerializer,
                    description=CO_ORGANIZER_NOTE, responses={200: StaffGrantInviteSerializer, **ERRORS})
     def post(self, request, pk):
         row = _manageable_row(request.user, EventStaffGrantInvite, pk)
@@ -145,7 +146,7 @@ class EventStaffInviteRedeemView(RecentReauthenticationMixin, APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [StaffGrantRedeemThrottle]
 
-    @extend_schema(tags=["Events"], request=StaffGrantRedeemSerializer,
+    @extend_schema(summary="Redeem an event staff invitation", tags=["Events"], request=StaffGrantRedeemSerializer,
                    responses={200: StaffGrantSerializer, **ERRORS})
     def post(self, request):
         if not active_user(request.user):
@@ -160,5 +161,5 @@ class EventStaffInviteRedeemView(RecentReauthenticationMixin, APIView):
             makerspace_id=None if scope is NO_STAFF_ORIGIN_SCOPE else scope,
         )
         response = Response(StaffGrantSerializer(grant).data)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response

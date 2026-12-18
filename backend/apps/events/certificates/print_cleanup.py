@@ -5,7 +5,7 @@ from django.db.models import Q
 from datetime import timedelta
 from apps.audit.services import record
 from apps.events.tasks_retention import _retention_event
-from apps.makerspaces import limits
+from apps.makerspaces.limits_usage import release_storage_locked
 from .print_models import BadgePrintJob, BadgePrintResource
 from . import print_storage
 
@@ -34,11 +34,11 @@ def cleanup_job(job_id, *, force=False):
     with _retention_event(job.event_id) as event:
         locked = BadgePrintJob.objects.select_for_update().get(pk=job.pk)
         for resource in BadgePrintResource.objects.select_for_update().filter(job=locked, cleaned_at__isnull=True):
-            limits.free_storage(event.makerspace, resource.size_bytes)
+            release_storage_locked(event.makerspace, resource.size_bytes)
             resource.cleaned_at = timezone.now()
             resource.save(update_fields=("cleaned_at",))
         if locked.cleaned_at is None:
-            limits.free_storage(event.makerspace, locked.size_bytes)
+            release_storage_locked(event.makerspace, locked.size_bytes)
             locked.cleaned_at, locked.state = timezone.now(), "cancelled"
             locked.save(update_fields=("cleaned_at", "state"))
             record(None, "event.badge_print_cleaned", makerspace=event.makerspace, target=locked)

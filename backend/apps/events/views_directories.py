@@ -99,7 +99,7 @@ class PartnerMakerspaceDirectoryView(_DirectoryView):
     def rows(self, request):
         rows = directories.partner_makerspaces(request.user)
         exclude = request.query_params.get("exclude", "")
-        return rows.exclude(pk=int(exclude)) if exclude.isdigit() else rows
+        return rows.exclude(pk=int(exclude)) if exclude.isdecimal() and len(exclude) <= 19 else rows
 
     @extend_schema(
         tags=["Admin events"], summary="Search makerspaces that can partner on an event",

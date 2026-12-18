@@ -31,8 +31,8 @@ def filter_rows(event, rows, params):
             from rest_framework.exceptions import ValidationError
             raise ValidationError({"reply": gettext("Use yes, no, waiting or not_asked.")})
         rows = rows.filter(REPLIES[reply])
-    list_id, collected = params.get("list"), params.get("collected")
-    if list_id and collected in ("yes", "no") and _lists_on(event) and str(list_id).isdigit():
+    list_id, collected = str(params.get("list") or ""), params.get("collected")
+    if len(list_id) <= 19 and list_id.isdecimal() and collected in ("yes", "no") and _lists_on(event):
         done = EventCheckInListScan.objects.filter(checkin_list_id=int(list_id), checkin_list__event=event,
                                                    undone_at__isnull=True).values("registration_id")
         rows = rows.filter(pk__in=done) if collected == "yes" else rows.exclude(pk__in=done)
@@ -58,8 +58,9 @@ def annotate(event, chunk, extra):
     times = {}
     if extra:
         scans = EventCheckInListScan.objects.filter(
-            checkin_list__event=event, undone_at__isnull=True, registration_id__in=[r.pk for r in chunk],
-        ).order_by("pk").values_list("registration_id", "checkin_list_id", "scanned_at")
+            checkin_list__event=event, checkin_list_id__in=[list_id for list_id, _ in extra],
+            undone_at__isnull=True, registration_id__in=[r.pk for r in chunk],
+        ).order_by("scanned_at", "pk").values_list("registration_id", "checkin_list_id", "scanned_at")
         for registration_id, list_id, at in scans:
             times.setdefault((registration_id, list_id), at)
     for row in chunk:

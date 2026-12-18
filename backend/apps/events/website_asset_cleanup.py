@@ -4,6 +4,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 from apps.audit.services import record
+from apps.core.lock_order import lock_domain_parent
 from apps.makerspaces import website_assets
 from apps.makerspaces.website_asset_journal import schedule
 from apps.makerspaces.public_page_asset_cleanup import clean_object
@@ -27,17 +28,22 @@ def collect_unattached(page_id):
     if initial is None:
         return 0
     assert_write_allowed(initial.makerspace_id)
-    # Same order as website mutations: series -> occurrence -> tenant -> page.
-    series_id = initial.series_id
+    # Website writes and cleanup share makerspace -> series -> occurrence -> page.
+    tenants = (initial.makerspace_id,)
     if initial.event_id:
-        series_id = Event.objects.values_list("series_id", flat=True).get(pk=initial.event_id)
-    if series_id:
-        EventSeries.objects.select_for_update().get(pk=series_id)
-    if initial.event_id:
-        Event.objects.select_for_update().get(pk=initial.event_id)
-    from apps.makerspaces.models import Makerspace
-    Makerspace.objects.select_for_update().get(pk=initial.makerspace_id)
-    page = EventPage.objects.select_for_update().filter(pk=page_id).first()
+        from .services_core import lock_event_parent
+        seed = Event.objects.only("makerspace_id", "series_id").filter(
+            pk=initial.event_id, makerspace_id=initial.makerspace_id,
+        ).first()
+        if seed is None:
+            return 0
+        owner = lock_event_parent(seed, strength="update").first()
+    else:
+        owner = lock_domain_parent(tenants, EventSeries.objects.all(), role="write", strength="update").filter(pk=initial.series_id).first()
+    if owner is None:
+        return 0
+    page = EventPage.objects.select_for_update().filter(pk=page_id, makerspace_id=initial.makerspace_id,
+        event_id=initial.event_id, series_id=initial.series_id).first()
     if page is None:
         return 0
     from .website_revisions import draft_asset_ids, prune_history_locked

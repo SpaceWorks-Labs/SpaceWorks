@@ -39,7 +39,7 @@ class CertificateLayerSerializer(PrintInputSerializer):
     resource_slot = serializers.ChoiceField(choices=("logo", "selected_member_photo", "certificate_verification_qr",
                                                        "event_credential_qr"), required=False)
     colour_token = serializers.ChoiceField(choices=tuple(COLOURS), required=False)
-    colour = serializers.RegexField(r"^#[0-9A-Fa-f]{6}$", required=False,
+    colour = serializers.RegexField(r"\A#[0-9A-Fa-f]{6}\Z", required=False,
                                     help_text="Free #RRGGBB text colour; overrides colour_token when set.")
     signature_slot = serializers.IntegerField(min_value=1, max_value=3, required=False,
                                               help_text="Signature layers: which signatory (1-3) this prints.")

@@ -15,6 +15,7 @@ from .capacity import registration_is_open
 from .organization_audience import AUDIENCE, OrganizationAudienceRefused, require_organization_audience
 from .serializers_organization_audience import EventEligibilitySerializer, HostWaiverProjectionSerializer
 from .views_public import _public_events
+from apps.constants import PRIVATE_NO_STORE
 
 
 class EventOrganizationEligibilityView(APIView):
@@ -63,6 +64,6 @@ class EventOrganizationEligibilityView(APIView):
         response = Response({"eligible": eligible, "reason": reason,
                              "consent_repair_required": consent_repair_required,
                              "host_waiver": HostWaiverProjectionSerializer(waiver).data if waiver else None})
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         response["Vary"] = "Cookie, Authorization"
         return response

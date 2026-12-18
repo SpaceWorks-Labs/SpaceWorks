@@ -17,12 +17,14 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.core.lock_order import makerspace_write_boundary
 from apps.makerspaces.platform import feature_enabled
 
 from .hackathons.admission_errors import fail
 from .models import EventRegistration
 from .models_participation import EventAttendanceReply, EventAttendanceRound, EventParticipationSettings
 from .services_write_boundary import event_write
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 FEATURE = "events.attendance_confirmation"
 INTERVAL = timedelta(hours=12)
@@ -77,6 +79,10 @@ def deliver_round(round_id, *, limit=2000):
     round_ = EventAttendanceRound.objects.select_related("event__makerspace").filter(pk=round_id).first()
     if round_ is None or round_.state == EventAttendanceRound.State.SENT:
         return 0
+    event = round_.event
+    if (not feature_enabled(event.makerspace, FEATURE) or event.status != event.Status.PUBLISHED
+            or timezone.now() >= event.ends_at):
+        return 0
     return run_admitted(round_.event, lambda: _deliver_admitted(round_, limit)) or 0
 
 
@@ -89,15 +95,19 @@ def _deliver_admitted(round_, limit):
     for reply in replies:
         if attendance_notice(reply, name, revision=f"r{round_.pk}") is not None:
             sent += 1
-    EventAttendanceRound.objects.filter(pk=round_.pk).update(sent=sent, state=EventAttendanceRound.State.SENT,
-                                                             finished_at=timezone.now())
-    EventAttendanceReply.objects.filter(pk__in=[r.pk for r in replies]).update(reminded_at=timezone.now())
+    with makerspace_write_boundary((round_.makerspace_id,), role="write", pii_tenants=()):
+        EventAttendanceRound.objects.filter(pk=round_.pk, event=round_.event).update(
+            sent=sent, state=EventAttendanceRound.State.SENT, finished_at=timezone.now(),
+        )
+        EventAttendanceReply.objects.filter(event=round_.event, pk__in=[r.pk for r in replies]).update(
+            reminded_at=timezone.now(),
+        )
     return sent
 
 
 def _paid(registration):
     from apps.payments.models import Payment
-    settled = (Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE)
+    settled = PAID_PAYMENT_STATUSES
     if Payment.objects.filter(subject_type=Payment.SubjectType.EVENT_REGISTRATION, subject_id=registration.pk,
                               status__in=settled).exists():
         return True

@@ -10,6 +10,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_domain_parent
 from apps.events.models_series import EventSeries, EventSeriesOrganizer
 from apps.events.organizer_models import EventOrganizer
 from apps.events.series_authority import can_manage_series
@@ -27,8 +28,8 @@ def project_organizer(source, events):
 
 
 def _lock(series):
-    locked = EventSeries.objects.select_for_update().get(pk=series.pk)
-    list(locked.occurrences.select_for_update(of=("self",)).order_by("pk"))
+    locked = lock_domain_parent((series.makerspace_id,), EventSeries.objects.all(), role="write").get(pk=series.pk)
+    list(lock_domain_parent((locked.makerspace_id,), locked.occurrences.all(), role="write"))
     require_module_locked(locked.makerspace_id, "events")
     return locked
 

@@ -9,7 +9,6 @@ from .errors import SubmissionError
 from .models_stages import SubmissionStageEntry
 from .stage_runtime import furthest_entry
 
-TRIAGE = ("pending", "eligible", "ineligible", "hidden")
 
 
 def apply_locked(*, ctx, port, actor, project, entry, triage, reason):

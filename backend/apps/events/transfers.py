@@ -52,7 +52,7 @@ def accept_url(token):
 @event_write
 def offer_transfer(registration, *, actor, to_email):
     from django.core.validators import validate_email
-    row = EventRegistration.objects.select_for_update().select_related("event__makerspace").get(pk=registration.pk)
+    row = EventRegistration.objects.select_for_update(of=("self",)).select_related("event__makerspace").get(pk=registration.pk)
     if row.member_id != actor.pk:
         raise OrderRefused("transfer_not_allowed", gettext("Only the ticket holder can transfer it."))
     require_transfers(row)
@@ -121,7 +121,7 @@ def require_recipient(transfer, user):
 def _accept(registration, *, member, actor, transfer_id, transfer_token_digest):
     from .registration_access import require_registration_access
     transfer = EventTicketTransfer.objects.select_for_update().get(pk=transfer_id, registration_id=registration.pk)
-    row = EventRegistration.objects.select_for_update().select_related("event__makerspace").get(pk=registration.pk)
+    row = EventRegistration.objects.select_for_update(of=("self",)).select_related("event__makerspace").get(pk=registration.pk)
     if (transfer.status != "pending" or row.member_id != transfer.from_member_id
             or transfer.token_digest != transfer_token_digest or transfer.expires_at <= timezone.now()):
         raise OrderRefused("claim_invalid", gettext("This transfer is no longer open."))
@@ -165,7 +165,7 @@ def _move(row, member):
     row.member = member
     row.name = member.display_name or member.get_full_name() or member.username
     row.email = (member.email or "").strip().lower()
-    row.phone = member.phone or row.phone
+    row.phone = member.phone or ""
     fields = ["member", "name", "email", "phone", "version"]
     if settings.PII_ENCRYPTION_ENABLED:
         from apps.encryption.blind_index import active_generation, event_email_hash

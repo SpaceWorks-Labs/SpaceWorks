@@ -25,6 +25,8 @@ def end_sessions_for_membership(actor, membership, reason="membership_revoked"):
 def end_sessions_for_claim(claim, *, ended_at, actor):
     """Lock claim then end exactly the active presence rows carrying its FK."""
     with transaction.atomic():
+        from apps.core.lock_order import lock_makerspaces
+        lock_makerspaces((claim.membership.makerspace_id,), role="write")
         from apps.accounts.models_claim import MemberClaimCode
 
         locked = (

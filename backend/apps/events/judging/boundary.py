@@ -58,8 +58,10 @@ def mutation(event_id, actor, *, permission="manage_hackathon", account_ids=(), 
             gate(fresh)
         runtime().require_programme(fresh, gallery=gallery)
 
-    with write_boundary(event, actor=actor, account_ids=account_ids,
-                        command=capability_command, capability_context=capability_context, revalidate=revalidate):
+    with write_boundary(event, lock_only_tenants=(),
+        pii_tenants=(event.makerspace_id,), write_tenants=(event.makerspace_id,),
+        actor=actor, account_ids=account_ids,
+        command=capability_command, capability_context=capability_context, revalidate=revalidate):
         event = Event.objects.select_related("makerspace").get(pk=event_id)
         fresh_actor = runtime().lock_authority(actor_id=actor.pk, event=event)
         if fresh_actor is None or fresh_actor.pk != actor.pk:

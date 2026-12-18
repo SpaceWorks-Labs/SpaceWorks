@@ -3,12 +3,16 @@ import logging
 from datetime import timedelta
 from uuid import uuid4
 from django.db import transaction
+from django.db.models import Q
+from django.http import Http404
+from rest_framework.exceptions import APIException
 from apps.events.services_write_boundary import write_boundary
 from django.utils import timezone
 from apps.audit.services import record
 from apps.events.models import Event
 from apps.events.contributions.models_roles import EventRoleAssignment
 from apps.events.contributions.ports import ports
+from apps.events.services_core import _locked_event
 from apps.makerspaces.guards import require_feature, require_module_locked
 from apps.tenant_migration.gate_runtime import boundary_tenant_write
 from .models_rounds import MentorNotificationIntent
@@ -27,11 +31,11 @@ def recipients(request, event):
             if policy.request_eligible(assignment=assignment, profile=profile, row=request,
                     skill_tags=request.type.skill_tags, priority_until=request.exclusive_until):
                 ids.append(role.member_id)
-        except Exception as exc:
-            from rest_framework.exceptions import APIException
-            if isinstance(exc, APIException) and exc.status_code in (403, 404):
-                continue
-            raise
+        except Http404:
+            continue
+        except APIException as exc:
+            if exc.status_code not in (403, 404):
+                raise
     return tuple(sorted(set(ids)))
 
 
@@ -39,9 +43,11 @@ def deliver_one(intent_id):
     adapter = ports()
     seed = MentorNotificationIntent.objects.get(pk=intent_id)
     adapter.require_event_feature(event_id=seed.event_id, feature="events.mentoring")
-    with write_boundary(seed.event, command="mentoring.notifications.deliver_one",
-                        revalidate=lambda fresh: adapter.require_event_feature(event_id=fresh.pk, feature="events.mentoring")):
-        event = Event.objects.select_for_update().get(pk=seed.event_id)
+    with write_boundary(seed.event, lock_only_tenants=(),
+        pii_tenants=(seed.event.makerspace_id,), write_tenants=(seed.event.makerspace_id,),
+        command="mentoring.notifications.deliver_one",
+        revalidate=lambda fresh: adapter.require_event_feature(event_id=fresh.pk, feature="events.mentoring")):
+        event = _locked_event(seed.event_id)
         event.makerspace = require_module_locked(event.makerspace_id, "events")
         require_feature(event.makerspace, "events.mentoring")
         adapter.require_event_feature(event_id=event.pk, feature="events.mentoring")
@@ -81,7 +87,7 @@ def deliver_one(intent_id):
                                  idempotency_key=f"event-help:{row.pk}:{row.generation}")
             # G9: the event's chosen team rooms, only while mentors are on shift (fail-safe).
             from .chat_alerts import post_help_alert
-            post_help_alert(row, event, payload, recipient_ids)
+            post_help_alert(row, event, payload, recipient_ids, drop_in=request.team_id is None)
     try:
         # The boundary above ended its admission; every read and envelope below is events-private (583),
         # so the provider step runs under its own short read admission for this event.
@@ -93,9 +99,11 @@ def deliver_one(intent_id):
     else:
         success = True
     adapter.require_event_feature(event_id=seed.event_id, feature="events.mentoring")
-    with write_boundary(seed.event, command="mentoring.notifications.deliver_one",
-                        revalidate=lambda fresh: adapter.require_event_feature(event_id=fresh.pk, feature="events.mentoring")):
-        event = Event.objects.select_for_update().get(pk=seed.event_id)
+    with write_boundary(seed.event, lock_only_tenants=(),
+        pii_tenants=(seed.event.makerspace_id,), write_tenants=(seed.event.makerspace_id,),
+        command="mentoring.notifications.deliver_one",
+        revalidate=lambda fresh: adapter.require_event_feature(event_id=fresh.pk, feature="events.mentoring")):
+        event = _locked_event(seed.event_id)
         event.makerspace = require_module_locked(event.makerspace_id, "events")
         require_feature(event.makerspace, "events.mentoring")
         adapter.require_event_feature(event_id=event.pk, feature="events.mentoring")
@@ -124,8 +132,10 @@ def candidates(rows=None):
 
 
 def sweep(*, limit=100):
-    ids = candidates().filter(delivered_at__isnull=True,
-        available_at__lte=timezone.now(), attempts__lt=15).order_by("available_at", "pk").values_list("pk", flat=True)[:min(limit, 100)]
+    now = timezone.now()
+    ids = (candidates().filter(Q(claim_until__isnull=True) | Q(claim_until__lte=now),
+        delivered_at__isnull=True, available_at__lte=now, attempts__lt=15)
+        .order_by("available_at", "pk").values_list("pk", flat=True)[:min(max(limit, 0), 100)])
     delivered = 0
     for pk in list(ids):
         try:
@@ -139,10 +149,12 @@ def escalate(*, event_id):
     adapter = ports()
     seed = Event.objects.get(pk=event_id)
     adapter.require_event_feature(event_id=event_id, feature="events.mentoring")
-    with write_boundary(seed, command="mentoring.notifications.escalate",
-                        revalidate=lambda fresh: adapter.require_event_feature(event_id=fresh.pk, feature="events.mentoring")):
+    with write_boundary(seed, lock_only_tenants=(),
+        pii_tenants=(seed.makerspace_id,), write_tenants=(seed.makerspace_id,),
+        command="mentoring.notifications.escalate",
+        revalidate=lambda fresh: adapter.require_event_feature(event_id=fresh.pk, feature="events.mentoring")):
         with transaction.atomic():
-            event = Event.objects.select_for_update().get(pk=event_id)
+            event = _locked_event(event_id)
             event.makerspace = require_module_locked(event.makerspace_id, "events")
             require_feature(event.makerspace, "events.mentoring")
             adapter.require_event_feature(event_id=event.pk, feature="events.mentoring")

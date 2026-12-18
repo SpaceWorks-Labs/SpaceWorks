@@ -61,9 +61,12 @@ def replace_linked(actor, maker, event_id, *, expected_booking_id, space_id, mem
     decision = EventBookingDecision.objects.filter(makerspace_id=maker.pk, event_id=event.pk).first()
     if decision is None or decision.booking_id is None:
         raise NotFound()
-    current = reservation_chain(actor, maker, decision)[-1]
+    chain = reservation_chain(actor, maker, decision)
+    current = chain[-1]
     if current.pk != expected_booking_id:
         raise DecisionConflict("stale_context")
+    if len(chain) >= MAX_CHAIN:
+        raise DecisionConflict("replacement_history_requires_review")
     if not replaceable(event, current):
         raise DecisionConflict("replacement_not_allowed")
     space = get_space(actor, space_id, "manage_reservations")

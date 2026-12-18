@@ -22,13 +22,17 @@ def save_definition(event_id, *, actor, kind, data, object_id=None):
             criteria = payload.pop("criteria", None) if model is JudgingRound else None
             options = {key: payload.pop(key) for key in ("guidance", "exploration") if key in payload}
             panel = payload.pop("panel", None) if model is JudgingRound else None
-            row = owned(model, event_id, object_id, expected=values["expected_version"]) if object_id else model(event=event)
-            previous_mode = getattr(row, "mode", None) if object_id else None
-            if not object_id and values["expected_version"] != 0:
+            creating = object_id is None
+            row = model(event=event) if creating else owned(model, event_id, object_id, expected=values["expected_version"])
+            previous_mode = getattr(row, "mode", None)
+            if creating and values["expected_version"] != 0:
                 invalid(gettext("A new definition requires expected_version 0."))
             if model is JudgingRound and row.state != "draft":
                 invalid(gettext("Open rounds are frozen. Create a new round to change its rubric."))
-            _references(event, payload)
+            references = payload
+            if model is HackathonPrize and ("track_id" in payload or "sponsor_id" in payload):
+                references = {"track_id": row.track_id, "sponsor_id": row.sponsor_id, **payload}
+            _references(event, references)
             if payload.get("submission_stage_id") is not None:  # #178: a stage of this event.
                 from apps.events.submissions.models_stages import SubmissionStage
                 if not SubmissionStage.objects.filter(event=event, pk=payload["submission_stage_id"]).exists():
@@ -44,7 +48,7 @@ def save_definition(event_id, *, actor, kind, data, object_id=None):
                 criteria = _validate_round(row, criteria, options)
             if model is HackathonTrack and HackathonTrack.objects.filter(event=event, name=row.name).exclude(pk=row.pk).exists():
                 raise ValidationError({"name": gettext("A track already uses this name.")})
-            if object_id:
+            if not creating:
                 changed(event, actor, "definition_updated", row)
                 if previous_mode is not None and previous_mode != row.mode:
                     audit(event, actor, "round_mode_changed", row, version=row.version, previous=previous_mode, mode=row.mode)
@@ -59,7 +63,7 @@ def save_definition(event_id, *, actor, kind, data, object_id=None):
                 for priority, criterion in enumerate(criteria):
                     JudgingCriterion.objects.create(round=row, priority=priority, **criterion)
             return envelope(row)
-        return command(event, actor, values, path=f"{kind}/{object_id or ''}", run=run)
+        return command(event, actor, values, path=f"{kind}/{object_id if object_id is not None else ''}", run=run)
 
 
 def _guard_prize_money(event, row, payload):

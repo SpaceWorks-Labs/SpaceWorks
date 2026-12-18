@@ -1,5 +1,6 @@
 """F canonical track answers and D selection eligibility share B's transaction."""
 from copy import deepcopy
+from apps.core.ascii_int import ascii_int
 from apps.events.programme_locks import current_locks
 from apps.forms_schema.submission import validate_submission
 from .errors import SubmissionError
@@ -65,10 +66,11 @@ def _stage_answers(context, key, answers):
     """Answers to a stage's custom fields. A deleted stage or field drops its stale answers, never the draft."""
     from .models_stages import SubmissionStage
     from .stage_rules import field_answer
-    pk = key.split(":", 1)[1]
-    if not isinstance(answers, dict) or not pk.isdigit() or str(int(pk)) != pk:
+    raw_id = key.split(":", 1)[1]
+    pk = ascii_int(raw_id)
+    if not isinstance(answers, dict) or pk is None or str(pk) != raw_id:
         raise SubmissionError("invalid_answers")
-    stage = SubmissionStage.objects.filter(event=context.event, pk=int(pk)).first()
+    stage = SubmissionStage.objects.filter(event=context.event, pk=pk).first()
     fields = {field["key"]: field for field in stage.custom_fields} if stage else {}
     return {name: value for name, value in ((name, field_answer(fields[name], raw))
             for name, raw in answers.items() if name in fields) if value is not None}

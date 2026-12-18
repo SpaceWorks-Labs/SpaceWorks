@@ -123,6 +123,8 @@ def _addons(event, items):
         return []
     require_feature(event, "events.addons")
     rows = []
+    addon_quantities = Counter()
+    variant_quantities = Counter()
     for item in items:
         addon = EventAddon.objects.filter(pk=item.get("addon_id"), event=event).first()
         variant = (EventAddonVariant.objects.filter(pk=item.get("variant_id"), addon=addon).first()
@@ -130,7 +132,12 @@ def _addons(event, items):
         quantity = int(item.get("quantity") or 0)
         if addon is None or quantity < 1 or (item.get("variant_id") and variant is None):
             raise OrderRefused("addon_unavailable", gettext("That add-on is not available."))
-        require_available(addon, variant, quantity)
+        addon_quantities[addon.pk] += quantity
+        if addon.per_order_limit and addon_quantities[addon.pk] > addon.per_order_limit:
+            raise OrderRefused("order_limit", gettext("Too many of this add-on in one order."), addon_id=addon.pk)
+        key = (addon.pk, getattr(variant, "pk", None))
+        variant_quantities[key] += quantity
+        require_available(addon, variant, variant_quantities[key])
         rows.append((addon, variant, quantity))
     return rows
 

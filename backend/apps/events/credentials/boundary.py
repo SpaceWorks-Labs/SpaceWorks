@@ -1,28 +1,27 @@
 """Source boundary and PII fences precede every event row lock."""
 
-from contextlib import ExitStack, contextmanager
+from contextlib import contextmanager
 
-from django.db import transaction
+from django.shortcuts import get_object_or_404
 
 from apps.events import event_authority
 from apps.events.models_event import Event
-from apps.events.models_series import EventSeries
-from apps.events.programme_locks import fences, lock_authority
 from apps.events.runtime_admission import standing_read
 from apps.makerspaces.guards import require_module_locked
-from apps.tenant_migration.gate_runtime import boundary_tenant_write
 
 from .errors import ProgrammeConflict
 
 
 @contextmanager
 def event_command(event_id, *, actor=None, permission=None, tenant_ids=(), account_ids=(), revalidate=None, command="credentials.boundary.event_command"):
+    from apps.events.services_preflight import fresh_actor
     from apps.events.services_write_boundary import write_boundary
-    target = Event.objects.get(pk=event_id)
-    if actor is not None:
-        from apps.events.services_preflight import fresh_actor
+
+    if actor is None:
+        target = get_object_or_404(Event, pk=event_id)
+    else:
         actor = fresh_actor(actor)
-        event_authority.get_event(actor, event_id, permission)
+        target = event_authority.get_event(actor, event_id, permission)
     source_revalidate = revalidate
 
     def revalidate(fresh):
@@ -32,22 +31,22 @@ def event_command(event_id, *, actor=None, permission=None, tenant_ids=(), accou
         if source_revalidate is not None:
             source_revalidate(fresh)
         if actor is not None:
-            from apps.events.services_preflight import fresh_actor
             event_authority.require(fresh_actor(actor), fresh, permission)
 
     # A command scope has no request holder, so the pre-boundary get_event publishes no
     # read admission there. Admit that window here: every private read before the
     # boundary (including the switch re-check it opens with) then runs admitted.
     with standing_read(actor, target, permission), write_boundary(
-            target, actor=actor, account_ids=account_ids, tenant_ids=tenant_ids,
+            target, lock_only_tenants=(),
+            pii_tenants=(target.makerspace_id, *tenant_ids), write_tenants=(target.makerspace_id,),
+            actor=actor, account_ids=account_ids,
             revalidate=revalidate, command=command):
         event = Event.objects.get(pk=event_id)
         event.makerspace = require_module_locked(event.makerspace_id, "events")
         if revalidate is not None:
             revalidate(event)
         if actor is not None:
-            from apps.accounts.models import User
-            actor = User.objects.get(pk=actor.pk)
+            actor = fresh_actor(actor)
             event_authority.require(actor, event, permission)
         yield event, actor
 

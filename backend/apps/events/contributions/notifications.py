@@ -8,7 +8,7 @@ from django.db.models import Q
 from apps.events.services_write_boundary import write_boundary
 from django.utils import timezone
 from apps.audit.services import record
-from apps.events.models import Event
+from apps.events.services_core import _locked_event
 from apps.makerspaces.guards import require_feature, require_module_locked
 from apps.tenant_migration.gate_runtime import boundary_tenant_write
 from .models_notices import EventContributorNotice
@@ -49,7 +49,7 @@ def cancelled_booking_locked(booking):
 
 def cancelled_signup_locked(signup):
     notice, created = EventContributorNotice.objects.get_or_create(signup=signup, kind="cancelled",
-        generation=signup.shift.version, defaults={"event_id": signup.event_id,
+        generation=signup.version, defaults={"event_id": signup.event_id,
             "makerspace_id": signup.makerspace_id, "available_at": timezone.now()})
     if created:
         enqueue_on_commit(kind="contribution", notice_id=notice.pk)
@@ -60,9 +60,11 @@ def deliver_one(notice_id):
     adapter = ports()
     feature = "events.volunteering" if seed.signup_id else "events.mentoring"
     adapter.require_event_feature(event_id=seed.event_id, feature=feature)
-    with write_boundary(seed.event, command="contributions.notifications.deliver_one", capability_context={"feature": feature},
-                        revalidate=lambda fresh: adapter.require_event_feature(event_id=fresh.pk, feature=feature)):
-        event = Event.objects.select_for_update().get(pk=seed.event_id)
+    with write_boundary(seed.event, lock_only_tenants=(),
+        pii_tenants=(seed.event.makerspace_id,), write_tenants=(seed.event.makerspace_id,),
+        command="contributions.notifications.deliver_one", capability_context={"feature": feature},
+        revalidate=lambda fresh: adapter.require_event_feature(event_id=fresh.pk, feature=feature)):
+        event = _locked_event(seed.event_id)
         event.makerspace = require_module_locked(event.makerspace_id, "events")
         feature = "events.volunteering" if seed.signup_id else "events.mentoring"
         require_feature(event.makerspace, feature)
@@ -93,9 +95,11 @@ def deliver_one(notice_id):
     # Delivery may have returned without recipients after a live switch change.
     # Keep the committed claim for recovery, before preparing another boundary.
     adapter.require_event_feature(event_id=seed.event_id, feature=feature)
-    with write_boundary(seed.event, command="contributions.notifications.deliver_one", capability_context={"feature": feature},
-                        revalidate=lambda fresh: adapter.require_event_feature(event_id=fresh.pk, feature=feature)):
-        event = Event.objects.select_for_update().get(pk=seed.event_id)
+    with write_boundary(seed.event, lock_only_tenants=(),
+        pii_tenants=(seed.event.makerspace_id,), write_tenants=(seed.event.makerspace_id,),
+        command="contributions.notifications.deliver_one", capability_context={"feature": feature},
+        revalidate=lambda fresh: adapter.require_event_feature(event_id=fresh.pk, feature=feature)):
+        event = _locked_event(seed.event_id)
         event.makerspace = require_module_locked(event.makerspace_id, "events")
         require_feature(event.makerspace, feature)
         adapter.require_event_feature(event_id=event.pk, feature=feature)
@@ -127,8 +131,10 @@ def candidates(rows=None):
 
 
 def sweep(limit=100):
-    ids = candidates().filter(delivered_at__isnull=True, available_at__lte=timezone.now(),
-        attempts__lt=15).order_by("available_at", "pk").values_list("pk", flat=True)[:min(limit, 100)]
+    now = timezone.now()
+    ids = candidates().filter(delivered_at__isnull=True, available_at__lte=now, attempts__lt=15).filter(
+        Q(claim_until__isnull=True) | Q(claim_until__lte=now),
+    ).order_by("available_at", "pk").values_list("pk", flat=True)[:min(limit, 100)]
     delivered = 0
     for pk in list(ids):
         try:

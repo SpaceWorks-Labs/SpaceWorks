@@ -4,7 +4,7 @@ Counts only. A person, an answer's text and a registration id never leave this m
 """
 
 import json
-from datetime import timedelta
+from datetime import UTC, timedelta
 from zoneinfo import ZoneInfo
 
 from django.db.models import Count
@@ -35,7 +35,8 @@ def arrival_windows(first_checkins, zone):
     locals_ = [at.astimezone(zone) for at in first_checkins]
     if not locals_:
         return [], WINDOW_CHOICES[0]
-    span = (max(locals_) - min(locals_)).total_seconds() / 60
+    instants = [local.astimezone(UTC) for local in locals_]
+    span = (max(instants) - min(instants)).total_seconds() / 60
     window = window_minutes_for(span)
     counts = {}
     for local in locals_:
@@ -60,6 +61,8 @@ def written_answer_counts(event):
     if survey is None:
         return []
     questions = {question["id"]: question for question in survey.questions if question.get("type") in WRITTEN_TYPES}
+    if not questions:
+        return []
     counts = {question_id: 0 for question_id in questions}
     for snapshot in survey.responses.only("answers_snapshot").iterator():
         try:

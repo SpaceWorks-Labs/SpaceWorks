@@ -6,6 +6,7 @@ chose; rows are ordered by the opaque handle, not by time. A void needs a reason
 """
 
 from django.utils.translation import gettext
+from django.db.models import Exists, OuterRef
 from django.http import Http404
 from django.utils import timezone
 
@@ -15,21 +16,15 @@ from .errors import ProgrammeError, require_version
 from .feature import PEOPLES_CHOICE, require_capability
 from .models_peoples_choice import PeoplesChoiceVote
 from .models_scoring import JudgingReason
-from .peoples_choice import result_for, staff_event
+from .peoples_choice import attended, result_for, staff_event
 from .serializers import validated
 from .serializers_peoples_choice import PeoplesChoiceVoidInput, PeoplesChoiceVoteRowRead
 
 
-def _attendees(event):
-    from apps.events.models import EventRegistration
-    return set(EventRegistration.objects.filter(event=event, status=EventRegistration.Status.ATTENDED,
-                                                member__isnull=False).values_list("member_id", flat=True))
-
-
-def row_projection(vote, *, published, attendees):
+def row_projection(vote, *, published, attended):
     voter = vote.voter
     name = (voter.display_name or voter.username) if voter else "Deleted account"
-    return {"handle": vote.handle, "voter_name": name, "attended": vote.voter_id in attendees,
+    return {"handle": vote.handle, "voter_name": name, "attended": attended,
             "changed": vote.changed_at is not None, "voided": vote.voided_at is not None,
             "void_reason": vote.void_reason.body if vote.void_reason_id else None, "version": vote.version,
             "allowed_actions": [] if published or vote.voided_at else ["void"]}
@@ -37,9 +32,12 @@ def row_projection(vote, *, published, attendees):
 
 def listing(event_id, *, actor):
     event = staff_event(actor, event_id)
-    published, attendees = result_for(event) is not None, _attendees(event)
-    rows = PeoplesChoiceVote.objects.filter(event=event).select_related("voter", "void_reason").order_by("handle")
-    return event, [row_projection(row, published=published, attendees=attendees) for row in rows]
+    from apps.events.models import EventRegistration
+    attendance = EventRegistration.objects.filter(event=event, status=EventRegistration.Status.ATTENDED,
+                                                  member_id=OuterRef("voter_id"))
+    rows = (PeoplesChoiceVote.objects.filter(event=event).select_related("voter", "void_reason")
+            .annotate(attended=Exists(attendance)).order_by("handle"))
+    return event, rows, result_for(event) is not None
 
 
 def void(event_id, handle, *, actor, data):
@@ -63,5 +61,6 @@ def void(event_id, handle, *, actor, data):
             record(actor, "event.peoples_choice.vote_voided", makerspace=event.makerspace, target=vote,
                    meta={"event_id": event.pk, "vote_id": vote.pk})
             # JSON-safe for the command receipt; the view masks the name for a superadmin.
-            return PeoplesChoiceVoteRowRead(row_projection(vote, published=False, attendees=_attendees(event))).data
+            has_attended = vote.voter_id is not None and attended(event, vote.voter_id)
+            return PeoplesChoiceVoteRowRead(row_projection(vote, published=False, attended=has_attended)).data
         return command(event, actor, values, path=f"peoples-choice/votes/{handle}/void", run=run)

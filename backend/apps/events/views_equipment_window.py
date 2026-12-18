@@ -14,8 +14,8 @@ from apps.hardware_requests.view_helpers import PUBLIC_ERROR_RESPONSES
 from .equipment_window import (
     MAX_PARTICIPANTS, MAX_PRODUCTS, event_window, plan_for_participants, planning_event, window_rows,
 )
+from apps.constants import MAX_SAFE_JSON_INTEGER
 
-SAFE = 9007199254740991
 FENCE = {423: OpenApiResponse(ErrorSerializer, description="Tenant write fence is closed.")}
 
 
@@ -72,7 +72,7 @@ class EventEquipmentAvailabilityView(_SessionOnly):
             ids = [int(part) for part in raw.split(",") if part.strip()]
         except ValueError:
             raise ValidationError({"product_ids": gettext("Invalid product ids.")}) from None
-        if not ids or len(ids) > MAX_PRODUCTS or any(not 0 < pk <= SAFE for pk in ids):
+        if not ids or len(ids) > MAX_PRODUCTS or any(not 0 < pk <= MAX_SAFE_JSON_INTEGER for pk in ids):
             raise ValidationError({"product_ids": gettext("Provide between 1 and %(n)d product ids.") % {"n": MAX_PRODUCTS}})
         rows, _figures, counts = window_rows(request.user, event, ids)
         starts, due = event_window(event)
@@ -82,12 +82,12 @@ class EventEquipmentAvailabilityView(_SessionOnly):
 
 
 class PlanLineSerializer(serializers.Serializer):
-    product_id = serializers.IntegerField(min_value=1, max_value=SAFE)
+    product_id = serializers.IntegerField(min_value=1, max_value=MAX_SAFE_JSON_INTEGER)
     quantity = serializers.IntegerField(min_value=1, max_value=99)
 
 
 class PlanParticipantSerializer(serializers.Serializer):
-    registration_id = serializers.IntegerField(min_value=1, max_value=SAFE)
+    registration_id = serializers.IntegerField(min_value=1, max_value=MAX_SAFE_JSON_INTEGER)
     lines = PlanLineSerializer(many=True, required=False, max_length=20, help_text=(
         "Replaces the default lines for this person, for example one accountable lead holding shared units."))
 

@@ -109,6 +109,8 @@ def manage(actor, subject, event_id):
     if not may_manage(actor, subject):
         raise NotFound()
     space, _type, _person, kwargs = subject_facts(subject)
+    from apps.core.lock_order import lock_makerspaces
+    lock_makerspaces((space.pk,), role="write")
     link = MachineEventLink.objects.select_for_update().filter(**kwargs).first()
     before = link.event_id if link else None
     event = None

@@ -52,7 +52,7 @@ def api_client_target(request, view_name, kwargs):
 
 
 class PublicEventCodeView(PublicProfileBase):
-    @extend_schema(tags=["Public events"], auth=[], responses={200: PublicEventCodeSerializer,
+    @extend_schema(summary="Find an event by code", tags=["Public events"], auth=[], responses={200: PublicEventCodeSerializer,
         404: OpenApiResponse(description="Unknown, hidden, disabled or expired event.")})
     def get(self, request, public_token):
         self.cache_headers()
@@ -62,7 +62,7 @@ class PublicEventCodeView(PublicProfileBase):
 class PublicEventShortCodeView(PublicProfileBase):
     throttle_scope = "event_short_link"
 
-    @extend_schema(
+    @extend_schema(summary="Resolve an event short code",
         tags=["Public events"], auth=[],
         parameters=[OpenApiParameter("X-SW-Visit", str, OpenApiParameter.HEADER, required=False,
                                      description="Send `1` on the first resolve of a page load to count one visit.")],
@@ -79,7 +79,7 @@ class PublicEventShortCodeView(PublicProfileBase):
 
 
 class PublicEventCodeShareView(PublicProfileBase):
-    @extend_schema(tags=["Public events"], auth=[], responses={
+    @extend_schema(summary="Open an event share link", tags=["Public events"], auth=[], responses={
         (200, "text/html"): OpenApiResponse(str, description="Live-gated short-event metadata."),
         404: OpenApiResponse(description="Unavailable event.")})
     def get(self, request, public_token=None, code=None):
@@ -97,7 +97,7 @@ class PublicEventCodeShareView(PublicProfileBase):
 
 
 class PublicEventCoverShareView(PublicProfileBase):
-    @extend_schema(tags=["Public events"], auth=[], responses={
+    @extend_schema(summary="Get an event share image", tags=["Public events"], auth=[], responses={
         200: OpenApiResponse(bytes, description="Current released cover WebP; private, no-store."),
         404: OpenApiResponse(description="Unavailable event or released cover."),
         429: OpenApiResponse(description="Rate limit exceeded."),

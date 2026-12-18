@@ -98,7 +98,7 @@ def move_member(*, event_id, team_id, actor, data):
         if data["to_team_id"] == source.pk:
             fail("invalid_move", gettext("Choose a different team."), status=400)
         target = get_object_or_404(HackathonTeam.objects.select_for_update(), pk=data["to_team_id"], event=ctx.event)
-        if source.state == "disbanded" or target.state != "forming":
+        if source.state != "forming" or target.state != "forming":
             fail("team_locked", gettext("Both teams must be open."))
         row = get_object_or_404(HackathonTeamMember.objects.select_for_update(), team=source,
                                 member_id=data["member_id"], state="active")
@@ -129,7 +129,7 @@ def delete(*, event_id, team_id, actor, data):
         check_version(team, data["expected_version"])
         if team.state == "disbanded":
             fail("not_found", gettext("Not found."), status=404)
-        if ports().has_submission(team_id=team.pk):
+        if ports().has_submission(team_id=team.pk, event_id=ctx.event.pk):
             fail("active_submission", gettext("This team has a retained submission."))
         invalidate_locked(ctx, team)
         now = timezone.now()

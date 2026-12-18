@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from apps.makerspaces.private_upload_transport import (
     ObjectLocator, PrivateTransportError, resolve_range, stream_private,
 )
+from apps.constants import PRIVATE_NO_STORE
 
 
 def private_bytes(request, content, *, authorize, expires_at, mime, locator_key, filename=None):
@@ -28,6 +29,6 @@ def private_bytes(request, content, *, authorize, expires_at, mime, locator_key,
             response["Content-Range"] = selected.content_range
         if filename:
             response["Content-Disposition"] = f'attachment; filename="{filename}"'
-    response["Cache-Control"] = "private, no-store"
+    response["Cache-Control"] = PRIVATE_NO_STORE
     response["X-Content-Type-Options"] = "nosniff"
     return response

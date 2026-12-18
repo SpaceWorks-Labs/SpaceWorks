@@ -25,8 +25,8 @@ def manual_changed(*, grant, permissions, actor, operation):
     tracks, starts, ends = (limit if limit and limits.is_limited(limit) else ([], None, None))
     carried = (existing.track_ids, existing.valid_from, existing.valid_until) if existing else ([], None, None)
     if operation == "redeem_invite" and existing:
-        if limits.is_limited(limit) and carried != (tracks, starts, ends):
-            # Merging a limited invite into a differently limited source would widen one of them.
+        if carried != (tracks, starts, ends):
+            # One source cannot safely carry permissions from invitations with different scopes.
             from rest_framework.exceptions import ValidationError
             raise ValidationError({"detail": gettext("This person already holds a differently limited grant here.")})
         desired = sorted(set(desired) | set(existing.permissions))

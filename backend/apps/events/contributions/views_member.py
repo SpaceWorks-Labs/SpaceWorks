@@ -1,5 +1,5 @@
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework.response import Response
 from .api_common import ProgrammeView, paginated, page_schema
 from .models_roles import EventRolePosting, EventRoleAssignment
@@ -13,7 +13,8 @@ from .serializers import (RoleInputSerializer, RoleSerializer, PostingSerializer
 class PostingListView(ProgrammeView):
     feature = None
 
-    @extend_schema(responses={200: page_schema("MemberRolePostingPage", PostingSerializer), **ERRORS})
+    @extend_schema(summary="List available contributor postings",
+                   responses={200: page_schema("MemberRolePostingPage", PostingSerializer), **ERRORS})
     def get(self, request, pk, makerspace_id):
         self.event(request, pk, makerspace_id)
         ids = ports().visible_posting_ids(actor_id=request.user.pk, event_id=pk)
@@ -22,7 +23,7 @@ class PostingListView(ProgrammeView):
 
 
 class PostingDetailView(PostingListView):
-    @extend_schema(responses={200: PostingSerializer, **ERRORS})
+    @extend_schema(summary="Read a contributor posting", responses={200: PostingSerializer, **ERRORS})
     def get(self, request, pk, makerspace_id, posting_id):
         self.event(request, pk, makerspace_id)
         ports().require_role_audience(actor_id=request.user.pk, event_id=pk, posting_id=posting_id)
@@ -32,7 +33,8 @@ class PostingDetailView(PostingListView):
 
 class RoleApplicationCreateView(PostingListView):
     http_method_names = ["post", "options"]
-    @extend_schema(request=RoleInputSerializer, responses={201: RoleSerializer, **ERRORS})
+    @extend_schema(summary="Start a contributor application",
+                   request=RoleInputSerializer, responses={201: RoleSerializer, **ERRORS})
     def post(self, request, pk, makerspace_id, posting_id):
         self.event(request, pk, makerspace_id)
         # No standing on the event and a non-public posting: the 404 an absent one is, before the body (decision 1204).
@@ -46,7 +48,8 @@ class RoleApplicationCreateView(PostingListView):
 
 
 class RoleApplicationListView(PostingListView):
-    @extend_schema(responses={200: page_schema("MemberRoleApplicationPage", RoleSerializer), **ERRORS})
+    @extend_schema(summary="List my contributor applications",
+                   responses={200: page_schema("MemberRoleApplicationPage", RoleSerializer), **ERRORS})
     def get(self, request, pk, makerspace_id):
         event = self.event(request, pk, makerspace_id)
         from apps.makerspaces.platform import feature_enabled
@@ -58,7 +61,7 @@ class RoleApplicationListView(PostingListView):
 
 
 class RoleApplicationDetailView(RoleApplicationListView):
-    @extend_schema(responses={200: RoleSerializer, **ERRORS})
+    @extend_schema(summary="Read my contributor application", responses={200: RoleSerializer, **ERRORS})
     def get(self, request, pk, makerspace_id, assignment_id):
         self.event(request, pk, makerspace_id, standing=lambda event: get_object_or_404(
             EventRoleAssignment, event=event, pk=assignment_id, member=request.user))
@@ -68,7 +71,8 @@ class RoleApplicationDetailView(RoleApplicationListView):
             ports().require_event_feature(event_id=pk, feature=feature)
         return Response(projections.owner_role(row, actor=request.user))
 
-    @extend_schema(request=RoleInputSerializer, responses={200: RoleSerializer, **ERRORS})
+    @extend_schema(summary="Edit my contributor application",
+                   request=RoleInputSerializer, responses={200: RoleSerializer, **ERRORS})
     def patch(self, request, pk, makerspace_id, assignment_id):
         self.event(request, pk, makerspace_id, standing=lambda event: get_object_or_404(
             EventRoleAssignment, event=event, pk=assignment_id, member=request.user))
@@ -79,7 +83,8 @@ class RoleApplicationDetailView(RoleApplicationListView):
 
 class RoleSubmitView(RoleApplicationListView):
     http_method_names = ["post", "options"]
-    @extend_schema(request=RoleInputSerializer, responses={200: RoleSerializer, **ERRORS})
+    @extend_schema(summary="Submit my contributor application",
+                   request=RoleInputSerializer, responses={200: RoleSerializer, **ERRORS})
     def post(self, request, pk, makerspace_id, assignment_id):
         self.event(request, pk, makerspace_id, standing=lambda event: get_object_or_404(
             EventRoleAssignment, event=event, pk=assignment_id, member=request.user))
@@ -90,7 +95,8 @@ class RoleSubmitView(RoleApplicationListView):
 
 class RoleWithdrawView(RoleApplicationListView):
     http_method_names = ["post", "options"]
-    @extend_schema(request=ReasonCommandSerializer, responses={200: RoleSerializer, **ERRORS})
+    @extend_schema(summary="Withdraw my contributor application",
+                   request=ReasonCommandSerializer, responses={200: RoleSerializer, **ERRORS})
     def post(self, request, pk, makerspace_id, assignment_id):
         self.event(request, pk, makerspace_id, standing=lambda event: get_object_or_404(
             EventRoleAssignment, event=event, pk=assignment_id, member=request.user))
@@ -101,7 +107,8 @@ class RoleWithdrawView(RoleApplicationListView):
 
 class RoleDateReviewView(RoleApplicationListView):
     http_method_names = ["post", "options"]
-    @extend_schema(request=DateReviewSerializer, responses={200: RoleSerializer, **ERRORS})
+    @extend_schema(summary="Confirm the revised event date",
+                   request=DateReviewSerializer, responses={200: RoleSerializer, **ERRORS})
     def post(self, request, pk, makerspace_id, assignment_id):
         self.event(request, pk, makerspace_id, standing=lambda event: get_object_or_404(
             EventRoleAssignment, event=event, pk=assignment_id, member=request.user))
@@ -113,7 +120,8 @@ class RoleDateReviewView(RoleApplicationListView):
 class ShiftListView(ProgrammeView):
     feature = "events.volunteering"
 
-    @extend_schema(responses={200: page_schema("MemberVolunteerShiftPage", ShiftSerializer), **ERRORS})
+    @extend_schema(summary="List volunteer shifts",
+                   responses={200: page_schema("MemberVolunteerShiftPage", ShiftSerializer), **ERRORS})
     def get(self, request, pk, makerspace_id):
         self.event(request, pk, makerspace_id)
         ids = ports().visible_posting_ids(actor_id=request.user.pk, event_id=pk)
@@ -123,7 +131,8 @@ class ShiftListView(ProgrammeView):
 
 class ShiftApplyView(ShiftListView):
     http_method_names = ["post", "options"]
-    @extend_schema(request=ShiftApplySerializer, responses={201: SignupSerializer, **ERRORS})
+    @extend_schema(summary="Apply for a volunteer shift",
+                   request=ShiftApplySerializer, responses={201: SignupSerializer, **ERRORS})
     def post(self, request, pk, makerspace_id, shift_id):
         self.gate(request, pk, makerspace_id)  # no standing: 404 before the body (1204)
         payload = self.input(request, ShiftApplySerializer)
@@ -134,7 +143,8 @@ class ShiftApplyView(ShiftListView):
 
 
 class SignupListView(ShiftListView):
-    @extend_schema(responses={200: page_schema("MemberShiftSignupPage", SignupSerializer), **ERRORS})
+    @extend_schema(summary="List my shift signups",
+                   responses={200: page_schema("MemberShiftSignupPage", SignupSerializer), **ERRORS})
     def get(self, request, pk, makerspace_id):
         self.event(request, pk, makerspace_id)
         return paginated(request, EventShiftSignup.objects.filter(event_id=pk, member=request.user)
@@ -142,7 +152,7 @@ class SignupListView(ShiftListView):
 
 
 class SignupDetailView(SignupListView):
-    @extend_schema(responses={200: SignupSerializer, **ERRORS})
+    @extend_schema(summary="Read my shift signup", responses={200: SignupSerializer, **ERRORS})
     def get(self, request, pk, makerspace_id, signup_id):
         self.event(request, pk, makerspace_id, standing=lambda event: get_object_or_404(
             EventShiftSignup, event=event, pk=signup_id, member=request.user))
@@ -152,7 +162,8 @@ class SignupDetailView(SignupListView):
 
 class SignupWithdrawView(SignupListView):
     http_method_names = ["post", "options"]
-    @extend_schema(request=CommandSerializer, responses={200: SignupSerializer, **ERRORS})
+    @extend_schema(summary="Withdraw my shift signup",
+                   request=CommandSerializer, responses={200: SignupSerializer, **ERRORS})
     def post(self, request, pk, makerspace_id, signup_id):
         self.event(request, pk, makerspace_id, standing=lambda event: get_object_or_404(
             EventShiftSignup, event=event, pk=signup_id, member=request.user))
@@ -165,7 +176,8 @@ class SignupCheckInView(SignupListView):
     http_method_names = ["post", "options"]
     action = "check_in"
 
-    @extend_schema(request=CommandSerializer, responses={200: SignupSerializer, **ERRORS})
+    @extend_schema(summary="Check in for my shift",
+                   request=CommandSerializer, responses={200: SignupSerializer, **ERRORS})
     def post(self, request, pk, makerspace_id, signup_id):
         self.event(request, pk, makerspace_id, standing=lambda event: get_object_or_404(
             EventShiftSignup, event=event, pk=signup_id, member=request.user))
@@ -174,5 +186,6 @@ class SignupCheckInView(SignupListView):
         return Response(projections.signup(result.row))
 
 
+@extend_schema_view(post=extend_schema(summary="Check out of my shift"))
 class SignupCheckOutView(SignupCheckInView):
     action = "check_out"

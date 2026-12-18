@@ -15,8 +15,7 @@ told to ask one.
 from rest_framework import serializers
 
 from .venue_state import bookings_apply, coverage, current_booking
-
-LIVE = ("pending", "confirmed")
+from apps.bookings.constants import LIVE_BOOKING_STATUSES
 
 
 class VenueOfferSerializer(serializers.Serializer):
@@ -41,12 +40,14 @@ def _may_move_room(actor, booking):
 
 def _fee_offer(actor, event):
     from apps.accounts import rbac
+    from apps.makerspaces.platform import feature_enabled
     from .models import EventVenueFee
     fee = EventVenueFee.objects.filter(event=event).exclude(status=EventVenueFee.Status.FREE).first()
     if fee is None:
         return None
     return {"action": "change_venue_fee", "booking_id": None, "route": "admin-event-venue-fee",
-            "allowed": rbac.can(actor, rbac.Action.MANAGE_EVENTS, event.makerspace_id),
+            "allowed": feature_enabled(event.makerspace, "events.venue_fees")
+            and rbac.can(actor, rbac.Action.MANAGE_EVENTS, event.makerspace_id),
             "proposed_window": None, "fee_status": fee.status}
 
 
@@ -55,7 +56,7 @@ def venue_offers(actor, event):
     offers = []
     if bookings_apply(event):
         _decision, booking = current_booking(event)
-        if booking is not None and booking.status in LIVE:
+        if booking is not None and booking.status in LIVE_BOOKING_STATUSES:
             if event.status == "cancelled":
                 offers.append({"action": "cancel_booking", "booking_id": booking.pk, "route": "admin-booking-cancel",
                                "allowed": _may_manage_room(actor, booking), "proposed_window": None,

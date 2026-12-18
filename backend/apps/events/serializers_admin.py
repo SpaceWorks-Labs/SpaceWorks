@@ -132,7 +132,7 @@ class EventCreateSerializer(EventWriteSerializer):
         help_text="Partner makerspaces to invite; each must accept before its members can register.",
     )
     host_makerspace_id = serializers.IntegerField(
-        min_value=1, required=False,
+        min_value=1, max_value=9223372036854775807, required=False,
         help_text="Host the event in another space where the actor holds event authority "
                   "(GET admin/events/host-options/). Defaults to the space in the URL.",
     )

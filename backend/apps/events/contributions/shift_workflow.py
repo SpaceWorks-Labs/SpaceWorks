@@ -1,5 +1,6 @@
 """Public shift command boundary; internal variants require existing event locks."""
 from django.utils.translation import gettext
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from apps.audit.services import record
@@ -118,7 +119,14 @@ def promote_locked(*, shift, actor, event, locks):
             if isinstance(exc, APIException) and exc.status_code in (400, 403, 404):
                 continue
             raise
-        _approve_locked(signup, shift, assignment, actor, locks, automated=True)
+        try:
+            with transaction.atomic():
+                _approve_locked(signup, shift, assignment, actor, locks, automated=True)
+        except ProgrammeError as exc:
+            if exc.detail["code"] == "permission_subset":
+                # Automatic promotion must leave a signup waiting if its issuer lost authority.
+                continue
+            raise
         record(actor, "event.shift.waitlist_promoted", makerspace=event.makerspace,
                target=signup, meta={"event_id": event.pk})
 

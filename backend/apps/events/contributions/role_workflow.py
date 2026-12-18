@@ -24,11 +24,12 @@ def _feature(role):
 
 
 def apply(*, actor, event_id, posting_id, payload):
+    from .volunteer_eligibility import require_volunteer_eligibility
+
     commands.active_member(actor)
     posting = get_object_or_404(EventRolePosting, pk=posting_id, event_id=event_id)
     ports().require_role_audience(actor_id=actor.pk, event_id=event_id, posting_id=posting_id)
     if posting.role == "volunteer":  # decision 977: Who can volunteer (default and per-posting override)
-        from .volunteer_eligibility import require_volunteer_eligibility
         require_volunteer_eligibility(actor, posting.event.makerspace, posting.pk)
     subject = AnswerSubject(event_id=event_id, owner_member_id=actor.pk,
         kind=SubjectKind.ROLE_ASSIGNMENT, creation_operation_id=payload["operation_id"])
@@ -47,6 +48,11 @@ def apply(*, actor, event_id, posting_id, payload):
 
     def mutate(event, locks):
         locked = EventRolePosting.objects.select_for_update().get(pk=posting_id, event=event)
+        if locked.role != posting.role:
+            raise ProgrammeError("scope_changed", gettext("Write scope changed. Retry the whole command."))
+        if locked.role == "volunteer":
+            from apps.events.services_preflight import fresh_actor
+            require_volunteer_eligibility(fresh_actor(actor), event.makerspace, locked.pk)
         _open(locked)
         if payload["expected_version"] != 0:
             raise ProgrammeError("stale_version", gettext("Start a new application with version zero."))

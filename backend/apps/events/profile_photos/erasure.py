@@ -32,24 +32,32 @@ class EventSubjectErasure:
         return ErasureScope(events, tuple(sorted(tenants)))
 
     @staticmethod
-    def erase_locked(user_id, prepared, *, actor):
+    def lock_scope(user_id, prepared):
         from apps.events.models_event import Event
         from apps.events.models_series import EventSeries
-        from apps.makerspaces.models import Makerspace
+        from apps.core.lock_order import lock_domain_parent
+        assert_account_fence_held(user_id, exclusive=True)
+        if EventSubjectErasure.discover(user_id) != prepared:
+            raise ProgrammeConflict(gettext("Erasure subjects changed. Retry the entire erasure."), code="subject_changed")
+        series = EventSeries.objects.filter(pk__in={row[2] for row in prepared.events if row[2]})
+        list(lock_domain_parent(prepared.tenant_ids, series, role="pii_write", strength="update"))
+        parents = Event.objects.filter(pk__in=[row[0] for row in prepared.events])
+        events = list(lock_domain_parent(prepared.tenant_ids, parents, role="pii_write", strength="update"))
+        if tuple((row.pk, row.makerspace_id, row.series_id) for row in events) != prepared.events:
+            raise ProgrammeConflict(gettext("Erasure subjects changed."), code="subject_changed")
+        return prepared, events
+
+    @staticmethod
+    def erase_locked(user_id, locked, *, actor):
         from apps.events.answer_derivations.workflow import erase_owner_drafts_locked
         from apps.events.contracts.providers import LockedContext
         from .models import EventMemberPresentation
         from .source_lifecycle import clear_selections
 
+        prepared, events = locked
         assert_account_fence_held(user_id, exclusive=True)
         if EventSubjectErasure.discover(user_id) != prepared:
             raise ProgrammeConflict(gettext("Erasure subjects changed. Retry the entire erasure."), code="subject_changed")
-        list(EventSeries.objects.select_for_update().filter(
-            pk__in={row[2] for row in prepared.events if row[2]}).order_by("pk"))
-        events = list(Event.objects.select_for_update().filter(pk__in=[row[0] for row in prepared.events]).order_by("pk"))
-        if tuple((row.pk, row.makerspace_id, row.series_id) for row in events) != prepared.events:
-            raise ProgrammeConflict(gettext("Erasure subjects changed."), code="subject_changed")
-        list(Makerspace.objects.select_for_update().filter(pk__in=prepared.tenant_ids).order_by("pk"))
         for event in events:
             locks = LockedContext(event_id=event.pk, tenant_ids=prepared.tenant_ids, account_ids=(user_id,))
             erase_owner_drafts_locked(owner_member_id=user_id, event_id=event.pk,

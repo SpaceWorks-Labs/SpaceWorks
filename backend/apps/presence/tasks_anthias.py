@@ -8,7 +8,7 @@ from .models_anthias import AnthiasPlayer
 RETRYABLE = {"timeout", "unreachable", "dns_failed", "http_error"}
 # Decision 332(a): one sync is a handful of calls of at most 4 s connect + 10 s read each (anthias_client), so two
 # minutes covers a full player; past that the run stops, the player shows `timeout` and the retry backoff applies.
-# The asset links already saved keep the next run idempotent.
+# A soft timeout rolls back local links written in the current sync transaction.
 SOFT_SECONDS, HARD_SECONDS = 120, 150
 
 

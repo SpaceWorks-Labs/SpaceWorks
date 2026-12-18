@@ -12,8 +12,7 @@ from .models_assets import SubmissionAssetWork, EventAssetObligation
 from .ports import SubmissionContext
 from .quota import usage_locked, release_after_cleanup
 from .storage_cleanup import delete_keys
-
-TERMINAL = {"aborted", "rejected", "quarantined", "expiring", "expired", "deleting"}
+from apps.events.constants import SUBMISSION_ASSET_RETIREMENT_STATES
 
 
 def cleanup_asset(*, asset_id, participant, storage):
@@ -28,7 +27,7 @@ def cleanup_asset(*, asset_id, participant, storage):
         now = timezone.now()
         if work.lease_until and work.lease_until > now:
             return False
-        if asset.state not in TERMINAL | {"ready"}:
+        if asset.state not in SUBMISSION_ASSET_RETIREMENT_STATES | {"ready"}:
             return False
         temporary = asset.state == "ready"
         not_after = asset.upload_not_after or asset.last_activity_at + timedelta(minutes=15)

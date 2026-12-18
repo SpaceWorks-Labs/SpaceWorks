@@ -24,13 +24,14 @@ import base64
 import json as jsonlib
 import logging
 import socket  # noqa: F401 - tests stub `anthias_client.socket.getaddrinfo` (the one resolver call)
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from django.conf import settings
 
 from apps import outbound_http, outbound_policy
 
 from .anthias_networks import service_networks
+from .models_anthias import ASSET_ID_MAX_LENGTH
 
 logger = logging.getLogger(__name__)
 
@@ -46,16 +47,26 @@ class AnthiasError(Exception):
 
 def clean_host(value):
     """A normalised `scheme://host[:port]` or `AnthiasError("invalid_host")`; no path, query or userinfo."""
-    parts = urlsplit(str(value or "").strip())
-    if parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password \
-            or parts.path.strip("/") or parts.query or parts.fragment:
-        raise AnthiasError("invalid_host")
     try:
+        parts = urlsplit(str(value or "").strip())
+        hostname = parts.hostname
         port = parts.port
     except ValueError:
         raise AnthiasError("invalid_host") from None
-    host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
+    if (parts.scheme not in ("http", "https") or not hostname or "@" in parts.netloc
+            or parts.path.strip("/") or parts.query or parts.fragment or port == 0):
+        raise AnthiasError("invalid_host")
+    host = f"[{hostname}]" if ":" in hostname else hostname
     return f"{parts.scheme}://{host}" + (f":{port}" if port else "")
+
+
+def _asset_id(value):
+    if type(value) not in (str, int):
+        raise AnthiasError("bad_response")
+    value = str(value)
+    if not value.strip() or len(value) > ASSET_ID_MAX_LENGTH or "/" in value or value in {".", ".."}:
+        raise AnthiasError("bad_response")
+    return value
 
 
 def _target(base_url):
@@ -112,7 +123,7 @@ class AnthiasClient:
             raise AnthiasError("http_error", response.status)
         try:
             return jsonlib.loads(response.body) if response.body else {}
-        except (ValueError, UnicodeDecodeError):
+        except (ValueError, RecursionError):
             raise AnthiasError("bad_response", response.status) from None
 
     def _object(self, method, path, json=None):
@@ -153,16 +164,14 @@ class AnthiasClient:
 
     def create(self, payload):
         asset_id = self._object("POST", self._assets(), self._body(payload)).get("asset_id")
-        if not isinstance(asset_id, (str, int)) or isinstance(asset_id, bool) or not str(asset_id).strip()                 or len(str(asset_id)) > 200 or "/" in str(asset_id):
-            raise AnthiasError("bad_response")
-        return str(asset_id)
+        return _asset_id(asset_id)
 
     def update(self, asset_id, payload):
-        self._request("PUT", f"{self._assets()}/{asset_id}", self._body(payload))
+        self._request("PUT", f"{self._assets()}/{quote(_asset_id(asset_id), safe='')}", self._body(payload))
 
     def delete(self, asset_id):
         try:
-            self._request("DELETE", f"{self._assets()}/{asset_id}")
+            self._request("DELETE", f"{self._assets()}/{quote(_asset_id(asset_id), safe='')}")
         except AnthiasError as exc:
             if exc.reason != "not_found":  # already gone is the goal
                 raise

@@ -65,8 +65,7 @@ AUTHORITY_ADAPTERS = {
     "verified_contribution_subject": "apps.events.contributions.certificate_subjects.resolve",
 }
 
-# Deliberately excluded from ROUTE_MODULES: G ratifies C2 contracts/fixtures,
-# origin/claim/delegated/API-client lookups and OpenAPI before mounting these.
+# These modules expose separate URL pattern lists and are included explicitly by G.
 COMPLETION_ROUTE_PROPOSALS = {
     "admin": (("apps.events.contributions.urls_completion", "ADMIN"),
               ("apps.events.mentoring.urls_completion", "urlpatterns")),

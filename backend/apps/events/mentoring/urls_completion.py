@@ -1,4 +1,4 @@
-"""UNMOUNTED C2 contract proposals; G owns approval and shared registries."""
+"""Mentor configuration, assignments and team export routes mounted by the programme router."""
 from django.urls import path
 from . import views_configuration as c, views_completion as v
 

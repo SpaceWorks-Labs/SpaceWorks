@@ -23,11 +23,11 @@ from .boundary import command, mutation
 from .prize_access import recorder_owner
 from .errors import ProgrammeError
 from .serializers import CommandInput, validated
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 logger = logging.getLogger(__name__)
 DEPOSITS = "events.deposits"
 SUBJECT = "event_deposit"
-SETTLED = ("paid_online", "paid_offline")
 
 
 def deposit_amount(event):
@@ -59,7 +59,7 @@ def close_deposits_after_commit(event, actor, registration_ids):
     if not registration_ids:
         return
     rows = list(Payment.objects.filter(makerspace=event.makerspace, subject_type=SUBJECT,
-                                       subject_id__in=registration_ids, status__in=("pending", *SETTLED))
+                                       subject_id__in=registration_ids, status__in=("pending", *PAID_PAYMENT_STATUSES))
                 .values_list("pk", "subject_id"))
     if rows:
         transaction.on_commit(lambda: _close(event.pk, actor, rows, "registration_cancelled"))
@@ -105,10 +105,10 @@ def plan(event):
     payments = Payment.objects.filter(makerspace=event.makerspace, subject_type=SUBJECT, subject_id__in=members)
     current = payments.filter(subject_id=OuterRef("subject_id")).order_by("-programme_generation", "-pk")
     for payment in payments.filter(pk=Subquery(current.values("pk")[:1])).order_by("pk"):
-        if payment.status not in ("pending", *SETTLED) or RefundCase.objects.filter(payment=payment).exists():
+        if payment.status not in ("pending", *PAID_PAYMENT_STATUSES) or RefundCase.objects.filter(payment=payment).exists():
             outcome = "none"
         elif payment.subject_id in came:
-            outcome = "return" if payment.status in SETTLED else "void"
+            outcome = "return" if payment.status in PAID_PAYMENT_STATUSES else "void"
         else:
             outcome = "keep"
         rows.append({"payment_id": payment.pk, "registration_id": payment.subject_id,
@@ -153,7 +153,7 @@ def _retry_charges(event, rows):
         approved = {item["payment_id"] for item in rows if item["outcome"] in ("return", "void")} - forfeited
     decided = set(RefundCase.objects.filter(payment_id__in=approved).values_list("payment_id", flat=True))
     return [(item["payment_id"], item["registration_id"]) for item in rows if item["payment_id"] in approved
-            and item["payment_id"] not in decided and item["payment_status"] in ("pending", *SETTLED)]
+            and item["payment_id"] not in decided and item["payment_status"] in ("pending", *PAID_PAYMENT_STATUSES)]
 
 
 def settle(event_id, *, actor, data):

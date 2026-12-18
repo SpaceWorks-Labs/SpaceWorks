@@ -9,12 +9,15 @@ from django.utils.crypto import salted_hmac
 from rest_framework import serializers
 from rest_framework.exceptions import APIException
 
+from apps.core.lock_order import makerspace_write_boundary
 from apps.makerspaces import limits
 from apps.makerspaces.guards import require_module_locked
 from apps.makerspaces.models import Makerspace
-from .capacity import CONFIRMED_STATUSES
+from apps.makerspaces.servability import servable_queryset
+from apps.tenant_rls.context import tenant_context
+from .capacity import confirmed_occupancy
 from .exceptions import CapacityConflict, EventInvalidTransition
-from .models import Event, EventRegistration
+from .models import Event
 from .services_core import (EVENT_FIELDS, INHERITABLE_FIELDS, _locked_event, _validate,
                        _canonical_form, _audit, _refresh, _may_promote)
 from .services_registration_state import promote_automatically
@@ -60,80 +63,76 @@ def create_event(
     listing=Event.Listing.LISTED, page_state=Event.PageState.LIVE, delivery_mode=Event.DeliveryMode.IN_PERSON,
     join_url="", venue_address="", venue_map_url="", draft_intent=None,
 ):
-    """Create a draft; organizers, partners and audience land in the SAME transaction.
+    """Create a draft, organizers, partners and audience in one transaction."""
+    from .event_authority import require_tenant
 
-    Every partner space is locked here, with the host, in primary-key order. The later
-    ``invite_collaborators`` locks the brand-new event first and those spaces second;
-    nobody else can see the uncommitted event, so taking the spaces up front cannot
-    deadlock against it, while acquiring a partner AFTER the host (as the event-first
-    path would) could deadlock against a reciprocal create in the partner space.
-    """
-    partner_ids = set(Makerspace.objects.filter(slug__in=set(collaborator_slugs or ())).values_list("pk", flat=True))
-    locked_spaces = list(Makerspace.objects.select_for_update().filter(pk__in={makerspace.pk, *partner_ids}).order_by("pk"))
-    locked_space = next(row for row in locked_spaces if row.pk == makerspace.pk)
-    require_module_locked(locked_space, "events")
-    receipt = None
-    if draft_intent:
-        receipt, original = _draft_receipt(locked_space, actor, *draft_intent)
-        if original is not None:
-            return original
-    from apps.managed_hosting.space_quotas import check_space_quota
-    check_space_quota(locked_space, "events_monthly", adding=1)
-    event = Event(
-        makerspace=locked_space,
-        registration_audience=registration_audience or locked_space.event_default_registration_audience, category_id=category_id, tags=tags or [],
-        created_by=actor,
-        accent_preset=accent_preset,
-        show_registration_count=show_registration_count,
-        title=title,
-        description=description,
-        starts_at=starts_at,
-        ends_at=ends_at,
-        location=location,
-        location_kind=location_kind, venue_address=venue_address, venue_map_url=venue_map_url,
-        custom_form=_canonical_form(custom_form),
-        capacity=capacity,
-        payment_amount=payment_amount,
-        registration_requires_approval=registration_requires_approval,
-        cancellation_cutoff_hours=cancellation_cutoff_hours,
-        registration_cutoff_at=registration_cutoff_at,
-        registration_cutoff_lead_minutes=registration_cutoff_lead_minutes,
-        is_public=is_public, listing=listing, page_state=page_state, delivery_mode=delivery_mode,
-        **({"timezone_name": timezone_name} if timezone_name else {}),
-    )
-    if join_url or delivery_mode != Event.DeliveryMode.IN_PERSON:
-        from apps.makerspaces.folded_capabilities import require_capability
-        from apps.makerspaces.secrets import encrypt_value
-        from .online_delivery import FEATURE, validate_join_url
-        require_capability(locked_space, FEATURE)
-        cleaned = validate_join_url(join_url)
-        event.join_url_encrypted = encrypt_value(cleaned) if cleaned else ""
-    from .registration_access import validate_event_audience
-    validate_event_audience(event)
-    _validate(event)
-    event.save()
-    _audit(event, actor, "event.created", event, receipt)
-    if organization_ids:
-        from .services_organizers import replace_organizers
-        replace_organizers(event, actor=actor, organization_ids=organization_ids)
-    if audience_organization_ids:
-        from .services_audience_organizations import replace_audience_organizations
-        replace_audience_organizations(event, actor=actor, organization_ids=audience_organization_ids)
-    if collaborator_slugs:
-        from .collaborator_services import invite_collaborators
-        invite_collaborators(event, actor=actor, slugs=collaborator_slugs)
-    return _refresh(event)
+    requested_slugs = set(collaborator_slugs or ())
+    partners = dict(servable_queryset(Makerspace.objects.filter(slug__in=requested_slugs))
+                    .values_list("slug", "pk"))
+    from .collaborator_services import validate_partner_slugs
+    validate_partner_slugs(makerspace, requested_slugs, partners)
+    tenant_ids = {makerspace.pk, *partners.values()}
+    with tenant_context(tenant_ids, label="events.create_draft"), makerspace_write_boundary(
+        tenant_ids, role="write", no_key=False,
+    ) as spaces:
+        locked_space = spaces[makerspace.pk]
+        require_tenant(actor, locked_space)
+        receipt = None
+        if draft_intent:
+            receipt, original = _draft_receipt(locked_space, actor, *draft_intent)
+            if original is not None:
+                return original
+        from apps.managed_hosting.space_quotas import check_space_quota
+        check_space_quota(locked_space, "events_monthly", adding=1)
+        event = Event(
+            makerspace=locked_space,
+            registration_audience=registration_audience or locked_space.event_default_registration_audience, category_id=category_id, tags=tags or [],
+            created_by=actor,
+            accent_preset=accent_preset,
+            show_registration_count=show_registration_count,
+            title=title,
+            description=description,
+            starts_at=starts_at,
+            ends_at=ends_at,
+            location=location,
+            location_kind=location_kind, venue_address=venue_address, venue_map_url=venue_map_url,
+            custom_form=_canonical_form(custom_form),
+            capacity=capacity,
+            payment_amount=payment_amount,
+            registration_requires_approval=registration_requires_approval,
+            cancellation_cutoff_hours=cancellation_cutoff_hours,
+            registration_cutoff_at=registration_cutoff_at,
+            registration_cutoff_lead_minutes=registration_cutoff_lead_minutes,
+            is_public=is_public, listing=listing, page_state=page_state, delivery_mode=delivery_mode,
+            **({"timezone_name": timezone_name} if timezone_name else {}),
+        )
+        if join_url or delivery_mode != Event.DeliveryMode.IN_PERSON:
+            from apps.makerspaces.folded_capabilities import require_capability
+            from apps.makerspaces.secrets import encrypt_value
+            from .online_delivery import FEATURE, validate_join_url
+            require_capability(locked_space, FEATURE)
+            cleaned = validate_join_url(join_url)
+            event.join_url_encrypted = encrypt_value(cleaned) if cleaned else ""
+        from .registration_access import validate_event_audience
+        validate_event_audience(event)
+        _validate(event)
+        event.save()
+        _audit(event, actor, "event.created", event, receipt)
+        if organization_ids:
+            from .services_organizers import replace_organizers
+            replace_organizers(event, actor=actor, organization_ids=organization_ids)
+        if audience_organization_ids:
+            from .services_audience_organizations import replace_audience_organizations
+            replace_audience_organizations(event, actor=actor, organization_ids=audience_organization_ids)
+        if collaborator_slugs:
+            from .collaborator_services import invite_collaborators
+            invite_collaborators(event, actor=actor, slugs=collaborator_slugs)
+        return _refresh(event)
 
 
 @event_write
 def update_event(event, *, actor, inherit_fields=(), **changes):
     from apps.events.services_calendar import CALENDAR_EVENT_FIELDS, calendar_event_changed
-
-    # Website template edits and occurrence windows serialize series -> occurrence.
-    from .models import EventSeries
-    series_id = Event.objects.values_list("series_id", flat=True).get(pk=event.pk)
-    if series_id:
-        EventSeries.objects.select_for_update().get(pk=series_id)
 
     locked = _locked_event(event.pk, lock_makerspace=False)
     from .programme_locks import lock_admission_sources
@@ -142,7 +141,6 @@ def update_event(event, *, actor, inherit_fields=(), **changes):
     if "registration_audience" in inherit_fields and locked.series_id:
         prospective_audience = locked.series.registration_audience
     locked.registration_audience = prospective_audience
-    # Promotion fences every participant; acquire the same complete account set now.
     participant_ids = locked.registrations.values_list("member_id", flat=True)
     lock_admission_sources(locked, [*participant_ids, getattr(actor, "pk", None)], include_authority=True)
     locked.registration_audience = original_audience
@@ -208,9 +206,7 @@ def update_event(event, *, actor, inherit_fields=(), **changes):
     validate_event_audience(locked)
     _validate(locked)
 
-    confirmed = EventRegistration.objects.filter(
-        event=locked, status__in=CONFIRMED_STATUSES
-    ).count()
+    confirmed = confirmed_occupancy(locked)
     if locked.capacity > 0 and confirmed > locked.capacity:
         raise CapacityConflict("Capacity cannot be below confirmed occupancy.")
     if "capacity" in changes and locked.capacity > 0:

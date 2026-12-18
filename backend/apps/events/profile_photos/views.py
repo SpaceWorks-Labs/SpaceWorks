@@ -10,12 +10,13 @@ from .models import EventMemberPresentation
 from .policy import require_owner_event
 from .selection_workflow import options, project_owner, select
 from .serializers import PresentationSerializer, PresentationWriteSerializer, ProfileOptionsSerializer
+from apps.constants import PRIVATE_NO_STORE
 
 ERRORS = {code: ErrorSerializer for code in (400, 401, 403, 404, 409, 423, 429, 503)}
 
 
 def private(response):
-    response["Cache-Control"] = "private, no-store"
+    response["Cache-Control"] = PRIVATE_NO_STORE
     response["X-Content-Type-Options"] = "nosniff"
     return response
 
@@ -31,7 +32,8 @@ def owner_event(request, makerspace_id, pk):
 class ProfileOptionsView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Event presentation"], responses={200: ProfileOptionsSerializer, **ERRORS})
+    @extend_schema(tags=["Event presentation"], summary="List profile photo choices",
+                   responses={200: ProfileOptionsSerializer, **ERRORS})
     def get(self, request, makerspace_id, pk):
         return private(Response(options(owner_event(request, makerspace_id, pk), request.user)))
 
@@ -39,14 +41,16 @@ class ProfileOptionsView(APIView):
 class PresentationView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Event presentation"], responses={200: PresentationSerializer, **ERRORS})
+    @extend_schema(tags=["Event presentation"], summary="Get your event presentation",
+                   responses={200: PresentationSerializer, **ERRORS})
     def get(self, request, makerspace_id, pk):
         event = owner_event(request, makerspace_id, pk)
         # Decision 1169 (FIX-W6-A): the body carries the names PresentationSerializer declares and PATCH returns.
         result = project_owner(EventMemberPresentation.objects.filter(event=event, member=request.user).first())
         return private(Response(PresentationSerializer(result).data))
 
-    @extend_schema(tags=["Event presentation"], request=PresentationWriteSerializer,
+    @extend_schema(tags=["Event presentation"], summary="Update your event presentation",
+                   request=PresentationWriteSerializer,
                    responses={200: PresentationSerializer, **ERRORS})
     def patch(self, request, makerspace_id, pk):
         event = owner_event(request, makerspace_id, pk)

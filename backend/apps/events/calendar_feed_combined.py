@@ -20,8 +20,9 @@ from datetime import timedelta
 
 from django.utils import timezone
 from django.utils.translation import gettext
-
-LIMIT = 500
+from apps.events.constants import CALENDAR_FEED_SOURCE_LIMIT
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
+from apps.makerspaces.constants import MACHINES_MAINTENANCE
 
 
 def _booking_component(booking):
@@ -58,7 +59,7 @@ def _maintenance(space, user):
 
     Decision 221(g): `maintenance.calendar_feed` governs maintenance in this feed too, so
     switching the maintenance feed off removes it everywhere a calendar carries it."""
-    from apps.makerspaces.folded_capabilities import MACHINES_MAINTENANCE, capability_on
+    from apps.makerspaces.folded_capabilities import capability_on
     from apps.makerspaces.platform import feature_enabled
     from apps.separability.registry import runtime_active
 
@@ -68,7 +69,7 @@ def _maintenance(space, user):
         return []
     from apps.maintenance.calendar_feed import schedule_components
 
-    return schedule_components(user, space)[:LIMIT]
+    return schedule_components(user, space)[:CALENDAR_FEED_SOURCE_LIMIT]
 
 
 def _loan_due_components(space, user):
@@ -83,8 +84,8 @@ def _loan_due_components(space, user):
     if not runtime_active("hardware_requests") or not module_enabled(space, "request_workflow"):
         return []
     rows = rbac.scope_by_borrower(user, HardwareRequest.objects.all(), makerspace=space).filter(
-        status__in=(HardwareRequest.Status.ISSUED, HardwareRequest.Status.PARTIALLY_RETURNED),
-        return_due_at__isnull=False).order_by("return_due_at", "pk")[:LIMIT]
+        status__in=ACTIVE_LOAN_STATUSES,
+        return_due_at__isnull=False).order_by("return_due_at", "pk")[:CALENDAR_FEED_SOURCE_LIMIT]
     components = []
     for row in rows:
         component = ICalEvent()
@@ -141,7 +142,7 @@ def render_combined_calendar(space, user):
     if bookings is not None:
         from apps.bookings.busy_overlay_ics import busy_components
 
-        for booking in bookings.filter(ends_at__gte=since).order_by("starts_at", "pk")[:LIMIT]:
+        for booking in bookings.filter(ends_at__gte=since).order_by("starts_at", "pk")[:CALENDAR_FEED_SOURCE_LIMIT]:
             calendar.add_component(_booking_component(booking))
         for component in busy_components(bookings):
             calendar.add_component(component)
@@ -152,7 +153,7 @@ def render_combined_calendar(space, user):
     if module_enabled(space, "events"):
         rows = registrations_for_space(space, user).filter(event__ends_at__gte=since).select_related(
             "event").order_by("event__starts_at", "pk")
-        for registration in rows[:LIMIT]:
+        for registration in rows[:CALENDAR_FEED_SOURCE_LIMIT]:
             component = _event_component(registration.event, registration=registration)
             if (registration.status == EventRegistration.Status.REGISTERED
                     and registration.event.status == Event.Status.PUBLISHED):
@@ -171,6 +172,6 @@ def render_public_listing(space):
     since = timezone.now() - timedelta(days=30)
     rows = Event.objects.filter(listed_q(), makerspace=space, ends_at__gte=since,
                                 status__in=(Event.Status.PUBLISHED, Event.Status.CANCELLED)).order_by("starts_at", "pk")
-    for event in rows[:LIMIT]:
+    for event in rows[:CALENDAR_FEED_SOURCE_LIMIT]:
         calendar.add_component(_event_component(event))
     return calendar.to_ical()

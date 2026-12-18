@@ -2,7 +2,8 @@
 from contextlib import contextmanager, nullcontext
 from django.db import transaction
 from django.utils import timezone
-from apps.events.models import Event, EventSeries
+from apps.events.models import Event
+from apps.events.services_core import lock_event_parent
 from apps.events.programme_locks import fences, lock_authority
 from apps.makerspaces.guards import require_module_locked
 from apps.payments.event_payouts.errors import PayoutError, require
@@ -54,9 +55,7 @@ def locked_asset(seed, *, runtime=True):
     keys = prepared_keys(event_seed.makerspace_id) if runtime else nullcontext()
     with boundary_tenant_write(event_seed.makerspace_id), keys, transaction.atomic(), fences(
         tenant_ids=(event_seed.makerspace_id,), account_ids=(seed.owner_member_id,) if runtime else ()):
-        if event_seed.series_id:
-            EventSeries.objects.select_for_update().get(pk=event_seed.series_id)
-        event = Event.objects.select_for_update().get(pk=seed.event_id)
+        event = lock_event_parent(event_seed).get()
         if runtime:
             event.makerspace = require_module_locked(event.makerspace_id, "events")
             from apps.accounts.models import User

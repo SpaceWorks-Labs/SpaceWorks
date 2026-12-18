@@ -34,9 +34,6 @@ class EventOrganizerAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
         return "event__makerspace_id"
 
 
-# NOTE: the events side also re-added save_model/delete_model to EventOrganizerAdmin.
-# They are dropped here: phase 7 turned that admin read-only on purpose, so those
-# methods are unreachable and would only mislead a future reader.
 class EventSeriesOrganizerAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
     list_display = ("series", "organization", "created_by", "created_at")
     list_filter = ("series__makerspace", "organization")
@@ -54,9 +51,11 @@ class EventSeriesOrganizerAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
     # series row lock and the events module lock, checks authority, projects the organizer
     # onto every occurrence and writes the audit entry. The admin only chooses the rows.
     def save_model(self, request, obj, form, change):
-        services_series_organizers.add_series_organizer(
+        saved = services_series_organizers.add_series_organizer(
             obj.series, actor=request.user, organization=obj.organization
         )
+        # Django uses the form instance for the admin log and the redirect.
+        obj.pk = saved.pk
 
     def delete_model(self, request, obj):
         services_series_organizers.remove_series_organizer(obj, actor=request.user)

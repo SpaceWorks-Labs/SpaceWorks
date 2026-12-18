@@ -17,7 +17,7 @@ class ShortlistSignalRead(ClosedSerializer):
 
 
 class ShortlistSignals(PrivateView):
-    @schema(response=ShortlistSignalRead(many=True), page=True,
+    @schema(summary="List organiser shortlist signals", response=ShortlistSignalRead(many=True), page=True,
             description="Full-manager private shortlist signals from C; never used as judging scores.")
     def get(self, request, pk):
         event = admin_event(request, pk, None)

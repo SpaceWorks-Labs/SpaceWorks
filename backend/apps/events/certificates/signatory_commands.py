@@ -114,10 +114,14 @@ def approve(event_id, *, actor, signatory_id, template_revision_id):
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     from .signatory_models import EventCertificateSignatory, EventCertificateSignatoryApproval
     with transaction.atomic():
-        event = Event.objects.select_for_update().filter(pk=event_id).first()
+        seed = Event.objects.only("makerspace_id", "series_id").filter(pk=event_id).first()
+        if seed is None:
+            raise NotFound()
+        assert_write_allowed(seed.makerspace_id)
+        from apps.events.services_core import lock_event_parent
+        event = lock_event_parent(seed).first()
         if event is None:
             raise NotFound()
-        assert_write_allowed(event.makerspace_id)
         event.makerspace = require_module_locked(event.makerspace_id, "events")
         signatory = EventCertificateSignatory.objects.select_for_update().filter(
             pk=signatory_id, event=event, member=actor).first()

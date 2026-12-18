@@ -29,7 +29,6 @@ from apps.events.views_admin_organized import OrganizedEventListView
 from apps.events.views_admin_organized_attendance import OrganizedEventAttendanceView
 from apps.events.views_admin_image import EventImageView
 from apps.events.views_admin_organizers import EventOrganizerView
-from apps.events.views_checkin import EventCheckInResolveView
 from apps.events.views_feedback_admin import (
     EventCertificateDownloadView,
     EventCertificateReissueView,

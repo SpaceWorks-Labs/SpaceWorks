@@ -73,10 +73,12 @@ def apply_promo(promo, ticket_lines, currency=None):
     if promo.applies_per == "order":
         subtotal = sum((row[3] for row in eligible), Decimal("0"))
         total, discounts = _off(promo, subtotal, currency), {}
-        left = total
-        for position, (index, _ticket, _quantity, net) in enumerate(eligible):
-            share = left if position == len(eligible) - 1 else quantize_money(total * net / subtotal, currency)
-            discounts[index], left = min(share, net), left - min(share, net)
+        cumulative_net = allocated = Decimal("0")
+        for index, _ticket, _quantity, net in eligible:
+            cumulative_net += net
+            cumulative_discount = quantize_money(total * cumulative_net / subtotal, currency)
+            discounts[index] = cumulative_discount - allocated
+            allocated = cumulative_discount
         return discounts, 1
     remaining, discounts, used = promo.max_uses - promo.uses, {}, 0
     for index, _ticket, quantity, net in eligible:

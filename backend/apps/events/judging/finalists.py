@@ -92,6 +92,13 @@ def preview(event_id, *, actor, params):
     event = event_authority.get_event(actor, event_id, "manage_hackathon")
     runtime().require_programme(event)
     require_capability(event, "events.finalists")
+    ids = params.get("snapshot_ids")
+    if isinstance(ids, str):
+        try:
+            ids = [int(value) if value.strip().isdecimal() else value for value in ids.split(",")]
+        except ValueError:
+            raise ValidationError({"snapshot_ids": gettext("Use integer IDs.")}) from None
+        params = {**params, "snapshot_ids": ids}
     serializer = FinalistSelection(data=params)
     serializer.is_valid(raise_exception=True)
     source, target = _rounds(event_id, serializer.validated_data)

@@ -1,11 +1,20 @@
 """One read-only coverage evaluator for hooks, readiness and canonical guards."""
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import timedelta
+from django.db.models import CharField, Q
+from django.db.models.functions import Cast
 from django.utils import timezone
-from apps.events.models import EventRegistration, HackathonApplication
+from apps.audit.models import AuditLog
+from apps.events.models import EventRegistration, EventTicketTransfer, HackathonApplication
 from .milestone_models import EventStageMilestone
 from .deadlines import Schedule, resolve
 from .policy import StagePolicyError, validate_audience
+
+APPLICATION_INTERRUPTION = Q(action__in=(
+    "event.hackathon.application_declined", "event.hackathon.application_expired",
+    "event.hackathon.application_withdrawn", "event.hackathon.application_event_cancelled",
+    "event.hackathon.cohort_invalidated", "event.hackathon.application_cohort_reopened",
+)) | (Q(action="event.hackathon.decision_released", meta__new_state="rejected") & ~Q(meta__old_state="rejected"))
 
 
 @dataclass(frozen=True)
@@ -19,17 +28,19 @@ class Participant:
 
 def resolve_participant(*, event, owner_id, creation_operation_id=None):
     application = HackathonApplication.objects.filter(event=event, member_id=owner_id).first()
-    registration = (application.registration if application and application.registration_id else
-        EventRegistration.objects.filter(event=event, member_id=owner_id,
-            status__in=("pending_approval", "waitlisted", "registered", "attended")).first())
+    registration = application.registration if application and application.registration_id else None
+    if registration is None or registration.member_id != owner_id:
+        registration = EventRegistration.objects.filter(event=event, member_id=owner_id,
+            status__in=("pending_approval", "waitlisted", "registered", "attended")).first()
     if registration is None:
         registration = EventRegistration.objects.filter(event=event, member_id=owner_id).order_by("-created_at", "-pk").first()
     return Participant(event, owner_id, registration, application, creation_operation_id)
 
 
 def participation_live(row):
-    return not (row.registration_id and row.registration.status in ("cancelled", "rejected")) and not (
-        row.application_id and row.application.state in ("rejected", "declined", "expired", "withdrawn"))
+    registration, application = row.registration, row.application
+    return not (registration and registration.status in ("cancelled", "rejected")) and not (
+        application and application.state in ("rejected", "declined", "expired", "withdrawn"))
 
 
 def require_virtual_context(event, actor):
@@ -66,46 +77,113 @@ def require_virtual_context(event, actor):
 
 
 def registration_accepted_at(registration):
-    from django.db.models import Q
-    from apps.audit.models import AuditLog
     # Use published canonical history, not an edit timestamp or initial pending
     # registration time. Legacy rows without that history remain conservative.
     marker = AuditLog.objects.filter(makerspace_id=registration.event.makerspace_id,
         target_type="events.eventregistration", target_id=str(registration.pk),
         created_at__gte=registration.created_at).filter(
         Q(action="event.registration_promoted") |
-        Q(action="event.registration_approved", meta__new_status="registered") |
+        Q(action__in=("event.registration_approved", "event.registration_reaccepted"), meta__new_status="registered") |
         Q(action="event.registration_created", meta__status="registered")).order_by("created_at", "pk").first()
     return marker.created_at if marker else registration.created_at
 
 
-def participation_resumed(row, subject):
-    if row.imported_paused or subject.event.status == "cancelled":
-        return False
-    registration, application = subject.registration, subject.application
-    registered = registration and registration.status in ("registered", "attended")
-    if row.state == "cancelled":
-        if row.cancellation_reason_code != "participation_cancelled" or row.cancelled_at is None:
-            return False
-        return bool((registered and registration.created_at > row.cancelled_at)
-                    or (application and application.submitted_at and application.submitted_at > row.cancelled_at))
-    if not registered or registration.pk != row.registration_id:
-        return False
-    generation = row.policy_snapshot.get("registration_created_at")
-    if generation:
-        return registration.created_at > datetime.fromisoformat(generation)
-    if registration.version <= row.trigger_revision:
-        return False
+def participation_history(assignment, subject):
+    from .lifecycle import frozen_policy
 
-    # Older assignments have no generation in the snapshot. The cancellation
-    # audit and reused registration timestamp prove a return between sweeps.
-    from apps.audit.models import AuditLog
-    history = AuditLog.objects.filter(makerspace_id=subject.event.makerspace_id)
-    assigned = history.filter(target_type="events.stageformassignment", target_id=str(row.pk),
-        action__in=("event.stage_form.assigned", "event.stage_form.reopened", "event.stage_form.reassign")
-    ).order_by("-created_at", "-pk").values_list("created_at", flat=True).first()
-    return bool(assigned and history.filter(action="event.registration_cancelled", target_type="events.eventregistration",
-        target_id=str(registration.pk), created_at__gt=assigned, created_at__lt=registration.created_at).exists())
+    # Include earlier places owned by the same actor, even when readmission creates a new row.
+    registrations = EventRegistration.objects.filter(event=subject.event).order_by()
+    event_ids = registrations.values(target=Cast("pk", CharField()))
+    owned_ids = event_ids.filter(member_id=subject.owner_member_id)
+    scope = Q(target_type="events.eventregistration") & (
+        Q(target_id__in=owned_ids, action__in=("event.registration_cancelled", "event.registration_rejected"))
+        | Q(target_id__in=event_ids, action="event.ticket_transferred", meta__from_member_id=subject.owner_member_id)
+    )
+    if subject.application:
+        policy = frozen_policy(assignment)
+        interruptions = APPLICATION_INTERRUPTION
+        if policy.stage in ("accepted_rsvp", "pre_event", "post_event"):
+            previous = ("offered", "confirmed") if policy.stage == "accepted_rsvp" and (
+                policy.activation_point == "accepted") else ("confirmed",)
+            interruptions |= Q(action="event.hackathon.application_waitlisted", meta__old_state__in=previous)
+        scope |= Q(target_type="events.hackathonapplication", target_id=str(subject.application.pk)) & interruptions
+    return AuditLog.objects.filter(scope, makerspace_id=subject.event.makerspace_id)
+
+
+def participation_generation(history):
+    return history.order_by("-pk").values_list("pk", flat=True).first() or 0
+
+
+def _assignment_changes(row, subject):
+    # Assignment and participation audits share the event lock and sequence.
+    baseline = AuditLog.objects.filter(makerspace_id=subject.event.makerspace_id,
+        target_type="events.stageformassignment", target_id=str(row.pk), action__in=(
+            "event.stage_form.assigned", "event.stage_form.reopened", "event.stage_form.import_reactivated",
+        )).order_by("-pk").values_list("pk", flat=True).first()
+    history = participation_history(row, subject)
+    if baseline is not None:
+        return history.filter(pk__gt=baseline)
+    response = getattr(row, "response", None)
+    return history.filter(created_at__gt=response.created_at if response else row.triggered_at)
+
+
+def same_participant(row, subject):
+    return (row.registration_id, row.application_id) == (
+        subject.registration.pk if subject.registration else None,
+        subject.application.pk if subject.application else None,
+    ) or bool(row.creation_operation_id and not row.registration_id and not row.application_id and not subject.registration
+              and subject.application and subject.application.state == "draft" and subject.application.submitted_at is None)
+
+
+def participation_resumed(row, subject):
+    if row.imported_paused or subject.event.status == "cancelled" or not participation_live(subject):
+        return False
+    if row.state == "cancelled" and (row.cancellation_reason_code != "participation_cancelled"
+                                    or row.cancelled_at is None or row.cancelled_by_id is not None):
+        return False
+    if not same_participant(row, subject):
+        return bool(subject.registration and _replaced_registration(row, subject))
+    return _assignment_changes(row, subject).exists()
+
+
+def require_fresh_draft_participation(event, actor, stage_form_id):
+    from apps.payments.event_payouts.errors import require
+    from .lifecycle import frozen_policy
+    from .response_models import StageFormAssignment
+
+    assignment = StageFormAssignment.objects.filter(
+        event=event, stage_form_id=stage_form_id, owner_member=actor,
+    ).select_related("event", "stage_form", "registration", "application").first()
+    subject = resolve_participant(event=event, owner_id=actor.pk)
+    require(participation_live(subject), "not_found", status=404)
+    if assignment is None:
+        return
+    same = same_participant(assignment, subject) and participation_live(assignment)
+    if same and assignment.state != "cancelled" and not _assignment_changes(assignment, subject).exists():
+        return
+    require(trigger_at(frozen_policy(assignment), subject) is not None
+            and ((same and assignment.state != "cancelled") or participation_resumed(assignment, subject)),
+            "not_found", status=404)
+
+
+def _replaced_registration(row, subject):
+    previous, replacement = row.registration, subject.registration
+    if (previous is None or replacement.member_id != subject.owner_member_id
+            or previous.event_id != subject.event.pk or replacement.event_id != subject.event.pk):
+        return False
+    if previous.member_id != subject.owner_member_id:
+        return previous.member_id is not None and previous.transfers.filter(
+            status=EventTicketTransfer.Status.ACCEPTED, from_member_id=subject.owner_member_id,
+            decided_at__lt=replacement.created_at,
+        ).exists()
+    if (previous.status != "cancelled" or previous.cancelled_at is None
+            or previous.cancelled_at >= replacement.created_at):
+        return False
+    # A paid re-registration can leave the old row in place. Prove cancellation
+    # of that exact row, including a staff or system cancellation.
+    return AuditLog.objects.filter(makerspace_id=subject.event.makerspace_id,
+        action="event.registration_cancelled", target_type="events.eventregistration",
+        target_id=str(previous.pk), created_at__gte=previous.cancelled_at, created_at__lt=replacement.created_at).exists()
 
 
 def matches_audience(definition, subject):
@@ -141,11 +219,7 @@ def matches_audience(definition, subject):
 
 def trigger_at(definition, subject):
     registration, application = subject.registration, subject.application
-    if subject.event.status == "cancelled":
-        return None
-    if registration and registration.status in ("cancelled", "rejected"):
-        return None
-    if application and application.state in ("rejected", "declined", "expired", "withdrawn"):
+    if subject.event.status == "cancelled" or not participation_live(subject):
         return None
     if not matches_audience(definition, subject):
         return None
@@ -161,6 +235,8 @@ def trigger_at(definition, subject):
         return registration_accepted_at(registration) if registration and registration.status in ("registered", "attended") else None
     if definition.stage == "application":
         if application:
+            if application.state == "draft":
+                return timezone.now() if subject.creation_operation_id else None
             return application.submitted_at or (timezone.now() if subject.creation_operation_id else None)
         return registration.created_at if registration else (timezone.now() if subject.creation_operation_id else None)
     if not registration or registration.status not in ("registered", "attended"):

@@ -26,7 +26,7 @@ def linkable_events(makerspace):
 def eligible_events(user, makerspace):
     """Linkable events this person may act for, soonest first."""
     base = linkable_events(makerspace)
-    if user is None or not getattr(user, "pk", None):
+    if not event_authority._active(user) or not user.pk:
         return base.none()
     registered = EventRegistration.objects.filter(
         member=user, status__in=(EventRegistration.Status.REGISTERED, EventRegistration.Status.ATTENDED))

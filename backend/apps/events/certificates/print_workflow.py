@@ -11,6 +11,7 @@ from uuid import uuid4
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
+from apps.core.lock_order import makerspace_write_boundary
 from apps.audit.services import record
 from apps.events import event_authority
 from apps.events.credentials.boundary import event_command, require_version
@@ -209,5 +210,6 @@ def download(job, *, actor):
     # Recheck after object I/O and immediately before HTTP releases these bounded bytes.
     job.refresh_from_db()
     require_job(job, actor)
-    record(actor, "event.badge_print_downloaded", makerspace=job.event.makerspace, target=job)
+    with makerspace_write_boundary((job.event.makerspace_id,), role="write", pii_tenants=()):
+        record(actor, "event.badge_print_downloaded", makerspace=job.event.makerspace, target=job)
     return content

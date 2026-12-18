@@ -52,6 +52,9 @@ def team_eligible(envelope):
         return rows.filter(pk=envelope.context.get("request_id"), state="declined").exists()
     if envelope.event == "team_member_removed":
         return rows.filter(state="removed").exists()
+    if envelope.event == "team_leadership_transferred":
+        return (team.state != "disbanded" and team.leader_id == envelope.recipient_id
+                and rows.filter(state="active").exists())
     return rows.exists()
 
 

@@ -12,15 +12,24 @@ from .capacity_admission import occupancy
 from .review_models import ApplicationDecision, ApplicationDecisionBatch
 
 
+def waitlist_in_order(event):
+    return HackathonApplication.objects.filter(event=event, state="waitlisted").annotate(
+        queue_at=Coalesce("queue_position_at", "submitted_at"),
+    ).order_by("queue_at", "pk")
+
+
 def promote_locked(ctx, *, exclude_application_ids=(), limit=100, restart=True):
     if (not ctx.config.enabled or not admission_enabled(ctx.event.makerspace)
             or ctx.event.status != "published" or timezone.now() >= ctx.event.ends_at):
         return {"offered": 0, "skipped": []}
     cursor, _ = AdmissionWaitlistSweep.objects.get_or_create(event=ctx.event)
-    rows = HackathonApplication.objects.filter(event=ctx.event, state="waitlisted").exclude(
-        pk__in=exclude_application_ids).annotate(queue_at=Coalesce("queue_position_at", "submitted_at")).order_by("queue_at", "pk")
-    if not restart and cursor.last_queue_at is not None:
-        rows = rows.filter(Q(queue_at__gt=cursor.last_queue_at) | Q(queue_at=cursor.last_queue_at, pk__gt=cursor.last_application_id))
+    rows = waitlist_in_order(ctx.event).exclude(pk__in=exclude_application_ids)
+    if not restart and cursor.last_application_id is not None:
+        if cursor.last_queue_at is None:
+            rows = rows.filter(queue_at__isnull=True, pk__gt=cursor.last_application_id)
+        else:
+            rows = rows.filter(Q(queue_at__gt=cursor.last_queue_at) | Q(queue_at__isnull=True)
+                               | Q(queue_at=cursor.last_queue_at, pk__gt=cursor.last_application_id))
         if cursor.last_cohort_id is not None:
             rows = rows.exclude(cohort_id=cursor.last_cohort_id)
     limit = max(1, min(int(limit), 200))
@@ -62,7 +71,7 @@ def promote_locked(ctx, *, exclude_application_ids=(), limit=100, restart=True):
                     raise
         if reason:
             skipped.append({"subject_kind": key[0], "subject_id": key[1], "people": people, "reason": reason})
-            waiting = max(0, int((timezone.now() - (app.queue_position_at or app.submitted_at)).total_seconds()))
+            waiting = max(0, int((timezone.now() - app.queue_at).total_seconds())) if app.queue_at else 0
             record(ctx, "waitlist_group_skipped", app, people=people, reason_code=reason, waiting_seconds=waiting)
     if len(candidates) > limit:
         last = candidates[limit - 1]

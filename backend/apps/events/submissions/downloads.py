@@ -7,6 +7,7 @@ from django.utils import timezone
 from apps.makerspaces.private_upload_transport import (
     resolve_range, stream_private, bounded_not_after, PrivateTransportError,
 )
+from apps.constants import PRIVATE_NO_STORE
 
 
 def download_response(*, request, reader, storage_reader, actor_id, asset_id, snapshot_id, purpose):
@@ -38,7 +39,7 @@ def download_response(*, request, reader, storage_reader, actor_id, asset_id, sn
         # All originals are attachments, including SVG/source/archives. Media
         # previews use an authenticated fetch/blob in a separate isolated viewer.
         response["Content-Disposition"] = "attachment; filename=download; filename*=UTF-8''" + quote(asset.filename, safe="")
-    response["Cache-Control"] = "private, no-store"
+    response["Cache-Control"] = PRIVATE_NO_STORE
     response["X-Content-Type-Options"] = "nosniff"
     response["Content-Security-Policy"] = "sandbox; default-src 'none'"
     return response

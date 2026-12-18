@@ -49,7 +49,8 @@ class StaffPresenceView(APIView):
 
 
 class PresenceRosterView(StaffPresenceView):
-    @extend_schema(tags=["Presence staff"], description="Requires manage_members in this makerspace.",
+    @extend_schema(summary="List current presence for staff",
+                   tags=["Presence staff"], description="Requires manage_members in this makerspace.",
                    responses={200: PresenceRosterPageSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         space = staff_space(request, makerspace_id)
@@ -64,7 +65,8 @@ class PresenceRosterView(StaffPresenceView):
 
 
 class StaffPresenceStartView(StaffPresenceView):
-    @extend_schema(tags=["Presence staff"], request=StaffPresenceStartSerializer, responses={201: PresenceSessionSerializer, **ERRORS})
+    @extend_schema(summary="Check someone in",
+                   tags=["Presence staff"], request=StaffPresenceStartSerializer, responses={201: PresenceSessionSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         space = staff_space(request, makerspace_id)
         serializer = StaffPresenceStartSerializer(data=request.data)
@@ -78,7 +80,8 @@ class StaffPresenceStartView(StaffPresenceView):
 
 
 class StaffPresenceEndView(StaffPresenceView):
-    @extend_schema(tags=["Presence staff"], request=StaffPresenceEndSerializer, responses={200: PresenceCurrentSerializer, **ERRORS})
+    @extend_schema(summary="Check someone out",
+                   tags=["Presence staff"], request=StaffPresenceEndSerializer, responses={200: PresenceCurrentSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         space = staff_space(request, makerspace_id)
         serializer = StaffPresenceEndSerializer(data=request.data)
@@ -93,11 +96,13 @@ class StaffPresenceEndView(StaffPresenceView):
 
 
 class PresencePrivacyView(StaffPresenceView):
-    @extend_schema(tags=["Presence staff"], responses={200: PresencePrivacySerializer, **ERRORS})
+    @extend_schema(summary="Get presence privacy settings",
+                   tags=["Presence staff"], responses={200: PresencePrivacySerializer, **ERRORS})
     def get(self, request, makerspace_id):
         return Response(PresencePrivacySerializer(settings_for(staff_space(request, makerspace_id, settings=True))).data)
 
-    @extend_schema(tags=["Presence staff"], request=PresencePrivacySerializer, responses={200: PresencePrivacySerializer, **ERRORS})
+    @extend_schema(summary="Update presence privacy settings",
+                   tags=["Presence staff"], request=PresencePrivacySerializer, responses={200: PresencePrivacySerializer, **ERRORS})
     def patch(self, request, makerspace_id):
         space = staff_space(request, makerspace_id, settings=True)
         serializer = PresencePrivacySerializer(data=request.data, partial=True)

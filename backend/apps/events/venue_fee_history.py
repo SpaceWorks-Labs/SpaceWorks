@@ -5,8 +5,8 @@ from django.db.models.fields.json import KeyTextTransform
 
 from apps.audit.models import AuditLog
 from apps.payments.models import Payment
+from apps.constants import MAX_SAFE_JSON_INTEGER
 
-MAX_SAFE = 9007199254740991
 # Bound Python materialization and SQL IN size. Exceeding either needs finance handoff.
 MAX_PAYMENTS = 1000
 MAX_AUDITS = 4000
@@ -35,7 +35,7 @@ def history_state(maker_id, event_id):
         payment_id, old_event = meta.get("payment_id"), meta.get("event_id")
         if type(payment_id) is not int or payment_id not in subjects:
             return "unresolved"
-        if type(old_event) is not int or not 0 < old_event <= MAX_SAFE:
+        if type(old_event) is not int or not 0 < old_event <= MAX_SAFE_JSON_INTEGER:
             return "unresolved"
         if str(subjects[payment_id]) != target_id:
             return "unresolved"

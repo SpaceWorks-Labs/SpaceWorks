@@ -16,11 +16,18 @@ def owner_ticket_read(registration, *, actor, project):
     from .services_write_boundary import read_boundary
     from . import event_authority
 
+    live_registration = None
+
     def standing(fresh):
+        nonlocal live_registration
         from rest_framework.exceptions import NotFound
         if not event_authority._active(fresh_actor(actor)):
             raise NotFound()
-        get_object_or_404(EventRegistration.objects.only("pk"), pk=registration.pk, event=fresh, member_id=actor.pk)
+        live_registration = get_object_or_404(
+            EventRegistration, pk=registration.pk, event=fresh, member_id=actor.pk,
+            status__in=(EventRegistration.Status.REGISTERED, EventRegistration.Status.ATTENDED),
+        )
+        live_registration.event = fresh
     with read_boundary(registration.event, actor=actor, command="member_ticket_read.owner_ticket_read",
                        revalidate=standing, context={"subject": binding_for(registration, SubjectKind.REGISTRATION)}):
-        return project()
+        return project(live_registration)

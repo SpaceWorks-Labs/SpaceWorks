@@ -58,7 +58,7 @@ def _team(event_id, team_id):
 class ProgrammeChargesView(PrivateSubmissionView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(responses={200: FeesRead, **ERRORS}, tags=["Event submissions"],
+    @extend_schema(summary="Get project and team charges", responses={200: FeesRead, **ERRORS}, tags=["Event submissions"],
                    description="The project's entry fee and the team's leader-paid charge (C-39), for a team member.")
     def get(self, request, pk, team_id, **kwargs):
         from .entry_fees import projection
@@ -71,7 +71,7 @@ class ProgrammeChargesView(PrivateSubmissionView):
 class EntryFeeView(PrivateSubmissionView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(request=None, responses={200: charge_read(), **ERRORS}, tags=["Event submissions"],
+    @extend_schema(summary="Raise the project entry fee", request=None, responses={200: charge_read(), **ERRORS}, tags=["Event submissions"],
                    description="The leader raises the project's entry fee (idempotent). The project stays a draft "
                                "until it is paid or waived; pay through the member checkout for payment_id.")
     def post(self, request, pk, team_id, **kwargs):

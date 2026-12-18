@@ -23,14 +23,16 @@ from .services_broadcasts import locked_event
 
 def _email_navigation_available(event):
     # Match public detail visibility; email-bound admission does not grant page access.
-    return event.is_public and event.status == Event.Status.PUBLISHED and event.ends_at >= timezone.now()
+    return (event.is_public and event.page_state == Event.PageState.LIVE
+            and event.status == Event.Status.PUBLISHED and event.ends_at >= timezone.now())
 
 
 @transaction.atomic
 def bulk_invites(event, actor, emails, expires_at=None, send_email=True):
     payload = serializers.ListField(child=serializers.EmailField(), min_length=1, max_length=200).run_validation(emails)
     payload = list(dict.fromkeys(email.strip().lower() for email in payload))
-    event = locked_event(event)
+    event = locked_event(event, actor, strength="update")
+    actor = event._broadcast_actor
     event_authority.require(actor, event, MANAGE_INVITATIONS)
     if send_email:
         require_module(event.makerspace, "email")
@@ -65,7 +67,7 @@ def prepare_invitation(log):
     from django.http import Http404
     from rest_framework.exceptions import APIException
     invite = EventInvite.objects.select_related("event__makerspace").filter(
-        pk=log.source_id, makerspace_id=log.makerspace_id,
+        pk=log.source_id, makerspace_id=log.makerspace_id, event__makerspace_id=log.makerspace_id,
     ).first()
     if (not invite or invite.makerspace_id != invite.event.makerspace_id or invite.revoked_at or invite.uses >= invite.max_uses
             or invite.expires_at and invite.expires_at <= timezone.now()

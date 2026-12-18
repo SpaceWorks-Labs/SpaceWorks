@@ -56,7 +56,7 @@ LIST_PARAMS = [*PAGE, OpenApiParameter("state", str, OpenApiParameter.QUERY, enu
 
 
 class AssignmentList(PrivateView):
-    @extend_schema(tags=["Event programme judging"], parameters=LIST_PARAMS, responses={200: AssignmentRead(many=True), **ERRORS},
+    @extend_schema(summary="List my judging assignments", tags=["Event programme judging"], parameters=LIST_PARAMS, responses={200: AssignmentRead(many=True), **ERRORS},
                    description="The judge's own assignments, 24 per page. `state` and `q` filter the list; "
                                "`state_counts` counts the `q` matches per state so every tab shows its number.")
     def get(self, request, pk):
@@ -79,7 +79,7 @@ class AssignmentList(PrivateView):
 
 
 class AssignmentDetail(PrivateView):
-    @schema(response=AssignmentRead)
+    @schema(summary="Read my judging assignment", response=AssignmentRead)
     def get(self, request, pk, assignment_id):
         event = admin_event(request, pk, "judge")
         row = JudgeAssignment.objects.filter(event=event, pk=assignment_id).select_related("round").first()
@@ -91,7 +91,7 @@ class AssignmentDetail(PrivateView):
 class AssignmentScore(PrivateView):
     command_permission = "judge"
 
-    @schema(request=ScoreInput, response=ResultEnvelope)
+    @schema(summary="Save or submit a judging score", request=ScoreInput, response=ResultEnvelope)
     def post(self, request, pk, assignment_id):
         return Response(score(pk, assignment_id, actor=request.user, data=request.data))
 
@@ -99,7 +99,7 @@ class AssignmentScore(PrivateView):
 class AssignmentRank(PrivateView):
     command_permission = "judge"
 
-    @schema(request=RankInput, response=ResultEnvelope)
+    @schema(summary="Submit a top-three ballot", request=RankInput, response=ResultEnvelope)
     def post(self, request, pk, assignment_id):
         return Response(rank(pk, assignment_id, actor=request.user, data=request.data))
 
@@ -116,11 +116,11 @@ class AssignmentReason(PrivateView):
         return Response(recuse_or_skip(pk, assignment_id, actor=request.user, action=self.action, data=request.data))
 
 
-@extend_schema_view(post=schema(request=ReasonInput, response=ResultEnvelope))
+@extend_schema_view(post=schema(summary="Recuse from a judging assignment", request=ReasonInput, response=ResultEnvelope))
 class AssignmentRecuse(AssignmentReason):
     pass
 
 
-@extend_schema_view(post=schema(request=ReasonInput, response=ResultEnvelope))
+@extend_schema_view(post=schema(summary="Skip a judging assignment", request=ReasonInput, response=ResultEnvelope))
 class AssignmentSkip(AssignmentReason):
     action = "skip"

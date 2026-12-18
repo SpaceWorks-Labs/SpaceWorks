@@ -17,16 +17,18 @@ from .serializers import (
     ERRORS, FormPutInput, FormSelector, FormSerializer, FormValidationInput, FormValidationSerializer,
     LiveSerializer, PublishingInput, PublishingSerializer, ReadinessSerializer,
 )
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 
 
 def private_response(data):
-    return Response(data, headers={"Cache-Control": "private, no-store"})
+    return Response(data, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class ReadinessView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Event programme"], request=None, responses={200: ReadinessSerializer, **ERRORS},
+    @extend_schema(tags=["Event programme"], summary="Get event readiness", request=None,
+                   responses={200: ReadinessSerializer, **ERRORS},
                    examples=[OpenApiExample("Permission-filtered readiness", value=examples.READINESS, response_only=True)])
     def get(self, request, pk):
         event = event_authority.get_event(request.user, pk, VIEW)
@@ -36,8 +38,9 @@ class ReadinessView(APIView):
 class EventDayView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Event programme"], request=None, responses={200: LiveSerializer, **ERRORS},
-                   examples=[OpenApiExample("Event-day arrivals", value=examples.LIVE, response_only=True)])
+    @extend_schema(tags=["Event programme"], summary="Get the live event check-in overview", request=None,
+                   responses={200: LiveSerializer, **ERRORS},
+                   examples=[OpenApiExample("Event-day arrivals", value=examples.LIVE_PROGRAMME_EXAMPLE, response_only=True)])
     def get(self, request, pk):
         event = event_authority.get_event(request.user, pk, CHECK_IN)
         return private_response(LiveSerializer(project_live(event, actor=request.user)).data)
@@ -46,13 +49,14 @@ class EventDayView(APIView):
 class PublishingView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Event programme"], request=None, responses={200: PublishingSerializer, **ERRORS},
+    @extend_schema(tags=["Event programme"], summary="Get event publishing settings", request=None,
+                   responses={200: PublishingSerializer, **ERRORS},
                    examples=[OpenApiExample("Draft remains unreleased", value=examples.PUBLISHING, response_only=True)])
     def get(self, request, pk):
         event = event_authority.get_event(request.user, pk, EDIT_DETAILS)
         return private_response(project_publishing(event, actor=request.user))
 
-    @extend_schema(tags=["Event programme"], request=PublishingInput,
+    @extend_schema(tags=["Event programme"], summary="Update event publishing settings", request=PublishingInput,
                    responses={200: PublishingSerializer, **ERRORS})
     def patch(self, request, pk):
         event = event_authority.get_event(request.user, pk, EDIT_DETAILS)
@@ -65,7 +69,8 @@ class PublishingView(APIView):
 class EventFormView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Event forms"], request=None, parameters=[FormSelector], responses={200: FormSerializer, **ERRORS},
+    @extend_schema(tags=["Event forms"], summary="Get an event form", request=None,
+                   parameters=[FormSelector], responses={200: FormSerializer, **ERRORS},
                    examples=[OpenApiExample("Versioned form", value=examples.FORM_READ, response_only=True)])
     def get(self, request, pk, form_key):
         event = event_authority.get_event(request.user, pk, _permission(form_key))
@@ -73,7 +78,8 @@ class EventFormView(APIView):
         selection.is_valid(raise_exception=True)
         return private_response(project_form(event, actor=request.user, key=form_key, selector=selection.validated_data))
 
-    @extend_schema(tags=["Event forms"], request=FormPutInput, responses={200: FormSerializer, **ERRORS},
+    @extend_schema(tags=["Event forms"], summary="Save an event form", request=FormPutInput,
+                   responses={200: FormSerializer, **ERRORS},
                    examples=[OpenApiExample("Save form questions", value=examples.FORM_PUT, request_only=True)])
     def put(self, request, pk, form_key):
         event = event_authority.get_event(request.user, pk, _permission(form_key))
@@ -85,7 +91,7 @@ class EventFormView(APIView):
 class EventFormValidateView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Event forms"], request=FormValidationInput,
+    @extend_schema(tags=["Event forms"], summary="Validate sample answers for an event form", request=FormValidationInput,
                    responses={200: FormValidationSerializer, **ERRORS}, examples=[
                        OpenApiExample("Partial sample validation", value=examples.FORM_VALIDATION_INPUT, request_only=True),
                        OpenApiExample("Visible sample fields", value=examples.FORM_VALIDATION_RESULT, response_only=True)])

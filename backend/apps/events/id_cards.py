@@ -15,6 +15,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.audit import services as audit
 
+from apps.events.services_core import lock_event_parent
 from .models import Event, EventIdCard, EventRegistration
 
 CONFIRMED = (EventRegistration.Status.REGISTERED, EventRegistration.Status.ATTENDED)
@@ -37,7 +38,7 @@ def has_published_design(event):
     return CardDesign.objects.filter(event=event, domain="event_card", published_document__isnull=False,
                                      card_role__isnull=True, archived_at__isnull=True).exists() or \
         CardDesign.objects.filter(makerspace_id=event.makerspace_id, domain="event_card", event__isnull=True,
-                                  card_role__isnull=True, published_document__isnull=False).exists()
+                                  card_role__isnull=True, archived_at__isnull=True, published_document__isnull=False).exists()
 
 
 def _role(event, registration):
@@ -50,7 +51,13 @@ def reconcile_event(event_id, actor=None):
     """Issue missing cards and revoke cards of registrations that ended. -> (issued, revoked)."""
     from apps.card_designs.lifecycle import on_issue, on_revoke
     from apps.card_designs.switches import event_cards_on
-    event = Event.objects.select_for_update(of=("self",)).select_related("makerspace").filter(pk=event_id).first()
+    seed = Event.objects.only("makerspace_id", "series_id").filter(pk=event_id).first()
+    if seed is None:
+        return 0, 0
+    from apps.core.lock_order import enter_pii_fence
+
+    enter_pii_fence((seed.makerspace_id,))
+    event = lock_event_parent(seed).first()
     if (event is None or event.status not in LIVE_EVENT_STATUSES
             or not event_cards_on(event.makerspace) or not has_published_design(event)):
         return 0, 0
@@ -68,8 +75,8 @@ def reconcile_event(event_id, actor=None):
         from apps.card_designs.notifications import card_issued
         transaction.on_commit(lambda pk=card.pk: card_issued("event_card", pk), robust=True)
         issued += 1
-    ended = [card for registration_id, card in live.items()
-             if not confirmed.filter(pk=registration_id).exists()]
+    still_confirmed = set(confirmed.filter(pk__in=live).values_list('pk', flat=True)) if live else set()
+    ended = [card for registration_id, card in live.items() if registration_id not in still_confirmed]
     for card in ended:
         _revoke_locked(actor, card, "Registration ended.")
         on_revoke("event_card", card)
@@ -92,7 +99,8 @@ def revoke(actor, card, reason):
     from apps.card_designs.lifecycle import on_revoke
     if not (reason or "").strip():
         raise ValidationError({"reason": gettext("Give a reason (it stays private to the organisers).")})
-    card = EventIdCard.objects.select_for_update().get(pk=card.pk)
+    event = lock_event_parent(card.event).get()
+    card = EventIdCard.objects.select_for_update().get(pk=card.pk, event=event)
     if card.status != EventIdCard.Status.ACTIVE:
         return card
     _revoke_locked(actor, card, reason.strip())
@@ -126,9 +134,9 @@ def reconcile_due(limit=50):
                                   makerspace_id__in=live_space_ids("events.id_cards"),
                                   status__in=LIVE_EVENT_STATUSES)
     designs = CardDesign.objects.filter(
-        domain="event_card", published_document__isnull=False, card_role__isnull=True)
+        domain="event_card", published_document__isnull=False, card_role__isnull=True, archived_at__isnull=True)
     spaces = designs.filter(event__isnull=True).values_list("makerspace_id", flat=True)
-    with_design = designs.filter(event__isnull=False, archived_at__isnull=True).values_list("event_id", flat=True)
+    with_design = designs.filter(event__isnull=False).values_list("event_id", flat=True)
     rows = events.filter(pk__in=with_design) | events.filter(makerspace_id__in=spaces)
     if bounded.active():
         return bounded.page(rows.values_list("pk", flat=True)[:limit], "event-id-card-events")

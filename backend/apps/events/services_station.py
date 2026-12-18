@@ -8,9 +8,12 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
+from apps.events import event_authority
 from apps.events.checkin_policy import window_for
 from apps.events.checkin_tokens import STATION_COOKIE_SALT, sign_station_cookie
+from apps.events.services_core import lock_event_parent
 from apps.events.models import Event, EventStationBinding
+from apps.events.staff_grant_locks import lock_authority
 from apps.makerspaces.guards import require_feature, require_feature_locked
 from apps.makerspaces.models import Station, StationCredential
 from apps.makerspaces.models_station_leases import StationSessionRevocation
@@ -84,14 +87,23 @@ def status_payload(event, credential=None):
     }
 
 
+def _managed_station_event(event, actor):
+    from apps.events import services
+
+    locked = services._locked_event(event.pk)
+    actor = lock_authority(actor, locked)
+    event_authority.require(actor, locked, None)
+    locked.makerspace = require_feature_locked(
+        locked.makerspace_id, "events.offline_checkin"
+    )
+    return locked, actor
+
+
 @transaction.atomic
 def rotate(event, *, actor):
     from apps.events import services
 
-    locked = services._locked_event(event.pk)
-    locked.makerspace = require_feature_locked(
-        locked.makerspace_id, "events.offline_checkin"
-    )
+    locked, actor = _managed_station_event(event, actor)
     binding = binding_for_event(locked, lock=True, create=True, actor=actor)
     credential, pin = rotate_credential(
         binding.station,
@@ -111,10 +123,7 @@ def rotate(event, *, actor):
 def reveal(event, *, actor, current_password):
     from apps.events import services
 
-    locked = services._locked_event(event.pk)
-    locked.makerspace = require_feature_locked(
-        locked.makerspace_id, "events.offline_checkin"
-    )
+    locked, actor = _managed_station_event(event, actor)
     binding = binding_for_event(locked, lock=True)
     if binding is None:
         raise PasswordStepUpUnavailable(gettext("Rotate a station PIN before revealing it."))
@@ -137,10 +146,7 @@ def reveal(event, *, actor, current_password):
 def disable(event, *, actor):
     from apps.events import services
 
-    locked = services._locked_event(event.pk)
-    locked.makerspace = require_feature_locked(
-        locked.makerspace_id, "events.offline_checkin"
-    )
+    locked, actor = _managed_station_event(event, actor)
     binding = binding_for_event(locked, lock=True)
     credential = disable_credential(binding.station) if binding else None
     if credential is None:
@@ -259,7 +265,7 @@ def end_session(event, *, public_token, cookie_value):
 
     assert_write_allowed(event.makerspace_id)
     # Serialize revocation with roster issuance and attendance for this event.
-    locked = Event.objects.select_for_update().get(pk=event.pk)
+    locked = lock_event_parent(event).get()
     locked.makerspace = require_feature_locked(locked.makerspace_id, "events.offline_checkin")
     resolved, credential, session_id, expires_at = _resolve_event_session(public_token, cookie_value, for_logout=True)
     if resolved.pk != locked.pk:

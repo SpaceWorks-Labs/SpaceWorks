@@ -8,6 +8,7 @@ from rest_framework import serializers
 
 from apps.audit import services as audit
 from apps.events.exceptions import EventInvalidTransition
+from apps.core.lock_order import lock_makerspace
 from apps.events.models import (
     Event,
     EventCollaborator,
@@ -18,6 +19,7 @@ from apps.events.services_recurrence import (
     occurrences,
     validate_series_recurrence,
 )
+from apps.events.services_series_collaboration import lock_series_for_materialization
 from apps.events.services_calendar import (
     CALENDAR_SERIES_FIELDS,
     calendar_event_changed,
@@ -25,8 +27,7 @@ from apps.events.services_calendar import (
 )
 from apps.forms_schema.validation import validate_form_schema
 from apps.makerspaces import limits
-from apps.makerspaces.guards import require_module_locked
-from apps.makerspaces.models import Makerspace
+from apps.makerspaces.guards import require_module, require_module_locked
 
 
 TEMPLATE_FIELDS = frozenset({
@@ -64,6 +65,12 @@ def occurrence_inherited_value(event, field):
 
 def _validate(series):
     from .registration_access import validate_event_audience
+    # Model.clean() can project website windows using this duration, even when
+    # full_clean() has already found a field error.
+    try:
+        series._meta.get_field("duration_minutes").clean(series.duration_minutes, series)
+    except DjangoValidationError as exc:
+        raise serializers.ValidationError({"duration_minutes": exc.messages}) from exc
     validate_event_audience(series)
     if "custom_form" in series.__dict__:
         try:
@@ -113,7 +120,10 @@ def _event_values(series, occurrence):
 
 
 def _project_authority(series, event):
-    for source in series.collaborators.filter(status="accepted"):
+    from .services_write_boundary import require_declared_writes
+    sources = list(series.collaborators.filter(status="accepted"))
+    require_declared_writes(source.makerspace_id for source in sources)
+    for source in sources:
         EventCollaborator.objects.get_or_create(
             event=event,
             makerspace=source.makerspace,
@@ -171,7 +181,7 @@ def _materialize_locked(series, *, actor, now):
 
 @transaction.atomic
 def create_series(*, makerspace, actor, **values):
-    locked_space = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+    locked_space = lock_makerspace(makerspace.pk, role="write")
     require_module_locked(locked_space, "events")
     values.setdefault("registration_audience", locked_space.event_default_registration_audience)
     templates = values.pop("ticket_types", [])
@@ -191,25 +201,25 @@ def create_series(*, makerspace, actor, **values):
     return series, created
 
 
-@transaction.atomic
 def extend_series(series, *, actor=None):
-    locked = EventSeries.objects.select_for_update().get(pk=series.pk)
-    if locked.status in (EventSeries.Status.CANCELLED, EventSeries.Status.COMPLETED):
-        raise EventInvalidTransition("Terminal series cannot be extended.")
-    require_module_locked(locked.makerspace_id, "events")
-    created = _materialize_locked(locked, actor=actor, now=timezone.now())
-    audit.record(
-        actor, "event.series_extended", makerspace=locked.makerspace, target=locked,
-        meta={"created_ids": [event.pk for event in created]},
-    )
+    now = timezone.now()
+    with lock_series_for_materialization(series.pk, series.makerspace_id, now=now) as locked:
+        if locked.status in (EventSeries.Status.CANCELLED, EventSeries.Status.COMPLETED):
+            raise EventInvalidTransition("Terminal series cannot be extended.")
+        locked.makerspace = require_module(locked.makerspace_id, "events")
+        created = _materialize_locked(locked, actor=actor, now=now)
+        audit.record(
+            actor, "event.series_extended", makerspace=locked.makerspace, target=locked,
+            meta={"created_ids": [event.pk for event in created]},
+        )
     return locked, created
 
 
 def _require_room(event, capacity):
     """FLOW-EVENTS: a series template must not shrink an occurrence below its registrations or held seats."""
-    from .capacity import CONFIRMED_STATUSES, held_seats
+    from .capacity import confirmed_occupancy, held_seats
     from .exceptions import CapacityConflict
-    taken = event.registrations.filter(status__in=CONFIRMED_STATUSES).count() + held_seats(event)
+    taken = confirmed_occupancy(event) + held_seats(event)
     if taken > capacity:
         raise CapacityConflict("Capacity cannot be below confirmed occupancy and seats held by orders.")
 
@@ -243,11 +253,11 @@ def _apply_template(series, event, changed_fields, *, actor=None):
                 promote_automatically(event, actor)
         if "capacity" in applied and not was_blocked:
             # FLOW-EVENTS: a capacity raise through the template fills the waitlist, as `update_event` does.
-            from .capacity import CONFIRMED_STATUSES
+            from .capacity import confirmed_occupancy
             from .hackathons.admission_bridge import requires_admission
             from .services_core import _may_promote
             from .services_registration_state import promote_automatically
-            confirmed = event.registrations.filter(status__in=CONFIRMED_STATUSES).count()
+            confirmed = confirmed_occupancy(event)
             if _may_promote(event, timezone.now()) and (not event.capacity or event.capacity > confirmed) and (
                     requires_admission(event.pk) or not event.registration_requires_approval):
                 promote_automatically(event, actor, None if event.capacity == 0 else event.capacity - confirmed)

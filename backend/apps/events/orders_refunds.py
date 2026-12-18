@@ -23,6 +23,7 @@ from apps.audit.services import record
 from apps.payments.money import quantize_money
 
 from .models import EventOrder, EventOrderDue, EventOrderSeat
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 logger = logging.getLogger(__name__)
 
@@ -108,7 +109,7 @@ def event_cancelled(event, *, actor):
                    meta={"order_id": order.pk, "reason": "event_cancelled"})
         elif order.status == EventOrder.Status.PAID:
             payment = order_payment(order)
-            if payment is not None and payment.status in ("paid_online", "paid_offline"):
+            if payment is not None and payment.status in PAID_PAYMENT_STATUSES:
                 open_order_due(order, amount=refundable_balance(payment), kind=EventOrderDue.Kind.EVENT_CANCELLED,
                                actor=actor, reason_code="event_cancelled")
     pass_occurrence_cancelled(event, actor=actor)

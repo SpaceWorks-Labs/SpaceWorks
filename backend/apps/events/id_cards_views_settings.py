@@ -11,12 +11,14 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.admin_api.request_parsing import require_object
+from apps.core.lock_order import makerspace_write_boundary
 from apps.audit import services as audit
 from apps.openapi_errors import errors
 
 from .id_cards_openapi import CardExtrasRowSerializer, EventCardSettingsRequestSerializer, EventCardSettingsSerializer
 from .id_cards_views import organiser_event
 from .models import EventCardSettings, EventRegistration
+from apps.constants import PRIVATE_NO_STORE
 
 TAGS = ["Event ID cards"]
 
@@ -53,22 +55,27 @@ class EventCardSettingsView(APIView):
         extras_error = gettext("Use true or false.")
         body = require_object(request.data, "extras_visible_to_organizers", extras_error)
         extras = body.get("extras_visible_to_organizers")
-        clear_approval = "design_approval_required" in body
+        has_approval_setting = "design_approval_required" in body
         approval = body.get("design_approval_required")
-        if extras is not None:
-            if type(extras) is not bool:
-                raise ValidationError({"extras_visible_to_organizers": extras_error})
-            row, _ = EventCardSettings.objects.get_or_create(event=event)
-            if row.extras_visible_to_organizers != extras:
-                row.extras_visible_to_organizers = extras
-                row.save(update_fields=["extras_visible_to_organizers", "updated_at"])
-                audit.record(request.user, "event_card.extras_access_changed", makerspace=event.makerspace,
-                             target=row, meta={"event_id": event.pk, "enabled": extras})
-        if clear_approval:
-            if approval is not None and type(approval) is not bool:
-                raise ValidationError({"design_approval_required": gettext("Use true, false or null (follow the space).")})
-            assert_setting_write(request.user, event.makerspace, "events", "card_designs.approval")
-            set_level(request.user, event.makerspace, "event", approval, event=event)
+        if extras is not None and type(extras) is not bool:
+            raise ValidationError({"extras_visible_to_organizers": extras_error})
+        if approval is not None and type(approval) is not bool:
+            raise ValidationError({"design_approval_required": gettext("Use true, false or null (follow the space).")})
+        if extras is None and not has_approval_setting:
+            return self.get(request, pk)
+        with makerspace_write_boundary((event.makerspace_id,), role="write", pii_tenants=()):
+            event = organiser_event(request.user, pk)
+            if has_approval_setting:
+                assert_setting_write(request.user, event.makerspace, "events", "card_designs.approval")
+            if extras is not None:
+                row, _ = EventCardSettings.objects.get_or_create(event=event)
+                if row.extras_visible_to_organizers != extras:
+                    row.extras_visible_to_organizers = extras
+                    row.save(update_fields=["extras_visible_to_organizers", "updated_at"])
+                    audit.record(request.user, "event_card.extras_access_changed", makerspace=event.makerspace,
+                                 target=row, meta={"event_id": event.pk, "enabled": extras})
+            if has_approval_setting:
+                set_level(request.user, event.makerspace, "event", approval, event=event)
         return self.get(request, pk)
 
 
@@ -87,12 +94,13 @@ class EventCardExtrasView(APIView):
         require_pii_access(request.user, event.makerspace_id)
         rows = CardHolderExtras.objects.filter(event_card__event=event, consent_at__isnull=False).select_related(
             "event_card")
-        audit.record(request.user, "event_card.extras_viewed", makerspace=event.makerspace, target=event,
-                     meta={"event_id": event.pk, "count": rows.count()})
+        with makerspace_write_boundary((event.makerspace_id,), role="write", pii_tenants=()):
+            audit.record(request.user, "event_card.extras_viewed", makerspace=event.makerspace, target=event,
+                         meta={"event_id": event.pk, "count": rows.count()})
         response = Response([{"card_id": row.event_card_id, "name": row.event_card.printed_name,
                               "blood_group": row.blood_group, "emergency_contact_name": row.emergency_contact_name,
                               "emergency_contact_phone": row.emergency_contact_phone} for row in rows])
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
 
@@ -111,9 +119,9 @@ class MyTicketView(APIView):
                                          member=request.user, status__in=("registered", "attended"))
         from .member_ticket_read import owner_ticket_read
         filename, data, content_type = owner_ticket_read(registration, actor=request.user,
-            project=lambda: render_ticket(registration, fmt=request.query_params.get("format", "pdf")))
+            project=lambda live: render_ticket(live, fmt=request.query_params.get("format", "pdf")))
         response = HttpResponse(data, content_type=content_type)
         response["Content-Disposition"] = f'attachment; filename="{filename}"'
         response["X-Content-Type-Options"] = "nosniff"
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response

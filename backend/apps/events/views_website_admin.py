@@ -26,6 +26,7 @@ from .services_website import save_content, set_release, set_delay
 from .services_website_assets import upload_asset, delete_asset
 from .views_ticketing_money import feature_event
 from .website_projection import project
+from apps.constants import PRIVATE_NO_STORE
 
 ERRORS = {code: OpenApiResponse(ErrorSerializer, description=label) for code, label in (
     (400, "Invalid content, stale revision or terminal event."),
@@ -57,25 +58,25 @@ class StaffWebsiteBase(APIView):
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         from django.utils.cache import patch_vary_headers
         patch_vary_headers(response, ("Authorization", "Cookie"))
         return response
 
 
 class EventWebsiteView(StaffWebsiteBase):
-    @extend_schema(tags=["Event website"], responses={200: WebsiteSerializer, **ERRORS})
+    @extend_schema(summary="Get event website content", tags=["Event website"], responses={200: WebsiteSerializer, **ERRORS})
     def get(self, request, pk, series=False):
         return Response(payload(request, target_for(request, pk, series)))
 
-    @extend_schema(tags=["Event website"], request=WebsiteContentInput, responses={200: WebsiteSerializer, **ERRORS})
+    @extend_schema(summary="Save event website content", tags=["Event website"], request=WebsiteContentInput, responses={200: WebsiteSerializer, **ERRORS})
     def put(self, request, pk, series=False):
         target = save_content(target_for(request, pk, series), actor=request.user, data=request.data)
         return Response(payload(request, target))
 
 
 class EventWebsiteReleaseView(StaffWebsiteBase):
-    @extend_schema(tags=["Event website"], request=WebsiteReleaseInput, responses={200: WebsiteSerializer, **ERRORS})
+    @extend_schema(summary="Change event website release status", tags=["Event website"], request=WebsiteReleaseInput, responses={200: WebsiteSerializer, **ERRORS})
     def post(self, request, pk, series=False):
         target = target_for(request, pk, series, PUBLISH_SCHEDULE)  # authorize before validating the body (1169)
         data = WebsiteReleaseInput(data=request.data)
@@ -85,7 +86,7 @@ class EventWebsiteReleaseView(StaffWebsiteBase):
 
 
 class EventWebsiteDelayView(StaffWebsiteBase):
-    @extend_schema(tags=["Event website"], request=WebsiteDelayInput, responses={200: WebsiteSerializer, **ERRORS})
+    @extend_schema(summary="Set an event session delay", tags=["Event website"], request=WebsiteDelayInput, responses={200: WebsiteSerializer, **ERRORS})
     def post(self, request, pk, slug, series=False):
         target = target_for(request, pk, series, PUBLISH_SCHEDULE)  # authorize before validating the body (1169)
         data = WebsiteDelayInput(data=request.data)
@@ -104,7 +105,7 @@ class EventWebsiteAssetView(StaffWebsiteBase):
         request.upload_handlers.insert(0, WebsiteUploadLimit(request))
         return super().initialize_request(request, *args, **kwargs)
 
-    @extend_schema(tags=["Event website"], request=WebsiteAssetInput,
+    @extend_schema(summary="Upload an event website image", tags=["Event website"], request=WebsiteAssetInput,
                    responses={**ERRORS, 201: WebsiteAssetSerializer, 400: OpenApiResponse(
                        ErrorSerializer, description="Invalid upload or stale revision, or website_image_limit.")})
     def post(self, request, pk, series=False):
@@ -119,7 +120,7 @@ class EventWebsiteAssetView(StaffWebsiteBase):
 
 
 class EventWebsiteAssetDetailView(StaffWebsiteBase):
-    @extend_schema(tags=["Event website"], responses={200: OpenApiResponse(bytes, description="Private WebP image; no-store."), **ERRORS})
+    @extend_schema(summary="Preview an event website image", tags=["Event website"], responses={200: OpenApiResponse(bytes, description="Private WebP image; no-store."), **ERRORS})
     def get(self, request, pk, asset_id, series=False):
         target = target_for(request, pk, series, EDIT_DETAILS)
         from .website_visibility import effective_page
@@ -127,7 +128,7 @@ class EventWebsiteAssetDetailView(StaffWebsiteBase):
         asset = get_object_or_404(page.assets if page else EventPage.objects.none(), pk=asset_id)
         return image_response(asset)
 
-    @extend_schema(request=None, tags=["Event website"], responses={204: None, **ERRORS})
+    @extend_schema(summary="Delete an event website image", request=None, tags=["Event website"], responses={204: None, **ERRORS})
     def delete(self, request, pk, asset_id, series=False):
         delete_asset(target_for(request, pk, series, EDIT_DETAILS), asset_id, actor=request.user)
         return Response(status=204)

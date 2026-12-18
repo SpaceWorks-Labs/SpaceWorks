@@ -141,11 +141,12 @@ def _event_component(event, *, registration=None):
 def _publicly_listed(event):
     # A series feed is a calendar LISTING: unlisted or offline occurrences retire like
     # private ones, so they never ride a public RRULE feed.
-    return event.is_public and event.listing == Event.Listing.LISTED and event.page_state == Event.PageState.LIVE
+    return (event.is_public and event.listing == Event.Listing.LISTED and event.page_state == Event.PageState.LIVE
+            and event.status != Event.Status.DRAFT)
 
 
 def render_public_event_calendar(event):
-    if (event.series_id and event.series.is_public
+    if (event.series_id and event.series.is_public and _publicly_listed(event)
             and not event.series_occurrence_key.startswith("copy")):
         return render_public_series_calendar(event.series)
     method = "CANCEL" if event.status == Event.Status.CANCELLED else "PUBLISH"
@@ -255,7 +256,7 @@ def render_public_series_calendar(series):
         series_override_fields=[]
     ) | series.occurrences.filter(
         series_revision=series.revision,
-        status=Event.Status.CANCELLED,
+        status__in=(Event.Status.CANCELLED, Event.Status.DRAFT),
     ) | series.occurrences.filter(series_revision=series.revision).exclude(listed_q())
     for event in exceptions.exclude(series_occurrence_key__startswith="copy").distinct().order_by("starts_at", "pk"):
         calendar.add_component(_series_exception(series, event))

@@ -34,7 +34,8 @@ class MemberPresenceView(APIView):
 class PresenceStartView(MemberPresenceView):
     throttle_classes = [MemberPrincipalRateThrottle]
     throttle_scope = "presence_start"
-    @extend_schema(tags=["Presence"], request=PresenceStartSerializer, responses={201: PersonalPresenceSessionSerializer, **ERRORS})
+    @extend_schema(summary="Check in to a makerspace",
+                   tags=["Presence"], request=PresenceStartSerializer, responses={201: PersonalPresenceSessionSerializer, **ERRORS})
     def post(self, request, makerspace_slug):
         space = public_space(request, makerspace_slug)
         serializer = PresenceStartSerializer(data=request.data)
@@ -57,7 +58,8 @@ def _current_data(account, space, *, session=None):
 
 
 class PresenceCurrentView(MemberPresenceView):
-    @extend_schema(tags=["Presence"], request=None, responses={200: PresenceCurrentSerializer, **ERRORS})
+    @extend_schema(summary="Get my current presence session",
+                   tags=["Presence"], request=None, responses={200: PresenceCurrentSerializer, **ERRORS})
     def get(self, request, makerspace_slug):
         space = public_space(request, makerspace_slug)
         session = services.current_session(request.user, space)
@@ -69,7 +71,8 @@ class PresenceCurrentView(MemberPresenceView):
 
 
 class PresenceEndView(MemberPresenceView):
-    @extend_schema(tags=["Presence"], request=None, responses={200: PresenceCurrentSerializer, **ERRORS})
+    @extend_schema(summary="End my presence session",
+                   tags=["Presence"], request=None, responses={200: PresenceCurrentSerializer, **ERRORS})
     def post(self, request, makerspace_slug):
         space = public_space(request, makerspace_slug)
         services.end_session(request.user, space)
@@ -79,7 +82,8 @@ class PresenceEndView(MemberPresenceView):
 class PresenceRenewView(MemberPresenceView):
     throttle_classes = [MemberPrincipalRateThrottle]
     throttle_scope = "presence_start"
-    @extend_schema(tags=["Presence"], request=PresenceRenewSerializer, responses={200: PersonalPresenceSessionSerializer, **ERRORS})
+    @extend_schema(summary="Renew my presence session",
+                   tags=["Presence"], request=PresenceRenewSerializer, responses={200: PersonalPresenceSessionSerializer, **ERRORS})
     def post(self, request, makerspace_slug):
         space = public_space(request, makerspace_slug)
         serializer = PresenceRenewSerializer(data=request.data)
@@ -89,7 +93,8 @@ class PresenceRenewView(MemberPresenceView):
 
 
 class PresenceProjectsView(MemberPresenceView):
-    @extend_schema(tags=["Presence"], request=None, responses={200: PresenceProjectPageSerializer, **ERRORS})
+    @extend_schema(summary="List my projects for check-in",
+                   tags=["Presence"], request=None, responses={200: PresenceProjectPageSerializer, **ERRORS})
     def get(self, request, makerspace_slug):
         space = public_space(request, makerspace_slug)
         require_account(request.user, space)
@@ -99,14 +104,16 @@ class PresenceProjectsView(MemberPresenceView):
 
 
 class PresencePreferenceView(MemberPresenceView):
-    @extend_schema(tags=["Presence"], responses={200: PresencePreferenceSerializer, **ERRORS})
+    @extend_schema(summary="Get my presence display preference",
+                   tags=["Presence"], responses={200: PresencePreferenceSerializer, **ERRORS})
     def get(self, request, makerspace_slug):
         space = public_space(request, makerspace_slug)
         require_account(request.user, space)
         row = PresencePreference.objects.filter(makerspace=space, account=request.user).first()
         return Response({"hide_on_display": bool(row and row.hide_on_display)})
 
-    @extend_schema(tags=["Presence"], request=PresencePreferenceSerializer, responses={200: PresencePreferenceSerializer, **ERRORS})
+    @extend_schema(summary="Update my presence display preference",
+                   tags=["Presence"], request=PresencePreferenceSerializer, responses={200: PresencePreferenceSerializer, **ERRORS})
     def patch(self, request, makerspace_slug):
         space = public_space(request, makerspace_slug)
         serializer = PresencePreferenceSerializer(data=request.data)

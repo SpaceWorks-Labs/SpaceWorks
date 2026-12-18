@@ -46,7 +46,7 @@ class MachineEventWrite(serializers.Serializer):
 
 
 def _options(rows):
-    return [{"id": e.pk, "title": e.title, "starts_at": e.starts_at, "ends_at": e.ends_at} for e in list(rows)[:LIMIT]]
+    return [{"id": e.pk, "title": e.title, "starts_at": e.starts_at, "ends_at": e.ends_at} for e in rows[:LIMIT]]
 
 
 class MemberMachineUseEventsView(APIView):

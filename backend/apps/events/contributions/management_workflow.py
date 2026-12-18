@@ -90,6 +90,9 @@ def save_shift(*, actor, event_id, payload, shift_id=None):
     def mutate(event, locks):
         row = get_object_or_404(EventShift.objects.select_for_update(), pk=shift_id, event=event) if shift_id else (
             EventShift(event=event, makerspace_id=event.makerspace_id))
+        if shift_id and row.kind != kind:
+            old_permission = "manage_team" if row.kind == "office_hours" else "manage_volunteers"
+            event_authority.require(actor, event, old_permission)
         check_version(row, payload["expected_version"]) if shift_id else _zero(payload)
         if shift_id and (row.signups.exists() or row.bookings.filter(state="booked").exists()):
             schedule_keys = {"posting_id", "starts_at", "ends_at", "kind", "mentor_assignment_id", "state"}

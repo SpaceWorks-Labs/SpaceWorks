@@ -11,8 +11,8 @@ from apps.events.models import Event
 from apps.events.contributions import commands
 from apps.events.contributions.errors import ProgrammeError
 from apps.events.contributions.ports import ports
+from apps.events.services_core import _locked_event
 from apps.makerspaces.guards import require_module_locked
-from apps.tenant_migration.gate_runtime import boundary_tenant_write
 from .models_queue import EventHelpRequest, EventHelpAction
 
 
@@ -52,24 +52,27 @@ def expire(*, event_id, limit=100):
     Expiry remains available with the feature disabled: it only removes authority.
     No account/key rows or provider calls are made inside the event transaction.
     """
+    if limit <= 0:
+        return 0
+    limit = min(limit, 100)
     adapter = ports()
     seed = Event.objects.get(pk=event_id)
     adapter.prepare_private_write(makerspace_id=seed.makerspace_id)
-    with write_boundary(seed, command="mentoring.help_expiry.expire"):
+    with write_boundary(seed, lock_only_tenants=(),
+        pii_tenants=(seed.makerspace_id,), write_tenants=(seed.makerspace_id,),
+        command="mentoring.help_expiry.expire"):
         with transaction.atomic():
-            event = Event.objects.select_for_update().get(pk=event_id)
+            event = _locked_event(event_id)
             event.makerspace = require_module_locked(event.makerspace_id, "events")
             now, count = timezone.now(), 0
-            rows = EventHelpRequest.objects.select_for_update().filter(event=event,
+            rows = EventHelpRequest.objects.select_for_update(of=("self",)).filter(event=event,
                 state__in=["open", "claimed"]).filter(Q(expires_at__lte=now) | Q(event__ends_at__lte=now)
                 | Q(state="claimed", claim_expires_at__lte=now)
-                | Q(state="claimed", claim_expires_at__isnull=True)).order_by("pk")[:min(max(limit, 1), 100)]
+                | Q(state="claimed", claim_expires_at__isnull=True)).order_by("pk")[:limit]
             for row in rows:
                 terminal = deadline(row, event) <= now
                 if terminal or row.state == "claimed" and not live_claim(row, now):
                     release_locked(row=row, event=event, terminal=terminal,
                         kind="expired" if terminal else "lease_expired")
                     count += 1
-                    if count >= min(max(limit, 1), 100):
-                        break
             return count

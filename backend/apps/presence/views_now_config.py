@@ -5,6 +5,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.makerspaces.lookup import get_public_makerspace
 from apps.tenant_migration.gate_runtime import tenant_write
@@ -28,12 +29,14 @@ def read(space):
 
 
 class StaffNowConfigView(StaffPresenceView):
-    @extend_schema(tags=["Presence staff"], responses={200: NowConfigResponseSerializer, **ERRORS},
+    @extend_schema(summary="Get the public now page settings",
+                   tags=["Presence staff"], responses={200: NowConfigResponseSerializer, **ERRORS},
                    description="Requires manage_makerspace. Section keys: " + ", ".join(SECTIONS) + ".")
     def get(self, request, makerspace_id):
         return Response(read(staff_space(request, makerspace_id, settings=True)))
 
-    @extend_schema(tags=["Presence staff"], request=NowConfigSerializer, responses={200: NowConfigResponseSerializer, **ERRORS})
+    @extend_schema(summary="Update the public now page settings",
+                   tags=["Presence staff"], request=NowConfigSerializer, responses={200: NowConfigResponseSerializer, **ERRORS})
     def put(self, request, makerspace_id):
         space = staff_space(request, makerspace_id, settings=True)
         serializer = NowConfigSerializer(data=request.data)
@@ -45,6 +48,7 @@ class StaffNowConfigView(StaffPresenceView):
         if "refresh_seconds" in data:
             clean_refresh(data["refresh_seconds"])
         with tenant_write(space.pk):
+            space = lock_makerspace(space.pk, role="write", no_key=True)
             require_staff(request.user, space, settings=True)
             before = read(space)
             SpaceNowConfig.objects.get_or_create(makerspace=space)
@@ -64,7 +68,8 @@ class PublicNowConfigView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [PresenceTVThrottle, PresenceTVUserThrottle]
 
-    @extend_schema(tags=["Presence"], auth=[], responses={200: NowConfigResponseSerializer, **ERRORS},
+    @extend_schema(summary="Get the public now page layout",
+                   tags=["Presence"], auth=[], responses={200: NowConfigResponseSerializer, **ERRORS},
                    description="Which sections the space's public page shows, in order, and how Here now is shown.")
     def get(self, request, makerspace_slug):
         space = get_public_makerspace(makerspace_slug)

@@ -1,8 +1,7 @@
 """Versioned original artwork data. No storage, database or framework imports."""
 
+
 SEED_VERSION = 1
-CONTRACT_VERSION = 3
-STOCKS = {'a6-portrait': (105, 148), '4x6': (101.6, 152.4), '3x4': (76.2, 101.6), '4x3': (101.6, 76.2), 'cr80-portrait': (53.98, 85.6), 'cr80-landscape': (85.6, 53.98)}
 PALETTES = {'light': {'bg': '#FFF4E8', 'surface': '#F6ECE0', 'panel': '#FFFFFF', 'ink': '#142C2A', 'muted': '#5B6863', 'outline': '#828A83', 'line': '#D5D0C6', 'accent': '#006E63', 'accent-ink': '#006E63', 'accent-soft': '#E0EEEC', 'emphasis': '#FF7447', 'on-emphasis': '#142C2A', 'success': '#DFFF8F', 'on-success': '#142C2A', 'success-soft': '#FBFFF2', 'success-ink': '#536D49', 'warn': '#FFD447', 'on-warn': '#142C2A', 'warn-soft': '#FFFAE9', 'info': '#B5CDFF', 'on-info': '#142C2A', 'info-soft': '#F6F9FF', 'danger': '#B91C1C'}, 'dark': {'bg': '#142C2A', 'surface': '#193935', 'panel': '#1F433F', 'ink': '#FFF4E8', 'muted': '#C7C4BA', 'outline': '#93A198', 'line': '#4D6D67', 'accent': '#006E63', 'accent-ink': '#ABC8BC', 'accent-soft': '#1A4A45', 'emphasis': '#FF7447', 'on-emphasis': '#142C2A', 'success': '#DFFF8F', 'on-success': '#142C2A', 'success-soft': '#2C5045', 'success-ink': '#DFFF8F', 'warn': '#FFD447', 'on-warn': '#142C2A', 'warn-soft': '#2F4D40', 'info': '#B5CDFF', 'on-info': '#142C2A', 'info-soft': '#2A4D4C', 'danger': '#FCA5A5'}}
 ARTWORK = (
     {'template_id': 'certificate-foundry', 'seed_version': 1, 'theme': 'light', 'path': 'artwork/certificate-foundry.light.svg', 'sha256': '1d342aaa04eccb0819548da2f399b8269a5d1fd12ffdb2a8aa1ea84ce8e6f791', 'width': 297, 'height': 210, 'stock_support': []},

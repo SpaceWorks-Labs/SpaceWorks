@@ -25,6 +25,7 @@ from apps.tenant_migration.gate_runtime import tenant_write
 from . import calendar_feed_tokens as tokens
 from .throttles import EventCalendarFeedIpThrottle, EventCalendarFeedTokenThrottle
 from .views_calendar import CALENDAR_ERRORS, CALENDAR_SUCCESS, _calendar_response
+from apps.constants import PRIVATE_NO_STORE
 
 KINDS = {"shifts": "events.shifts_feed", "combined": "calendar.combined_feed"}
 ROUTES = {"shifts": "public-shift-calendar-feed", "combined": "public-combined-calendar-feed"}
@@ -100,7 +101,7 @@ class PersonalFeedSettingsView(APIView):
             row, raw = tokens.issue_or_rotate(space, request.user, kind)
         path = reverse(ROUTES[kind], kwargs={"makerspace_slug": space.slug, "raw_token": raw})
         return Response({"feed_url": request.build_absolute_uri(path), "token_hint": row.token_hint},
-                        headers={"Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer"})
+                        headers={"Cache-Control": PRIVATE_NO_STORE, "Referrer-Policy": "no-referrer"})
 
     @extend_schema(tags=["Member events"], summary="Revoke my shift or combined calendar link",
                    description="Audited `calendar_feed.revoked`.", request=None, responses={204: None, **ERRORS})

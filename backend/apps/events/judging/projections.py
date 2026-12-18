@@ -10,20 +10,20 @@ from .ports import runtime
 
 
 def round_calculation(round):
+    config = round.configuration
+    if not config or round.state == "draft":  # A pairwise draft keeps only its unfrozen settings here.
+        return {"algorithm_version": ALGORITHM_VERSION, "rows": [], "coverage_complete": False}
     ports = runtime()
     snapshots = {pk: ports.snapshot(pk) for pk in round.projects.values_list("snapshot_id", flat=True)}
     snapshots = {pk: snapshot for pk, snapshot in snapshots.items()
                  if snapshot.event_id == round.event_id and snapshot.eligible and snapshot.current}
+    if round.mode == "pairwise":
+        from .pairwise_projection import pairwise_calculation
+        return pairwise_calculation(round, snapshots)
     assignments = list(JudgeAssignment.objects.filter(round=round, state="scored").order_by("pk"))
     judges = {pk: ports.judge(pk) for pk in {a.judge_role_assignment_id for a in assignments}}
     valid = {a.pk: a for a in assignments if a.submission_snapshot_id in snapshots
              and eligible(judges[a.judge_role_assignment_id], snapshots[a.submission_snapshot_id], round)}
-    config = round.configuration
-    if not config or round.state == "draft":  # A pairwise draft keeps only its unfrozen settings here.
-        return {"algorithm_version": ALGORITHM_VERSION, "rows": [], "coverage_complete": False}
-    if round.mode == "pairwise":
-        from .pairwise_projection import pairwise_calculation
-        return pairwise_calculation(round, snapshots)
     if round.mode == "weighted_1_5":
         criteria = [Criterion(row["key"], Decimal(row["weight"])) for row in config["criteria"]]
         scores = JudgeScore.objects.filter(assignment_id__in=valid, submitted_at__isnull=False).order_by("pk")

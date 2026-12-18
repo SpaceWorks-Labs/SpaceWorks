@@ -8,6 +8,7 @@ from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from apps.admin_api.permissions import IsActiveStaff
+from apps.core.lock_order import makerspace_write_boundary
 from apps.audit.services import record
 from apps.events import event_authority
 from apps.events.event_permissions import EDIT_DETAILS
@@ -15,9 +16,9 @@ from apps.events.credentials.views import ERRORS, CredentialCommandSerializer
 from apps.events.profile_photos.views import private
 from apps.events.throttles import CredentialRenderThrottle
 from apps.events.serializers_staff_tools import StrictSerializer
-from .layout import STOCKS
 from .serializers import SeedPageSerializer
 from .seeds import catalogue, install_to_event
+from apps.events.constants import EVENT_CERTIFICATE_STOCKS
 
 
 class SeedSelectionSerializer(StrictSerializer):
@@ -25,7 +26,7 @@ class SeedSelectionSerializer(StrictSerializer):
     theme = serializers.ChoiceField(choices=("light", "dark"))
     seed_id = serializers.CharField(max_length=100)
     seed_version = serializers.IntegerField(min_value=1)
-    stock = serializers.ChoiceField(choices=tuple(STOCKS), allow_null=True, required=False, default=None)
+    stock = serializers.ChoiceField(choices=tuple(EVENT_CERTIFICATE_STOCKS), allow_null=True, required=False, default=None)
 
 
 class SeedInstallSerializer(SeedSelectionSerializer, CredentialCommandSerializer):
@@ -55,12 +56,13 @@ def resolve(values):
 class SeedCatalogueView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Event certificates"], parameters=[OpenApiParameter("kind", str), OpenApiParameter("theme", str), OpenApiParameter("stock", str)], responses={200: SeedPageSerializer, **ERRORS})
+    @extend_schema(summary="List default event designs",
+                   tags=["Event certificates"], parameters=[OpenApiParameter("kind", str), OpenApiParameter("theme", str), OpenApiParameter("stock", str)], responses={200: SeedPageSerializer, **ERRORS})
     def get(self, request, pk):
         event_authority.get_event(request.user, pk, EDIT_DETAILS)
         kind, theme = request.query_params.get("kind", "certificate"), request.query_params.get("theme", "light")
         stock = request.query_params.get("stock")
-        if kind not in ("certificate", "badge") or theme not in ("light", "dark") or (kind == "badge" and stock not in STOCKS):
+        if kind not in ("certificate", "badge") or theme not in ("light", "dark") or (kind == "badge" and stock not in EVENT_CERTIFICATE_STOCKS):
             raise serializers.ValidationError(gettext("Choose a supported kind, theme and badge stock."))
         rows = catalogue(kind=kind, theme=theme, stock=stock)
         return private(Response({"count": len(rows), "next": None, "previous": None, "results": rows}))
@@ -70,7 +72,8 @@ class SeedInstallView(APIView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [CredentialRenderThrottle]
 
-    @extend_schema(tags=["Event certificates"], request=SeedInstallSerializer,
+    @extend_schema(summary="Install a default event design",
+                   tags=["Event certificates"], request=SeedInstallSerializer,
                    responses={201: SeedInstalledSerializer, **ERRORS})
     def post(self, request, pk):
         event_authority.get_event(request.user, pk, EDIT_DETAILS)  # authorize before validating the body (1169)
@@ -96,7 +99,8 @@ class SeedPreviewView(APIView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [CredentialRenderThrottle]
 
-    @extend_schema(tags=["Event certificates"], request=SeedSelectionSerializer,
+    @extend_schema(summary="Preview a default event design",
+                   tags=["Event certificates"], request=SeedSelectionSerializer,
                    responses={(200, "application/pdf"): OpenApiTypes.BINARY, **ERRORS})
     def post(self, request, pk):
         event = event_authority.get_event(request.user, pk, EDIT_DETAILS)
@@ -121,6 +125,7 @@ class SeedPreviewView(APIView):
             "certificate_id": "SAMPLE"}, resource, preview=True)
         canvas.showPage()
         canvas.save()
-        record(request.user, "event.badge_design_previewed", makerspace=event.makerspace, target=event,
-            meta={"seed_id": seed["seed_id"], "seed_version": seed["seed_version"]})
+        with makerspace_write_boundary((event.makerspace_id,), role="write", pii_tenants=()):
+            record(request.user, "event.badge_design_previewed", makerspace=event.makerspace, target=event,
+                meta={"seed_id": seed["seed_id"], "seed_version": seed["seed_version"]})
         return private(HttpResponse(output.getvalue(), content_type="application/pdf"))

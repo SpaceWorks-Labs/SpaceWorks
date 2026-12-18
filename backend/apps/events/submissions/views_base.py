@@ -3,6 +3,7 @@ from uuid import UUID
 from collections.abc import Mapping
 from rest_framework.views import APIView
 from .errors import SubmissionError
+from apps.constants import PRIVATE_NO_STORE
 
 
 class PrivateSubmissionView(APIView):
@@ -32,7 +33,7 @@ class PrivateSubmissionView(APIView):
             # Submissions belong to hackathons alone: off = 404 everywhere (decision 218).
             if event is not None and not feature_enabled(event.makerspace, "events.hackathons"):
                 raise SubmissionError("not_found", 404)
-        if request.method in ("POST", "PATCH", "DELETE") and isinstance(request.data, Mapping) and "operation_id" in request.data:
+        if request.method in ("POST", "PUT", "PATCH", "DELETE") and isinstance(request.data, Mapping) and "operation_id" in request.data:
             try:
                 if UUID(str(request.data["operation_id"])) != UUID(request.headers.get("Idempotency-Key", "")):
                     raise ValueError
@@ -41,7 +42,7 @@ class PrivateSubmissionView(APIView):
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         response["Vary"] = "Cookie, Authorization"
         response["X-Content-Type-Options"] = "nosniff"
         return response

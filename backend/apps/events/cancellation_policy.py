@@ -14,6 +14,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.events.models import Event, EventRegistration
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 OVERRIDE_FIELDS = ("full_before_minutes", "partial_before_minutes", "partial_percent", "cancellation_fee")
 
@@ -38,12 +39,14 @@ def payment_event(payment):
     """The event a registration, order or venue-fee charge pays for (None for a series pass)."""
     from .models import EventOrder, EventVenueFee
     if payment.subject_type == "event_registration":
-        return Event.objects.filter(registrations__pk=payment.subject_id).first()
+        return Event.objects.filter(makerspace_id=payment.makerspace_id, registrations__pk=payment.subject_id).first()
     if payment.subject_type == "event_order":
-        order = EventOrder.objects.filter(pk=payment.subject_id).select_related("event").first()
+        order = EventOrder.objects.filter(pk=payment.subject_id, makerspace_id=payment.makerspace_id,
+            event__makerspace_id=payment.makerspace_id).select_related("event").first()
         return order.event if order else None
     if payment.subject_type == "event_venue_fee":
-        fee = EventVenueFee.objects.filter(pk=payment.subject_id).select_related("event").first()
+        fee = EventVenueFee.objects.filter(pk=payment.subject_id, makerspace_id=payment.makerspace_id,
+            event__makerspace_id=payment.makerspace_id).select_related("event").first()
         return fee.event if fee else None
     return None
 
@@ -77,7 +80,7 @@ def has_sales(event):
     """True once anything was paid for this event: a registration charge or a ticket order."""
     from apps.payments.models import Payment
     from .models import EventOrder
-    settled = (Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE)
+    settled = PAID_PAYMENT_STATUSES
     return (Payment.objects.filter(makerspace=event.makerspace, subject_type="event_registration",
                                    subject_id__in=event.registrations.values("pk"), status__in=settled).exists()
             or EventOrder.objects.filter(event=event, status=EventOrder.Status.PAID).exists())
@@ -113,9 +116,11 @@ def set_override(event, *, actor, enabled, values, policy_text=""):
     """Write the override; refuse a less generous one after the first sale."""
     from apps.audit.services import record
     from rest_framework.exceptions import ValidationError
+    from apps.makerspaces.guards import require_module_locked
     from .feature_gates import require_feature
     from .models import EventSalesSettings
     from .orders_errors import OrderRefused
+    event.makerspace = require_module_locked(event.makerspace_id, "events")
     require_feature(event, "events.refund_override")
     row, _ = EventSalesSettings.objects.select_for_update().get_or_create(
         event=event, defaults={"makerspace": event.makerspace})

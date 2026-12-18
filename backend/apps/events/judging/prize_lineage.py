@@ -25,8 +25,9 @@ def lineage_ids(award):
     """This award's pk plus every other award of the same prize and team in the event, any revision."""
     ids = [award.pk]
     team = _team(award)
-    others = EventAward.objects.filter(prize_id=award.prize_id, result__event_id=award.result.event_id).exclude(pk=award.pk)
-    return ids + [other.pk for other in others if _team(other) == team]
+    others = EventAward.objects.filter(prize_id=award.prize_id, result__event_id=award.result.event_id,
+        submission_snapshot__submission__team_id=team).exclude(pk=award.pk)
+    return ids + list(others.values_list("pk", flat=True))
 
 
 def standing_payouts(award):

@@ -54,8 +54,8 @@ class DefinitionDetail(DefinitionList):
     http_method_names = ["get", "patch", "head", "options"]
 
 
-@extend_schema_view(get=schema(response=TrackRead(many=True), page=True),
-                    post=schema(request=TrackInput, response=ResultEnvelope, status=201))
+@extend_schema_view(get=schema(summary="List event tracks", response=TrackRead(many=True), page=True),
+                    post=schema(summary="Create an event track", request=TrackInput, response=ResultEnvelope, status=201))
 class TrackList(DefinitionList):
     def get(self, request, pk):
         try:
@@ -71,7 +71,7 @@ class TrackList(DefinitionList):
             return paginated(request, rows if ids is None else rows.filter(pk__in=ids), TrackRead)
 
 
-@extend_schema_view(get=schema(response=TrackRead), patch=schema(request=TrackInput, response=ResultEnvelope))
+@extend_schema_view(get=schema(summary="Read an event track", response=TrackRead), patch=schema(summary="Update an event track", request=TrackInput, response=ResultEnvelope))
 class TrackDetail(DefinitionDetail):
     def get(self, request, pk, **kwargs):
         try:
@@ -90,24 +90,24 @@ class TrackDetail(DefinitionDetail):
             return Response(TrackRead(row).data)
 
 
-@extend_schema_view(get=schema(response=PrizeRead(many=True), page=True),
-                    post=schema(request=PrizeInput, response=ResultEnvelope, status=201))
+@extend_schema_view(get=schema(summary="List event prizes", response=PrizeRead(many=True), page=True),
+                    post=schema(summary="Create an event prize", request=PrizeInput, response=ResultEnvelope, status=201))
 class PrizeList(DefinitionList):
     kind, model, output = "prizes", HackathonPrize, PrizeRead
 
 
-@extend_schema_view(get=schema(response=PrizeRead), patch=schema(request=PrizeInput, response=ResultEnvelope))
+@extend_schema_view(get=schema(summary="Read an event prize", response=PrizeRead), patch=schema(summary="Update an event prize", request=PrizeInput, response=ResultEnvelope))
 class PrizeDetail(DefinitionDetail):
     kind, model, output, id_kwarg = "prizes", HackathonPrize, PrizeRead, "prize_id"
 
 
-@extend_schema_view(get=schema(response=RoundRead(many=True), page=True),
-                    post=schema(request=RoundInput, response=ResultEnvelope, status=201))
+@extend_schema_view(get=schema(summary="List judging rounds", response=RoundRead(many=True), page=True),
+                    post=schema(summary="Create a judging round", request=RoundInput, response=ResultEnvelope, status=201))
 class RoundList(DefinitionList):
     kind, model, output = "judging-rounds", JudgingRound, RoundRead
 
 
-@extend_schema_view(get=schema(response=RoundRead), patch=schema(request=RoundInput, response=ResultEnvelope))
+@extend_schema_view(get=schema(summary="Read a judging round", response=RoundRead), patch=schema(summary="Update a judging round", request=RoundInput, response=ResultEnvelope))
 class RoundDetail(DefinitionDetail):
     kind, model, output, id_kwarg = "judging-rounds", JudgingRound, RoundRead, "round_id"
 
@@ -120,17 +120,17 @@ class RoundAction(PrivateView):
         return Response(transition(pk, round_id, actor=request.user, action=self.action, data=request.data))
 
 
-@extend_schema_view(post=schema(request=CommandInput, response=ResultEnvelope))
+@extend_schema_view(post=schema(summary="Open a judging round", request=CommandInput, response=ResultEnvelope))
 class RoundOpen(RoundAction):
     pass
 
 
-@extend_schema_view(post=schema(request=CommandInput, response=ResultEnvelope))
+@extend_schema_view(post=schema(summary="Close a judging round", request=CommandInput, response=ResultEnvelope))
 class RoundClose(RoundAction):
     action = "close"
 
 
-@extend_schema_view(post=schema(request=FinalizeRoundInput, response=ResultEnvelope))
+@extend_schema_view(post=schema(summary="Finalize a judging round", request=FinalizeRoundInput, response=ResultEnvelope))
 class RoundFinalize(RoundAction):
     action = "finalize"
     command_permission = None  # the Event Manager finalizes (round_workflow.transition)
@@ -139,7 +139,7 @@ class RoundFinalize(RoundAction):
 class RoundAssign(PrivateView):
     command_permission = "manage_hackathon"
 
-    @schema(request=AssignInput, response=AssignmentPlanRead,
+    @schema(summary="Plan or assign judges", request=AssignInput, response=AssignmentPlanRead,
             description="Balanced deterministic plan; dry_run returns pairs, deficits, before/after loads and a plan_fingerprint "
                         "without writes; send the fingerprint back to apply exactly that plan (409 plan_changed otherwise). "
                         "existing=replace re-plans unscored assignments.")

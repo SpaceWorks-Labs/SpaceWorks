@@ -1,4 +1,5 @@
 """Post-purge cleanup keeps retrying all versions after bounded writes settle."""
+from apps.core.lock_order import lock_makerspace_rows
 from apps.operations.cloud_jobs import bounded
 from datetime import timedelta
 import logging
@@ -7,8 +8,7 @@ from django.db.models import Q
 from uuid import uuid4
 from django.utils import timezone
 from apps.events.tasks_retention import require_retention_ready
-from apps.makerspaces.models import Makerspace
-from apps.makerspaces import limits
+from apps.makerspaces.limits_usage import release_storage_locked
 from apps.tenant_migration.gate_locks import shared_boundary
 from .print_models import BadgePrintJob, BadgePrintCleanupReceipt
 from . import print_storage
@@ -20,7 +20,7 @@ def capture_purge_locked(event_ids):
     if not connection.in_atomic_block:
         raise RuntimeError("Capture print custody in the authorized purge transaction.")
     now = timezone.now()
-    for job in BadgePrintJob.objects.select_for_update().filter(event_id__in=event_ids).select_related("event").iterator(chunk_size=100):
+    for job in BadgePrintJob.objects.select_for_update(of=("self",)).filter(event_id__in=event_ids).select_related("event").iterator(chunk_size=100):
         items = [(job.object_key, job.size_bytes, job.cleaned_at)]
         items += [(r.object_key, r.size_bytes, r.cleaned_at) for r in job.resources.iterator(chunk_size=100) if r.object_key]
         for key, size, cleaned_at in items:
@@ -46,15 +46,24 @@ def cleanup_receipt(pk):
             row.save(update_fields=("lease_token", "lease_until"))
         # Storage is outside row locks. Exact locators are immutable and retries
         # remove late writes; the locked accounting mark makes release once-only.
-        print_storage.delete(original.object_key)
+        try:
+            print_storage.delete(original.object_key)
+        except Exception:
+            with transaction.atomic():
+                BadgePrintCleanupReceipt.objects.filter(pk=pk, lease_token=token,
+                    lease_until__gt=timezone.now()).update(next_attempt_at=timezone.now()+timedelta(hours=12),
+                                                          lease_token=None, lease_until=None)
+            raise
         with transaction.atomic():
-            tenant = Makerspace.objects.select_for_update().filter(pk=original.makerspace_id_snapshot).first()
+            tenant = lock_makerspace_rows(
+                (original.makerspace_id_snapshot,), role="lock_only", pii_tenants=(),
+            ).first()
             row = BadgePrintCleanupReceipt.objects.select_for_update().get(pk=pk)
             if row.lease_token != token or row.lease_until <= timezone.now():
                 return False
             if not row.released:
                 if tenant:
-                    limits.free_storage(tenant, row.size_bytes)
+                    release_storage_locked(tenant, row.size_bytes)
                 row.released = True
             row.cleaned_at = timezone.now()
             row.next_attempt_at = timezone.now()+timedelta(hours=6)
@@ -71,11 +80,5 @@ def sweep(limit=100):
         try:
             cleanup_receipt(pk)
         except Exception:
-            receipt = BadgePrintCleanupReceipt.objects.get(pk=pk)
-            with shared_boundary(receipt.makerspace_id_snapshot):
-                require_retention_ready(receipt.makerspace_id_snapshot)
-                with transaction.atomic():
-                    BadgePrintCleanupReceipt.objects.filter(pk=pk).update(
-                        next_attempt_at=timezone.now()+timedelta(hours=12))
             logger.warning("event_print_custody_cleanup_deferred", extra={"receipt_id": pk})
     return len(ids)

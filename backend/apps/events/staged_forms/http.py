@@ -14,6 +14,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 from apps.payments.event_payouts.errors import PayoutError
 from apps.payments.event_payouts.validation import PayoutValidationError
 from .policy import StagePolicyError
+from apps.constants import PRIVATE_NO_STORE
 
 
 class PrivateView(APIView):
@@ -39,7 +40,7 @@ class PrivateView(APIView):
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         response["Pragma"] = "no-cache"
         response["X-Content-Type-Options"] = "nosniff"
         response["Vary"] = "Authorization, Cookie"

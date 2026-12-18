@@ -11,11 +11,11 @@ from rest_framework import serializers
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
+from apps.core.lock_order import lock_makerspace, lock_makerspaces
 from apps.audit import services as audit
 from apps.outbound_throttles import ANTHIAS_PLAYER_THROTTLES
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import feature_off
-from apps.makerspaces.models import Makerspace
 from apps.tenant_migration.gate_runtime import tenant_write
 from . import anthias_sync
 from .anthias_client import AnthiasError, clean_host
@@ -98,7 +98,8 @@ def _apply(player, data):
 
 
 class AnthiasPlayersView(StaffPresenceView):
-    @extend_schema(tags=["Space displays"], responses={200: AnthiasPlayerListSerializer, **ERRORS},
+    @extend_schema(summary="List Anthias players",
+                   tags=["Space displays"], responses={200: AnthiasPlayerListSerializer, **ERRORS},
                    description="Players registered for this space. Passwords are never returned (`has_password` only).")
     def get(self, request, makerspace_id):
         space = staff_space(request, makerspace_id, settings=True)
@@ -107,7 +108,8 @@ class AnthiasPlayersView(StaffPresenceView):
         return Response({"enabled": enabled, "allow_private_hosts": bool(settings.ANTHIAS_ALLOW_PRIVATE_HOSTS),
                          "players": [_player_row(p) for p in rows]})
 
-    @extend_schema(tags=["Space displays"], request=AnthiasPlayerWriteSerializer, responses={201: AnthiasPlayerSerializer, **ERRORS})
+    @extend_schema(summary="Register an Anthias player",
+                   tags=["Space displays"], request=AnthiasPlayerWriteSerializer, responses={201: AnthiasPlayerSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         space = _space(request, makerspace_id)
         serializer = AnthiasPlayerWriteSerializer(data=request.data)
@@ -118,7 +120,7 @@ class AnthiasPlayersView(StaffPresenceView):
         with tenant_write(space.pk):
             require_staff(request.user, space, settings=True)
             # Serialize both quota and the hard ten-player cap, even when unlimited.
-            space = Makerspace.objects.select_for_update(no_key=True).get(pk=space.pk)
+            space = lock_makerspace(space.pk, role="write", no_key=True)
             from apps.managed_hosting.extra_quotas import check_extra_quota
             check_extra_quota(space, "anthias_players")  # decision 328a: refuses only a NEW player
             if AnthiasPlayer.objects.filter(makerspace=space).count() >= MAX_PLAYERS:
@@ -132,7 +134,8 @@ class AnthiasPlayersView(StaffPresenceView):
 
 
 class AnthiasPlayerDetailView(StaffPresenceView):
-    @extend_schema(tags=["Space displays"], request=AnthiasPlayerWriteSerializer, responses={200: AnthiasPlayerSerializer, **ERRORS})
+    @extend_schema(summary="Update an Anthias player",
+                   tags=["Space displays"], request=AnthiasPlayerWriteSerializer, responses={200: AnthiasPlayerSerializer, **ERRORS})
     def patch(self, request, makerspace_id, pk):
         space = _space(request, makerspace_id)
         serializer = AnthiasPlayerWriteSerializer(data=request.data)
@@ -141,6 +144,7 @@ class AnthiasPlayerDetailView(StaffPresenceView):
         with tenant_write(space.pk):
             require_staff(request.user, space, settings=True)
             player = _player(space, pk)
+            lock_makerspaces((space.pk,), role="write")
             player = AnthiasPlayer.objects.select_for_update().get(pk=player.pk)  # fix839: lock + fresh read
             _apply(player, data)
             player.save()
@@ -148,7 +152,8 @@ class AnthiasPlayerDetailView(StaffPresenceView):
                          meta={"fields": sorted(data)})
         return Response(_player_row(player))
 
-    @extend_schema(tags=["Space displays"], request=None, responses={204: None, 200: inline_serializer(
+    @extend_schema(summary="Remove an Anthias player",
+                   tags=["Space displays"], request=None, responses={204: None, 200: inline_serializer(
         "AnthiasRemoval", fields={"cleanup_failed_count": serializers.IntegerField(min_value=1)}), **ERRORS},
         description="Removes the player. If remote cleanup is incomplete, returns a count and invalidates exposed links.")
     def delete(self, request, makerspace_id, pk):
@@ -160,6 +165,7 @@ class AnthiasPlayerDetailView(StaffPresenceView):
             player = _player(space, pk)
             failed = anthias_sync.remove_player_assets(player)
             screen_ids = {link.display_id for link in failed}
+            lock_makerspaces((space.pk,), role="write")
             screens = list(DisplayScreen.objects.select_for_update().filter(
                 makerspace=space, pk__in=screen_ids, revoked_at__isnull=True,
             ).exclude(link_secret_enc="").order_by("pk"))
@@ -178,7 +184,8 @@ class AnthiasPlayerDetailView(StaffPresenceView):
 class AnthiasPlayerTestView(StaffPresenceView):
     throttle_classes = ANTHIAS_PLAYER_THROTTLES  # per account on top of the baseline (336(c)/(g))
 
-    @extend_schema(tags=["Space displays"], request=None, responses={200: AnthiasTestSerializer, **ERRORS},
+    @extend_schema(summary="Test an Anthias player connection",
+                   tags=["Space displays"], request=None, responses={200: AnthiasTestSerializer, **ERRORS},
                    description="Health check: reaches the player, detects its API (v2, else v1.2) and version. "
                                "Failure is a 200 with `ok: false` and a reason code, never a 5xx. Only reasons decided before "
                                "any connection are distinct (`invalid_host`, `dns_failed`, `blocked_address`, "
@@ -197,7 +204,8 @@ class AnthiasPlayerTestView(StaffPresenceView):
 class AnthiasPlayerSyncView(StaffPresenceView):
     throttle_classes = ANTHIAS_PLAYER_THROTTLES  # per account on top of the baseline (336(c)/(g))
 
-    @extend_schema(tags=["Space displays"], request=None, responses={200: AnthiasPlayerSerializer, **ERRORS},
+    @extend_schema(summary="Sync an Anthias player",
+                   tags=["Space displays"], request=None, responses={200: AnthiasPlayerSerializer, **ERRORS},
                    description="Sync now: creates, updates and deletes this player's web assets to match its screens.")
     def post(self, request, makerspace_id, pk):
         space = _space(request, makerspace_id)
@@ -206,7 +214,8 @@ class AnthiasPlayerSyncView(StaffPresenceView):
 
 
 class DisplayPlayersView(StaffPresenceView):
-    @extend_schema(tags=["Space displays"], request=DisplayPlayersSerializer, responses={200: DisplayAdminSerializer, **ERRORS},
+    @extend_schema(summary="Assign Anthias players to a display",
+                   tags=["Space displays"], request=DisplayPlayersSerializer, responses={200: DisplayAdminSerializer, **ERRORS},
                    description="Choose which players show this screen; their assets are synced after the change.")
     def put(self, request, makerspace_id, pk):
         space = _space(request, makerspace_id)

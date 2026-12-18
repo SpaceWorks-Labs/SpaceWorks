@@ -15,6 +15,8 @@ from apps.events.submissions.models_assets import HackathonParticipantAsset, Sub
 def judge_assignment(*, actor_id, event_id, snapshot_id):
     from apps.events.judging.conflicts import require_assignment
     actor = User.objects.filter(pk=actor_id).first()
+    if not event_authority._active(actor):
+        raise Http404
     now = timezone.now()
     rows = JudgeAssignment.objects.filter(event_id=event_id, judge_role_assignment__member_id=actor_id,
         submission_snapshot_id=snapshot_id, round__state="open", state__in=("assigned", "scored")).select_related("round")

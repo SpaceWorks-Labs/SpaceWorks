@@ -7,6 +7,7 @@ from rest_framework.pagination import PageNumberPagination
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
+from apps.constants import PRIVATE_NO_STORE
 from apps.events.feature_gates import require_feature
 from apps.events.invites import create_invite, revoke_invite
 from apps.events.models import Event, EventInvite
@@ -26,11 +27,11 @@ ERRORS[400] = OpenApiResponse(
 PAGE_PARAMETERS = [OpenApiParameter(name="page", type=int, location=OpenApiParameter.QUERY)]
 
 
-def paginated(request, queryset, serializer):
+def paginated(request, queryset, serializer, *, context=None):
     paginator = PageNumberPagination()
     paginator.page_size = 24
     page = paginator.paginate_queryset(queryset, request)
-    return paginator.get_paginated_response(serializer(page, many=True).data)
+    return paginator.get_paginated_response(serializer(page, many=True, context=context or {}).data)
 
 
 def manageable_event_code(actor, queryset, pk, permission=None):
@@ -44,25 +45,26 @@ def manageable_event_code(actor, queryset, pk, permission=None):
 class EventInviteListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=None, parameters=PAGE_PARAMETERS, responses={200: InviteListSerializer, **ERRORS})
+    @extend_schema(summary="List event invitations", tags=["Admin events"], request=None, parameters=PAGE_PARAMETERS, responses={200: InviteListSerializer, **ERRORS})
     def get(self, request, pk):
         event = _manageable_event(request.user, pk, MANAGE_INVITATIONS)
         require_feature(event, "events.invites")
         return paginated(request, event.invites.order_by("id"), InviteSerializer)
 
-    @extend_schema(tags=["Admin events"], request=InviteInputSerializer, responses={201: InviteSerializer, **ERRORS})
+    @extend_schema(summary="Create an event invitation", tags=["Admin events"], request=InviteInputSerializer, responses={201: InviteSerializer, **ERRORS})
     def post(self, request, pk):
         event = _manageable_event(request.user, pk, MANAGE_INVITATIONS)
         serializer = InviteInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         invite, code = create_invite(event, actor=request.user, **serializer.validated_data)
-        return Response({**InviteSerializer(invite).data, "code": code}, status=201)
+        return Response({**InviteSerializer(invite).data, "code": code}, status=201,
+                        headers={"Cache-Control": PRIVATE_NO_STORE})
 
 
 class EventInviteRevokeView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=EmptyActionSerializer, responses={200: InviteSerializer, **ERRORS})
+    @extend_schema(summary="Revoke an event invitation", tags=["Admin events"], request=EmptyActionSerializer, responses={200: InviteSerializer, **ERRORS})
     def post(self, request, pk):
         invite = manageable_event_code(request.user, EventInvite.objects.all(), pk, MANAGE_INVITATIONS)
         serializer = EmptyActionSerializer(data=request.data)

@@ -25,8 +25,8 @@ from .scanning import scan
 from .probing import probe_video
 from .storage_promotion import existing, promote
 from .storage_cleanup import delete_keys
+from apps.events.constants import SUBMISSION_ASSET_RETIREMENT_STATES
 
-TERMINAL = {"aborted", "rejected", "quarantined", "expiring", "expired", "deleting"}
 logger = logging.getLogger(__name__)
 
 
@@ -65,7 +65,7 @@ class AssetJob:
                 last_renewed = timezone.now()
         self.storage.on_progress = heartbeat
         try:
-            if asset.state in TERMINAL:
+            if asset.state in SUBMISSION_ASSET_RETIREMENT_STATES:
                 return self.cleanup(asset)
             if asset.state == "reserved":
                 descriptor, upload_id, part_size = self.storage.initialize(asset, now=timezone.now())
@@ -87,7 +87,7 @@ class AssetJob:
             result, spec = validate_upload(reader, extension=asset.extension,
                 group="fab-2d" if self.participant else asset.kind, subtype=asset.subtype, effective_cap=asset.effective_cap)
             self.edit(lambda a, w, c: None)  # Renew between bounded phases.
-            digest = self.storage.digest(frozen)
+            original_digest = digest = self.storage.digest(frozen)
             scanned = scan(reader, **scan_options)
             if scanned.status == "infected":
                 def infected(a, w, ctx):
@@ -132,7 +132,7 @@ class AssetJob:
                 charge(usage, a, final.size)
                 boundary().storage_pool_locked(context=ctx, asset=a, operation="charge", bytes=final.size)
                 a.state, a.actual_bytes, a.sha256 = "ready", final.size, digest
-                a.original_sha256 = self.storage_digest  # Hash saved outside locks.
+                a.original_sha256 = original_digest
                 a.canonical_mime, a.manifest, a.media_metadata = result.mime, manifest_json(result.manifest), metadata
                 a.subtype = result.subtype
                 a.scan_backend, a.scan_status, a.scan_version = scanned.backend, scanned.status, scanned.version
@@ -145,7 +145,6 @@ class AssetJob:
                 record(self.actor, "event.asset_ready", makerspace=ctx.event.makerspace, target=a,
                        meta={"bytes": final.size, "sha256": digest})
                 _done(w, "pending")  # Temporary-copy cleanup must survive a crash.
-            self.storage_digest = self.storage.digest(frozen)
             self.edit(ready, publish=True)
             return {"asset_id": asset.pk, "state": "ready"}
         except (SubmissionError, FormatError) as exc:

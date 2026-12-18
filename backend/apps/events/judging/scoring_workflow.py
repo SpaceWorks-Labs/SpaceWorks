@@ -105,6 +105,8 @@ def rank(event_id, assignment_id, *, actor, data):
                 row.state = "scored"
                 row.version += 1
                 row.save()
+                if row.pk == assignment.pk:
+                    assignment = row
             audit(event, actor, "ranking_submitted", ballot, count=len(rows), round_id=round.pk)
             return envelope(assignment, ballot_id=ballot.pk)
         return command(event, actor, values, path=f"judge-assignments/{assignment_id}/rank", run=run)

@@ -17,7 +17,7 @@ def summary(team):
 
 
 class InviteView(MemberCommandView):
-    @extend_schema(tags=["Event teams"], request=InviteInput, responses={200: PolymorphicProxySerializer(component_name="ProgrammeInviteResult", serializers=[InviteSerializer, AggregateSerializer], resource_type_field_name=None), **ERRORS})
+    @extend_schema(summary="Issue or revoke team invitations", tags=["Event teams"], request=InviteInput, responses={200: PolymorphicProxySerializer(component_name="ProgrammeInviteResult", serializers=[InviteSerializer, AggregateSerializer], resource_type_field_name=None), **ERRORS})
     def post(self, request, makerspace_id, pk, team_id):
         self.team_target(request, makerspace_id, pk)
         row, token = team_invitations.invite(event_id=pk, team_id=team_id, actor=request.user, data=self.command_data(request, InviteInput))
@@ -30,7 +30,7 @@ class InviteView(MemberCommandView):
 
 
 class JoinRequestView(MemberCommandView):
-    @extend_schema(tags=["Event teams"], request=CommandInput, responses={200: AggregateSerializer, **ERRORS})
+    @extend_schema(summary="Request to join a team", tags=["Event teams"], request=CommandInput, responses={200: AggregateSerializer, **ERRORS})
     def post(self, request, makerspace_id, pk, team_id):
         self.team_target(request, makerspace_id, pk)
         team = team_invitations.join_request(event_id=pk, team_id=team_id, actor=request.user, data=self.command_data(request, CommandInput))
@@ -38,9 +38,9 @@ class JoinRequestView(MemberCommandView):
 
 
 class AcceptView(MemberCommandView):
-    @extend_schema(tags=["Event teams"], request=AcceptInput, responses={200: TeamSerializer, **ERRORS})
+    @extend_schema(summary="Accept a team invitation or join request", tags=["Event teams"], request=AcceptInput, responses={200: TeamSerializer, **ERRORS})
     def post(self, request, makerspace_id, pk, team_id):
-        event, config = self.team_target(request, makerspace_id, pk)
+        _, config = self.team_target(request, makerspace_id, pk)
         team = team_invitations.accept(event_id=pk, team_id=team_id, actor=request.user, data=self.command_data(request, AcceptInput))
         return Response(project_team(team, actor=request.user, config=config))
 
@@ -49,14 +49,14 @@ class DeclineRequestView(MemberCommandView):
     @extend_schema(tags=["Event teams"], request=DeclineRequestInput, responses={200: TeamSerializer, **ERRORS},
                    summary="The leader declines a request to join the team")
     def post(self, request, makerspace_id, pk, team_id):
-        event, config = self.team_target(request, makerspace_id, pk)
+        _, config = self.team_target(request, makerspace_id, pk)
         team = team_invitations.decline(event_id=pk, team_id=team_id, actor=request.user,
                                         data=self.command_data(request, DeclineRequestInput))
         return Response(project_team(team, actor=request.user, config=config))
 
 
 class LeaveView(MemberCommandView):
-    @extend_schema(tags=["Event teams"], request=LeaveInput, responses={200: AggregateSerializer, **ERRORS})
+    @extend_schema(summary="Leave an event team", tags=["Event teams"], request=LeaveInput, responses={200: AggregateSerializer, **ERRORS})
     def post(self, request, makerspace_id, pk, team_id):
         self.team_target(request, makerspace_id, pk)
         team = team_lifecycle.leave(event_id=pk, team_id=team_id, actor=request.user, data=self.command_data(request, LeaveInput))
@@ -64,7 +64,7 @@ class LeaveView(MemberCommandView):
 
 
 class CancelView(MemberCommandView):
-    @extend_schema(tags=["Event teams"], request=WithdrawalInput, responses={200: AggregateSerializer, **ERRORS})
+    @extend_schema(summary="Disband an event team", tags=["Event teams"], request=WithdrawalInput, responses={200: AggregateSerializer, **ERRORS})
     def post(self, request, makerspace_id, pk, team_id):
         self.team_target(request, makerspace_id, pk)
         team = team_lifecycle.leave(event_id=pk, team_id=team_id, actor=request.user,
@@ -73,9 +73,9 @@ class CancelView(MemberCommandView):
 
 
 class LockView(MemberCommandView):
-    @extend_schema(tags=["Event teams"], request=CommandInput, responses={200: TeamSerializer, **ERRORS})
+    @extend_schema(summary="Lock an event team roster", tags=["Event teams"], request=CommandInput, responses={200: TeamSerializer, **ERRORS})
     def post(self, request, makerspace_id, pk, team_id):
-        event, config = self.team_target(request, makerspace_id, pk)
+        _, config = self.team_target(request, makerspace_id, pk)
         team = team_lifecycle.lock(event_id=pk, team_id=team_id, actor=request.user, data=self.command_data(request, CommandInput))
         return Response(project_team(team, actor=request.user, config=config))
 
@@ -84,7 +84,7 @@ class HandoverView(MemberCommandView):
     @extend_schema(tags=["Event teams"], request=HandoverInput, responses={200: TeamSerializer, **ERRORS},
                    summary="The leader hands the team to another active member")
     def post(self, request, makerspace_id, pk, team_id):
-        event, config = self.team_target(request, makerspace_id, pk)
+        _, config = self.team_target(request, makerspace_id, pk)
         team = team_lifecycle.transfer_leadership(event_id=pk, team_id=team_id, actor=request.user,
                                                   data=self.command_data(request, HandoverInput))
         return Response(project_team(team, actor=request.user, config=config))
@@ -94,7 +94,7 @@ class RemoveMemberView(MemberCommandView):
     @extend_schema(tags=["Event teams"], request=RemoveMemberInput, responses={200: TeamSerializer, **ERRORS},
                    summary="The leader removes a member while the roster is open")
     def post(self, request, makerspace_id, pk, team_id):
-        event, config = self.team_target(request, makerspace_id, pk)
+        _, config = self.team_target(request, makerspace_id, pk)
         team = team_lifecycle.remove_member(event_id=pk, team_id=team_id, actor=request.user,
                                             data=self.command_data(request, RemoveMemberInput))
         return Response(project_team(team, actor=request.user, config=config))

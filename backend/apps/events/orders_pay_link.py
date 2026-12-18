@@ -8,6 +8,7 @@ bearer pay link (those are for account-less charges only): the guest signs in to
 """
 
 from django.utils.translation import gettext
+from apps.core.lock_order import makerspace_write_boundary
 from apps.audit.services import record
 
 
@@ -33,13 +34,14 @@ def pay_link(registration, *, actor, send=False):
             url = ""
     url = url or member_payments_url(payment.makerspace)
     event, member = registration.event, registration.member
-    if send:
-        text = (f"{event.makerspace.name} added you to {event.title}. Your ticket costs "
-                f"{payment.currency.upper()} {payment.amount}.\nSign in and pay here: {url}\n")
-        direct_mail_unless_routed(space=event.makerspace, source_kind="events.ticket_pay_link", row=payment,
-                                  revision=str(payment.pk), event="ticket_pay_link", owner=member,
-                                  to_email=member.email, subject=gettext('Payment for {title}').format(title=event.title), text=text,
-                                  stream="events", audience="requester", feature="", persist_body=False)
-    record(actor, "event.pay_link_issued", makerspace=event.makerspace, target=registration,
-           meta={"registration_id": registration.pk, "payment_id": payment.pk, "emailed": bool(send)})
+    with makerspace_write_boundary((event.makerspace_id,), role="write", pii_tenants=()):
+        record(actor, "event.pay_link_issued", makerspace=event.makerspace, target=registration,
+               meta={"registration_id": registration.pk, "payment_id": payment.pk, "emailed": bool(send)})
+        if send:
+            text = (f"{event.makerspace.name} added you to {event.title}. Your ticket costs "
+                    f"{payment.currency.upper()} {payment.amount}.\nSign in and pay here: {url}\n")
+            direct_mail_unless_routed(space=event.makerspace, source_kind="events.ticket_pay_link", row=payment,
+                                      revision=str(payment.pk), event="ticket_pay_link", owner=member,
+                                      to_email=member.email, subject=gettext('Payment for {title}').format(title=event.title), text=text,
+                                      stream="events", audience="requester", feature="", persist_body=False)
     return url

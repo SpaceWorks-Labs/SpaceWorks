@@ -1,3 +1,6 @@
 """Versioned, inert programme interfaces. Importing these enables no feature."""
 
-CONTRACT_VERSION = 3
+from apps.events.constants import EVENT_PROGRAMME_CONTRACT_VERSION
+
+CONTRACT_VERSION = EVENT_PROGRAMME_CONTRACT_VERSION
+

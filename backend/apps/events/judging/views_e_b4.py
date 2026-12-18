@@ -37,7 +37,7 @@ def _lines(columns, rows):
 
 
 class ScoresExport(PrivateView):
-    @extend_schema(tags=["Event programme judging"], responses={(200, "text/csv"): OpenApiTypes.STR, **ERRORS},
+    @extend_schema(summary="Export judging scores as CSV", tags=["Event programme judging"], responses={(200, "text/csv"): OpenApiTypes.STR, **ERRORS},
                    parameters=[OpenApiParameter("round", int, OpenApiParameter.QUERY)],
                    description="Stream the judging scores as CSV: rank, reviews, raw and adjusted score, one "
                                "average per criterion and the judges who scored. Never comments, notes or emails. "
@@ -49,9 +49,12 @@ class ScoresExport(PrivateView):
         event = admin_event(request, pk, "manage_hackathon")
         require_capability(event, SCORES_EXPORT)
         raw = request.query_params.get("round")
-        if raw not in (None, "") and not str(raw).isdigit():
-            raise ValidationError({"round": gettext("Use a round id.")})
-        round_id = int(raw) if raw not in (None, "") else None
+        try:
+            if raw and not raw.isdecimal():
+                raise ValueError
+            round_id = int(raw) if raw else None
+        except ValueError:
+            raise ValidationError({"round": gettext("Use a round id.")}) from None
         columns = exports.scores_columns(event, round_id)
         rows = list(exports.scores_rows(event, round_id=round_id,
                                         names_visible=pii_visible(request.user, event.makerspace_id)))
@@ -65,7 +68,7 @@ class ScoresExport(PrivateView):
 class ResultsUnpublish(PrivateView):
     command_permission = None  # the Event Manager withdraws results
 
-    @schema(request=CommandInput, response=ResultEnvelope,
+    @schema(summary="Withdraw published results", request=CommandInput, response=ResultEnvelope,
             description="Withdraw the published results (expected_version is the published result's version). "
                         "Unsent announcements are cancelled; 409 not_published or results_in_use once prizes "
                         "were paid or claimed. Publish again to re-announce; nobody is emailed twice.")

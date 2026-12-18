@@ -91,6 +91,9 @@ def export_role_owner(*, actor, row):
     from apps.tenant_migration.gate_runtime import boundary_tenant_write
     with boundary_tenant_write(row.makerspace_id), transaction.atomic():
         with ports().fences(tenant_ids=(row.makerspace_id,), account_ids=(actor.pk,)):
+            from apps.core.lock_order import lock_makerspaces
+
+            lock_makerspaces((row.makerspace_id,), role="write", pii_tenants=())
             require_owner(actor.pk, subject)
             record(actor, "event.role.owner_exported", makerspace=row.makerspace, target=row,
                    meta={"event_id": row.event_id})

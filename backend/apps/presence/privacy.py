@@ -1,6 +1,7 @@
 """Display consent is independent of profile publication consent."""
 from django.http import Http404
 
+from apps.core.lock_order import lock_makerspaces
 from apps.accounts.staff_identity import has_staff_role
 from apps.audit import services as audit
 from apps.tenant_migration.gate_runtime import tenant_write
@@ -17,6 +18,7 @@ def settings_for(space):
 def update_settings(actor, space, values):
     with tenant_write(space.pk):
         require_staff(actor, space, settings=True)
+        lock_makerspaces((space.pk,), role="write")
         row, _ = PresenceSettings.objects.get_or_create(makerspace=space)
         row = PresenceSettings.objects.select_for_update().get(pk=row.pk)
         changes = {}

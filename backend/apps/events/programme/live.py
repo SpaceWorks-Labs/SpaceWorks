@@ -2,12 +2,12 @@
 
 from datetime import timedelta
 
-from django.db.models import Count, Max
+from django.db.models import Count, Exists, Max, OuterRef
 from django.utils import timezone
 
 from apps.events import event_authority
 from apps.events.event_permissions import CHECK_IN
-from apps.events.models_attendance import EventCheckInEvent
+from apps.events.models_attendance import EventAttendanceCorrection, EventCheckInEvent
 from .aggregate import aggregate
 
 
@@ -15,10 +15,17 @@ BUCKET = timedelta(minutes=15)
 MAX_BUCKETS = 96
 
 
+def valid_checkins():
+    # Undo retains evidence. A later check-in can make the registration attended again.
+    corrected = EventAttendanceCorrection.objects.filter(
+        event_id=OuterRef("event_id"), registration_id=OuterRef("registration_id"),
+        invalidated_through_checkin_id__gte=OuterRef("pk"),
+    )
+    return EventCheckInEvent.objects.filter(~Exists(corrected))
+
+
 def attendance_times(event, *, since=None, until=None):
-    # Undo retains evidence; exclude registrations whose current state is no longer attended.
-    rows = EventCheckInEvent.objects.filter(event=event, registration__event=event,
-                                           registration__status="attended")
+    rows = valid_checkins().filter(event=event, registration__event=event, registration__status="attended")
     rows = rows.values("registration_id").annotate(at=Max("attended_at"))
     if since is not None:
         rows = rows.filter(at__gte=since)

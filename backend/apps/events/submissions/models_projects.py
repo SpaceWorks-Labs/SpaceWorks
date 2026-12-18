@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 from .pii import PrivateDocumentMixin
+from apps.events.constants import SUBMISSION_STATUSES, SUBMISSION_TRIAGE_STATUSES
 
 
 class HackathonSubmission(PrivateDocumentMixin, models.Model):
@@ -36,9 +37,8 @@ class HackathonSubmission(PrivateDocumentMixin, models.Model):
 
     class Meta:
         app_label = "events"
-        constraints = [models.CheckConstraint(condition=models.Q(state__in=["draft", "submitted", "locked",
-            "under_review", "judged", "disqualified", "withdrawn"]), name="submission_valid_state"),
-            models.CheckConstraint(condition=models.Q(triage__in=["pending", "eligible", "ineligible", "hidden"]),
+        constraints = [models.CheckConstraint(condition=models.Q(state__in=list(SUBMISSION_STATUSES)), name="submission_valid_state"),
+            models.CheckConstraint(condition=models.Q(triage__in=list(SUBMISSION_TRIAGE_STATUSES)),
                                    name="submission_valid_triage")]
 
 

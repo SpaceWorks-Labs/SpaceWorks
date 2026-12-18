@@ -1,4 +1,5 @@
 """Permanent locator custody and leased, post-purge byte reconciliation."""
+from apps.core.lock_order import lock_makerspace_rows
 from apps.operations.cloud_jobs import bounded
 from datetime import timedelta
 import logging
@@ -8,7 +9,6 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.events.tasks_retention import require_retention_ready
-from apps.makerspaces.models import Makerspace
 from apps.makerspaces.storage_events_programme import provider_delta, settle
 from apps.tenant_migration.gate_locks import shared_boundary
 from .errors import SubmissionError
@@ -51,7 +51,7 @@ def reconcile(receipt_id, *, storage, now=None):
             code = "storage_cleanup_pending"
         with transaction.atomic():
             # Tenant before child accounting. A purged tenant is expected absent.
-            Makerspace.objects.select_for_update().filter(pk=row.makerspace_id_snapshot).first()
+            lock_makerspace_rows((row.makerspace_id_snapshot,), role="lock_only", pii_tenants=()).first()
             row = EventAssetObligation.objects.select_for_update().get(pk=receipt_id)
             if row.lease_token != token or row.lease_until <= timezone.now():
                 raise SubmissionError("lease_lost", 409)

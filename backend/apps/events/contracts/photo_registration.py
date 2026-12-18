@@ -65,7 +65,10 @@ def team_surface(*, event_id, member_id):
     try:
         runtime().require_programme(event, gallery=True)
         for entry in GalleryEntry.objects.filter(event_id=event_id, hidden_at=None, publication__active=True):
-            snapshot, _ = live_entry(entry)
+            try:
+                snapshot, _ = live_entry(entry)
+            except Http404:
+                continue  # Consent on a different entry cannot hide this member's live entry.
             if member_id in snapshot.member_ids and HackathonTeamMember.objects.filter(event_id=event_id,
                     team_id=snapshot.team_id, member_id=member_id, state="active").exists():
                 return True

@@ -16,6 +16,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.core.lock_order import makerspace_write_boundary
 from apps.accounts.pii_presentation import PiiMaskingSerializerMixin, require_pii_access
 from apps.admin_api.request_parsing import require_object
 from apps.openapi_errors import errors
@@ -30,6 +31,7 @@ from .id_cards_openapi import (
 from . import id_cards
 from .event_permissions import CHECK_IN, EDIT_DETAILS
 from .models import Event, EventIdCard
+from apps.constants import PRIVATE_NO_STORE
 
 TAGS = ["Event ID cards"]
 
@@ -220,10 +222,11 @@ class EventCardScanView(APIView):
             updated = check_in(event, confirmable[0], request.user)[0]
             checked = updated.pk
             rows = [updated if row.pk == checked else row for row in rows]
-            audit.record(request.user, "card.scanned_for_checkin", makerspace=event.makerspace, target=confirmable[0],
-                         meta={"place": "event_door", "event_id": event.pk, "registration_id": checked})
+            with makerspace_write_boundary((event.makerspace_id,), role="write", pii_tenants=()):
+                audit.record(request.user, "card.scanned_for_checkin", makerspace=event.makerspace, target=confirmable[0],
+                             meta={"place": "event_door", "event_id": event.pk, "registration_id": checked})
         response = Response({"checked_in": checked, "registrations": [
             {"registration_id": row.pk, "name": row.name, "status": row.status,
              "confirmable": row.status == "registered"} for row in rows]})
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response

@@ -10,12 +10,12 @@ error, because a badge must still print at the desk.
 import logging
 
 from zoneinfo import ZoneInfo
+from apps.events.constants import BADGE_FIELD_VALUE_MAX_LENGTH
 
 
 logger = logging.getLogger(__name__)
 
 LIVE_TAGS = ("date", "time", "venue", "ticket_type", "seat", "zone")
-MAX_VALUE = 120
 
 
 def event_clock(event):
@@ -65,13 +65,13 @@ def live_values(event, registration, tags):
             start, end = _local(event, event.starts_at), _local(event, event.ends_at)
             values["time"] = f"{start:%H:%M} – {end:%H:%M}"
         if "venue" in wanted:
-            values["venue"] = (event.location or event.venue_address or "")[:MAX_VALUE]
+            values["venue"] = (event.location or event.venue_address or "")[:BADGE_FIELD_VALUE_MAX_LENGTH]
         if "ticket_type" in wanted:
-            values["ticket_type"] = registration.ticket_type.name[:MAX_VALUE] if registration.ticket_type_id else ""
+            values["ticket_type"] = registration.ticket_type.name[:BADGE_FIELD_VALUE_MAX_LENGTH] if registration.ticket_type_id else ""
         if "seat" in wanted:
             values["seat"] = _seat(registration)
         if "zone" in wanted:
-            values["zone"] = _zone(event, registration)[:MAX_VALUE]
+            values["zone"] = _zone(event, registration)[:BADGE_FIELD_VALUE_MAX_LENGTH]
     except Exception:  # a badge prints even when one lookup fails; the field is left empty
         logger.warning("badge_live_fields_failed", extra={"event_id": event.pk, "registration_id": registration.pk})
     return values

@@ -13,6 +13,7 @@ from rest_framework.exceptions import APIException
 from django.utils.translation import gettext
 from .audience_default import needs_fallback
 from .venue_state import venue_state
+from apps.bookings.constants import LIVE_BOOKING_STATUSES
 
 
 class VenueBlocked(APIException):
@@ -34,7 +35,10 @@ def room_capacity_warning(event, space_capacity):
 
 
 def _fee_disclosure(event):
+    from apps.makerspaces.platform import feature_enabled
     from .models import EventVenueFee
+    if not feature_enabled(event.makerspace, "events.venue_fees"):
+        return None
     fee = EventVenueFee.objects.filter(event=event, status=EventVenueFee.Status.CONFIGURED).first()
     if fee is None:
         return None
@@ -53,9 +57,9 @@ def publish_check(event):
     warnings = []
     if venue["state"] == "pending":
         warnings.append({"code": "venue_pending"})
-    if venue["state"] in ("pending", "confirmed") and venue.get("coverage") == "not_covered":
+    if venue["state"] in LIVE_BOOKING_STATUSES and venue.get("coverage") == "not_covered":
         warnings.append({"code": "venue_not_covered"})
-    capacity = room_capacity_warning(event, _room_capacity(venue)) if venue["state"] in ("pending", "confirmed") else None
+    capacity = room_capacity_warning(event, _room_capacity(venue)) if venue["state"] in LIVE_BOOKING_STATUSES else None
     if capacity:
         warnings.append(capacity)
     if needs_fallback(event):

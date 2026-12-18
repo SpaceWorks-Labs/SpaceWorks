@@ -69,7 +69,7 @@ class EventEquipmentDeskView(APIView):
     authentication_classes = [SpaceWorksJWTAuthentication]
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], responses={
+    @extend_schema(summary="Get the event equipment desk", tags=["Admin events"], responses={
         200: EventEquipmentDeskSerializer, 401: OpenApiResponse(description="Authentication required."),
         403: OpenApiResponse(description="Staff or origin authority required."), 404: NOT_FOUND,
     }, description="Event-linked reviewed loans for the event-day desk: accepted (ready to issue), "
@@ -84,7 +84,7 @@ class EventEquipmentDeskView(APIView):
                 data[key] = AdminRequestSerializer(rows, many=True, context={"request": request}).data
         return Response(data)
 
-    @extend_schema(tags=["Admin events"], request=EventReturnWindowInput, auth=[{"jwtAuth": []}], responses={
+    @extend_schema(summary="Set the event equipment return window", tags=["Admin events"], request=EventReturnWindowInput, auth=[{"jwtAuth": []}], responses={
         200: EventReturnWindowInput, 401: OpenApiResponse(description="Authentication required."),
         403: OpenApiResponse(description="Session staff authority required."), 404: NOT_FOUND,
     }, description="Sets the event's equipment return window (decision 221b). Applies to loans issued after "
@@ -128,7 +128,7 @@ class MemberEventEquipmentSerializer(serializers.Serializer):
 class MemberEventEquipmentView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Member events"], responses={
+    @extend_schema(summary="Get my event equipment requests", tags=["Member events"], responses={
         200: MemberEventEquipmentSerializer, 401: OpenApiResponse(description="Authentication required."),
         404: NOT_FOUND,
     }, description="The caller's own equipment requests linked to the event of one of their own "

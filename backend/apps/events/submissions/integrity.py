@@ -17,10 +17,13 @@ def github_request_url(repo_url, kickoff):
     if provider != "github" or parts.hostname != "github.com" or len(path) != 2:
         raise SubmissionError("invalid_github_repository")
     import re
-    if any(not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", item) or item in {".", ".."} for item in path):
+    owner, repository = path
+    repository = repository.removesuffix(".git")
+    if len(path[1]) > 100 or any(not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", item) or item in {".", ".."}
+           for item in (owner, repository)):
         raise SubmissionError("invalid_github_repository")
     from urllib.parse import urlencode
-    return f"https://api.github.com/repos/{path[0]}/{path[1].removesuffix('.git')}/commits?" + urlencode(
+    return f"https://api.github.com/repos/{owner}/{repository}/commits?" + urlencode(
         {"per_page": 1, "until": kickoff.isoformat()})
 
 

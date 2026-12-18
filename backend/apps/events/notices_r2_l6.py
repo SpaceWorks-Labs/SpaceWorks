@@ -47,10 +47,20 @@ def _copy(order, event_name, extra):
     return (f"Update on your order for {title}", f"There is an update on your order #{order.pk}.")
 
 
+def _current(order, event_name):
+    if event_name != "order_payment_reminder":
+        return True
+    from apps.makerspaces.platform import feature_enabled
+    from .models import EventOrder
+    return (order.status == EventOrder.Status.PENDING
+            and feature_enabled(order.makerspace, "events.orders")
+            and not feature_enabled(order.makerspace, "billing.reminders"))
+
+
 @deferred_fanout()
 def order_notice(order, event_name, **extra):
     from apps.integrations.recipients_owners import eligible_owner
-    if event_name not in EVENTS or not eligible_owner(order.makerspace, order.buyer_id):
+    if event_name not in EVENTS or not _current(order, event_name) or not eligible_owner(order.makerspace, order.buyer_id):
         return None
     subject, text = _copy(order, event_name, extra)
     revision = str(extra.get("revision") or (getattr(extra.get("event"), "pk", None) or order.status))[:64]
@@ -69,7 +79,8 @@ def order_eligible(envelope):
     order = EventOrder.objects.select_related("makerspace").filter(pk=envelope.context.get("order_id")).first()
     return bool(order and str(order.pk) == str(envelope.source_id) and order.buyer_id == envelope.recipient_id
                 and order.makerspace_id == envelope.makerspace_id and envelope.audience == "requester"
-                and is_servable(order.makerspace) and module_enabled(order.makerspace, "events"))
+                and is_servable(order.makerspace) and module_enabled(order.makerspace, "events")
+                and _current(order, envelope.event))
 
 
 def register():

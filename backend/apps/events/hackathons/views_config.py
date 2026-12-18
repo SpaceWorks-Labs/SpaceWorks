@@ -16,7 +16,7 @@ class ConfigView(AdminView):
     permission = None
     throttle_classes = [ProgrammeCommandThrottle]
 
-    @extend_schema(tags=["Event programme"], request=None, responses={200: ConfigSerializer, **ERRORS})
+    @extend_schema(summary="Read hackathon settings", tags=["Event programme"], request=None, responses={200: ConfigSerializer, **ERRORS})
     def get(self, request, pk):
         event = event_authority.get_event(request.user, pk, None)
         from .admission_feature import admission_enabled
@@ -29,7 +29,7 @@ class ConfigView(AdminView):
                                  "attendance_required": ports().default_attendance_required(event=event)})
         return Response(admission_config.project(config))
 
-    @extend_schema(tags=["Event programme"], request=ConfigInput, responses={200: ConfigSerializer, **ERRORS})
+    @extend_schema(summary="Update hackathon settings", tags=["Event programme"], request=ConfigInput, responses={200: ConfigSerializer, **ERRORS})
     def patch(self, request, pk):
         event_authority.get_event(request.user, pk, None)
         row = admission_config.update(event_id=pk, actor=request.user, data=self.command_data(request, ConfigInput))

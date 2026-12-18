@@ -59,6 +59,10 @@ def organizer_event_q(actor, *, event_prefix=""):
 
 def can_manage_event(actor, event) -> bool:
     """Authorize one event without widening authority over its venue."""
+    from .event_authority import _active
+
+    if not _active(actor):
+        return False
     if rbac.can(actor, rbac.Action.MANAGE_EVENTS, event.makerspace_id):
         return True
     if (_is_superadmin(actor) or is_native_session(actor)

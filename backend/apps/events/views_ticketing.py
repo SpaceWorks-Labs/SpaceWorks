@@ -26,13 +26,13 @@ from apps.events.serializers_ticketing import (
 class EventTicketListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=None, parameters=PAGE_PARAMETERS, responses={200: TicketListSerializer, **ERRORS})
+    @extend_schema(summary="List event ticket types", tags=["Admin events"], request=None, parameters=PAGE_PARAMETERS, responses={200: TicketListSerializer, **ERRORS})
     def get(self, request, pk):
         event = _manageable_event(request.user, pk, MANAGE_REGISTRATIONS)
         require_feature(event, "events.ticket_types")
         return paginated(request, event.ticket_types.order_by("id"), TicketSerializer)
 
-    @extend_schema(tags=["Admin events"], request=TicketInputSerializer, responses={201: TicketSerializer, **ERRORS})
+    @extend_schema(summary="Create an event ticket type", tags=["Admin events"], request=TicketInputSerializer, responses={201: TicketSerializer, **ERRORS})
     def post(self, request, pk):
         event = _manageable_event(request.user, pk)
         serializer = TicketInputSerializer(data=request.data)
@@ -44,13 +44,13 @@ class EventTicketListView(APIView):
 class EventPromoListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=None, parameters=PAGE_PARAMETERS, responses={200: PromoListSerializer, **ERRORS})
+    @extend_schema(summary="List event promotion codes", tags=["Admin events"], request=None, parameters=PAGE_PARAMETERS, responses={200: PromoListSerializer, **ERRORS})
     def get(self, request, pk):
         event = _manageable_event(request.user, pk)
         require_feature(event, "events.promo_codes")
         return paginated(request, event.promo_codes.order_by("id"), PromoSerializer)
 
-    @extend_schema(tags=["Admin events"], request=PromoInputSerializer, responses={201: PromoSerializer, **ERRORS})
+    @extend_schema(summary="Create an event promotion code", tags=["Admin events"], request=PromoInputSerializer, responses={201: PromoSerializer, **ERRORS})
     def post(self, request, pk):
         event = _manageable_event(request.user, pk)
         serializer = PromoInputSerializer(data=request.data)
@@ -62,7 +62,7 @@ class EventPromoListView(APIView):
 class EventPromoRevokeView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=EmptyActionSerializer, responses={200: PromoSerializer, **ERRORS})
+    @extend_schema(summary="Revoke an event promotion code", tags=["Admin events"], request=EmptyActionSerializer, responses={200: PromoSerializer, **ERRORS})
     def post(self, request, pk):
         promo = manageable_event_code(request.user, EventPromoCode.objects.all(), pk)
         serializer = EmptyActionSerializer(data=request.data)
@@ -73,13 +73,13 @@ class EventPromoRevokeView(APIView):
 class EventCategoryListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=None, parameters=PAGE_PARAMETERS, responses={200: CategoryListSerializer, **ERRORS})
+    @extend_schema(summary="List event ticket categories", tags=["Admin events"], request=None, parameters=PAGE_PARAMETERS, responses={200: CategoryListSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         space = _visible_makerspace(request.user, makerspace_id)
         rows = rbac.scope_by_action(request.user, rbac.Action.MANAGE_EVENTS, EventCategory.objects.all()).filter(makerspace=space)
         return paginated(request, rows, CategorySerializer)
 
-    @extend_schema(tags=["Admin events"], request=CategoryInputSerializer, responses={201: CategorySerializer, **ERRORS})
+    @extend_schema(summary="Create an event ticket category", tags=["Admin events"], request=CategoryInputSerializer, responses={201: CategorySerializer, **ERRORS})
     @transaction.atomic
     def post(self, request, makerspace_id):
         from apps.makerspaces.guards import require_module_locked

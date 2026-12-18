@@ -14,8 +14,9 @@ from .machine_booking_link_rows import link_row, link_rows
 from .machine_booking_links import MAX_LINKS, link_machine_booking, replace_machine_link, unlink_machine_booking
 from .machine_link_access import authorized_workshop_event
 from .venue_conflicts import VenueConflictSerializer
-from .views_booking_decision import MAX_SAFE, Window, _maker
+from .views_booking_decision import Window, _maker
 from .views_booking_decision_replacement import ReplacementInput, ReplacementOutput
+from apps.constants import MAX_SAFE_JSON_INTEGER
 
 STATUSES = ["pending", "confirmed", "rejected", "cancelled", "completed", "no_show"]
 FENCE = {423: OpenApiResponse(ErrorSerializer, description="Tenant write fence is closed.")}
@@ -27,7 +28,7 @@ class WorkshopMachineLinkInput(serializers.Serializer):
             raise serializers.ValidationError({"non_field_errors": [gettext("Unexpected fields.")]})  # a bare string detail 500s in is_valid
         return super().to_internal_value(data)
 
-    booking_id = serializers.IntegerField(min_value=1, max_value=MAX_SAFE,
+    booking_id = serializers.IntegerField(min_value=1, max_value=MAX_SAFE_JSON_INTEGER,
                                           help_text="An existing pending or confirmed booking of one machine's time.")
     certification_override_reason = serializers.CharField(
         max_length=1000, allow_blank=True, required=False,
@@ -47,19 +48,19 @@ class WorkshopMachineWarning(serializers.Serializer):
 
 
 class WorkshopMachineHistory(serializers.Serializer):
-    booking_id = serializers.IntegerField(min_value=1, max_value=MAX_SAFE)
+    booking_id = serializers.IntegerField(min_value=1, max_value=MAX_SAFE_JSON_INTEGER)
     status = serializers.ChoiceField(choices=STATUSES)
 
 
 class WorkshopMachineLink(serializers.Serializer):
-    link_id = serializers.IntegerField(min_value=1, max_value=MAX_SAFE)
+    link_id = serializers.IntegerField(min_value=1, max_value=MAX_SAFE_JSON_INTEGER)
     state = serializers.ChoiceField(choices=["linked", "booking_unavailable"])
-    booking_id = serializers.IntegerField(allow_null=True, min_value=1, max_value=MAX_SAFE,
+    booking_id = serializers.IntegerField(allow_null=True, min_value=1, max_value=MAX_SAFE_JSON_INTEGER,
                                           help_text="The originally linked booking; never rewritten.")
-    current_booking_id = serializers.IntegerField(required=False, min_value=1, max_value=MAX_SAFE,
+    current_booking_id = serializers.IntegerField(required=False, min_value=1, max_value=MAX_SAFE_JSON_INTEGER,
                                                   help_text="The linked booking or its latest replacement.")
     current_status = serializers.ChoiceField(choices=STATUSES, required=False)
-    current_space_id = serializers.IntegerField(required=False, min_value=1, max_value=MAX_SAFE)
+    current_space_id = serializers.IntegerField(required=False, min_value=1, max_value=MAX_SAFE_JSON_INTEGER)
     space_name = serializers.CharField(required=False)
     machine_id = serializers.IntegerField(required=False, allow_null=True)
     machine_name = serializers.CharField(required=False, allow_blank=True)
@@ -157,7 +158,7 @@ class EventWorkshopMachineReplacementView(_SessionOnly):
 
 
 class WorkshopMachineUnlinked(serializers.Serializer):
-    link_id = serializers.IntegerField(min_value=1, max_value=MAX_SAFE)
+    link_id = serializers.IntegerField(min_value=1, max_value=MAX_SAFE_JSON_INTEGER)
     unlinked = serializers.BooleanField(help_text="False when the link was already unlinked (replay).")
     unlinked_at = serializers.DateTimeField()
 

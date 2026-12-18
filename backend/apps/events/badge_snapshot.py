@@ -11,9 +11,8 @@ never disagree. Privacy rules (SPEC §4.4, decision 294):
 import json
 
 from django.utils.translation import gettext
-
-ANSWER_PREFIX = "field:"
-MAX_VALUE = 120
+from apps.card_designs.constants import CARD_ANSWER_FIELD_PREFIX
+from apps.events.constants import BADGE_FIELD_VALUE_MAX_LENGTH
 
 
 def printed_tags(document):
@@ -37,8 +36,10 @@ def allowed_keys(event):
 
 def _load_allowed_keys(event):
     from .models import EventFormRevision
-    row = EventFormRevision.objects.filter(event=event, form_key="registration").order_by("-revision").first()
-    schema = row.schema if row else None
+    schema = event.custom_form
+    if schema is None:
+        row = EventFormRevision.objects.filter(event=event, form_key="registration").order_by("-revision").first()
+        schema = row.schema if row else None
     questions = (schema.get("questions") or schema.get("fields")) if isinstance(schema, dict) else schema
     if not questions:
         return set(), False
@@ -60,9 +61,11 @@ def _answers(registration):
             return {}
     if not isinstance(raw, dict):
         return {}
-    if raw.get("version") == 2:
-        return {str(row.get("id")): row.get("value") for row in raw.get("answers") or ()
-                if isinstance(row, dict) and "derivation_id" not in row}
+    if raw.get("version") == 2 and isinstance(raw.get("answers"), list):
+        return {
+            str(row.get("id")): row.get("value") for row in raw["answers"]
+            if isinstance(row, dict) and not row.get("sensitive") and "derivation_id" not in row
+        }
     return {str(key): value for key, value in raw.items()}
 
 
@@ -73,14 +76,14 @@ def _text(value):
         value = ", ".join(str(item) for item in value if isinstance(item, (str, int, float)))
     if not isinstance(value, (str, int, float)):
         return ""
-    return str(value).strip()[:MAX_VALUE]
+    return str(value).strip()[:BADGE_FIELD_VALUE_MAX_LENGTH]
 
 
 def answer_values(event, registration, tags, form=None):
     """`field:<key>` -> printed text, only for keys the design prints and the form allows.
 
     `form` is `allowed_keys(event)` computed once by a caller that projects many registrations."""
-    wanted = {tag[len(ANSWER_PREFIX):] for tag in tags if tag.startswith(ANSWER_PREFIX)}
+    wanted = {tag[len(CARD_ANSWER_FIELD_PREFIX):] for tag in tags if tag.startswith(CARD_ANSWER_FIELD_PREFIX)}
     if not wanted:
         return {}
     allowed, has_form = form if form is not None else allowed_keys(event)
@@ -91,7 +94,7 @@ def answer_values(event, registration, tags, form=None):
             continue
         text = _text(answers.get(key))
         if text:
-            result[ANSWER_PREFIX + key] = text
+            result[CARD_ANSWER_FIELD_PREFIX + key] = text
     return result
 
 

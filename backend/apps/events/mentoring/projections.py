@@ -1,4 +1,5 @@
 from datetime import timedelta
+from django.db.models import Q
 from django.utils import timezone
 from apps.events.contributions.api_common import envelope
 from .models_queue import EventHelpRequest
@@ -33,8 +34,16 @@ def help_request(row, *, actor, event, detail=False, member=False):
         # Caller must enforce current-assignee/manager or own-team access first.
         data["summary"] = row.summary
     if member:
-        data["position"] = EventHelpRequest.objects.filter(event=event, state="open",
-            practice_run_id=row.practice_run_id, created_at__lte=row.created_at).count() if row.state == "open" else None
+        data["position"] = None
+        if row.state == "open":
+            ahead_or_current = (
+                Q(priority__gt=row.priority)
+                | Q(priority=row.priority, created_at__lt=row.created_at)
+                | Q(priority=row.priority, created_at=row.created_at, pk__lte=row.pk)
+            )
+            data["position"] = EventHelpRequest.objects.filter(
+                ahead_or_current, event=event, state="open", practice_run_id=row.practice_run_id,
+            ).count()
         # A measured estimate is omitted until there are five completed responses.
         completed = EventHelpRequest.objects.filter(event=event, practice_run_id__isnull=True,
             first_claimed_at__isnull=False, created_at__gte=timezone.now() - timedelta(hours=4))[:100]

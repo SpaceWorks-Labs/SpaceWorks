@@ -1,8 +1,8 @@
 """Private S3 adapter for the existing model-free transport seam; no ORM."""
-from datetime import datetime, UTC
+from datetime import UTC, datetime, timedelta
 import hashlib
 from django.conf import settings
-from apps.makerspaces.private_upload_transport import ObjectLocator, UploadDescriptor, PrivateTransportError
+from apps.makerspaces.private_upload_transport import UploadDescriptor, PrivateTransportError
 
 
 def storage():
@@ -22,17 +22,18 @@ class StageStorage:
         self.client, self.browser_client, self.bucket = client, browser_client, bucket
 
     def initialize(self, request):
-        seconds = min(900, int((request.not_after - datetime.now(UTC)).total_seconds()))
+        now = datetime.now(UTC)
+        seconds = min(900, int((request.not_after - now).total_seconds()))
         if seconds <= 0:
             raise PrivateTransportError("asset_expired", 410)
         try:
             value = self.browser_client.generate_presigned_post(Bucket=self.bucket, Key=request.staging.key,
                 Fields={"Content-Type": request.mime}, Conditions=[{"Content-Type": request.mime},
                     ["content-length-range", request.size_bytes, request.size_bytes]], ExpiresIn=seconds)
+            return UploadDescriptor(method="POST", url=value["url"], fields=value["fields"],
+                                    expires_at=now + timedelta(seconds=seconds), generation=request.generation)
         except Exception as exc:
             raise PrivateTransportError("storage_unavailable", 503) from exc
-        return UploadDescriptor(method="POST", url=value["url"], fields=value["fields"],
-                                expires_at=request.not_after, generation=request.generation)
 
     def read_uploaded(self, asset):
         try:

@@ -59,7 +59,7 @@ class AdminAttendanceSerializer(CommandSerializer):
 def requirements(value):
     # Age/guardian settings have no vocabulary here, even when nested in JSON.
     permitted = {"training_ids", "briefing_ids", "host_waiver_required"}
-    if set(value) - permitted:
+    if not isinstance(value, dict) or set(value) - permitted:
         raise serializers.ValidationError({"requirements": gettext("Unknown requirement.")})
     for key in ("training_ids", "briefing_ids"):
         if key in value and (not isinstance(value[key], list) or len(value[key]) > 50 or any(

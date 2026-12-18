@@ -23,9 +23,9 @@ from apps.audit.services import record
 from .models import EventCheckoutHold, EventOrder, EventOrderSeat
 from .orders_errors import OrderRefused
 from .services_write_boundary import event_write
+from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES, PAID_PAYMENT_STATUSES
 
 logger = logging.getLogger(__name__)
-SETTLED = ("paid_online", "paid_offline", "waived")
 
 
 def order_payment(order, *, locked=False):
@@ -66,9 +66,18 @@ def _room_for(order):
     from .capacity import registration_spots_left
     from .orders_quote import _require_room
     if order.kind == EventOrder.Kind.PASS:
-        lefts = [registration_spots_left(seat.event, None) for seat in order.seats.select_related("event")]
-        return all(left is None or left >= 1 for left in lefts)
-    rows = [(line.ticket_type, line.quantity, line.unit_amount) for line in order.lines.filter(kind="ticket")]
+        from .passes import passes_sold
+
+        line = order.lines.select_related("pass_type").get(kind="pass")
+        if line.pass_type.capacity and passes_sold(line.pass_type) + line.quantity > line.pass_type.capacity:
+            return False
+        for seat in order.seats.select_related("event"):
+            left = registration_spots_left(seat.event, None)
+            if left is not None and left < 1:
+                return False
+        return True
+    rows = [(line.ticket_type, line.quantity, line.unit_amount)
+            for line in order.lines.filter(kind="ticket").select_related("ticket_type")]
     try:
         _require_room(order.event, rows)
         return True
@@ -76,12 +85,28 @@ def _room_for(order):
         return False
 
 
+def _addons_in_stock(order):
+    from collections import Counter
+
+    from .addons import remaining
+
+    quantities = Counter()
+    lines = order.lines.filter(kind="addon").select_related("addon", "variant")
+    for line in lines:
+        quantities[line.addon, line.variant] += line.quantity
+    for (addon, variant), quantity in quantities.items():
+        left = remaining(addon, variant)
+        if left is not None and quantity > left:
+            return False
+    return True
+
+
 def settle_locked(order, *, actor):
     order = EventOrder.objects.select_for_update().get(pk=order.pk)
     if order.status != EventOrder.Status.PENDING:
         return order
     payment = order_payment(order, locked=True)
-    if order.total > 0 and (payment is None or payment.status not in SETTLED):
+    if order.total > 0 and (payment is None or payment.status not in PAID_OR_WAIVED_PAYMENT_STATUSES):
         return order
     hold, live = _hold_live(order)
     release_hold(hold, EventCheckoutHold.Reason.PAID)
@@ -93,6 +118,8 @@ def settle_locked(order, *, actor):
         line_count=Count("pk"),
     ).filter(line_count__gt=1).exists()
     if order.total > 0 and (not live or legacy_duplicates) and not _room_for(order):
+        return unfulfilled(order, payment, actor=actor)
+    if order.kind == EventOrder.Kind.TICKETS and not _addons_in_stock(order):
         return unfulfilled(order, payment, actor=actor)
     order.status, order.paid_at = EventOrder.Status.PAID, timezone.now()
     order.save(update_fields=["status", "paid_at"])
@@ -158,7 +185,7 @@ def unfulfilled(order, payment, *, actor):
     order.seats.update(status=EventOrderSeat.Status.VOID, voided_at=timezone.now())
     record(actor, "event.order_unfulfilled", makerspace=order.makerspace, target=order,
            meta={"order_id": order.pk, "payment_id": getattr(payment, "pk", None)})
-    if payment is not None and payment.status in ("paid_online", "paid_offline"):
+    if payment is not None and payment.status in PAID_PAYMENT_STATUSES:
         open_order_due(order, amount=payment.amount, kind=EventOrderDue.Kind.UNFULFILLED, actor=actor,
                        reason_code="order_unfulfilled")
     return order

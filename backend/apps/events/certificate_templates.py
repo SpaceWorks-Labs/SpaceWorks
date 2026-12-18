@@ -32,7 +32,9 @@ def _studio_document(value):
         raise ValidationError({"parameters": gettext("A version 3 certificate design has kind certificate.")})
     from apps.card_designs.layout_certificate import require_front_only
     require_front_only(value)
-    imaged = any((value.get(side) or {}).get("background", {}).get("kind") == "image" for side in ("front", "back"))
+    front = value.get("front")
+    background = front.get("background") if isinstance(front, dict) else None
+    imaged = isinstance(background, dict) and background.get("kind") == "image"
     return normalize_document(value, check_contrast=not imaged)
 
 

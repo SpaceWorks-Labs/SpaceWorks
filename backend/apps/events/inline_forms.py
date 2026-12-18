@@ -103,13 +103,13 @@ def _requires_stage_binding(event):
     return EventStageForm.objects.filter(event=event, state="published", stage="application", required=True).exists()
 
 
-def bind_locked(*, event, actor, registration, application=None, prepared=EMPTY, locks):
+def bind_locked(*, event, actor, registration, application=None, prepared=EMPTY, locks, operation_id=None):
     """Call inside the outer transaction after canonical rows exist, before its receipt."""
     result = {}
-    if prepared.stages or _requires_stage_binding(event):
+    if prepared.stages or operation_id is not None or _requires_stage_binding(event):
         from apps.events.staged_forms.registration_hooks import bind_inline_locked
         result.update(bind_inline_locked(event=event, actor=actor, registration=registration,
-            application=application, prepared_stages=prepared.stages, locks=locks))
+            application=application, prepared_stages=prepared.stages, locks=locks, operation_id=operation_id))
     if prepared.request is not None:
         require(_reimbursements_live(event), "reimbursement_unavailable")
         from apps.event_reimbursements.request_workflow import submit_application_locked
@@ -136,13 +136,15 @@ def registration_inline(function):
         if not self_signup:
             return function(*args, **kwargs)
         blocks = {key: inline[key] for key in INLINE_KEYS if key in inline}
+        operation_id = (values.get("operation_id") or (values.get("form_payload") or {}).get("operation_id")
+                        or inline.get("operation_id"))
         from .services_registration_preparation import _prepared
         from .services_preflight import preflight
         from .programme.prepared_forms import owning_admission
         with owning_admission(revalidate=lambda fresh: preflight(function, values, fresh), **values):
-            prepared = prepare(event=values["event"], actor=member, operation_id=inline.get("operation_id"), inline=blocks,
+            prepared = prepare(event=values["event"], actor=member, operation_id=operation_id, inline=blocks,
                                base_forms=base_save_forms(_prepared.get()))
-        token = _registration_inline.set(prepared)
+        token = _registration_inline.set((prepared, operation_id))
         try:
             return function(*args, **kwargs)
         finally:
@@ -152,10 +154,13 @@ def registration_inline(function):
 
 def bind_registration_locked(event, registration):
     """Ordinary registration's in-transaction half; a no-op outside a self-signup."""
-    prepared = _registration_inline.get()
-    if prepared is None or (prepared.empty and not _requires_stage_binding(event)):
+    signup = _registration_inline.get()
+    if signup is None:
+        return {}
+    prepared, operation_id = signup
+    if prepared.empty and operation_id is None and not _requires_stage_binding(event):
         return {}
     from apps.events.programme_locks import current_locks
     from apps.accounts.models import User
     return bind_locked(event=event, actor=User.objects.get(pk=registration.member_id), registration=registration,
-                       prepared=prepared, locks=current_locks(event.pk))
+                       prepared=prepared, locks=current_locks(event.pk), operation_id=operation_id)

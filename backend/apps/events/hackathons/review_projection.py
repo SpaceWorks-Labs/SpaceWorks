@@ -27,10 +27,11 @@ def reviewer_answers(snapshot, schema, *, blind):
     result = []
     for entry in snapshot.get("answers", []):
         question = questions.get(entry.get("id"))
-        if not question or question.get("disclosure", {}).get("reviewer") is not True:
+        if (not question or entry.get("sensitive") or question.get("sensitive")
+                or question.get("disclosure", {}).get("reviewer") is not True):
             continue
         if blind and (question.get("identifying") or question.get("profile_field_key") in PRIVATE_KEYS
-                      or question.get("type") in IDENTIFYING):
+                      or question.get("type") in IDENTIFYING or entry.get("type") in IDENTIFYING):
             continue
         if "derivation_id" in entry:
             # Age/DOB never participate in admission review.

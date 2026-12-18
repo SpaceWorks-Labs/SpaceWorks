@@ -7,6 +7,7 @@ from datetime import timedelta
 from django.db import connection
 from django.utils import timezone
 
+from apps.encryption.models import MakerspaceEncryptionKey
 from apps.events import event_authority
 from apps.events.contracts.subjects import AnswerSubject, SubjectKind
 from apps.events.models_event import Event
@@ -107,6 +108,7 @@ class PreparedReopen:
     subject: AnswerSubject
     actor_id: int
     versions: tuple
+    key_version: int
     reasons: tuple = field(repr=False)
     expires_at: object
     _factory: object = field(repr=False)
@@ -130,8 +132,8 @@ def prepare_reopen(*, actor_id, subject, reason):
         reason.strip(), pk=row.pk, makerspace_id=source.event.makerspace_id,
         version=version, dek=dek, field="reopen_reason_envelope",
     )) for row in rows)
-    return PreparedReopen(subject, actor_id, tuple((row.pk, row.version) for row in rows), reasons,
-                          timezone.now() + timedelta(seconds=60), _REOPEN_FACTORY)
+    return PreparedReopen(subject, actor_id, tuple((row.pk, row.version) for row in rows), version,
+                          reasons, timezone.now() + timedelta(seconds=60), _REOPEN_FACTORY)
 
 
 def reopen_subject_locked(prepared, *, actor_id, subject, locks):
@@ -142,6 +144,10 @@ def reopen_subject_locked(prepared, *, actor_id, subject, locks):
     if (not isinstance(prepared, PreparedReopen) or prepared.subject != subject
             or prepared.actor_id != actor_id or prepared.expires_at <= timezone.now()):
         raise DerivationError("save_preparation_expired", gettext("Reopening preparation expired."), status=409)
+    if prepared.reasons and not MakerspaceEncryptionKey.objects.filter(
+        makerspace_id=event.makerspace_id, status="active", version=prepared.key_version,
+    ).exists():
+        raise DerivationError("event_key_changed", gettext("Protected-data key changed; review again."), status=409)
     source = resolve_subject(subject, lock=True)
     rows = list(EventAnswerDerivation.objects.select_for_update().filter(**subject_filter(subject), locked_at__isnull=False))
     if {(row.pk, row.version) for row in rows} != set(prepared.versions):

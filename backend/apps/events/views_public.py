@@ -37,7 +37,7 @@ PUBLIC_EVENT_REGISTRATION_ERRORS = {
     **PUBLIC_EVENT_ERRORS,
     401: OpenApiResponse(ErrorSerializer, description='Authentication is required.'),
     403: OpenApiResponse(ErrorSerializer, description='An active authenticated account is required; member audiences also require active membership and the current waiver.'),
-    409: OpenApiResponse(ErrorSerializer, description='Event state conflict or cancelled paid registration cannot be reused.'),
+    409: OpenApiResponse(ErrorSerializer, description='Event state conflict, price_changed, or idempotency_conflict when an operation ID is reused with different input.'),
 }
 
 
@@ -49,7 +49,7 @@ class PublicEventListView(APIView):
     throttle_classes = [ClientTierRateThrottle]
     throttle_scope = 'public_read'
 
-    @extend_schema(
+    @extend_schema(summary="List public events",
         tags=['Public events'],
         auth=[],
         request=None,
@@ -125,7 +125,7 @@ class PublicEventRegistrationView(APIView):
     throttle_classes = [ClientTierRateThrottle]
     throttle_scope = 'event_register'
 
-    @extend_schema(
+    @extend_schema(summary="Register for an event",
         tags=['Public events'],
         request=PublicEventRegistrationInputSerializer,
         description="Invite-only admission accepts a code or a matching verified account email. Code-free unverified admission returns email_verification_required; all normal admission, capacity and waiver rules apply.",
@@ -160,17 +160,13 @@ class PublicEventRegistrationView(APIView):
         )
         serializer.is_valid(raise_exception=True)
         registration_data = dict(serializer.validated_data)
-        from apps.payments.pricing.submit_guard import check_submitted_digest  # L15 (A8): 409 price_changed
-        from apps.events.models import EventTicketType
-        ticket = EventTicketType.objects.filter(event=event, pk=registration_data.get("ticket_type_id")).first()
-        check_submitted_digest(request, event.makerspace, "events", event, {"ticket": ticket})
-        if 'form_payload' not in registration_data:
-            registration_data['custom_answers'] = request.data.get('custom_answers')
+        quote_digest = request.data.get("quote_digest")
         try:
             registration = services.register(
                 event,
                 member=request.user,
                 actor=request.user, repair_duplicate=True,
+                quote_digest=str(quote_digest) if quote_digest else None,
                 **registration_data,
             )
         except DuplicateRegistration as exc:

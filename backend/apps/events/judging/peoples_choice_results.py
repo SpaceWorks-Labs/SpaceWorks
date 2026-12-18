@@ -12,7 +12,7 @@ from django.http import Http404
 from django.utils import timezone
 
 from apps.audit.services import record
-from apps.events.submissions.gallery_models import GalleryConsent, GalleryEntry
+from apps.events.submissions.gallery_models import GalleryEntry
 from apps.events.submissions.gallery_projection import live_entry
 from apps.events.submissions.stage_gallery import final_stage_entries
 from .boundary import command, mutation
@@ -45,8 +45,11 @@ def tally(event):
     rows = [{"id": None, "snapshot_id": snapshot.id, "title": snapshot.title, "votes": counts[team]}
             for team, (_entry, snapshot) in entries.items() if counts.get(team)]
     rows.sort(key=lambda row: (-row["votes"], row["title"].lower(), row["snapshot_id"]))
-    for row in rows:
-        row["rank"] = 1 + sum(1 for other in rows if other["votes"] > row["votes"])
+    rank, previous_votes = 0, None
+    for index, row in enumerate(rows, start=1):
+        if row["votes"] != previous_votes:
+            rank, previous_votes = index, row["votes"]
+        row["rank"] = rank
         row["winner"] = row["rank"] == 1
     return rows
 
@@ -99,14 +102,21 @@ def publish(event_id, *, actor, data):
 
 
 def _public_winners(event, result):
+    rows = result.standings.filter(winner=True).order_by("pk")
+    entries = GalleryEntry.objects.filter(event=event, publication__active=True, hidden_at__isnull=True,
+        snapshot_id__in=rows.order_by().values("submission_snapshot_id")).select_related("publication").order_by("pk")
+    live = {}
+    for entry in entries:
+        try:
+            snapshot, _ = live_entry(entry)
+        except Http404:
+            continue
+        live.setdefault(snapshot.id, (snapshot.title, entry.public_id))
     winners = []
-    for row in result.standings.filter(winner=True).order_by("pk"):
-        snapshot = runtime().snapshot(row.submission_snapshot_id)
-        consented = GalleryConsent.objects.filter(event=event, snapshot_id=snapshot.id, metadata_public=True).exists()
-        if not (snapshot.current and snapshot.eligible and snapshot.event_id == event.pk and consented):
-            continue  # A winner that later left the gallery is not named publicly.
-        entry = GalleryEntry.objects.filter(event=event, snapshot_id=snapshot.id, hidden_at__isnull=True).first()
-        winners.append({"title": snapshot.title, "entry_public_id": entry.public_id if entry else None, "votes": row.votes})
+    for row in rows:
+        if row.submission_snapshot_id in live:
+            title, public_id = live[row.submission_snapshot_id]
+            winners.append({"title": title, "entry_public_id": public_id, "votes": row.votes})
     return winners
 
 

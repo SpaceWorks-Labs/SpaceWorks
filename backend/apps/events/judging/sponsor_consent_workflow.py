@@ -168,7 +168,8 @@ def require_effective_for_asset(*, event_id, member_id, sponsor_id, asset_id, pu
     if not member or not event_authority._active(member) or not is_person(member):
         raise Http404
     row = ParticipantSponsorResumeConsent.objects.filter(event_id=event_id, member_id=member_id,
-        sponsor_id=sponsor_id, participant_asset_id=asset_id, purpose=purpose, state="granted").first()
+        sponsor_id=sponsor_id, participant_asset_id=asset_id, purpose=purpose, state="granted",
+        disclosure_revision=sponsor.disclosure_revision).first()
     now = timezone.now()
     if row is None or row.asset_sha256 != asset.sha256 or not asset.current:
         raise Http404

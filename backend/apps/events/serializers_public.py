@@ -200,6 +200,9 @@ class PublicEventRegistrationInputSerializer(
     RegistrationFormInput,
     serializers.Serializer,
 ):
+    retain_operation_id = True
+    retain_create_intent = True
+
     host_waiver_id = serializers.IntegerField(min_value=1, required=False, allow_null=True, write_only=True)
     host_waiver_version = serializers.CharField(max_length=64, required=False, allow_null=True, write_only=True)
     host_waiver_accepted = serializers.BooleanField(required=False, default=False, write_only=True)
@@ -234,6 +237,9 @@ class PublicEventRegistrationResponseSerializer(serializers.Serializer):
     save_intent = serializers.SerializerMethodField()
 
     def to_representation(self, instance):
+        replay = getattr(instance, "_registration_create_response", None)
+        if replay is not None:
+            return dict(replay)
         result = super().to_representation(instance)
         snapshot = getattr(instance, "custom_answers", None)
         if not isinstance(snapshot, dict) or snapshot.get("version") != 2:

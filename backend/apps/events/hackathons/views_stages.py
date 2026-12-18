@@ -37,19 +37,19 @@ class StageView(AdminView):
     throttle_classes = [ProgrammeCommandThrottle]
 
     def stage_target(self, request, pk, stage_id=None):
-        event, config = self.admin_target(request, pk)
+        event, _ = self.admin_target(request, pk)
         admission_stages.require_feature(event)
-        stage = get_object_or_404(AdmissionStage, pk=stage_id, event=event) if stage_id else None
+        stage = get_object_or_404(AdmissionStage, pk=stage_id, event=event) if stage_id is not None else None
         return event, stage
 
 
 class StageListView(StageView):
-    @extend_schema(tags=TAGS, request=None, responses={200: StageSerializer(many=True), **ERRORS})
+    @extend_schema(summary="List application review stages", tags=TAGS, request=None, responses={200: StageSerializer(many=True), **ERRORS})
     def get(self, request, pk):
         event, _ = self.stage_target(request, pk)
         return Response([project(stage) for stage in admission_stages.stages_for(event.pk)])
 
-    @extend_schema(tags=TAGS, request=StageCreateInput, responses={201: StageSerializer, **ERRORS})
+    @extend_schema(summary="Create an application review stage", tags=TAGS, request=StageCreateInput, responses={201: StageSerializer, **ERRORS})
     def post(self, request, pk):
         self.stage_target(request, pk)
         stage = admission_stages.create(event_id=pk, actor=request.user, data=self.command_data(request, StageCreateInput))
@@ -57,7 +57,7 @@ class StageListView(StageView):
 
 
 class StageDetailView(StageView):
-    @extend_schema(tags=TAGS, request=StageUpdateInput, responses={200: StageSerializer, **ERRORS})
+    @extend_schema(summary="Update an application review stage", tags=TAGS, request=StageUpdateInput, responses={200: StageSerializer, **ERRORS})
     def patch(self, request, pk, stage_id):
         self.stage_target(request, pk, stage_id)
         stage = admission_stages.update(event_id=pk, stage_id=stage_id, actor=request.user,
@@ -66,7 +66,7 @@ class StageDetailView(StageView):
 
 
 class StagePanelView(StageView):
-    @extend_schema(tags=TAGS, request=PanelInput, responses={200: StageSerializer, **ERRORS})
+    @extend_schema(summary="Set a review stage panel", tags=TAGS, request=PanelInput, responses={200: StageSerializer, **ERRORS})
     def put(self, request, pk, stage_id):
         self.stage_target(request, pk, stage_id)
         stage = admission_stages.set_panel(event_id=pk, stage_id=stage_id, actor=request.user,

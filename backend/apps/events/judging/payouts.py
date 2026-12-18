@@ -74,7 +74,7 @@ def record_payout(event_id, *, actor, data):
             if values["expected_version"] != 0:
                 raise ProgrammeError("stale_version", gettext("A new payout uses expected_version 0."), current_version=0)
             from .payout_checks import require_verified_claim
-            from .payout_split import payout_amount
+            from .payout_split import lineage_shares, payout_amount
             from .prize_precision import require_precision
             require_verified_claim(event, award, recipient, actor)  # verified details, and a second person (C-38 unchanged)
             amount = payout_amount(award, recipient, values.get("amount"))
@@ -99,9 +99,8 @@ def record_payout(event_id, *, actor, data):
                 category="prize", description=_description(award, tds, money), entry_date=values["paid_on"],
                 event=event)
             payout.save()
-            from .models_prize_money import HackathonPrizeShare
             from .prize_claims import clear_locked
-            for share in HackathonPrizeShare.objects.filter(award=award, member_id=recipient):
+            for share in lineage_shares(award).filter(member_id=recipient):
                 clear_locked(share)
             record(actor, "event.prize.payout_recorded", makerspace=event.makerspace, target=payout,
                    meta={"event_id": event.pk, "award_id": award.pk, "prize_id": award.prize_id,
@@ -213,7 +212,8 @@ def listing(event_id, *, actor):
     admit_finance_read(event, actor, standing)
     rows = HackathonPrizePayout.objects.filter(event=event).select_related(
         "award", "peoples_choice_standing__result").order_by("-pk")
-    return [projection(row, recorder=may_record(actor, event.makerspace_id)) for row in rows], payable_awards(event)
+    recorder = may_record(actor, event.makerspace_id)
+    return [projection(row, recorder=recorder) for row in rows], payable_awards(event)
 
 
 def payable_awards(event):

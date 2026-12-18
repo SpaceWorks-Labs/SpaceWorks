@@ -21,8 +21,10 @@ def renewal_expiry(row, space, *, now, duration_minutes, claim=None):
                 or registration.event.status != "published"):
             raise PresenceError("event_session", gettext("This event attendance is no longer current."))
         expiry = min(expiry, registration.event.ends_at)
-    if claim:
-        expiry = min(expiry, claim.absolute_expires_at)
-    if expiry <= now:
+    original_claim = claim or (row.created_via_claim_session if row.created_via_claim_session_id else None)
+    if original_claim and original_claim.absolute_expires_at is not None:
+        expiry = min(expiry, original_claim.absolute_expires_at)
+    if expiry <= now or (original_claim and (
+            original_claim.revoked_at is not None or original_claim.absolute_expires_at is None)):
         raise PresenceError("presence_expired", gettext("The check-in authorization has expired."))
     return expiry

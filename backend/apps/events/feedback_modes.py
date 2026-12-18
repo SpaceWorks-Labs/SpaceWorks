@@ -70,8 +70,10 @@ def submit_member_feedback_admitted(event, *, actor, answers, registration=None)
         if not EventRegistration.objects.filter(pk=subject.pk, event=fresh, member=actor,
                                                 status=EventRegistration.Status.ATTENDED).exists():
             raise FeedbackIneligible()
-    with write_boundary(event, actor=actor, tenant_ids=tenants, revalidate=revalidate,
-                        command="services_feedback.submit_identified_feedback"):
+    with write_boundary(event, lock_only_tenants=(),
+        pii_tenants=(event.makerspace_id, *tenants), write_tenants=(event.makerspace_id,),
+        actor=actor, revalidate=revalidate,
+        command="services_feedback.submit_identified_feedback"):
         return submit_member_feedback(event, actor=actor, answers=answers, registration=registration)
 
 

@@ -60,12 +60,14 @@ def install_to_event(event_id, *, actor, seed_id, theme, kind, stock=None, expec
         payload = render_packaged(resource["id"], width_mm=document["page_width_mm"],
                                   height_mm=document["page_height_mm"])
         digest = sha256(payload).hexdigest()
-        resource_id = uuid5(operation, resource["id"])
+        legacy_id = uuid5(operation, resource["id"])
+        resource_id = uuid5(operation, f'{event_id}:{resource["id"]}')
         with event_command(event_id, actor=actor, permission=EDIT_DETAILS, command="certificates.seed_installation.install_to_event") as (event, actor):
             result = previous(event)
             if result:
                 return result
-            row = EventCertificateArtwork.objects.filter(event=event, resource_id=resource_id).first()
+            artwork = EventCertificateArtwork.objects.filter(event=event)
+            row = artwork.filter(resource_id=resource_id).first() or artwork.filter(resource_id=legacy_id).first()
             if row is None:
                 limits.add_storage(event.makerspace, len(payload))
                 row = EventCertificateArtwork.objects.create(event=event, resource_id=resource_id,

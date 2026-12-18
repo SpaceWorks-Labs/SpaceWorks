@@ -236,8 +236,7 @@ def verify(event_id, share_id, *, actor, data):
 
 
 def reveal(event_id, share_id, *, actor, data):
-    """Finance reads one winner's full payee details and PAN to pay them (and to deduct tax, #181).
-    Every release is re-authorised and audited with its reason, never with the values."""
+    """Release the claim's private details after reauthorizing and auditing each disclosure."""
     from .boundary import active_member
     from .prize_access import event_for_money
     from .serializers_prize import RevealInput
@@ -245,9 +244,11 @@ def reveal(event_id, share_id, *, actor, data):
     event_for_money(actor, event_id)  # finance standing answers before the body is read (decisions 1169, 673)
     values = validated(RevealInput, data)
     with _finance_mutation(event_id, share_id, actor) as event:
-        claim = HackathonPrizeClaim.objects.filter(event=event, share_id=share_id).first()
-        if claim is None or not claim.submitted_at or claim.cleared_at:
+        claim = HackathonPrizeClaim.objects.filter(event=event, share_id=share_id,
+            submitted_at__isnull=False, cleared_at__isnull=True).first()
+        if claim is None:
             raise Http404
+        command(event, actor, values, path=f"prize-claims/{claim.pk}/reveal", run=lambda: {"claim_id": claim.pk})
         if claim.version != values["expected_version"]:
             raise ProgrammeError("stale_version", gettext("These details changed."), current_version=claim.version)
         record(actor, "event.prize.claim_revealed", makerspace=event.makerspace, target=claim,

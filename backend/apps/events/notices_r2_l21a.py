@@ -99,28 +99,41 @@ def crew_notice(crew, name):
                  subject=crew, context={"crew_id": crew.pk}, copy=copy, tail="events/history")
 
 
-def _live(envelope, model, key, owner):
+def _live_row(envelope, rows, key, owner):
     from apps.makerspaces.platform import module_enabled
     from apps.makerspaces.servability import is_servable
-    row = model.objects.select_related("event__makerspace").filter(pk=envelope.context.get(key)).first()
-    return bool(row and str(row.pk) == str(envelope.source_id) and owner(row) == envelope.recipient_id
-                and row.event.makerspace_id == envelope.makerspace_id and envelope.audience == "requester"
-                and is_servable(row.event.makerspace) and module_enabled(row.event.makerspace, "events"))
+    row = rows.select_related("event__makerspace").filter(pk=envelope.context.get(key)).first()
+    if (row and str(row.pk) == str(envelope.source_id) and owner(row) == envelope.recipient_id
+            and row.event.makerspace_id == envelope.makerspace_id and envelope.audience == "requester"
+            and is_servable(row.event.makerspace) and module_enabled(row.event.makerspace, "events")):
+        return row
 
 
 def stage_eligible(envelope):
     from .models import HackathonApplication
-    return _live(envelope, HackathonApplication, "application_id", lambda row: row.member_id)
+    return bool(_live_row(envelope, HackathonApplication.objects, "application_id", lambda row: row.member_id))
 
 
 def attendance_eligible(envelope):
-    from .models import EventAttendanceReply
-    return _live(envelope, EventAttendanceReply, "reply_id", lambda row: row.registration.member_id)
+    from django.utils import timezone
+    from apps.makerspaces.platform import feature_enabled
+    from .attendance_confirmation import FEATURE
+    from .models import Event, EventAttendanceReply, EventRegistration
+
+    rows = EventAttendanceReply.objects.select_related("registration").filter(
+        answer="", registration__status=EventRegistration.Status.REGISTERED,
+        registration__is_crew=False, event__status=Event.Status.PUBLISHED, event__ends_at__gt=timezone.now())
+    row = _live_row(envelope, rows, "reply_id", lambda row: row.registration.member_id)
+    return bool(row and feature_enabled(row.event.makerspace, FEATURE))
 
 
 def crew_eligible(envelope):
     from .models import EventCrewMember
-    return _live(envelope, EventCrewMember, "crew_id", lambda row: row.member_id)
+    states = (EventCrewMember.State.APPROVED,) if envelope.event == "crew_invited" else (
+        EventCrewMember.State.APPROVED, EventCrewMember.State.DECLINED)
+    rows = EventCrewMember.objects.filter(state__in=states)
+    row = _live_row(envelope, rows, "crew_id", lambda row: row.member_id)
+    return bool(row and str(row.version) == str(envelope.revision))
 
 
 def reply_eligible(envelope):

@@ -3,7 +3,7 @@ from django.utils.translation import gettext
 from django.shortcuts import get_object_or_404
 from .admission_errors import check_version, fail
 from .admission_transactions import command, record
-from .team_models import HackathonFinderProfile, HackathonTeam, TeamComment
+from .team_models import HackathonFinderProfile, TeamComment
 from .team_projection import require_own_team
 from .team_workflow import member_application
 

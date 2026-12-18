@@ -9,12 +9,11 @@ from io import BytesIO
 
 from django.conf import settings
 
-from apps.events.certificate_storage import CertificateStorageUnavailable, _client
+from apps.events.certificate_storage import MAX_CERTIFICATE_PDF_BYTES, CertificateStorageUnavailable, _client
 from .merge import frozen_merge, kind_title
 
 SHARE_DPI = 150
 SHARE_MM = (1200 * 25.4 / SHARE_DPI, 627 * 25.4 / SHARE_DPI)  # 203.2 x 106.17 mm -> 1200 x 627 px.
-MAX_PDF = 20 * 1024 * 1024
 
 
 def stored_pdf(row):
@@ -24,10 +23,10 @@ def stored_pdf(row):
         response = _client(settings.AWS_S3_ENDPOINT_URL).get_object(
             Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=row.object_key)
         with response["Body"] as body:
-            content = body.read(MAX_PDF + 1)
+            content = body.read(MAX_CERTIFICATE_PDF_BYTES + 1)
     except (BotoCoreError, ClientError, OSError) as exc:
         raise CertificateStorageUnavailable() from exc
-    if len(content) > MAX_PDF or hashlib.sha256(content).hexdigest() != row.sha256:
+    if len(content) > MAX_CERTIFICATE_PDF_BYTES or hashlib.sha256(content).hexdigest() != row.sha256:
         raise CertificateStorageUnavailable("The certificate failed its checksum check.")
     return content
 

@@ -1,4 +1,5 @@
 """Bounded, per-tenant expiry and recoverable reminder sweeps."""
+from apps.core.lock_order import lock_makerspace
 from apps.operations.cloud_jobs import bounded
 
 import logging
@@ -38,7 +39,7 @@ def sweep_presence(*, now=None, batch_size=200):
                 continue
             try:
                 with transaction.atomic():
-                    space = Makerspace.objects.select_for_update(no_key=True).get(pk=space.pk)
+                    space = lock_makerspace(space.pk, role="write", no_key=True)
                     try:
                         require_enabled(space)
                         enabled = True

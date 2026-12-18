@@ -27,13 +27,13 @@ def tallies(campaign):
         note(recipient_id, LEGACY.get(status, "waiting"))
     envelopes = NotificationEnvelope.objects.filter(
         makerspace_id=campaign.makerspace_id, source_kind="events.broadcast", source_id=str(campaign.pk))
-    for recipient_id in envelopes.values_list("recipient_id", flat=True):
-        # An envelope without a delivery row yet is still on its way.
-        outcome.setdefault(recipient_id, "waiting")
     rows = NotificationDelivery.objects.filter(envelope__in=envelopes).exclude(
         state="skipped", last_error=EMAIL_RESERVATION).values_list("envelope__recipient_id", "state")
     for recipient_id, state in rows:
         note(recipient_id, PERSONAL.get(state, "waiting"))
+    for recipient_id in envelopes.values_list("recipient_id", flat=True):
+        # Only add a waiting outcome when there was no recorded delivery outcome.
+        outcome.setdefault(recipient_id, "waiting")
     counts = {key: 0 for key in RANK}
     for value in outcome.values():
         counts[value] += 1

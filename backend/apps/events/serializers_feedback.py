@@ -21,7 +21,7 @@ class FeedbackSurveyWriteSerializer(serializers.Serializer):
     certificate_enabled = serializers.BooleanField(default=False, required=False)
     anonymous = serializers.BooleanField(required=False, help_text=(
         "Collect answers with no link to the person (certificates off and events.anonymous_feedback on). "
-        "Omit to keep the current choice; a new form defaults to anonymous while certificates are off."))
+        "Omit to keep the current choice. A new form defaults to anonymous when the switch is on and certificates are off."))
 
     def validate_questions(self, value):
         return validate_feedback_schema(value)

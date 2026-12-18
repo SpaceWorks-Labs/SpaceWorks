@@ -1,6 +1,7 @@
 """Already-locked optional form triggers; retry/open-limit suppression is harmless."""
 from datetime import timedelta
 from django.db import connection
+from django.db.models import Q
 from django.utils import timezone
 from apps.audit.services import record
 from apps.events.contributions import commands
@@ -23,7 +24,9 @@ def fire_locked(*, actor, event, round, team_id, answers, locks):
         if rows.filter(dedup_key=key, created_at__gte=now - timedelta(seconds=60)).exists():
             continue
         help_type = EventHelpType.objects.get(event=event, key=rule["type_key"])
-        if rows.filter(type=help_type, state__in=["open", "claimed"]).count() >= help_type.open_limit:
+        open_rows = rows.filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now),
+                                type=help_type, state__in=["open", "claimed"])
+        if open_rows.count() >= help_type.open_limit:
             continue
         row = commands.new_row(EventHelpRequest, event, team_id=team_id, type=help_type,
             raised_by=actor, origin="round", priority=help_type.priority,

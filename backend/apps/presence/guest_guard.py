@@ -21,6 +21,7 @@ from django.utils import timezone
 from apps.makerspaces.guest_pass_policy import GuestPassError
 from apps.makerspaces.guest_pass_queries import active_pass_for, pass_entitlements, require_waiver
 from apps.makerspaces.models import GuestPass, MakerspaceWaiver
+from apps.makerspaces.platform import module_enabled
 from apps.presence.guard import (
     ActiveMemberPresence, MemberPresenceRequired, PresenceRequired, WaiverAcceptanceRequired,
     _require_active_identity, require_active_member, require_active_member_presence,
@@ -34,12 +35,13 @@ def registration_consent(user, makerspace):
     waiver = MakerspaceWaiver.objects.filter(makerspace=makerspace, is_active=True).first()
     if waiver is None:
         return True
-    try:
-        from apps.events.models import EventRegistration
-    except (ImportError, LookupError):  # events tombstoned
+    if not module_enabled(makerspace, "events"):
         return False
+    from apps.events.models import Event, EventRegistration
+
     return EventRegistration.objects.filter(
         event__makerspace=makerspace, member=user, status__in=("registered", "attended"),
+        event__status=Event.Status.PUBLISHED, event__ends_at__gt=timezone.now(),
         host_waiver=waiver, host_waiver_version_accepted=waiver.version,
     ).exists()
 
@@ -111,7 +113,6 @@ def require_member_or_guest(user, makerspace, *, presence=True, borrow=False, pl
     require_guest_waiver(user, makerspace, guest_pass)
     session = None
     if presence and runtime_active("presence"):
-        from apps.makerspaces.platform import module_enabled
         if module_enabled(makerspace, "presence"):
             session = open_session(user, makerspace)
             if session is None:

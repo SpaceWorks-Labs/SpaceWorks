@@ -10,6 +10,8 @@ from django.db import models
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.secrets import decrypt_value, encrypt_value
 
+ASSET_ID_MAX_LENGTH = 64
+
 
 class AnthiasPlayer(models.Model):
     class Status(models.TextChoices):
@@ -42,7 +44,7 @@ class AnthiasPlayer(models.Model):
 class AnthiasAssetLink(models.Model):
     player = models.ForeignKey(AnthiasPlayer, on_delete=models.CASCADE, related_name="links")
     display = models.ForeignKey("presence.DisplayScreen", on_delete=models.CASCADE, related_name="anthias_links")
-    asset_id = models.CharField(max_length=64)
+    asset_id = models.CharField(max_length=ASSET_ID_MAX_LENGTH)
     synced_hash = models.CharField(max_length=64, blank=True, default="")
     uri_hash = models.CharField(max_length=64, blank=True, default="")  # Anthias v1.2 cannot change an asset's uri
 

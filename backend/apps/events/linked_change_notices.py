@@ -21,12 +21,12 @@ from apps.integrations.notification_links import local_link
 from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.servability import is_servable
 from apps.operations.notifications_p2 import body, fanout, revision, safe_notification, staff_link
+from apps.bookings.constants import LIVE_BOOKING_STATUSES
 
 BOOKING_SOURCE = "events.linked_booking_notice"
 LOAN_SOURCE = "events.linked_loan_notice"
 EVENT = "linked_event_changed"
 WORDS = {"moved": gettext_noop("was rescheduled"), "cancelled": gettext_noop("was cancelled")}
-ACTIVE_BOOKINGS = ("pending", "confirmed")
 OPEN_LOANS = ("pending_approval", "accepted", "issued", "partially_returned")
 MAX_LOANS = 500
 
@@ -49,7 +49,7 @@ def current_booking(event):
     if booking_id is None:
         return None
     for _step in range(MAX_CHAIN):
-        following = Booking.objects.filter(replaces_id=booking_id).values_list("pk", flat=True).first()
+        following = Booking.objects.filter(replaces_id=booking_id, space__makerspace_id=event.makerspace_id).values_list("pk", flat=True).first()
         if following is None:
             break
         booking_id = following
@@ -71,7 +71,7 @@ def notify_linked_booking(event, change):
     if change not in WORDS or not _on(space, "bookings"):
         return None
     booking = current_booking(event)
-    if booking is None or booking.status not in ACTIVE_BOOKINGS:
+    if booking is None or booking.status not in LIVE_BOOKING_STATUSES:
         return None
     what, room = gettext(WORDS[change]), booking.space.name
     values = {"what": what, "room": room, "id": booking.pk}
@@ -141,7 +141,7 @@ def booking_notice_eligible(envelope, *, grant=False):
             or not _change_current(event, envelope.context.get("change"))):
         return False
     booking = current_booking(event)
-    if booking is None or str(booking.pk) != str(envelope.source_id) or booking.status not in ACTIVE_BOOKINGS:
+    if booking is None or str(booking.pk) != str(envelope.source_id) or booking.status not in LIVE_BOOKING_STATUSES:
         return False
     if grant:  # the grant source re-checks the live room grant itself
         return envelope.audience == "member"

@@ -194,8 +194,10 @@ def _buyer_boundary(order, member, *, command):
         for event in events:
             require_module(event.makerspace, "events")
             require_feature(event, "events.orders")
-    with write_boundary(target, actor=member, command=command, revalidate=revalidate,
-                        additional_event_ids=() if order.series_id else event_ids):
+    with write_boundary(target, lock_only_tenants=(),
+        pii_tenants=(target.makerspace_id,), write_tenants=(target.makerspace_id,),
+        actor=member, command=command, revalidate=revalidate,
+        additional_event_ids=() if order.series_id else event_ids):
         yield _locked_order(order.pk, member)
 
 
@@ -212,7 +214,11 @@ def _assign_attendees(order, *, member, assignments):
     seats = {seat.pk: seat for seat in order.seats.select_for_update().filter(status=EventOrderSeat.Status.UNCLAIMED)}
     changed = []
     for seat_id, email in assignments.items():
-        seat = seats.get(int(seat_id))
+        try:
+            seat_key = int(seat_id) if type(seat_id) in (int, str) else None
+        except ValueError:
+            seat_key = None
+        seat = seats.get(seat_key)
         if seat is None:
             raise OrderRefused("claim_invalid", gettext("That seat cannot be changed."), seat_id=seat_id)
         email = (email or "").strip().lower()

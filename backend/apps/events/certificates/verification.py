@@ -52,8 +52,14 @@ def public_holder_name(row, *, public=True):
     from apps.events.services_write_boundary import read_boundary
 
     def standing(fresh):
-        if not EventAttendanceCertificate.objects.filter(pk=row.pk, event=fresh, holder_name_public=True,
-                status="active").exists() or not is_servable(fresh.makerspace):
+        visible = EventAttendanceCertificate.objects.filter(
+            pk=row.pk, event=fresh, holder_name_public=True, status="active",
+        )
+        if public:
+            if not EventCertificatePublicationPolicy.objects.filter(event=fresh, enabled=True).exists():
+                raise NotFound()
+            visible = visible.filter(public_verification_enabled=True)
+        if not visible.exists() or not is_servable(fresh.makerspace):
             raise NotFound()
     with read_boundary(row.event, actor=None, command="certificates.verification.public_holder_name",
                        revalidate=standing):
@@ -88,7 +94,8 @@ class CertificateVerificationView(APIView):
         response["Referrer-Policy"] = "no-referrer"
         return response
 
-    @extend_schema(tags=["Event certificates"], responses={200: VerificationSerializer, 404: ErrorSerializer, 429: ErrorSerializer},
+    @extend_schema(summary="Verify a published event certificate",
+                   tags=["Event certificates"], responses={200: VerificationSerializer, 404: ErrorSerializer, 429: ErrorSerializer},
                    description="Explicitly published certificates only, including revoked ones: issuer, event, date, kind, "
                                "award, status, the issued PDF's SHA-256 and the holder's name only if they chose to show it. "
                                "No PDF access; unknown, private and pending IDs share one 404.")

@@ -82,7 +82,7 @@ def command(*, actor, event_id, signup_id, payload, action, staff=False):
             else:
                 require_state(hours, "verified", "adjusted")
                 minutes = payload["minutes"]
-                if minutes > 1440 or not payload.get("reason", "").strip():
+                if not 0 <= minutes <= 1440 or not payload.get("reason", "").strip():
                     raise ProgrammeError("invalid_adjustment", gettext("Supply bounded minutes and a reason."), status=400)
             kind = "verified" if action == "verify_hours" else "adjusted"
             commands.new_row(EventContributionHoursEntry, event, hours=hours, actor=actor,

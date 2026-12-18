@@ -11,6 +11,7 @@ There is no per-member mode. With `events.paid_teams` off nothing is charged and
 """
 
 from django.db import transaction
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 CLOSED_COHORT = ("rejected", "declined", "expired", "withdrawn")
 
@@ -40,7 +41,6 @@ def team_payment_settled(team):
 
 
 def _team_balance_is_settled(payment):
-    from apps.events.programme_charges import SETTLED
     from apps.payments.models import Payment, RefundCase
     from apps.payments.refund_policy import refundable_balance
 
@@ -48,7 +48,7 @@ def _team_balance_is_settled(payment):
         return False
     if payment.status == Payment.Status.WAIVED:
         return True
-    return payment.status in SETTLED and refundable_balance(payment) == payment.amount and not RefundCase.objects.filter(
+    return payment.status in PAID_PAYMENT_STATUSES and refundable_balance(payment) == payment.amount and not RefundCase.objects.filter(
         payment=payment, reason_code="team_rejected",
         status__in=(RefundCase.Status.OPEN, RefundCase.Status.APPROVED, RefundCase.Status.APPROVAL_FAILED),
     ).exists()
@@ -106,7 +106,7 @@ def charges_to_close(event):
         if payment is None:
             continue
         if payment.status == Payment.Status.PENDING or (
-            payment.status in (Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE)
+            payment.status in PAID_PAYMENT_STATUSES
             and refundable_balance(payment) > 0 and not RefundCase.objects.filter(
                 payment=payment, kind=RefundCase.Kind.DUE,
             ).exclude(status=RefundCase.Status.VOID).exists()
@@ -152,7 +152,9 @@ def subject_starts_at(payment):
     """Refund policy reference time for both L21b subjects: the event's start."""
     from apps.events.models import HackathonSubmission, HackathonTeam
     model = HackathonSubmission if payment.subject_type == "submission_fee" else HackathonTeam
-    return model.objects.filter(pk=payment.subject_id).values_list("event__starts_at", flat=True).first()
+    return model.objects.filter(
+        pk=payment.subject_id, event__makerspace_id=payment.makerspace_id,
+    ).values_list("event__starts_at", flat=True).first()
 
 
 def _team_mode(team):

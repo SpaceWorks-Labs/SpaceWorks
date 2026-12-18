@@ -45,7 +45,7 @@ def member_may_see_own_event_history(user, makerspace):
 class MemberEventHistoryView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Member events"], responses={200: EventHistorySerializer, **ERRORS},
+    @extend_schema(summary="Get my event history", tags=["Member events"], responses={200: EventHistorySerializer, **ERRORS},
                    description="The caller's own registrations, attendance and speaking in this makerspace. "
                                "Account-only attendees are admitted; the membership module is not required.")
     def get(self, request, makerspace_id):
@@ -59,7 +59,7 @@ class MemberEventHistoryView(APIView):
 class StaffMemberEventHistoryView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], responses={200: EventHistorySerializer, **ERRORS},
+    @extend_schema(summary="Get a member's event history", tags=["Admin events"], responses={200: EventHistorySerializer, **ERRORS},
                    description="One person's registrations, attendance and speaking in this makerspace, for the "
                                "staff member drawer. Requires manage_events or manage_members here.")
     def get(self, request, makerspace_id, user_id):

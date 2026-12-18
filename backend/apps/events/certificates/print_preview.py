@@ -7,6 +7,7 @@ from rest_framework import serializers
 from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveStaff
+from apps.core.lock_order import makerspace_write_boundary
 from apps.audit.services import record
 from apps.events import event_authority
 from apps.events.event_permissions import EDIT_DETAILS
@@ -30,7 +31,7 @@ class BadgePreviewView(APIView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [CredentialRenderThrottle]
 
-    @extend_schema(tags=["Event credentials"], request=BadgePreviewSerializer,
+    @extend_schema(summary="Preview a sample badge", tags=["Event credentials"], request=BadgePreviewSerializer,
                    responses={(200, "application/pdf"): OpenApiTypes.BINARY, **ERRORS},
                    description="Fixed sample participant and nonresolving QR pattern. No credential or profile photo is read or issued.")
     def post(self, request, pk):
@@ -51,8 +52,9 @@ class BadgePreviewView(APIView):
             photo_sha256=None, photo_render_handle=None, created_at=now, expires_at=now+timedelta(minutes=5))
         content = render_credential_badges_pdf(document, (snapshot,), resolver=lambda handle: QrResource("SAMPLE", dummy=True))
         # Preview is an audited action; it is never an issuance or attendance transition.
-        record(request.user, "event.badge_design_previewed", makerspace=event.makerspace, target=event,
-               meta={"stock": values["stock"]})
+        with makerspace_write_boundary((event.makerspace_id,), role="write", pii_tenants=()):
+            record(request.user, "event.badge_design_previewed", makerspace=event.makerspace, target=event,
+                   meta={"stock": values["stock"]})
         response = private(HttpResponse(content, content_type="application/pdf"))
         response["Content-Disposition"] = 'attachment; filename="sample-event-badge.pdf"'
         return response

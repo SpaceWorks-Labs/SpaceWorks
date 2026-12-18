@@ -1,23 +1,20 @@
 """Staff edits and exact cancellation undo under the ordinary event admission lock."""
 
 from django.utils.translation import gettext
-from django.db import transaction
 from django.db.models import CharField, Exists, OuterRef, Q
 from django.db.models.functions import Cast
 from django.utils import timezone
-from apps.accounts.account_obligations import lock_obligation_owner
 
 from apps.audit.models import AuditLog
 from apps.encryption.write_fence import assert_mapped_write_allowed
 from apps.events import event_authority
 from apps.events.capacity import fresh_registration_status, registration_is_open
 from apps.events.event_permissions import MANAGE_REGISTRATIONS
-from apps.events.models import EventRegistration, EventTicketType
+from apps.events.models import EventOrderSeat, EventRegistration, EventTicketType
 from apps.events.registration_access import require_registration_access
 from apps.events.services_calendar import calendar_registration_changed
 from apps.events.services_registration_state import _lock_registration
 from apps.events.ticketing import select_ticket
-from apps.forms_schema.validation import validate_answers
 from apps.makerspaces.guards import require_module_locked
 from apps.operations.cancellation_restore import (
     RestoreRefused, require_exact_restore, require_restorable,
@@ -32,12 +29,32 @@ RESTORABLE = (EventRegistration.Status.REGISTERED, EventRegistration.Status.WAIT
               EventRegistration.Status.PENDING_APPROVAL)
 
 
+def _registration_charge_history(registration_id, makerspace_id):
+    payments = Payment.objects.filter(
+        makerspace_id=makerspace_id, subject_id=registration_id,
+        subject_type__in=(Payment.SubjectType.EVENT_REGISTRATION, Payment.SubjectType.EVENT_DEPOSIT),
+    )
+    order_seats = EventOrderSeat.objects.filter(
+        makerspace_id=makerspace_id, registration_id=registration_id,
+    )
+    return payments, order_seats
+
+
+def has_registration_charge(registration):
+    annotated = getattr(registration, "restore_has_charge", None)
+    if annotated is not None:
+        return annotated
+    payments, order_seats = _registration_charge_history(registration.pk, registration.event.makerspace_id)
+    return payments.exists() or order_seats.exists()
+
+
 def annotate_registration_restore_history(queryset):
     """Read projection: check durable history in SQL once for the entire roster.
 
     `attendance_reply` rides along as a join: the serializer reads it for every row, and a
     reverse one-to-one fetched lazily is one extra query per registration (an N+1 on the roster).
     """
+    payments, order_seats = _registration_charge_history(OuterRef("pk"), OuterRef("event__makerspace_id"))
     return queryset.select_related("event__makerspace", "attendance_reply").annotate(
         restore_has_consumption=Exists(AuditLog.objects.filter(
             makerspace_id=OuterRef("event__makerspace_id"),
@@ -45,11 +62,7 @@ def annotate_registration_restore_history(queryset):
             target_id=Cast(OuterRef("pk"), output_field=CharField()),
             action__in=("event.invite_redeemed", "event.promo_redeemed"),
         )),
-        restore_has_charge=Exists(Payment.objects.filter(
-            makerspace_id=OuterRef("event__makerspace_id"),
-            subject_type=Payment.SubjectType.EVENT_REGISTRATION,
-            subject_id=OuterRef("pk"),
-        )),
+        restore_has_charge=Exists(payments) | Exists(order_seats),
     )
 
 
@@ -114,21 +127,17 @@ def _later_promotion(event, registration):
     ).exists()
 
 
-@event_write(permission="manage_registrations")
+@event_write(permission="manage_registrations", registration_owner=True)
 def restore_registration(registration, *, actor):
     from apps.events import services
     event, locked = _lock(registration, actor)
-    locked.member = lock_obligation_owner(locked.member)
     require_ordinary_transition(locked)
     now = timezone.now()
     ticket = locked.ticket_type
     prior = require_restorable(
         locked, now=now, cancelled_status=EventRegistration.Status.CANCELLED,
         allowed_statuses=RESTORABLE,
-        has_charge=Payment.objects.filter(
-            makerspace=event.makerspace, subject_type=Payment.SubjectType.EVENT_REGISTRATION,
-            subject_id=locked.pk,
-        ).exists(),
+        has_charge=has_registration_charge(locked),
         has_consumption=has_registration_consumption(locked),
         would_charge=bool(locked.member_id and charge_tracking_enabled(event.makerspace, "events")
                           and max(event.payment_amount if ticket is None else ticket.amount,

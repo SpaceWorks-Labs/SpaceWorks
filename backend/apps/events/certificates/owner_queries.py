@@ -1,4 +1,5 @@
 """Member certificate admission and holder lookup for registration and role subjects."""
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import NotFound
 
@@ -23,10 +24,17 @@ def require_member_space(actor, makerspace_id):
     return space
 
 
+def certificate_origin(makerspace_id):
+    return Q(event__makerspace_id=makerspace_id) | Q(registration__registered_via_makerspace_id=makerspace_id)
+
+
 def owner_certificate(actor, makerspace_id, certificate_id):
     row = get_object_or_404(EventAttendanceCertificate.objects.select_related(
         "event__makerspace", "registration",
-    ), pk=certificate_id, recipient_member_id=actor.pk)
+    ), certificate_origin(makerspace_id), pk=certificate_id, recipient_member_id=actor.pk)
+    from apps.makerspaces.servability import is_servable
+    if not is_servable(row.event.makerspace):
+        raise NotFound()
     if row.registration_id:
         participant_space(actor, makerspace_id, row.registration_id)
     else:

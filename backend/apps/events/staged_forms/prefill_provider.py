@@ -1,7 +1,6 @@
 """Stage ownership and Saved-details binding never enter the DOB resolver."""
 from contextlib import contextmanager
 from contextvars import ContextVar
-import json
 from zoneinfo import ZoneInfo
 from django.utils import timezone
 from apps.accounts.models import User
@@ -86,9 +85,13 @@ def resolve_context(*, actor_id, selector):
         subject_id=selector.get("subject_id"), creation_operation_id=selector.get("creation_operation_id"))
     response = resolve_owner(subject)
     if response:
-        definition, revision = response.assignment.stage_form, response.form_revision
-        locked = (response.state in ("locked", "withdrawn") or response.assignment.effective_due_at <= timezone.now()
-            or response.assignment.next_stage_locked_at is not None or response.assignment.state == "cancelled")
+        from .trigger_service import participation_live
+        assignment = response.assignment
+        definition, revision = assignment.stage_form, response.form_revision
+        locked = (response.state not in ("draft", "submitted") or assignment.imported_paused
+            or not assignment.opens_at <= timezone.now() < assignment.effective_due_at
+            or assignment.next_stage_locked_at is not None or assignment.state in ("cancelled", "overdue")
+            or event.status == "cancelled" or not participation_live(assignment))
     else:
         from .trigger_service import resolve_participant, applicable
         definition = EventStageForm.objects.get(pk=selector["stage_form_id"], event=event, state="published")

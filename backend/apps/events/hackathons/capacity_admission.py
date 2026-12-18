@@ -27,11 +27,15 @@ def require_hard_room(event, applications):
     event_left = spots_left(event)
     if event_left is not None and event_left < len(applications):
         fail("capacity_full", gettext("All confirmed places are taken. You can choose the waitlist."))
-    registrations = list(EventRegistration.objects.filter(pk__in=[a.registration_id for a in applications]))
+    registrations = list(EventRegistration.objects.filter(
+        event=event, pk__in=[a.registration_id for a in applications],
+    ).select_related("ticket_type"))
+    if len(registrations) != len(applications):
+        fail("admission_mapping_conflict", gettext("The registration no longer matches this application."))
     counts = Counter(r.ticket_type_id for r in registrations)
+    tickets = {r.ticket_type_id: r.ticket_type for r in registrations}
     for ticket_id, count in counts.items():
-        registration = next(r for r in registrations if r.ticket_type_id == ticket_id)
-        left = registration_spots_left(event, registration.ticket_type)
+        left = registration_spots_left(event, tickets[ticket_id])
         if left is not None and left < count:
             fail("capacity_full", gettext("This ticket has no room for the whole group. You can choose the waitlist."))
 

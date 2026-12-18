@@ -28,6 +28,7 @@ from apps.events.serializers_certificate_templates import (
 from apps.events.serializers_staff_tools import StrictSerializer
 from apps.events.throttles import CertificateArtworkThrottle, CredentialRenderThrottle
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.constants import PRIVATE_NO_STORE
 
 ERRORS = {code: ErrorSerializer for code in (400, 401, 403, 404, 409, 429, 503)}
 PDF = OpenApiResponse(OpenApiTypes.BINARY, description="Private server-rendered certificate preview.")
@@ -40,7 +41,7 @@ def _event(request, pk):
 
 
 def _private(response):
-    response["Cache-Control"] = "private, no-store"
+    response["Cache-Control"] = PRIVATE_NO_STORE
     response["X-Content-Type-Options"] = "nosniff"
     return response
 
@@ -48,7 +49,7 @@ def _private(response):
 class EventCertificateTemplateView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], responses={(200, "font/ttf"): OpenApiTypes.BINARY,
+    @extend_schema(summary="Get a certificate design or font", tags=["Admin events"], responses={(200, "font/ttf"): OpenApiTypes.BINARY,
                    (200, "application/json"): PolymorphicProxySerializer(component_name="CertificateTemplateOrFontMetadata",
                        serializers=[CertificateTemplateRevisionSerializer, FontCoverageSerializer, FontSubsetManifestSerializer],
                        resource_type_field_name=None), **ERRORS},
@@ -99,7 +100,7 @@ class EventCertificateTemplateView(APIView):
                              for row in revisions.filter(certificate_kind=(kind if own else "")).only("id", "created_at")[:20]]
         return _private(Response(data))
 
-    @extend_schema(tags=["Admin events"], request=CertificateTemplateWriteSerializer,
+    @extend_schema(summary="Create a certificate design revision", tags=["Admin events"], request=CertificateTemplateWriteSerializer,
                    responses={201: CertificateTemplateRevisionSerializer, **ERRORS},
                    description="Create a new immutable revision. Artwork must be promoted and owned by this event; issuance snapshots never change.")
     def post(self, request, pk):
@@ -109,7 +110,7 @@ class EventCertificateTemplateView(APIView):
         revision = save_template(event, actor=request.user, **serializer.validated_data)
         return _private(Response(CertificateTemplateRevisionSerializer(revision).data, status=201))
 
-    @extend_schema(tags=["Admin events"], request=CertificateTemplateCommandSerializer,
+    @extend_schema(summary="Save a certificate design", tags=["Admin events"], request=CertificateTemplateCommandSerializer,
                    responses={200: CertificateTemplateCommandResultSerializer, **ERRORS})
     def put(self, request, pk):
         from .certificates.template_commands import save_command
@@ -123,7 +124,7 @@ class EventCertificatePreviewView(APIView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [CredentialRenderThrottle]
 
-    @extend_schema(tags=["Admin events"], request=CertificatePreviewSerializer,
+    @extend_schema(summary="Preview an event certificate", tags=["Admin events"], request=CertificatePreviewSerializer,
                    responses={(200, "application/pdf"): PDF, (200, "image/png"): PDF, **ERRORS},
                    description="Preview with a sample recipient (the staff-typed sample name is never stored) or a planned "
                                "recipient; same geometry, artwork and overflow rules as issuance. Kind labels and signatures use "
@@ -148,7 +149,7 @@ class EventCertificateArtworkPresignView(APIView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [CertificateArtworkThrottle]
 
-    @extend_schema(tags=["Admin events"], request=CertificateArtworkPresignSerializer,
+    @extend_schema(summary="Start a certificate artwork upload", tags=["Admin events"], request=CertificateArtworkPresignSerializer,
                    responses={201: CertificateArtworkUploadSerializer, **ERRORS},
                    description="Reserve owned private artwork and issue a ten-minute staging-only PUT. PNG/JPEG, at most 10 MiB. Final bytes are server-owned.")
     def post(self, request, pk):
@@ -166,7 +167,7 @@ class EventCertificateArtworkFinalizeView(APIView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [CertificateArtworkThrottle]
 
-    @extend_schema(tags=["Admin events"], request=StrictSerializer,
+    @extend_schema(summary="Finalize a certificate artwork upload", tags=["Admin events"], request=StrictSerializer,
                    responses={200: CertificateArtworkSerializer, **ERRORS},
                    description="Validate bounded decoded pixels, strip metadata and promote exactly once. Quota and authority rechecked on attachment. Retries are idempotent.")
     def post(self, request, pk, artwork_id):
@@ -181,7 +182,7 @@ class EventCertificateArtworkView(APIView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [CredentialRenderThrottle]
 
-    @extend_schema(tags=["Admin events"], responses={(200, "image/png"): OpenApiTypes.BINARY, **ERRORS},
+    @extend_schema(summary="Download certificate artwork", tags=["Admin events"], responses={(200, "image/png"): OpenApiTypes.BINARY, **ERRORS},
                    description="Read private artwork with live event edit authority; no public artwork route or object URL.")
     def get(self, request, pk, artwork_id):
         event = _event(request, pk)
@@ -194,7 +195,7 @@ class EventCertificateArtworkByResourceView(APIView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [CredentialRenderThrottle]
 
-    @extend_schema(tags=["Admin events"], responses={(200, "image/png"): OpenApiTypes.BINARY, **ERRORS},
+    @extend_schema(summary="Download certificate artwork by resource ID", tags=["Admin events"], responses={(200, "image/png"): OpenApiTypes.BINARY, **ERRORS},
                    description="Read private artwork by the `resource_id` that certificate image layers store, with the same live event "
                                "edit authority as the numeric route; artwork of another event or space is a 404.")
     def get(self, request, pk, resource_id):

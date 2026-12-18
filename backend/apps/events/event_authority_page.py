@@ -59,8 +59,12 @@ def authority_for_page(actor, rows):
         targets |= Q(event_id__in=ids)
     grants = event_authority.active_grants(actor).filter(
         targets, makerspace_id__in={row.makerspace_id for row in rows},
+    )
+    from .contributions.authority import active_entitlements
+    sources = active_entitlements(scope_grants=grants, discovery=True).filter(
+        grant_id__in=grants.values("pk"), track_ids=[],
     ).values_list("makerspace_id", "event_id", "series_id", "permissions")
-    for makerspace_id, event_id, series_id, permissions in grants:
+    for makerspace_id, event_id, series_id, permissions in sources:
         mapping = event_permissions if event_id is not None else series_permissions
         mapping[(makerspace_id, event_id if event_id is not None else series_id)].update(
             value for value in permissions if value in PERMISSIONS

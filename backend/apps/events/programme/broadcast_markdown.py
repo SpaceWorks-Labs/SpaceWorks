@@ -31,12 +31,15 @@ def safe_url(value):
     """The URL when it is a plain public https or mailto target, else None."""
     if not isinstance(value, str) or not value or len(value) > 2048:
         return None
-    if any(ord(char) < 33 or char in '{}<>\\"' for char in value):
+    decoded = unquote(value)
+    if (any(ord(char) < 33 or char in '{}<>\\"' for char in value)
+            or any(ord(char) < 32 or ord(char) == 127 for char in decoded)):
         return None
     if value.startswith("mailto:"):
         address = value[7:]
         try:
             validate_email(address)
+            validate_email(decoded[7:])
         except DjangoValidationError:
             return None
         return value
@@ -45,7 +48,7 @@ def safe_url(value):
         parsed = urlsplit(value)
     except (DjangoValidationError, ValueError):
         return None
-    if parsed.username or parsed.password or _CREDENTIAL_RE.search(unquote(value).casefold()):
+    if parsed.username or parsed.password or _CREDENTIAL_RE.search(decoded.casefold()):
         return None
     return value
 
@@ -80,7 +83,8 @@ def _inline(escaped):
         stash.append('<a rel="noopener noreferrer" href="' + html.escape(url, quote=True) + '">' + label + "</a>")
         return f"\x00{len(stash) - 1}\x00"
 
-    text = LINK_RE.sub(keep, escaped)
+    # Reserve the link marker for the renderer. HTML represents literal NUL as a replacement character.
+    text = LINK_RE.sub(keep, escaped.replace("\x00", "\ufffd"))
     text = re.sub(r"\*\*([^*\n]+)\*\*", r"<strong>\1</strong>", text)
     text = re.sub(r"(?<!\*)\*([^*\n]+)\*(?!\*)", r"<em>\1</em>", text)
     return re.sub(r"\x00(\d+)\x00", lambda m: stash[int(m.group(1))], text)

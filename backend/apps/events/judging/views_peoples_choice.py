@@ -23,8 +23,8 @@ from .serializers_peoples_choice import (
 from apps.events.submissions.gallery_views import PublicGalleryBase
 
 
-@extend_schema_view(get=schema(response=PeoplesChoiceConfigRead),
-                    patch=schema(request=PeoplesChoiceConfigInput, response=PeoplesChoiceConfigRead,
+@extend_schema_view(get=schema(summary="Read People's Choice settings", response=PeoplesChoiceConfigRead),
+                    patch=schema(summary="Update People's Choice settings", request=PeoplesChoiceConfigInput, response=PeoplesChoiceConfigRead,
                                  description="Switch the award on or off, the audience (any signed-in member, or "
                                              "checked-in attendees only), the voting window, an optional prize and "
                                              "the voting-open email (off by default). Final once published."))
@@ -40,7 +40,7 @@ class PeoplesChoiceSettings(PrivateView):
 
 
 class PeoplesChoiceStandings(PrivateView):
-    @schema(response=PeoplesChoiceStandingsRead, description="Staff only: the live count before publication, else the "
+    @schema(summary="Read People's Choice standings", response=PeoplesChoiceStandingsRead, description="Staff only: the live count before publication, else the "
                                                 "published standings. Never shown to voters or the public early.")
     def get(self, request, pk):
         return Response(PeoplesChoiceStandingsRead(results.standings(pk, actor=request.user)).data)
@@ -49,7 +49,7 @@ class PeoplesChoiceStandings(PrivateView):
 class PeoplesChoicePublish(PrivateView):
     command_permission = "manage_hackathon"
 
-    @schema(request=CommandInput, response=PeoplesChoiceStandingsRead,
+    @schema(summary="Publish the People's Choice results", request=CommandInput, response=PeoplesChoiceStandingsRead,
             description="Publish once, after voting closes; expected_version is the settings version. "
                         "Freezes the count, names the joint winners and ends voting. 409 already_published.")
     def post(self, request, pk):
@@ -57,21 +57,22 @@ class PeoplesChoicePublish(PrivateView):
 
 
 class PeoplesChoiceVotes(PrivateView):
-    @schema(response=PeoplesChoiceVoteRowRead(many=True), page=True,
+    @schema(summary="List People's Choice ballots", response=PeoplesChoiceVoteRowRead(many=True), page=True,
             description="Who voted (to spot abuse), never which project each person chose.")
     def get(self, request, pk):
-        event, rows = ballots.listing(pk, actor=request.user)
+        event, rows, published = ballots.listing(pk, actor=request.user)
         paginator = PageNumberPagination()
         paginator.page_size = 24
         page = paginator.paginate_queryset(rows, request)
         context = {"request": request, "makerspace_id": event.makerspace_id}
-        return paginator.get_paginated_response(PeoplesChoiceVoteRowRead(page, many=True, context=context).data)
+        results = [ballots.row_projection(row, published=published, attended=row.attended) for row in page]
+        return paginator.get_paginated_response(PeoplesChoiceVoteRowRead(results, many=True, context=context).data)
 
 
 class PeoplesChoiceVoteVoid(PrivateView):
     command_permission = "manage_hackathon"
 
-    @schema(request=PeoplesChoiceVoidInput, response=PeoplesChoiceVoteRowRead,
+    @schema(summary="Void a People's Choice ballot", request=PeoplesChoiceVoidInput, response=PeoplesChoiceVoteRowRead,
             description="Void one ballot with a reason; the row stays, so that person cannot vote again.")
     def post(self, request, pk, handle):
         row = ballots.void(pk, handle, actor=request.user, data=request.data)
@@ -79,8 +80,8 @@ class PeoplesChoiceVoteVoid(PrivateView):
         return Response(PeoplesChoiceVoteRowRead(row, context=context).data)
 
 
-@extend_schema_view(get=schema(response=PeoplesChoicePayableWinnersRead),
-                    post=schema(request=PeoplesChoicePayoutInput, response=PayoutRead, status=201,
+@extend_schema_view(get=schema(summary="List payable People's Choice winners", response=PeoplesChoicePayableWinnersRead),
+                    post=schema(summary="Record a People's Choice payout", request=PeoplesChoicePayoutInput, response=PayoutRead, status=201,
                                 description="Record a People's choice prize payout by hand (record_payment or the "
                                             "Event Manager); one L5 ledger expense. Reverse it on the L21b route."))
 class PeoplesChoicePayouts(PrivateView):
@@ -95,7 +96,7 @@ class PeoplesChoicePayouts(PrivateView):
 
 
 class MemberPeoplesChoice(MemberView):
-    @schema(response=PeoplesChoiceBallotRead, description="Your ballot: whether you can vote now and why not, the project you "
+    @schema(summary="Read my People's Choice ballot", response=PeoplesChoiceBallotRead, description="Your ballot: whether you can vote now and why not, the project you "
                                              "chose, and your own team's projects. No counts.")
     def get(self, request, pk, makerspace_id):
         event = self.event(request, pk, makerspace_id)
@@ -106,7 +107,7 @@ class MemberPeoplesChoiceVote(MemberView):
     throttle_scope = "peoples_choice_vote"
     standing_gate = False  # an unaffiliated account may vote (486 / #181 S3): no event standing to require
 
-    @schema(request=PeoplesChoiceVoteInput, response=PeoplesChoiceBallotRead,
+    @schema(summary="Cast or change my People's Choice vote", request=PeoplesChoiceVoteInput, response=PeoplesChoiceBallotRead,
             description="Cast or change your one vote (expected_version is your ballot's version, 0 at first). "
                         "403 own_project, attendees_only, voided, closed; per-account throttle.")
     def post(self, request, pk, makerspace_id):
@@ -115,7 +116,7 @@ class MemberPeoplesChoiceVote(MemberView):
 
 
 class PublicPeoplesChoice(PublicGalleryBase):
-    @schema(response=PeoplesChoicePublicRead, public=True)
+    @schema(summary="Read the public People's Choice award", response=PeoplesChoicePublicRead, public=True)
     def get(self, request, public_token):
         event = public_event(public_token=public_token, request_context=request)
         return Response(PeoplesChoicePublicRead(results.public_projection(event)).data)

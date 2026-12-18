@@ -15,7 +15,6 @@ the staff summary only. That path also still writes the staff matrix inbox and n
 so staff envelopes pre-mark those two channels as skipped instead of delivering them twice.
 """
 
-import logging
 from hashlib import sha256
 from uuid import uuid4
 
@@ -28,8 +27,7 @@ from apps.integrations.email_templates_registry_fablab_defaults import EVENTS_RE
 from apps.integrations.notification_outbox import emit
 from apps.hardware_requests.notification_projection import addressed_context
 from apps.integrations.fanout_jobs import deferred_fanout
-
-logger = logging.getLogger(__name__)
+from apps.integrations.fanout_attempt import recipient_outcomes
 
 LIFECYCLE_SOURCE = "events.lifecycle"
 GRANT_SOURCE = "events.grant_staff"
@@ -81,11 +79,14 @@ def _context(event, registration, event_name):
 
 def _emit(space, user, *, audience, event_name, source_kind, source_id, intent, event, registration,
           rendered, skip=()):
+    from apps.core.lock_order import lock_makerspaces
     from apps.integrations.models_contract import NotificationDelivery, NotificationEnvelope
+    from apps.integrations.reminder_routing import lock_delivery_envelopes
     version = lifecycle_revision(event, registration)
     template_context = events_context(event, event_name, registration)
     identity = f"{source_kind}:{source_id}:{event_name}:{version}:{space.pk}:{audience}:{user.pk}"
     with transaction.atomic():
+        lock_makerspaces((space.pk,), role="write", for_pii=True)
         # T used random per-call keys. Reuse its already persisted source intent
         # across the upgrade; changing the key must not create a second delivery.
         existing = NotificationEnvelope.objects.filter(makerspace=space, recipient=user,
@@ -100,11 +101,34 @@ def _emit(space, user, *, audience, event_name, source_kind, source_id, intent, 
             context={**addressed_context(space, "events", event_name, audience, template_context),
                      **_context(event, registration, event_name)}, rendered=rendered,
         )
+        if skip:
+            lock_delivery_envelopes(envelopes=NotificationEnvelope.objects.filter(pk=envelope.pk, makerspace=space))
         for channel in skip:
             NotificationDelivery.objects.get_or_create(envelope=envelope, channel=channel, defaults={
                 "makerspace": space, "target_key": channel, "provider": "builtin",
                 "state": "skipped", "last_error": "legacy_matrix_channel"})
     return envelope
+
+
+def lock_lifecycle_envelopes(room_tenants, event, event_name, registration):
+    from django.db.models import Q
+    from apps.integrations.fanout_attempt import current_envelope_id, stable_event_key
+    from apps.integrations.models_contract import NotificationEnvelope
+    from apps.integrations.reminder_routing import lock_delivery_envelopes
+
+    job_id = current_envelope_id()
+    if not room_tenants and job_id is None:
+        return
+    source_id = f"r{registration.pk}" if registration else f"e{event.pk}"
+    keys = Q(source_kind=LIFECYCLE_SOURCE, source_id=source_id, audience="staff",
+             revision=lifecycle_revision(event, registration))
+    if job_id is not None:
+        # Lock the job shell together with the addressed delivery rows in PK order.
+        keys |= Q(dedup_key__in=[f"legacy:{stable_event_key(pk)}" for pk in sorted(room_tenants)])
+    addressed = keys & Q(makerspace_id__in=room_tenants, event=event_name)
+    if job_id is not None:
+        addressed |= Q(pk=job_id, makerspace_id=event.makerspace_id)
+    lock_delivery_envelopes(envelopes=NotificationEnvelope.objects.filter(addressed))
 
 
 def staff_envelopes(space, event, event_name, registration, intent):
@@ -162,26 +186,42 @@ def owner_envelope(event, event_name, registration, intent):
                  event=event, registration=registration, rendered=rendered)
 
 
-def owner_fanout(events, event_name, intent):
-    """One notice per live registration owner of these occurrences (event/series lifecycle)."""
+def owner_registrations(events, event_name):
     from .models import EventRegistration
-    statuses = OWNER_FANOUT_STATUSES.get(event_name)
-    if not statuses:
-        return 0
-    seen, sent = set(), 0
-    rows = (EventRegistration.objects.filter(event__in=events, status__in=statuses, member__isnull=False)
-            .select_related("event__makerspace", "member", "registered_via_makerspace").order_by("pk"))
+    return EventRegistration.objects.filter(event__in=events,
+        status__in=OWNER_FANOUT_STATUSES.get(event_name, ()), member__isnull=False)
+
+
+def owner_tenants(rows, venue_id):
+    completed = recipient_outcomes()
+    targets, pending = set(), set()
+    routes = rows.order_by().values_list("member_id", "registered_via_makerspace_id").distinct()
+    for member_id, destination in routes.iterator(chunk_size=200):
+        destination = destination or venue_id
+        targets.add(destination)
+        if str(member_id) not in completed:
+            pending.add(destination)
+    return targets, pending
+
+
+def owner_fanout(rows, event_name, intent, tenant_ids):
+    """Use the first eligible registration and remember its destination across attempts."""
+    from django.db.models import Q
+
+    completed = recipient_outcomes()
+    routed = Q(registered_via_makerspace_id__in=tenant_ids) | Q(
+        registered_via_makerspace__isnull=True, event__makerspace_id__in=tenant_ids,
+    )
+    rows = rows.filter(routed).select_related(
+        "event__makerspace", "member", "registered_via_makerspace",
+    ).order_by("pk")
     for registration in rows.iterator(chunk_size=200):
-        if registration.member_id in seen:
+        recipient = str(registration.member_id)
+        if recipient in completed:
             continue
-        seen.add(registration.member_id)
-        try:
-            if owner_envelope(registration.event, event_name, registration, intent) is not None:
-                sent += 1
-        except Exception:
-            # One owner's bad row (e.g. a template error) cannot starve the rest.
-            logger.warning("event_owner_fanout_failed", extra={"registration_id": registration.pk})
-    return sent
+        destination = registration.registered_via_makerspace_id or registration.event.makerspace_id
+        if owner_envelope(registration.event, event_name, registration, intent) is not None:
+            completed[recipient] = {str(destination): registration.pk}
 
 
 CERTIFICATE_COPY = {

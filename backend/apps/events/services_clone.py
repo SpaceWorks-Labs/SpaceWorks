@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 from django.conf import settings
 
+from apps.core.lock_order import lock_domain_parent
 from apps.events import event_authority
 from apps.events.event_permissions import EDIT_DETAILS
 from apps.events.models import Event, EventFeedbackSurvey, EventSeries, EventTicketType
@@ -48,7 +49,8 @@ def _duplicate_fenced(event, actor, attach_series, assets, prepared):
     # Series mutations lock the series before occurrences. Preserve that order
     # even for standalone copies using an inherited series cover image.
     series_id = Event.objects.values_list("series_id", flat=True).get(pk=event.pk)
-    series = EventSeries.objects.select_for_update().get(pk=series_id) if series_id else None
+    series = (lock_domain_parent((event.makerspace_id,), EventSeries.objects.all(), role="write", strength="update").get(pk=series_id)
+              if series_id else None)
     source = _locked_event(event.pk)
     if source.series_id != series_id:
         from rest_framework.exceptions import ValidationError

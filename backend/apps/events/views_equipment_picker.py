@@ -17,7 +17,7 @@ class EventEquipmentProductsView(APIView):
     authentication_classes = [SpaceWorksJWTAuthentication]
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(
+    @extend_schema(summary="List equipment available to request",
         parameters=[OpenApiParameter("page", int, OpenApiParameter.QUERY, description="One-based page number.")],
         responses={200: RequestableProductPage, 401: OpenApiResponse(description="Authentication required."),
                    403: OpenApiResponse(description="Staff or origin authority required."),
@@ -44,7 +44,7 @@ class EventEquipmentKitsView(APIView):
     authentication_classes = [SpaceWorksJWTAuthentication]
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(
+    @extend_schema(summary="List event equipment kits",
         parameters=[OpenApiParameter("page", int, OpenApiParameter.QUERY, description="One-based page number.")],
         responses={200: PublicKitPage, 401: OpenApiResponse(description="Authentication required."),
                    403: OpenApiResponse(description="Staff or origin authority required."),

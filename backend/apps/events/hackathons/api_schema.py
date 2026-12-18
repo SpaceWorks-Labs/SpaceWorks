@@ -16,6 +16,7 @@ class ProgrammeErrorSerializer(serializers.Serializer):
     detail = serializers.CharField()
     fields = serializers.DictField()
     current_version = serializers.IntegerField(required=False)
+    refresh_context_url = serializers.CharField(required=False)
 
 
 ERRORS = {code: ProgrammeErrorSerializer for code in (400, 401, 403, 404, 409, 410, 413, 423, 429, 503)}

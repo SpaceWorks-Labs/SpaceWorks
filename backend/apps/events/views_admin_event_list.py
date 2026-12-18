@@ -13,6 +13,7 @@ from apps.events.models import Event
 from apps.events.serializers_admin import EventAdminSerializer, EventCreateSerializer, EventListWithDefaultsSerializer
 from apps.events.serializers_event_authority import event_list_context
 from apps.inventory.search import apply_q
+from apps.tenant_rls.context import tenant_context
 from .views_admin_event_detail import (
     _visible_makerspace,
     _annotate_registration_counts,
@@ -84,7 +85,7 @@ class EventListCreateView(APIView):
         responses={
             201: EventAdminSerializer,
             400: EVENT_ERROR_400,
-            **{code: ErrorSerializer for code in (401, 403, 404)},
+            **{code: ErrorSerializer for code in (401, 403, 404, 423, 503)},
             409: OpenApiResponse(
                 ErrorSerializer, description="idempotency_key_reused or idempotent_draft_unavailable.",
             ),
@@ -104,16 +105,17 @@ class EventListCreateView(APIView):
         values.pop('inherit_fields', None)
         host_id = values.pop('host_makerspace_id', None)
         if host_id is not None and host_id != makerspace.pk:
-            # DY-63: host in another space where the actor holds event authority.
             from .directories import require_host
-            makerspace = _visible_makerspace(request.user, require_host(request.user, request, host_id).pk)
-        event = services.create_event(
-            makerspace=makerspace,
-            actor=request.user,
-            draft_intent=(key, dict(request.data)) if key else None,
-            **values,
-        )
-        return Response(
-            EventAdminSerializer(event, context={"request": request}).data,
-            status=status.HTTP_201_CREATED,
-        )
+            with tenant_context(host_id, label="events.draft_host"):
+                makerspace = require_host(request.user, request, host_id)
+        with tenant_context(makerspace.pk, label="events.draft_host"):
+            event = services.create_event(
+                makerspace=makerspace,
+                actor=request.user,
+                draft_intent=(key, dict(request.data)) if key else None,
+                **values,
+            )
+            return Response(
+                EventAdminSerializer(event, context={"request": request}).data,
+                status=status.HTTP_201_CREATED,
+            )

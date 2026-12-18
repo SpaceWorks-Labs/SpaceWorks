@@ -1,4 +1,4 @@
-"""Shared programme lock order: source boundary, fences, event, tenant, authority.
+"""Programme locks follow the repository order in apps.core.lock_order.
 
 User/key rows are read again for live policy, never locked after an Event row.
 Account fencing serializes prepared Saved details work with account erasure.
@@ -9,6 +9,7 @@ from contextvars import ContextVar
 
 from django.db import connection
 
+from apps.core.lock_order import lock_domain_parent, lock_makerspace_rows
 from apps.accounts.models import User
 from apps.encryption.account_write_fence import account_fences, assert_account_fence_held
 from apps.makerspaces.models import MakerspaceMembership, MakerspaceRole, MembershipAdditionalRole
@@ -20,7 +21,7 @@ _scopes = ContextVar("programme_lock_scopes", default=None)
 
 
 @contextmanager
-def fences(*, tenant_ids, account_ids):
+def fences(*, tenant_ids, account_ids, nowait=False):
     tenants = tuple(sorted(set(map(int, tenant_ids))))
     accounts = tuple(sorted(set(map(int, account_ids))))
     held = _scopes.get()
@@ -30,7 +31,7 @@ def fences(*, tenant_ids, account_ids):
         yield
         return
     from apps.encryption.preparation import locked_domain
-    with account_fences(accounts, tenants, allow_erased=True), locked_domain():
+    with account_fences(accounts, tenants, allow_erased=True, nowait=nowait), locked_domain():
         token = _scopes.set((tenants, accounts))
         try:
             yield
@@ -52,6 +53,11 @@ def current_locks(event_id):
 
 
 def event_scopes(*, event_id, account_ids=()):
+    tenants, accounts, collaborators = event_write_scopes(event_id=event_id, account_ids=account_ids)
+    return tuple(sorted(tenants | collaborators)), tuple(sorted(accounts))
+
+
+def event_write_scopes(*, event_id, account_ids=()):
     """Nonlocking discovery, repeated after the event lock; never expand fences."""
     from .models import Event, EventRegistration
     from .hackathons.admission_models import HackathonApplication
@@ -66,7 +72,9 @@ def event_scopes(*, event_id, account_ids=()):
 
     event = Event.objects.get(pk=event_id)
     tenants = {event.makerspace_id}
-    tenants.update(event.collaborators.filter(status="accepted").values_list("makerspace_id", flat=True))
+    # EventCollaborator stores authority references. Registration routing and
+    # presentation selections below can also put that tenant in the PII set.
+    collaborators = set(event.collaborators.filter(status="accepted").values_list("makerspace_id", flat=True))
     tenants.update(owned_space_ids(candidate_ids(event)))
     accounts = set(account_ids)
     for model, fields in ((EventStaffGrant, ("user_id", "granted_by_id")),
@@ -91,28 +99,23 @@ def event_scopes(*, event_id, account_ids=()):
     accounts.update(selections.values_list("member_id", flat=True))
     accounts.update(EventAttendanceCertificate.objects.filter(event_id=event_id)
                     .values_list("recipient_member_id", flat=True))
-    return tuple(sorted(tenants - {None})), tuple(sorted(accounts - {None}))
+    return tenants - {None}, accounts - {None}, collaborators
 
 
 def lock_event(*, event_id, account_ids=()):
     """Canonical admission event/tenant lock adapter. Authority follows this call."""
     from .models import Event, EventSeries
-    from apps.makerspaces.models import Makerspace
     from apps.makerspaces.guards import require_module_locked
     from .programme.commands import ProgrammeConflict
 
     locks = current_locks(event_id)
     series_id = Event.objects.values_list("series_id", flat=True).get(pk=event_id)
     if series_id:
-        EventSeries.objects.select_for_update().get(pk=series_id)
-    event = Event.objects.select_for_update().get(pk=event_id)
+        lock_domain_parent(locks.tenant_ids, EventSeries.objects.all(), role="lock_only", strength="update").get(pk=series_id)
+    event = lock_domain_parent(locks.tenant_ids, Event.objects.all(), role="lock_only", strength="update").get(pk=event_id)
     tenants, accounts = event_scopes(event_id=event_id, account_ids=account_ids)
     if (event.series_id != series_id or not set(tenants) <= set(locks.tenant_ids)
             or not set(accounts) <= set(locks.account_ids)):
-        raise ProgrammeConflict("scope_changed", gettext("Event participants changed. Retry the command."))
-    list(Makerspace.objects.select_for_update().filter(pk__in=locks.tenant_ids).order_by("pk"))
-    tenants, accounts = event_scopes(event_id=event_id, account_ids=account_ids)
-    if not set(tenants) <= set(locks.tenant_ids) or not set(accounts) <= set(locks.account_ids):
         raise ProgrammeConflict("scope_changed", gettext("Event participants changed. Retry the command."))
     event.makerspace = require_module_locked(event.makerspace_id, "events")
     return event
@@ -134,7 +137,6 @@ def lock_membership_sources(organization_ids, user_ids, space_ids):
 def lock_admission_sources(event, user_ids=(), *, extra_space_ids=(), include_authority=False):
     from .organization_audience import AUDIENCE, AudienceChanged, candidate_ids
     from apps.organizations.audience import owned_space_ids
-    from apps.makerspaces.models import Makerspace
     if event.registration_audience != AUDIENCE:
         return
     locks = current_locks(event.pk)
@@ -142,7 +144,7 @@ def lock_admission_sources(event, user_ids=(), *, extra_space_ids=(), include_au
     spaces = owned_space_ids(organizations) | {event.makerspace_id} | set(extra_space_ids)
     if not spaces <= set(locks.tenant_ids):
         raise AudienceChanged()
-    list(Makerspace.objects.select_for_update().filter(pk__in=spaces).order_by("pk"))
+    list(lock_makerspace_rows(spaces, role="lock_only").order_by("pk"))
     if candidate_ids(event) != organizations or not owned_space_ids(organizations) <= spaces:
         raise AudienceChanged()
     authority = authority_sources(event)[3] if include_authority else set()
@@ -160,10 +162,12 @@ def lock_authority(actor, target):
     if fresh is None:
         return None
     from apps.accounts.claim_sessions import carry_claim_context
+    from apps.accounts.native_session import is_native_session
     carry_claim_context(actor, fresh)
+    fresh.native_device_session = is_native_session(actor)
     links, events, series, organization_ids = authority_sources(target)
     list(Organization.objects.select_for_update().filter(pk__in=organization_ids).order_by("pk"))
-    memberships = list(MakerspaceMembership.objects.select_for_update().filter(
+    memberships = list(MakerspaceMembership.staff_tracks.select_for_update().filter(
         user_id=fresh.pk, makerspace_id=target.makerspace_id,
     ).order_by("pk"))
     additions = list(MembershipAdditionalRole.objects.select_for_update().filter(

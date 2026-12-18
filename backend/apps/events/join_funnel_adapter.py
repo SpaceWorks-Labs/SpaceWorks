@@ -3,6 +3,8 @@
 Core (`makerspaces/join_funnel.py`) never imports events; it calls these two functions lazily and only
 while the `events` module is on. Both read ATTENDED registrations of events hosted at the space.
 """
+from django.db.models import Min
+
 from .models import EventRegistration
 
 
@@ -21,9 +23,9 @@ def first_attendances(makerspace, start=None, end=None):
     """`{user_id: first attended event end}` for attendees whose first attendance at this space fell in range."""
     rows = (EventRegistration.objects.filter(
         event__makerspace=makerspace, status=EventRegistration.Status.ATTENDED, member__isnull=False)
-        .values_list("member_id", "event__ends_at").order_by("event__ends_at"))
-    first = {}
-    for user_id, ended in rows:
-        first.setdefault(user_id, ended)
-    return {user: ended for user, ended in first.items()
-            if (start is None or ended >= start) and (end is None or ended < end)}
+        .order_by().values("member_id").annotate(first_attended_at=Min("event__ends_at")))
+    if start is not None:
+        rows = rows.filter(first_attended_at__gte=start)
+    if end is not None:
+        rows = rows.filter(first_attended_at__lt=end)
+    return dict(rows.values_list("member_id", "first_attended_at"))

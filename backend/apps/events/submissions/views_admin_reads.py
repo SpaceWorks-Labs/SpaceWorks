@@ -59,7 +59,7 @@ def _answers(snapshot_id):
 class OrganizerProjectListView(AdminView):
     permission = "manage_hackathon"
 
-    @extend_schema(tags=["Event submissions"], responses={200: OrganizerProjectPageSerializer, **ERRORS})
+    @extend_schema(summary="List event submissions for organizers", tags=["Event submissions"], responses={200: OrganizerProjectPageSerializer, **ERRORS})
     def get(self, request, pk):
         event = event_authority.get_event(request.user, pk, self.permission)
         require_hackathon(event)
@@ -71,7 +71,7 @@ class OrganizerProjectListView(AdminView):
 class OrganizerProjectDetailView(AdminView):
     permission = "manage_hackathon"
 
-    @extend_schema(tags=["Event submissions"], responses={200: OrganizerProjectSerializer, **ERRORS})
+    @extend_schema(summary="Get an event submission for organizers", tags=["Event submissions"], responses={200: OrganizerProjectSerializer, **ERRORS})
     def get(self, request, pk, submission_id):
         from rest_framework.response import Response
         event = event_authority.get_event(request.user, pk, self.permission)

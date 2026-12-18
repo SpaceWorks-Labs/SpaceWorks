@@ -12,7 +12,7 @@ from .print_models import EventBadgeTemplateRevision
 
 def validate_design(document, stock, *, event_id=None):
     from rest_framework.exceptions import ValidationError
-    if stock not in DESIGN_STOCKS and stock != CUSTOM_STOCK:
+    if not isinstance(stock, str) or (stock not in DESIGN_STOCKS and stock != CUSTOM_STOCK):
         raise ValidationError({"stock": gettext("Choose a named stock or a custom size.")})
     result = normalize_document(document, badge=True)
     size = (result["page_width_mm"], result["page_height_mm"])

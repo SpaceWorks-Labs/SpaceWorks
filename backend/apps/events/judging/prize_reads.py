@@ -20,6 +20,7 @@ from .models_payouts import HackathonPrizePayout
 from .models_prize_money import HackathonPrizeClaim, HackathonPrizeOutcome, HackathonPrizeShare
 from .models_results import EventAward, ResultPublicationState
 from .ports import runtime
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 ZERO = Decimal("0.00")
 
@@ -151,7 +152,7 @@ def prize_pool(event):
     funded = Payment.objects.filter(makerspace=event.makerspace, subject_type="sponsorship",
                                     subject_id__in=earmarked.values("pk"),
                                     currency=money,
-                                    status__in=("paid_online", "paid_offline")).aggregate(total=Sum("amount"))["total"]
+                                    status__in=PAID_PAYMENT_STATUSES).aggregate(total=Sum("amount"))["total"]
     standing = HackathonPrizePayout.objects.filter(event=event, currency=money, kind="payout", reversal__isnull=True)
     totals = standing.aggregate(gross=Sum("amount"), tds=Sum("tds_amount"))
     owed = ZERO

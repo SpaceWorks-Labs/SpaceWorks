@@ -52,15 +52,20 @@ def due(limit):
 
 
 def expire(registration_id):
-    row = EventRegistration.objects.select_related("event").get(pk=registration_id)
-    return _expire(row.event, registration_id=registration_id, actor=None)
+    row = EventRegistration.objects.select_related("event").filter(pk=registration_id).first()
+    return _expire(row.event, registration_id=registration_id, actor=None) if row else False
 
 
 @event_write
 def _expire(event, *, registration_id, actor):
     from .registration_locks import _lock_registration
     from .services_registration_state import cancel_registration
-    locked = _lock_registration(event, registration_id)
+    if not feature_enabled(event.makerspace, FEATURE):
+        return False
+    try:
+        locked = _lock_registration(event, registration_id)
+    except EventRegistration.DoesNotExist:
+        return False
     if (locked.pay_by is None or locked.pay_by > timezone.now()
             or locked.status != EventRegistration.Status.REGISTERED):
         return False

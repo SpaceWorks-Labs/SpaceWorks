@@ -46,13 +46,13 @@ class MentorAlertRoutesView(AdminView):
             raise NotFound()
         return event
 
-    @extend_schema(tags=["Admin events"], responses={200: MentorAlertRoutesSerializer, **ERRORS},
+    @extend_schema(summary="Read mentor help alert rooms", tags=["Admin events"], responses={200: MentorAlertRoutesSerializer, **ERRORS},
                    description="Rooms that receive new help requests while mentors are on shift. "
                                "Outbound text only: no buttons, no names.")
     def get(self, request, pk):
         return Response(_payload(self.alert_event(request, pk)))
 
-    @extend_schema(tags=["Admin events"], request=MentorAlertRoutesWriteSerializer,
+    @extend_schema(summary="Set mentor help alert rooms", tags=["Admin events"], request=MentorAlertRoutesWriteSerializer,
                    responses={200: MentorAlertRoutesSerializer, **ERRORS},
                    description="Replace the chosen rooms (audited as mentor.help_alert_routes_changed).")
     def put(self, request, pk):

@@ -1,9 +1,9 @@
 """A paired space display screen (decision 307c): a TV or kiosk browser that shows the public view.
 
 The screen registers itself and shows a short pairing code; staff claim the code in the console, which
-binds the row to one makerspace and sets its panels. The screen's bearer secret is stored only as a
-SHA-256 digest, so a database read cannot replay it. The row carries NO accounts.User foreign key on
-purpose: who claimed, changed or unpaired it is recorded in the append-only audit log.
+binds the row to one makerspace and sets its panels. Polling checks the SHA-256 digest of the secret.
+URL-paired screens also keep a Fernet-encrypted copy for Anthias sync. The append-only audit log
+records who claimed, changed or unpaired the screen.
 """
 from django.db import models
 from django.db.models import Q

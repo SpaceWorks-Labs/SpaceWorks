@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
+from apps.core.lock_order import makerspace_write_boundary
 from apps.audit.services import record
 from apps.events.checkin_roster import host_waiver_state
 from apps.events.member_history import registrations_for_space
@@ -19,6 +20,7 @@ from apps.events.views_checkin import CHECKABLE_EVENT_STATUSES
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.confirmation_render import render_confirmation_png
 from apps.makerspaces.guards import require_module
+from apps.constants import PRIVATE_NO_STORE
 
 
 class TicketRenderThrottle(UserRateThrottle):
@@ -80,7 +82,7 @@ class MemberEventTicketView(APIView):
         data["map_url"] = map_url(registration.event)
         data["pay_by"] = registration.pay_by.isoformat() if registration.pay_by else None
         response = Response(data)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
 
@@ -96,10 +98,14 @@ class MemberEventTicketPngView(APIView):
             from rest_framework.exceptions import NotFound
             raise NotFound()
         event = registration.event
-        when = timezone.localtime(event.starts_at, ZoneInfo(event.timezone_name)).strftime("%d %b %Y %H:%M %Z")
         from .member_ticket_read import owner_ticket_read
 
-        def project():
+        def project(registration):
+            if not _png_available(registration):
+                from rest_framework.exceptions import NotFound
+                raise NotFound()
+            event = registration.event
+            when = timezone.localtime(event.starts_at, ZoneInfo(event.timezone_name)).strftime("%d %b %Y %H:%M %Z")
             # Decision 591(g): the credential payload and the private name are read in one owner admission.
             if registration.credential_mode == "v2":
                 from .credentials.workflow import owner_payload
@@ -109,8 +115,9 @@ class MemberEventTicketPngView(APIView):
             return render_confirmation_png(qr_value=payload, title=event.title,
                                            lines=(registration.name, when, event.location, registration.status))
         png = owner_ticket_read(registration, actor=request.user, project=project)
-        record(request.user, "event.ticket_downloaded", makerspace=event.makerspace, target=registration)
+        with makerspace_write_boundary((event.makerspace_id,), role="write", pii_tenants=()):
+            record(request.user, "event.ticket_downloaded", makerspace=event.makerspace, target=registration)
         response = HttpResponse(png, content_type="image/png")
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         response["Content-Disposition"] = f'attachment; filename="event-ticket-{registration.pk}.png"'
         return response

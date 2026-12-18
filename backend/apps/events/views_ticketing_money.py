@@ -64,7 +64,7 @@ def _policy(event):
 class EventRefundPolicyView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=None, responses={200: EventRefundPolicySerializer, **ERRORS})
+    @extend_schema(summary="Get the event refund policy", tags=["Admin events"], request=None, responses={200: EventRefundPolicySerializer, **ERRORS})
     def get(self, request, pk):
         event = money_event(request.user, pk)
         require_feature(event, "events.refund_override")
@@ -88,7 +88,7 @@ class EventRefundPolicyView(APIView):
 class EventVenueFeeView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=None, responses={200: VenueFeeSerializer, **ERRORS})
+    @extend_schema(summary="Get the event venue fee", tags=["Admin events"], request=None, responses={200: VenueFeeSerializer, **ERRORS})
     def get(self, request, pk):
         event = money_event(request.user, pk, feature="events.venue_fees")
         fee = get_object_or_404(EventVenueFee.objects.select_related("payer", "event__makerspace"), event=event)
@@ -132,7 +132,7 @@ class EventVenueFeeChargeView(APIView):
 class EventPassTypeListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=None, parameters=PAGE_PARAMETERS,
+    @extend_schema(summary="List event pass types", tags=["Admin events"], request=None, parameters=PAGE_PARAMETERS,
                    responses={200: PassTypeListSerializer, **ERRORS})
     def get(self, request, pk):
         from .passes import _require_feature
@@ -140,7 +140,7 @@ class EventPassTypeListView(APIView):
         _require_feature(series)
         return paginated(request, series.pass_types.order_by("pk"), PassTypeStaffSerializer)
 
-    @extend_schema(tags=["Admin events"], request=PassTypeStaffSerializer,
+    @extend_schema(summary="Create an event pass type", tags=["Admin events"], request=PassTypeStaffSerializer,
                    responses={201: PassTypeStaffSerializer, **ERRORS})
     def post(self, request, pk):
         from .passes import save_pass_type
@@ -154,7 +154,7 @@ class EventPassTypeListView(APIView):
 class EventPassTypeDetailView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=PassTypeStaffSerializer,
+    @extend_schema(summary="Update an event pass type", tags=["Admin events"], request=PassTypeStaffSerializer,
                    responses={200: PassTypeStaffSerializer, **ERRORS})
     def patch(self, request, pk):
         from .passes import save_pass_type

@@ -22,14 +22,22 @@ from .models_scoring import JudgeAssignment
 from .pairwise_assignment import choose
 from .pairwise_projection import BATCH, live_snapshots, require_pairwise, selection_state
 from .ports import runtime
+from .round_settings import panel_ids, prior_reviews
 from .scoring_workflow import _open as require_open, withdraw_locked
 from .serializers import CommandInput, ReasonInput, validated
 from .serializers_pairwise import CompareInput, SkipInput
 
 
-def actor_judge(actor, event_id):
-    roles = sorted((j for j in runtime().judges(event_id) if j.member_id == actor.pk and j.active
-                    and j.event_id == event_id), key=lambda j: j.role_assignment_id)
+def panel_judges(round):
+    panel = panel_ids(round)
+    return sorted((judge for judge in runtime().judges(round.event_id)
+                   if judge.active and judge.event_id == round.event_id
+                   and (panel is None or judge.role_assignment_id in panel)),
+                  key=lambda judge: judge.role_assignment_id)
+
+
+def actor_judge(actor, round):
+    roles = [judge for judge in panel_judges(round) if judge.member_id == actor.pk]
     if not roles:
         raise Http404
     return roles[0]
@@ -72,7 +80,9 @@ def candidates(round, judge, snapshots):
     """Projects this judge may still be shown: unseen, in their track/room scope and nonconflicted."""
     seen = set(round.assignments.filter(judge_role_assignment_id=judge.role_assignment_id)
                .values_list("submission_snapshot_id", flat=True))
-    return [pk for pk, s in snapshots.items() if pk not in seen and _scope(judge, s) and eligible(judge, s, round)]
+    prior = prior_reviews(round) if round.fresh_eyes else set()
+    return [pk for pk, s in snapshots.items() if pk not in seen and _scope(judge, s)
+            and (judge.member_id, s.team_id) not in prior and eligible(judge, s, round)]
 
 
 def select(event, round, judge, cursor):
@@ -97,9 +107,7 @@ def select(event, round, judge, cursor):
 
 def seed_locked(event, round):
     """At open: one cursor per active judge, each with a first project and the existing notice."""
-    for judge in sorted(runtime().judges(event.pk), key=lambda j: j.role_assignment_id):
-        if not judge.active or judge.event_id != event.pk:
-            continue
+    for judge in panel_judges(round):
         cursor = JudgePairwiseCursor(event=event, round=round, judge_id=judge.role_assignment_id)
         cursor.current = select(event, round, judge, cursor)
         cursor.save()
@@ -133,7 +141,7 @@ def _run(event_id, round_id, actor, values, suffix, body):
     with mutation(event_id, actor, permission="judge", account_ids=(actor.pk,), gate=require_pairwise, capability_command="judging.pairwise_workflow._run", capability_context={'round_id': round_id}) as (event, locks):
         def run():
             round = _round(event, round_id)
-            cursor = _cursor(event, round, actor_judge(actor, event_id), values["expected_version"])
+            cursor = _cursor(event, round, actor_judge(actor, round), values["expected_version"])
             return body(event, round, cursor, locks)
         return command(event, actor, values, path=f"judging-rounds/{round_id}/pairwise/{suffix}", run=run)
 
@@ -150,7 +158,7 @@ def next_project(event_id, round_id, *, actor, data):
             cursor.previous = current
         elif live(cursor.previous, actor, round, "scored") is None:
             cursor.previous = None
-        cursor.current = select(event, round, actor_judge(actor, event.pk), cursor)
+        cursor.current = select(event, round, actor_judge(actor, round), cursor)
         return _advance(event, actor, cursor, "pairwise_project_shown",
                         assignment_id=cursor.current.pk if cursor.current else None)
     return _run(event_id, round_id, actor, values, "next", body)

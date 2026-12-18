@@ -32,14 +32,18 @@ def campaign_revision(campaign):
 
 
 def emit_channels(campaign, account):
-    from apps.integrations.models_contract import NotificationDelivery
+    from apps.integrations.models_contract import NotificationDelivery, NotificationEnvelope
     from apps.integrations.notification_outbox import emit
+    from apps.integrations.reminder_routing import lock_delivery_envelopes
     from .broadcasts import render_recipient
-    values = render_recipient(campaign, account)
     revision = campaign_revision(campaign)
     if revision is None:  # the event or its module is gone: nothing is reserved
         return
+    values = render_recipient(campaign, account)
+    if values is None:  # The person left the audience after the batch selected them.
+        return
     with transaction.atomic():
+        lock_delivery_envelopes(makerspace_ids=(campaign.makerspace_id,))
         envelope = emit(
             makerspace=campaign.makerspace, recipient=account, feature="events", stream="events",
             event="broadcast", audience="member", dedup_key=f"ev:broadcast:{campaign.pk}:{account.pk}",
@@ -51,6 +55,9 @@ def emit_channels(campaign, account):
         # Saved selections (including fallback) belong wholly to the resolver.
         # Only the default legacy route reserves email, preventing double sends.
         skipped = () if has_personal_choice(campaign.makerspace, account, "events") else SKIPPED_CHANNELS
+        if skipped:
+            lock_delivery_envelopes(envelopes=NotificationEnvelope.objects.filter(
+                pk=envelope.pk, makerspace=campaign.makerspace))
         for channel in skipped:
             NotificationDelivery.objects.get_or_create(envelope=envelope, channel=channel, defaults={
                 "makerspace": campaign.makerspace, "target_key": channel, "provider": "builtin",

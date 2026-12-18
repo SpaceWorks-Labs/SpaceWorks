@@ -15,7 +15,7 @@ from django.db.models import Q
 
 from apps.encryption.mappers import ScopedPiiModelMixin
 
-LIVE = ("applied", "approved")
+ACTIVE_CREW_ASSIGNMENT_STATES = ("applied", "approved")
 
 
 class EventCrewMember(ScopedPiiModelMixin, models.Model):
@@ -62,5 +62,5 @@ class EventCrewMember(ScopedPiiModelMixin, models.Model):
 
     class Meta:
         ordering = ["event_id", "position", "pk"]
-        constraints = [models.UniqueConstraint(fields=["event", "member"], condition=Q(state__in=LIVE),
+        constraints = [models.UniqueConstraint(fields=["event", "member"], condition=Q(state__in=ACTIVE_CREW_ASSIGNMENT_STATES),
                                                name="event_crew_one_live")]

@@ -22,7 +22,7 @@ class UploadView(PrivateSubmissionView):
     permission_classes = [IsAuthenticated]
     participant = False
 
-    @extend_schema(request=UploadSerializer, parameters=KEY, responses={201: UploadResponseSerializer, **ERRORS}, tags=["Event uploads"])
+    @extend_schema(summary="Start a project file upload", request=UploadSerializer, parameters=KEY, responses={201: UploadResponseSerializer, **ERRORS}, tags=["Event uploads"])
     def post(self, request, pk, team_id=None, **kwargs):
         cls = ResumeUploadSerializer if self.participant else UploadSerializer
         serializer = cls(data=request.data)
@@ -34,7 +34,7 @@ class UploadView(PrivateSubmissionView):
 class ResumeCollectionView(UploadView):
     participant = True
 
-    @extend_schema(responses={200: ResumePageSerializer, **ERRORS}, tags=["Event resumes"])
+    @extend_schema(summary="List my uploaded resumes", responses={200: ResumePageSerializer, **ERRORS}, tags=["Event resumes"])
     def get(self, request, pk, **kwargs):
         with boundary().locked(actor=request.user, event_id=pk, team_id=None, action="participant_read"):
             rows = HackathonParticipantAsset.objects.filter(event_id=pk, member=request.user).order_by("-pk")
@@ -43,7 +43,7 @@ class ResumeCollectionView(UploadView):
             page = paginator.paginate_queryset(rows, request)
             return paginator.get_paginated_response([project_asset(asset) for asset in page])
 
-    @extend_schema(request=ResumeUploadSerializer, parameters=KEY, responses={201: UploadResponseSerializer, **ERRORS}, tags=["Event resumes"])
+    @extend_schema(summary="Start a resume upload", request=ResumeUploadSerializer, parameters=KEY, responses={201: UploadResponseSerializer, **ERRORS}, tags=["Event resumes"])
     def post(self, request, pk, **kwargs):
         return super().post(request, pk, **kwargs)
 
@@ -52,7 +52,7 @@ class AssetDetailView(PrivateSubmissionView):
     permission_classes = [IsAuthenticated]
     participant = False
 
-    @extend_schema(responses={200: AssetResponseSerializer, **ERRORS}, tags=["Event uploads"])
+    @extend_schema(summary="Get an upload status", responses={200: AssetResponseSerializer, **ERRORS}, tags=["Event uploads"])
     def get(self, request, pk, asset_id, team_id=None, **kwargs):
         asset = owned_asset(actor=request.user, event_id=pk, team_id=team_id, asset_id=asset_id, participant=self.participant)
         return Response(project_asset(asset))
@@ -61,7 +61,7 @@ class AssetDetailView(PrivateSubmissionView):
 class ResumeDetailView(AssetDetailView):
     participant = True
 
-    @extend_schema(request=CommandSerializer, responses={200: AssetCommandResponseSerializer, **ERRORS}, tags=["Event resumes"])
+    @extend_schema(summary="Delete my resume", request=CommandSerializer, responses={200: AssetCommandResponseSerializer, **ERRORS}, tags=["Event resumes"])
     def delete(self, request, pk, asset_id, **kwargs):
         serializer = CommandSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -75,7 +75,7 @@ class AssetCommandView(PrivateSubmissionView):
     participant = False
     action = "complete"
 
-    @extend_schema(request=AssetCommandSerializer, responses={200: AssetCommandResponseSerializer, 202: AssetCommandResponseSerializer, **ERRORS}, tags=["Event uploads"])
+    @extend_schema(summary="Complete or abort an upload", request=AssetCommandSerializer, responses={200: AssetCommandResponseSerializer, 202: AssetCommandResponseSerializer, **ERRORS}, tags=["Event uploads"])
     def post(self, request, pk, asset_id, team_id=None, **kwargs):
         cls = PartsSerializer if self.action == "parts" else AssetCommandSerializer
         serializer = cls(data=request.data)
@@ -94,7 +94,7 @@ class AssetCommandView(PrivateSubmissionView):
 class FromSavedView(PrivateSubmissionView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(request=FromSavedSerializer, parameters=KEY, responses={202: AssetCommandResponseSerializer, **ERRORS}, tags=["Event resumes"])
+    @extend_schema(summary="Copy a saved resume to the event", request=FromSavedSerializer, parameters=KEY, responses={202: AssetCommandResponseSerializer, **ERRORS}, tags=["Event resumes"])
     def post(self, request, pk, **kwargs):
         serializer = FromSavedSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -106,7 +106,7 @@ class FromSavedView(PrivateSubmissionView):
 class AssetPartsView(AssetCommandView):
     action = "parts"
 
-    @extend_schema(request=PartsSerializer, responses={200: PartsResponseSerializer, **ERRORS}, tags=["Event uploads"])
+    @extend_schema(summary="Sign multipart upload parts", request=PartsSerializer, responses={200: PartsResponseSerializer, **ERRORS}, tags=["Event uploads"])
     def post(self, request, pk, asset_id, team_id=None, **kwargs):
         return super().post(request, pk, asset_id, team_id, **kwargs)
 
@@ -114,6 +114,6 @@ class AssetPartsView(AssetCommandView):
 class AssetResumeView(AssetCommandView):
     action = "resume"
 
-    @extend_schema(request=AssetCommandSerializer, responses={200: UploadDescriptorSerializer, **ERRORS}, tags=["Event uploads"])
+    @extend_schema(summary="Resume a project file upload", request=AssetCommandSerializer, responses={200: UploadDescriptorSerializer, **ERRORS}, tags=["Event uploads"])
     def post(self, request, pk, asset_id, team_id=None, **kwargs):
         return super().post(request, pk, asset_id, team_id, **kwargs)

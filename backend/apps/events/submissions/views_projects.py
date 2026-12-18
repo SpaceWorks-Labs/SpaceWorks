@@ -19,7 +19,7 @@ ERRORS = {code: ErrorSerializer for code in (400, 401, 403, 404, 409, 410, 413, 
 class ProjectView(PrivateSubmissionView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(responses={200: ProjectResponseSerializer, **ERRORS}, tags=["Event submissions"])
+    @extend_schema(summary="Get the team submission", responses={200: ProjectResponseSerializer, **ERRORS}, tags=["Event submissions"])
     def get(self, request, pk, team_id, **kwargs):
         with boundary().locked(actor=request.user, event_id=pk, team_id=team_id, action="project_read") as ctx:
             from .requirements import descriptor
@@ -44,7 +44,7 @@ class ProjectView(PrivateSubmissionView):
                              "snapshot_id": project.current_snapshot_id, "project": document,
                              "allowed_actions": actions, "requirements": requirements})
 
-    @extend_schema(request=ProjectPatchSerializer, responses={200: ProjectResponseSerializer, **ERRORS}, tags=["Event submissions"])
+    @extend_schema(summary="Save a team submission draft", request=ProjectPatchSerializer, responses={200: ProjectResponseSerializer, **ERRORS}, tags=["Event submissions"])
     def patch(self, request, pk, team_id, **kwargs):
         serializer = ProjectPatchSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -58,7 +58,7 @@ class ProjectCommandView(PrivateSubmissionView):
     permission_classes = [IsAuthenticated]
     action = "submit"
 
-    @extend_schema(request=SubmitSerializer, responses={200: ProjectResponseSerializer, **ERRORS}, tags=["Event submissions"])
+    @extend_schema(summary="Submit or withdraw a team project", request=SubmitSerializer, responses={200: ProjectResponseSerializer, **ERRORS}, tags=["Event submissions"])
     def post(self, request, pk, team_id, **kwargs):
         serializer = (SubmitSerializer if self.action == "submit" else CommandSerializer)(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -71,7 +71,7 @@ class ProjectCommandView(PrivateSubmissionView):
 class AmendView(PrivateSubmissionView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(request=AmendSerializer, responses={200: ProjectResponseSerializer, **ERRORS}, tags=["Event submissions"])
+    @extend_schema(summary="Amend a team submission", request=AmendSerializer, responses={200: ProjectResponseSerializer, **ERRORS}, tags=["Event submissions"])
     def post(self, request, pk, submission_id):
         serializer = AmendSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -89,7 +89,7 @@ class AmendView(PrivateSubmissionView):
 class TriageView(PrivateSubmissionView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(request=TriageSerializer, responses={200: ProjectResponseSerializer, **ERRORS}, tags=["Event submissions"])
+    @extend_schema(summary="Triage a team submission", request=TriageSerializer, responses={200: ProjectResponseSerializer, **ERRORS}, tags=["Event submissions"])
     def post(self, request, pk, submission_id):
         serializer = TriageSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

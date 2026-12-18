@@ -8,6 +8,8 @@ prefill and submit so a hidden/optional field cannot bypass context restrictions
 from dataclasses import dataclass
 import re
 
+from apps.payments.event_payouts.errors import require
+
 
 class StagePolicyError(ValueError):
     def __init__(self, code, *, question_ids=()):
@@ -19,6 +21,11 @@ class StagePolicyError(ValueError):
 STAGES = frozenset({"application", "shortlisted", "accepted_rsvp", "pre_event", "post_event"})
 BLOCKED_ACTIONS = frozenset({"rsvp", "check_in", "claim_submit"})
 AGE_KEYS = frozenset({"date_of_birth", "age_at_event"})
+
+
+def validate_draft_definition(definition, data):
+    require(definition.version == data["expected_version"], "stale_version", current_version=definition.version)
+    require(not data.get("creation_operation_id") or definition.stage == "application", "stage_not_inline")
 
 
 def require_stage_schema(schema, *, derivations=None):

@@ -138,7 +138,7 @@ def active_entitlements(*, at=None, scope_grants=None, event_id=None, series_id=
         # Full co-organizer authority must itself have a live coherent issuer.
         parents = by_user_target.get((source.created_by_id, source.event_id, source.series_id), [])
         if source.event_id and target.series_id:
-            parents += by_user_target.get((source.created_by_id, None, target.series_id), [])
+            parents = [*parents, *by_user_target.get((source.created_by_id, None, target.series_id), ())]
         wanted = set(source.permissions)
         for parent in parents:
             if "manage_team" not in parent.permissions or "manage_team" in wanted:

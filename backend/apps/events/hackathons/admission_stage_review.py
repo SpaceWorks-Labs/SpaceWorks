@@ -10,6 +10,7 @@ from contextlib import contextmanager
 
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from rest_framework.exceptions import APIException
 
 from apps.accounts.staff_identity import is_person
 from apps.audit import services as audit
@@ -70,7 +71,9 @@ def my_stages(actor):
     for stage in rows:
         try:
             require_panel(actor, stage)
-        except Exception:
+        except APIException as exc:
+            if exc.status_code not in (404, 409):
+                raise
             continue
         mine = AdmissionStageAssignment.objects.filter(stage=stage, reviewer=actor)
         result.append({**project_stage(stage), "event_title": stage.event.title,
@@ -118,20 +121,24 @@ def panel_read(actor, stage):
         return
 
     def standing(_fresh_event):
-        require_panel(fresh_actor(actor), AdmissionStage.objects.select_related("event__makerspace").get(pk=stage.pk),
-                      open_only=False)
+        require_panel(fresh_actor(actor), get_object_or_404(
+            AdmissionStage.objects.select_related("event__makerspace"), pk=stage.pk, event_id=stage.event_id,
+        ))
     with grant_scope():
         admit_capabilities(event, "services_capabilities.authority_read", actor=actor, revalidate=standing)
         yield
 
 
 def project_for(actor, assignment):
+    if assignment.reviewer_id != actor.pk:
+        fail("not_found", gettext("Not found."), status=404)
+    require_panel(actor, assignment.stage)
     with panel_read(actor, assignment.stage):
         return project_assignment(assignment)
 
 
 def assignments_for(actor, stage):
-    require_panel(actor, stage, open_only=False)
+    require_panel(actor, stage)
     rows = AdmissionStageAssignment.objects.filter(stage=stage, reviewer=actor).select_related(
         "stage", "application").order_by("assigned_at", "pk")
     with panel_read(actor, stage):
@@ -143,9 +150,11 @@ def submit(*, actor, stage_id, assignment_id, data):
     initial = get_object_or_404(AdmissionStage.objects.select_related("event__makerspace"), pk=stage_id)
     get_object_or_404(AdmissionStageAssignment, pk=assignment_id, stage=initial, reviewer=actor)
     require_panel(actor, initial)
-    with write_boundary(initial.event, actor=actor, command="hackathons.admission_stage_review.submit",
-            revalidate=lambda fresh: require_panel(actor, AdmissionStage.objects.select_related("event__makerspace").get(pk=stage_id))):
-        stage = AdmissionStage.objects.select_for_update().select_related("event__makerspace").get(pk=stage_id)
+    with write_boundary(initial.event, lock_only_tenants=(),
+        pii_tenants=(initial.event.makerspace_id,), write_tenants=(initial.event.makerspace_id,),
+        actor=actor, command="hackathons.admission_stage_review.submit",
+        revalidate=lambda fresh: require_panel(actor, AdmissionStage.objects.select_related("event__makerspace").get(pk=stage_id))):
+        stage = AdmissionStage.objects.select_for_update(of=("self",)).select_related("event__makerspace").get(pk=stage_id)
         require_panel(actor, stage)
         row = get_object_or_404(AdmissionStageAssignment.objects.select_for_update(), pk=assignment_id,
                                 stage=stage, reviewer=actor)

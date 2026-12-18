@@ -6,6 +6,7 @@ from rest_framework.exceptions import ValidationError
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.makerspaces.models import MakerspaceMembership
 from apps.presence.guard import require_active_account, require_active_member, MemberPresenceRequired
+from apps.makerspaces.constants import MEMBER_ACCOUNTS_MODULE
 
 
 def validate_event_audience(event):
@@ -42,7 +43,7 @@ def require_registration_access(event, member, *, staff=False, collaborative=Fal
         require_active_member(member, via or event.makerspace)
     elif event.registration_audience == "members":
         if not (module_enabled(event.makerspace, "membership")
-                and module_enabled(event.makerspace, "member_accounts")):
+                and module_enabled(event.makerspace, MEMBER_ACCOUNTS_MODULE)):
             raise MemberPresenceRequired()
         if staff:
             require_active_account(member, event.makerspace)

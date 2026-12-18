@@ -47,7 +47,10 @@ def resume_batches(limit=100):
         # Inside a free tick the batch renders in this chunk; a broker hand-off would
         # run eagerly and unbounded.
         if bounded.active():
-            process_batch(batch.pk)
+            try:
+                process_batch(batch.pk)
+            except Exception:
+                logger.warning("event_certificate_batch_resume_failed", extra={"batch_id": batch.pk})
         else:
             dispatch_batch(batch.pk)
 

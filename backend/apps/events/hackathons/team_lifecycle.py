@@ -10,11 +10,13 @@ from .team_workflow import require_forming, require_leader
 
 
 def elect_leader_locked(team):
-    survivor = team.memberships.filter(state="active").order_by("joined_at", "pk").first()
-    if survivor:
-        team.leader_id = survivor.member_id
-    else:
-        team.state, team.seeking_members = "disbanded", False
+    active = team.memberships.filter(state="active")
+    if not active.filter(member_id=team.leader_id).exists():
+        survivor = active.order_by("joined_at", "pk").first()
+        if survivor:
+            team.leader_id = survivor.member_id
+        else:
+            team.state, team.seeking_members = "disbanded", False
     team.version += 1
     team.save()
 
@@ -84,7 +86,7 @@ def leave(*, event_id, team_id, actor, data, cancel=False):
             require_leader(team, actor)
         check_version(team, data["expected_version"])
         require_forming(ctx.config, team)
-        if ports().has_submission(team_id=team.pk):
+        if ports().has_submission(team_id=team.pk, event_id=ctx.event.pk):
             fail("active_submission", gettext("This team has a retained submission."))
         from .admission_cohorts import invalidate_locked
         invalidate_locked(ctx, team)
@@ -146,7 +148,7 @@ def transfer_leadership(*, event_id, team_id, actor, data):
         require_moderation(ctx.event)
         team = get_object_or_404(HackathonTeam.objects.select_for_update(), pk=team_id, event=ctx.event)
         if ctx.reference:
-            # CENSUS-D02-9: the first command removed this actor's leadership; the receipt replays it (as cancel/leave).
+            # The command boundary has re-checked the actor's current leadership before replay.
             return team
         require_leader(team, actor)
         check_version(team, data["expected_version"])

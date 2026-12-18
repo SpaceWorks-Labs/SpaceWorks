@@ -32,11 +32,14 @@ def _booking(actor, space, session, window_end):
         return None
     from apps.bookings import booking_authority
     from apps.bookings.booking_permissions import VIEW
-    from apps.bookings.models import Booking
-    rows = Booking.objects.select_related("space").filter(
-        space__makerspace=space, member_id=session.account_id, status__in=("confirmed", "completed"),
+    from apps.bookings.models import BookableSpace, Booking
+    spaces = booking_authority.spaces_for(actor, VIEW, BookableSpace.objects.filter(makerspace=space))
+    rows = Booking.objects.select_related("space__makerspace").filter(
+        space__in=spaces, member_id=session.account_id, status__in=("confirmed", "completed"),
         arrived_at__isnull=False, arrived_at__lte=window_end,
-    ).filter(Q(departed_at__isnull=True) | Q(departed_at__gte=session.started_at)).order_by("-arrived_at", "-pk")
+    ).filter(
+        Q(departed_at__gte=session.started_at) | Q(departed_at__isnull=True, ends_at__gte=session.started_at),
+    ).order_by("-arrived_at", "-pk")
     for booking in rows[:10]:
         if booking_authority.can(actor, booking.space, VIEW):
             return {"booking_id": booking.pk, "space_name": booking.space.name, "starts_at": booking.starts_at,

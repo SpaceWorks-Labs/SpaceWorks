@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.apiclients.throttling import MemberPrincipalRateThrottle
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 from apps.events.certificate_storage import CertificateStorageUnavailable
 from apps.events.member_history import registrations_for_space
 from apps.events.models import EventAttendanceCertificate, EventFeedbackSurvey
@@ -77,14 +78,14 @@ class MemberEventFeedbackView(APIView):
     throttle_classes = [MemberPrincipalRateThrottle]
     throttle_scope = "event_register"
 
-    @extend_schema(tags=["Member events"], responses={200: FeedbackFormSerializer, **ERRORS})
+    @extend_schema(summary="Get my event feedback form", tags=["Member events"], responses={200: FeedbackFormSerializer, **ERRORS})
     def get(self, request, makerspace_id, pk):
         registration = _owned_registration(request, makerspace_id, pk)
         survey, certificate = _survey_for_registration(registration, allow_existing=True)
         payload = feedback_form_payload(registration.event, survey, certificate=certificate)
         return Response(FeedbackFormSerializer(payload).data)
 
-    @extend_schema(tags=["Member events"], request=FeedbackSubmissionSerializer, responses={201: FeedbackSubmissionResponseSerializer, **ERRORS})
+    @extend_schema(summary="Submit my event feedback", tags=["Member events"], request=FeedbackSubmissionSerializer, responses={201: FeedbackSubmissionResponseSerializer, **ERRORS})
     def post(self, request, makerspace_id, pk):
         registration = _owned_registration(request, makerspace_id, pk)
         survey, _certificate = _survey_for_registration(registration)
@@ -102,7 +103,7 @@ class MemberEventCertificateDownloadView(APIView):
     from apps.events.throttles import CredentialRenderThrottle
     throttle_classes = [CredentialRenderThrottle]
 
-    @extend_schema(tags=["Member events"], description="Private audited certificate download; configurable renders are bounded to 30/hour per account.", responses={200: CertificateDownloadSerializer, 429: ErrorSerializer, 410: OpenApiResponse(ErrorSerializer, description="Certificate revoked."), 503: OpenApiResponse(ErrorSerializer, description="Certificate storage unavailable."), **ERRORS})
+    @extend_schema(summary="Get my certificate download link", tags=["Member events"], description="Private audited certificate download; configurable renders are bounded to 30/hour per account.", responses={200: CertificateDownloadSerializer, 429: ErrorSerializer, 410: OpenApiResponse(ErrorSerializer, description="Certificate revoked."), 503: OpenApiResponse(ErrorSerializer, description="Certificate storage unavailable."), **ERRORS})
     def get(self, request, makerspace_id, pk):
         from .certificates.owner_queries import owner_certificate
         certificate = owner_certificate(request.user, makerspace_id, pk)
@@ -112,4 +113,5 @@ class MemberEventCertificateDownloadView(APIView):
             certificate, url = download_url(certificate, actor=request.user)
         except CertificateStorageUnavailable:
             return Response({"detail": gettext("Certificate storage is unavailable."), "code": "storage_unavailable"}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
-        return Response({"url": url, "expires_at": timezone.now() + timedelta(seconds=settings.EVIDENCE_URL_TTL_SECONDS)})
+        return Response({"url": url, "expires_at": timezone.now() + timedelta(seconds=settings.EVIDENCE_URL_TTL_SECONDS)},
+                        headers=PRIVATE_NO_STORE_HEADERS)

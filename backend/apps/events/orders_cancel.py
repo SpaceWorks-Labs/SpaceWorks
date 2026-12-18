@@ -13,19 +13,20 @@ from apps.audit.services import record
 from .models import EventCheckoutHold, EventOrder
 from .orders_errors import OrderRefused
 from .services_write_boundary import event_write
+from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES
 
 
 def _cancel_locked(order_id, actor):
     from apps.payments.reconciliation import cancel_pending
-    from .orders_settlement import SETTLED, order_payment, release_hold, settle_locked
+    from .orders_settlement import order_payment, release_hold, settle_locked
     order = EventOrder.objects.select_for_update().get(pk=order_id)
     if order.status != EventOrder.Status.PENDING:
         raise OrderRefused("order_not_payable", gettext("Only an unpaid order can be abandoned."))
     payment = order_payment(order, locked=True)
-    if payment is not None and payment.status not in SETTLED:
+    if payment is not None and payment.status not in PAID_OR_WAIVED_PAYMENT_STATUSES:
         payment = cancel_pending(makerspace=order.makerspace, subject_type="event_order",
                                  subject_id=order.pk, actor=actor)
-    if payment is not None and payment.status in SETTLED:
+    if payment is not None and payment.status in PAID_OR_WAIVED_PAYMENT_STATUSES:
         return settle_locked(order, actor=actor)
     release_hold(EventCheckoutHold.objects.filter(order=order).first(), EventCheckoutHold.Reason.CANCELLED)
     order.status, order.closed_at = EventOrder.Status.CANCELLED, timezone.now()

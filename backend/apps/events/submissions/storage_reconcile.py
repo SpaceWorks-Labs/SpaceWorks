@@ -80,12 +80,13 @@ def reconcile_event_storage_task():
         return counts
     from apps.makerspaces.servability import servable_queryset
     from apps.events.models import Event
+    from apps.events.tasks_sweeps import take_ids
     from .models_assets import EventAssetUsage
     from apps.makerspaces.scheduled_scope import live_space_ids
     spaces = servable_queryset().filter(pk__in=live_space_ids("events")).values("pk")
-    rows = (EventAssetUsage.objects.filter(event__makerspace__in=spaces).order_by("event_id")
-            .values_list("event_id", flat=True))
-    for event_id in bounded.items(list(rows[:500])):
+    rows = EventAssetUsage.objects.filter(event__makerspace__in=spaces)
+    ids = take_ids("event-storage-reconciliation", rows, limit=bounded.rows(500))
+    for event_id in bounded.items(rows.filter(pk__in=ids).order_by("pk").values_list("event_id", flat=True)):
         try:
             if Event.objects.filter(pk=event_id).exists():
                 reconcile_event(event_id)

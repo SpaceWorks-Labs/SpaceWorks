@@ -1,6 +1,7 @@
-"""Transactional presence writers. Lock tenant, then account, then session."""
+"""Transactional presence writers. Lock tenant, account, claim and then presence."""
 
 from django.utils.translation import gettext
+from apps.core.lock_order import lock_makerspace
 from apps.accounts.account_kind_guards import require_member_account
 from datetime import timedelta
 
@@ -20,9 +21,8 @@ from .services_claim import (
 
 
 def _lock_account(user, space, *, provision_settings=True):
-    from apps.makerspaces.models import Makerspace
     context = claim_context(user)
-    space = Makerspace.objects.select_for_update(no_key=True).get(pk=space.pk)
+    space = lock_makerspace(space.pk, role="write", no_key=True)
     if provision_settings:
         PresenceSettings.objects.get_or_create(makerspace=space)
     user = get_user_model().objects.select_for_update(no_key=True).get(pk=user.pk)
@@ -141,10 +141,10 @@ def _start(user, space, duration, *, actor, staff, latitude=None, longitude=None
            accuracy=None, status=None, project_id=None, hide_on_display=None, waiver_accepted_at_desk=False):
     require_member_account(user)
     with tenant_write(space.pk):
-        claim = _claim(user, space)
-        context = claim_context(user)
         # Refusals must not even attempt lazy settings provisioning (decision 533).
         user, space = _lock_account(user, space, provision_settings=False)
+        claim = _claim(user, space)
+        context = claim_context(user)
         if staff:
             require_staff(actor, space)
         membership = require_account(user, space)
@@ -200,12 +200,13 @@ def renewable_session(user, space):
 
 def renew_session(user, space, duration_minutes):
     with tenant_write(space.pk):
+        user, space = _lock_account(user, space, provision_settings=False)
         claim = _claim(user, space)
-        user, space = _lock_account(user, space)
         require_account(user, space)
         validate_duration(space, duration_minutes)
         row = PresenceSession.objects.select_for_update().filter(account=user, makerspace=space).order_by("-started_at", "-pk").first()
         expiry = renewal_expiry(row, space, now=timezone.now(), duration_minutes=duration_minutes, claim=claim)
+        PresenceSettings.objects.get_or_create(makerspace=space)
         row.expires_at, row.expiry_reminded_at = expiry, None
         row.ended_at, row.ended_by, row.end_reason = None, None, ""
         row.revision += 1
@@ -217,9 +218,9 @@ def renew_session(user, space, duration_minutes):
 def end_session(user, makerspace, *, actor=None):
     actor = actor or user
     with tenant_write(makerspace.pk):
-        claim = _claim(user, makerspace)
         # Ending a session never needs the settings row (reads fall back to defaults, decision 533).
         user, makerspace = _lock_account(user, makerspace, provision_settings=False)
+        claim = _claim(user, makerspace)
         if actor.pk != user.pk:
             require_staff(actor, makerspace)
         else:

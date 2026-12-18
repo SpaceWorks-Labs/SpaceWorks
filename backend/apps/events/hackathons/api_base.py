@@ -1,6 +1,7 @@
 """Consistent no-store, command header and paginated API boundaries."""
 from django.utils.translation import gettext
 from uuid import UUID
+from django.utils.cache import patch_vary_headers
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
@@ -11,6 +12,7 @@ from apps.events import event_authority
 from .admission_errors import fail
 from .admission_feature import hackathon_enabled
 from .admission_transactions import member_event, require_programme
+from apps.constants import PRIVATE_NO_STORE
 
 
 def require_hackathon(event):
@@ -46,8 +48,8 @@ class ProgrammeView(APIView):
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)
-        response["Cache-Control"] = "private, no-store"
-        response["Vary"] = "Cookie, Authorization"
+        response["Cache-Control"] = PRIVATE_NO_STORE
+        patch_vary_headers(response, ("Cookie", "Authorization"))
         response["X-Content-Type-Options"] = "nosniff"
         return response
 

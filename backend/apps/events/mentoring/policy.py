@@ -23,15 +23,19 @@ def in_windows(windows, at):
 
 
 def covers_interval(windows, start, end):
-    return any(datetime.fromisoformat(row["starts_at"].replace("Z", "+00:00")) <= start
-        and end <= datetime.fromisoformat(row["ends_at"].replace("Z", "+00:00")) for row in windows)
+    for window in windows:
+        window_start = datetime.fromisoformat(window["starts_at"].replace("Z", "+00:00"))
+        window_end = datetime.fromisoformat(window["ends_at"].replace("Z", "+00:00"))
+        if window_start.tzinfo is not None and window_end.tzinfo is not None and window_start <= start < end <= window_end:
+            return True
+    return False
 
 
 def mentor_for(actor, event, *, at=None, assignment_id=None, on_shift=True):
     active_member(actor)
     rows = EventRoleAssignment.objects.filter(event=event, member=actor,
         role="mentor", state="approved", imported_inert=False)
-    assignment = get_object_or_404(rows, **({"pk": assignment_id} if assignment_id else {}))
+    assignment = get_object_or_404(rows, **({"pk": assignment_id} if assignment_id is not None else {}))
     event_authority.require(actor, event, "mentor_queue")
     profile = get_object_or_404(MentorProfile, assignment=assignment, event=event)
     if on_shift and not in_windows(profile.availability or assignment.availability, at or timezone.now()):

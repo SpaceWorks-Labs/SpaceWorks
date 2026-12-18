@@ -8,6 +8,6 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="eventcheckinevent",
             name="intent_sha256",
-            field=models.CharField(max_length=64, blank=True, default="", editable=False),
+            field=models.CharField(max_length=64, blank=True, default="", db_default="", editable=False),
         ),
     ]

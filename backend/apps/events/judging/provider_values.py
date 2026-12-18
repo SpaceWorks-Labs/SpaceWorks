@@ -13,12 +13,15 @@ from .ports import Judge, ParticipantAsset, PublicLink, Snapshot, Sponsor
 PROJECT_STATES = ("submitted", "locked", "under_review", "judged")
 
 
-def snapshot_is_eligible(event_id, snapshot_id):
+def snapshot_is_eligible(event_id, snapshot_id, *, require_current=False):
     """Eligibility for published money and reports, without opening the private snapshot document."""
     row = SubmissionSnapshot.objects.select_related("submission").filter(
         pk=snapshot_id, submission__event_id=event_id, submission__state__in=PROJECT_STATES,
     ).first()
-    return row is not None and ProgrammeValues._stage_state(row, row.submission)[1] == "eligible"
+    if row is None:
+        return False
+    current, triage, _ = ProgrammeValues._stage_state(row, row.submission)
+    return triage == "eligible" and (current or not require_current)
 
 
 def frozen_answers(document):
@@ -37,8 +40,8 @@ class ProgrammeValues:
             raise Http404
         project, data = row.submission, row.project
         assets = tuple(row.asset_refs.order_by("pk").values_list("asset_id", flat=True))
-        links = tuple(PublicLink(id=link.link_id, kind=link.kind, url=link.url)
-                      for link in row.link_refs.order_by("pk"))
+        link_refs = list(row.link_refs.order_by("pk"))
+        links = tuple(PublicLink(id=link.link_id, kind=link.kind, url=link.url) for link in link_refs)
         usage = EventAssetUsage.objects.filter(event_id=project.event_id).first()
         current, triage, stage_id = self._stage_state(row, project)
         return Snapshot(id=row.pk, event_id=project.event_id, team_id=project.team_id,
@@ -51,8 +54,7 @@ class ProgrammeValues:
             answers=frozen_answers(data),
             metadata_public=data.get("public_requested") is True,
             public_asset_ids=tuple(row.asset_refs.filter(public_requested=True).values_list("asset_id", flat=True)),
-            public_links=tuple(link for link in links if link.id in set(row.link_refs.filter(
-                public_requested=True).values_list("link_id", flat=True))),
+            public_links=tuple(link for link, ref in zip(links, link_refs) if ref.public_requested),
             expires_at=usage.expires_at if usage else None, room=project.team.zone,
             judge_asset_ids=assets, judge_links=links)
 
@@ -71,7 +73,10 @@ class ProgrammeValues:
     def snapshots(self, event_id, stage_id=None):
         """Each project's current snapshot: of its furthest stage, or of ``stage_id`` (a round's stage)."""
         if stage_id is not None:
+            from apps.events.submissions.models_stages import SubmissionStage
             from apps.events.submissions.stage_runtime import stage_snapshot_ids
+            if not SubmissionStage.objects.filter(pk=stage_id, event_id=event_id).exists():
+                raise Http404
             return tuple(self.snapshot(pk) for pk in stage_snapshot_ids(stage_id))
         ids = HackathonSubmission.objects.filter(event_id=event_id,
             current_snapshot__isnull=False).order_by("pk").values_list("current_snapshot_id", flat=True)

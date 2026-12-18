@@ -18,6 +18,7 @@ from apps.makerspaces.public_page_access import canonical_origin
 
 from . import event_authority, short_links
 from .event_permissions import PUBLISH_SCHEDULE
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 
 ERRORS = {code: ErrorSerializer for code in (400, 401, 403, 404, 423, 503)}
 
@@ -52,7 +53,7 @@ def short_link_payload(event, link):
 
 
 def private(data, status=200):
-    return Response(data, status=status, headers={"Cache-Control": "private, no-store"})
+    return Response(data, status=status, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 def _event(request, pk):

@@ -83,23 +83,25 @@ def render(envelope):
 def remind_due_stages(now=None, limit=100):
     """Queue one reminder per stage whose deadline falls within the next 24 hours (idempotent)."""
     from apps.events.judging.boundary import notice
-    from apps.events.judging.options import options_for
+    from apps.events.judging.options import option
+    from apps.events.tasks_sweeps import take_ids
     from .models_stages import SubmissionStage
     from apps.makerspaces.scheduled_scope import live_space_ids
     now = now or timezone.now()
-    due = (SubmissionStage.objects.select_related("event__makerspace")
-           .filter(deadline__gt=now, deadline__lte=now + REMINDER_WINDOW, event__status="published",
-                   event__makerspace_id__in=live_space_ids("events"))
-           .order_by("deadline", "pk")[:limit])
+    due = SubmissionStage.objects.filter(
+        deadline__gt=now, deadline__lte=now + REMINDER_WINDOW, event__status="published",
+        event__programme_options__stage_reminder_email=True, event__makerspace_id__in=live_space_ids("events"),
+    )
+    ids = take_ids("submission-stage-reminders", due, limit=limit)
     queued = 0
-    for stage in due:
-        options = options_for(stage.event_id)
-        if options is None or not options.stage_reminder_email:
-            continue
+    for stage in due.filter(pk__in=ids).order_by("pk"):
         try:
             from .ports import boundary
             with boundary().locked(actor=None, event_id=stage.event_id, team_id=None, action="stage_reminder") as ctx:
-                notice(ctx.event, "stage_deadline_reminder", stage.pk, reminder_revision(stage))
+                fresh = due.filter(pk=stage.pk, event=ctx.event).first()
+                if fresh is None or not option(ctx.event, "stage_reminder_email"):
+                    continue
+                notice(ctx.event, "stage_deadline_reminder", fresh.pk, reminder_revision(fresh))
                 queued += 1
         except Exception:
             logger.warning("event_stage_reminder_deferred", extra={"event_id": stage.event_id, "stage_id": stage.pk})

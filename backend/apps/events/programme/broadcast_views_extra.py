@@ -20,12 +20,13 @@ from apps.makerspaces.platform import feature_enabled
 from .broadcast_schedule import send_now
 from .broadcast_tallies import tallies
 from .broadcast_views import get_campaign
+from apps.constants import PRIVATE_NO_STORE
 
 
 class BroadcastSendView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=BroadcastSendSerializer,
+    @extend_schema(tags=["Admin events"], summary="Send a broadcast", request=BroadcastSendSerializer,
         responses={200: EventBroadcastSerializer, **ERRORS},
         description="Confirm exactly the preview revision/count and send. The campaign is held for five "
                     "seconds (available_at = now + 5 s, undo_hold = true); cancelling inside the hold is the "
@@ -41,20 +42,22 @@ class BroadcastSendView(APIView):
 class BroadcastTalliesView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], responses={200: BroadcastTalliesSerializer, **ERRORS},
+    @extend_schema(tags=["Admin events"], summary="Get broadcast delivery counts",
+        responses={200: BroadcastTalliesSerializer, **ERRORS},
         description="Counts of recipients by best delivery outcome (delivered, waiting, failed, skipped) "
                     "from the delivery ledger. Never lists recipients.")
     def get(self, request, pk, campaign_id):
         campaign = get_campaign(request.user, pk, campaign_id)
         response = Response(BroadcastTalliesSerializer(tallies(campaign)).data)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
 
 class BroadcastTemplateListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], responses={200: BroadcastTemplateSerializer(many=True), **ERRORS},
+    @extend_schema(tags=["Admin events"], summary="List broadcast starter templates",
+        responses={200: BroadcastTemplateSerializer(many=True), **ERRORS},
         description="Thirteen starter templates that prefill subject, body, audience and design. "
                     "Requires live event manage_registrations authority, the broadcast gates and "
                     "events.broadcast_templates (404 while it is off).")

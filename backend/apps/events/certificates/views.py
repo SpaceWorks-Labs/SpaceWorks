@@ -20,12 +20,14 @@ from .print_models import BadgePrintJob
 from .serializers import (BulkIssueSerializer, BatchSerializer, PrintCreateSerializer, PrintDetailSerializer,
                           PrintAcceptedSerializer, BadgeDesignSerializer, BadgeDesignResultSerializer,
                           CertificateActionSerializer, CertificateEligibilitySerializer, SeedPageSerializer)
+from apps.events.constants import EVENT_CERTIFICATE_STOCKS
 
 
 class CertificateEligibilityView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Event certificates"], responses={200: CertificateEligibilitySerializer, **ERRORS})
+    @extend_schema(summary="Count eligible event attendees",
+                   tags=["Event certificates"], responses={200: CertificateEligibilitySerializer, **ERRORS})
     def get(self, request, pk):
         from apps.events.models_registration import EventRegistration
         event = event_authority.get_event(request.user, pk, None)
@@ -38,7 +40,8 @@ class BulkIssueView(APIView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [CredentialRenderThrottle]
 
-    @extend_schema(tags=["Event certificates"], request=BulkIssueSerializer, responses={202: BatchSerializer, **ERRORS})
+    @extend_schema(summary="Queue certificate issuance",
+                   tags=["Event certificates"], request=BulkIssueSerializer, responses={202: BatchSerializer, **ERRORS})
     def post(self, request, pk):
         event_authority.get_event(request.user, pk, None)  # authorize before validating the body (1169)
         serializer = BulkIssueSerializer(data=request.data)
@@ -51,7 +54,8 @@ class BulkIssueView(APIView):
 class BatchView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Event certificates"], responses={200: BatchSerializer, **ERRORS})
+    @extend_schema(summary="Read a certificate issuance batch",
+                   tags=["Event certificates"], responses={200: BatchSerializer, **ERRORS})
     def get(self, request, pk, batch_id):
         event = event_authority.get_event(request.user, pk, None)
         return private(Response(batches.project(get_object_or_404(CertificateIssueBatch, pk=batch_id, event=event))))
@@ -61,7 +65,8 @@ class PrintCreateView(APIView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [CredentialRenderThrottle]
 
-    @extend_schema(tags=["Event credentials"], request=PrintCreateSerializer, responses={202: PrintAcceptedSerializer, **ERRORS})
+    @extend_schema(summary="Create a badge print job",
+                   tags=["Event credentials"], request=PrintCreateSerializer, responses={202: PrintAcceptedSerializer, **ERRORS})
     def post(self, request, pk):
         event_authority.get_event(request.user, pk, CHECK_IN)  # authorize before validating the body (1169)
         serializer = PrintCreateSerializer(data=request.data)
@@ -83,7 +88,8 @@ class PrintDetailView(APIView):
         require_job(job, request.user)
         return job
 
-    @extend_schema(tags=["Event credentials"], responses={200: PrintDetailSerializer, **ERRORS})
+    @extend_schema(summary="Read a badge print job",
+                   tags=["Event credentials"], responses={200: PrintDetailSerializer, **ERRORS})
     def get(self, request, pk, job_id):
         job = self.job(request, pk, job_id)
         return private(Response({"job_id": job.pk, "state": job.state,
@@ -93,7 +99,8 @@ class PrintDetailView(APIView):
 class DeskDesignView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Event credentials"], responses={200: BadgeDesignResultSerializer, **ERRORS})
+    @extend_schema(summary="Read the current desk badge design",
+                   tags=["Event credentials"], responses={200: BadgeDesignResultSerializer, **ERRORS})
     def get(self, request, pk):
         from .print_models import EventBadgeTemplateRevision
         from rest_framework.exceptions import NotFound
@@ -107,7 +114,8 @@ class DeskDesignView(APIView):
 class PrintDownloadView(PrintDetailView):
     throttle_classes = [CredentialRenderThrottle]
 
-    @extend_schema(tags=["Event credentials"], responses={(200, "application/pdf"): OpenApiTypes.BINARY, **ERRORS})
+    @extend_schema(summary="Download badges as PDF",
+                   tags=["Event credentials"], responses={(200, "application/pdf"): OpenApiTypes.BINARY, **ERRORS})
     def get(self, request, pk, job_id):
         from apps.accounts.models import User
         from apps.events.credentials.streaming import private_bytes
@@ -133,20 +141,21 @@ class PrintDownloadView(PrintDetailView):
 class BadgeDesignView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Event credentials"], responses={200: SeedPageSerializer, **ERRORS})
+    @extend_schema(summary="List default badge designs",
+                   tags=["Event credentials"], responses={200: SeedPageSerializer, **ERRORS})
     def get(self, request, pk):
         from .seeds import catalogue
-        from .layout import DESIGN_STOCK_CHOICES, STOCKS
+        from .layout import DESIGN_STOCK_CHOICES
         from rest_framework.exceptions import ValidationError
         event_authority.get_event(request.user, pk, EDIT_DETAILS)
         stock, theme = request.query_params.get("stock", "cr80-landscape"), request.query_params.get("theme", "light")
         if stock not in DESIGN_STOCK_CHOICES or theme not in ("light", "dark"):
             raise ValidationError(gettext("Choose a named stock and light/dark theme."))
         # Packaged default designs exist for the six frozen stocks only; A6 landscape and custom start blank.
-        rows = catalogue(kind="badge", theme=theme, stock=stock) if stock in STOCKS else []
+        rows = catalogue(kind="badge", theme=theme, stock=stock) if stock in EVENT_CERTIFICATE_STOCKS else []
         return private(Response({"count": len(rows), "next": None, "previous": None, "results": rows}))
 
-    @extend_schema(tags=["Event credentials"], request=BadgeDesignSerializer,
+    @extend_schema(summary="Save an event badge design", tags=["Event credentials"], request=BadgeDesignSerializer,
                    responses={201: BadgeDesignResultSerializer, **ERRORS},
                    description="Import/save a person-free design. Typed photo/QR slots only; no real data or external URLs.")
     def post(self, request, pk):
@@ -160,7 +169,8 @@ class BadgeDesignView(APIView):
 class CertificateRevokeView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Event certificates"], request=CertificateActionSerializer,
+    @extend_schema(summary="Revoke an event certificate",
+                   tags=["Event certificates"], request=CertificateActionSerializer,
                    responses={200: CommandResultSerializer, **ERRORS})
     def post(self, request, pk, certificate_id):
         from .commands import change_certificate
@@ -172,7 +182,8 @@ class CertificateRevokeView(APIView):
 
 
 class CertificateReissueView(CertificateRevokeView):
-    @extend_schema(tags=["Event certificates"], request=CertificateActionSerializer,
+    @extend_schema(summary="Reissue an event certificate",
+                   tags=["Event certificates"], request=CertificateActionSerializer,
                    responses={200: CommandResultSerializer, **ERRORS})
     def post(self, request, pk, certificate_id):
         from .commands import change_certificate

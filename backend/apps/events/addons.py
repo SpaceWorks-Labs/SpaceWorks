@@ -7,7 +7,8 @@ hardware inventory (`inventory/availability.py` owns that, and is not used).
 
 from django.utils.translation import gettext
 from django.db import transaction
-from django.db.models import Q, Sum
+from django.db.models import OuterRef, Q, Subquery, Sum
+from rest_framework.exceptions import ValidationError
 from django.utils import timezone
 
 from apps.audit.services import record
@@ -19,11 +20,24 @@ from .orders_errors import OrderRefused
 ADDON_FIELDS = ("name", "description", "kind", "amount", "stock", "per_order_limit", "is_active")
 
 
-def sold(addon, variant=None):
+def _live_sales():
     live = (Q(order__status=EventOrder.Status.PAID)
             | Q(order__status=EventOrder.Status.PENDING, order__hold__released_at__isnull=True,
                 order__hold__expires_at__gt=timezone.now()))
-    rows = EventOrderLine.objects.filter(live, addon=addon, kind=EventOrderLine.Kind.ADDON)
+    return EventOrderLine.objects.filter(live, kind=EventOrderLine.Kind.ADDON)
+
+
+def with_sales(rows, *, variant=False):
+    field = "variant_id" if variant else "addon_id"
+    sales = _live_sales().filter(**{field: OuterRef("pk")}).order_by().values(field)
+    return rows.annotate(units_sold=Subquery(sales.annotate(total=Sum("quantity")).values("total")))
+
+
+def sold(addon, variant=None):
+    item = variant if variant is not None else addon
+    if hasattr(item, "units_sold"):
+        return item.units_sold or 0
+    rows = _live_sales().filter(addon=addon)
     if variant is not None:
         rows = rows.filter(variant=variant)
     return rows.aggregate(total=Sum("quantity"))["total"] or 0
@@ -61,10 +75,16 @@ def _locked(event):
 @transaction.atomic
 def create_addon(event, *, actor, variants=(), **values):
     event = _locked(event)
+    if len({item["label"] for item in variants}) != len(variants):
+        raise ValidationError({"variants": gettext("A value with this name already exists here."),
+                               "code": "duplicate_variant"})
     addon = EventAddon.objects.create(makerspace=event.makerspace, event=event,
                                       **{key: values[key] for key in ADDON_FIELDS if key in values})
     for item in variants:
-        EventAddonVariant.objects.create(addon=addon, label=item["label"], stock=item.get("stock", 0))
+        EventAddonVariant.objects.create(
+            addon=addon, label=item["label"], stock=item.get("stock", 0),
+            is_active=item.get("is_active", True),
+        )
     record(actor, "event.addon_created", makerspace=event.makerspace, target=addon,
            meta={"event_id": event.pk, "variants": len(variants)})
     return addon

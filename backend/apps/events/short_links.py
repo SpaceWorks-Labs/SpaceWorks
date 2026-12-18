@@ -19,12 +19,15 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
+from apps.core.lock_order import makerspace_write_boundary
+from apps.hardware_requests.workflow_utils import constraint_name
 from apps.makerspaces.local_time import local_now
 
 from . import event_authority
 from .event_permissions import PUBLISH_SCHEDULE
 from .models import Event
 from .models_short_links import EventShortLink, EventShortLinkVisitDay
+from apps.events.services_core import lock_event_parent
 from .services_write_boundary import event_write
 
 logger = logging.getLogger(__name__)
@@ -34,6 +37,7 @@ CODE_RE = re.compile(r"^[0-9A-Za-z]{7}$")
 BOT_RE = re.compile(r"bot|crawl|spider|preview|facebookexternalhit|whatsapp|slack|telegram|discord|skype|"
                     r"linkedin|embedly|curl|wget|python|headless|lighthouse", re.IGNORECASE)
 INSERT_ATTEMPTS = 5
+CODE_UNIQUE_NAMES = {"events_eventshortlink_code_key", "events_eventshortlink_code_uniq"}
 
 
 def new_code():
@@ -45,7 +49,7 @@ def live_link(event):
 
 
 def _locked(event):
-    return Event.objects.select_for_update(of=("self",)).select_related("makerspace").get(pk=event.pk)
+    return lock_event_parent(event).get()
 
 
 def _require(actor, event):
@@ -64,8 +68,10 @@ def _insert(event, actor):
             with transaction.atomic():
                 return EventShortLink.objects.create(event=event, makerspace_id=event.makerspace_id,
                                                      code=new_code(), created_by=actor)
-        except IntegrityError:
-            continue  # A code collision (or a retired code) is never reissued; draw again.
+        except IntegrityError as exc:
+            if constraint_name(exc) not in CODE_UNIQUE_NAMES:
+                raise
+            # A code collision (including a retired code) is never reissued.
     raise ValidationError({"code": gettext("Could not allocate a short link. Try again.")})
 
 
@@ -134,14 +140,18 @@ def record_visit(event, request):
     try:
         day = local_now(event.makerspace).date()
         rows = EventShortLinkVisitDay.objects.filter(event=event, day=day)
-        if rows.update(count=F("count") + 1):
-            return True
-        try:
-            with transaction.atomic():
-                EventShortLinkVisitDay.objects.create(event=event, makerspace_id=event.makerspace_id,
-                                                      day=day, count=1)
-        except IntegrityError:
-            rows.update(count=F("count") + 1)  # A concurrent first visit created the day row.
+        with makerspace_write_boundary((event.makerspace_id,), role="write", pii_tenants=()):
+            if rows.update(count=F("count") + 1):
+                return True
+            try:
+                with transaction.atomic():
+                    EventShortLinkVisitDay.objects.create(
+                        event=event, makerspace_id=event.makerspace_id, day=day, count=1,
+                    )
+            except IntegrityError as exc:
+                if constraint_name(exc) != "ev_short_link_visit_day_once":
+                    raise
+                return bool(rows.update(count=F("count") + 1))
         return True
     except Exception:
         logger.warning("event_short_link_visit_failed", extra={"event_id": event.pk})

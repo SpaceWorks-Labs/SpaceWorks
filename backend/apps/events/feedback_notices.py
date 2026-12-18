@@ -64,6 +64,7 @@ def survey_open_notice(event, survey):
 
 
 def eligible(envelope):
+    from django.db.models import Q
     from apps.makerspaces.platform import module_enabled
     from apps.makerspaces.servability import is_servable
     from .models import Event, EventFeedbackSurvey, EventRegistration
@@ -72,9 +73,13 @@ def eligible(envelope):
             or not is_servable(event.makerspace) or not module_enabled(event.makerspace, "events")):
         return False
     survey = EventFeedbackSurvey.objects.filter(pk=envelope.context.get("survey_id"), event=event, is_open=True).first()
-    return bool(survey is not None and survey.opened_at is not None and _stamp(survey) == envelope.revision
-                and EventRegistration.objects.filter(event=event, member_id=envelope.recipient_id,
-                                                     status="attended").exists())
+    return bool(survey is not None and str(survey.pk) == str(envelope.source_id)
+                and survey.opened_at is not None and _stamp(survey) == envelope.revision
+                and EventRegistration.objects.filter(
+                    Q(registered_via_makerspace_id=envelope.makerspace_id)
+                    | Q(registered_via_makerspace__isnull=True, event__makerspace_id=envelope.makerspace_id),
+                    event=event, member_id=envelope.recipient_id, status="attended",
+                ).exists())
 
 
 def register():

@@ -10,6 +10,7 @@ from django.db.models import F, IntegerField, OuterRef, Q, Subquery
 from django.db.models.functions import Least
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.audit import services as audit
 from apps.makerspaces.community_policy import volunteer_on
 from apps.makerspaces.local_time import to_local
@@ -38,7 +39,7 @@ def import_verified_hours(actor, makerspace):
     with transaction.atomic():
         # Serialise concurrent imports on the space row; the unique source constraint below is the
         # backstop, so a lost race skips the row instead of surfacing an IntegrityError as a 500.
-        type(makerspace).objects.select_for_update().filter(pk=makerspace.pk).first()
+        lock_makerspace_rows((makerspace.pk,), role="write").first()
         for hours in rows[:500]:
             signup = hours.signup
             if hours.imported_status is not None:

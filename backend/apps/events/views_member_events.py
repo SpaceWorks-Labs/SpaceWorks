@@ -147,7 +147,7 @@ class MemberCollaborativeEventRegistrationView(APIView):
         responses={
             201: PublicEventRegistrationResponseSerializer,
             **MEMBER_EVENT_ERRORS,
-            409: OpenApiResponse(ErrorSerializer, description="Event state conflict."),
+            409: OpenApiResponse(ErrorSerializer, description="Event state conflict or idempotency_conflict when an operation ID is reused with different input."),
             # Registration only -- the list view carries no throttle.
             429: OpenApiResponse(ErrorSerializer, description="Rate limit exceeded."),
         },

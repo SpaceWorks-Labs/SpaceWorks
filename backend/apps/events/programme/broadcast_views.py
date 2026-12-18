@@ -19,6 +19,7 @@ from apps.events.views_invites import ERRORS
 from .broadcast_preview import create_preview
 from .broadcast_schedule import schedule
 from .broadcast_test import test_self
+from apps.constants import PRIVATE_NO_STORE
 
 
 def get_campaign(actor, pk, campaign_id):
@@ -33,14 +34,16 @@ def get_campaign(actor, pk, campaign_id):
 class BroadcastDetailView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], responses={200: EventBroadcastSerializer, **ERRORS},
+    @extend_schema(tags=["Admin events"], summary="Get a broadcast campaign",
+        responses={200: EventBroadcastSerializer, **ERRORS},
         description="Read one campaign under live event manage_registrations authority and broadcast gates.")
     def get(self, request, pk, campaign_id):
         response = Response(EventBroadcastSerializer(get_campaign(request.user, pk, campaign_id)).data)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
-    @extend_schema(tags=["Admin events"], request=None, responses={204: None, **ERRORS},
+    @extend_schema(tags=["Admin events"], summary="Delete your broadcast draft", request=None,
+        responses={204: None, **ERRORS},
         description="Delete your own draft. Drafts are private to their author: another person's draft is "
                     "a 404, and a scheduled or sent campaign cannot be deleted (409).")
     def delete(self, request, pk, campaign_id):
@@ -48,7 +51,7 @@ class BroadcastDetailView(APIView):
         delete_draft(get_campaign(request.user, pk, campaign_id), request.user)
         return Response(status=204)
 
-    @extend_schema(tags=["Admin events"], request=BroadcastDraftSerializer,
+    @extend_schema(tags=["Admin events"], summary="Save a broadcast draft", request=BroadcastDraftSerializer,
         responses={200: EventBroadcastSerializer, **ERRORS},
         description="Autosave a composer draft (X41): subject, message, calls to action, audience and "
                     "design. Versioned (expected_version) and idempotent (operation_id); only a "
@@ -65,7 +68,7 @@ class BroadcastDetailView(APIView):
 class BroadcastPreviewView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=BroadcastCommandSerializer,
+    @extend_schema(tags=["Admin events"], summary="Preview a broadcast", request=BroadcastCommandSerializer,
         responses={200: BroadcastPreviewSerializer, **ERRORS},
         description="Create an immutable, sender-owned audience revision/count and safe desktop/mobile preview.")
     def post(self, request, pk, campaign_id):
@@ -73,14 +76,14 @@ class BroadcastPreviewView(APIView):
         payload = BroadcastCommandSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         response = Response(create_preview(campaign, request.user, payload.validated_data))
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
 
 class BroadcastTestView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=BroadcastTestSerializer,
+    @extend_schema(tags=["Admin events"], summary="Send yourself a test broadcast", request=BroadcastTestSerializer,
         responses={200: BroadcastTestResultSerializer, **ERRORS},
         description="Queue a test solely to the authenticated sender's own verified email. No address input.")
     def post(self, request, pk, campaign_id):
@@ -93,7 +96,7 @@ class BroadcastTestView(APIView):
 class BroadcastScheduleView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=BroadcastScheduleSerializer,
+    @extend_schema(tags=["Admin events"], summary="Schedule a broadcast", request=BroadcastScheduleSerializer,
         responses={200: EventBroadcastSerializer, **ERRORS},
         description="Confirm exactly the preview revision/count and checkbox; deadline is at least now+5 seconds. "
                     "Cancel stops unclaimed sends; provider-accepted mail cannot be recalled.")

@@ -41,7 +41,8 @@ class DisplayListClaimView(StaffPresenceView):
         extra = [DisplayClaimThrottle()] if self.request.method == "POST" else []
         return [*super().get_throttles(), *extra]
 
-    @extend_schema(tags=["Space displays"], responses={200: DisplayListSerializer, **ERRORS},
+    @extend_schema(summary="List makerspace displays",
+                   tags=["Space displays"], responses={200: DisplayListSerializer, **ERRORS},
                    description="Requires manage_makerspace. `enabled` is the presence.public_display switch.")
     def get(self, request, makerspace_id):
         space = staff_space(request, makerspace_id, settings=True)
@@ -51,7 +52,8 @@ class DisplayListClaimView(StaffPresenceView):
         return Response({"enabled": display_pairing.display_enabled(space),
                          "displays": [_row(r, now) for r in rows]})
 
-    @extend_schema(tags=["Space displays"], request=DisplayClaimSerializer, responses={201: DisplayAdminSerializer, **ERRORS},
+    @extend_schema(summary="Pair a display using its code",
+                   tags=["Space displays"], request=DisplayClaimSerializer, responses={201: DisplayAdminSerializer, **ERRORS},
                    description="Claim the code a screen shows. 404 if the code is unknown or expired; 409 "
                                "`paired_displays_quota_reached` at the space's limit; 429 after too many wrong "
                                "codes (per person, and `display_claim_throttled` per space).")
@@ -66,7 +68,8 @@ class DisplayListClaimView(StaffPresenceView):
 
 
 class DisplayDetailView(StaffPresenceView):
-    @extend_schema(tags=["Space displays"], request=DisplayConfigSerializer, responses={200: DisplayAdminSerializer, **ERRORS})
+    @extend_schema(summary="Update a display",
+                   tags=["Space displays"], request=DisplayConfigSerializer, responses={200: DisplayAdminSerializer, **ERRORS})
     def patch(self, request, makerspace_id, pk):
         space = staff_space(request, makerspace_id, settings=True)
         display_pairing.require_display(space)  # 1190(5): the switch is checked before the body is validated
@@ -75,7 +78,8 @@ class DisplayDetailView(StaffPresenceView):
         row = display_pairing.update(request.user, space, pk, dict(serializer.validated_data))
         return Response(_row(row, timezone.now()))
 
-    @extend_schema(tags=["Space displays"], request=None, responses={204: None, **ERRORS},
+    @extend_schema(summary="Unpair a display",
+                   tags=["Space displays"], request=None, responses={204: None, **ERRORS},
                    description="Unpair: the screen's secret stops working immediately.")
     def delete(self, request, makerspace_id, pk):
         space = staff_space(request, makerspace_id, settings=True)
@@ -84,7 +88,8 @@ class DisplayDetailView(StaffPresenceView):
 
 
 class DisplayProvisionView(StaffPresenceView):
-    @extend_schema(tags=["Space displays"], request=DisplayConfigSerializer, parameters=[IDEMPOTENCY_HEADER],
+    @extend_schema(summary="Create a display with a pairing link",
+                   tags=["Space displays"], request=DisplayConfigSerializer, parameters=[IDEMPOTENCY_HEADER],
                    responses={201: DisplayAdminSerializer, **ERRORS},
                    description="Create a screen that needs no pairing code: its address (`url`) carries the secret in "
                                "the fragment. For players that cannot type a code, such as Anthias. The address is "
@@ -102,7 +107,8 @@ class DisplayProvisionView(StaffPresenceView):
 
 
 class DisplayRotateLinkView(StaffPresenceView):
-    @extend_schema(tags=["Space displays"], request=None, responses={200: DisplayAdminSerializer, **ERRORS},
+    @extend_schema(summary="Replace a display pairing link",
+                   tags=["Space displays"], request=None, responses={200: DisplayAdminSerializer, **ERRORS},
                    description="Issue a new address for a screen; the old one stops working at once. The new "
                                "address is in `url` of this response only.")
     def post(self, request, makerspace_id, pk):

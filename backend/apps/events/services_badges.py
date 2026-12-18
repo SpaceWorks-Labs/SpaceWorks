@@ -22,6 +22,7 @@ from apps.events.models import Event, EventRegistration
 from apps.events import event_authority
 from apps.events.event_permissions import MANAGE_REGISTRATIONS, CHECK_IN, EDIT_DETAILS
 from rest_framework.exceptions import PermissionDenied
+from apps.events.services_core import lock_event_parent
 from apps.makerspaces.guards import require_module_locked
 from apps.events.certificates.print_snapshot import BadgeSnapshot
 
@@ -80,7 +81,7 @@ def _field_values(event, registration, selectors, crew=None):
 def save_badge_template(event, template, *, actor):
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(event.makerspace_id)
-    locked = Event.objects.select_for_update().get(pk=event.pk)
+    locked = lock_event_parent(event).get()
     require_module_locked(locked.makerspace_id, "events")
     from apps.events.staff_grant_locks import lock_authority
     actor = lock_authority(actor, locked)
@@ -106,7 +107,7 @@ def prepare_badges(event, registration_ids, *, actor, template_override=None,
         )
     if len(registration_ids) != len(set(registration_ids)):
         raise serializers.ValidationError({"registration_ids": gettext("Duplicate IDs are not allowed.")})
-    locked = Event.objects.select_for_update().get(pk=event.pk)
+    locked = lock_event_parent(event).get()
     require_module_locked(locked.makerspace_id, "events")
     from apps.events.staff_grant_locks import lock_authority
     actor = lock_authority(actor, locked)

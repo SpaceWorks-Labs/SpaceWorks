@@ -12,6 +12,7 @@ from apps.makerspaces import limits
 from apps.makerspaces.guards import require_module_locked
 from .services_write_boundary import event_write
 from .programme_locks import current_locks
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 
 def _boundary():
@@ -20,23 +21,8 @@ def _boundary():
     return services
 
 
-def _lock_series_first(event_id):
-    """Occurrence writers take series -> occurrence, the order series edits use.
-
-    A second write to the occurrence row in one transaction makes PostgreSQL
-    re-check its series FK (FOR KEY SHARE) at commit; without the series lock
-    first, that check deadlocks against a concurrent series edit waiting on
-    this occurrence.
-    """
-    from apps.events.models import EventSeries
-    series_id = Event.objects.values_list("series_id", flat=True).get(pk=event_id)
-    if series_id:
-        EventSeries.objects.select_for_update().get(pk=series_id)
-
-
 def _transition(event, actor, expected, new_status, action):
     services = _boundary()
-    _lock_series_first(event.pk)
     locked = services._locked_event(event.pk)
     if locked.status != expected:
         message = f"Cannot transition event from {locked.status} to {new_status}."
@@ -54,7 +40,6 @@ def _transition(event, actor, expected, new_status, action):
 @event_write
 def publish(event, *, actor, publish_website=False, website_revision=None, publish_without_room=False):
     services = _boundary()
-    _lock_series_first(event.pk)
     locked = services._locked_event(event.pk)
     if locked.status != Event.Status.DRAFT:
         raise EventInvalidTransition("Only draft events can be published.")
@@ -105,7 +90,6 @@ def publish(event, *, actor, publish_website=False, website_revision=None, publi
 @event_write(permission="publish_schedule")
 def cancel(event, *, actor, notify=True):
     services = _boundary()
-    _lock_series_first(event.pk)
     locked = services._locked_event(event.pk)
     if locked.status != Event.Status.PUBLISHED:
         raise EventInvalidTransition(
@@ -122,7 +106,7 @@ def cancel(event, *, actor, notify=True):
     cancel_contributions(event=locked, actor=actor, locks=current_locks(locked.pk))
     from .credentials.workflow import revoke_locked
     from .models import EventRegistration
-    for registration in EventRegistration.objects.select_for_update().filter(event=locked).order_by("pk"):
+    for registration in EventRegistration.objects.select_for_update(no_key=True).filter(event=locked).order_by("pk"):
         revoke_locked(registration, actor=actor, reason="event_cancelled")
     windows_cleared = EventRegistration.objects.filter(event=locked, pay_by__isnull=False).update(pay_by=None)
     if windows_cleared:
@@ -222,7 +206,7 @@ def _cancel_open_charges_after_commit(event, actor, *, registration_ids=None):
             makerspace=event.makerspace,
             subject_type=Payment.SubjectType.EVENT_REGISTRATION,
             subject_id__in=standing.values("pk"),
-            status__in=(Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE),
+            status__in=PAID_PAYMENT_STATUSES,
         ).values_list("subject_id", flat=True)
     )
 

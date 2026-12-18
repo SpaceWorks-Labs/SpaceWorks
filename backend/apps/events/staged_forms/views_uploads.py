@@ -18,7 +18,7 @@ DOWNLOAD = [OpenApiParameter("Range", str, OpenApiParameter.HEADER),
 
 
 class StageFileCreateView(PrivateView):
-    @extend_schema(tags=["Event stage files"], parameters=KEY, request=StageFileCreateCommand,
+    @extend_schema(summary="Start a stage file upload", tags=["Event stage files"], parameters=KEY, request=StageFileCreateCommand,
                    responses={201: StageFileCreatedSerializer, **ERRORS})
     def post(self, request, makerspace_id, pk, stage_form_id):
         member_event(request, pk, makerspace_id, action=f"stage_file.create:{stage_form_id}")
@@ -27,7 +27,7 @@ class StageFileCreateView(PrivateView):
 
 
 class StageFileDetailView(PrivateView):
-    @extend_schema(tags=["Event stage files"], responses={200: StageFileSerializer, **ERRORS})
+    @extend_schema(summary="Get stage file status", tags=["Event stage files"], responses={200: StageFileSerializer, **ERRORS})
     def get(self, request, makerspace_id, pk, stage_form_id, asset_id):
         event = member_event(request, pk, makerspace_id,
             action=f"stage_file.complete:{asset_id}", stage_form_id=stage_form_id)
@@ -35,7 +35,7 @@ class StageFileDetailView(PrivateView):
                                assignment__stage_form_id=stage_form_id)
         return Response(owner_read(event, request.user, row.assignment.response, lambda: project(row)))
 
-    @extend_schema(tags=["Event stage files"], parameters=KEY, request=StageCommand,
+    @extend_schema(summary="Delete a stage file", tags=["Event stage files"], parameters=KEY, request=StageCommand,
                    responses={200: StageFileCommandResult, **ERRORS})
     def delete(self, request, makerspace_id, pk, stage_form_id, asset_id):
         member_event(request, pk, makerspace_id,
@@ -45,7 +45,7 @@ class StageFileDetailView(PrivateView):
 
 
 class StageFileCompleteView(PrivateView):
-    @extend_schema(tags=["Event stage files"], parameters=KEY, request=StageFileCompleteCommand,
+    @extend_schema(summary="Complete a stage file upload", tags=["Event stage files"], parameters=KEY, request=StageFileCompleteCommand,
                    responses={202: StageFileCommandResult, **ERRORS})
     def post(self, request, makerspace_id, pk, stage_form_id, asset_id):
         member_event(request, pk, makerspace_id,
@@ -55,14 +55,14 @@ class StageFileCompleteView(PrivateView):
 
 
 class StageFileDownloadView(PrivateView):
-    @extend_schema(tags=["Event stage files"], parameters=DOWNLOAD,
+    @extend_schema(summary="Download my stage file", tags=["Event stage files"], parameters=DOWNLOAD,
                    responses={200: OpenApiTypes.BINARY, 206: OpenApiTypes.BINARY, 416: None, **ERRORS})
     def get(self, request, makerspace_id, pk, stage_form_id, asset_id):
         return upload_reads.download(request, event_id=pk, makerspace_id=makerspace_id, stage_form_id=stage_form_id, asset_id=asset_id)
 
 
 class StageStaffFileDownloadView(PrivateView):
-    @extend_schema(tags=["Event stage files"], parameters=[OpenApiParameter("response_revision", int, required=True), *DOWNLOAD],
+    @extend_schema(summary="Download a submitted stage file", tags=["Event stage files"], parameters=[OpenApiParameter("response_revision", int, required=True), *DOWNLOAD],
         responses={200: OpenApiTypes.BINARY, 206: OpenApiTypes.BINARY, 416: None, **ERRORS})
     def get(self, request, pk, asset_id):
         return upload_reads.download(request, event_id=pk, asset_id=asset_id, staff=True)

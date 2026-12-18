@@ -91,7 +91,7 @@ def sync_shift_locked(*, signup_id, actor_id, locks):
     shift, assignment = row.shift, row.assignment
     desired = tuple(shift.permission_preset) if (row.state == "approved" and shift.state == "open"
         and assignment.state == "approved" and not assignment.imported_inert
-        and not row.attendance.state in ("checked_out", "no_show")) else ()
+        and getattr(getattr(row, "attendance", None), "state", None) in ("scheduled", "checked_in")) else ()
     # Earlier approvals verified the preset subset; later sync only narrows it.
     if desired and not set(desired) <= set(shift.posting.permission_preset):
         raise ProgrammeError("permission_subset", gettext("Shift permissions exceed the posting preset."), status=403)

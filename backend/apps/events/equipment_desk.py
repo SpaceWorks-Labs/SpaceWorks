@@ -105,6 +105,7 @@ def member_equipment(user, makerspace, registration_id):
     can_request = (
         registration.status in {EventRegistration.Status.REGISTERED, EventRegistration.Status.ATTENDED}
         and event.status not in {Event.Status.CANCELLED, Event.Status.COMPLETED}
+        and event.ends_at > now
         and makerspace.public_site_enabled and makerspace.public_inventory_enabled
         and module_enabled(makerspace, "public_inventory")
     )

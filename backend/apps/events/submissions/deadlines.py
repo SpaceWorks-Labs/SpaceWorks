@@ -1,14 +1,17 @@
 """Idempotent event-clock deadline task; G registers worker and cloud schedules."""
 from django.utils import timezone
 from apps.audit.services import record
+from apps.events.tasks_sweeps import take_ids
 from .models_projects import HackathonSubmission
 from .ports import boundary
 
 
 def lock_event_submissions(*, event_id, now=None, limit=100):
     now = now or timezone.now()
-    identities = tuple(HackathonSubmission.objects.filter(event_id=event_id, state="submitted")
-                       .order_by("pk").values_list("pk", "team_id")[:min(max(limit, 1), 500)])
+    candidates = HackathonSubmission.objects.filter(event_id=event_id, state="submitted")
+    # An earlier team may have an extension. Advance the cursor even when no row locks this tick.
+    ids = take_ids(f"submission-deadlines:{event_id}", candidates, limit=min(max(limit, 1), 500))
+    identities = tuple(candidates.filter(pk__in=ids).order_by("pk").values_list("pk", "team_id"))
     count = 0
     for identity, team_id in identities:
         with boundary().locked(actor=None, event_id=event_id, team_id=team_id, action="deadline_lock") as context:

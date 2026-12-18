@@ -44,7 +44,7 @@ def _already_posted(intent, destination):
         meta__destination_id=destination.pk).exists()
 
 
-def alert_text(event, payload, on_shift):
+def alert_text(event, payload, on_shift, *, drop_in=False):
     from apps.integrations.notification_links import local_link
     link = local_link(event.makerspace, "admin", f"events/{event.pk}/mentor-desk")
     # EP-43: a room is shared by everyone in it, so the text uses the deployment's default language, not
@@ -54,11 +54,12 @@ def alert_text(event, payload, on_shift):
         return gettext(
             "Mentor help needed at %(event)s: %(category)s for %(team)s (priority %(priority)s). "
             "%(mentors)s on shift. Open Mentor Desk: %(link)s") % {
-            "event": event.title, "category": payload["category"], "team": payload["team_alias"],
+            "event": event.title, "category": payload["category"],
+            "team": gettext("Someone") if drop_in else payload["team_alias"],
             "priority": payload["priority"], "mentors": mentors, "link": link}
 
 
-def post_help_alert(intent, event, payload, recipient_ids):
+def post_help_alert(intent, event, payload, recipient_ids, *, drop_in=False):
     """Called after the personal notice, outside row locks; never raises."""
     if intent.kind != "created" or not recipient_ids or not feature_enabled(event.makerspace, FEATURE):
         return 0
@@ -74,7 +75,7 @@ def post_help_alert(intent, event, payload, recipient_ids):
                 outcome, error = False, "quiet_hours"
             else:
                 outcome, error = deliver_text_to_destination(
-                    event.makerspace, destination, text=alert_text(event, payload, len(recipient_ids)),
+                    event.makerspace, destination, text=alert_text(event, payload, len(recipient_ids), drop_in=drop_in),
                     feature="events", event="mentor_help_alert", reference=f"help-{intent.pk}-{destination.pk}")
             record(None, "mentor.help_alert_routed", makerspace=event.makerspace, target=intent,
                    meta={"destination_id": destination.pk, "channel": destination.channel,
@@ -102,7 +103,7 @@ def set_routes(event, actor, destination_ids):
         raise NotFound()
     wanted = sorted(set(destination_ids))
     rooms = set(NotificationDestination.objects.filter(
-        pk__in=wanted, makerspace_id=event.makerspace_id, channel__in=ROOM_CHANNELS).values_list("pk", flat=True))
+        pk__in=wanted, makerspace_id=event.makerspace_id, channel__in=ROOM_CHANNELS, is_active=True).values_list("pk", flat=True))
     if set(wanted) - rooms:
         raise ValidationError({"destination_ids": gettext("Choose chat rooms of this makerspace.")})
     def revalidate(fresh):
@@ -111,7 +112,9 @@ def set_routes(event, actor, destination_ids):
         if not feature_enabled(fresh.makerspace, FEATURE):
             raise NotFound()
 
-    with write_boundary(event, actor=actor, command="mentoring.chat_alerts.set_routes", revalidate=revalidate):
+    with write_boundary(event, lock_only_tenants=(),
+        pii_tenants=(event.makerspace_id,), write_tenants=(event.makerspace_id,),
+        actor=actor, command="mentoring.chat_alerts.set_routes", revalidate=revalidate):
         MentorAlertRoute.objects.filter(event=event).exclude(destination_id__in=wanted).delete()
         for pk in wanted:
             MentorAlertRoute.objects.get_or_create(event=event, destination_id=pk, defaults={

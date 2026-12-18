@@ -30,7 +30,8 @@ def _context(request, event):
 class IssuedCertificatesView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, responses={200: IssuedCertificatePageSerializer, **ERRORS},
+    @extend_schema(summary="List issued certificates",
+                   tags=TAGS, responses={200: IssuedCertificatePageSerializer, **ERRORS},
                    parameters=[OpenApiParameter("page", int, required=False),
                                OpenApiParameter("kind", str, required=False), OpenApiParameter("status", str, required=False)],
                    description="Every certificate issued for this event (50 per page), newest first, with kind and status.")
@@ -48,7 +49,8 @@ class IssuedCertificatesView(APIView):
         data = [{"id": row.pk, "recipient_name": row.recipient_name, "kind": row.kind, "kind_title": kind_title(row.kind),
                  "award": frozen_merge(row).get("award", ""), "status": row.status, "revision": row.revision,
                  "issued_at": row.issued_at, "public_verification_enabled": row.public_verification_enabled,
-                 "revocation_reason": row.revocation_reason} for row in rows[(page - 1) * PAGE:page * PAGE]]
+                 "revocation_reason": row.revocation_reason}
+                for row in (rows[(page - 1) * PAGE:page * PAGE] if (page - 1) * PAGE < total else ())]
         body = {"count": total, "next": str(page + 1) if page * PAGE < total else None,
                 "previous": str(page - 1) if page > 1 else None, "results": data}
         return private(Response(IssuedCertificatePageSerializer(body, context=_context(request, event)).data))
@@ -58,7 +60,8 @@ class IssuedCertificatePngView(APIView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [CredentialRenderThrottle]
 
-    @extend_schema(tags=TAGS, responses={(200, "image/png"): OpenApiResponse(OpenApiTypes.BINARY), **ERRORS},
+    @extend_schema(summary="Download an issued certificate as PNG",
+                   tags=TAGS, responses={(200, "image/png"): OpenApiResponse(OpenApiTypes.BINARY), **ERRORS},
                    description="An issued certificate as a 300 dpi PNG, rasterised from its PDF. Audited.")
     def get(self, request, pk, certificate_id):
         from .outputs import certificate_png
@@ -75,7 +78,8 @@ class IssuePlanView(APIView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [CredentialRenderThrottle]
 
-    @extend_schema(tags=TAGS, request=CertificateIssuePlanRequestSerializer, responses={200: CertificateIssuePlanSerializer, **ERRORS},
+    @extend_schema(summary="Plan certificate issuance",
+                   tags=TAGS, request=CertificateIssuePlanRequestSerializer, responses={200: CertificateIssuePlanSerializer, **ERRORS},
                    description="Who would receive which certificate (attendance, participants, award winners and "
                                "finalists from published results, role thank-yous), and who is skipped and why. "
                                "Writes nothing; confirm through the bulk issue command.")
@@ -91,7 +95,7 @@ class IssueSampleView(APIView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [CredentialRenderThrottle]
 
-    @extend_schema(tags=TAGS, request=CertificatePlannedSubjectSerializer,
+    @extend_schema(summary="Preview a recipient?s certificate", tags=TAGS, request=CertificatePlannedSubjectSerializer,
                    responses={(200, "application/pdf"): OpenApiResponse(OpenApiTypes.BINARY), **ERRORS},
                    description="Render one planned recipient's certificate with the design their kind uses. Not stored.")
     def post(self, request, pk):
@@ -107,7 +111,8 @@ class IssueRecipientValuesView(APIView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [CredentialRenderThrottle]
 
-    @extend_schema(tags=TAGS, request=CertificatePlannedSubjectSerializer,
+    @extend_schema(summary="Read a certificate recipient?s design fields",
+                   tags=TAGS, request=CertificatePlannedSubjectSerializer,
                    responses={200: CertificateRecipientValuesSerializer, **ERRORS},
                    description="The merge-tag values one planned recipient's certificate prints (recipient, event, dates in the "
                                "space's timezone, award...), so the studio can draw the design for a real recipient. Same event "

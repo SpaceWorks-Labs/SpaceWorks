@@ -151,7 +151,7 @@ def save_application(*, event, actor, payload, submit=False):
                 "version": ctx.config.optional_mlh_schema.get("revision", 1), "at": now.isoformat()}}
             application.save()
             inline_result = inline_forms.bind_locked(event=ctx.event, actor=actor, registration=registration,
-                application=application, prepared=prepared_inline, locks=ctx.locks)
+                application=application, prepared=prepared_inline, locks=ctx.locks, operation_id=data["operation_id"])
             record(ctx, "application_submitted", application, version=application.version)
             notice(ctx, application, "application_submitted")
             if ctx.config.review_mode == "auto" and ctx.config.team_mode != "team_together":

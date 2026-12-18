@@ -1,25 +1,31 @@
-"""Only writer of team and membership state; event parent serializes slots."""
+"""Team creation, editing and roster activation under the event lock."""
 from django.utils.translation import gettext
 import unicodedata
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from .admission_errors import check_version, fail
 from .admission_models import HackathonApplication
-from .admission_transactions import assert_locked, command, notice, record
+from .admission_transactions import assert_locked, command, record
 from .team_models import HackathonTeam, HackathonTeamMember
 
 
 def normalized_name(name):
     value = " ".join(unicodedata.normalize("NFKC", name).split())
-    if not value or len(value) > 100 or any(unicodedata.category(c).startswith("C") for c in value):
+    key = value.casefold()
+    if not value or max(len(value), len(key)) > 100 or any(unicodedata.category(c).startswith("C") for c in value):
         fail("invalid_team_name", gettext("Use a team name of 1–100 printable characters."), status=400)
-    return value, value.casefold()
+    return value, key
+
+
+def roster_is_open(config, team, *, at=None):
+    now = at or timezone.now()
+    reopened = getattr(team, "roster_reopened_until", None)
+    return team.state == "forming" and (
+        config.team_lock_at is None or now < config.team_lock_at or (reopened is not None and now < reopened))
 
 
 def require_forming(config, team, *, at=None):
-    now = at or timezone.now()
-    reopened = getattr(team, "roster_reopened_until", None)
-    if team.state != "forming" or (config.team_lock_at and now >= config.team_lock_at and not (reopened and now < reopened)):
+    if not roster_is_open(config, team, at=at):
         fail("team_locked", gettext("The team roster is locked."))
 
 

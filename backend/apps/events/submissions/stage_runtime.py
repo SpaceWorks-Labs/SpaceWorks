@@ -68,7 +68,7 @@ def window_open(stage, event, team_id, now):
 
 
 def window_status(stage, event, team_id, now):
-    if stage.opens_at and now < stage.opens_at:
+    if stage.position > 1 and stage.opens_at and now < stage.opens_at:
         return "upcoming"
     if shortlist_applied(stage):
         return "closed"
@@ -127,7 +127,7 @@ def active_stage(stages, event, project, team_id, now):
             return stage
     if open_now:
         return open_now[-1]
-    return next((stage for stage in stages if stage.opens_at and now < stage.opens_at), None)
+    return next((stage for stage in stages if stage.position > 1 and stage.opens_at and now < stage.opens_at), None)
 
 
 def current_snapshot_ids(project):

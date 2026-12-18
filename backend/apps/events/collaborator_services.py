@@ -5,11 +5,15 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.core.lock_order import lock_makerspace_rows
+from apps.core.makerspace_admission import tenant_roles
 from apps.audit import services as audit
 from apps.makerspaces.guards import require_module_locked
+from apps.events.services_core import lock_event_parent
 from apps.events.models import Event, EventCollaborator
 from apps.makerspaces.models import Makerspace
-from apps.makerspaces.servability import is_servable
+from apps.makerspaces.servability import is_servable, servable_queryset
+from .programme.commands import ProgrammeConflict
 
 
 def _collaborators(event):
@@ -20,55 +24,54 @@ def _collaborators(event):
     )
 
 
+def validate_partner_slugs(host, slugs, resolved):
+    if host.slug in slugs:
+        raise ValidationError({"slugs": gettext("The host makerspace cannot collaborate on its own event.")})
+    invalid = sorted(slugs - resolved.keys())
+    if invalid:
+        raise ValidationError({
+            "slugs": gettext('Unknown or archived makerspace slug(s): {value}.').format(value=', '.join(invalid)),
+        })
+
+
 @transaction.atomic
 def invite_collaborators(event, *, actor, slugs):
     """Replace an event's invited makerspaces while preserving accepted rows."""
-    # Lock order is event first, then makerspaces in primary-key order. publish()
-    # uses event-then-makerspace too; reversing these locks creates a deadlock pair.
-    locked_event = Event.objects.select_for_update().get(pk=event.pk)
     requested_slugs = set(slugs)
-    candidates = list(
-        Makerspace.objects.filter(slug__in=requested_slugs).only(
-            "id", "slug", "archived_at", "lifecycle_state"
-        )
-    )
+    candidates = dict(servable_queryset(Makerspace.objects.filter(slug__in=requested_slugs))
+                      .values_list("slug", "pk"))
+    validate_partner_slugs(event.makerspace, requested_slugs, candidates)
     current_ids = set(
-        EventCollaborator.objects.filter(event=locked_event).values_list(
+        EventCollaborator.objects.filter(event=event).values_list(
             "makerspace_id", flat=True
         )
     )
-    locked_spaces = list(
-        Makerspace.objects.select_for_update()
-        .filter(
-            pk__in={
-                locked_event.makerspace_id,
-                *current_ids,
-                *(row.pk for row in candidates),
-            }
-        )
-        .only("id", "slug", "archived_at", "lifecycle_state")
-        .order_by("pk")
-    )
+    candidate_ids = set(candidates.values())
+    ids = {event.makerspace_id, *current_ids, *candidate_ids}
+    writes = {event.makerspace_id, *(current_ids ^ candidate_ids)}
+    locked_spaces = list(lock_makerspace_rows(
+        ids, role=tenant_roles(ids, write_tenants=writes, pii_tenants=()),
+        archived_cleanup=current_ids - candidate_ids,
+    ))
+    locked_event = lock_event_parent(event, strength="update").first()
+    if locked_event is None or set(EventCollaborator.objects.filter(event=event).values_list(
+        "makerspace_id", flat=True,
+    )) != current_ids:
+        raise ProgrammeConflict("scope_changed", gettext("Event participants changed. Retry the command."))
     host = next(row for row in locked_spaces if row.pk == locked_event.makerspace_id)
     # The view's `_manageable_event` module check is unlocked. Re-check it now that the
     # host row is held, so a concurrent uninstall cannot slip in and leave collaborator
     # rows created for a module that is off -- the same creation-boundary rule
     # `register()` and `publish()` follow.
     require_module_locked(host.pk, "events")
-    if host.slug in requested_slugs:
-        raise ValidationError(
-            {"slugs": gettext("The host makerspace cannot collaborate on its own event.")}
-        )
     resolved = {
         row.slug: row
         for row in locked_spaces
-        if row.pk != locked_event.makerspace_id and is_servable(row)
+        if row.slug in requested_slugs and row.pk != locked_event.makerspace_id and is_servable(row)
     }
-    invalid = sorted(requested_slugs - resolved.keys())
-    if invalid:
-        raise ValidationError(
-            {"slugs": gettext('Unknown or archived makerspace slug(s): {value}.').format(value=', '.join(invalid))}
-        )
+    validate_partner_slugs(host, requested_slugs, resolved)
+    if {slug: row.pk for slug, row in resolved.items()} != candidates:
+        raise ProgrammeConflict("scope_changed", gettext("Event participants changed. Retry the command."))
 
     requested_ids = {row.pk for row in resolved.values()}
     EventCollaborator.objects.filter(event=locked_event).exclude(
@@ -114,25 +117,27 @@ def remove_collaborator(collaborator_id, *, actor):
     `invite_collaborators`: that path validates every remaining slug and rejects archived
     ones, so removing collaborator A would 400 merely because unrelated collaborator B had
     since been archived -- the advertised removal would fail for a reason the operator
-    cannot see or act on. Event lock first, then the host, matching every other mutation
-    here.
+    cannot see or act on.
     """
     # Read the event id WITHOUT a row lock first. Locking the collaboration together with
     # its joined event (a `select_for_update().select_related(...)` locks both) would take
     # them in the opposite order to `invite_collaborators`, and a concurrent replace holding
     # the event while waiting on this row deadlocks against this row waiting on the event.
-    event_id = (
+    source = (
         EventCollaborator.objects.filter(pk=collaborator_id)
-        .values_list("event_id", flat=True)
+        .values_list("event_id", "event__makerspace_id", "makerspace_id")
         .first()
     )
-    if event_id is None:
+    if source is None:
         raise NotFound(gettext("This collaboration no longer exists."))
-    locked_event = Event.objects.select_for_update().get(pk=event_id)
+    event_id, host_id, partner_id = source
+    list(lock_makerspace_rows((host_id, partner_id), role="write", archived_cleanup=(partner_id,)))
+    seed = Event.objects.only("makerspace_id", "series_id").filter(pk=event_id, makerspace_id=host_id).first()
+    locked_event = lock_event_parent(seed, strength="update").first() if seed is not None else None
     locked_row = (
-        EventCollaborator.objects.select_for_update()
+        EventCollaborator.objects.select_for_update(of=("self",))
         .select_related("makerspace")
-        .filter(pk=collaborator_id, event=locked_event)
+        .filter(pk=collaborator_id, event=locked_event, makerspace_id=partner_id)
         .first()
     )
     if locked_row is None:
@@ -157,15 +162,22 @@ def remove_collaborator(collaborator_id, *, actor):
 
 @transaction.atomic
 def respond_to_invitation(collaborator, *, actor, accept: bool):
-    # Keep the same event-first ordering as invite_collaborators() and publish().
-    event = Event.objects.select_for_update().get(pk=collaborator.event_id)
-    makerspace = Makerspace.objects.select_for_update().get(
-        pk=collaborator.makerspace_id
-    )
+    from . import event_authority
+    from .services_preflight import fresh_actor
+    from apps.makerspaces.platform import module_enabled
+
+    host_id = collaborator.event.makerspace_id
+    spaces = {row.pk: row for row in lock_makerspace_rows((host_id, collaborator.makerspace_id), role="write")}
+    makerspace = spaces.get(collaborator.makerspace_id)
+    seed = Event.objects.only("makerspace_id", "series_id").filter(pk=collaborator.event_id, makerspace_id=host_id).first()
+    event = lock_event_parent(seed, strength="update", role="lock_only").first() if seed is not None else None
+    if makerspace is None or event is None or host_id not in spaces or not module_enabled(spaces[host_id], "events"):
+        raise NotFound()
     try:
         locked = EventCollaborator.objects.select_for_update().get(
             pk=collaborator.pk,
             event=event,
+            makerspace_id=makerspace.pk,
         )
     except EventCollaborator.DoesNotExist:
         # The host can remove the invitation between the view's lookup and this lock.
@@ -173,7 +185,9 @@ def respond_to_invitation(collaborator, *, actor, accept: bool):
         # documented 404.
         raise NotFound(gettext("This collaboration invitation no longer exists.")) from None
     # The collaborator's own module gate, re-checked under its now-locked row.
-    require_module_locked(makerspace.pk, "events")
+    makerspace = require_module_locked(makerspace.pk, "events")
+    actor = fresh_actor(actor)
+    event_authority.require_tenant(actor, makerspace)
     locked.makerspace = makerspace
     locked.status = (
         EventCollaborator.Status.ACCEPTED

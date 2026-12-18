@@ -17,8 +17,8 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound
 
+from apps.core.lock_order import lock_makerspace, lock_makerspaces
 from apps.audit import services as audit
-from apps.makerspaces.models import Makerspace
 from apps.makerspaces.platform import feature_enabled
 from apps.makerspaces.secrets import encrypt_value
 from apps.tenant_migration.gate_runtime import tenant_write
@@ -159,7 +159,7 @@ def _claim_waiting_screen(actor, space, code, values):
     with tenant_write(space.pk):
         require_staff(actor, space, settings=True)
         # Both pairing paths take tenant before screen, sharing one capacity lock.
-        space = Makerspace.objects.select_for_update(no_key=True).get(pk=space.pk)
+        space = lock_makerspace(space.pk, role="write", no_key=True)
         require_display(space)
         config = clean_config(values)
         code = str(code or "").strip().upper()
@@ -200,6 +200,7 @@ def update(actor, space, pk, values):
         require_display(space)
         config = clean_config(values)
         with transaction.atomic():
+            lock_makerspaces((space.pk,), role="write")
             row = _owned(space, pk)
             changed = sorted(k for k, v in config.items() if getattr(row, k) != v)
             for key, value in config.items():
@@ -221,6 +222,7 @@ def rotate_link(actor, space, pk):
         require_display(space)
         secret = secrets.token_urlsafe(32)
         with transaction.atomic():
+            lock_makerspaces((space.pk,), role="write")
             row = _owned(space, pk)
             rotate_locked_link(actor, row, secret)
         return row, secret
@@ -237,6 +239,7 @@ def unpair(actor, space, pk):
     with tenant_write(space.pk):
         require_staff(actor, space, settings=True)
         with transaction.atomic():
+            lock_makerspaces((space.pk,), role="write")
             row = _owned(space, pk)
             row.revoked_at = timezone.now()
             row.save(update_fields=["revoked_at"])
@@ -253,6 +256,7 @@ def set_players(actor, space, pk, player_ids):
     with tenant_write(space.pk):
         require_staff(actor, space, settings=True)
         with transaction.atomic():
+            lock_makerspaces((space.pk,), role="write")
             row = _owned(space, pk)
             players = list(AnthiasPlayer.objects.filter(makerspace=space, pk__in=player_ids))
             if len(players) != len(set(player_ids)):

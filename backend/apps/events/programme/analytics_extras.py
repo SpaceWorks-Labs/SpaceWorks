@@ -15,12 +15,13 @@ from zoneinfo import ZoneInfo
 
 from django.db.models import Count, Exists, OuterRef, Q
 
+from apps.events import event_authority
+from apps.events.event_permissions import MANAGE_REGISTRATIONS
 from apps.makerspaces.platform import feature_enabled
 
 from .analytics_timeline import arrival_windows, signups_by_day, written_answer_counts
 
 CHOICE_TYPES = frozenset({"single_choice", "dropdown", "multi_choice", "yes_no"})
-WINDOW_MINUTES = 15  # the minimum; the response carries the window actually used
 
 
 def arrivals(event):
@@ -54,6 +55,8 @@ def answer_charts(event):
     if survey is None:
         return []
     questions = {question["id"]: question for question in survey.questions if question.get("type") in CHOICE_TYPES}
+    if not questions:
+        return []
     counts = {question_id: {} for question_id in questions}
     for snapshot in survey.responses.only("answers_snapshot").iterator():
         try:
@@ -97,11 +100,14 @@ def waitlist_conversion(event):
             "conversion_percent": round(promoted * 100 / joined, 1) if joined else None}
 
 
-def series_turnout(event):
+def series_turnout(event, *, actor=None):
     if not event.series_id:
         return []
     from apps.events.models import Event
-    rows = (Event.objects.filter(series_id=event.series_id, makerspace_id=event.makerspace_id)
+    scope = Event.objects.filter(series_id=event.series_id, makerspace_id=event.makerspace_id)
+    if actor is not None:
+        scope = event_authority.events_for(actor, MANAGE_REGISTRATIONS, scope)
+    rows = (scope
             .order_by("starts_at", "pk")[:24]
             .annotate(registered=Count("registrations", filter=Q(registrations__status__in=("registered", "attended"))),
                       attended=Count("registrations", filter=Q(registrations__status="attended"))))
@@ -119,11 +125,11 @@ def short_link_visits(event):
     return visits(event, days=30)
 
 
-def extras(event):
+def extras(event, *, actor=None):
     timeline, methods, window = arrivals(event)
     return {"event_id": event.pk, "timezone_name": event.timezone_name, "arrivals": timeline,
             "checkin_methods": methods, "answers": answer_charts(event),
-            "waitlist": waitlist_conversion(event), "series": series_turnout(event),
+            "waitlist": waitlist_conversion(event), "series": series_turnout(event, actor=actor),
             "short_link_visits": short_link_visits(event),
             "submission_stages": _stage_funnel(event),
             "window_minutes": window, "signups": signups_by_day(event),

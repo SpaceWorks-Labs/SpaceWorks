@@ -12,6 +12,7 @@ import logging
 from datetime import timedelta
 
 from celery import shared_task
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from apps.makerspaces.platform import feature_enabled
@@ -35,15 +36,14 @@ def enqueue_checks(space, now):
     from .models_projects import SubmissionSnapshot
     rows = (SubmissionSnapshot.objects.filter(submission__event__makerspace=space, integrity_check__isnull=True,
                                               submission__event__hackathon_config__enabled=True)
-            .select_related("submission__event__hackathon_config").order_by("pk")[:200])
+            .alias(kickoff_at=Coalesce("submission__event__hackathon_config__submission_opens_at",
+                                       "submission__event__starts_at"))
+            .filter(kickoff_at__lte=now).order_by("pk"))
     created = 0
-    for snapshot in rows:
-        event = snapshot.submission.event
-        if kickoff(event) > now:
-            continue
-        SubmissionIntegrityCheck.objects.get_or_create(snapshot=snapshot, defaults={
-            "event": event, "makerspace": space, "next_attempt_at": now})
-        created += 1
+    for snapshot_id, event_id in rows.values_list("pk", "submission__event_id")[:200]:
+        _, inserted = SubmissionIntegrityCheck.objects.get_or_create(snapshot_id=snapshot_id, defaults={
+            "event_id": event_id, "makerspace": space, "next_attempt_at": now})
+        created += inserted
     return created
 
 
@@ -103,7 +103,9 @@ def run_check(check, now=None):
         return None
     from apps.events.services_capabilities import admit_capabilities
     admit_capabilities(event, "submissions.integrity_jobs.run_check", revalidate=lambda fresh: integrity_event(fresh.pk))
-    with prepare_documents(event.pk), write_boundary(event, command="submissions.integrity_jobs.run_check"):
+    with prepare_documents(event.pk), write_boundary(event, lock_only_tenants=(),
+        pii_tenants=(event.makerspace_id,), write_tenants=(event.makerspace_id,),
+        command="submissions.integrity_jobs.run_check"):
         event = integrity_event(event.pk)
         row = SubmissionIntegrityCheck.objects.select_for_update().get(pk=check.pk)
         if row.state != "pending" or row.next_attempt_at > now:

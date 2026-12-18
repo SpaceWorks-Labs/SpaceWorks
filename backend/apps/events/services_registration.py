@@ -41,7 +41,7 @@ def register(
     via_makerspace=None, collaborative=False,
     invite_code=None, ticket_type_id=None, promo_code=None,
     host_waiver_id=None, host_waiver_version=None, host_waiver_accepted=False, repair_duplicate=False, form_payload=None,
-    inline_forms=None, operation_id=None,
+    inline_forms=None, operation_id=None, quote_digest=None, registration_form_intent=None,
 ):
     """Register someone for an event.
 
@@ -104,10 +104,13 @@ def register(
             normalized_email, generation=generation.generation,
             makerspace_id=event.makerspace_id, event_id=event.pk,
         )
-    # register() previously lacked this locked module check. Keep event-then-makerspace
-    # ordering: publish() takes the event lock first, so taking the makerspace first
-    # here would create a deadlock pair with it.
+    # The enclosing boundary already holds the tenant write lock before the event.
     locked.makerspace = require_module_locked(locked.makerspace, "events")
+    if quote_digest:
+        from apps.payments.pricing.submit_guard import check_quote_digest
+        from .models import EventTicketType
+        ticket = EventTicketType.objects.filter(event=locked, pk=ticket_type_id).first()
+        check_quote_digest(quote_digest, locked.makerspace, "events", locked, {"ticket": ticket}, viewer=actor)
     member = lock_obligation_owner(member)
     if collaborative:
         from .services_registration_helpers import require_collaborative_locked
@@ -116,7 +119,7 @@ def register(
     if not locked.is_public and not staff_registration and not collaborative:
         raise EventInvalidTransition("This event is not open for registration.")
     existing = _existing_registration(
-        locked, member, normalized_email, generation, event_hash
+        locked, member, normalized_email, generation, event_hash, lock=member is not None,
     )
     # Consent repair changes only an owned live row, never admission or queue state.
     # Keep terminal events and cancelled/rejected rows behind normal signup rules.
@@ -189,7 +192,11 @@ def register(
                       adding=0 if reuse and existing.created_at >= month_start() else 1)
     if reuse:
         if member is None:
-            existing.member = lock_obligation_owner(existing.member)
+            owner = lock_obligation_owner(existing.member)
+            existing = EventRegistration.objects.select_for_update().get(pk=existing.pk, event=locked)
+            if existing.member_id != getattr(owner, "pk", None) or existing.status != EventRegistration.Status.CANCELLED:
+                raise EventInvalidTransition(gettext("Write scope changed. Retry the whole command."))
+            existing.member = owner
         quote = _quote(locked, member, ticket, invite_code, promo_code, actor=actor)
         for field, value in quote.items():
             setattr(existing, field, value)

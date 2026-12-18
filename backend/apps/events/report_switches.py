@@ -11,6 +11,7 @@ so capability prerequisites (events + reports installed) are validated as everyw
 
 from django.db import transaction
 
+from apps.core.lock_order import lock_makerspace
 from apps.makerspaces.capability_eligibility import configuration_feature_enabled
 from config.locale_resolution import display
 
@@ -38,13 +39,12 @@ def describe(actor, makerspace):
 
 def apply(actor, makerspace, changes):
     """Set each switch in `changes` ({key: bool}); refuse the whole request on any refusal."""
-    from apps.makerspaces.models import Makerspace
     from apps.makerspaces.settings_authority import assert_setting_write, record_change
     from apps.makerspaces.setup_settings import save_space
     from apps.tenant_migration.gate_runtime import tenant_write
 
     with tenant_write(makerspace.pk), transaction.atomic():
-        locked = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        locked = lock_makerspace(makerspace.pk, role="write")
         stored = set(locked.enabled_features or [])
         moved = {key: bool(on) for key, on in changes.items() if (key in stored) != bool(on)}
         decisions = {key: assert_setting_write(actor, locked, MODULE, key) for key in moved}

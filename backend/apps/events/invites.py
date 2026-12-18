@@ -7,6 +7,7 @@ import secrets
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import F, Q
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
@@ -73,13 +74,12 @@ def resolve_for_account_locked(event, member, *, actor):
     _locked_context(event, member)
     if not member or not member.email or not member.email_verified_at:
         return None
-    rows = EventInvite.objects.select_for_update().filter(
-        event=event, makerspace=event.makerspace, email_digest=code_digest(member.email, "email"),
-        revoked_at__isnull=True,
-    ).order_by("pk")
     now = timezone.now()
-    invite = next((row for row in rows if row.uses < row.max_uses
-                   and (row.expires_at is None or row.expires_at > now)), None)
+    invite = EventInvite.objects.select_for_update().filter(
+        Q(expires_at__isnull=True) | Q(expires_at__gt=now),
+        event=event, makerspace=event.makerspace, email_digest=code_digest(member.email, "email"),
+        revoked_at__isnull=True, uses__lt=F("max_uses"),
+    ).order_by("pk").first()
     if invite:
         invite.uses += 1
         invite.save(update_fields=["uses"])
@@ -103,8 +103,10 @@ def redeem_invite(event, code, member, *, actor):
         raise NotFound(gettext("Invitation not found."))
     require_organization_audience(event, member)
     require_feature(event, "events.invites")
-    with write_boundary(event, actor=actor, account_ids=(member.pk,) if member else (), command="invites.redeem_invite",
-            revalidate=lambda fresh: _admission(fresh, member, actor, code=code)):
+    with write_boundary(event, lock_only_tenants=(),
+        pii_tenants=(event.makerspace_id,), write_tenants=(event.makerspace_id,),
+        actor=actor, account_ids=(member.pk,) if member else (), command="invites.redeem_invite",
+        revalidate=lambda fresh: _admission(fresh, member, actor, code=code)):
         member = User.objects.get(pk=member.pk) if member else None
         return redeem_invite_locked(event, code, member, actor=actor)
 
@@ -115,8 +117,10 @@ def resolve_for_account(event, member, *, actor):
     from .organization_audience import require_organization_audience
     require_organization_audience(event, member)
     require_feature(event, "events.invites")
-    with write_boundary(event, actor=actor, account_ids=(member.pk,) if member else (), command="invites.resolve_for_account",
-            revalidate=lambda fresh: _admission(fresh, member, actor)):
+    with write_boundary(event, lock_only_tenants=(),
+        pii_tenants=(event.makerspace_id,), write_tenants=(event.makerspace_id,),
+        actor=actor, account_ids=(member.pk,) if member else (), command="invites.resolve_for_account",
+        revalidate=lambda fresh: _admission(fresh, member, actor)):
         member = User.objects.get(pk=member.pk) if member else None
         return resolve_for_account_locked(event, member, actor=actor)
 

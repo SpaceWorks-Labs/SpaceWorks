@@ -11,8 +11,10 @@ refund case (`orders_refunds.event_cancelled`). Skipping an occurrence owes noth
 from django.utils.translation import gettext
 from django.db import transaction
 from django.db.models import Q, Sum
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
+from apps.core.lock_order import lock_domain_parent
 from apps.audit.services import record
 
 from .models import Event, EventCheckoutHold, EventCommandReceipt, EventOrder, EventOrderLine, EventOrderSeat, EventPassType
@@ -46,10 +48,13 @@ def covered_occurrences(series):
 def save_pass_type(series, *, actor, pass_type=None, **values):
     from apps.makerspaces.guards import require_module_locked
     from .models import EventSeries
-    series = EventSeries.objects.select_for_update().select_related("makerspace").get(pk=series.pk)
+    parents = EventSeries.objects.select_related("makerspace")
+    series = lock_domain_parent((series.makerspace_id,), parents, role="write", strength="update").get(pk=series.pk)
     series.makerspace = require_module_locked(series.makerspace, "events")
     _require_feature(series)
-    row = pass_type or EventPassType(makerspace=series.makerspace, series=series)
+    row = (EventPassType(makerspace=series.makerspace, series=series) if pass_type is None else
+           get_object_or_404(EventPassType.objects.select_for_update(), pk=pass_type.pk,
+                             series=series, makerspace_id=series.makerspace_id))
     if pass_type is not None and "amount" in values and values["amount"] != row.amount and row.order_lines.exists():
         from .ticketing_edit import ReferencedConflict
         raise ReferencedConflict(gettext("The price is fixed once passes were sold. Add a new pass type instead."),

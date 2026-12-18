@@ -9,14 +9,16 @@ from apps.audit import services as audit
 from apps.core.db import sqlstate
 from apps.encryption.write_fence import assert_mapped_write_allowed
 from apps.hardware_requests.loan_context_access import require_request_actor, safe_id
+from apps.core.lock_order import lock_domain_parent
 from apps.hardware_requests.models import HardwareRequest
 from apps.makerspaces.guards import require_module, require_module_locked
 from apps.makerspaces.loan_context_generations import validate_generations
 from apps.makerspaces.models import Makerspace
 from apps.tenant_migration.gate_runtime import assert_write_allowed
 from . import event_authority, event_permissions
-from .models import Event, EventRegistration
-from .models_loan_context import EventLoanContext, MAX_REVISION
+from .models import Event, EventRegistration, EventSeries
+from .models_loan_context import EventLoanContext
+from apps.constants import MAX_SAFE_JSON_INTEGER
 
 
 class Conflict(APIException):
@@ -71,9 +73,8 @@ def _view(actor, req, row, intended):
             raise NotFound()
         may_participant = event_authority.can(actor, old, event_permissions.MANAGE_REGISTRATIONS)
         # Uniform permission avoids disclosing whether a hidden participant exists.
-        can_write = event_authority.can(actor, old, event_permissions.MANAGE_REGISTRATIONS)
         result = {"active": True, "revision": row.revision, "event_id": safe_id(old.pk),
-                  "may_view_participant": may_participant, "can_write": can_write}
+                  "may_view_participant": may_participant, "can_write": may_participant}
         if may_participant:
             result["participant_registration_id"] = safe_id(row.participant_registration_id) if row.participant_registration_id else None
         return result
@@ -114,10 +115,19 @@ def mutate(actor, req, payload, *, delete=False, intended=None):
         with transaction.atomic():
             assert_write_allowed(req.makerspace_id)
             assert_mapped_write_allowed(req.makerspace_id)
-            events = {x.pk: x for x in Event.objects.select_for_update(nowait=True, of=("self",)).filter(pk__in=event_ids, makerspace_id=req.makerspace_id).order_by("pk")}
-            if len(events) != len(event_ids):
+            tenants = (req.makerspace_id,)
+            parents = Event.objects.filter(pk__in=event_ids, makerspace_id=req.makerspace_id)
+            observed = dict(parents.values_list("pk", "series_id"))
+            if len(observed) != len(event_ids):
                 raise NotFound()
-            space = Makerspace.objects.select_for_update(nowait=True, no_key=True, of=("self",)).get(pk=req.makerspace_id)
+            series_ids = set(observed.values()) - {None}
+            if series_ids:
+                series = EventSeries.objects.filter(pk__in=series_ids)
+                list(lock_domain_parent(tenants, series, role="write", nowait=True))
+            events = {row.pk: row for row in lock_domain_parent(tenants, parents, role="write", nowait=True)}
+            if {pk: row.series_id for pk, row in events.items()} != observed:
+                raise NotFound()
+            space = Makerspace.objects.get(pk=req.makerspace_id)
             require_module_locked(space, "events")
             registration_ids = sorted({pk for pk in (expected["participant_registration_id"], payload.get("participant_registration_id")) if pk is not None})
             registrations = {x.pk: x for x in EventRegistration.objects.select_for_update(nowait=True, of=("self",)).filter(pk__in=registration_ids).order_by("pk")}
@@ -177,7 +187,7 @@ def mutate(actor, req, payload, *, delete=False, intended=None):
                 result = _view(actor, locked, row, intended if delete else None)
                 result["generation"] = _generation(space)
                 return result
-            if actual["revision"] >= MAX_REVISION:
+            if actual["revision"] >= MAX_SAFE_JSON_INTEGER:
                 raise RevisionExhausted(gettext("Context revision exhausted."))
             if row is None:
                 try:

@@ -43,16 +43,24 @@ def speaking_rows(user, makerspace):
     return (EventSpeaker.objects.filter(
         user_id=user.pk, removed_at__isnull=True, event__makerspace_id=makerspace.pk,
         event__status__in=(Event.Status.PUBLISHED, Event.Status.COMPLETED),
-    ).select_related("event", "section").order_by("-event__starts_at", "-pk"))
+    ).select_related(
+        "event__website_page__published_revision",
+        "event__series__website_page__published_revision",
+        "section",
+    ).order_by("-event__starts_at", "-pk"))
 
 
 def _occurred_at(speaker):
     from datetime import timedelta
-    from .website_visibility import effective_page
     from .website_revision_projection import snapshot_sessions
 
-    page = effective_page(speaker.event)
-    if speaker.section_id and page and page.released and page.published_revision_id:
+    event = speaker.event
+    if not speaker.section_id:
+        return event.starts_at
+    page = getattr(event, "website_page", None)
+    if page is None and event.series_id:
+        page = getattr(event.series, "website_page", None)
+    if page and page.released and page.published_revision_id:
         revision = page.published_revision
         # Link by the retained, page-owned section, never by a display name/email.
         if speaker.section.page_id == page.pk:
@@ -60,9 +68,9 @@ def _occurred_at(speaker):
                       snapshot_sessions(revision, public=True)
                       if speaker.section.slug in row["speakers"]]
             if starts:
-                shift = speaker.event.starts_at - revision.source_anchor_start if page.series_id else timedelta()
+                shift = event.starts_at - revision.source_anchor_start if page.series_id else timedelta()
                 return min(starts) + shift
-    return speaker.event.starts_at
+    return event.starts_at
 
 
 def contributions_for(user, makerspace, *, now=None):

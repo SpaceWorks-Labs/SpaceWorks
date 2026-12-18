@@ -22,5 +22,6 @@ def validate_map_url(value):
         parsed = urlsplit(value)
     except (ValidationError, ValueError):
         raise ValidationError(gettext("Use a valid https map link.")) from None
-    if parsed.username or parsed.password or any(ord(char) < 33 for char in value):
+    if (parsed.username is not None or parsed.password is not None
+            or any(char.isspace() or ord(char) < 32 or ord(char) == 127 for char in value)):
         raise ValidationError(gettext("Use a valid https map link."))

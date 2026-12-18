@@ -33,17 +33,19 @@ def ordinary_form(function):
         def revalidate(fresh):
             preflight(function, values, fresh, False if function.__name__ == "register" else "manage_registrations")
         admit_capabilities(target, "services_registration_preparation.wrapped", context=values, revalidate=revalidate)
-        from .services_registration_receipts import lookup
-        replay = lookup(function, values, target)
-        if replay is not None:
+        from .services_registration_receipts import find_receipt, lookup
+        if find_receipt(function, values, target) is not None:
             # Repeat the complete locked admission without provisioning keys or
             # preparing forms. A receipt never bypasses a newly closed fence.
             from .services_write_boundary import write_boundary
             member, via = values.get("member"), values.get("via_makerspace")
-            with write_boundary(target, actor=values.get("actor"),
-                    account_ids=(member.pk,) if member else (), tenant_ids=(via.pk,) if via else (),
-                    command="services_registration_preparation.wrapped",
-                    capability_context=values, revalidate=revalidate, prepare_private=False):
+            host = target.makerspace_id
+            with write_boundary(target, lock_only_tenants=(),
+                pii_tenants=(host, via.pk) if via else (host,), write_tenants=(host,),
+                actor=values.get("actor"),
+                account_ids=(member.pk,) if member else (),
+                command="services_registration_preparation.wrapped",
+                capability_context=values, revalidate=revalidate, prepare_private=False):
                 return lookup(function, values, target)
         schema = target.custom_form
         if not isinstance(schema, dict) or schema.get("schema_version") != 2:

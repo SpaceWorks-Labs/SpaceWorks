@@ -138,8 +138,6 @@ class EventDetailView(APIView):
             200: EventAdminWithOffersSerializer,
             400: EVENT_ERROR_400,
             409: EVENT_ERROR_409,
-    423: OpenApiResponse(ErrorSerializer, description="Source or protected writes are fenced."),
-    503: OpenApiResponse(ErrorSerializer, description="Private data or programme dependency unavailable."),
             **{code: ErrorSerializer for code in (401, 403, 404, 423, 503)},
         },
     )

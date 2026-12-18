@@ -1,6 +1,6 @@
 """Submission stages (#177, #178, #179): per-event windows, content rules and shortlist gates.
 
-Every hackathon event has at least one stage. Migration 0069 turned each existing submission window
+Every hackathon event has at least one stage. Migration 0073 turned each existing submission window
 into stage 1 ("Single submission"), so existing events behave exactly as before. A stage snapshot is
 the project's ordinary frozen ``SubmissionSnapshot``; ``SnapshotStage`` records which stage froze it,
 and ``SubmissionStageEntry`` points at the current snapshot of one project for one stage.
@@ -10,11 +10,11 @@ from django.db import models
 from django.db.models import Deferrable, F, Q
 
 from apps.events.judging.models_base import AppendOnly
+from apps.events.constants import SUBMISSION_TRIAGE_STATUSES
 
 CONTENT_MODES = ("files_and_links", "files_only", "links_only", "presentation")
 LATE_POLICIES = ("reject", "accept_flagged")
 RESUBMISSION = ("until_deadline", "once")
-TRIAGE = ("pending", "eligible", "ineligible", "hidden")
 # Technical ceiling (decision 296 addendum [auto, 243]). The per-space limit key `hackathon_stages`
 # (decision 284: unset = no limit) can only LOWER it; see stage_rules.stage_cap.
 MAX_STAGES = 50
@@ -91,13 +91,13 @@ class SubmissionStageEntry(models.Model):
     submitted_at = models.DateTimeField(null=True, blank=True)
     # S5: triage belongs to the stage submission; a re-submission resets it to pending. The private
     # reason stays on the project (encrypted) and in the audit log.
-    triage = models.CharField(max_length=16, default="pending", choices=[(v, v) for v in TRIAGE])
+    triage = models.CharField(max_length=16, default="pending", choices=[(v, v) for v in SUBMISSION_TRIAGE_STATUSES])
     version = models.PositiveIntegerField(default=1)
 
     class Meta:
         app_label = "events"
         constraints = [models.UniqueConstraint(fields=("submission", "stage"), name="ev_stage_entry_once"),
-                       models.CheckConstraint(condition=Q(triage__in=TRIAGE), name="ev_stage_entry_triage")]
+                       models.CheckConstraint(condition=Q(triage__in=SUBMISSION_TRIAGE_STATUSES), name="ev_stage_entry_triage")]
 
 
 class StageExtension(AppendOnly):

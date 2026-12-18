@@ -22,6 +22,7 @@ from .models import EventRegistration
 SOURCE = "events.join_followup"
 EVENT = "join_followup"
 WINDOW_DAYS = 14
+FOLLOWUP_BATCH_SIZE = 500
 
 
 def _load(envelope):
@@ -90,8 +91,6 @@ def _send_for_space(space, now):
         event__makerspace=space, status=EventRegistration.Status.ATTENDED, member__isnull=False,
         event__ends_at__lte=now - delay, event__ends_at__gte=now - delay - timedelta(days=WINDOW_DAYS))
         .select_related("event__makerspace", "member"))
-    members = set(MakerspaceMembership.objects.filter(makerspace=space, status="active")
-                  .values_list("user_id", flat=True))
     # m18: skip rows whose notice is already reserved (revision is constant per registration), so the
     # first 500 attendees cannot starve every later one; the cap now bounds NEW notices only.
     from django.db.models import CharField, Exists, OuterRef
@@ -100,10 +99,10 @@ def _send_for_space(space, now):
     from apps.integrations.models_contract import NotificationEnvelope
     reserved = rbac.scope_notification_policy(NotificationEnvelope.objects.all(), makerspace_id=space.pk).filter(
         source_kind=SOURCE, source_id=Cast(OuterRef("pk"), CharField()))
-    for row in rows.exclude(Exists(reserved)).order_by("pk")[:500]:
-        if row.member_id not in members:
-            notify_join_followup(row)
-            count += 1
+    members = MakerspaceMembership.objects.filter(makerspace=space, status="active", user_id=OuterRef("member_id"))
+    for row in rows.exclude(Exists(reserved) | Exists(members)).order_by("pk")[:FOLLOWUP_BATCH_SIZE]:
+        notify_join_followup(row)
+        count += 1
     return count
 
 

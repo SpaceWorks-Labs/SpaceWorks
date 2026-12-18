@@ -81,7 +81,7 @@ def reconcile_participant_locked(*, subject, locks, now=None):
             reason_code="event_cancelled" if subject.event.status == "cancelled" else "participation_cancelled")
     reached = reached_rank(subject, now)
     for row in StageFormAssignment.objects.select_for_update().filter(event=subject.event,
-        owner_member_id=subject.owner_member_id).exclude(state="cancelled").order_by("pk"):
+        owner_member_id=subject.owner_member_id, imported_paused=False).exclude(state="cancelled").order_by("pk"):
         policy = frozen_policy(row)
         rank = 3 if policy.stage == "accepted_rsvp" and policy.activation_point == "rsvp" else ORDER[policy.stage]
         reviewed_rank = getattr(policy, "lock_suppressed_through_rank", -1)
@@ -108,7 +108,7 @@ def reschedule_event_locked(*, event, locks, actor=None, owner_ids=None):
     require(set(owner_ids) <= set(locks.account_ids), "owner_fence_required")
     lock_stage_parents(event=event, owner_ids=owner_ids)
     for row in StageFormAssignment.objects.select_for_update().filter(event=event,
-        owner_member_id__in=owner_ids).exclude(state="cancelled").exclude(
+        owner_member_id__in=owner_ids, imported_paused=False).exclude(state="cancelled").exclude(
             schedule_event_date_revision=event.event_date_revision).order_by("pk"):
         policy = frozen_policy(row)
         row.schedule_event_date_revision = event.event_date_revision

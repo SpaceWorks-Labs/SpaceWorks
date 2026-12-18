@@ -26,7 +26,7 @@ class MemberHelpTopicSerializer(serializers.Serializer):
 
 
 class MemberHelpTopicListView(ProgrammeView):
-    @extend_schema(tags=["Event mentoring"], responses={200: page_schema("MemberHelpTopicPage", MemberHelpTopicSerializer), **ERRORS})
+    @extend_schema(summary="List help categories for participants", tags=["Event mentoring"], responses={200: page_schema("MemberHelpTopicPage", MemberHelpTopicSerializer), **ERRORS})
     def get(self, request, pk, makerspace_id):
         event = self.event(request, pk, makerspace_id,
             standing=lambda event: _participant(event, request.user))

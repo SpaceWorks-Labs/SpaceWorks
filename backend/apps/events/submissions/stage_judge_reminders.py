@@ -7,6 +7,7 @@ recipients are recomputed at delivery (judges who still have assigned, unscored 
 import logging
 from datetime import timedelta
 
+from django.db.models import Q
 from django.utils import timezone
 
 logger = logging.getLogger(__name__)
@@ -25,15 +26,21 @@ def phases_due(round, now):
 def remind_judges(now=None, limit=100):
     from apps.events.judging.boundary import notice
     from apps.events.judging.models_definitions import JudgingRound
+    from apps.events.tasks_sweeps import take_ids
     from .ports import boundary
     now = now or timezone.now()
     queued = 0
-    for round in JudgingRound.objects.filter(judge_reminders=True, state="open").order_by("pk")[:limit]:
-        if round.closes_at and now >= round.closes_at:
-            continue
+    rounds = JudgingRound.objects.filter(judge_reminders=True, state="open").filter(
+        Q(closes_at__isnull=True) | Q(closes_at__gt=now),
+    )
+    ids = take_ids("submission-judge-reminders", rounds, limit=limit)
+    for round in rounds.filter(pk__in=ids).order_by("pk"):
         try:
             with boundary().locked(actor=None, event_id=round.event_id, team_id=None, action="stage_reminder") as ctx:
-                for phase in phases_due(round, now):
+                fresh = rounds.filter(pk=round.pk, event=ctx.event).first()
+                if fresh is None:
+                    continue
+                for phase in phases_due(fresh, now):
                     notice(ctx.event, "judge_reminder", round.pk, phase)
                     queued += 1
         except Exception:

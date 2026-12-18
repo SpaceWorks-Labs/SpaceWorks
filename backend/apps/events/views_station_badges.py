@@ -14,6 +14,7 @@ from . import badge_desk, badge_prints
 from .models import EventRegistration
 from .serializers_badge_prints import BadgeReceiptBatchSerializer, BadgeReceiptResultSerializer, StationBadgeSerializer
 from .views_checkin_station import GENERIC_ERROR, _StationCookieView
+from apps.constants import PRIVATE_NO_STORE
 
 TAGS = ["Event check-in stations"]
 
@@ -55,7 +56,7 @@ class EventStationBadgeView(_StationCookieView):
         with grant_scope():
             admit_capabilities(event, "services_capabilities.authority_read", actor=None, revalidate=revalidate)
             response = Response(badge_desk.desk_payload(event, registration=registration))
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
 

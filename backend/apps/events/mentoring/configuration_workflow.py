@@ -57,14 +57,15 @@ def save_profile(*, actor, event_id, assignment_id, payload):
 
 
 def save_help_type(*, actor, event_id, payload, type_id=None):
-    if type_id is None and not all(key in payload for key in ("key", "label")):
+    creating = type_id is None
+    if creating and not all(key in payload for key in ("key", "label")):
         raise ValidationError(gettext("A category needs a key and label."))
 
     def mutate(event, locks):
-        row = get_object_or_404(EventHelpType.objects.select_for_update(), event=event, pk=type_id) if type_id else EventHelpType(
+        row = get_object_or_404(EventHelpType.objects.select_for_update(), event=event, pk=type_id) if not creating else EventHelpType(
             event=event, makerspace_id=event.makerspace_id)
-        check_version(row, payload["expected_version"]) if type_id else _zero(payload)
-        if type_id and "key" in payload and payload["key"] != row.key:
+        _zero(payload) if creating else check_version(row, payload["expected_version"])
+        if not creating and "key" in payload and payload["key"] != row.key:
             raise ValidationError({"key": gettext("A category key cannot change.")})
         for key, value in payload.items():
             if key not in ("operation_id", "expected_version"):
@@ -72,14 +73,14 @@ def save_help_type(*, actor, event_id, payload, type_id=None):
         if EventHelpType.objects.filter(event=event, key=row.key).exclude(pk=row.pk).exists():
             raise ProgrammeError("category_exists", gettext("This category key is already in use."))
         _valid(row)
-        if type_id:
+        if not creating:
             row.version += 1
         row.save()
         return row
 
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
         action="help.category", feature="events.mentoring", permission="manage_team", mutate=mutate,
-        status=200 if type_id else 201, capability_command="mentoring.configuration_workflow.save_help_type")
+        status=201 if creating else 200, capability_command="mentoring.configuration_workflow.save_help_type")
 
 
 def conflict(*, actor, event_id, payload):

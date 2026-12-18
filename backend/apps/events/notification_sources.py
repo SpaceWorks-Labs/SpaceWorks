@@ -18,6 +18,36 @@ def _event(envelope):
                      and module_enabled(event.makerspace, "events")) else None
 
 
+def deliver_addressed(envelope, send):
+    """Fresh admission for an outbox worker, including eager delivery after commit."""
+    from apps.encryption.events_admission import current_grant, strict_scope
+    from apps.encryption.preparation import fresh_preparation
+    from apps.integrations.notification_outbox import mark_processed
+    from apps.integrations.notification_sources import source_eligible
+    from apps.tenant_rls.context import capability_context, tenant_context
+    from .notice_admission import run_admitted
+    from .runtime_admission import declare_private_scope
+
+    # A collaborator's envelope is stored in its destination tenant. Only
+    # metadata discovery uses the fan-out capability, then both scopes are named.
+    with capability_context("notification_fanout", label="events.addressed_notice"):
+        event = _event(envelope)
+    if event is None:
+        return mark_processed(envelope)
+    tenant_ids = {event.makerspace_id, envelope.makerspace_id}
+
+    def deliver():
+        if not source_eligible(envelope):
+            return mark_processed(envelope)
+        grant = current_grant()
+        declare_private_scope(grant.events, grant.tenants | tenant_ids, grant.accounts)
+        return send()
+
+    with (tenant_context(tenant_ids, label="events.addressed_notice"),
+          strict_scope(fresh=True), fresh_preparation()):
+        return run_admitted(event, deliver)
+
+
 def _current_lifecycle(envelope, event):
     from .models import EventRegistration
     from .notification_envelopes import lifecycle_revision

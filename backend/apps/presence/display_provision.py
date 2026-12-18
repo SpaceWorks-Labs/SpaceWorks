@@ -6,9 +6,9 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.hardware_requests.submission_idempotency import IdempotencyKeyReused
-from apps.makerspaces.models import Makerspace
 from apps.makerspaces.secrets import decrypt_value, encrypt_value
 from apps.tenant_migration.gate_runtime import tenant_write
 
@@ -28,7 +28,7 @@ def provision(actor, space, values, *, submission=None):
     from apps.managed_hosting.extra_quotas import check_extra_quota
     with tenant_write(space.pk):
         require_staff(actor, space, settings=True)
-        space = Makerspace.objects.select_for_update(no_key=True).get(pk=space.pk)
+        space = lock_makerspace(space.pk, role="write", no_key=True)
         require_display(space)
         config = clean_config(values)
         if submission is not None:

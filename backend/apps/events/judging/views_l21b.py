@@ -22,7 +22,7 @@ PREVIEW_PARAMS = [OpenApiParameter(name, kind, OpenApiParameter.QUERY, required=
 
 
 class FinalistPreview(PrivateView):
-    @extend_schema(tags=["Event programme judging"], parameters=PREVIEW_PARAMS, responses={200: FinalistPreviewRead, **ERRORS},
+    @extend_schema(summary="Preview advancing finalists", tags=["Event programme judging"], parameters=PREVIEW_PARAMS, responses={200: FinalistPreviewRead, **ERRORS},
                    description="Top N (ties at the cutoff included) or hand-picked finalists from a finalized round. "
                                "Writes nothing; apply sends the fingerprint back. snapshot_ids is comma-separated.")
     def get(self, request, pk):
@@ -30,13 +30,13 @@ class FinalistPreview(PrivateView):
                   if request.query_params.get(key) not in (None, "")}
         ids = request.query_params.get("snapshot_ids")
         if ids:
-            params["snapshot_ids"] = [int(value) for value in ids.split(",") if value.strip().isdigit()]
+            params["snapshot_ids"] = ids
         return Response(FinalistPreviewRead(finalists.preview(pk, actor=request.user, params=params)).data)
 
 
 
 class FinalistList(PrivateView):
-    @schema(response=FinalistAdvanceRead(many=True), page=True)
+    @schema(summary="List finalist selections", response=FinalistAdvanceRead(many=True), page=True)
     def get(self, request, pk):
         event = admin_event(request, pk)
         from .feature import FINALISTS, require_capability
@@ -48,7 +48,7 @@ class FinalistList(PrivateView):
 class FinalistApply(PrivateView):
     command_permission = "manage_hackathon"
 
-    @schema(request=FinalistApplyInput, response=FinalistPreviewRead,
+    @schema(summary="Advance finalists", request=FinalistApplyInput, response=FinalistPreviewRead,
             description="Advance the previewed finalists into a draft round, under the event lock; "
                         "409 plan_changed when the preview is stale.")
     def post(self, request, pk):
@@ -59,14 +59,14 @@ class FinalistApply(PrivateView):
 class FinalistPublish(PrivateView):
     command_permission = None  # the Event Manager publishes finalists
 
-    @schema(request=FinalistPublishInput, response=ResultEnvelope,
+    @schema(summary="Publish finalists", request=FinalistPublishInput, response=ResultEnvelope,
             description="Publish the round's current finalists once; the finalists email follows the event switch.")
     def post(self, request, pk):
         return Response(finalists.publish(pk, actor=request.user, data=request.data))
 
 
 class RoundProgress(PrivateView):
-    @schema(response=ProgressRead, description="Below-target projects, per-judge completion, outliers "
+    @schema(summary="Read judging progress", response=ProgressRead, description="Below-target projects, per-judge completion, outliers "
             "(over 2 SD from the project mean, or over 25 points apart on a 0-100 scale) and drafts saved "
             "but not submitted for over 24 hours.")
     def get(self, request, pk, round_id):
@@ -76,7 +76,7 @@ class RoundProgress(PrivateView):
 class NextProject(PrivateView):
     command_permission = "judge"
 
-    @schema(request=CommandInput, response=NextProjectRead,
+    @schema(summary="Find my next project to score", request=CommandInput, response=NextProjectRead,
             description="The judge's started project, else the eligible project with the fewest reviews "
                         "(expected_version is not checked; judges send 0). "
                         "With round visibility 'all' an unassigned project may be pulled and assigned.")
@@ -84,8 +84,8 @@ class NextProject(PrivateView):
         return Response(progress.next_project(pk, round_id, actor=request.user, data=request.data))
 
 
-@extend_schema_view(get=schema(response=OptionsRead),
-                    patch=schema(request=OptionsInput, response=OptionsRead,
+@extend_schema_view(get=schema(summary="Read event programme options", response=OptionsRead),
+                    patch=schema(summary="Update event programme options", request=OptionsInput, response=OptionsRead,
                                  description="Email switches (off for new events), refund on disqualification, "
                                              "and the entry and team fees (each behind its capability)."))
 class ProgrammeOptions(PrivateView):
@@ -102,15 +102,15 @@ class ProgrammeOptions(PrivateView):
 class ResultsSendEmail(PrivateView):
     command_permission = None  # the Event Manager sends the results email
 
-    @schema(request=CommandInput, response=OptionsRead,
+    @schema(summary="Send the results email", request=CommandInput, response=OptionsRead,
             description="Send the results email once for the published results, even with the switch off; "
                         "expected_version is the published result's version. 409 already_sent.")
     def post(self, request, pk):
         return Response(options.send_results_email(pk, actor=request.user, data=request.data))
 
 
-@extend_schema_view(get=schema(response=PrizePayoutPage),
-                    post=schema(request=PayoutInput, response=PayoutRead, status=201,
+@extend_schema_view(get=schema(summary="List prize payouts and payable awards", response=PrizePayoutPage),
+                    post=schema(summary="Record a prize payout", request=PayoutInput, response=PayoutRead, status=201,
                                 description="Record a prize payout by hand (record_payment or the Event Manager); "
                                             "writes one L5 ledger expense. Never moves money."))
 class PrizePayouts(PrivateView):
@@ -127,7 +127,7 @@ class PrizePayouts(PrivateView):
 class PrizePayoutReverse(PrivateView):
     command_permission = MONEY
 
-    @schema(request=PayoutReverseInput, response=PayoutRead,
+    @schema(summary="Reverse a recorded prize payout", request=PayoutReverseInput, response=PayoutRead,
             description="Append a reversal row and void the payout's ledger expense.")
     def post(self, request, pk, payout_id):
         return Response(payouts.reverse_payout(pk, payout_id, actor=request.user, data=request.data))

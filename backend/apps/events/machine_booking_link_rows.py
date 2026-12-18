@@ -16,8 +16,7 @@ from .machine_booking_links import MAX_LINKS
 from .machine_link_access import authorized_machine_booking, machine_of
 from .models_machine_booking_link import EventMachineBookingLink
 from .views_booking_decision import _reservation_state
-
-LIVE = ("pending", "confirmed")
+from apps.bookings.constants import LIVE_BOOKING_STATUSES
 
 
 def _window(row):
@@ -25,7 +24,7 @@ def _window(row):
 
 
 def _warnings(actor, booking, state):
-    if state not in LIVE:
+    if state not in LIVE_BOOKING_STATUSES:
         return []
     from apps.bookings.admission_readiness import OK, readiness
     checks = readiness(booking.space, member=booking.member, starts_at=booking.starts_at,

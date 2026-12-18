@@ -1,4 +1,4 @@
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -8,6 +8,7 @@ from apps.events.serializers_staff_tools import StrictSerializer
 from apps.events.throttles import CredentialRenderThrottle
 from apps.hardware_requests.exceptions import ErrorSerializer
 from .workflow import command
+from apps.constants import PRIVATE_NO_STORE
 
 ERRORS = {code: ErrorSerializer for code in (400, 401, 403, 404, 409, 423, 429, 503)}
 
@@ -31,7 +32,8 @@ class CredentialRotateView(APIView):
     throttle_classes = [CredentialRenderThrottle]
     action = "rotate"
 
-    @extend_schema(tags=["Event credentials"], request=CredentialCommandSerializer,
+    @extend_schema(summary="Replace a registration credential",
+                   tags=["Event credentials"], request=CredentialCommandSerializer,
                    responses={200: CommandResultSerializer, **ERRORS})
     def post(self, request, pk, registration_id):
         from apps.events import event_authority
@@ -41,9 +43,10 @@ class CredentialRotateView(APIView):
         serializer.is_valid(raise_exception=True)
         result = command(pk, registration_id, actor=request.user, action=self.action, **serializer.validated_data)
         response = Response(result)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
 
+@extend_schema_view(post=extend_schema(summary="Revoke a registration credential"))
 class CredentialRevokeView(CredentialRotateView):
     action = "revoke"

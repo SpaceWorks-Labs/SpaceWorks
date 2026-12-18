@@ -2,14 +2,15 @@
 
 from uuid import NAMESPACE_URL, uuid5
 
-from .manifest import BADGE_FAMILIES, SEED_VERSION, STOCKS, THEMES, artwork_resource
+from .manifest import BADGE_FAMILIES, SEED_VERSION, THEMES, artwork_resource
+from apps.events.constants import EVENT_CERTIFICATE_STOCKS
 
 
 def badge_seed(family, theme, stock="cr80-landscape"):
     """Stock is a render setting of one design, not a seventh template family."""
-    if family not in BADGE_FAMILIES or theme not in THEMES or stock not in STOCKS:
+    if family not in BADGE_FAMILIES or theme not in THEMES or stock not in EVENT_CERTIFICATE_STOCKS:
         raise ValueError("Unknown badge family, theme or stock")
-    width, height = STOCKS[stock]
+    width, height = EVENT_CERTIFICATE_STOCKS[stock]
     seed_id = f"badge-{family}"
     resource = artwork_resource(seed_id, theme)
     layers = []
@@ -68,7 +69,7 @@ def iter_badge_stock_seeds():
     """Yield all 36 design×stock candidates without shared mutable documents."""
     for family in BADGE_FAMILIES:
         for theme in THEMES:
-            for stock in STOCKS:
+            for stock in EVENT_CERTIFICATE_STOCKS:
                 yield badge_seed(family, theme, stock)
 
 

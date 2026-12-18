@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import re
 import secrets
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -34,6 +35,13 @@ def _key(value):
         raise CredentialKeyUnavailable() from exc
 
 
+def _encryption_key(version):
+    keys = getattr(settings, "EVENT_REGISTRATION_CREDENTIAL_KEYS", {})
+    if not isinstance(keys, Mapping):
+        raise CredentialKeyUnavailable()
+    return _key(keys.get(str(version)))
+
+
 def _aad(event_id, registration_id, generation):
     return b":".join((DOMAIN, str(event_id).encode(), str(registration_id).encode(),
                       str(generation).encode()))
@@ -51,8 +59,7 @@ def prepare(event_id, registration_id, generation):
     require_admitted(event_id=event_id)
     payload = "SWEC2." + secrets.token_urlsafe(32)
     version = getattr(settings, "EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION", None)
-    keys = getattr(settings, "EVENT_REGISTRATION_CREDENTIAL_KEYS", {})
-    key = _key(keys.get(str(version)))
+    key = _encryption_key(version)
     nonce = secrets.token_bytes(12)
     ciphertext = nonce + AESGCM(key).encrypt(
         nonce, payload.encode(), _aad(event_id, registration_id, generation),
@@ -70,10 +77,9 @@ def unwrap(credential, event_id):
     if registration is None or registration.event_id != event_id:
         raise EventsAdmissionRequired()
     require_instance(registration, next(iter(fields_for(EventRegistration))))
-    keys = getattr(settings, "EVENT_REGISTRATION_CREDENTIAL_KEYS", {})
     try:
         value = bytes(credential.token_ciphertext)
-        payload = AESGCM(_key(keys.get(str(credential.key_version)))).decrypt(
+        payload = AESGCM(_encryption_key(credential.key_version)).decrypt(
             value[:12], value[12:],
             _aad(event_id, credential.registration_id, credential.generation),
         ).decode("ascii")

@@ -45,7 +45,7 @@ def _cleanup_receipt(seed, *, store=None):
     asset = None if migrated else StageFormAsset.objects.filter(pk=seed.source_asset_id).first()
     if asset:
         with locked_asset(asset, runtime=False) as row:
-            if row.expires_at is None or row.expires_at > now:
+            if row.expired_at is None and (row.expires_at is None or row.expires_at > now):
                 StageFileCleanup.objects.filter(pk=seed.pk).update(next_attempt_at=row.expires_at or now + timedelta(days=1))
                 return False
             expire_locked(row, now=now)

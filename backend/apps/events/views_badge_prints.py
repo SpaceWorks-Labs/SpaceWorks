@@ -19,6 +19,7 @@ from .id_cards_views import organiser_event
 from .models import EventRegistration
 from .serializers_badge_prints import BadgeDeskSerializer, BadgeReceiptBatchSerializer, BadgeReceiptResultSerializer
 from django.utils.translation import gettext
+from apps.constants import PRIVATE_NO_STORE
 
 TAGS = ["Event badges"]
 
@@ -58,7 +59,7 @@ class EventBadgeDeskView(APIView):
                                              pk=registration_id, event=event)
             badge_prints.check_print_start(event)
         response = Response(badge_desk.desk_payload(event, registration=registration, status_set=status_set))
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
 

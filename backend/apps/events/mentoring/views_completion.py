@@ -1,6 +1,6 @@
 from django.utils.translation import gettext
 from django.http import HttpResponse
-from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
+from drf_spectacular.utils import extend_schema, extend_schema_view, OpenApiParameter, OpenApiTypes
 from rest_framework.response import Response
 from apps.events.contributions.api_common import AdminView, envelope
 from apps.events.contributions.serializers import CommandSerializer, AggregateSerializer, ERRORS
@@ -13,7 +13,7 @@ class AssignmentActivateView(AdminView):
     permission = "manage_team"
     action = "activate"
 
-    @extend_schema(request=CommandSerializer, responses={200: AssignmentMappingSerializer, **ERRORS})
+    @extend_schema(summary="Activate a mentor assignment", request=CommandSerializer, responses={200: AssignmentMappingSerializer, **ERRORS})
     def post(self, request, pk, assignment_id):
         self.event(request, pk)
         result = assignment_workflow.transition(actor=request.user, event_id=pk, assignment_id=assignment_id,
@@ -21,6 +21,7 @@ class AssignmentActivateView(AdminView):
         return Response(assignment_workflow.mapping_projection(result.row))
 
 
+@extend_schema_view(post=extend_schema(summary="End a mentor assignment", request=CommandSerializer, responses={200: AssignmentMappingSerializer, **ERRORS}))
 class AssignmentEndView(AssignmentActivateView):
     action = "end"
 
@@ -28,7 +29,7 @@ class AssignmentEndView(AssignmentActivateView):
 class TeamExportView(AdminView):
     permission = None
 
-    @extend_schema(parameters=[OpenApiParameter("format", str, enum=["csv", "xlsx"], required=True),
+    @extend_schema(summary="Export event team mappings", parameters=[OpenApiParameter("format", str, enum=["csv", "xlsx"], required=True),
         OpenApiParameter("practice_run_id", OpenApiTypes.UUID)],
         responses={(200, "text/csv"): OpenApiTypes.BINARY,
                    (200, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"): OpenApiTypes.BINARY, **ERRORS})

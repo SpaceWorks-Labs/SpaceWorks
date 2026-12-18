@@ -35,6 +35,7 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.platform import makerspace_public_origins
 from apps.makerspaces.models import StationCredential
 from apps.makerspaces.station_security import assert_exact_origin
+from apps.constants import PRIVATE_NO_STORE, PRIVATE_NO_STORE_HEADERS
 
 
 GENERIC_ERROR = OpenApiResponse(
@@ -98,7 +99,7 @@ class EventStationSessionView(APIView):
         event, _, _ = _station_session(request, public_token)
         if event.status not in (Event.Status.PUBLISHED, Event.Status.COMPLETED):
             raise PermissionDenied(STATION_REFUSAL)
-        return Response(status=status.HTTP_204_NO_CONTENT, headers={"Cache-Control": "private, no-store"})
+        return Response(status=status.HTTP_204_NO_CONTENT, headers=PRIVATE_NO_STORE_HEADERS)
 
     @extend_schema(
         tags=["Event check-in stations"],
@@ -135,7 +136,7 @@ class EventStationSessionView(APIView):
             samesite=settings.AUTH_COOKIE_SAMESITE,
             path=_cookie_path(credential.public_token),
         )
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
     @extend_schema(
@@ -163,7 +164,7 @@ class EventStationSessionView(APIView):
             STATION_COOKIE_NAME,
             path=_cookie_path(public_token),
         )
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
 
@@ -208,7 +209,7 @@ class EventStationRosterView(_StationCookieView):
         except ValidationError:
             raise PermissionDenied(STATION_REFUSAL) from None
         response = Response(OfflineRosterResponseSerializer(payload).data)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
 
@@ -257,5 +258,5 @@ class EventStationSyncView(_StationCookieView):
         except ValidationError:
             raise PermissionDenied(STATION_REFUSAL) from None
         response = Response(OfflineCheckInSyncResponseSerializer(payload).data)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response

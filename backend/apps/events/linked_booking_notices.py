@@ -47,7 +47,7 @@ def linked_event(booking_id, makerspace_id):
             booking_id=booking_id, makerspace_id=makerspace_id).first()
         if decision is not None:
             return decision.event
-        booking_id = Booking.objects.filter(pk=booking_id).values_list("replaces_id", flat=True).first()
+        booking_id = Booking.objects.filter(pk=booking_id, space__makerspace_id=makerspace_id).values_list("replaces_id", flat=True).first()
     return None
 
 

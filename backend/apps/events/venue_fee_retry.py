@@ -12,6 +12,7 @@ from django.db import transaction
 from django.http import Http404
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspaces
 from apps.accounts import rbac
 from apps.audit.services import record
 from apps.makerspaces.models import Makerspace
@@ -43,6 +44,7 @@ def attempt_charge(fee, *, actor):
 
 @transaction.atomic
 def _record_failure(fee, actor, code, blocked):
+    lock_makerspaces((fee.makerspace_id,), role="write")
     row = EventVenueFee.objects.select_for_update().filter(
         pk=fee.pk, makerspace_id=fee.makerspace_id, status=EventVenueFee.Status.CONFIGURED, updated_at=fee.updated_at,
     ).first()

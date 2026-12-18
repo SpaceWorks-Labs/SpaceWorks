@@ -27,6 +27,7 @@ from apps.makerspaces.guards import require_module
 from apps.makerspaces.member_activity_service import active_membership
 from apps.payments.models import Payment
 from apps.presence.guard import MemberPresenceRequired
+from apps.constants import PRIVATE_NO_STORE
 
 
 # A check-in is only meaningful while the event is still happening or has happened. Shared
@@ -64,7 +65,7 @@ class EventCheckInResolveView(APIView):
         if value is not None:
             from .credentials.resolution import resolve
             response = Response(resolve(event, value, actor=request.user))
-            response["Cache-Control"] = "private, no-store"
+            response["Cache-Control"] = PRIVATE_NO_STORE
             response["X-Content-Type-Options"] = "nosniff"
             return response
         try:
@@ -113,7 +114,7 @@ class EventCheckInResolveView(APIView):
         if not event_authority.can(request.user, event, MANAGE_REGISTRATIONS):
             payload.pop("payment_status")
         response = Response(EventCheckInResolveResponseSerializer(payload).data)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
 
@@ -190,7 +191,7 @@ class EventCheckInQrView(APIView):
             from .credentials.workflow import owner_payload
             from .member_ticket_read import owner_ticket_read
             payload = owner_ticket_read(registration, actor=request.user,
-                                        project=lambda: owner_payload(registration, actor=request.user))
+                                        project=lambda live: owner_payload(live, actor=request.user))
         elif registration.credential_mode == "legacy" and registration.status == EventRegistration.Status.REGISTERED:
             payload = str(registration.checkin_token)
         else:
@@ -199,5 +200,5 @@ class EventCheckInQrView(APIView):
             render_qr_label_svg(payload, label=label),
             content_type="image/svg+xml",
         )
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response

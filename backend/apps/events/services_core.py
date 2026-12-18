@@ -5,9 +5,11 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_domain_parent
 from apps.events.models import (
     Event,
     EventRegistration,
+    EventSeries,
 )
 from apps.events.notifications import notify_event_lifecycle
 from apps.forms_schema.validation import validate_form_schema
@@ -28,8 +30,17 @@ def _locked_event(event_id, *, lock_makerspace=True):
     from .services_write_boundary import _held
     if _held.get() is not None and event_id in _held.get()[0]:
         return Event.objects.select_related("makerspace").get(pk=event_id)
-    targets = ("self", "makerspace") if lock_makerspace else ("self",)
-    return Event.objects.select_for_update(of=targets).select_related("makerspace").get(pk=event_id)
+    seed = Event.objects.only("makerspace_id", "series_id").get(pk=event_id)
+    return lock_event_parent(seed, strength="update" if lock_makerspace else "no_key").get()
+
+
+def lock_event_parent(seed, *, strength="no_key", role="write"):
+    """Lock a known event after its makerspace and, for occurrences, its series."""
+    tenants = (seed.makerspace_id,)
+    if seed.series_id is not None:
+        lock_domain_parent(tenants, EventSeries.objects.all(), role=role, strength=strength).get(pk=seed.series_id)
+    parents = Event.objects.select_related("makerspace").filter(pk=seed.pk, series_id=seed.series_id)
+    return lock_domain_parent(tenants, parents, role=role, strength=strength)
 
 
 def _validate(instance):

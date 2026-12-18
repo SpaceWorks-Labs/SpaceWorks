@@ -31,10 +31,15 @@ def _public_description(event):
     return (event.description or "")[:2000]
 
 
+def _is_cancelled(registration):
+    return (registration.event.status == registration.event.Status.CANCELLED
+            or registration.status in ("cancelled", "rejected"))
+
+
 def invite_bytes(registration, *, cancel=False):
     from .calendar_alarms import add_member_alarms
     event = registration.event
-    cancel = cancel or event.status == event.Status.CANCELLED or registration.status in ("cancelled", "rejected")
+    cancel = cancel or _is_cancelled(registration)
     return invite_ics(
         uid=uid(registration), title=event.title, starts_at=event.starts_at, ends_at=event.ends_at,
         sequence=event.calendar_sequence + registration.calendar_sequence,
@@ -72,7 +77,7 @@ def attachments(envelope):
     registration = _registration(envelope)
     if registration is None:
         return ()
-    cancel = envelope.event in CANCELLED
+    cancel = envelope.event in CANCELLED or _is_cancelled(registration)
     items = [InlineAttachment(f"event-{registration.event_id}.ics", invite_bytes(registration, cancel=cancel),
                               f"text/calendar; charset=utf-8; method={'CANCEL' if cancel else 'PUBLISH'}")]
     if not cancel and registration.status == "registered" and _tickets_on(registration):

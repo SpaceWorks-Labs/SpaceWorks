@@ -26,7 +26,7 @@ class ReinstateResponseSerializer(ProjectResponseSerializer):
 class ReinstateView(PrivateSubmissionView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(request=ReinstateSerializer, responses={200: ReinstateResponseSerializer, **ERRORS},
+    @extend_schema(summary="Reinstate a team submission", request=ReinstateSerializer, responses={200: ReinstateResponseSerializer, **ERRORS},
                    tags=["Event submissions"],
                    description="Undo a disqualification: the entry is eligible again, its judging assignments "
                                "return (scores were never deleted) and an open entry-fee refund case is voided. "

@@ -3,8 +3,9 @@ import logging
 from celery import shared_task
 from django.db import transaction
 from django.utils import timezone
-from apps.events.models import Event, EventRegistration, HackathonApplication, EventSeries
+from apps.events.models import Event, EventRegistration, HackathonApplication
 from apps.events.contracts.providers import LockedContext
+from apps.events.services_core import lock_event_parent
 from apps.events.programme_locks import fences, lock_authority
 from apps.makerspaces.guards import require_module_locked
 from apps.makerspaces.servability import servable_q
@@ -43,9 +44,7 @@ def reconcile_event(event_id, *, limit=100):
     with boundary_tenant_write(seed.makerspace_id), prepared_keys(seed.makerspace_id), transaction.atomic(), fences(
         tenant_ids=(seed.makerspace_id,), account_ids=owners,
     ):
-        if seed.series_id:
-            EventSeries.objects.select_for_update().get(pk=seed.series_id)
-        event = Event.objects.select_for_update().get(pk=seed.pk)
+        event = lock_event_parent(seed).get()
         event.makerspace = require_module_locked(event.makerspace_id, "events")
         cursor, _ = StageReconcileCursor.objects.get_or_create(event=event)
         cursor = StageReconcileCursor.objects.select_for_update().get(pk=cursor.pk)

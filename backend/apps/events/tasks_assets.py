@@ -11,6 +11,7 @@ from apps.events.tasks_sweeps import batch, take_ids
 from apps.operations.cloud_jobs import bounded
 from apps.makerspaces import limits
 from apps.separability.registry import runtime_active
+from apps.events.constants import SUBMISSION_ASSET_RETIREMENT_STATES
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +26,7 @@ def retained_storage():
 def sweep_asset_work_task():
     from .submissions.cleanup_schedule import due_work_ids
     from .submissions.models_assets import SubmissionAssetWork
-    from .submissions.retention_jobs import TERMINAL, cleanup_asset
+    from .submissions.retention_jobs import cleanup_asset
     from .submissions.asset_jobs import AssetJob
     counts = {"processed": 0, "failed": 0}
     for pk in bounded.items(due_work_ids(limit=batch(100, heavy=True))):
@@ -33,7 +34,7 @@ def sweep_asset_work_task():
             work = SubmissionAssetWork.objects.get(pk=pk)
             participant = work.participant_asset_id is not None
             asset = work.participant_asset if participant else work.asset
-            if asset.state in TERMINAL | {"ready"}:
+            if asset.state in SUBMISSION_ASSET_RETIREMENT_STATES | {"ready"}:
                 cleanup_asset(asset_id=asset.pk, participant=participant, storage=retained_storage())
             elif runtime_active("events"):
                 from .submissions.api_runtime import runtime
@@ -55,14 +56,15 @@ def sweep_asset_work_task():
 
 @shared_task
 def sweep_asset_deadlines_task():
+    from django.db.models.functions import Coalesce
     from .submissions.deadlines import lock_event_submissions
     from .hackathons.admission_models import HackathonConfig
     if not runtime_active("events"):
         return 0
     from apps.makerspaces.scheduled_scope import live_space_ids
-    ids = take_ids("asset-deadlines", HackathonConfig.objects.filter(
-        enabled=True, submission_deadline__lte=timezone.now(),
-        event__makerspace_id__in=live_space_ids("events.hackathons")), limit=batch(100))
+    configs = HackathonConfig.objects.filter(enabled=True, event__makerspace_id__in=live_space_ids("events.hackathons"))
+    due = configs.alias(deadline_at=Coalesce("submission_deadline", "event__ends_at")).filter(deadline_at__lte=timezone.now())
+    ids = take_ids("asset-deadlines", due, limit=batch(100))
     done = 0
     for config in bounded.items(HackathonConfig.objects.filter(pk__in=ids)):
         try:

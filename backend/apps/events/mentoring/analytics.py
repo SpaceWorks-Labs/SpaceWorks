@@ -4,10 +4,11 @@ import hashlib
 import json
 import math
 from statistics import mean, median
+from django.db.models import Exists, OuterRef, Prefetch
 from django.utils import timezone
 from apps.events import event_authority
 from apps.events.contributions.errors import ProgrammeError
-from .models_queue import EventHelpRequest
+from .models_queue import EventHelpAction, EventHelpRequest
 from .models_rounds import MentorRound, MentorRoundCheckin, MentorRoundLock
 
 
@@ -37,20 +38,22 @@ def summary(*, actor, event, own_mentor_id=None):
     checks = MentorRoundCheckin.objects.filter(event=event, round__practice_run_id__isnull=True)
     help_rows = EventHelpRequest.objects.filter(event=event, practice_run_id__isnull=True)
     leases = MentorRoundLock.objects.filter(event=event, round__practice_run_id__isnull=True)
-    if own_mentor_id:
+    if own_mentor_id is not None:
         from apps.events.contributions.models_roles import EventRoleAssignment
         owner_id = EventRoleAssignment.objects.get(pk=own_mentor_id, event=event).member_id
         checks = checks.filter(mentor_id=own_mentor_id)
         # Historical assignee is read from immutable action authors, not a cleared claimed_by.
         help_rows = help_rows.filter(actions__actor_id=owner_id).distinct()
         leases = leases.filter(mentor_id=own_mentor_id)
+    actions = EventHelpAction.objects.order_by("created_at", "pk")
     responses, durations = [], []
-    for row in help_rows:
-        if row.first_claimed_at:
-            responses.append(max(0, int((row.first_claimed_at - row.created_at).total_seconds())))
-        if row.resolved_at and row.first_claimed_at:
+    responded = help_rows.filter(first_claimed_at__isnull=False).prefetch_related(
+        Prefetch("actions", queryset=actions, to_attr="timed_actions"))
+    for row in responded.iterator(chunk_size=200):
+        responses.append(max(0, int((row.first_claimed_at - row.created_at).total_seconds())))
+        if row.resolved_at:
             started, elapsed = None, 0
-            for action in row.actions.order_by("created_at", "pk"):
+            for action in row.timed_actions:
                 if action.kind in ("claim", "assign"):
                     if started is not None:
                         elapsed += max(0, int((action.created_at - started).total_seconds()))
@@ -66,13 +69,13 @@ def summary(*, actor, event, own_mentor_id=None):
     diagnostics = project(event=event, mentor_id=own_mentor_id)
     if preference and preference.muted_until and preference.muted_until > timezone.now():
         diagnostics["nudges"] = []
+    completed_visit = checks.filter(round_id=OuterRef("round_id"), team_id=OuterRef("team_id"))
     return {**diagnostics, "attention_preference": {
         "version": preference.version if preference else 0, "muted_until": preference.muted_until if preference else None},
         "completed_checkins": checks.count(), "open_help": help_rows.filter(state="open").count(),
         "first_response": distribution(responses), "help_duration": distribution(durations),
         "visit_duration": distribution(visits),
-        "expired_leases": leases.filter(expires_at__lte=timezone.now()).exclude(
-            team_id__in=checks.values("team_id")).count(),
+        "expired_leases": leases.filter(expires_at__lte=timezone.now()).filter(~Exists(completed_visit)).count(),
         "scope": "event" if manager and own_mentor_id is None else "own"}
 
 

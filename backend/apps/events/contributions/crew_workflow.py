@@ -14,7 +14,7 @@ from apps.makerspaces.platform import feature_enabled
 
 from apps.events.hackathons.admission_errors import fail
 from apps.events.services_write_boundary import event_write
-from .models_crew import LIVE, EventCrewMember
+from .models_crew import ACTIVE_CREW_ASSIGNMENT_STATES, EventCrewMember
 
 FEATURE = "events.crew"
 KINDS_FEATURE = "events.crew_kinds"
@@ -59,7 +59,7 @@ def place_locked(event, crew, actor):
         # but transfer the link under the same event/registration locks.
         previous = EventCrewMember.objects.select_for_update().filter(registration=existing).first()
         if previous is not None and previous.pk != crew.pk:
-            if previous.state in LIVE or (previous.event_id, previous.member_id) != (event.pk, member.pk):
+            if previous.state in ACTIVE_CREW_ASSIGNMENT_STATES or (previous.event_id, previous.member_id) != (event.pk, member.pk):
                 fail("crew_exists", gettext("This person is already on the crew."))
             previous.registration = None
             previous.version += 1
@@ -108,7 +108,7 @@ def signup(event, *, actor, crew_role="", answers="{}", dietary="", show_publicl
     _open(event)
     from .volunteer_eligibility import require_volunteer_eligibility  # decision 977: Who can volunteer
     require_volunteer_eligibility(actor, event.makerspace)
-    if EventCrewMember.objects.filter(event=event, member=actor, state__in=LIVE).exists():
+    if EventCrewMember.objects.filter(event=event, member=actor, state__in=ACTIVE_CREW_ASSIGNMENT_STATES).exists():
         fail("crew_exists", gettext("You already signed up for this crew."))
     crew = EventCrewMember.objects.create(makerspace=event.makerspace, event=event, member=actor, crew_role=crew_role,
                                           answers=answers, dietary=dietary, show_publicly=show_publicly)
@@ -133,7 +133,7 @@ def add(event, *, actor, member, crew_role="", kind=None):
     require_feature(event)
     check_kind(event, kind)
     _open(event)
-    if EventCrewMember.objects.filter(event=event, member=member, state__in=LIVE).exists():
+    if EventCrewMember.objects.filter(event=event, member=member, state__in=ACTIVE_CREW_ASSIGNMENT_STATES).exists():
         fail("crew_exists", gettext("This person is already on the crew."))
     crew = EventCrewMember.objects.create(makerspace=event.makerspace, event=event, member=member,
                                           origin=EventCrewMember.Origin.STAFF, crew_role=crew_role, kind=kind or None)
@@ -176,7 +176,7 @@ def end(event, *, actor, crew_id, own):
         fail("not_found", gettext("Not found."), status=404)
     if not own:
         event_authority.require(actor, event, "manage_volunteers")
-    if crew.state not in LIVE:
+    if crew.state not in ACTIVE_CREW_ASSIGNMENT_STATES:
         fail("invalid_transition", gettext("This crew role has already ended."))
     crew.state = "withdrawn" if own else "removed"
     crew.version += 1
@@ -198,7 +198,7 @@ def update(event, *, actor, crew_id, expected_version, **changes):
     crew = get_object_or_404(EventCrewMember.objects.select_for_update(), pk=crew_id, event=event)
     if crew.version != expected_version:
         fail("stale_version", gettext("This crew row changed. Refresh it."), version=crew.version)
-    if crew.state not in LIVE:
+    if crew.state not in ACTIVE_CREW_ASSIGNMENT_STATES:
         fail("invalid_transition", gettext("This crew role has already ended."))
     if "kind" in changes:
         check_kind(event, changes["kind"])

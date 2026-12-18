@@ -1,5 +1,6 @@
 from collections.abc import Mapping
 
+from django.utils import timezone
 from rest_framework import serializers
 from apps.payments.money_fields import MoneyField
 from drf_spectacular.types import OpenApiTypes
@@ -76,18 +77,19 @@ class EventSeriesSummarySerializer(EventAuthorityFields, serializers.ModelSerial
 
     @extend_schema_field(OpenApiTypes.DATETIME)
     def get_next_occurrence_at(self, obj):
-        value = getattr(obj, "next_occurrence_at", None)
-        if value is not None:
-            return value
-        row = obj.occurrences.filter(status__in=("draft", "published")).order_by("starts_at").first()
-        return row.starts_at if row else None
+        if hasattr(obj, "next_occurrence_at"):
+            return obj.next_occurrence_at
+        return self._future_occurrences(obj).order_by("starts_at", "pk").values_list("starts_at", flat=True).first()
 
     @extend_schema_field(OpenApiTypes.INT)
     def get_future_occurrence_count(self, obj):
         value = getattr(obj, "future_occurrence_count", None)
         if value is not None:
             return value
-        return obj.occurrences.filter(status__in=("draft", "published")).count()
+        return self._future_occurrences(obj).count()
+
+    def _future_occurrences(self, obj):
+        return obj.occurrences.filter(status__in=("draft", "published"), starts_at__gte=timezone.now())
 
 
 from .serializers_organization_audience import OrganizationAudienceFields

@@ -8,6 +8,7 @@ Manager only with the events settings grant and never past a lock.
 
 from django.db import transaction
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from apps.makerspaces.capability_eligibility import configuration_feature_enabled
 from apps.tenant_migration.gate_runtime import tenant_write
@@ -30,6 +31,7 @@ def save_policy(space, *, actor, enabled, allowed_origins):
     require_capability(space, FEATURE)
     decision = assert_setting_write(actor, space, "events", SETTING_KEY)
     with tenant_write(space.pk), transaction.atomic():
+        lock_makerspaces((space.pk,), role="write")
         policy, _ = EventEmbedPolicy.objects.select_for_update().get_or_create(makerspace=space)
         before_enabled, before_origins = policy.enabled, list(policy.allowed_origins)
         policy.enabled, policy.allowed_origins, policy.updated_by = enabled, list(allowed_origins), actor
@@ -54,6 +56,6 @@ def framing_origins(space):
     from rest_framework.exceptions import ValidationError
     from apps.makerspaces.website_origins import validate_origins
     try:
-        return validate_origins(list(policy.allowed_origins))
+        return validate_origins(policy.allowed_origins)
     except ValidationError:
         return []  # A stored value that no longer validates fails closed.

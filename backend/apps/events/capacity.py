@@ -63,9 +63,14 @@ def held_seats(event, ticket=None):
 
 def unused_contributor_reservations(event):
     """Unused configured reserved seats are unavailable to participant admission."""
-    return sum(max(ticket.capacity - event.registrations.filter(ticket_type=ticket,
-        status__in=CONFIRMED_STATUSES).count(), 0) for ticket in event.ticket_types.filter(
-            purpose="contributor", contributor_capacity_policy="reserved_contributor_capacity", is_active=True))
+    from django.db.models import Count, Q
+
+    tickets = event.ticket_types.filter(
+        purpose="contributor", contributor_capacity_policy="reserved_contributor_capacity", is_active=True,
+    ).annotate(occupied=Count("eventregistration", filter=Q(
+        eventregistration__event=event, eventregistration__status__in=CONFIRMED_STATUSES,
+    )))
+    return sum(max(capacity - occupied, 0) for capacity, occupied in tickets.values_list("capacity", "occupied"))
 
 
 def availability_label(event, *, reservations=True):

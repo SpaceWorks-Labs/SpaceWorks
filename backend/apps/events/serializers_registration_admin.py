@@ -50,21 +50,13 @@ class EventRegistrationAdminSerializer(PaymentSummaryMixin, serializers.ModelSer
 
     @extend_schema_field(serializers.DateTimeField(allow_null=True))
     def get_restore_until(self, obj):
-        from apps.events.services_registration_tools import has_registration_consumption
+        from apps.events.services_registration_tools import has_registration_charge, has_registration_consumption
         deadline = restore_deadline(obj)
         if (obj.status == "cancelled" and obj.status_before_cancel in
                 ("registered", "waitlisted", "pending_approval") and deadline
                 and timezone.now() < deadline and obj.event.registration_audience != "invite"
-                and not has_registration_consumption(obj)):
-            from apps.payments.models import Payment
-            has_charge = getattr(obj, "restore_has_charge", None)
-            if has_charge is None:
-                has_charge = Payment.objects.filter(
-                    subject_type=Payment.SubjectType.EVENT_REGISTRATION,
-                    subject_id=obj.pk, makerspace_id=obj.event.makerspace_id,
-                ).exists()
-            if not has_charge:
-                return deadline
+                and not has_registration_consumption(obj) and not has_registration_charge(obj)):
+            return deadline
         return None
 
 

@@ -21,8 +21,7 @@ from .booking_decision_service import DecisionConflict, _fee_state, create_decis
 from .models_booking_decision import EventBookingDecision
 from .venue_conflicts import VenueConflictSerializer, event_room_conflicts
 from django.utils.translation import gettext
-
-MAX_SAFE = 9007199254740991
+from apps.constants import MAX_SAFE_JSON_INTEGER
 
 
 class DecisionInput(serializers.Serializer):
@@ -33,11 +32,11 @@ class DecisionInput(serializers.Serializer):
 
     operation_id = serializers.UUIDField()
     expected_generation = serializers.UUIDField(allow_null=True)
-    expected_revision = serializers.IntegerField(min_value=0, max_value=MAX_SAFE)
+    expected_revision = serializers.IntegerField(min_value=0, max_value=MAX_SAFE_JSON_INTEGER)
     expected_events_epoch = serializers.UUIDField()
     expected_bookings_epoch = serializers.UUIDField()
     confirm_billing_owner = serializers.ChoiceField(choices=["booking"])
-    existing_booking_id = serializers.IntegerField(min_value=1, max_value=MAX_SAFE)
+    existing_booking_id = serializers.IntegerField(min_value=1, max_value=MAX_SAFE_JSON_INTEGER)
     allow_partial_coverage = serializers.BooleanField(
         required=False, default=False,
         help_text="Decision 223 G4: link a booking that does not cover the whole event window. Without it "
@@ -50,17 +49,17 @@ class Window(serializers.Serializer):
 
 
 class HistoryEntry(serializers.Serializer):
-    booking_id = serializers.IntegerField(min_value=1, max_value=MAX_SAFE)
+    booking_id = serializers.IntegerField(min_value=1, max_value=MAX_SAFE_JSON_INTEGER)
     status = serializers.CharField()
 
 
 class DecisionOutput(serializers.Serializer):
     generation = serializers.UUIDField(allow_null=True)
-    revision = serializers.IntegerField(min_value=0, max_value=MAX_SAFE)
+    revision = serializers.IntegerField(min_value=0, max_value=MAX_SAFE_JSON_INTEGER)
     events_epoch = serializers.UUIDField()
     bookings_epoch = serializers.UUIDField()
     state = serializers.ChoiceField(choices=["absent", "linked", "booking_unavailable"])
-    booking_id = serializers.IntegerField(allow_null=True, min_value=1, max_value=MAX_SAFE)
+    booking_id = serializers.IntegerField(allow_null=True, min_value=1, max_value=MAX_SAFE_JSON_INTEGER)
     billing_owner = serializers.ChoiceField(choices=["booking"], allow_null=True)
     event_window = Window(required=False)
     booking_window = Window(allow_null=True, required=False)
@@ -74,7 +73,7 @@ class DecisionOutput(serializers.Serializer):
         "Decision 223: non-blocking warnings after linking, e.g. `event_capacity_above_room` "
         "(event capacity exceeds the room's), `venue_pending`, `venue_not_covered`."))
     current_booking_id = serializers.IntegerField(
-        allow_null=True, required=False, min_value=1, max_value=MAX_SAFE,
+        allow_null=True, required=False, min_value=1, max_value=MAX_SAFE_JSON_INTEGER,
         help_text="The event's current reservation: the linked booking or its latest replacement.")
     current_status = serializers.ChoiceField(choices=[
         "pending", "confirmed", "rejected", "cancelled", "completed", "no_show"], required=False)
@@ -90,7 +89,7 @@ class DecisionOutput(serializers.Serializer):
         help_text="Whether the current reservation's window still contains the event's start and end. "
                   "Nothing is moved automatically; reschedule or replace through Bookings.")
     current_space_id = serializers.IntegerField(
-        required=False, min_value=1, max_value=MAX_SAFE, help_text="The current reservation's room.")
+        required=False, min_value=1, max_value=MAX_SAFE_JSON_INTEGER, help_text="The current reservation's room.")
     conflicts = VenueConflictSerializer(many=True, required=False, help_text=(
         "Room outages, machine repair and closures meeting the event's time in the current room. "
         "Flagged only: the booking, the event and their charges are never changed automatically."))
@@ -137,7 +136,7 @@ class EventBookingDecisionView(APIView):
         if getattr(request, "api_client", None) or getattr(request, "person_credential", None):
             raise PermissionDenied(gettext("This endpoint requires a staff session."))
 
-    @extend_schema(request=None, auth=[{"jwtAuth": []}], responses={200: DecisionOutput, **PUBLIC_ERROR_RESPONSES, 423: OpenApiResponse(ErrorSerializer, description="Tenant write fence is closed.")})
+    @extend_schema(summary="Get the event's linked room booking", request=None, auth=[{"jwtAuth": []}], responses={200: DecisionOutput, **PUBLIC_ERROR_RESPONSES, 423: OpenApiResponse(ErrorSerializer, description="Tenant write fence is closed.")})
     def get(self, request, makerspace_id, event_id):
         maker = _maker(makerspace_id)
         event = authorized_event(request.user, maker, event_id)
@@ -165,7 +164,7 @@ class EventBookingDecisionView(APIView):
                          "booking_window": {"starts_at": booking.starts_at, "ends_at": booking.ends_at},
                          "sync": "matched" if (event.starts_at, event.ends_at) == (booking.starts_at, booking.ends_at) else "different"})
 
-    @extend_schema(request=DecisionInput, auth=[{"jwtAuth": []}], responses={200: DecisionOutput, 201: DecisionOutput, **PUBLIC_ERROR_RESPONSES, 423: OpenApiResponse(ErrorSerializer, description="Tenant write fence is closed.")})
+    @extend_schema(summary="Link a room booking to the event", request=DecisionInput, auth=[{"jwtAuth": []}], responses={200: DecisionOutput, 201: DecisionOutput, **PUBLIC_ERROR_RESPONSES, 423: OpenApiResponse(ErrorSerializer, description="Tenant write fence is closed.")})
     def post(self, request, makerspace_id, event_id):
         maker = _maker(makerspace_id)
         authorized_event(request.user, maker, event_id)  # authorize before validating the body (1169)

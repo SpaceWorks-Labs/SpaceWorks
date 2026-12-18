@@ -22,6 +22,7 @@ from . import event_authority
 from .capacity import CONFIRMED_STATUSES
 from .event_permissions import EDIT_DETAILS
 from .models import Event
+from apps.events.services_core import lock_event_parent
 from .services_write_boundary import event_write
 
 FEATURE = "events.online_delivery"
@@ -47,10 +48,10 @@ def validate_join_url(value):
         raise ValidationError({"join_url": gettext("Use a single https:// link of at most 2000 characters.")})
     try:
         parts = urlsplit(value)
-        host = parts.hostname
+        host, port = parts.hostname, parts.port
     except ValueError as exc:
         raise ValidationError({"join_url": gettext("Use a valid https:// link.")}) from exc
-    if parts.scheme != "https" or not host or parts.username or parts.password:
+    if parts.scheme != "https" or not host or parts.username is not None or parts.password is not None or port == 0:
         raise ValidationError({"join_url": gettext("Use an https:// link without a username or password.")})
     return value
 
@@ -109,7 +110,7 @@ def set_online(event, *, actor, delivery_mode=None, join_url_value=None):
     from apps.makerspaces.folded_capabilities import require_capability
 
     with transaction.atomic():
-        locked = Event.objects.select_for_update(of=("self",)).select_related("makerspace").get(pk=event.pk)
+        locked = lock_event_parent(event).get()
         event_authority.require(actor, locked, EDIT_DETAILS)
         old_mode, fields = locked.delivery_mode, []
         if delivery_mode is not None and delivery_mode != locked.delivery_mode:

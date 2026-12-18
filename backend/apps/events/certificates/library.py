@@ -137,6 +137,7 @@ def copy_to_event(makerspace_id, *, actor, template_id, revision_id, event_id, o
                 revalidate=lambda fresh: require_feature(fresh, "events.certificate_designer"), command="certificates.library.copy_to_event") as (event, actor):
             if event.makerspace_id != makerspace_id:
                 raise NotFound()
+            event_authority.require_tenant(actor, event.makerspace)
             limits.add_storage(event.makerspace, len(payload))
             target = EventCertificateArtwork.objects.create(event=event, size_bytes=len(payload),
                 object_key=f"events/certificate-artwork/{makerspace_id}/{uuid4()}.png")
@@ -146,6 +147,7 @@ def copy_to_event(makerspace_id, *, actor, template_id, revision_id, event_id, o
                         "events.certificate_designer")
         with event_command(event_id, actor=actor, permission=EDIT_DETAILS,
                 revalidate=lambda fresh: require_feature(fresh, "events.certificate_designer"), command="certificates.library.copy_to_event") as (event, actor):
+            event_authority.require_tenant(actor, event.makerspace)
             target.sha256, target.promoted_at = source.sha256, timezone.now()
             target.save(update_fields=("sha256", "promoted_at"))
             record(actor, "event.certificate_library_artwork_copied", makerspace=event.makerspace, target=target)

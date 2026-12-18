@@ -7,6 +7,7 @@ from apps.audit import services as audit
 from apps.events.models import Event
 from apps.events.organizer_authority import can_manage_event
 from apps.events.organizer_models import EventOrganizer
+from apps.events.services_core import lock_event_parent
 from apps.makerspaces.guards import require_module_locked
 from apps.organizations.models import Organization, OrganizationMembership
 
@@ -28,7 +29,7 @@ def replace_organizers(event, *, actor, organization_ids):
             {"organization_ids": gettext('At most {MAX_ORGANIZERS} organizers are allowed.').format(MAX_ORGANIZERS=MAX_ORGANIZERS)}
         )
 
-    locked_event = Event.objects.select_for_update().get(pk=event.pk)
+    locked_event = lock_event_parent(event).get()
     require_module_locked(locked_event.makerspace_id, "events")
     if not can_manage_event(actor, locked_event):
         raise PermissionDenied()

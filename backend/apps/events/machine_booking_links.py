@@ -32,10 +32,11 @@ from .models_machine_booking_link import EventMachineBookingLink
 from . import event_permissions
 from .runtime_admission import standing_read
 from .services_write_boundary import write_boundary
+from apps.bookings.constants import LIVE_BOOKING_STATUSES
+from apps.makerspaces.constants import MACHINE_TIME_BOOKING_FEATURE
 
 #: An event lists and admits at most this many workshop machine links.
 MAX_LINKS = 50
-FEATURE = "machines.time_booking"
 
 
 class WorkshopMachineConflict(APIException):
@@ -54,9 +55,11 @@ def link_machine_booking(actor, maker, event_id, *, booking_id, override_reason=
         from apps.bookings.admission import require_feature
         authorized_workshop_event(actor, fresh.makerspace, fresh.pk)
         selected = authorized_machine_booking(actor, fresh.makerspace, booking_id)
-        require_feature(selected.space, FEATURE)
+        require_feature(selected.space, MACHINE_TIME_BOOKING_FEATURE)
 
-    with write_boundary(event, actor=actor, command="machine_booking_links.link_machine_booking", revalidate=revalidate):
+    with write_boundary(event, lock_only_tenants=(),
+        pii_tenants=(event.makerspace_id,), write_tenants=(event.makerspace_id,),
+        actor=actor, command="machine_booking_links.link_machine_booking", revalidate=revalidate):
         from apps.bookings.admission import _refuse_machine_under_repair, require_feature
         from apps.bookings.models import Booking
         from apps.bookings.services_bookings import _require_certification
@@ -74,13 +77,13 @@ def link_machine_booking(actor, maker, event_id, *, booking_id, override_reason=
         space = booking.space
         if (event.status not in (event.Status.DRAFT, event.Status.PUBLISHED) or not space.is_active
                 or space.machine_id is None or booking.replaces_id is not None
-                or booking.status not in (Booking.Status.PENDING, Booking.Status.CONFIRMED)
+                or booking.status not in LIVE_BOOKING_STATUSES
                 or booking.ends_at <= timezone.now()):
             # A replacement already belongs to the chain of the booking it replaced.
             raise WorkshopMachineConflict("not_linkable")
         if EventMachineBookingLink.objects.filter(event_id=event.pk, unlinked_at__isnull=True).count() >= MAX_LINKS:
             raise WorkshopMachineConflict("too_many_machines")
-        require_feature(space, FEATURE)
+        require_feature(space, MACHINE_TIME_BOOKING_FEATURE)
         if booking.member_id is None:
             raise WorkshopMachineConflict("booker_required")
         member = type(actor).objects.get(pk=booking.member_id)
@@ -107,8 +110,10 @@ def unlink_machine_booking(actor, maker, event_id, link_id):
     fact of the link are untouched; only the one-way `unlinked_at` marker is set. A second
     unlink of the same link is a replay (`False`)."""
     event = authorized_workshop_event(actor, maker, event_id)
-    with write_boundary(event, actor=actor, command="machine_booking_links.unlink_machine_booking",
-            revalidate=lambda fresh: authorized_workshop_event(actor, fresh.makerspace, fresh.pk)):
+    with write_boundary(event, lock_only_tenants=(),
+        pii_tenants=(event.makerspace_id,), write_tenants=(event.makerspace_id,),
+        actor=actor, command="machine_booking_links.unlink_machine_booking",
+        revalidate=lambda fresh: authorized_workshop_event(actor, fresh.makerspace, fresh.pk)):
         link = EventMachineBookingLink.objects.select_for_update(of=("self",)).filter(
             makerspace_id=maker.pk, event_id=event.pk, pk=safe_id(link_id)).first()
         if link is None:
@@ -150,7 +155,7 @@ def replace_machine_link(actor, maker, event_id, link_id, *, expected_booking_id
     if (space.makerspace_id != maker.pk or not space.is_active or space.machine_id is None
             or not can_manage_machine_space(actor, space)):
         raise NotFound()
-    require_feature(space, FEATURE)
+    require_feature(space, MACHINE_TIME_BOOKING_FEATURE)
     require_organizer_certification(event, space, actor, override_reason)
     membership = get_object_or_404(_members(actor, space), user_id=member_id)
     require_active_member(membership.user, maker)

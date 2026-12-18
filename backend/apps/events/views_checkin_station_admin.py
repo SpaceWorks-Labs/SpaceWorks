@@ -15,6 +15,7 @@ from apps.events.throttles import EventStationRevealThrottle
 from apps.events.views_admin import _manageable_event
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_feature
+from apps.constants import PRIVATE_NO_STORE
 
 
 ERRORS = {
@@ -29,7 +30,7 @@ ERRORS = {
 
 def _credential_response(serializer_class, payload):
     response = Response(serializer_class(payload).data)
-    response["Cache-Control"] = "private, no-store"
+    response["Cache-Control"] = PRIVATE_NO_STORE
     return response
 
 

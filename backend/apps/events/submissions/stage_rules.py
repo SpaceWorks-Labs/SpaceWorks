@@ -38,7 +38,13 @@ def check_plan(event, stages):
     if not 1 <= len(stages) <= MAX_STAGES:
         raise SubmissionError("invalid_stage_count", 400, limit=str(MAX_STAGES))
     previous_deadline = None
+    seen_ids = set()
     for index, stage in enumerate(stages):
+        stage_id = stage.get("id")
+        if stage_id is not None:
+            if stage_id in seen_ids:
+                _refuse(index, "duplicate_stage_id")
+            seen_ids.add(stage_id)
         last = index == len(stages) - 1
         _check_content(index, stage)
         if stage.get("opens_at") and stage.get("deadline") and stage["deadline"] <= stage["opens_at"]:
@@ -93,4 +99,4 @@ def field_answer(field, value):
             value, _ = normalize_link(value, "other")
         except SubmissionError as exc:
             raise SubmissionError("submission_field_invalid", 400, fields=[field["key"]]) from exc
-    return value.strip() if field["type"] != "url" else value
+    return (value.strip() or None) if field["type"] != "url" else value

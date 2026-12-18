@@ -29,13 +29,15 @@ class PublicationResultSerializer(CommandResultSerializer):
 class CertificatePublicationView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Event certificates"], responses={200: PublicationStatusSerializer, **ERRORS})
+    @extend_schema(summary="Read certificate verification settings",
+                   tags=["Event certificates"], responses={200: PublicationStatusSerializer, **ERRORS})
     def get(self, request, pk):
         event = event_authority.get_event(request.user, pk, None)
         enabled = EventCertificatePublicationPolicy.objects.filter(event=event, enabled=True).exists()
         return private(Response({"enabled": enabled, "event_version": event.version}))
 
-    @extend_schema(tags=["Event certificates"], request=PublicationSerializer,
+    @extend_schema(summary="Set certificate verification settings",
+                   tags=["Event certificates"], request=PublicationSerializer,
                    responses={200: PublicationResultSerializer, **ERRORS})
     def post(self, request, pk):
         event_authority.get_event(request.user, pk, None)  # authorize before validating the body (1169)

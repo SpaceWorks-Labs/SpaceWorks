@@ -19,6 +19,7 @@ from .serializers_display import (
     DisplayRegisterResponseSerializer, DisplayStateSerializer, HereNowSerializer, MachinesNowSerializer,
 )
 from .views_public import PresenceTVThrottle, PresenceTVUserThrottle, check_origin
+from apps.constants import PRIVATE_NO_STORE
 
 
 class DisplayRegisterThrottle(AnonRateThrottle):
@@ -35,7 +36,8 @@ class PresenceHereNowView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [PresenceTVThrottle, PresenceTVUserThrottle]
 
-    @extend_schema(tags=["Presence"], auth=[], responses={200: HereNowSerializer, **ERRORS},
+    @extend_schema(summary="Get who is here now",
+                   tags=["Presence"], auth=[], responses={200: HereNowSerializer, **ERRORS},
                    description="Who is here now, as person cards. A logged-out visitor sees only people whose "
                                "profile is open to the web and who did not hide their presence; a signed-in user "
                                "sees every visible profile except those who hid presence. Everyone else is only "
@@ -47,7 +49,7 @@ class PresenceHereNowView(APIView):
         from .display_config import apply_privacy
         from .views_now_config import read
         response = Response(apply_privacy(here_now(space, request.user, request), read(space)["privacy"]))
-        response["Cache-Control"] = "private, no-store"  # the body depends on who is asking
+        response["Cache-Control"] = PRIVATE_NO_STORE  # the body depends on who is asking
         response["Vary"] = "Origin, Authorization"
         return response
 
@@ -56,7 +58,8 @@ class PublicMachinesNowView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [PresenceTVThrottle, PresenceTVUserThrottle]
 
-    @extend_schema(tags=["Presence"], auth=[], responses={200: MachinesNowSerializer, **ERRORS},
+    @extend_schema(summary="Get public machine statuses",
+                   tags=["Presence"], auth=[], responses={200: MachinesNowSerializer, **ERRORS},
                    description="Public machines only: in use, free or out of service. Never who is using one.")
     def get(self, request, makerspace_slug):
         space = get_public_makerspace(makerspace_slug)
@@ -71,7 +74,8 @@ class DisplayRegisterView(APIView):
     authentication_classes = []
     throttle_classes = [DisplayRegisterThrottle]
 
-    @extend_schema(tags=["Space displays"], auth=[], request=None,
+    @extend_schema(summary="Register a display for pairing",
+                   tags=["Space displays"], auth=[], request=None,
                    responses={201: DisplayRegisterResponseSerializer, 429: OpenApiResponse(description="Rate limited.")},
                    description="A screen asks for a pairing code and a secret. Staff claim the code in the console. "
                                "One network (an IPv4 address or an IPv6 /64) may hold only a few waiting screens.")
@@ -98,7 +102,7 @@ def state_response(token):
     if not token:
         raise NotFound()
     row = display_pairing.resolve(token)
-    if row.makerspace_id is None and row.code_expires_at < timezone.now():
+    if row.makerspace_id is None and row.code_expires_at <= timezone.now():
         raise NotFound()
     response = Response(state_for(row))
     response["Cache-Control"] = "no-store"
@@ -117,7 +121,8 @@ class DisplayStateHeaderView(APIView):
     authentication_classes = []
     throttle_classes = [DisplayPollThrottle]
 
-    @extend_schema(tags=["Space displays"], auth=[], responses={200: DisplayStateSerializer, **ERRORS},
+    @extend_schema(summary="Poll a display",
+                   tags=["Space displays"], auth=[], responses={200: DisplayStateSerializer, **ERRORS},
                    description=STATE_DESCRIPTION + " Send the secret as `Authorization: Display <secret>`; a "
                                                    "missing or other scheme is the same 404.")
     def get(self, request):
@@ -130,7 +135,8 @@ class DisplayStateView(APIView):
     authentication_classes = []
     throttle_classes = [DisplayPollThrottle]
 
-    @extend_schema(tags=["Space displays"], auth=[], deprecated=True, responses={200: DisplayStateSerializer, **ERRORS},
+    @extend_schema(summary="Poll a display with a legacy link",
+                   tags=["Space displays"], auth=[], deprecated=True, responses={200: DisplayStateSerializer, **ERRORS},
                    description=STATE_DESCRIPTION + " Deprecated: use `GET /space-displays/state/` with "
                                                    "`Authorization: Display <secret>`.")
     def get(self, request, token):

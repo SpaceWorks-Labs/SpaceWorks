@@ -39,6 +39,10 @@ def organizer_series_q(actor, *, prefix=""):
 
 
 def can_manage_series(actor, series):
+    from .event_authority import _active
+
+    if not _active(actor):
+        return False
     if rbac.can(actor, rbac.Action.MANAGE_EVENTS, series.makerspace_id):
         return True
     if (_is_superadmin(actor) or is_native_session(actor)
@@ -49,7 +53,7 @@ def can_manage_series(actor, series):
         status=OrganizationMembership.Status.ACTIVE,
         organization__is_active=True,
         organization__organized_event_series__series=series,
-    )
+    ).select_related("organization")
     return any(
         rbac.Action.MANAGE_EVENTS in rbac.actions_for_organization_membership(row)
         for row in memberships

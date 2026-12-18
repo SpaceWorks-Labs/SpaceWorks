@@ -16,7 +16,7 @@ def largest_active_team(event):
     from .team_models import HackathonTeam
     rows = HackathonTeam.objects.filter(event=event).exclude(state="disbanded").annotate(
         size=Count("memberships", filter=Q(memberships__state="active")))
-    return max((row.size for row in rows), default=0)
+    return rows.order_by("-size").values_list("size", flat=True).first() or 0
 
 
 def update(*, event_id, actor, data):
@@ -38,7 +38,7 @@ def update(*, event_id, actor, data):
             if data["review_rubric"].get("criteria") or (data.get("enabled", config.enabled) and data.get("review_mode", config.review_mode) != "auto"):
                 validate_rubric(data["review_rubric"])
             if not initial and data["review_rubric"] != config.review_rubric:
-                if data["review_rubric"]["revision"] <= config.review_rubric.get("revision", 0):
+                if data["review_rubric"].get("revision", 0) <= config.review_rubric.get("revision", 0):
                     fail("rubric_revision_changed", gettext("Increase the rubric revision."))
                 config.review_round += 1
         from apps.events.submissions.stage_config import changed_window, refuse_multi_stage, sync_after_save

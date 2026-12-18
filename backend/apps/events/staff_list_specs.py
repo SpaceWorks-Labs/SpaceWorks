@@ -28,11 +28,15 @@ def _search(params):
 def _guests(event, params):
     from . import staff_list_guests
     from .models_registration import EventRegistration
+    masked = params.get("_mask_pii", False)
+    query = _search(params)
+    if masked and query:
+        return
     rows = EventRegistration.objects.filter(event=event).select_related("ticket_type").order_by("pk")
     if params.get("status"):
         rows = rows.filter(status=params["status"])
     rows = staff_list_guests.filter_rows(event, rows, params)
-    extra, query, last = staff_list_guests.list_columns(event), _search(params), 0
+    extra, last = staff_list_guests.list_columns(event), 0
     while True:  # Names are encrypted at rest, so the search runs per keyset chunk.
         chunk = list(rows.filter(pk__gt=last)[:CHUNK])
         if not chunk:
@@ -40,7 +44,8 @@ def _guests(event, params):
         for row, reply, extras in staff_list_guests.annotate(event, chunk, extra):
             if query and query not in f"{row.name} {row.email}".lower():
                 continue
-            yield {"id": row.pk, "name": row.name, "email": row.email, "phone": row.phone, "status": row.status,
+            yield {"id": row.pk, "name": "" if masked else row.name, "email": "" if masked else row.email,
+                   "phone": "" if masked else row.phone, "status": row.status,
                    "ticket": row.ticket_type.name if row.ticket_type_id else "", "registered_at": row.created_at,
                    "reply": reply, **extras}
         last = chunk[-1].pk

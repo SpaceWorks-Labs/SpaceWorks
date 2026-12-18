@@ -50,12 +50,19 @@ class EventTicketingPublicSerializer(serializers.Serializer):
                 return []
             now = timezone.now()
             member = flags["membership"] and obj.makerspace_id in self.context.get("ticket_membership_ids", set())
-            rows = [row for row in obj.public_ticket_rows if
-                    row.makerspace_id == obj.makerspace_id
-                    and row.purpose == "participant"
-                    and (row.sales_start_at is None or row.sales_start_at <= now)
-                    and (row.sales_end_at is None or row.sales_end_at > now)
-                    and (member or row.audience == "public")]
+            rows = [
+                row for row in obj.public_ticket_rows
+                if row.makerspace_id == obj.makerspace_id
+                and row.purpose == "participant"
+                and not row.is_hidden
+                and (row.sales_start_at is None or row.sales_start_at <= now)
+                and (row.sales_end_at is None or row.sales_end_at > now)
+                and (member or row.audience == "public")
+            ]
+            if any(row.tier_group for row in rows):
+                from .ticket_tiers import blocked_tiers
+                blocked = blocked_tiers(obj, now=now)
+                rows = [row for row in rows if row.pk not in blocked]
         else:
             rows = available_ticket_types(obj, getattr(request, "user", None))
         return [{"id": row.pk, "name": row.name, "amount": str(row.amount), "audience": row.audience,

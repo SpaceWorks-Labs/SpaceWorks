@@ -42,15 +42,21 @@ def require_feature(event):
         fail("not_found", gettext("Not found."), status=404)
 
 
+def _paid_addon_lines(checkin_list):
+    from .models_orders import EventOrder, EventOrderLine
+    return EventOrderLine.objects.filter(
+        kind=EventOrderLine.Kind.ADDON, addon_id=checkin_list.addon_id, order__event_id=checkin_list.event_id,
+        order__status=EventOrder.Status.PAID,
+    )
+
+
 def allowance(checkin_list, registration):
     if checkin_list.addon_id is None:
         return checkin_list.per_person
     if registration.member_id is None:
         return 0
-    from .models_orders import EventOrder, EventOrderLine
-    bought = EventOrderLine.objects.filter(
-        kind=EventOrderLine.Kind.ADDON, addon_id=checkin_list.addon_id, order__event_id=checkin_list.event_id,
-        order__status=EventOrder.Status.PAID, order__buyer_id=registration.member_id,
+    bought = _paid_addon_lines(checkin_list).filter(
+        order__buyer_id=registration.member_id,
     ).aggregate(total=Sum("quantity"))["total"]
     return bought or 0
 
@@ -177,7 +183,8 @@ def scan(event, *, actor, list_id, registration_id=None, token=None, operation_i
         return replay, (reference["allowed"], reference["used"], None)
     if EventCheckInListScan.objects.filter(checkin_list=row, operation_id=operation_id).exists():
         fail("idempotency_conflict", gettext("This operation ID was already used."))
-    lookup = {"pk": registration_id} if registration_id else {"checkin_token": token}
+    lookup = ({"pk": registration_id} if registration_id is not None
+              else {"checkin_token": token, "credential_mode": "legacy"})
     registration = get_object_or_404(EventRegistration.objects.select_for_update(), event=event, **lookup)
     if registration.member_id:  # consent that lapsed after registration stops collection too (decision 291)
         from apps.makerspaces.minors_guard import require_minor_clearance
@@ -224,7 +231,8 @@ def counts(row):
                                             status__in=("attended",) if row.after_entry else CONFIRMED)
     if row.addon_id is None:
         return regs.count(), live.count(), people
-    return sum(1 for reg in regs if allowance(row, reg) > 0), live.count(), people
+    buyers = _paid_addon_lines(row).order_by().values("order__buyer_id")
+    return regs.filter(member_id__in=buyers).count(), live.count(), people
 
 
 def project(row):

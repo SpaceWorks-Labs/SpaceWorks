@@ -18,7 +18,7 @@ class AssetDownloadView(PrivateSubmissionView):
     participant = False
     staff = False
 
-    @extend_schema(parameters=RANGE, responses=BINARY, tags=["Event asset streams"])
+    @extend_schema(summary="Download or preview a submission file", parameters=RANGE, responses=BINARY, tags=["Event asset streams"])
     def get(self, request, pk, asset_id, **kwargs):
         cls = HackathonParticipantAsset if self.participant else SubmissionAsset
         # Nested event mismatch is always hidden before invoking any storage.
@@ -38,7 +38,7 @@ class AssetDownloadView(PrivateSubmissionView):
 class GalleryAssetView(PrivateSubmissionView):
     permission_classes = [AllowAny]
 
-    @extend_schema(parameters=RANGE, responses=BINARY, tags=["Event gallery streams"])
+    @extend_schema(summary="Download a public gallery file", parameters=RANGE, responses=BINARY, tags=["Event gallery streams"])
     def get(self, request, public_token, public_asset_id):
         from .gallery_projection import asset_download
         return asset_download(public_token, public_asset_id, request=request)

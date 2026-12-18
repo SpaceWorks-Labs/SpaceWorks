@@ -6,8 +6,7 @@ from .links import KINDS
 from .models_stages import CONTENT_MODES, LATE_POLICIES, MAX_STAGES, RESUBMISSION
 from .serializers import ClosedSerializer
 from .stage_rules import FAMILIES, FIELD_TYPES, FIELD_VISIBILITY, VIDEO_HOSTS
-
-TRIAGE = ("pending", "eligible", "ineligible", "hidden")
+from apps.events.constants import SUBMISSION_TRIAGE_STATUSES
 
 
 class StageCustomFieldInput(ClosedSerializer):
@@ -219,7 +218,7 @@ class ExtensionSerializer(serializers.Serializer):
 class BulkTriageInput(ClosedSerializer):
     operation_id = serializers.UUIDField()
     submission_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), min_length=1, max_length=500)
-    triage = serializers.ChoiceField(choices=TRIAGE)
+    triage = serializers.ChoiceField(choices=SUBMISSION_TRIAGE_STATUSES)
     reason = serializers.CharField(max_length=1000)
 
 

@@ -81,18 +81,13 @@ class EventSeriesListCreateView(APIView):
     )
     def get(self, request, makerspace_id):
         space = _visible_makerspace(request.user, makerspace_id)
+        future = Q(occurrences__status__in=(Event.Status.DRAFT, Event.Status.PUBLISHED),
+                   occurrences__starts_at__gte=timezone.now())
         queryset = event_authority.events_for(
             request.user, None, EventSeries.objects.filter(makerspace=space),
         ).annotate(
-            next_occurrence_at=Min(
-                "occurrences__starts_at",
-                filter=Q(occurrences__status__in=(Event.Status.DRAFT, Event.Status.PUBLISHED)),
-            ),
-            future_occurrence_count=Count(
-                "occurrences",
-                filter=Q(occurrences__status__in=(Event.Status.DRAFT, Event.Status.PUBLISHED)),
-                distinct=True,
-            ),
+            next_occurrence_at=Min("occurrences__starts_at", filter=future),
+            future_occurrence_count=Count("occurrences", filter=future, distinct=True),
         ).order_by("dtstart_local_date", "dtstart_local_time", "pk")
         paginator = _Pagination()
         page = paginator.paginate_queryset(queryset, request, view=self)
@@ -121,11 +116,11 @@ class EventSeriesListCreateView(APIView):
 class EventSeriesDetailView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin event series"], request=None, responses={200: EventSeriesDetailSerializer, **SERIES_ERRORS})
+    @extend_schema(summary="Get an event series", tags=["Admin event series"], request=None, responses={200: EventSeriesDetailSerializer, **SERIES_ERRORS})
     def get(self, request, pk):
         return Response(EventSeriesDetailSerializer(manageable_series(request.user, pk, VIEW), context={"request": request}).data)
 
-    @extend_schema(
+    @extend_schema(summary="Update an event series",
         tags=["Admin event series"], request=EventSeriesWriteSerializer,
         parameters=[OpenApiParameter(
             "dry_run", bool, description="Preview added and cancelled occurrence dates without saving.",
@@ -169,7 +164,7 @@ class EventSeriesDetailView(APIView):
 class EventSeriesOccurrenceListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin event series"], request=None, responses={200: EventListResponseSerializer, **SERIES_ERRORS})
+    @extend_schema(summary="List event series occurrences", tags=["Admin event series"], request=None, responses={200: EventListResponseSerializer, **SERIES_ERRORS})
     def get(self, request, pk):
         series = manageable_series(request.user, pk, VIEW)
         queryset = Event.objects.filter(series=series).select_related("series").order_by("starts_at", "pk")
@@ -197,7 +192,7 @@ class _Action(APIView):
 class EventSeriesPublishView(_Action):
     operation = staticmethod(services_series.publish_series)
 
-    @extend_schema(tags=["Admin event series"], request=EmptyActionSerializer, responses={200: EventSeriesMutationResponseSerializer, **SERIES_ERRORS})
+    @extend_schema(summary="Publish an event series", tags=["Admin event series"], request=EmptyActionSerializer, responses={200: EventSeriesMutationResponseSerializer, **SERIES_ERRORS})
     def post(self, request, pk):
         return self.execute(request, pk)
 
@@ -205,7 +200,7 @@ class EventSeriesPublishView(_Action):
 class EventSeriesCancelView(_Action):
     operation = staticmethod(services_series.cancel_series)
 
-    @extend_schema(tags=["Admin event series"], request=EmptyActionSerializer, responses={200: EventSeriesMutationResponseSerializer, **SERIES_ERRORS})
+    @extend_schema(summary="Cancel an event series", tags=["Admin event series"], request=EmptyActionSerializer, responses={200: EventSeriesMutationResponseSerializer, **SERIES_ERRORS})
     def post(self, request, pk):
         return self.execute(request, pk)
 
@@ -213,7 +208,7 @@ class EventSeriesCancelView(_Action):
 class EventSeriesCompleteView(_Action):
     operation = staticmethod(services_series.complete_series)
 
-    @extend_schema(tags=["Admin event series"], request=EmptyActionSerializer, responses={200: EventSeriesMutationResponseSerializer, **SERIES_ERRORS})
+    @extend_schema(summary="Complete an event series", tags=["Admin event series"], request=EmptyActionSerializer, responses={200: EventSeriesMutationResponseSerializer, **SERIES_ERRORS})
     def post(self, request, pk):
         return self.execute(request, pk)
 
@@ -221,6 +216,6 @@ class EventSeriesCompleteView(_Action):
 class EventSeriesExtendView(_Action):
     operation = staticmethod(services_series.extend_series)
 
-    @extend_schema(tags=["Admin event series"], request=EmptyActionSerializer, responses={200: EventSeriesMutationResponseSerializer, **SERIES_ERRORS})
+    @extend_schema(summary="Extend an event series", tags=["Admin event series"], request=EmptyActionSerializer, responses={200: EventSeriesMutationResponseSerializer, **SERIES_ERRORS})
     def post(self, request, pk):
         return self.execute(request, pk)

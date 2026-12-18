@@ -34,12 +34,17 @@ class ConfigInput(CommandInput):
     coc_body = serializers.CharField(max_length=50000, required=False)
     optional_mlh_schema = serializers.DictField(required=False, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)])
 
+    def validate_review_rubric(self, rubric):
+        if rubric:
+            validate_rubric(rubric, allow_empty=True)
+        return rubric
 
-def validate_rubric(rubric):
+
+def validate_rubric(rubric, *, allow_empty=False):
     if set(rubric) != {"revision", "criteria"} or type(rubric["revision"]) is not int or rubric["revision"] < 1:
         raise serializers.ValidationError({"review_rubric": gettext("Use revision and anchored criteria.")})
     criteria = rubric["criteria"]
-    if not isinstance(criteria, list) or not 1 <= len(criteria) <= 20:
+    if not isinstance(criteria, list) or not (0 if allow_empty else 1) <= len(criteria) <= 20:
         raise serializers.ValidationError({"review_rubric": gettext("Use 1–20 criteria.")})
     seen = set()
     for item in criteria:

@@ -15,7 +15,7 @@ from apps.payments.models import Payment
 from .exceptions import EventInvalidTransition
 from .models import Event, EventRegistration, EventVenueFee, HackathonSubmission, HackathonTeam
 from .models_orders import EventOrder
-from .services_write_boundary import event_write
+from .services_write_boundary import event_write, require_declared_writes
 
 REFUSAL = ("Only an empty draft can be deleted. Cancel the event instead: it has been published, or it "
            "holds registrations, orders or charges.")
@@ -48,11 +48,18 @@ def blockers(event):
     return found
 
 
-@event_write(permission="edit_details")
+def _deleted_collaborators(event, _values):
+    if blockers(event):
+        return ()
+    return event.collaborators.values_list("makerspace_id", flat=True)
+
+
+@event_write(permission="edit_details", extra_writes=_deleted_collaborators)
 def delete_draft(event, *, actor):
     found = blockers(event)
     if found:
         raise EventInvalidTransition(REFUSAL)
+    require_declared_writes(event.collaborators.values_list("makerspace_id", flat=True))
     makerspace, event_id, image_key = event.makerspace, event.pk, event.image_key
     audit.record(actor, "event.deleted", makerspace=makerspace, target=event,
                  meta={"series_id": event.series_id})

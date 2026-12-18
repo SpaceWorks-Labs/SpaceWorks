@@ -8,8 +8,8 @@ from rest_framework.exceptions import NotFound
 from apps.audit.services import record
 from apps.events.credentials.boundary import event_command
 from apps.events.credentials.errors import ProgrammeConflict
-from apps.makerspaces.models_profiles import MemberProfile, PublicHandle
-from apps.makerspaces.public_profile_access import profile_is_public
+from apps.makerspaces.models_profiles import MemberProfile
+from apps.makerspaces.public_profile_access import account_is_open_web
 from apps.makerspaces.models import MakerspaceMembership
 
 from .models import EventMemberCard, EventMemberPresentation, EventPresentationCommand
@@ -38,11 +38,11 @@ def options(event, actor):
     rows = MemberProfile.objects.filter(membership__user=actor).select_related(
         "membership__user", "membership__makerspace",
     ).order_by("membership_id")
+    public_eligible = account_is_open_web(actor)
     result = [{"membership_id": profile.membership_id, "profile_id": profile.pk,
                "makerspace_name": profile.membership.makerspace.name,
                "has_photo": bool(profile.avatar_key), "source_revision": source_revision(profile),
-               "public_eligible": bool(profile_is_public(profile) and PublicHandle.objects.filter(
-                   user=actor).exists())}
+               "public_eligible": public_eligible}
               for profile in rows if source_live(profile, actor.pk)]
     selected = EventMemberPresentation.objects.filter(event=event, member=actor).first()
     return {"selected_profile_id": selected.selected_profile_id if selected else None,

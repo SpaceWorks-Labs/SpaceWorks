@@ -5,11 +5,15 @@ import secrets
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
+from rest_framework.exceptions import NotFound
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.events.models import MemberCalendarFeed
 from apps.makerspaces.guards import require_module_locked
 from apps.makerspaces.models import MakerspaceMembership
+from apps.makerspaces.platform import feature_enabled
 
 
 def token_digest(raw_token):
@@ -30,10 +34,15 @@ def feed_state(membership):
 
 @transaction.atomic
 def issue_or_rotate_feed(membership, *, actor):
-    locked_membership = MakerspaceMembership.objects.select_for_update().get(pk=membership.pk)
-    if locked_membership.status != "active":
-        raise PermissionError("Active membership is required.")
-    require_module_locked(locked_membership.makerspace_id, "events")
+    lock_makerspace(membership.makerspace_id, role="write", no_key=True)
+    locked_membership = MakerspaceMembership.objects.select_for_update().filter(
+        pk=membership.pk, makerspace_id=membership.makerspace_id, user_id=actor.pk, status="active",
+    ).first()
+    if locked_membership is None:
+        raise NotFound()
+    space = require_module_locked(locked_membership.makerspace_id, "events")
+    if not feature_enabled(space, "events.calendar_feed"):
+        raise NotFound({"detail": gettext("The event calendar feed is turned off here."), "code": "feature_disabled"})
     feed = MemberCalendarFeed.objects.select_for_update().filter(
         membership=locked_membership
     ).first()
@@ -62,7 +71,10 @@ def issue_or_rotate_feed(membership, *, actor):
 
 @transaction.atomic
 def revoke_feed(membership, *, actor):
-    locked_membership = MakerspaceMembership.objects.select_for_update().get(pk=membership.pk)
+    lock_makerspace(membership.makerspace_id, role="write", no_key=True)
+    locked_membership = MakerspaceMembership.objects.select_for_update().get(
+        pk=membership.pk, makerspace_id=membership.makerspace_id,
+    )
     require_module_locked(locked_membership.makerspace_id, "events")
     feed = MemberCalendarFeed.objects.select_for_update().filter(
         membership=locked_membership, revoked_at__isnull=True

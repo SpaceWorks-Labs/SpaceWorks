@@ -13,9 +13,9 @@ from . import services
 from .serializers_admin import EventAdminSerializer, EventCreateSerializer
 from .venue_step import MODES, run_room_step
 from .views_admin_event_detail import EVENT_ERROR_400, _visible_makerspace
+from apps.constants import MAX_SAFE_JSON_INTEGER
 
-MAX_SAFE = 9007199254740991
-_ID = {"min_value": 1, "max_value": MAX_SAFE}
+_ID = {"min_value": 1, "max_value": MAX_SAFE_JSON_INTEGER}
 
 
 class RoomStepSerializer(serializers.Serializer):

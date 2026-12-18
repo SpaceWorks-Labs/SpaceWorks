@@ -13,6 +13,7 @@ from apps.events.broadcasts import authorize
 from apps.events.models_broadcasts import EventBroadcast, EventBroadcastPreview
 from apps.events.services_broadcasts import locked_event
 from apps.integrations.broadcasts_worker import enqueue, recover_for_tenants
+from apps.makerspaces.guards import SurfaceOff
 
 from .broadcast_preview import audience_proof, campaign_command, content_digest
 from .commands import ProgrammeConflict
@@ -114,6 +115,8 @@ def release_due(campaign_id):
     from django.http import Http404
     try:
         authorize(row, row.created_by)
+    except SurfaceOff:
+        return  # An operator can re-enable delivery without recreating the campaign.
     except (APIException, Http404):  # 1204: a sender with no staff standing left is a 404, still a refusal
         row.status, row.completed_at = "cancelled", timezone.now()
     else:

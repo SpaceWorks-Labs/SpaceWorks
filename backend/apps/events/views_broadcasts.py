@@ -15,6 +15,7 @@ from .serializers_broadcasts import (
 )
 from .services_broadcasts import compose, change
 from .views_invites import ERRORS, PAGE_PARAMETERS, paginated
+from apps.constants import PRIVATE_NO_STORE
 
 
 class EventBroadcastListView(APIView):
@@ -25,16 +26,16 @@ class EventBroadcastListView(APIView):
         authorize(EventBroadcast(event=event, makerspace=event.makerspace), actor)
         return event
 
-    @extend_schema(tags=["Admin events"], description="Requires live event manage_registrations authority and events.broadcasts, notifications and email.", parameters=PAGE_PARAMETERS, responses={200: EventBroadcastListSerializer, **ERRORS})
+    @extend_schema(summary="List event broadcasts", tags=["Admin events"], description="Requires live event manage_registrations authority and events.broadcasts, notifications and email.", parameters=PAGE_PARAMETERS, responses={200: EventBroadcastListSerializer, **ERRORS})
     def get(self, request, pk):
         event = self.event(request.user, pk)
         from .programme.broadcast_draft import visible_to
         rows = visible_to(event.broadcasts.filter(makerspace=event.makerspace), request.user)
         response = paginated(request, rows.order_by("-created_at", "-pk"), EventBroadcastSerializer)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
-    @extend_schema(tags=["Admin events"], description="Compose an audited draft (200 with the existing draft when you already have one open on this event). Version 2 requires a UUID Idempotency-Key. Requires manage_registrations and events.broadcasts, notifications and email; placeholders never include credentials.",
+    @extend_schema(summary="Create an event broadcast draft", tags=["Admin events"], description="Compose an audited draft (200 with the existing draft when you already have one open on this event). Version 2 requires a UUID Idempotency-Key. Requires manage_registrations and events.broadcasts, notifications and email; placeholders never include credentials.",
         parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER,
                                      description="Required UUID for version 2 composer creation.")],
         request=EventBroadcastInputSerializer, responses={200: EventBroadcastSerializer, 201: EventBroadcastSerializer, **ERRORS})
@@ -58,8 +59,14 @@ class EventBroadcastListView(APIView):
                 return Response(EventBroadcastSerializer(existing).data, status=200)
             try:
                 campaign = create_composer(event, request.user, values, operation_id)
-            except IntegrityError:
-                return Response(EventBroadcastSerializer(own_draft(event, request.user)).data, status=200)
+            except IntegrityError as exc:
+                constraint = getattr(getattr(exc.__cause__, "diag", None), "constraint_name", None)
+                if constraint != "uniq_event_broadcast_open_draft":
+                    raise
+                existing = own_draft(event, request.user)
+                if existing is None:
+                    raise
+                return Response(EventBroadcastSerializer(existing).data, status=200)
         else:
             campaign = compose(event, request.user, **values)
         return Response(EventBroadcastSerializer(campaign).data, status=201)
@@ -69,7 +76,7 @@ class EventBroadcastActionView(APIView):
     permission_classes = [IsActiveStaff]
     action = "queue"
 
-    @extend_schema(tags=["Admin events"], description="Queue or cancel under live event authority. "
+    @extend_schema(summary="Queue or cancel an event broadcast", tags=["Admin events"], description="Queue or cancel under live event authority. "
         "Legacy v1 actions use an empty body. Version 2 cancellation requires operation_id and expected_version; "
         "v2 queue uses the separate preview/confirmation schedule command. "
         "Queue limit: ten broadcasts per hour per makerspace. Cancellation stops unclaimed sends.",

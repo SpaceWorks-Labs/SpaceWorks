@@ -8,6 +8,7 @@ from uuid import UUID, uuid5, NAMESPACE_URL
 
 from rest_framework.exceptions import ValidationError
 from apps.operations.printable_layout import number
+from apps.events.constants import EVENT_CERTIFICATE_STOCKS
 
 TAGS = frozenset(("name", "event", "eventDate", "organisation", "issueDate", "crewRole",
                   "kind", "award", "role", "place"))
@@ -24,12 +25,13 @@ TEXT = {"text", "font_family", "font_weight", "font_size_pt", "align", "shrink_t
 # A signature prints a signatory's image, name and title; the slot names signatory 1-3 (C4).
 SIGNATURE = (TEXT - {"text"}) | {"signature_slot"}
 HEX = re.compile(r"#[0-9A-Fa-f]{6}")
-STOCKS = {"a6-portrait": (105, 148), "4x6": (101.6, 152.4), "3x4": (76.2, 101.6),
-          "4x3": (101.6, 76.2), "cr80-portrait": (53.98, 85.6), "cr80-landscape": (85.6, 53.98)}
 # The six above have packaged default designs (the frozen artwork contract). A badge may also
 # use A6 landscape or a custom size (40-300 mm each side, 0.1 mm steps; SPEC §3.1, G13); those
 # start from a blank or imported design.
-DESIGN_STOCKS = {**STOCKS, "a6-landscape": (148, 105)}
+# The OpenAPI enum-name registry resolves this module attribute by dotted path.
+STOCKS = EVENT_CERTIFICATE_STOCKS
+
+DESIGN_STOCKS = {**EVENT_CERTIFICATE_STOCKS, "a6-landscape": (148, 105)}
 CUSTOM_STOCK = "custom"
 CUSTOM_RANGE_MM = (40, 300)
 DESIGN_STOCK_CHOICES = (*DESIGN_STOCKS, CUSTOM_STOCK)
@@ -71,7 +73,7 @@ def _layer(value, width, height, badge):
         kinds = {"text", "image", "logo", "photo", "event_credential_qr"}
     extra = (TEXT if kind in ("text", "certificate_id") else SIGNATURE if kind == "signature"
              else {"resource_id", "resource_slot"})
-    if kind not in kinds or set(value) - (COMMON | extra):
+    if not isinstance(kind, str) or kind not in kinds or set(value) - (COMMON | extra):
         raise ValidationError({"layers": gettext("Unknown layer type or properties.")})
     row = deepcopy(value)
     row["id"] = _uuid(value.get("id"))
@@ -121,10 +123,12 @@ def _text_style(row, badge=False):
                     line_height=1.3, colour_token="ink", text="")
     for key, value in defaults.items():
         row.setdefault(key, value)
-    row["font_family"] = canonical(row["font_family"])  # a legacy "Gilroy" layer saves as Outfit
+    if isinstance(row["font_family"], str):
+        row["font_family"] = canonical(row["font_family"])  # a legacy "Gilroy" layer saves as Outfit
     if (row["font_family"] not in BRAND_FAMILIES
             or type(row["font_weight"]) is not int or row["font_weight"] not in (400, 500, 600, 700)
-            or row["align"] not in ("left", "center", "right") or row["colour_token"] not in COLOURS):
+            or row["align"] not in ("left", "center", "right")
+            or not isinstance(row["colour_token"], str) or row["colour_token"] not in COLOURS):
         raise ValidationError({"layers": gettext("Use approved brand type and colour tokens.")})
     if "colour" in row and (not isinstance(row["colour"], str) or not HEX.fullmatch(row["colour"])):
         raise ValidationError({"layers": gettext("Use a #RRGGBB colour.")})

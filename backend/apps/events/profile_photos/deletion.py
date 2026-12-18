@@ -4,6 +4,7 @@ from contextlib import ExitStack
 
 from django.db import transaction
 
+from apps.core.lock_order import lock_domain_parent
 from apps.encryption.account_write_fence import account_fences
 from apps.events.credentials.errors import ProgrammeConflict
 from apps.transaction_guards import in_domain_transaction
@@ -36,7 +37,7 @@ def delete_source(kind, pk, *, actor=None):
         raise RuntimeError("Discover source deletion scopes before domain transactions.")
     from apps.events.models_event import Event
     from apps.events.models_series import EventSeries
-    from apps.makerspaces.models import Makerspace, MakerspaceMembership
+    from apps.makerspaces.models import MakerspaceMembership
     from apps.makerspaces.models_profiles import MemberProfile
     from apps.tenant_migration.gate_runtime import boundary_tenant_write
     from .models import EventMemberPresentation
@@ -52,9 +53,10 @@ def delete_source(kind, pk, *, actor=None):
         stack.enter_context(account_fences([member_id], tenants, exclusive=True, allow_erased=True))
         if _scope(kind, pk) != prepared:
             raise ProgrammeConflict(gettext("Deletion sources changed. Retry the command."), code="subject_changed")
-        list(EventSeries.objects.select_for_update().filter(pk__in={row[3] for row in selections if row[3]}).order_by("pk"))
-        list(Event.objects.select_for_update().filter(pk__in={row[1] for row in selections}).order_by("pk"))
-        list(Makerspace.objects.select_for_update().filter(pk__in=tenants).order_by("pk"))
+        series = EventSeries.objects.filter(pk__in={row[3] for row in selections if row[3]})
+        list(lock_domain_parent(tenants, series, role="pii_write", strength="update"))
+        events = Event.objects.filter(pk__in={row[1] for row in selections})
+        list(lock_domain_parent(tenants, events, role="pii_write", strength="update"))
         membership = MakerspaceMembership.objects.select_for_update().get(pk=membership_id)
         profiles = list(MemberProfile.objects.select_for_update().filter(membership=membership).order_by("pk"))
         if _scope(kind, pk) != prepared:

@@ -1,5 +1,10 @@
 """Subject-neutral personal envelopes and F's certificate document source adapter."""
 
+from django.http import Http404
+from rest_framework.exceptions import NotFound, PermissionDenied
+
+from apps.events.credentials.errors import ProgrammeConflict
+from apps.events.exceptions import EventInvalidTransition
 from apps.events.models_certificates import EventAttendanceCertificate
 from apps.integrations.notification_links import local_link
 from apps.integrations.notification_outbox import emit
@@ -32,8 +37,18 @@ def eligible(envelope):
     expected = {"certificate_ready": "active", "certificate_revoked": "revoked"}.get(envelope.event)
     row = EventAttendanceCertificate.objects.filter(pk=envelope.context.get("certificate_id"),
             event_id=envelope.context.get("event_id"), recipient_member_id=envelope.recipient_id,
-            status=expected, revision=envelope.revision).select_related("event__makerspace").first() if expected else None
-    return bool(row and is_servable(row.event.makerspace) and module_enabled(row.event.makerspace, "events"))
+            status=expected, revision=envelope.revision).select_related(
+                "event__makerspace", "recipient_member",
+            ).first() if expected else None
+    if not row or not is_servable(row.event.makerspace) or not module_enabled(row.event.makerspace, "events"):
+        return False
+    if expected == "active":
+        from .subjects import require_read
+        try:
+            require_read(row, row.recipient_member)
+        except (EventInvalidTransition, Http404, NotFound, PermissionDenied, ProgrammeConflict):
+            return False
+    return True
 
 
 def document_for_recipient(*, certificate_id, recipient_id, revision):

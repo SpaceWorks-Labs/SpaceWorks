@@ -21,11 +21,16 @@ def project(*, actor, event, round):
     for team_id in team_ids:
         own_team = mentor.member_id in ports().teams.member_ids(event_id=event.pk, team_id=team_id)
         current = leases.get(team_id)
-        state = "done" if team_id in completed else "conflict" if own_team or team_id in conflicted else (
+        has_conflict = own_team or team_id in conflicted
+        state = "done" if team_id in completed else "conflict" if has_conflict else (
             "busy" if current else "seen" if team_id in seen else "due")
+        own_visit = current is not None and current.mentor_id == mentor.pk
+        override = (has_conflict and not own_team and own_visit
+                    and round.allow_conflict_override and bool(current.overrides.strip()))
+        show_prior_notes = not own_team and (not has_conflict or override) and (not current or own_visit)
         cards.append({"team_id": team_id, "team_alias": ports().teams.alias(event_id=event.pk, team_id=team_id),
-            "visit_state": state, "lease": lease(current) if current and current.mentor_id == mentor.pk else None,
+            "visit_state": state, "lease": lease(current) if own_visit else None,
             "prior_notes": prior_notes(event_id=event.pk, team_id=team_id,
-                practice_run_id=round.practice_run_id) if state not in ("conflict", "busy") or (current and current.mentor_id == mentor.pk) else []})
+                practice_run_id=round.practice_run_id) if show_prior_notes else []})
     return {"teams": cards, "next_team_ids": stable_due_order([x["team_id"] for x in cards if x["visit_state"] == "due"],
         event_id=event.pk, round_id=round.pk, mentor_id=mentor.pk)}

@@ -86,8 +86,10 @@ def _link_new(actor, maker, event, booking):
     from .services_write_boundary import write_boundary
     from . import event_authority
     from .services_preflight import fresh_actor
-    with write_boundary(event, actor=actor, command="venue_step._link_new",
-            revalidate=lambda fresh: event_authority.require(fresh_actor(actor), fresh, None)):
+    with write_boundary(event, lock_only_tenants=(),
+        pii_tenants=(event.makerspace_id,), write_tenants=(event.makerspace_id,),
+        actor=actor, command="venue_step._link_new",
+        revalidate=lambda fresh: event_authority.require(fresh_actor(actor), fresh, None)):
         EventBookingDecision.objects.create(
             makerspace=maker, event=event, booking=booking, creator=actor, operation_id=uuid4(),
             intent=canonical_intent(makerspace_id=maker.pk, event_id=event.pk, booking_id=booking.pk,
@@ -141,6 +143,9 @@ def run_room_step(actor, maker, event, room):
             result["orphan_booking_id"] = _undo(actor, created)
             result["booking_id"] = None
         return result
-    record(actor, "event.created_with_room", makerspace=maker, target=event,
-           meta={"mode": room["mode"], "booking_id": result["booking_id"]})
+    from apps.core.lock_order import makerspace_write_boundary
+
+    with makerspace_write_boundary((maker.pk,), role="write", pii_tenants=()):
+        record(actor, "event.created_with_room", makerspace=maker, target=event,
+               meta={"mode": room["mode"], "booking_id": result["booking_id"]})
     return result

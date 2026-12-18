@@ -1,3 +1,4 @@
+from django.utils import timezone
 from django.utils.translation import gettext
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone as dt_timezone
@@ -84,6 +85,8 @@ def validate_series_recurrence(series):
             {"recurrence_rule": gettext("The rule does not produce an occurrence.")},
             code="empty_recurrence_rule",
         )
+    duration = _duration(series.duration_minutes, now=timezone.now(), zone=anchor.tzinfo)
+    _ends_at(first.astimezone(dt_timezone.utc), duration)
     buffer = list(parsed.xafter(anchor, count=MAX_FUTURE_OCCURRENCES + 1, inc=True))
     if len(buffer) > MAX_FUTURE_OCCURRENCES and buffer[-1] - buffer[0] < MIN_EXTENSION_BUFFER:
         raise serializers.ValidationError(
@@ -98,6 +101,28 @@ def _is_real_wall_time(value, zone):
     return round_trip.replace(tzinfo=None) == value.replace(tzinfo=None)
 
 
+def _duration_error():
+    return serializers.ValidationError({
+        "duration_minutes": gettext("This duration is outside the supported date range."),
+    }, code="invalid")
+
+
+def _duration(minutes, *, now, zone):
+    try:
+        duration = timedelta(minutes=minutes)
+        (now - duration).astimezone(zone)
+    except OverflowError as exc:
+        raise _duration_error() from exc
+    return duration
+
+
+def _ends_at(start, duration):
+    try:
+        return start + duration
+    except OverflowError as exc:
+        raise _duration_error() from exc
+
+
 def occurrences(series, *, now):
     normalized, rule, _anchor = parsed_rule(
         rule=series.recurrence_rule,
@@ -106,7 +131,7 @@ def occurrences(series, *, now):
         timezone_name=series.recurrence_timezone,
     )
     zone = _timezone(series.recurrence_timezone)
-    duration = timedelta(minutes=series.duration_minutes)
+    duration = _duration(series.duration_minutes, now=now, zone=zone)
     lower_utc = now - duration
     upper_utc = now + timedelta(days=HORIZON_DAYS)
     lower_local = lower_utc.astimezone(zone)
@@ -123,12 +148,12 @@ def occurrences(series, *, now):
         start_utc = local_value.astimezone(dt_timezone.utc)
         if start_utc > upper_utc:
             break
-        if not _is_real_wall_time(local_value, zone):
+        if start_utc < lower_utc or not _is_real_wall_time(local_value, zone):
             continue
         if start_utc >= now and sum(row.starts_at >= now for row in results) >= MAX_FUTURE_OCCURRENCES:
             break
         key = f"{series.revision}:{local_value.strftime('%Y%m%dT%H%M%S')}"
-        results.append(Occurrence(key, local_value, start_utc, start_utc + duration))
+        results.append(Occurrence(key, local_value, start_utc, _ends_at(start_utc, duration)))
     series.recurrence_rule = normalized
     return results
 

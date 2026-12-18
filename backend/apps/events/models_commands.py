@@ -1,4 +1,4 @@
-"""Replay references contain identifiers only; credentials and answers never enter them."""
+"""Replay references hold bounded command results. Credentials and answers never enter them."""
 from django.conf import settings
 from django.db import models
 

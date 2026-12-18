@@ -54,13 +54,13 @@ def normalize_badge_template(value, event):
     legacy = legacy_version or not value.get("elements")
     template["version"] = 2
     template["include_qr"] = False
-    if template["paper_size"] not in {"A4", "LETTER", "custom"}:
+    if template["paper_size"] not in ("A4", "LETTER", "custom"):
         raise serializers.ValidationError({"paper_size": gettext("Use A4, LETTER, or custom.")})
-    if template["orientation"] not in {"portrait", "landscape"}:
+    if template["orientation"] not in ("portrait", "landscape"):
         raise serializers.ValidationError({"orientation": gettext("Use portrait or landscape.")})
     if template["template"] != "standard":
         raise serializers.ValidationError({"template": gettext("Unknown badge template.")})
-    if template["text_align"] not in {"left", "center"}:
+    if template["text_align"] not in ("left", "center"):
         raise serializers.ValidationError({"text_align": gettext("Use left or center.")})
     numeric_bounds = {
         "card_width_mm": (40, 150), "card_height_mm": (30, 120),

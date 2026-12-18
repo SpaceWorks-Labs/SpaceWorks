@@ -9,9 +9,11 @@ from apps.audit import services as audit
 from apps.makerspaces.guards import require_module_locked
 from . import services
 from .exceptions import EventInvalidTransition
+from apps.core.lock_order import lock_domain_parent
 from .models import Event, EventSeries
 from .services_recurrence import normalize_rule
-from .services_write_boundary import event_write
+from .services_series_collaboration import accepted_series_tenant_ids, materialization_writes
+from .services_write_boundary import event_write, require_declared_writes
 from .services_calendar import CALENDAR_SERIES_FIELDS, calendar_series_changed
 from .services_series_templates import (SERIES_FIELDS, RECURRENCE_FIELDS, _validate,
                               _apply_template, _materialize_locked, pending_occurrences)
@@ -61,7 +63,7 @@ def _future_occurrences(series, cutoff):
 
 @transaction.atomic
 def preview_series(series, *, actor, effective_from=None, **changes):
-    locked = EventSeries.objects.select_for_update().get(pk=series.pk)
+    locked = lock_domain_parent((series.makerspace_id,), EventSeries.objects.all(), role="lock_only", strength="key_share").get(pk=series.pk)
     changes, recurrence_changed = _prepare_edit(locked, actor, effective_from, changes)
     if not recurrence_changed:
         return {"added_dates": [], "cancelled_dates": [], "live_registration_count": 0}
@@ -83,9 +85,41 @@ def preview_series(series, *, actor, effective_from=None, **changes):
     }
 
 
-@event_write
+def _keep_draft_occurrence(event):
+    # Preserve immutable designs, private artwork and protected references.
+    from .models_booking_decision import EventBookingDecision
+    website = getattr(event, "website_page", None)
+    return (EventBookingDecision.objects.filter(event_id=event.pk).exists()
+            or event.machine_booking_links.exists()
+            or event.certificate_template_revisions.exists() or event.certificate_artworks.exists()
+            or event.hackathon_applications.exists() or event.eventroleassignment_set.exists()
+            or event.registrations.exists() or bool(website and website.revisions.exists()))
+
+
+def _edit_writes(series, values):
+    changes, recurrence_changed = _prepare_edit(
+        series, values["actor"], values.get("effective_from"), values.get("changes", {}),
+    )
+    if not changes:
+        return set()
+    for field, value in changes.items():
+        setattr(series, field, value)
+    _validate(series)
+    now = timezone.now()
+    partners = accepted_series_tenant_ids(series.pk)
+    writes = set()
+    if recurrence_changed:
+        drafts = _future_occurrences(series, values.get("effective_from") or now).filter(status=Event.Status.DRAFT)
+        for event in drafts.filter(collaborators__isnull=False).distinct():
+            if not _keep_draft_occurrence(event):
+                writes.update(event.collaborators.values_list("makerspace_id", flat=True))
+        series.revision += 1
+    return writes | materialization_writes(series, partners, now=now)
+
+
+@event_write(extra_writes=_edit_writes)
 def update_series(series, *, actor, effective_from=None, **changes):
-    locked = EventSeries.objects.select_for_update().get(pk=series.pk)
+    locked = lock_domain_parent((series.makerspace_id,), EventSeries.objects.all(), role="lock_only", strength="update").get(pk=series.pk)
     changes, recurrence_changed = _prepare_edit(locked, actor, effective_from, changes)
     if not changes:
         return locked, [], []
@@ -96,8 +130,8 @@ def update_series(series, *, actor, effective_from=None, **changes):
     if "registration_audience" in changes:
         from . import event_authority
         from .event_permissions import EDIT_DETAILS
-        # Series writers take series -> occurrences -> makerspace before authority.
-        occurrences = list(locked.occurrences.select_for_update(of=("self",)).order_by("pk"))
+        # Tenant and programme locks precede authority rows.
+        occurrences = list(lock_domain_parent((locked.makerspace_id,), locked.occurrences.all(), role="lock_only", strength="update"))
         from .services_series_admission import lock_series_admission_sources
         lock_series_admission_sources(locked, occurrences, changes["registration_audience"], actor)
         require_module_locked(locked.makerspace_id, "events")
@@ -116,28 +150,18 @@ def update_series(series, *, actor, effective_from=None, **changes):
     if set(changes) & CALENDAR_SERIES_FIELDS:
         calendar_series_changed(locked)
 
-    future = list(_future_occurrences(locked, cutoff).select_for_update().order_by("pk"))
+    future = list(lock_domain_parent((locked.makerspace_id,), _future_occurrences(locked, cutoff), role="lock_only", strength="update"))
     require_module_locked(locked.makerspace_id, "events")
     removed = []
     if recurrence_changed:
         from .notification_envelopes import OWNER_FANOUT_STATUSES
         for event in future:
-            # Immutable designs and owned artwork must survive recurrence edits.
-            # Keep those old occurrences as cancelled history; never cascade-delete
-            # a private artifact or break a protected template reference.
-            website = getattr(event, "website_page", None)
-            from .models_booking_decision import EventBookingDecision
-            keep_history = (EventBookingDecision.objects.filter(event_id=event.pk).exists()
-                          or event.machine_booking_links.exists()
-                          or event.certificate_template_revisions.exists() or event.certificate_artworks.exists()
-                          or event.hackathon_applications.exists() or event.eventroleassignment_set.exists()
-                          or event.registrations.exists() or bool(website and website.revisions.exists()))
             if event.status == Event.Status.PUBLISHED:
                 has_live_registrations = event.registrations.filter(
                     status__in=OWNER_FANOUT_STATUSES["cancelled"],
                 ).exists()
                 services.cancel(event, actor=actor, notify=has_live_registrations)
-            elif keep_history:
+            elif _keep_draft_occurrence(event):
                 event.status = Event.Status.CANCELLED
                 event.version += 1
                 # Cancelled occurrences have public calendars. A retained draft
@@ -153,6 +177,7 @@ def update_series(series, *, actor, effective_from=None, **changes):
                 services._audit(event, actor, "event.cancelled", event,
                                 {"old_status": Event.Status.DRAFT, "new_status": Event.Status.CANCELLED})
             else:
+                require_declared_writes(event.collaborators.values_list("makerspace_id", flat=True))
                 event_id = event.pk
                 from .services_website_assets import schedule_occurrence_asset_cleanup
                 schedule_occurrence_asset_cleanup(event)

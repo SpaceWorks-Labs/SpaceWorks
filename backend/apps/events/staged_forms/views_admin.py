@@ -1,6 +1,6 @@
 """Organizer status is separate from organizer/finance answer disclosure."""
 from django.shortcuts import get_object_or_404
-from django.db.models import Q
+from django.db.models import F, Q
 from drf_spectacular.utils import extend_schema, OpenApiParameter
 from rest_framework.response import Response
 from apps.accounts import rbac
@@ -19,13 +19,13 @@ KEY = [OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, require
 
 
 class StageDefinitionListView(PrivateView):
-    @extend_schema(tags=["Event stage forms"], responses={200: result.DefinitionPage, **s.ERRORS})
+    @extend_schema(summary="List event stage forms", tags=["Event stage forms"], responses={200: result.DefinitionPage, **s.ERRORS})
     def get(self, request, pk):
         event = staff_event(request, pk, "edit_details")
         return paginated(request, EventStageForm.objects.filter(event=event).order_by("pk"),
                          lambda row: s.StageDefinitionSerializer(row).data)
 
-    @extend_schema(tags=["Event stage forms"], parameters=KEY, request=s.StageConfigurationCommand,
+    @extend_schema(summary="Create an event stage form", tags=["Event stage forms"], parameters=KEY, request=s.StageConfigurationCommand,
                    responses={201: result.StageDefinitionResult, **s.ERRORS})
     def post(self, request, pk):
         return Response(stage_workflow.configure(event_id=pk, actor=request.user,
@@ -33,14 +33,14 @@ class StageDefinitionListView(PrivateView):
 
 
 class StageDefinitionDetailView(PrivateView):
-    @extend_schema(tags=["Event stage forms"], responses={200: s.StageDefinitionDetailSerializer, **s.ERRORS})
+    @extend_schema(summary="Get an event stage form", tags=["Event stage forms"], responses={200: s.StageDefinitionDetailSerializer, **s.ERRORS})
     def get(self, request, pk, stage_form_id):
         event = staff_event(request, pk, "edit_details")
         row = get_object_or_404(EventStageForm, event=event, pk=stage_form_id)
         return Response({**s.StageDefinitionSerializer(row).data,
                          "schema": row.current_revision.schema if row.current_revision_id else None})
 
-    @extend_schema(tags=["Event stage forms"], parameters=KEY, request=s.StageConfigurationCommand,
+    @extend_schema(summary="Update an event stage form", tags=["Event stage forms"], parameters=KEY, request=s.StageConfigurationCommand,
                    responses={200: result.StageDefinitionResult, **s.ERRORS})
     def patch(self, request, pk, stage_form_id):
         return Response(stage_workflow.configure(event_id=pk, actor=request.user, stage_form_id=stage_form_id,
@@ -50,31 +50,37 @@ class StageDefinitionDetailView(PrivateView):
 class StageTransitionView(PrivateView):
     publish = True
 
-    @extend_schema(tags=["Event stage forms"], parameters=KEY, request=s.StageCommand,
-                   responses={200: result.StageDefinitionResult, **s.ERRORS})
+    @extend_schema(summary="Publish or retire an event stage form", tags=["Event stage forms"], parameters=KEY,
+                   request=s.StageCommand, responses={200: result.StageDefinitionResult, **s.ERRORS})
     def post(self, request, pk, stage_form_id):
         return Response(stage_workflow.transition(event_id=pk, actor=request.user, stage_form_id=stage_form_id,
             data=authorized_body(request, pk, "edit_details", s.StageCommand), publish=self.publish))
 
 
 class StageAssignmentListView(PrivateView):
-    @extend_schema(tags=["Event stage forms"], responses={200: result.AssignmentPage, **s.ERRORS})
+    @extend_schema(summary="List stage form assignments", tags=["Event stage forms"], responses={200: result.AssignmentPage, **s.ERRORS})
     def get(self, request, pk):
         event = get_object_or_404(Event.objects.select_related("makerspace"), pk=pk)
         from apps.makerspaces.guards import require_module
         from apps.tenant_migration.gate_runtime import assert_write_allowed
         require_module(event.makerspace, "events")
         assert_write_allowed(event.makerspace_id)
-        require(event_authority.can(request.user, event, "manage_registrations") or
-                rbac.can(request.user, rbac.Action.VIEW_FINANCE, event.makerspace_id), "permission_denied", status=403)
+        actor = request.user
+        manager = event_authority.can(actor, event, "manage_registrations")
+        finance = rbac.can(actor, rbac.Action.VIEW_FINANCE, event.makerspace_id)
+        require(manager or finance, "permission_denied", status=403)
+        organizer = manager and rbac.can(actor, rbac.Action.VIEW_AUDIT, event.makerspace_id)
+        can_manage_required = manager and event_authority.can_manage_grants(actor, event)
         return paginated(request, StageFormAssignment.objects.filter(event=event).select_related(
             "stage_form", "response", "pinned_form_revision").filter(
-                Q(registration__isnull=False) | Q(application__submitted_at__isnull=False)).order_by("pk"),
-            lambda row: completion_summary(row, request.user))
+                Q(registration__isnull=False) | Q(application__submitted_at__isnull=False)).annotate(
+                    submitted_revision_number=F("response__current_submitted_revision__revision")).order_by("pk"),
+            lambda row: completion_summary(row, manager=manager, organizer=organizer, finance=finance,
+                                           can_manage_required=can_manage_required))
 
 
 class StageActivateView(PrivateView):
-    @extend_schema(tags=["Event stage forms"], parameters=KEY, request=s.StageActivationCommand,
+    @extend_schema(summary="Activate an event stage form", tags=["Event stage forms"], parameters=KEY, request=s.StageActivationCommand,
                    responses={200: result.StageActivationPreview, 202: result.StageActivationResult, **s.ERRORS})
     def post(self, request, pk, stage_form_id):
         data = authorized_body(request, pk, "edit_details", s.StageActivationCommand)
@@ -86,7 +92,7 @@ class StageAssignmentCommandView(PrivateView):
     action = "cancel"
     serializer_class = s.CancelStageAssignmentCommand
 
-    @extend_schema(tags=["Event stage forms"], parameters=KEY, request=s.CancelStageAssignmentCommand,
+    @extend_schema(summary="Cancel a stage form assignment", tags=["Event stage forms"], parameters=KEY, request=s.CancelStageAssignmentCommand,
                    responses={200: result.StageMutationResult, **s.ERRORS})
     def post(self, request, pk, assignment_id):
         return Response(assignment_workflow.manage(event_id=pk, actor=request.user, assignment_id=assignment_id,
@@ -94,7 +100,7 @@ class StageAssignmentCommandView(PrivateView):
 
 
 class StageShortlistView(PrivateView):
-    @extend_schema(tags=["Event stage forms"], parameters=KEY, request=s.ShortlistCommand,
+    @extend_schema(summary="Record a stage form shortlist", tags=["Event stage forms"], parameters=KEY, request=s.ShortlistCommand,
                    responses={200: result.StageShortlistResult, **s.ERRORS})
     def post(self, request, pk):
         data = authorized_body(request, pk, milestone_workflow.shortlist_permission(pk), s.ShortlistCommand)
@@ -104,7 +110,7 @@ class StageShortlistView(PrivateView):
 class StageReassignView(StageAssignmentCommandView):
     action, serializer_class = "reassign", s.ReassignStageAssignmentCommand
 
-    @extend_schema(tags=["Event stage forms"], parameters=KEY, request=s.ReassignStageAssignmentCommand,
+    @extend_schema(summary="Reassign a stage form", tags=["Event stage forms"], parameters=KEY, request=s.ReassignStageAssignmentCommand,
                    responses={200: result.StageMutationResult, **s.ERRORS})
     def post(self, request, pk, assignment_id):
         return super().post(request, pk, assignment_id)
@@ -113,7 +119,7 @@ class StageReassignView(StageAssignmentCommandView):
 class StageExtendView(StageAssignmentCommandView):
     action, serializer_class = "extend", s.ExtendStageAssignmentCommand
 
-    @extend_schema(tags=["Event stage forms"], parameters=KEY, request=s.ExtendStageAssignmentCommand,
+    @extend_schema(summary="Extend or reopen a stage form assignment", tags=["Event stage forms"], parameters=KEY, request=s.ExtendStageAssignmentCommand,
                    responses={200: result.StageMutationResult, **s.ERRORS})
     def post(self, request, pk, assignment_id):
         return super().post(request, pk, assignment_id)
@@ -124,7 +130,7 @@ class StageReopenView(StageExtendView):
 
 
 class StageResponseDetailView(PrivateView):
-    @extend_schema(tags=["Event stage forms"], parameters=[OpenApiParameter("revision", int)],
+    @extend_schema(summary="Get a submitted stage form response", tags=["Event stage forms"], parameters=[OpenApiParameter("revision", int)],
                    responses={200: s.StageResponseDetailSerializer, **s.ERRORS})
     def get(self, request, pk, response_id):
         from apps.accounts.reauthentication import binding
@@ -138,7 +144,7 @@ class StageResponseDetailView(PrivateView):
 
 
 class StageResponseFinanceDetailView(PrivateView):
-    @extend_schema(tags=["Event stage forms"], parameters=[OpenApiParameter("revision", int)],
+    @extend_schema(summary="Get a stage form response for finance", tags=["Event stage forms"], parameters=[OpenApiParameter("revision", int)],
                    responses={200: s.StageResponseFinanceDetailSerializer, **s.ERRORS})
     def get(self, request, pk, response_id):
         from apps.events.judging.prize_access import admit_finance_read
@@ -156,24 +162,16 @@ class StageResponseFinanceDetailView(PrivateView):
         return Response(s.StageResponseFinanceDetailSerializer(projection).data)
 
 
-def completion_summary(row, actor):
+def completion_summary(row, *, manager, organizer, finance, can_manage_required):
     result = assignment_summary(row)
-    event = row.event
-    from django.core.exceptions import ObjectDoesNotExist
-    try:
-        response = row.response
-    except ObjectDoesNotExist:
-        response = None
-    organizer = event_authority.can(actor, event, "manage_registrations") and rbac.can(actor, rbac.Action.VIEW_AUDIT, event.makerspace_id)
-    finance = rbac.can(actor, rbac.Action.VIEW_FINANCE, event.makerspace_id)
-    manager = event_authority.can(actor, event, "manage_registrations")
     from .lifecycle import frozen_policy
     policy = frozen_policy(row)
     if policy.required and policy.missed_action == "block":
-        manager = manager and event_authority.can_manage_grants(actor, event)
-    prefix = f"/api/v1/admin/events/{event.pk}/stage-responses/{response.pk}" if response else ""
-    result.update(response_revision=response.current_submitted_revision.revision if response and response.current_submitted_revision_id else None,
-        detail_url=prefix + "/" if organizer and response and response.current_submitted_revision_id else None,
-        finance_detail_url=prefix + "/finance/" if finance and response and response.current_submitted_revision_id else None,
+        manager = manager and can_manage_required
+    revision = row.submitted_revision_number
+    prefix = f"/api/v1/admin/events/{row.event_id}/stage-responses/{result['response_id']}"
+    result.update(response_revision=revision,
+        detail_url=prefix + "/" if organizer and revision is not None else None,
+        finance_detail_url=prefix + "/finance/" if finance and revision is not None else None,
         allowed_actions=(["reassign"] if row.state == "cancelled" else ["cancel", "reassign", "extend", "reopen"]) if manager else [])
     return result

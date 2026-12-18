@@ -1,6 +1,7 @@
 """The only help state writer. Team and mentor origins are explicit."""
 from django.utils.translation import gettext
 from datetime import timedelta
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from apps.audit.services import record
@@ -95,7 +96,7 @@ def create(*, actor, event_id, payload, mentor_origin=False):
                                            practice_run_id=str(practice) if practice else None)
             rows = EventHelpRequest.objects.filter(event=event, team_id=team_id, type=help_type,
                 practice_run_id=practice, state__in=["open", "claimed"])
-        if rows.count() >= help_type.open_limit:
+        if rows.filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now)).count() >= help_type.open_limit:
             raise ProgrammeError("help_limit_reached", gettext("There is already an open request in this category."))
         assignment = policy.mentor_for(actor, event)[0] if mentor_origin else None
         if mentor_origin:
@@ -130,7 +131,6 @@ def _detail_access(actor, event, row, *, member_surface=False):
 
 
 def command(*, actor, event_id, help_id, payload, action, member_surface=False):
-    initial = get_object_or_404(EventHelpRequest, pk=help_id, event_id=event_id)
     from apps.events.contributions.models_roles import EventRoleAssignment
     target = get_object_or_404(EventRoleAssignment, pk=payload["mentor_assignment_id"],
         event_id=event_id, role="mentor") if action == "assign" else None
@@ -224,7 +224,6 @@ def command(*, actor, event_id, help_id, payload, action, member_surface=False):
 
 
 def comment(*, actor, event_id, help_id, payload, member_surface=False):
-    initial = get_object_or_404(EventHelpRequest, pk=help_id, event_id=event_id)
 
     def authorize(event):
         current = get_object_or_404(EventHelpRequest, pk=help_id, event=event)

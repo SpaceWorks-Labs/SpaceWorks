@@ -1,7 +1,4 @@
-"""The discoverable list for organizer-derived event authority.
-
-Kept out of `views_admin.py`, which is already past this repo's ~300-line ceiling.
-"""
+"""The discoverable list for organizer-derived event authority."""
 
 from drf_spectacular.utils import extend_schema
 from rest_framework.views import APIView

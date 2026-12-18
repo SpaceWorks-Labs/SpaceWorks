@@ -74,8 +74,7 @@ def command(*, actor, event_id, team_id, operation_id, expected_version, action,
                 raise SubmissionError("amendment_reason_required")
             if action == "amend":
                 amendment = dict(data.get("patch", {}))
-                from .stage_submit import check_draft
-                check_draft(project, context, amendment, now=now)
+                # The snapshot checks the amended stage's rules, even if a different stage is active.
                 if "links" in amendment:
                     from .link_workflow import replace_links_locked
                     replace_links_locked(project, amendment.pop("links"))

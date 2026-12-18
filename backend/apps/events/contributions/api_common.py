@@ -16,6 +16,7 @@ from apps.events.models import Event
 from apps.makerspaces.guards import require_feature, require_module
 from .commands import active_member
 from .errors import ProgrammeError
+from apps.constants import PRIVATE_NO_STORE
 
 
 class ProgrammeThrottle(UserRateThrottle):
@@ -89,7 +90,7 @@ class ProgrammeView(APIView):
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
     def input(self, request, serializer):

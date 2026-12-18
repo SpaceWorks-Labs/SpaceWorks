@@ -10,15 +10,15 @@ from apps.payments.money_fields import MoneyField
 from apps.accounts.pii_presentation import is_platform_superadmin, mask_data, pii_visible
 from .serializers import ClosedSerializer, CommandInput
 from .serializers_l21b import PayoutInput, PrizeTaxProposal
+from apps.events.constants import PEOPLES_CHOICE_AUDIENCES
 
-AUDIENCES = (("members", "Any signed-in member"), ("attendees", "Checked-in attendees only"))
 STATES = ("off", "scheduled", "open", "closed", "published")
 REFUSALS = ("off", "not_open", "closed", "published", "attendees_only", "voided")
 
 
 class PeoplesChoiceConfigInput(CommandInput):
     enabled = serializers.BooleanField(required=False)
-    audience = serializers.ChoiceField(choices=AUDIENCES, required=False)
+    audience = serializers.ChoiceField(choices=PEOPLES_CHOICE_AUDIENCES, required=False)
     opens_at = serializers.DateTimeField(allow_null=True, required=False)
     closes_at = serializers.DateTimeField(allow_null=True, required=False)
     prize_id = serializers.IntegerField(min_value=1, allow_null=True, required=False,
@@ -45,7 +45,7 @@ class PeoplesChoiceConfigRead(ClosedSerializer):
     event_id = serializers.IntegerField()
     version = serializers.IntegerField()
     enabled = serializers.BooleanField()
-    audience = serializers.ChoiceField(choices=AUDIENCES)
+    audience = serializers.ChoiceField(choices=PEOPLES_CHOICE_AUDIENCES)
     opens_at = serializers.DateTimeField(allow_null=True)
     closes_at = serializers.DateTimeField(allow_null=True)
     prize_id = serializers.IntegerField(allow_null=True)
@@ -101,7 +101,7 @@ class PeoplesChoiceVoteRowRead(ClosedSerializer):
 class PeoplesChoiceBallotRead(ClosedSerializer):
     event_id = serializers.IntegerField()
     state = serializers.ChoiceField(choices=STATES)
-    audience = serializers.ChoiceField(choices=AUDIENCES)
+    audience = serializers.ChoiceField(choices=PEOPLES_CHOICE_AUDIENCES)
     opens_at = serializers.DateTimeField(allow_null=True)
     closes_at = serializers.DateTimeField(allow_null=True)
     can_vote = serializers.BooleanField()
@@ -128,7 +128,7 @@ class PeoplesChoiceAwardRead(ClosedSerializer):
 class PeoplesChoicePublicRead(ClosedSerializer):
     event_id = serializers.IntegerField()
     state = serializers.ChoiceField(choices=STATES)
-    audience = serializers.ChoiceField(choices=AUDIENCES)
+    audience = serializers.ChoiceField(choices=PEOPLES_CHOICE_AUDIENCES)
     opens_at = serializers.DateTimeField(allow_null=True)
     closes_at = serializers.DateTimeField(allow_null=True)
     award = PeoplesChoiceAwardRead(allow_null=True, help_text="Only after staff publish; there are no counts before then.")

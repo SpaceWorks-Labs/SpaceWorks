@@ -6,6 +6,7 @@ from uuid import uuid4
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import makerspace_write_boundary
 from apps.audit.services import record
 from apps.events.certificate_storage import CertificateStorageUnavailable, presigned_download
 from apps.events.exceptions import EventInvalidTransition
@@ -118,8 +119,9 @@ def download_url(certificate, *, actor=None):
     with certificate_command(certificate.pk) as (_event, _, checked, prepared):
         _eligible(checked, prepared)
     url = presigned_download(certificate.object_key)
-    record(actor, "event.certificate_downloaded", makerspace=certificate.event.makerspace,
-           target=certificate, meta={"revision": certificate.revision})
+    with makerspace_write_boundary((certificate.event.makerspace_id,), role="write", pii_tenants=()):
+        record(actor, "event.certificate_downloaded", makerspace=certificate.event.makerspace,
+               target=certificate, meta={"revision": certificate.revision})
     return certificate, url
 
 

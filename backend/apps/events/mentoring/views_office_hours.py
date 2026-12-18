@@ -16,7 +16,7 @@ from .views_help import collection_standing
 
 
 class OfficeHoursListView(ProgrammeView):
-    @extend_schema(responses={200: page_schema("OfficeHoursSlotPage", ShiftSerializer), **ERRORS})
+    @extend_schema(summary="List mentor office-hour slots", responses={200: page_schema("OfficeHoursSlotPage", ShiftSerializer), **ERRORS})
     def get(self, request, pk, makerspace_id):
         event = self.event(request, pk, makerspace_id,
             standing=lambda event: collection_standing(event, request.user))
@@ -32,7 +32,7 @@ class OfficeHoursListView(ProgrammeView):
 
 
 class OfficeHoursBookingListView(ProgrammeView):
-    @extend_schema(responses={200: page_schema("OfficeHoursBookingPage", BookingSerializer), **ERRORS})
+    @extend_schema(summary="List my office-hour bookings", responses={200: page_schema("OfficeHoursBookingPage", BookingSerializer), **ERRORS})
     def get(self, request, pk, makerspace_id):
         self.event(request, pk, makerspace_id,
             standing=lambda event: collection_standing(event, request.user))
@@ -42,8 +42,9 @@ class OfficeHoursBookingListView(ProgrammeView):
 
 
 class OfficeHoursBookingCreateView(ProgrammeView):
-    @extend_schema(request=BookingInputSerializer, responses={201: BookingSerializer, **ERRORS})
+    @extend_schema(summary="Book a mentor office-hour slot", request=BookingInputSerializer, responses={201: BookingSerializer, **ERRORS})
     def post(self, request, pk, makerspace_id, slot_id):
+        self.gate(request, pk, makerspace_id)
         payload = self.input(request, BookingInputSerializer)
         def standing(event):
             if payload.get("team_id") is not None:
@@ -57,7 +58,7 @@ class OfficeHoursBookingCreateView(ProgrammeView):
 
 
 class OfficeHoursBookingCancelView(ProgrammeView):
-    @extend_schema(request=CommandSerializer, responses={200: BookingSerializer, **ERRORS})
+    @extend_schema(summary="Cancel a mentor office-hour booking", request=CommandSerializer, responses={200: BookingSerializer, **ERRORS})
     def post(self, request, pk, makerspace_id, booking_id):
         def standing(event):
             row = get_object_or_404(OfficeHoursBooking, event=event, pk=booking_id)

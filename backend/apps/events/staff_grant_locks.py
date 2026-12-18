@@ -23,10 +23,16 @@ def authority_sources(target):
 
 
 def lock_authority(actor, target):
+    from apps.accounts.native_session import is_native_session
     from .programme_locks import _scopes, lock_authority as lock_programme_authority
+    native = is_native_session(actor)
     if _scopes.get() is not None:
-        return lock_programme_authority(actor, target)
-    from apps.makerspaces.resource_grant_locks import lock_tenant_authority
-    links, events, series, organization_ids = authority_sources(target)
-    return lock_tenant_authority(actor, target, extra_organization_ids=organization_ids,
-                                 extra_links=(events, series))
+        locked = lock_programme_authority(actor, target)
+    else:
+        from apps.makerspaces.resource_grant_locks import lock_tenant_authority
+        _, events, series, organization_ids = authority_sources(target)
+        locked = lock_tenant_authority(actor, target, extra_organization_ids=organization_ids,
+                                       extra_links=(events, series))
+    if locked is not None and native:
+        locked.native_device_session = True
+    return locked

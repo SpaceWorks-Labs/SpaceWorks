@@ -46,8 +46,9 @@ def _filtered_registrations(queryset, params):
     statuses = [value for value in (params.get("status") or "").split(",") if value in EventRegistration.Status.values]
     if statuses:
         queryset = queryset.filter(status__in=statuses)
-    if str(params.get("ticket_type", "")).isdigit():
-        queryset = queryset.filter(ticket_type_id=int(params["ticket_type"]))
+    ticket_type = str(params.get("ticket_type", ""))
+    if ticket_type.isdecimal() and len(ticket_type) <= 19:
+        queryset = queryset.filter(ticket_type_id=int(ticket_type))
     term = (params.get("q") or "").strip()
     if term:
         from django.db.models import Q

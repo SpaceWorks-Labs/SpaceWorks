@@ -1,5 +1,6 @@
 """Query-free runtime registrations; retained data catalogues live outside this module."""
 from apps.integrations.notification_sources import NotificationSource, register_source
+from apps.events.constants import EVENT_CERTIFICATE_STOCKS
 
 
 def application_notice_eligible(envelope):
@@ -24,12 +25,12 @@ def application_notice_eligible(envelope):
 
 def template_catalogue(*, kind, theme, stock=None):
     from .default_templates import CERTIFICATE_SEEDS, badge_seed
-    from .default_templates.manifest import BADGE_FAMILIES, THEMES, STOCKS
+    from .default_templates.manifest import BADGE_FAMILIES, THEMES
     if theme not in THEMES:
         raise ValueError("Unknown template theme.")
     if kind == "certificate":
         return tuple(seed for seed in CERTIFICATE_SEEDS if seed["theme"] == theme)
-    if kind == "badge" and stock in STOCKS:
+    if kind == "badge" and stock in EVENT_CERTIFICATE_STOCKS:
         return tuple(badge_seed(family, theme, stock) for family in BADGE_FAMILIES)
     raise ValueError("Unknown template kind or stock.")
 

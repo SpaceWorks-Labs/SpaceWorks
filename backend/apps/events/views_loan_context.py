@@ -47,11 +47,11 @@ class EventLoanContextView(APIView):
     def _request(self, **kwargs):
         return request_for_path(kwargs["makerspace_id"], kwargs.get("request_id"), kwargs.get("loan_id"))
 
-    @extend_schema(parameters=[OpenApiParameter("intended_event_id", int, required=False)], responses={**PUBLIC_ERROR_RESPONSES, 200: EventContextResponse})
+    @extend_schema(summary="Get the event linked to a loan", parameters=[OpenApiParameter("intended_event_id", int, required=False)], responses={**PUBLIC_ERROR_RESPONSES, 200: EventContextResponse})
     def get(self, request, **kwargs):
         return Response(read(request.user, self._request(**kwargs), _intended(request)))
 
-    @extend_schema(request=EventContextPut, auth=[{"jwtAuth": []}], responses={**PUBLIC_ERROR_RESPONSES, 200: EventContextResponse})
+    @extend_schema(summary="Link a loan to an event", request=EventContextPut, auth=[{"jwtAuth": []}], responses={**PUBLIC_ERROR_RESPONSES, 200: EventContextResponse})
     def put(self, request, **kwargs):
         req = self._request(**kwargs)
         authorize(request.user, req)  # authorize before validating the body (1169)
@@ -59,7 +59,7 @@ class EventLoanContextView(APIView):
         data.is_valid(raise_exception=True)
         return Response(mutate(request.user, req, data.validated_data))
 
-    @extend_schema(parameters=[OpenApiParameter("intended_event_id", int, required=False)], request=ContextCAS, auth=[{"jwtAuth": []}], responses={**PUBLIC_ERROR_RESPONSES, 200: EventContextResponse})
+    @extend_schema(summary="Remove a loan's event link", parameters=[OpenApiParameter("intended_event_id", int, required=False)], request=ContextCAS, auth=[{"jwtAuth": []}], responses={**PUBLIC_ERROR_RESPONSES, 200: EventContextResponse})
     def delete(self, request, **kwargs):
         req = self._request(**kwargs)
         authorize(request.user, req)  # authorize before validating the body (1169)

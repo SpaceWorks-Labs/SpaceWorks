@@ -3,7 +3,7 @@
 from django.utils.translation import gettext
 import logging
 
-from django.db.models import Case, F, IntegerField, Max, Q, Value, When
+from django.db.models import Case, F, IntegerField, OuterRef, Q, Subquery, Value, When
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -19,6 +19,8 @@ from apps.events.models import Event, EventRegistration
 
 from .serializers import ERRORS
 from .providers import answer_projector
+from .live import valid_checkins
+from apps.constants import PRIVATE_NO_STORE
 
 logger = logging.getLogger(__name__)
 
@@ -78,8 +80,10 @@ def project_guests(rows, identities, *, actor):
     selected = Q(pk__in=[])
     for identity in identities:
         selected |= Q(member_id=identity["member_id"]) if identity["member_id"] is not None else Q(pk=identity["registration_id"])
+    latest_checkin = valid_checkins().filter(event_id=OuterRef("event_id"), registration_id=OuterRef("pk"))
     details = rows.filter(selected).select_related("event__makerspace", "event__series").annotate(
-        latest_attended_at=Max("check_in_events__attended_at")).order_by("event__starts_at", "pk")
+        latest_attended_at=Subquery(latest_checkin.order_by("-attended_at", "-pk").values("attended_at")[:1]),
+    ).order_by("event__starts_at", "pk")
     grouped = {(row["member_id"], row["registration_id"]): {**row, "occurrences": []} for row in identities}
     for row in details:
         key = (row.member_id, None if row.member_id is not None else row.pk)
@@ -109,7 +113,7 @@ def project_guests(rows, identities, *, actor):
 class SeriesGuestsView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Event series"], request=None,
+    @extend_schema(tags=["Event series"], summary="List guests across authorized occurrences", request=None,
                    parameters=[OpenApiParameter("event_id", int), OpenApiParameter("status", str),
                                OpenApiParameter("attendance", str), OpenApiParameter("page", int)],
                    responses={200: SeriesGuestsPageSerializer, **ERRORS})
@@ -128,5 +132,5 @@ class SeriesGuestsView(APIView):
         page = paginator.paginate_queryset(identities, request, view=self)
         data = project_guests(rows, page, actor=request.user)
         response = paginator.get_paginated_response(SeriesGuestSerializer(data, many=True).data)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response

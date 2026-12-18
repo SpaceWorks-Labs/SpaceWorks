@@ -49,7 +49,10 @@ def probe_video(path, *, sandbox_command, policy=VideoPolicy(), run=subprocess.r
         container = set(data["format"]["format_name"].split(","))
         if not container & {"mov", "mp4", "matroska", "webm"}:
             raise SubmissionError("invalid_video")
-        videos = [s for s in data["streams"] if s.get("codec_type") == "video"]
+        streams = data["streams"]
+        if not isinstance(streams, list) or any(not isinstance(stream, dict) for stream in streams):
+            raise SubmissionError("invalid_video")
+        videos = [s for s in streams if s.get("codec_type") == "video"]
         if len(videos) != 1:
             raise SubmissionError("invalid_video")
         stream = videos[0]
@@ -61,7 +64,7 @@ def probe_video(path, *, sandbox_command, policy=VideoPolicy(), run=subprocess.r
         codec = stream.get("codec_name", "")
         if not isinstance(codec, str) or len(codec) > 64:
             raise SubmissionError("invalid_video")
-        audio = [s.get("codec_name") for s in data["streams"] if s.get("codec_type") == "audio"]
+        audio = [s.get("codec_name") for s in streams if s.get("codec_type") == "audio"]
         return {"duration_seconds": seconds, "width": width, "height": height,
                 "codec": codec, "browser_playable": codec in {"h264", "vp8", "vp9", "av1"} and
                 all(item in {"aac", "opus", "vorbis", "mp3"} for item in audio)}

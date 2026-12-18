@@ -50,12 +50,15 @@ def event_attendance(registration):
         if account is None:
             return None
         with tenant_write(space.pk):
-            # Match check-in: Event -> Makerspace -> registration. Never acquire
-            # the joined Event implicitly after the presence tenant/account locks.
+            # Match check-in: makerspace and event, then account and registration.
             event = _locked_event(registration.event_id)
-            registration = EventRegistration.objects.select_for_update().get(pk=registration.pk, event=event)
-            registration.event = event
             account, space = _lock_account(account, space)
+            registration = EventRegistration.objects.select_for_update().filter(
+                pk=registration.pk, event=event, member=account,
+            ).first()
+            if registration is None:
+                return None
+            registration.event = event
             if not module_enabled(space, "events"):
                 return None
             now = timezone.now()

@@ -15,6 +15,7 @@ from apps.events.throttles import EventOfflineRosterThrottle, EventOfflineSyncTh
 from apps.events.views_admin import _manageable_event
 from apps.events.event_permissions import CHECK_IN
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.constants import PRIVATE_NO_STORE
 
 
 ERRORS = {
@@ -46,7 +47,7 @@ class EventOfflineRosterView(APIView):
             kind="staff",
         )
         response = Response(OfflineRosterResponseSerializer(payload).data)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
 
@@ -81,5 +82,5 @@ class EventOfflineSyncView(APIView):
             badge_receipts=serializer.validated_data.get("badge_receipts"),
         )
         response = Response(OfflineCheckInSyncResponseSerializer(payload).data)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response

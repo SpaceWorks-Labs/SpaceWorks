@@ -8,6 +8,7 @@ from apps.makerspaces.platform import feature_enabled
 
 from .providers import readiness_providers
 from .aggregate import aggregate
+from .cover import cover_image_key
 
 
 EXPECTED_SUMMARIES = (
@@ -44,7 +45,7 @@ def project_readiness(event, *, actor, now=None):
             ("dates", "Set event dates", bool(event.starts_at and event.ends_at
                                                and event.ends_at >= event.starts_at), "overview"),
             ("visibility", "Choose event visibility", event.status != "draft", "publishing"),
-            ("cover", "Add a cover photo", bool(event.image_key), "cover"),
+            ("cover", "Add a cover photo", bool(cover_image_key(event)), "cover"),
             ("form", "Review registration questions", event.custom_form is not None, "forms"),
         ):
             items.append(item(event, code, label, ready, tab))

@@ -12,6 +12,7 @@ import secrets
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 
 from .models import PersonalCalendarFeed
@@ -32,6 +33,7 @@ def issue_or_rotate(space, user, kind):
     """Returns `(row, raw_token)`; the raw token is never stored or logged."""
     from apps.accounts.models import User
 
+    lock_makerspaces((space.pk,), role="write")
     User.objects.select_for_update().get(pk=user.pk)  # serialize issue and rotation per person
     raw = secrets.token_urlsafe(32)
     row = PersonalCalendarFeed.objects.select_for_update().filter(makerspace=space, user=user, kind=kind).first()
@@ -50,6 +52,7 @@ def issue_or_rotate(space, user, kind):
 
 @transaction.atomic
 def revoke(space, user, kind):
+    lock_makerspaces((space.pk,), role="write")
     row = PersonalCalendarFeed.objects.select_for_update().filter(
         makerspace=space, user=user, kind=kind, revoked_at__isnull=True).first()
     if row is None:

@@ -17,6 +17,7 @@ from django.db import transaction
 from django.db.models import Count
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit.services import record
 from apps.integrations.notification_outbox import emit
 from apps.makerspaces.platform import feature_enabled, module_enabled
@@ -76,11 +77,10 @@ def send_for_space(space, now=None):
     now = now or timezone.now()
     if not (module_enabled(space, "events") and feature_enabled(space, FEATURE)):
         return 0
-    from apps.makerspaces.models import Makerspace
     from apps.integrations.models_contract import NotificationEnvelope
     with transaction.atomic():
         # A short lock only re-reads the switches and the plan; it is released before any admission work (613).
-        space = Makerspace.objects.select_for_update().get(pk=space.pk)
+        space = lock_makerspace(space.pk, role="write")
         if not (module_enabled(space, "events") and feature_enabled(space, FEATURE)):
             return 0
         events = waiting(space, now)
@@ -129,9 +129,18 @@ def digest_eligible(envelope):
         return False
     ids = envelope.context.get("event_ids") or []
     user = User.objects.filter(pk=envelope.recipient_id).first()
-    pending = Event.objects.filter(pk__in=ids, makerspace=space, registrations__status=(
-        EventRegistration.Status.PENDING_APPROVAL)).distinct()
-    return bool(user) and any(event_authority.can(user, event, "manage_registrations") for event in pending)
+    if user is None or not ids:
+        return False
+    events = Event.objects.filter(pk__in=ids, makerspace=space).select_related("makerspace")
+    # The stored copy contains every event in the digest, including resolved ones.
+    if {event.pk for event in events} != set(ids) or not all(
+        event_authority.can(user, event, "manage_registrations") for event in events
+    ):
+        return False
+    return events.filter(
+        status=Event.Status.PUBLISHED, ends_at__gt=timezone.now(),
+        registrations__status=EventRegistration.Status.PENDING_APPROVAL,
+    ).exists()
 
 
 @shared_task

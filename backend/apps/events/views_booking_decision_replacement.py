@@ -13,7 +13,9 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.hardware_requests.view_helpers import PUBLIC_ERROR_RESPONSES
 from .booking_decision_access import authorized_event
 from .booking_decision_replacement import replace_linked
-from .views_booking_decision import MAX_SAFE, _maker
+from .views_booking_decision import _maker
+from apps.bookings.constants import LIVE_BOOKING_STATUSES
+from apps.constants import MAX_SAFE_JSON_INTEGER
 
 
 class ReplacementInput(serializers.Serializer):
@@ -23,9 +25,9 @@ class ReplacementInput(serializers.Serializer):
         return super().to_internal_value(data)
 
     expected_booking_id = serializers.IntegerField(
-        min_value=1, max_value=MAX_SAFE, help_text="The current reservation shown by GET booking-link.")
-    space_id = serializers.IntegerField(min_value=1, max_value=MAX_SAFE)
-    member_id = serializers.IntegerField(min_value=1, max_value=MAX_SAFE,
+        min_value=1, max_value=MAX_SAFE_JSON_INTEGER, help_text="The current reservation shown by GET booking-link.")
+    space_id = serializers.IntegerField(min_value=1, max_value=MAX_SAFE_JSON_INTEGER)
+    member_id = serializers.IntegerField(min_value=1, max_value=MAX_SAFE_JSON_INTEGER,
                                          help_text="Chosen explicitly; never inferred from the event.")
     starts_at = serializers.DateTimeField()
     ends_at = serializers.DateTimeField()
@@ -35,9 +37,9 @@ class ReplacementInput(serializers.Serializer):
 
 
 class ReplacementOutput(serializers.Serializer):
-    booking_id = serializers.IntegerField(min_value=1, max_value=MAX_SAFE)
-    replaces_booking_id = serializers.IntegerField(min_value=1, max_value=MAX_SAFE)
-    status = serializers.ChoiceField(choices=["pending", "confirmed"])
+    booking_id = serializers.IntegerField(min_value=1, max_value=MAX_SAFE_JSON_INTEGER)
+    replaces_booking_id = serializers.IntegerField(min_value=1, max_value=MAX_SAFE_JSON_INTEGER)
+    status = serializers.ChoiceField(choices=list(LIVE_BOOKING_STATUSES))
 
 
 class EventBookingReplacementView(APIView):

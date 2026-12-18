@@ -2,11 +2,13 @@
 
 from drf_spectacular.utils import extend_schema_view
 from rest_framework.response import Response
+from apps.events.programme.commands import preview_command
 
 from . import results_workflow
 from .api_common import PrivateView, admin_event, schema
 from .models_definitions import JudgingRound
 from .models_results import EventResultRevision, ResultPublicationState, SponsorWinnerProposal
+from .ports import runtime
 from .serializers import PublishResultInput, ResultsInput, validated
 from .serializers_read import PreviewInput, PreviewRead, ResultRead
 
@@ -14,16 +16,23 @@ from .serializers_read import PreviewInput, PreviewRead, ResultRead
 class ResultsPreview(PrivateView):
     command_permission = None  # the Event Manager previews results
 
-    @schema(response=PreviewRead)
+    @schema(summary="Read a preview of event results", response=PreviewRead)
     def get(self, request, pk):
         event = admin_event(request, pk, None)
         ids = list(JudgingRound.objects.filter(event=event).values_list("pk", flat=True))
         return Response(results_workflow.preview(pk, actor=request.user, round_ids=ids))
 
-    @schema(request=PreviewInput, response=PreviewRead)
+    @schema(summary="Preview results for selected rounds", request=PreviewInput, response=PreviewRead,
+            description="An authorized retry returns the original preview. A round or snapshot that is no longer "
+                        "eligible returns 404. Reusing the operation ID for different input returns "
+                        "409 idempotency_conflict.")
     def post(self, request, pk):
+        event = admin_event(request, pk, self.command_permission)
         values = validated(PreviewInput, request.data)
-        return Response(results_workflow.preview(pk, actor=request.user, round_ids=values["round_ids"]))
+        return Response(preview_command(event=event, actor=request.user, command="results.preview",
+            payload=values, permission=self.command_permission, authorize=runtime().require_programme,
+            prepare_private=True, authorize_replay=results_workflow.require_preview_subjects,
+            calculate=lambda event, actor: results_workflow.preview(event.pk, actor=actor, round_ids=values["round_ids"])))
 
 
 class ResultState(PrivateView):
@@ -42,22 +51,22 @@ class ResultState(PrivateView):
                                        .values("id", "prize_id", "submission_snapshot_id", "created_at"))})
 
 
-@extend_schema_view(get=schema(response=ResultRead))
+@extend_schema_view(get=schema(summary="Read event result status", response=ResultRead))
 class ResultsFinalize(ResultState):
-    @schema(request=ResultsInput, response=ResultRead)
+    @schema(summary="Finalize event results", request=ResultsInput, response=ResultRead)
     def post(self, request, pk):
         return Response(results_workflow.finalize(pk, actor=request.user, data=request.data))
 
 
-@extend_schema_view(get=schema(response=ResultRead))
+@extend_schema_view(get=schema(summary="Read event result status", response=ResultRead))
 class ResultsPublish(ResultState):
-    @schema(request=PublishResultInput, response=ResultRead)
+    @schema(summary="Publish finalized results", request=PublishResultInput, response=ResultRead)
     def post(self, request, pk):
         return Response(results_workflow.publish(pk, actor=request.user, data=request.data))
 
 
-@extend_schema_view(get=schema(response=ResultRead))
+@extend_schema_view(get=schema(summary="Read event result status", response=ResultRead))
 class ResultsCorrect(ResultState):
-    @schema(request=ResultsInput, response=ResultRead)
+    @schema(summary="Correct finalized results", request=ResultsInput, response=ResultRead)
     def post(self, request, pk):
         return Response(results_workflow.finalize(pk, actor=request.user, data=request.data, correction=True))

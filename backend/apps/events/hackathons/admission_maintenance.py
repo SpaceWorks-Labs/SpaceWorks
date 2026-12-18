@@ -4,6 +4,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.translation import gettext
+from apps.core.lock_order import lock_makerspace_rows
 from apps.events.contracts.providers import LockedContext
 from apps.events.models import Event
 from apps.tenant_migration.gate_runtime import boundary_tenant_write
@@ -33,6 +34,8 @@ def maintenance_boundary(event_id):
             stack.enter_context(boundary_tenant_write(tenant_id))
         stack.enter_context(transaction.atomic())
         stack.enter_context(integration.fences(tenant_ids=tenants, account_ids=accounts))
+        roles = {pk: "write" if pk == event.makerspace_id else "lock_only" for pk in tenants}
+        list(lock_makerspace_rows(tenants, role=roles, pii_tenants=()))
         event = integration.lock_event(event_id=event_id, account_ids=accounts)
         admit_capabilities(
             event, "hackathons.admission_maintenance.maintenance_boundary", revalidate=revalidate,
@@ -73,9 +76,11 @@ def expire_due(*, event_id, limit=100):
 
 
 def promotion_preview(*, event, config):
+    from .admission_promotion import waitlist_in_order
     from .capacity_admission import preview
+
     groups, seen = [], set()
-    for app in HackathonApplication.objects.filter(event=event, state="waitlisted").order_by("queue_position_at", "pk"):
+    for app in waitlist_in_order(event):
         key = ("cohort", app.cohort_id) if app.cohort_id else ("application", app.pk)
         if key in seen:
             continue

@@ -1,6 +1,7 @@
 """Selected-revision disclosure and private byte reads reauthorize every chunk."""
 from datetime import timedelta
 from pathlib import PurePosixPath
+from unicodedata import normalize
 from urllib.parse import quote
 from django.utils import timezone
 from django.http import HttpResponse, StreamingHttpResponse
@@ -150,7 +151,9 @@ def download(request, **kwargs):
     extensions = DOWNLOAD_EXTENSIONS.get(asset.canonical_mime, ("bin",))
     fallback = f"stage-file-{asset.pk}.{extensions[0]}"
     original = PurePosixPath(filename.replace("\\", "/")).name
-    if original and original not in {".", ".."}:
+    normalized = normalize("NFKC", original)
+    if (normalized.strip(" .") and original.isprintable() and normalized.isprintable()
+            and not any(char in normalized for char in "/\\:")):
         name = PurePosixPath(original)
         if name.suffix[1:].lower() not in extensions:
             original = f"{name.stem}.{extensions[0]}"

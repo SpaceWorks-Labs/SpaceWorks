@@ -49,7 +49,8 @@ class PresenceNowView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [PresenceTVThrottle, PresenceTVUserThrottle]
 
-    @extend_schema(tags=["Presence"], auth=[], responses={200: PresenceTVRowSerializer(many=True), **ERRORS},
+    @extend_schema(summary="List current presence for the public display",
+                   tags=["Presence"], auth=[], responses={200: PresenceTVRowSerializer(many=True), **ERRORS},
                    description="Anonymous current presence projection; tenant/origin/module gates apply. No history or identifiers.")
     def get(self, request, makerspace_slug):
         space = get_public_makerspace(makerspace_slug)

@@ -13,10 +13,10 @@ from decimal import Decimal
 from django.db import IntegrityError, transaction
 
 from apps.audit.services import record
+from apps.core.lock_order import lock_makerspace
+from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES, PAID_PAYMENT_STATUSES
 
 logger = logging.getLogger(__name__)
-SETTLED = ("paid_online", "paid_offline")
-PAID_OR_WAIVED = (*SETTLED, "waived")
 REPEATABLE_SUBJECTS = ("team_registration", "event_deposit")
 
 
@@ -53,6 +53,7 @@ def raise_charge(*, event, subject_type, subject_id, member, amount, actor, audi
     from apps.payments.services import create_checkout, create_payment
     if not amount or Decimal(amount) <= 0 or not charge_tracking_enabled(event.makerspace, "events"):
         return None
+    lock_makerspace(event.makerspace_id, role="write", no_key=True)
     repeatable = subject_type in REPEATABLE_SUBJECTS
     if repeatable:
         type(event).objects.select_for_update().only("pk").get(pk=event.pk)
@@ -97,7 +98,7 @@ def _requires_new_charge(payment, actor):
 
     if payment.status == Payment.Status.CANCELED:
         return True
-    if payment.status not in SETTLED:
+    if payment.status not in PAID_PAYMENT_STATUSES:
         return False
     if refund_principal(payment) == 0 or succeeded_total(payment) >= payment.amount:
         return True
@@ -116,7 +117,7 @@ def settled_or_free(event, subject_type, subject_id):
     payment = find_charge(event, subject_type, subject_id)
     # Payment.Status.CANCELED is spelled "canceled": the old "cancelled" never matched, so a voided
     # charge (staff cancelled the debt) held its project or team forever with nothing left to pay.
-    return payment is None or payment.status in (*PAID_OR_WAIVED, "canceled")
+    return payment is None or payment.status in (*PAID_OR_WAIVED_PAYMENT_STATUSES, "canceled")
 
 
 def _has_due_case(payment):
@@ -138,11 +139,11 @@ def close_charge(*, event, subject_type, subject_id, actor, reason_code, audit_a
     if payment is None:
         return None
     case = None
-    if payment.status in SETTLED and not open_due:
+    if payment.status in PAID_PAYMENT_STATUSES and not open_due:
         return None  # Paid and no refund rule: the charge simply stands.
-    if payment.status in SETTLED and _has_due_case(payment):
+    if payment.status in PAID_PAYMENT_STATUSES and _has_due_case(payment):
         return None  # Already assessed once (a disqualification, a closed team): staff own that case.
-    if payment.status in SETTLED:
+    if payment.status in PAID_PAYMENT_STATUSES:
         case = add_due_share(payment, amount=payment.amount, reason_code=reason_code, actor=actor,
                              snapshot={"event_id": event.pk})
     record(actor, audit_action, makerspace=event.makerspace, target=payment,
@@ -170,7 +171,7 @@ def close_for_cancelled_event(event, actor):
     for subject_type, subjects in owned.items():
         rows += list(Payment.objects.filter(
             makerspace=event.makerspace, subject_type=subject_type, subject_id__in=subjects,
-            status__in=(Payment.Status.PENDING, *SETTLED)).values_list("subject_type", "subject_id"))
+            status__in=(Payment.Status.PENDING, *PAID_PAYMENT_STATUSES)).values_list("pk", "subject_type", "subject_id"))
     if not rows:
         return
     actions = {"submission_fee": "event.submission.fee_closed", "team_registration": "event.team.payment_closed",
@@ -180,9 +181,10 @@ def close_for_cancelled_event(event, actor):
     def close_all():
         from apps.events.models import Event
         cancelled = Event.objects.select_related("makerspace").get(pk=event_id)
-        for subject_type, subject_id in rows:
+        for payment_id, subject_type, subject_id in rows:
             try:
                 close_charge(event=cancelled, subject_type=subject_type, subject_id=subject_id, actor=actor,
+                             payment_id=payment_id,
                              reason_code="event_cancelled", audit_action=actions[subject_type])
             except Exception:  # one provider outage never strands the others; the refund sweep recovers it
                 logger.exception("Programme charge close failed", extra={"subject_id": subject_id})

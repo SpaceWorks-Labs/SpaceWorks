@@ -1,61 +1,84 @@
-from apps.operations.cloud_jobs import bounded
 import logging
 
 from celery import shared_task
-from django.db import transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.events.models import EventSeries
+from apps.events.programme.commands import ProgrammeConflict
 from apps.events.services_series import _materialize_locked
+from apps.events.services_series_collaboration import lock_series_for_materialization
 from apps.events.notifications import notify_series_lifecycle
-from apps.makerspaces.guards import require_module_locked
-from apps.makerspaces.models import Makerspace
+from apps.events.notice_admission import run_admitted
+from apps.makerspaces.guards import require_module
 from apps.makerspaces.servability import servable_queryset
+from apps.operations.cloud_jobs import bounded
+from apps.space_controls.write_policy import fanout_context
+from apps.tenant_migration.gate_errors import SourceMigrationGateClosed, SourceMigrationGateUnavailable
 
 
 logger = logging.getLogger(__name__)
+UNAVAILABLE_SERIES = (SourceMigrationGateClosed, SourceMigrationGateUnavailable, EventSeries.DoesNotExist)
 
 
+@fanout_context("event_series_extension")
 def extend_published_series():
     from apps.makerspaces.scheduled_scope import live_space_ids
-    series_ids = servable_queryset(
+    candidates = servable_queryset(
         EventSeries.objects.filter(
             status=EventSeries.Status.PUBLISHED,
             makerspace_id__in=live_space_ids("events"),
         ),
         relation="makerspace",
-    ).order_by("pk").values_list("pk", flat=True)
-    for series_id in bounded.page(series_ids, "event-series"):
+    ).order_by("pk").values_list("pk", "makerspace_id")
+    for series_id, makerspace_id in bounded.page(candidates, "event-series"):
         try:
-            with transaction.atomic():
-                series = EventSeries.objects.select_for_update().get(pk=series_id)
-                locked_space = Makerspace.objects.select_for_update().get(
-                    pk=series.makerspace_id
-                )
-                require_module_locked(locked_space, "events")
-                series.makerspace = locked_space
-                created = _materialize_locked(series, actor=None, now=timezone.now())
-                if created:
-                    audit.record(
-                        None, "event.series_extended", makerspace=series.makerspace,
-                        target=series, meta={"created_ids": [row.pk for row in created]},
-                    )
-        except Exception as exc:  # noqa: BLE001 - one bad legacy rule must not stop others
-            code = getattr(exc, "default_code", exc.__class__.__name__)
-            code = str(code)[:64]
-            logger.exception("event series extension failed", extra={"series_id": series_id})
-            with transaction.atomic():
-                series = EventSeries.objects.select_for_update().filter(pk=series_id).first()
-                if series is None:
-                    continue
-                series.last_generation_error_code = code
-                series.save(update_fields=("last_generation_error_code", "updated_at"))
+            _extend_series(series_id, makerspace_id)
+        except UNAVAILABLE_SERIES:
+            continue
+        except Exception as exc:  # noqa: BLE001 - keep sweeping after a per-series error
+            if _scope_changed(exc):
+                # The published row remains eligible on the next sweep.
+                logger.warning("event_series_extension_deferred",
+                               extra={"series_id": series_id, "error_code": "scope_changed"})
+            else:
+                logger.exception("event series failure recording failed", extra={"series_id": series_id})
+
+
+def _scope_changed(exc):
+    return isinstance(exc, ProgrammeConflict) and str(exc.detail.get("code")) == "scope_changed"
+
+
+def _extend_series(series_id, makerspace_id):
+    try:
+        now = timezone.now()
+        with lock_series_for_materialization(series_id, makerspace_id, now=now) as series:
+            if series.status != EventSeries.Status.PUBLISHED:
+                return
+            series.makerspace = require_module(makerspace_id, "events")
+            created = _materialize_locked(series, actor=None, now=now)
+            if created:
                 audit.record(
-                    None, "event.series_generation_failed", makerspace=series.makerspace,
-                    target=series, meta={"error_code": code},
+                    None, "event.series_extended", makerspace=series.makerspace,
+                    target=series, meta={"created_ids": [row.pk for row in created]},
                 )
-                notify_series_lifecycle(series, "series_generation_failed")
+    except UNAVAILABLE_SERIES:
+        raise
+    except Exception as exc:  # noqa: BLE001 - record legacy generation errors under fresh admission
+        if _scope_changed(exc):
+            raise
+        code = str(getattr(exc, "default_code", exc.__class__.__name__))[:64]
+        logger.exception("event series extension failed", extra={"series_id": series_id})
+        with lock_series_for_materialization(series_id, makerspace_id, now=None) as series:
+            if series.status != EventSeries.Status.PUBLISHED:
+                return
+            series.last_generation_error_code = code
+            series.save(update_fields=("last_generation_error_code", "updated_at"))
+            audit.record(
+                None, "event.series_generation_failed", makerspace=series.makerspace,
+                target=series, meta={"error_code": code},
+            )
+            run_admitted(series, lambda: notify_series_lifecycle(series, "series_generation_failed"))
 
 
 @shared_task

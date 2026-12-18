@@ -1,4 +1,5 @@
 """Organizer team reads expose operational roster state, never member answers."""
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
@@ -30,19 +31,24 @@ class OrganizerTeamPageSerializer(serializers.Serializer):
     results = OrganizerTeamSerializer(many=True)
 
 
-def project(row):
+def project(row, *, member_count=None):
+    if member_count is None:
+        member_count = row.memberships.filter(state="active").count()
     return {"id": row.pk, "event_id": row.event_id, "version": row.version,
-        "name": row.name, "state": row.state, "member_count": row.memberships.filter(state="active").count(),
+        "name": row.name, "state": row.state, "member_count": member_count,
         "eligibility_issue": row.eligibility_issue, "roster_hash": row.roster_hash, "allowed_actions": []}
 
 
 class OrganizerTeamListView(AdminView):
     permission = "manage_team"
 
-    @extend_schema(tags=["Event programme teams"], responses={200: OrganizerTeamPageSerializer, **ERRORS})
+    @extend_schema(summary="List event teams", tags=["Event programme teams"], responses={200: OrganizerTeamPageSerializer, **ERRORS})
     def get(self, request, pk):
         event, _ = self.team_admin_target(request, pk)
-        return paginated(request, HackathonTeam.objects.filter(event=event).order_by("pk"), project)
+        rows = HackathonTeam.objects.filter(event=event).annotate(
+            active_member_count=Count("memberships", filter=Q(memberships__state="active")),
+        ).order_by("pk")
+        return paginated(request, rows, lambda row: project(row, member_count=row.active_member_count))
 
 
 class OrganizerTeamMemberSerializer(serializers.Serializer):
@@ -58,8 +64,8 @@ class OrganizerTeamDetailSerializer(OrganizerTeamSerializer):
 def project_detail(row):
     """E-F4: the active roster for "move member". Names come only from the member's own team profile."""
     from .team_projection import profile
-    members = row.memberships.filter(state="active").order_by("joined_at", "pk")
-    return {**project(row), "members": [{"member_id": m.member_id, "is_leader": m.member_id == row.leader_id,
+    members = list(row.memberships.filter(state="active").order_by("joined_at", "pk"))
+    return {**project(row, member_count=len(members)), "members": [{"member_id": m.member_id, "is_leader": m.member_id == row.leader_id,
                                          "display_name": (profile(row.event_id, m.member_id) or {}).get("display_name", "")}
                                         for m in members]}
 
@@ -67,7 +73,7 @@ def project_detail(row):
 class OrganizerTeamDetailView(AdminView):
     permission = "manage_team"
 
-    @extend_schema(tags=["Event programme teams"], responses={200: OrganizerTeamDetailSerializer, **ERRORS})
+    @extend_schema(summary="Read an event team roster", tags=["Event programme teams"], responses={200: OrganizerTeamDetailSerializer, **ERRORS})
     def get(self, request, pk, team_id):
         event, _ = self.team_admin_target(request, pk)
         return Response(project_detail(get_object_or_404(HackathonTeam, event=event, pk=team_id)))

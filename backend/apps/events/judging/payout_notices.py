@@ -46,15 +46,17 @@ def _paid_text(payout):
 
 
 def payout_eligible(envelope):
-    from apps.makerspaces.platform import module_enabled
+    from apps.makerspaces.platform import feature_enabled, module_enabled
     from apps.makerspaces.servability import is_servable
+    from .feature import PRIZE_PAYOUTS
     from .models_payouts import HackathonPrizePayout
     row = HackathonPrizePayout.objects.select_related("event__makerspace").filter(
-        pk=envelope.context.get("payout_id"), kind="payout").first()
+        pk=envelope.context.get("payout_id"), event_id=envelope.context.get("event_id"), kind="payout").first()
     return bool(row and str(row.pk) == str(envelope.source_id) and row.recipient_id == envelope.recipient_id
                 and not HackathonPrizePayout.objects.filter(reverses=row).exists()
                 and row.event.makerspace_id == envelope.makerspace_id and envelope.audience == "requester"
-                and is_servable(row.event.makerspace) and module_enabled(row.event.makerspace, "events"))
+                and is_servable(row.event.makerspace) and module_enabled(row.event.makerspace, "events")
+                and feature_enabled(row.event.makerspace, PRIZE_PAYOUTS))
 
 
 def register():

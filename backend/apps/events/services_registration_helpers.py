@@ -46,13 +46,15 @@ def _quote(event, member, ticket, invite_code, promo_code, *, actor, admission_l
             "quoted_amount": amount - discount, "discount_amount": discount + member_saving}
 
 
-def _existing_registration(event, member, normalized_email, generation, event_hash):
+def _existing_registration(event, member, normalized_email, generation, event_hash, *, lock=True):
     from django.db.models import Case, Value, When
 
-    rows = EventRegistration.objects.select_for_update().filter(event=event).order_by(
+    rows = EventRegistration.objects.filter(event=event).order_by(
         Case(When(status=EventRegistration.Status.CANCELLED, then=Value(1)), default=Value(0)),
         "-created_at", "-pk",
     )
+    if lock:
+        rows = rows.select_for_update()
     own = rows.filter(member=member).first() if member is not None else None
     if own and own.status != EventRegistration.Status.CANCELLED:
         return own

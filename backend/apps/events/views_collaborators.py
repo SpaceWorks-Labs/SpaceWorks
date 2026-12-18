@@ -31,6 +31,7 @@ COLLABORATION_ERRORS = {
     400: OpenApiResponse(ErrorSerializer, description="Invalid collaboration request."),
     403: OpenApiResponse(ErrorSerializer, description="Event management access denied."),
     404: OpenApiResponse(ErrorSerializer, description="Event collaboration not found."),
+    423: OpenApiResponse(ErrorSerializer, description="A makerspace being changed is frozen or read-only."),
 }
 
 
@@ -143,9 +144,9 @@ class EventCollaborationRemoveView(APIView):
             .distinct(),
             pk=pk,
         )
+        _manageable_event(request.user, collaboration.event_id)
         if collaboration.source_series_collaboration_id:
             raise UseSeriesCollaborators()
-        _manageable_event(request.user, collaboration.event_id)
         collaborator_services.remove_collaborator(pk, actor=request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 

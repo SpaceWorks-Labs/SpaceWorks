@@ -4,6 +4,7 @@ from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
 from apps.audit.services import record
+from apps.core.lock_order import lock_domain_parent
 from apps.makerspaces.guards import require_module_locked
 from apps.makerspaces.event_asset_transaction import event_asset_transaction
 
@@ -27,10 +28,10 @@ def locked_target(target, actor, permission):
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(target.makerspace_id)
     if isinstance(target, Event):
-        series_id = Event.objects.values_list("series_id", flat=True).get(pk=target.pk)
-        if series_id:
-            EventSeries.objects.select_for_update().get(pk=series_id)
-    target = type(target).objects.select_for_update().get(pk=target.pk)
+        from .services_core import _locked_event
+        target = _locked_event(target.pk)
+    else:
+        target = lock_domain_parent((target.makerspace_id,), EventSeries.objects.all(), role="write", strength="update").get(pk=target.pk)
     target.makerspace = require_module_locked(target.makerspace, "events")
     actor = lock_authority(actor, target)
     reject_platform(actor, tenant=True)
@@ -226,7 +227,8 @@ def set_release_locked(target, *, actor, released, revision):
             raise ValidationError({"revision": gettext("Save a draft before releasing it.")})
         validate_snapshot_window(target, page.draft_revision)
         if isinstance(target, EventSeries):
-            for occurrence in target.occurrences.filter(website_page__isnull=True).select_for_update(of=("self",)).order_by("pk"):
+            occurrences = target.occurrences.filter(website_page__isnull=True)
+            for occurrence in lock_domain_parent((target.makerspace_id,), occurrences, role="write", strength="update"):
                 validate_snapshot_window(occurrence, page.draft_revision, inherited=True)
         page.published_revision = page.draft_revision
         page.save(update_fields=["published_revision"])

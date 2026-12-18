@@ -25,12 +25,12 @@ class EventPrefillContexts:
         if event is None:
             raise Http404
         require_event(event)
-        kind, source = selector["subject_kind"], None
+        kind = selector["subject_kind"]
         if kind == "role_assignment":
             posting = require_role_audience(actor_id=actor_id, event_id=event.pk, posting_id=selector.get("posting_id"))
             schema = posting.form_schema
-            source = EventRoleAssignment.objects.filter(event=event, member=actor, posting=posting,
-                state__in=("draft", "proposed", "applied", "approved")).first()
+            rows = EventRoleAssignment.objects.filter(event=event, member=actor, posting=posting,
+                state__in=("draft", "proposed", "applied", "approved"))
         elif kind in ("registration", "application"):
             if "posting_id" in selector:
                 raise Http404
@@ -38,22 +38,28 @@ class EventPrefillContexts:
             if kind == "application":
                 from apps.events.hackathons.admission_transactions import require_programme
                 config = require_programme(event)
-                source = HackathonApplication.objects.filter(event=event, member=actor).first()
+                rows = HackathonApplication.objects.filter(event=event, member=actor)
                 schema = config.application_form
             else:
                 if HackathonConfig.objects.filter(event=event, enabled=True).exists():
                     raise Http404
-                source = EventRegistration.objects.filter(event=event, member=actor,
-                    status__in=("registered", "attended", "pending_approval", "waitlisted")).first()
+                rows = EventRegistration.objects.filter(event=event, member=actor,
+                    status__in=("registered", "attended", "pending_approval", "waitlisted"))
                 schema = event.custom_form
-            # A first-use context must not turn a private/draft/ended event into a
-            # vault-reading oracle. Existing owner histories keep their own reads.
-            if source is None:
-                from apps.events.website_visibility import public_events
-                if not public_events(event.makerspace).filter(pk=event.pk).exists():
-                    raise Http404
         else:
             raise Http404
+        subject_id = selector.get("subject_id")
+        if subject_id is not None:
+            rows = rows.filter(pk=subject_id)
+        source = rows.first()
+        if source is None and subject_id is not None:
+            raise Http404
+        # A first-use context must not turn a private/draft/ended event into a
+        # vault-reading oracle. Existing owner histories keep their own reads.
+        if source is None and kind != "role_assignment":
+            from apps.events.website_visibility import public_events
+            if not public_events(event.makerspace).filter(pk=event.pk).exists():
+                raise Http404
         if not isinstance(schema, dict) or schema.get("schema_version") != 2:
             raise Http404
         from apps.forms_schema import validate_form_schema

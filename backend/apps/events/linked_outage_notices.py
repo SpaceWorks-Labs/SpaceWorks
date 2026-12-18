@@ -70,7 +70,8 @@ def _live(envelope):
     from .models import Event
     event = Event.objects.select_related("makerspace").filter(
         pk=envelope.source_id, makerspace_id=envelope.makerspace_id).first()
-    if event is None or envelope.event != EVENT or not _on(event.makerspace):
+    if (event is None or envelope.event != EVENT or not _on(event.makerspace)
+            or event.status not in (Event.Status.DRAFT, Event.Status.PUBLISHED)):
         return None
     if envelope.context.get("event_id") != event.pk or envelope.context.get("change") != CHANGE:
         return None
@@ -81,7 +82,7 @@ def _live(envelope):
     from apps.maintenance.models import RoomOutage
     outage = RoomOutage.objects.filter(pk=envelope.context.get("outage_id"), room_id=booking.space_id,
                                        ended_at__isnull=True).first()
-    if outage is None or envelope.revision != _version(outage, event):
+    if outage is None or event.ends_at <= outage.started_at or envelope.revision != _version(outage, event):
         return None
     return event
 

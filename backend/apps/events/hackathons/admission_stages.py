@@ -62,9 +62,11 @@ def validate_criteria(criteria):
         fail("invalid_criteria", gettext("Use at most %(max)s criteria.") % {"max": MAX_CRITERIA}, status=400)
     keys = set()
     for row in criteria:
-        if (not isinstance(row, dict) or set(row) - {"key", "label", "guidance"} or not KEY.match(str(row.get("key", "")))
-                or not str(row.get("label", "")).strip() or len(str(row["label"])) > 120
-                or len(str(row.get("guidance", ""))) > 500 or row["key"] in keys):
+        if (not isinstance(row, dict) or set(row) - {"key", "label", "guidance"}
+                or not isinstance(row.get("key"), str) or not KEY.fullmatch(row["key"])
+                or not isinstance(row.get("label"), str) or not row["label"].strip() or len(row["label"]) > 120
+                or not isinstance(row.get("guidance", ""), str) or len(row.get("guidance", "")) > 500
+                or row["key"] in keys):
             fail("invalid_criteria", gettext("Each criterion needs a unique key and a label; scores run from 1 to 5."), status=400)
         keys.add(row["key"])
     return criteria

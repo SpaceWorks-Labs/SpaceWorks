@@ -22,6 +22,7 @@ from django.db.models import Q
 from django.db.models.signals import post_save
 
 from .guest_pass_adapter import CANCEL_REASON, FEATURE, ensure_event_pass, operation_id
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +31,7 @@ def _holds_items(guest_pass):
     from apps.hardware_requests.models import HardwareRequest
     return HardwareRequest.objects.filter(
         makerspace_id=guest_pass.makerspace_id, requester_id=guest_pass.holder_id,
-        status__in=(HardwareRequest.Status.ISSUED, HardwareRequest.Status.PARTIALLY_RETURNED)).exists()
+        status__in=ACTIVE_LOAN_STATUSES).exists()
 
 
 def _checked_in(guest_pass):
@@ -59,8 +60,10 @@ def release_event_pass(registration_id):
         if guest_pass is None:
             return None
         if _checked_in(guest_pass) or _holds_items(guest_pass):
-            audit.record(None, "membership.guest_pass_kept_on_cancel", makerspace=space, target=guest_pass,
-                         meta={"registration_id": registration.pk})
+            from apps.core.lock_order import makerspace_write_boundary
+            with makerspace_write_boundary((space.pk,), role="write"):
+                audit.record(None, "membership.guest_pass_kept_on_cancel", makerspace=space, target=guest_pass,
+                             meta={"registration_id": registration.pk})
             return guest_pass
         return revoke_pass(None, guest_pass, reason=CANCEL_REASON)
     except Exception:

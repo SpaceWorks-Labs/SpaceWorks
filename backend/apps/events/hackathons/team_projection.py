@@ -39,10 +39,14 @@ def project_team(team, *, actor, config, finder=False):
     if actor.pk not in {m.member_id for m in members}:
         fail("not_found", gettext("Not found."), status=404)
     leader = team.leader_id == actor.pk
+    from .team_workflow import roster_is_open
+    forming = roster_is_open(config, team)
     actions = []
     if team.state == "forming":
-        actions = ["leave", "comment"] + (["edit", "invite", "accept", "decline", "lock", "cancel"] if leader else [])
-    actions += moderation_actions(team, leader=leader, forming="leave" in actions)
+        actions = ["leave", "comment"] if forming else ["comment"]
+        if leader:
+            actions += ["edit", "invite", "accept", "decline", "lock", "cancel"] if forming else ["decline", "lock"]
+    actions += moderation_actions(team, leader=leader, forming=forming)
     return {"id": team.pk, "event_id": team.event_id, "version": team.version,
             "state": team.state, "name": team.name, "allowed_actions": actions,
             "leader_member_id": team.leader_id, "team_mode": config.team_mode,

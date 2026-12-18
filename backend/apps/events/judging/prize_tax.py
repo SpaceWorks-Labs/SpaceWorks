@@ -15,7 +15,6 @@ from decimal import ROUND_HALF_UP, Decimal
 from apps.payments.donations.tax_receipts import PAN_RE, mask_pan, normalize_pan
 
 __all__ = ("PAN_RE", "mask_pan", "normalize_pan", "proposed_tds", "tax_settings", "clean_pan")
-CENT = Decimal("0.01")
 
 
 def tax_settings(makerspace):

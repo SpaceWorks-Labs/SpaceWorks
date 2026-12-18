@@ -48,7 +48,8 @@ def invite(*, event_id, team_id, actor, data):
             return None, None
         deadline = min(timezone.now() + timedelta(days=7), ctx.event.ends_at)
         if ctx.config.team_lock_at:
-            deadline = min(deadline, ctx.config.team_lock_at)
+            roster_deadline = max(ctx.config.team_lock_at, team.roster_reopened_until or ctx.config.team_lock_at)
+            deadline = min(deadline, roster_deadline)
         email = data.get("email", "").strip().lower()
         row = HackathonTeamInvite.objects.create(team=team, token_digest=digest(token, purpose="token"),
             email_digest=digest(email, purpose="email") if email else "", expires_at=deadline, created_by=actor)

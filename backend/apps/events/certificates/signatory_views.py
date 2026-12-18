@@ -3,6 +3,7 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
+from rest_framework.exceptions import NotFound
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -50,13 +51,15 @@ class SignatoryListView(APIView):
         context = {"request": request, "makerspace_id": event.makerspace_id}
         return private(Response(CertificateSignatoryStateSerializer(state(event), context=context).data, status=status))
 
-    @extend_schema(tags=TAGS, responses={200: CertificateSignatoryStateSerializer, **ERRORS},
+    @extend_schema(summary="List certificate signatories and approvals",
+                   tags=TAGS, responses={200: CertificateSignatoryStateSerializer, **ERRORS},
                    description="Signatories, the approval switch and each current design's approvals. "
                                "Requires edit_details and events.certificate_designer.")
     def get(self, request, pk):
         return self._respond(request, _event(request, pk))
 
-    @extend_schema(tags=TAGS, request=CertificateSignatoryWriteSerializer, responses={200: CertificateSignatoryStateSerializer, **ERRORS},
+    @extend_schema(summary="Save a certificate signatory",
+                   tags=TAGS, request=CertificateSignatoryWriteSerializer, responses={200: CertificateSignatoryStateSerializer, **ERRORS},
                    description="Add or change the signatory in one slot (1-3). A change asks for fresh approvals.")
     def post(self, request, pk):
         event = _event(request, pk)
@@ -70,7 +73,8 @@ class SignatoryDetailView(SignatoryListView):
     # Collection GET/POST accept no slot. Never dispatch those inherited handlers here.
     http_method_names = ["delete"]
 
-    @extend_schema(request=None, tags=TAGS, responses={200: CertificateSignatoryStateSerializer, **ERRORS,
+    @extend_schema(summary="Remove a certificate signatory",
+                   request=None, tags=TAGS, responses={200: CertificateSignatoryStateSerializer, **ERRORS,
                    405: OpenApiResponse(ERRORS[404], description="method_not_allowed; Allow: DELETE.")},
                    description="Remove a signatory. 409 signatory_in_use while a current design prints them. "
                                "DELETE only; other methods return typed 405 method_not_allowed with Allow: DELETE.")
@@ -81,7 +85,8 @@ class SignatoryDetailView(SignatoryListView):
 
 
 class SignatoryPolicyView(SignatoryListView):
-    @extend_schema(tags=TAGS, request=CertificateSignatoryPolicySerializer, responses={200: CertificateSignatoryStateSerializer, **ERRORS},
+    @extend_schema(summary="Set the signatory approval requirement",
+                   tags=TAGS, request=CertificateSignatoryPolicySerializer, responses={200: CertificateSignatoryStateSerializer, **ERRORS},
                    description="Require (or stop requiring) every printed signatory to approve a design before "
                                "its certificates render or are emailed. Default off.")
     def post(self, request, pk):
@@ -95,7 +100,8 @@ class SignatoryPolicyView(SignatoryListView):
 class SignatoryCandidatesView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, responses={200: CertificateSignatoryCandidateSerializer(many=True), **ERRORS},
+    @extend_schema(summary="Search eligible signatory accounts",
+                   tags=TAGS, responses={200: CertificateSignatoryCandidateSerializer(many=True), **ERRORS},
                    parameters=[OpenApiParameter("q", str, required=True, description="At least two characters.")],
                    description="Active accounts of this space a signatory can be linked to (at most 10).")
     def get(self, request, pk):
@@ -119,7 +125,8 @@ class SignatoryCandidatesView(APIView):
 class MemberApprovalListView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=TAGS, responses={200: CertificatePendingApprovalSerializer(many=True), **ERRORS},
+    @extend_schema(summary="List my certificate design approvals",
+                   tags=TAGS, responses={200: CertificatePendingApprovalSerializer(many=True), **ERRORS},
                    description="Certificate designs that print your signature in this space, approved or waiting.")
     def get(self, request, makerspace_id):
         require_member_space(request.user, makerspace_id)
@@ -130,7 +137,8 @@ class MemberApprovalPreviewView(APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [CredentialRenderThrottle]
 
-    @extend_schema(tags=TAGS, responses={(200, "application/pdf"): OpenApiResponse(OpenApiTypes.BINARY), **ERRORS},
+    @extend_schema(summary="Preview a certificate design for approval",
+                   tags=TAGS, responses={(200, "application/pdf"): OpenApiResponse(OpenApiTypes.BINARY), **ERRORS},
                    description="The design you are asked to approve, rendered with a sample recipient.")
     def get(self, request, makerspace_id, signatory_id, revision_id):
         from types import SimpleNamespace
@@ -138,13 +146,15 @@ class MemberApprovalPreviewView(APIView):
         from apps.events.certificate_rendering import render_certificate_pdf
         from apps.events.certificate_templates import issuance_layout
         from .merge import sample_merge
-        from .signatories import preview_signatures
+        from .signatories import preview_signatures, printed_slots
         from .signatory_models import EventCertificateSignatory
         require_member_space(request.user, makerspace_id)
         signatory = get_object_or_404(EventCertificateSignatory.objects.select_related("event__makerspace"),
                                       pk=signatory_id, member=request.user, event__makerspace_id=makerspace_id)
         event = signatory.event
         revision = get_object_or_404(event.certificate_template_revisions.select_related("artwork"), pk=revision_id)
+        if signatory.slot not in printed_slots(revision.parameters):
+            raise NotFound()
         snapshot = issuance_layout(revision)
         snapshot["merge"] = sample_merge(revision.certificate_kind or "attendance")
         preview_signatures(event, snapshot)
@@ -159,7 +169,8 @@ class MemberApprovalPreviewView(APIView):
 class MemberApproveView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=TAGS, request=CertificateApproveSerializer, responses={200: CertificateApprovalResultSerializer, **ERRORS},
+    @extend_schema(summary="Approve a certificate design",
+                   tags=TAGS, request=CertificateApproveSerializer, responses={200: CertificateApprovalResultSerializer, **ERRORS},
                    description="Approve a design that prints your signature, with your current name, title and image.")
     def post(self, request, makerspace_id, signatory_id):
         from .signatory_models import EventCertificateSignatory

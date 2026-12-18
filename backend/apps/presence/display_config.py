@@ -16,8 +16,8 @@ def _choice(values, key, allowed):
 
 
 def clean_panels(panels):
-    if (not isinstance(panels, list) or not panels or len(set(panels)) != len(panels)
-            or any(p not in PANELS for p in panels)):
+    if (not isinstance(panels, list) or not panels or any(p not in PANELS for p in panels)
+            or len(set(panels)) != len(panels)):
         raise PresenceError("invalid_panels", gettext("Choose at least one valid panel, each once."))
     return panels
 

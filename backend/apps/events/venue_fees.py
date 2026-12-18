@@ -22,6 +22,7 @@ from .feature_gates import require_feature
 from .models import EventVenueFee
 from .models_booking_decision import EventBookingDecision
 from .orders_errors import OrderRefused
+from apps.bookings.constants import LIVE_BOOKING_STATUSES
 
 FIELDS = ("payer", "organization", "room", "mode", "basis", "amount")
 
@@ -60,7 +61,7 @@ def refuse_room_already_booked(event, room):
     if room is None:
         return
     clash = Booking.objects.filter(
-        space=room, is_house=False, status__in=(Booking.Status.PENDING, Booking.Status.CONFIRMED),
+        space=room, is_house=False, status__in=LIVE_BOOKING_STATUSES,
         starts_at__lt=event.ends_at, ends_at__gt=event.starts_at,
     ).order_by("starts_at", "id").values_list("pk", flat=True).first()
     if clash is not None:

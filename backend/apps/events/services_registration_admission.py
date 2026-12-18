@@ -20,7 +20,7 @@ def _application(application_id, registration_id, locks):
                             registration_id=registration_id)
     if app.member_id not in locks.account_ids:
         raise RuntimeError("Declare the application owner before acquiring event locks.")
-    row = get_object_or_404(EventRegistration.objects.select_for_update(),
+    row = get_object_or_404(EventRegistration.objects.select_for_update(no_key=True),
                             pk=registration_id, event_id=locks.event_id, member_id=app.member_id)
     return app, row
 
@@ -112,9 +112,10 @@ def create_pending_locked(*, event, member, selection, contacts, prepared, subje
 def _require_reusable(row):
     from apps.payments.models import Payment
     had_seat = row.status == "cancelled" and row.status_before_cancel not in ("pending_approval", "waitlisted")
-    if (had_seat and (row.quoted_amount or 0) > 0) or Payment.objects.filter(
-            makerspace_id=row.event.makerspace_id, subject_type=Payment.SubjectType.EVENT_REGISTRATION,
-            subject_id=row.pk).exists():
+    if hasattr(row, "order_seat") or (had_seat and (row.quoted_amount or 0) > 0) or Payment.objects.filter(
+            makerspace_id=row.event.makerspace_id, subject_id=row.pk,
+            subject_type__in=(Payment.SubjectType.EVENT_REGISTRATION, Payment.SubjectType.EVENT_DEPOSIT),
+    ).exists():
         fail("paid_registration_retained", gettext("A paid registration cannot be reused. Contact staff."))
 
 
@@ -136,12 +137,14 @@ def transition_locked(*, application_id, registration_id, transition, actor, rea
     app, row = _application(application_id, registration_id, locks)
     event = row.event
     targets = {"offer": "pending_approval", "waitlist": "waitlisted", "confirm": "registered",
-               "reject": "rejected", "cancel": "cancelled", "event_cancel": "cancelled", "reopen": "pending_approval"}
+               "reject": "rejected", "cancel": "cancelled", "event_cancel": "cancelled",
+               "reopen": "pending_approval", "cohort_reset": "pending_approval"}
     allowed = {"offer": ("pending_approval", "waitlisted"), "waitlist": ("pending_approval", "waitlisted"),
                "confirm": ("pending_approval",), "reject": ("pending_approval", "waitlisted"),
                "cancel": ("pending_approval", "waitlisted", "registered"),
                "event_cancel": ("pending_approval", "waitlisted", "registered", "attended"),
-               "reopen": ("pending_approval", "waitlisted", "registered", "cancelled", "rejected")}
+               "reopen": ("pending_approval", "waitlisted", "registered", "cancelled", "rejected"),
+               "cohort_reset": ("waitlisted",)}
     if transition not in targets:
         fail("invalid_transition", gettext("Unknown admission transition."))
     target, old = targets[transition], row.status
@@ -150,6 +153,11 @@ def transition_locked(*, application_id, registration_id, transition, actor, rea
         return row.pk
     if old not in allowed[transition]:
         fail("admission_mapping_conflict", gettext("The registration no longer matches this application."))
+    if transition == "cohort_reset":
+        if app.state != "waitlisted" or not app.cohort_id or app.cohort.event_id != event.pk:
+            fail("admission_mapping_conflict", gettext("The registration no longer matches this application."))
+        _require_reusable(row)
+        row.waitlist_position_at = None
     if transition == "reopen":
         if old in ("registered", "waitlisted", "pending_approval"):
             from .event_authority import require
@@ -175,7 +183,10 @@ def transition_locked(*, application_id, registration_id, transition, actor, rea
         record_cancellation(row, now=timezone.now())
     elif transition == "reopen":
         row.cancelled_at, row.status_before_cancel = None, ""
-    row.save(update_fields=["status", "version", "cancelled_at", "status_before_cancel"])
+    update_fields = ["status", "version", "cancelled_at", "status_before_cancel"]
+    if transition == "cohort_reset":
+        update_fields.append("waitlist_position_at")
+    row.save(update_fields=update_fields)
     calendar_registration_changed(row)
     if transition == "reopen":
         from .credentials.workflow import revoke_locked
@@ -196,7 +207,7 @@ def transition_locked(*, application_id, registration_id, transition, actor, rea
         _audit(event, actor, "event.registration_approval_requested", row, meta)
     elif transition == "confirm":
         _audit(event, actor, "event.registration_approved", row, meta)
-    elif transition in ("waitlist", "reopen"):
+    elif transition in ("waitlist", "reopen", "cohort_reset"):
         _audit(event, actor, "event.registration_created", row, meta)
     elif transition == "reject":
         _audit(event, actor, "event.registration_rejected", row, meta)

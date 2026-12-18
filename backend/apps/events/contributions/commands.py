@@ -74,8 +74,10 @@ def run(*, actor, event_id, operation_id, payload, action, feature, permission,
             require_feature(fresh.makerspace, feature)
             adapter.require_event_feature(event_id=fresh.pk, feature=feature)
 
-    with write_boundary(event, actor=actor, account_ids=accounts,
-                        command=capability_command, capability_context={"feature": feature}, revalidate=revalidate):
+    with write_boundary(event, lock_only_tenants=(),
+        pii_tenants=(event.makerspace_id,), write_tenants=(event.makerspace_id,),
+        actor=actor, account_ids=accounts,
+        command=capability_command, capability_context={"feature": feature}, revalidate=revalidate):
         with transaction.atomic():
             event = Event.objects.get(pk=event_id)
             event.makerspace = require_module_locked(event.makerspace_id, "events")
@@ -89,7 +91,7 @@ def run(*, actor, event_id, operation_id, payload, action, feature, permission,
             # membership in account_ids is also proof of this authority fence.
             for authority_id in accounts:
                 adapter.lock_authority_locked(actor_id=authority_id, event_id=event.pk, locks=locks)
-            actor = User.objects.filter(pk=actor.pk).first()
+            actor = carry_claim_context(actor, User.objects.filter(pk=actor.pk).first())
             if not event_authority._active(actor):
                 raise ProgrammeError("account_inactive", gettext("An active account is required."), status=403)
             if permission is not False:

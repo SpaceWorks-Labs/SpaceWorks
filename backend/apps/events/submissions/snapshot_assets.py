@@ -5,8 +5,9 @@ from .errors import SubmissionError
 
 
 def require_ready_for_snapshot(*, asset_ids, owner_team_id, event_id):
-    if (not isinstance(asset_ids, tuple) or len(asset_ids) > 100 or len(set(asset_ids)) != len(asset_ids)
-            or any(type(value) is not int or value < 1 for value in asset_ids)):
+    if (not isinstance(asset_ids, tuple) or len(asset_ids) > 100
+            or any(type(value) is not int or value < 1 for value in asset_ids)
+            or len(set(asset_ids)) != len(asset_ids)):
         raise SubmissionError("invalid_assets")
     rows = list(SubmissionAsset.objects.filter(pk__in=asset_ids, team_id=owner_team_id, event_id=event_id))
     now = timezone.now()

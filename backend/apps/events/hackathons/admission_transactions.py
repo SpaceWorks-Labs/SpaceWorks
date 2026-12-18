@@ -151,7 +151,9 @@ def command(*, event_id, actor, data, action, permission=None, owner=False, acco
             require_review_owner(fresh, target, live)
 
     with ExitStack() as stack:
-        stack.enter_context(write_boundary(event, actor=actor, tenant_ids=tenants, account_ids=accounts,
+        stack.enter_context(write_boundary(event, lock_only_tenants=tenants,
+            pii_tenants=(event.makerspace_id,), write_tenants=(event.makerspace_id,),
+            actor=actor, account_ids=accounts,
             command=capability_command, capability_context=capability_context, revalidate=revalidate))
         held = current_locks(event_id)
         tenants, accounts = held.tenant_ids, held.account_ids

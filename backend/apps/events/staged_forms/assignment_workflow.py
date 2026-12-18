@@ -119,6 +119,7 @@ def reopen_participation_locked(row, values):
     response.save()
     record(None, "event.stage_form.reopened", makerspace=row.event.makerspace, target=row,
            meta={"assignment_id": row.pk, "stage_form_id": row.stage_form_id, "new_state": row.state,
+                 "assignment_version": row.version,
                  "old_due_at": old_due.isoformat(), "new_due_at": row.effective_due_at.isoformat(),
                  "due_revision": row.due_revision, "old_pinned_form_revision_id": old_revision_id,
                  "new_pinned_form_revision_id": row.pinned_form_revision_id, "reason_code": "participation_resumed"})

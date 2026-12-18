@@ -98,10 +98,13 @@ def transition(*, event_id, actor, data, stage_form_id, publish):
             return ctx.replay
         row = EventStageForm.objects.select_for_update().get(pk=stage_form_id, event=ctx.event)
         ctx.cas(row)
-        validate_definition(row, ctx.event, ctx.actor)
-        require(row.current_revision_id is not None, "stage_form_revision_required")
-        require_stage_schema(row.current_revision.schema)
         require(row.state != "retired" if publish else row.state == "published", "invalid_stage_transition")
+        if publish:
+            validate_definition(row, ctx.event, ctx.actor)
+            require(row.current_revision_id is not None, "stage_form_revision_required")
+            require_stage_schema(row.current_revision.schema)
+        elif row.missed_action == "block":
+            require(event_authority.can_manage_grants(ctx.actor, ctx.event), "full_manager_required", status=403)
         row.state, row.version = ("published" if publish else "retired"), row.version + 1
         if publish:
             row.published_at = timezone.now()
@@ -126,7 +129,8 @@ def activate_locked(*, definition, subject, locks, due_at=None):
     pinned = existing.pinned_form_revision if reopening else definition.current_revision
     require_stage_schema(pinned.schema)
     if existing and not reopening:
-        if existing.state != "cancelled" and not StageFormResponse.objects.filter(assignment=existing).exists():
+        if (existing.state != "cancelled" and not existing.imported_paused
+                and not StageFormResponse.objects.filter(assignment=existing).exists()):
             response = StageFormResponse.objects.create(assignment=existing, event=subject.event,
                 owner_member_id=subject.owner_member_id, form_revision=existing.pinned_form_revision,
                 answer_event_date_revision=subject.event.event_date_revision)
@@ -157,7 +161,6 @@ def activate_locked(*, definition, subject, locks, due_at=None):
             "audience", "opening_mode", "opening_offset_seconds", "due_mode", "due_after_seconds", "due_event_offset_seconds",
             "reminder_offsets")}, "opens_at": policy.opens_at.isoformat() if policy.opens_at else None,
             "due_at": policy.due_at.isoformat() if policy.due_at else None,
-            "registration_created_at": subject.registration.created_at.isoformat() if subject.registration else None,
             "lock_suppressed_through_rank": reached_rank(subject, now) if allow_current_stage else -1},
         state="scheduled" if opening > now else "open" if now < due else "overdue")
     if reopening:
@@ -187,7 +190,7 @@ def reconcile_deadlines_locked(*, event, now, locks, owner_ids=None):
     for owner_id in owner_ids:
         reconcile_participant_locked(subject=resolve_participant(event=event, owner_id=owner_id), locks=locks, now=now)
     for row in StageFormAssignment.objects.select_for_update().filter(event=event,
-        owner_member_id__in=owner_ids).exclude(state="cancelled").order_by("pk"):
+        owner_member_id__in=owner_ids, imported_paused=False).exclude(state="cancelled").order_by("pk"):
         response = StageFormResponse.objects.select_for_update().filter(assignment=row).first()
         if now >= row.effective_due_at:
             if response:

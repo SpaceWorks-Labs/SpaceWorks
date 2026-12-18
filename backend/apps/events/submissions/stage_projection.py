@@ -37,7 +37,7 @@ def deadline_warning(event, stage):
     if not stage.deadline:
         return None
     local = stage.deadline.astimezone(ZoneInfo(event.timezone_name))
-    return "ambiguous_deadline_time" if local.minute == 0 and local.hour in (0, 12) else None
+    return "ambiguous_deadline_time" if local.hour in (0, 12) and not (local.minute or local.second or local.microsecond) else None
 
 
 def staff_stage(event, stage):

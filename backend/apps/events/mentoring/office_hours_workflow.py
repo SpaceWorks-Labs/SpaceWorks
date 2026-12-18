@@ -1,6 +1,5 @@
 """Team-place allocation shares C's locked helper, never volunteer signup counts."""
 from django.utils.translation import gettext
-from datetime import timedelta
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from apps.events.contributions import commands
@@ -70,7 +69,7 @@ def book(*, actor, event_id, slot_id, payload):
         assignment, profile = policy.mentor_for(mentor.member, event, at=slot.starts_at, assignment_id=mentor.pk)
         from .models_queue import MentorProfile
         profile = MentorProfile.objects.select_for_update().get(pk=profile.pk, event=event)
-        if not policy.in_windows(profile.availability or mentor.availability, slot.ends_at - timedelta(microseconds=1)):
+        if not policy.covers_interval(profile.availability or mentor.availability, slot.starts_at, slot.ends_at):
             raise ProgrammeError("booking_conflict", gettext("The mentor is unavailable."))
         if team_id is None:
             if mentor.member_id == actor.pk:

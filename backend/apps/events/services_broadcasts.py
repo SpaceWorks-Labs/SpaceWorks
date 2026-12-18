@@ -13,21 +13,19 @@ from apps.encryption.write_fence import assert_mapped_write_allowed
 from apps.makerspaces.guards import require_module_locked
 from apps.tenant_migration.gate_runtime import assert_write_allowed
 from .broadcasts import PLACEHOLDERS, authorize
-from .models import Event, EventSeries
+from .models import Event
 from .models_broadcasts import EventBroadcast
 from .services_write_boundary import write_boundary
+from apps.events.services_core import lock_event_parent
 from .services_preflight import fresh_actor
 
 
-def locked_event(event, actor=None):
+def locked_event(event, actor=None, *, strength="no_key"):
     assert_write_allowed(event.makerspace_id)
     assert_mapped_write_allowed(event.makerspace_id)
-    original_space_id = event.makerspace_id
-    series_id = Event.objects.values_list("series_id", flat=True).get(pk=event.pk)
-    if series_id:
-        EventSeries.objects.select_for_update().get(pk=series_id)
-    event = Event.objects.select_for_update().get(pk=event.pk)
-    if event.makerspace_id != original_space_id or event.series_id != series_id:
+    seed = Event.objects.only("makerspace_id", "series_id").get(pk=event.pk, makerspace_id=event.makerspace_id)
+    event = lock_event_parent(seed, strength=strength).first()
+    if event is None:
         from .programme.commands import ProgrammeConflict
         raise ProgrammeConflict("scope_changed", gettext("The event scope changed. Retry the operation."))
     event.makerspace = require_module_locked(event.makerspace_id, "events")
@@ -41,13 +39,15 @@ def locked_event(event, actor=None):
 def compose(event, actor, **values):
     def standing(fresh):
         authorize(EventBroadcast(event=fresh, makerspace=fresh.makerspace), fresh_actor(actor))
-    with write_boundary(event, actor=actor, command="programme.broadcast_preview.create_composer", revalidate=standing):
+    with write_boundary(event, lock_only_tenants=(),
+        pii_tenants=(event.makerspace_id,), write_tenants=(event.makerspace_id,),
+        actor=actor, command="programme.broadcast_preview.create_composer", revalidate=standing):
         event = locked_event(event, actor)
         return compose_locked(event, event._broadcast_actor, values)
 
 
 def compose_locked(event, actor, values):
-    """Caller holds source/fence/event/tenant/authority locks in that order."""
+    """Caller holds source/fence/tenant/event/authority locks in that order."""
     values = dict(values)
     schema = values.get("render_schema_version", 1)
     ctas = values.pop("ctas", [])
@@ -82,7 +82,9 @@ def change(campaign, actor, action):
     def standing(fresh):
         current = EventBroadcast.objects.get(pk=campaign.pk, event=fresh, makerspace_id=fresh.makerspace_id)
         authorize(current, fresh_actor(actor))
-    with write_boundary(campaign.event, actor=actor, command="programme.broadcast_preview.campaign_command", revalidate=standing):
+    with write_boundary(campaign.event, lock_only_tenants=(),
+        pii_tenants=(campaign.event.makerspace_id,), write_tenants=(campaign.event.makerspace_id,),
+        actor=actor, command="programme.broadcast_preview.campaign_command", revalidate=standing):
         return change_admitted(campaign, actor, action)
 
 
@@ -115,7 +117,7 @@ def change_admitted(campaign, actor, action):
 
 
 def cancel_locked(campaign, actor):
-    """Caller holds source/fence/event/tenant/authority/campaign locks."""
+    """Caller holds source/fence/tenant/event/authority/campaign locks."""
     authorize(campaign, actor)
     if campaign.status == "cancelled":
         return campaign

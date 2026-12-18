@@ -13,14 +13,13 @@ from django.db import models
 from django.db.models import F, Q
 
 from .models_base import AppendOnly, EventOwned
-
-AUDIENCES = (("members", "Any signed-in member"), ("attendees", "Checked-in attendees only"))
+from apps.events.constants import PEOPLES_CHOICE_AUDIENCES
 
 
 class PeoplesChoiceConfig(EventOwned):
     event = models.OneToOneField("events.Event", on_delete=models.CASCADE, related_name="peoples_choice")
     enabled = models.BooleanField(default=False)
-    audience = models.CharField(max_length=10, default="members", choices=AUDIENCES)
+    audience = models.CharField(max_length=10, default="members", choices=PEOPLES_CHOICE_AUDIENCES)
     opens_at = models.DateTimeField(null=True, blank=True)
     closes_at = models.DateTimeField(null=True, blank=True)
     prize = models.ForeignKey("events.HackathonPrize", null=True, blank=True, on_delete=models.PROTECT, related_name="+")

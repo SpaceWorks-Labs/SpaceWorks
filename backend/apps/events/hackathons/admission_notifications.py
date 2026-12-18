@@ -25,7 +25,8 @@ MESSAGES = {
 def render_notice(*, kind, application_url):
     """G passes its configured same-origin member route, never an untrusted URL."""
     parsed = urlsplit(application_url)
-    if not application_url.startswith("/") or application_url.startswith("//") or parsed.scheme or parsed.netloc:
+    if (not application_url.startswith("/") or application_url.startswith("//")
+            or "\\" in application_url or parsed.scheme or parsed.netloc):
         raise ValueError("Admission notice links must be a local member path.")
     title, body = MESSAGES[kind]
     # Translated at render time: the outbox calls a lazy renderer in the recipient's language (decision 296).

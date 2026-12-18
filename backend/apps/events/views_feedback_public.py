@@ -66,14 +66,14 @@ class PublicEventFeedbackView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [PublicFeedbackRateThrottle]
 
-    @extend_schema(tags=["Public events"], auth=[], responses={200: FeedbackFormSerializer, **ERRORS})
+    @extend_schema(summary="Get a public event feedback form", tags=["Public events"], auth=[], responses={200: FeedbackFormSerializer, **ERRORS})
     def get(self, request, makerspace_slug, public_token):
         makerspace = get_public_makerspace(makerspace_slug)
         require_module_for_servable(makerspace, "events")
         event, survey = _public_feedback_event(makerspace, public_token)
         return Response(FeedbackFormSerializer(feedback_form_payload(event, survey)).data)
 
-    @extend_schema(tags=["Public events"], auth=[{"jwtAuth": []}, {}], request=FeedbackSubmissionSerializer, responses={201: FeedbackSubmissionResponseSerializer, **ERRORS})
+    @extend_schema(summary="Submit public event feedback", tags=["Public events"], auth=[{"jwtAuth": []}, {}], request=FeedbackSubmissionSerializer, responses={201: FeedbackSubmissionResponseSerializer, **ERRORS})
     def post(self, request, makerspace_slug, public_token):
         makerspace = get_public_makerspace(makerspace_slug)
         require_module_for_servable(makerspace, "events")

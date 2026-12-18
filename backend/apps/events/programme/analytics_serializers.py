@@ -13,7 +13,7 @@ class FunnelStageSerializer(serializers.Serializer):
     percent = serializers.FloatField(min_value=0, max_value=100, allow_null=True)
 
 
-class SignupDaySerializer(serializers.Serializer):
+class FunnelSignupDaySerializer(serializers.Serializer):
     date = serializers.DateField()
     count = serializers.IntegerField(min_value=0)
     previous_count = serializers.IntegerField(min_value=0)
@@ -31,7 +31,7 @@ class FunnelSerializer(serializers.Serializer):
     generated_at = serializers.DateTimeField()
     timezone_name = serializers.CharField()
     stages = FunnelStageSerializer(many=True)
-    timeline = SignupDaySerializer(many=True)
+    timeline = FunnelSignupDaySerializer(many=True)
     capacity = CapacitySerializer()
     caveat = serializers.CharField()
     reading = serializers.CharField()

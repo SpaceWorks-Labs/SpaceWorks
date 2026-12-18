@@ -8,6 +8,7 @@ silently. Only a version-2 DRAFT changes; a scheduled or sent campaign never doe
 
 from django.utils.translation import gettext
 from django.db import models, transaction
+from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import NotFound
 
 from apps.audit.services import record
@@ -18,9 +19,6 @@ from .broadcast_content import pack
 from .broadcast_designs import require_design_allowed
 from .broadcast_preview import campaign_command
 from .commands import ProgrammeConflict
-
-FIELDS = ("subject", "body", "statuses", "attendance", "design", "ctas")
-
 
 def require_visible(campaign, actor):
     """A draft belongs to the person who started it; anyone else (superadmin included) gets a 404."""
@@ -43,7 +41,14 @@ def own_draft(event, actor):
 @transaction.atomic
 def delete_draft(campaign, actor):
     """Discard the author's own draft. Only a draft can go; a scheduled or sent campaign is history."""
-    row = EventBroadcast.objects.select_for_update().get(pk=campaign.pk, event_id=campaign.event_id)
+    from apps.events.services_broadcasts import locked_event
+
+    event = locked_event(campaign.event, actor)
+    actor = event._broadcast_actor
+    row = get_object_or_404(EventBroadcast.objects.select_for_update(), pk=campaign.pk,
+                            event=event, makerspace_id=event.makerspace_id)
+    row.event = event
+    authorize(row, actor)
     require_visible(row, actor)
     if row.status != EventBroadcast.Status.DRAFT:
         raise ProgrammeConflict("invalid_transition", gettext("Only a draft can be deleted."))

@@ -21,7 +21,7 @@ def category(row):
 
 
 class MentorProfileView(AdminView):
-    @extend_schema(responses={200: MentorProfileSerializer, **ERRORS})
+    @extend_schema(summary="Read a mentor profile", responses={200: MentorProfileSerializer, **ERRORS})
     def get(self, request, pk, assignment_id):
         event = self.event(request, pk)
         row = get_object_or_404(MentorProfile, event=event, assignment_id=assignment_id)
@@ -30,7 +30,7 @@ class MentorProfileView(AdminView):
             event_authority.require(request.user, event, "manage_team")
         return Response(profile(row))
 
-    @extend_schema(request=MentorProfileWriteSerializer, responses={200: MentorProfileSerializer, **ERRORS})
+    @extend_schema(summary="Update a mentor profile", request=MentorProfileWriteSerializer, responses={200: MentorProfileSerializer, **ERRORS})
     def patch(self, request, pk, assignment_id):
         self.event(request, pk)
         result = workflow.save_profile(actor=request.user, event_id=pk, assignment_id=assignment_id,
@@ -41,12 +41,12 @@ class MentorProfileView(AdminView):
 class HelpTypesView(AdminView):
     permission = "manage_team"
 
-    @extend_schema(responses={200: page_schema("HelpTypesPage", HelpTypeSerializer), **ERRORS})
+    @extend_schema(summary="List mentor help categories", responses={200: page_schema("HelpTypesPage", HelpTypeSerializer), **ERRORS})
     def get(self, request, pk):
         self.event(request, pk)
         return paginated(request, EventHelpType.objects.filter(event_id=pk).order_by("pk"), category)
 
-    @extend_schema(request=HelpTypeWriteSerializer, responses={201: HelpTypeSerializer, **ERRORS})
+    @extend_schema(summary="Create a mentor help category", request=HelpTypeWriteSerializer, responses={201: HelpTypeSerializer, **ERRORS})
     def post(self, request, pk):
         self.event(request, pk)
         result = workflow.save_help_type(actor=request.user, event_id=pk,
@@ -57,12 +57,12 @@ class HelpTypesView(AdminView):
 class HelpTypeDetailView(HelpTypesView):
     http_method_names = ["get", "patch", "head", "options"]
 
-    @extend_schema(responses={200: HelpTypeSerializer, **ERRORS})
+    @extend_schema(summary="Read a mentor help category", responses={200: HelpTypeSerializer, **ERRORS})
     def get(self, request, pk, type_id):
         self.event(request, pk)
         return Response(category(get_object_or_404(EventHelpType, event_id=pk, pk=type_id)))
 
-    @extend_schema(request=HelpTypeWriteSerializer, responses={200: HelpTypeSerializer, **ERRORS})
+    @extend_schema(summary="Update a mentor help category", request=HelpTypeWriteSerializer, responses={200: HelpTypeSerializer, **ERRORS})
     def patch(self, request, pk, type_id):
         self.event(request, pk)
         result = workflow.save_help_type(actor=request.user, event_id=pk, type_id=type_id,
@@ -71,7 +71,7 @@ class HelpTypeDetailView(HelpTypesView):
 
 
 class ConflictView(AdminView):
-    @extend_schema(responses={200: page_schema("MentorConflictsPage", ConflictSerializer), **ERRORS})
+    @extend_schema(summary="List mentor conflicts", responses={200: page_schema("MentorConflictsPage", ConflictSerializer), **ERRORS})
     def get(self, request, pk):
         event = self.event(request, pk)
         from .models_rounds import MentorConflict
@@ -87,7 +87,7 @@ class ConflictView(AdminView):
         return {**envelope(row), "state": "active" if row.active else "ended", "active": row.active,
             "kind": row.kind, "mentor_assignment_id": row.mentor_id, "team_id": row.team_id, "reason": row.reason}
 
-    @extend_schema(request=ConflictWriteSerializer, responses={200: ConflictSerializer, **ERRORS})
+    @extend_schema(summary="Record or clear a mentor conflict", request=ConflictWriteSerializer, responses={200: ConflictSerializer, **ERRORS})
     def post(self, request, pk):
         self.event(request, pk)
         result = workflow.conflict(actor=request.user, event_id=pk, payload=self.input(request, ConflictWriteSerializer))
@@ -97,7 +97,7 @@ class ConflictView(AdminView):
 class MuteView(AdminView):
     feature = "events.mentor_rounds"
 
-    @extend_schema(request=MuteSerializer, responses={200: MuteResultSerializer, **ERRORS})
+    @extend_schema(summary="Mute mentor attention alerts", request=MuteSerializer, responses={200: MuteResultSerializer, **ERRORS})
     def post(self, request, pk):
         self.event(request, pk)
         result = workflow.mute(actor=request.user, event_id=pk, payload=self.input(request, MuteSerializer))
@@ -108,7 +108,7 @@ class MuteView(AdminView):
 class NominationView(AdminView):
     feature = "events.mentor_rounds"
 
-    @extend_schema(request=NominationSerializer, responses={201: AggregateSerializer, **ERRORS})
+    @extend_schema(summary="Nominate a team after a mentor visit", request=NominationSerializer, responses={201: AggregateSerializer, **ERRORS})
     def post(self, request, pk, round_id):
         self.event(request, pk)
         result = workflow.nominate(actor=request.user, event_id=pk, round_id=round_id,
@@ -117,7 +117,7 @@ class NominationView(AdminView):
 
 
 class RenewHelpView(AdminView):
-    @extend_schema(request=RenewHelpSerializer, responses={200: AggregateSerializer, **ERRORS})
+    @extend_schema(summary="Renew my help request claim", request=RenewHelpSerializer, responses={200: AggregateSerializer, **ERRORS})
     def post(self, request, pk, help_id):
         event = self.event(request, pk)
         result = help_workflow.command(actor=request.user, event_id=pk, help_id=help_id,

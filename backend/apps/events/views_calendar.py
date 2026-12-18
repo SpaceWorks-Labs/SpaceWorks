@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.apiclients.throttling import ClientTierRateThrottle
+from apps.constants import PRIVATE_NO_STORE
 from apps.events.member_history import registrations_for_space
 from apps.events.models import Event
 from apps.events.serializers_calendar import (
@@ -92,7 +93,7 @@ class PublicEventCalendarView(APIView):
     throttle_classes = [ClientTierRateThrottle]
     throttle_scope = "public_read"
 
-    @extend_schema(
+    @extend_schema(summary="Download a public event calendar entry",
         tags=["Public events"], auth=[], request=None,
         responses={**CALENDAR_SUCCESS, **CALENDAR_ERRORS},
     )
@@ -117,7 +118,7 @@ class PublicEventCalendarView(APIView):
 class MemberEventCalendarView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(
+    @extend_schema(summary="Download my event calendar",
         tags=["Member events"], request=None,
         responses={
             **CALENDAR_SUCCESS,
@@ -137,7 +138,7 @@ class MemberEventCalendarView(APIView):
 class MemberEventCalendarFeedView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(
+    @extend_schema(summary="Get my event calendar feed status",
         tags=["Member events"], request=None,
         responses={200: MemberCalendarFeedStateSerializer, 401: ErrorSerializer,
                    403: ErrorSerializer, 404: ErrorSerializer, 400: ErrorSerializer},
@@ -147,7 +148,7 @@ class MemberEventCalendarFeedView(APIView):
         _require_feed_switch(membership.makerspace)
         return Response(MemberCalendarFeedStateSerializer(feed_state(membership)).data)
 
-    @extend_schema(
+    @extend_schema(summary="Create or rotate my event calendar feed link",
         tags=["Member events"], request=MemberCalendarFeedIssueSerializer,
         responses={200: MemberCalendarFeedIssuedSerializer, 400: ErrorSerializer,
                    401: ErrorSerializer, 403: ErrorSerializer, 404: ErrorSerializer,
@@ -167,9 +168,10 @@ class MemberEventCalendarFeedView(APIView):
             "token_hint": feed.token_hint,
             "created_at": feed.created_at,
         }
-        return Response(MemberCalendarFeedIssuedSerializer(result).data)
+        return Response(MemberCalendarFeedIssuedSerializer(result).data,
+                        headers={"Cache-Control": PRIVATE_NO_STORE, "Referrer-Policy": "no-referrer"})
 
-    @extend_schema(
+    @extend_schema(summary="Revoke my event calendar feed link",
         tags=["Member events"], request=None,
         responses={204: None, 401: ErrorSerializer, 403: ErrorSerializer,
                    404: ErrorSerializer, 400: ErrorSerializer},
@@ -184,7 +186,7 @@ class PublicMemberEventCalendarFeedView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [EventCalendarFeedTokenThrottle, EventCalendarFeedIpThrottle]
 
-    @extend_schema(
+    @extend_schema(summary="Read a member event calendar feed",
         tags=["Public events"], auth=[], request=None,
         responses={**CALENDAR_SUCCESS, 404: CALENDAR_ERRORS[404], 429: CALENDAR_ERRORS[429]},
     )

@@ -50,13 +50,13 @@ class PublicWebsiteBase(APIView):
 
 
 class PublicEventWebsiteView(PublicWebsiteBase):
-    @extend_schema(tags=["Public event website"], auth=[], responses={200: PublicWebsiteSerializer, **ERRORS})
+    @extend_schema(summary="Get a public event website", tags=["Public event website"], auth=[], responses={200: PublicWebsiteSerializer, **ERRORS})
     def get(self, request, makerspace_slug, public_token):
         return Response(PublicWebsiteSerializer(projection(resolve(makerspace_slug, public_token), request)).data)
 
 
 class PublicEventWebsiteSectionView(PublicWebsiteBase):
-    @extend_schema(tags=["Public event website"], auth=[], responses={200: WebsiteSectionSerializer, **ERRORS})
+    @extend_schema(summary="Get an event website section", tags=["Public event website"], auth=[], responses={200: WebsiteSectionSerializer, **ERRORS})
     def get(self, request, makerspace_slug, public_token, slug, section_kind=None):
         rows = projection(resolve(makerspace_slug, public_token), request)["sections"]
         row = next((row for row in rows if row["slug"] == slug and (section_kind is None or row["kind"] == section_kind)), None)
@@ -66,13 +66,13 @@ class PublicEventWebsiteSectionView(PublicWebsiteBase):
 
 
 class PublicEventWebsiteScheduleView(PublicWebsiteBase):
-    @extend_schema(tags=["Public event website"], auth=[], responses={200: WebsiteSessionSerializer(many=True), **ERRORS})
+    @extend_schema(summary="Get a public event schedule", tags=["Public event website"], auth=[], responses={200: WebsiteSessionSerializer(many=True), **ERRORS})
     def get(self, request, makerspace_slug, public_token):
         return Response(WebsiteSessionSerializer(projection(resolve(makerspace_slug, public_token), request)["sessions"], many=True).data)
 
 
 class PublicEventWebsiteSessionView(PublicWebsiteBase):
-    @extend_schema(tags=["Public event website"], auth=[], responses={200: WebsiteSessionSerializer, **ERRORS})
+    @extend_schema(summary="Get a public event session", tags=["Public event website"], auth=[], responses={200: WebsiteSessionSerializer, **ERRORS})
     def get(self, request, makerspace_slug, public_token, slug):
         rows = projection(resolve(makerspace_slug, public_token), request)["sessions"]
         row = next((row for row in rows if row["slug"] == slug), None)
@@ -82,7 +82,7 @@ class PublicEventWebsiteSessionView(PublicWebsiteBase):
 
 
 class PublicEventWebsiteImageView(PublicWebsiteBase):
-    @extend_schema(tags=["Public event website"], auth=[], responses={200: OpenApiResponse(bytes, description="Released WebP image."), **ERRORS})
+    @extend_schema(summary="Get an event website image", tags=["Public event website"], auth=[], responses={200: OpenApiResponse(bytes, description="Released WebP image."), **ERRORS})
     def get(self, request, makerspace_slug, public_token, asset_id):
         event = resolve(makerspace_slug, public_token)
         from apps.makerspaces.public_page_access import require_scope

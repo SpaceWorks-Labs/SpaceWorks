@@ -4,6 +4,7 @@ from django.utils.translation import gettext
 from django.db.models import prefetch_related_objects
 from rest_framework.exceptions import APIException
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.accounts.models import User
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.platform import feature_enabled
@@ -140,7 +141,8 @@ def lock_admission_sources(event, user_ids=(), *, extra_space_ids=(), include_au
         return
     organization_ids = candidate_ids(event)
     space_ids = owned_space_ids(organization_ids) | {event.makerspace_id} | set(extra_space_ids)
-    list(Makerspace.objects.select_for_update().filter(pk__in=space_ids).order_by("pk"))
+    roles = {pk: "write" if pk == event.makerspace_id else "lock_only" for pk in space_ids}
+    list(lock_makerspace_rows(space_ids, role=roles).order_by("pk"))
     if candidate_ids(event) != organization_ids or not owned_space_ids(organization_ids).issubset(space_ids):
         raise AudienceChanged()
     lock_ids = organization_ids

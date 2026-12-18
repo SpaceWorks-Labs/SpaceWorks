@@ -44,7 +44,7 @@ def runtime():
 
 def scan_options():
     policy = getattr(settings, "UPLOAD_SCAN_POLICY", "none")
-    if policy not in {"none", "clamav"}:
+    if policy not in ("none", "clamav"):
         raise ImproperlyConfigured("UPLOAD_SCAN_POLICY must be none or clamav")
     if policy == "none":
         return {"backend": "none"}

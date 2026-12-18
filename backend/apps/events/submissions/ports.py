@@ -28,6 +28,10 @@ class SubmissionContext:
 
 
 class SubmissionBoundary(Protocol):
+    def preflight(self, *, actor, event_id: int, team_id: int | None, action: str) -> None:
+        """Check live metadata standing before preparation outside the event transaction."""
+        ...
+
     def locked(self, *, actor, event_id: int, team_id: int | None, action: str) -> ContextManager[SubmissionContext]:
         """atomic: source/account/PII fences → authority → event → team locks.
 

@@ -48,11 +48,14 @@ def roster(event, kind=None):
 def catering(event):
     approved = EventCrewMember.objects.filter(event=event, state="approved")
     needs = Counter()
-    for crew in approved:
-        for need in (part.strip().casefold() for part in (crew.dietary or "").split(",")):
-            if need:
-                needs[need[:60]] += 1
-    return {"approved": approved.count(), "with_needs": sum(1 for crew in approved if (crew.dietary or "").strip()),
+    approved_count = with_needs = 0
+    for crew in approved.iterator(chunk_size=200):
+        approved_count += 1
+        labels = {part.strip().casefold()[:60] for part in (crew.dietary or "").split(",") if part.strip()}
+        if labels:
+            with_needs += 1
+            needs.update(labels)
+    return {"approved": approved_count, "with_needs": with_needs,
             "needs": [{"label": label, "count": count} for label, count in sorted(needs.items())]}
 
 

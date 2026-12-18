@@ -1,5 +1,6 @@
 """Shared event admission fence and registration row lock order."""
 
+from apps.core.lock_order import lock_makerspace
 from .models import EventRegistration
 from .exceptions import EventInvalidTransition
 
@@ -14,8 +15,7 @@ def _fence(event):
     from .organization_audience import AUDIENCE, lock_admission_sources
     lock_admission_sources(event, event.registrations.values_list("member_id", flat=True))
     if event.registration_audience != AUDIENCE:
-        from apps.makerspaces.models import Makerspace
-        event.makerspace = Makerspace.objects.select_for_update().get(pk=event.makerspace_id)
+        event.makerspace = lock_makerspace(event.makerspace_id, role="lock_only")
 
 
 def _lock_registration(event, registration_id):

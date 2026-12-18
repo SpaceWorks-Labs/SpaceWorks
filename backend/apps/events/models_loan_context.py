@@ -1,8 +1,8 @@
 """Event-owned association to the core request; no core import of events."""
 from django.db import models
 from django.db.models import Q
+from apps.constants import MAX_SAFE_JSON_INTEGER
 
-MAX_REVISION = 9007199254740991
 
 class EventLoanContext(models.Model):
     makerspace = models.ForeignKey("makerspaces.Makerspace", on_delete=models.PROTECT)
@@ -17,5 +17,5 @@ class EventLoanContext(models.Model):
     class Meta:
         constraints = [
             models.CheckConstraint(condition=(Q(active=True, event__isnull=False) | Q(active=False, event__isnull=True, participant_registration__isnull=True)), name="event_loan_context_active_ck"),
-            models.CheckConstraint(condition=Q(revision__gte=1, revision__lte=MAX_REVISION), name="event_loan_context_revision_ck"),
+            models.CheckConstraint(condition=Q(revision__gte=1, revision__lte=MAX_SAFE_JSON_INTEGER), name="event_loan_context_revision_ck"),
         ]

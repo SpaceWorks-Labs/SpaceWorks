@@ -159,8 +159,10 @@ def submit_anonymous_feedback(event, answers):
     # The response text is tenant-encrypted private events data: admit before touching it (decision 583). The
     # submitter is anonymous, so there is no actor to re-check; the survey rules run again under the locks below.
     from .services_write_boundary import write_boundary
-    with write_boundary(event, command="services_feedback.submit_identified_feedback",
-                        revalidate=lambda fresh: None):
+    with write_boundary(event, lock_only_tenants=(),
+        pii_tenants=(event.makerspace_id,), write_tenants=(event.makerspace_id,),
+        command="services_feedback.submit_identified_feedback",
+        revalidate=lambda fresh: None):
         return _submit_anonymous_locked(event, answers)
 
 
@@ -227,7 +229,9 @@ def submit_identified_feedback(
     admit_capabilities(event, "services_feedback.submit_identified_feedback", revalidate=revalidate)
     prepared = prepare_issuance(event.pk, [{"subject_kind": "registration", "subject_id": subject.pk}], revalidate=revalidate)
     tenants = tuple(value for value in (subject.registered_via_makerspace_id, subject.payment_via_makerspace_id) if value)
-    with write_boundary(event, actor=actor, account_ids=prepared.account_ids, tenant_ids=tenants, command="services_feedback.submit_identified_feedback", revalidate=revalidate):
+    with write_boundary(event, lock_only_tenants=(),
+        pii_tenants=(event.makerspace_id, *tenants), write_tenants=(event.makerspace_id,),
+        actor=actor, account_ids=prepared.account_ids, command="services_feedback.submit_identified_feedback", revalidate=revalidate):
         return _submit_identified_locked(event, actor=actor, email=email, answers=answers,
                                          registration=subject, prepared=prepared)
 
@@ -258,7 +262,7 @@ def _submit_identified_locked(event, *, actor, email, answers, registration, pre
         or locked_event.makerspace
     )
     require_active_member(actor, via_space)
-    if not hmac.compare_digest(normalized, locked_registration.email):
+    if not hmac.compare_digest(normalized.encode("utf-8"), locked_registration.email.encode("utf-8")):
         raise FeedbackIneligible()
     snapshot, encoded = _snapshot(survey.questions, answers)
     existing = EventFeedbackResponse.objects.select_for_update().filter(

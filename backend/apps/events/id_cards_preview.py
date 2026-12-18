@@ -38,7 +38,7 @@ def event_card_ids(event, values):
     rows = EventIdCard.objects.filter(event=event, status="active")
     if values.get("status_set"):
         rows = _status_set(rows, values["status_set"], values.get("roles"))
-    if values.get("card_ids"):
+    if "card_ids" in values:
         rows = rows.filter(pk__in=values["card_ids"])
     if values.get("roles"):
         rows = rows.filter(role__in=values["roles"])

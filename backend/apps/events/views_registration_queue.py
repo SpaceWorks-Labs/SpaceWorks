@@ -15,7 +15,9 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, deny_local
+from apps.core.ascii_int import MAX_BIGINT
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.member_unit_scope import narrow_user_queryset
 from apps.hardware_requests.exceptions import ErrorSerializer
 
 from . import event_authority
@@ -80,8 +82,14 @@ class EventRegistrationQueueView(APIView):
         rows = (EventRegistration.objects
                 .filter(event__in=events.filter(ends_at__gte=timezone.now()).values("pk"), status__in=statuses)
                 .select_related("event").order_by("created_at", "id"))
-        if str(request.query_params.get("event", "")).isdigit():
-            rows = rows.filter(event_id=int(request.query_params["event"]))
+        rows = narrow_user_queryset(rows, request.user, makerspace_id, "member_id", "manage_events")
+        event_filter = request.query_params.get("event", "")
+        if event_filter.isdecimal():
+            digits = event_filter.lstrip("0") or "0"
+            if len(digits) <= 19 and int(digits) <= MAX_BIGINT:
+                rows = rows.filter(event_id=int(digits))
+            else:
+                rows = rows.none()
         paginator = _QueuePagination()
         page = paginator.paginate_queryset(rows, request, view=self)
         # The serializer reads the private registration `name`; the passing authority check is what publishes the

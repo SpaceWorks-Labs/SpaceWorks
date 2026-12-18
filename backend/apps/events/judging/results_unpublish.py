@@ -19,14 +19,14 @@ from apps.integrations.notification_outbox import emit
 from .boundary import audit, command, mutation, notice
 from .errors import ProgrammeError
 from .models_payouts import HackathonPrizePayout
-from .models_prize_money import HackathonPrizeShare
+from .models_prize_money import HackathonPrizeOutcome, HackathonPrizeShare
 from .models_results import JudgingNotice, ResultPublicationState
 from .provider_notices import SOURCE, recipients
 from .serializers import CommandInput, validated
 from apps.integrations.fanout_jobs import deferred_fanout
 
 logger = logging.getLogger(__name__)
-LIVE = {"accepted", "sent", "delivered", "read", "retrying", "held"}
+ACTIVE_RESULT_DELIVERY_STATES = {"accepted", "sent", "delivered", "read", "retrying", "held"}
 
 
 def unpublish(event_id, *, actor, data):
@@ -40,9 +40,10 @@ def unpublish(event_id, *, actor, data):
             result = state.current_announcement.result
             if values["expected_version"] != result.version:
                 raise ProgrammeError("stale_version", gettext("This item changed."), current_version=result.version)
-            award_ids = list(result.awards.values_list("pk", flat=True))
+            award_ids = result.awards.values("pk")
             if (HackathonPrizePayout.objects.filter(event=event, award_id__in=award_ids).exists()
-                    or HackathonPrizeShare.objects.filter(event=event, award_id__in=award_ids).exists()):
+                    or HackathonPrizeShare.objects.filter(event=event, award_id__in=award_ids).exists()
+                    or HackathonPrizeOutcome.objects.filter(event=event, award_id__in=award_ids).exists()):
                 raise ProgrammeError("results_in_use", gettext("Prizes were already claimed or paid for these results."))
             state.current_announcement = None
             state.version += 1
@@ -74,7 +75,7 @@ def republish_emails(event, result, epoch):
 
 def _in_flight_or_sent(envelope):
     states = set(envelope.deliveries.values_list("state", flat=True))
-    return bool(states & LIVE) or not (envelope.processed_at is not None or states)
+    return bool(states & ACTIVE_RESULT_DELIVERY_STATES) or not (envelope.processed_at is not None or states)
 
 
 def deliver_cancelled(notice_id, epoch):

@@ -44,12 +44,12 @@ def detect_role(event, registration):
     """-> an `EventIdCard.Role` value for this registration."""
     from .contributions.crew_reads import crew_kind_for, crew_labels
     crew = crew_labels(event, [registration.pk]).get(registration.pk)
+    kind = crew_kind_for(event, registration.pk) if crew is not None else ""
     if not role_badges_enabled(event):
         if crew is not None:
-            return Role.MENTOR if crew == "Mentor" else Role.CREW
+            return Role.MENTOR if kind == "mentor" or crew == "Mentor" else Role.CREW
         return Role.SPEAKER if _speaker(event, registration.member_id) else Role.ATTENDEE
     assigned = _assignment_roles(event, registration.member_id)
-    kind = crew_kind_for(event, registration.pk) if crew is not None else ""
     if "co_organizer" in assigned or kind == "organiser":
         return Role.ORGANISER
     for contributor, role in CONTRIBUTOR_ROLES.items():
@@ -84,10 +84,16 @@ def _change(actor, card, role):
 @transaction.atomic
 def set_role(actor, card, role=None, locked=None):
     """Staff set a card's role by hand (locking it) or release the lock (`locked=False`) to re-detect it."""
-    card = EventIdCard.objects.select_for_update().select_related("registration", "event__makerspace").get(pk=card.pk)
+    from .services_core import lock_event_parent
+    event = lock_event_parent(card.event).get()
+    card = EventIdCard.objects.select_for_update(of=("self", "registration")).select_related(
+        "registration", "event__makerspace",
+    ).get(pk=card.pk, event=event)
     if role is not None and role not in Role.values:
         raise ValidationError({"role": gettext(
             "Choose attendee, speaker, mentor, judge, volunteer, crew or organiser.")})
+    if locked is not None and type(locked) is not bool:
+        raise ValidationError({"role_locked": gettext("Use true or false.")})
     if role is None and locked is None:
         raise ValidationError({"role": gettext("Choose a role, or release the lock.")})
     if locked is False and role is None:

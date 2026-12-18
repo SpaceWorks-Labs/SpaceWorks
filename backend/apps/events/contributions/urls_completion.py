@@ -1,4 +1,4 @@
-"""UNMOUNTED C2 contract proposals. G must add fixture/registry entries first."""
+"""Additional contributor routes included by the programme URL configuration."""
 from django.urls import path
 from . import views_completion as v
 

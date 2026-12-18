@@ -10,6 +10,7 @@ from django.db import transaction
 from django.http import Http404
 
 from .errors import SubmissionError
+from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES, PAID_PAYMENT_STATUSES
 
 
 def entry_fee(event):
@@ -35,10 +36,10 @@ def require_submit_paid(project, event, team, *, stage=None):
     ``stage`` is the stage being submitted (#178); earlier stages are free, and the fee stays ONE fee per project.
     """
     from apps.events.hackathons.team_payments import team_payment_settled
-    from apps.events.programme_charges import PAID_OR_WAIVED, find_charge
+    from apps.events.programme_charges import find_charge
     if entry_fee(event) and (stage is None or stage.position >= fee_stage_position(event)):
         payment = find_charge(event, "submission_fee", project.pk) if project.pk else None
-        if payment is None or payment.status not in PAID_OR_WAIVED:
+        if payment is None or payment.status not in PAID_OR_WAIVED_PAYMENT_STATUSES:
             raise SubmissionError("entry_fee_required", 402)
     if not team_payment_settled(team):
         raise SubmissionError("team_payment_required", 402)
@@ -92,10 +93,10 @@ def on_reinstated(*, event, project, actor):
     OPEN disqualification refund case is voided; a kept or waived fee needs nothing. True when voided."""
     from apps.payments.models import Payment, RefundCase
     from apps.payments.refund_policy import refundable_balance
-    from apps.payments.services_refund_cases import SETTLED, _lock_payment, void_reversed_due_case
+    from apps.payments.services_refund_cases import _lock_payment, void_reversed_due_case
     payment = Payment.objects.filter(makerspace=event.makerspace, subject_type="submission_fee",
                                      subject_id=project.pk).first()
-    if payment is None or payment.status not in SETTLED:
+    if payment is None or payment.status not in PAID_PAYMENT_STATUSES:
         return False
     locked = _lock_payment(payment.pk)
     if refundable_balance(locked) < locked.amount or RefundCase.objects.filter(

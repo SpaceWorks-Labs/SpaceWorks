@@ -12,6 +12,12 @@ MAX_BYTES = 5 * 1024 * 1024
 MAX_PIXELS = 16_000_000
 
 
+def cover_image_key(event):
+    if event.series_id and "image_key" not in (event.series_override_fields or []):
+        return event.series.image_key
+    return event.image_key
+
+
 def _clean_pixels(data, max_bytes):
     """Sniff bytes, orient, bound and return a pixel-only RGBA image (no EXIF/XMP/ICC)."""
     if not isinstance(data, bytes) or not data or len(data) > max_bytes:

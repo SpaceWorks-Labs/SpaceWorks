@@ -45,12 +45,31 @@ def allocate(*, teams, candidates, mode, skill_weights=None, manual=None):
     return {"assignments": decisions, "unsatisfied_team_ids": unsatisfied}
 
 
+def require_preview_teams(event, team_ids):
+    team_access = ports().teams
+    at = timezone.now()
+    for team_id in team_ids:
+        team_access.require_eligible(event_id=event.pk, team_id=team_id, at=at)
+        team_access.require_practice(event_id=event.pk, team_id=team_id, practice_run_id=None)
+
+
+def require_preview_subjects(event, response):
+    assignments = response["assignments"]
+    team_ids = {row["team_id"] for row in assignments} | set(response["unsatisfied_team_ids"])
+    require_preview_teams(event, sorted(team_ids))
+    for assignment_id in sorted({row["mentor_assignment_id"] for row in assignments}):
+        assignment = get_object_or_404(EventRoleAssignment.objects.select_related("member"),
+                                       event=event, pk=assignment_id)
+        policy.mentor_for(assignment.member, event, assignment_id=assignment_id, on_shift=False)
+
+
 def preview(*, actor, event, payload, locked_accounts=None):
     from apps.events import event_authority
     from apps.makerspaces.guards import require_feature
     event_authority.require(actor, event, "manage_team")
     require_feature(event.makerspace, "events.mentoring")
     team_ids = payload["team_ids"]
+    require_preview_teams(event, team_ids)
     candidates = []
     roles = EventRoleAssignment.objects.filter(event=event, role="mentor", state="approved", imported_inert=False)
     for role in roles.select_related("member").order_by("pk"):
@@ -73,11 +92,7 @@ def preview(*, actor, event, payload, locked_accounts=None):
         excluded.update(active.values_list("team_id", flat=True))
         candidates.append(Candidate(role.pk, frozenset(profile.skills), active.count(),
                                     profile.max_active_teams, frozenset(excluded)))
-    teams = {}
-    for team_id in team_ids:
-        ports().teams.require_eligible(event_id=event.pk, team_id=team_id, at=timezone.now())
-        ports().teams.require_practice(event_id=event.pk, team_id=team_id, practice_run_id=None)
-        teams[team_id] = ports().teams.skills(event_id=event.pk, team_id=team_id)
+    teams = {team_id: ports().teams.skills(event_id=event.pk, team_id=team_id) for team_id in team_ids}
     return allocate(teams=teams, candidates=candidates, mode=payload["mode"],
         skill_weights=payload.get("skill_weights"),
         manual={item["team_id"]: item["mentor_assignment_id"] for item in payload.get("manual", [])})

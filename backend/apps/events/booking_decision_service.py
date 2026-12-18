@@ -1,5 +1,6 @@
 """Transactional existing-booking venue decision; private implementation draft."""
 from django.core.exceptions import ValidationError
+from apps.core.lock_order import lock_domain_parent
 from django.db import DatabaseError, IntegrityError
 from rest_framework.exceptions import APIException, NotFound
 from django.utils.translation import gettext
@@ -12,6 +13,7 @@ from .booking_decision_access import authorized_booking, authorized_event
 from apps.separability.booking_decision_intent import canonical_intent, validate_intent
 from .models_booking_decision import EventBookingDecision
 from .services_write_boundary import write_boundary
+from apps.bookings.constants import LIVE_BOOKING_STATUSES
 
 
 class DecisionConflict(APIException):
@@ -90,7 +92,13 @@ def create_decision(actor, maker, event_id, *, booking_id, operation_id, expecte
                 expected_generation=expected_generation, expected_revision=expected_revision,
                 expected_events_epoch=expected_events_epoch, expected_bookings_epoch=expected_bookings_epoch,
                 allow_partial_coverage=allow_partial_coverage)
-        except (_Rediscover, IntegrityError):
+        except _Rediscover:
+            if attempt:
+                raise DecisionConflict("lock_busy") from None
+        except IntegrityError as exc:
+            diagnostic = getattr(exc.__cause__, "diag", None)
+            if getattr(diagnostic, "constraint_name", None) != "event_booking_operation_uniq":
+                raise
             if attempt:
                 raise DecisionConflict("lock_busy") from None
         except DatabaseError as exc:
@@ -112,8 +120,10 @@ def _create_once(actor, maker, event_id, *, booking_id, operation_id, expected_g
             raise NotFound()
         authorized_booking(actor, maker, observed["booking_id"])
     additional = (observed["event_id"],) if observed else ()
-    with write_boundary(event, actor=actor, nowait_makerspaces=True, additional_event_ids=additional,
-            command="booking_decision_service._create_once", revalidate=lambda fresh: (
+    with write_boundary(event, lock_only_tenants=(),
+        pii_tenants=(event.makerspace_id,), write_tenants=(event.makerspace_id,),
+        actor=actor, nowait_makerspaces=True, additional_event_ids=additional,
+        command="booking_decision_service._create_once", revalidate=lambda fresh: (
                 authorized_event(actor, fresh.makerspace, fresh.pk), authorized_booking(actor, fresh.makerspace, booking_id))):
         from apps.accounts.claim_sessions import carry_claim_context
         from apps.accounts.models import User
@@ -133,8 +143,8 @@ def _create_once(actor, maker, event_id, *, booking_id, operation_id, expected_g
         if None in booking_ids:
             raise NotFound()
         space_ids = set(Booking.objects.filter(pk__in=booking_ids).values_list("space_id", flat=True))
-        spaces = {row.pk: row for row in BookableSpace.objects.select_for_update(nowait=True, of=("self",))
-                  .filter(pk__in=space_ids).order_by("pk")}
+        parents = BookableSpace.objects.filter(pk__in=space_ids)
+        spaces = {row.pk: row for row in lock_domain_parent((maker.pk,), parents, role="write", nowait=True)}
         locked = {row.pk: row for row in Booking.objects.select_for_update(nowait=True, of=("self",))
                   .filter(pk__in=booking_ids).order_by("pk")}
         if set(locked) != booking_ids or any(row.space_id not in spaces for row in locked.values()):
@@ -167,7 +177,7 @@ def _create_once(actor, maker, event_id, *, booking_id, operation_id, expected_g
         room = spaces[locked[booking_id].space_id]
         if (event.status not in (event.Status.DRAFT, event.Status.PUBLISHED)
                 or not room.is_active or room.kind == BookableSpace.Kind.MACHINE or room.machine_id is not None
-                or locked[booking_id].status not in (Booking.Status.PENDING, Booking.Status.CONFIRMED)):
+                or locked[booking_id].status not in LIVE_BOOKING_STATUSES):
             raise NotFound()
         _refuse_out_of_service(room, event)
         partial = not _covers(event, locked[booking_id])

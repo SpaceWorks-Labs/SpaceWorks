@@ -116,7 +116,7 @@ class PublicEventTicketShopView(APIView):
     throttle_classes = [ClientTierRateThrottle]
     throttle_scope = "public_read"
 
-    @extend_schema(tags=["Public events"], auth=[], request=None, responses={200: TicketShopSerializer})
+    @extend_schema(summary="Get the event ticket shop", tags=["Public events"], auth=[], request=None, responses={200: TicketShopSerializer})
     def get(self, request, makerspace_slug, public_token):
         return self.shop(request, makerspace_slug, public_token)
 

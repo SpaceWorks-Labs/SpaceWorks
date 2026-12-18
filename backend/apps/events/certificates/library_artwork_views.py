@@ -16,7 +16,8 @@ class LibraryArtworkReserveView(APIView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [CertificateArtworkThrottle]
 
-    @extend_schema(tags=["Event certificate library"], request=CertificateArtworkPresignSerializer,
+    @extend_schema(summary="Reserve a library artwork upload",
+                   tags=["Event certificate library"], request=CertificateArtworkPresignSerializer,
                    responses={201: CertificateArtworkUploadSerializer, **ERRORS})
     def post(self, request, makerspace_id, template_id):
         designer_space(request, makerspace_id)  # authorize before validating the body (1169)
@@ -33,7 +34,8 @@ class LibraryArtworkFinalizeView(APIView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [CertificateArtworkThrottle]
 
-    @extend_schema(tags=["Event certificate library"], request=StrictSerializer,
+    @extend_schema(summary="Finalize a library artwork upload",
+                   tags=["Event certificate library"], request=StrictSerializer,
                    responses={200: CertificateArtworkSerializer, **ERRORS})
     def post(self, request, makerspace_id, template_id, artwork_id):
         designer_space(request, makerspace_id)  # authorize before validating the body (1169)

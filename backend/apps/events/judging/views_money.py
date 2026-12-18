@@ -10,7 +10,7 @@ from .serializers_money import DepositSettlementRead, MissingTeamChargeRead, Tea
 
 
 class MissingTeamCharges(PrivateView):
-    @schema(response=MissingTeamChargeRead(many=True), page=True,
+    @schema(summary="List team charges needing attention", response=MissingTeamChargeRead(many=True), page=True,
             description="Confirmed teams missing a charge and closed teams whose charge still needs closing.")
     def get(self, request, pk):
         return paginated(request, team_charges.missing(pk, actor=request.user), MissingTeamChargeRead)
@@ -19,7 +19,7 @@ class MissingTeamCharges(PrivateView):
 class TeamChargeRaise(PrivateView):
     command_permission = "manage_hackathon"
 
-    @schema(request=TeamChargeActionInput, response=TeamChargeRead,
+    @schema(summary="Retry a team charge", request=TeamChargeActionInput, response=TeamChargeRead,
             description="Raise the team's missing charge by default. Send action=close to retry closure "
                         "after commit for a disbanded or rejected team. A closed charge never issues a refund by itself.")
     def post(self, request, pk, team_id):
@@ -27,7 +27,7 @@ class TeamChargeRaise(PrivateView):
 
 
 class DepositSettlement(PrivateView):
-    @schema(response=DepositSettlementRead,
+    @schema(summary="Preview deposit settlement", response=DepositSettlementRead,
             description="G10: what settling this event's deposits would do, per deposit. events.deposits; "
                         "record_payment or the Event Manager.")
     def get(self, request, pk):
@@ -39,7 +39,7 @@ class DepositSettlement(PrivateView):
 class DepositSettle(PrivateView):
     command_permission = MONEY
 
-    @schema(request=CommandInput, response=DepositSettlementRead,
+    @schema(summary="Settle event deposits", request=CommandInput, response=DepositSettlementRead,
             description="G10: staff approve the settlement batch once, after the event (expected_version = the "
                         "options version). Attendees get refund DUE cases staff still approve; no-shows keep the "
                         "charge. Repeating with the current options version retries unfinished closures. "

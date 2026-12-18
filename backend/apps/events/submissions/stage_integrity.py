@@ -6,7 +6,11 @@ grace; a hit becomes an integrity flag (``github_push_after_stage_deadline``). I
 eligibility, triage or state, exactly like the early-commit flag.
 """
 import logging
+import re
+from datetime import timedelta
 
+from django.db.models import DateTimeField, DurationField, ExpressionWrapper, F
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 logger = logging.getLogger(__name__)
@@ -32,7 +36,7 @@ def check_after(*, repo_url, deadline, http):
     if not response:
         return None
     sha = response[0].get("sha") if isinstance(response[0], dict) else None
-    if not isinstance(sha, str) or len(sha) != 40:
+    if not isinstance(sha, str) or re.fullmatch(r"[0-9a-f]{40}", sha) is None:
         raise SubmissionError("integrity_provider_unavailable", 503)
     return {"rule_key": RULE, "commit_sha": sha}
 
@@ -40,19 +44,16 @@ def check_after(*, repo_url, deadline, http):
 def due_checks(space, now, limit=20):
     """Finished first checks whose stage has closed and whose push signal is not yet read."""
     from apps.events.models_r2_l2 import SubmissionIntegrityCheck
-    from .stage_runtime import base_cutoff
+    grace = ExpressionWrapper(F("snapshot__stage_ref__stage__grace_minutes") * timedelta(minutes=1),
+                              output_field=DurationField())
+    cutoff = ExpressionWrapper(Coalesce("snapshot__stage_ref__stage__deadline", "event__ends_at") + grace,
+                               output_field=DateTimeField())
     rows = (SubmissionIntegrityCheck.objects.filter(makerspace=space, after_deadline_state="",
                                                     state__in=("clear", "flagged", "no_repository"),
                                                     snapshot__stage_ref__isnull=False)
-            .select_related("snapshot__stage_ref__stage", "event").order_by("pk")[:200])
-    picked = []
-    for row in rows:
-        stage = row.snapshot.stage_ref.stage
-        if now > base_cutoff(stage, row.event):
-            picked.append((row, base_cutoff(stage, row.event)))
-        if len(picked) >= limit:
-            break
-    return picked
+            .annotate(stage_cutoff=cutoff).filter(stage_cutoff__lt=now)
+            .select_related("snapshot").order_by("pk")[:min(max(limit, 0), 200)])
+    return [(row, row.stage_cutoff) for row in rows]
 
 
 def sweep_after_deadline(space, now=None):
@@ -101,7 +102,9 @@ def sweep_after_deadline(space, now=None):
             continue
         from apps.events.services_capabilities import admit_capabilities
         admit_capabilities(event, "submissions.stage_integrity.sweep_after_deadline", revalidate=lambda fresh: integrity_event(fresh.pk))
-        with prepare_documents(check.event_id), write_boundary(event, command="submissions.stage_integrity.sweep_after_deadline"):
+        with prepare_documents(check.event_id), write_boundary(event, lock_only_tenants=(),
+            pii_tenants=(event.makerspace_id,), write_tenants=(event.makerspace_id,),
+            command="submissions.stage_integrity.sweep_after_deadline"):
             event = integrity_event(check.event_id)
             row = SubmissionIntegrityCheck.objects.select_for_update().get(pk=check.pk)
             if row.after_deadline_state:

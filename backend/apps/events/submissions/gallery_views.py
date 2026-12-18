@@ -1,7 +1,7 @@
 """Gallery routes have their own live publication gate, not EventPage expiry."""
 
 from django.http import Http404
-from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, extend_schema_view, inline_serializer
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -20,13 +20,13 @@ from .gallery_serializers import (
 class GalleryPublish(PrivateView):
     command_permission = None  # the Event Manager runs the gallery (gallery_workflow)
 
-    @schema(request=GalleryPublishInput, response=GalleryPublishRead)
+    @schema(summary="Publish the project gallery", request=GalleryPublishInput, response=GalleryPublishRead)
     def post(self, request, pk):
         return Response(workflow.publish(pk, actor=request.user, data=request.data))
 
 
 class AdminGallery(PrivateView):
-    @schema(response=AdminGalleryRead)
+    @schema(summary="Get the gallery for staff", response=AdminGalleryRead)
     def get(self, request, pk):
         event = admin_event(request, pk, None)
         publication = GalleryPublication.objects.filter(event=event).first()
@@ -41,7 +41,7 @@ class AdminGallery(PrivateView):
 class GalleryHide(PrivateView):
     command_permission = None  # the Event Manager runs the gallery (gallery_workflow)
 
-    @schema(request=GalleryHideInput, response=GalleryPublishRead)
+    @schema(summary="Hide or show a gallery entry", request=GalleryHideInput, response=GalleryPublishRead)
     def post(self, request, pk, entry_id):
         return Response(workflow.hide(pk, entry_id, actor=request.user, data=request.data))
 
@@ -49,7 +49,7 @@ class GalleryHide(PrivateView):
 class GalleryAmend(PrivateView):
     command_permission = None  # the Event Manager runs the gallery (gallery_workflow)
 
-    @schema(request=GalleryAmendInput, response=GalleryPublishRead)
+    @schema(summary="Amend the project gallery", request=GalleryAmendInput, response=GalleryPublishRead)
     def post(self, request, pk):
         return Response(workflow.amend(pk, actor=request.user, data=request.data))
 
@@ -57,13 +57,13 @@ class GalleryAmend(PrivateView):
 class GalleryCorrectResult(PrivateView):
     command_permission = None  # the Event Manager runs the gallery (gallery_workflow)
 
-    @schema(request=GalleryResultCorrectionInput, response=GalleryPublishRead)
+    @schema(summary="Correct the gallery result", request=GalleryResultCorrectionInput, response=GalleryPublishRead)
     def post(self, request, pk):
         return Response(workflow.correct_result(pk, actor=request.user, data=request.data))
 
 
 class GalleryConsentDetail(MemberView):
-    @extend_schema(tags=["Event programme judging"], request=None, responses={200: GalleryConsentRead, **ERRORS},
+    @extend_schema(summary="Get team gallery consent", tags=["Event programme judging"], request=None, responses={200: GalleryConsentRead, **ERRORS},
                    parameters=[OpenApiParameter("snapshot_id", int, description="List the selectable items for this sealed submission.")])
     def get(self, request, pk, makerspace_id, team_id):
         self.event(request, pk, makerspace_id)
@@ -75,14 +75,14 @@ class GalleryConsentDetail(MemberView):
 
 
 class GalleryConsentWithdraw(MemberView):
-    @schema(request=GalleryWithdrawInput, response=GalleryConsentRead)
+    @schema(summary="Withdraw team gallery consent", request=GalleryWithdrawInput, response=GalleryConsentRead)
     def post(self, request, pk, makerspace_id, team_id):
         self.event(request, pk, makerspace_id)
         return Response(consent.withdraw(pk, team_id, actor=request.user, data=request.data))
 
 
 class GalleryConsentGrant(MemberView):
-    @schema(request=GalleryGrantInput, response=GalleryConsentRead)
+    @schema(summary="Grant team gallery consent", request=GalleryGrantInput, response=GalleryConsentRead)
     def post(self, request, pk, makerspace_id, team_id):
         self.event(request, pk, makerspace_id)
         return Response(consent.grant(pk, team_id, actor=request.user, data=request.data))
@@ -109,7 +109,7 @@ class PublicGalleryBase(PrivateView):
 
 
 class GalleryList(PublicGalleryBase):
-    @extend_schema(tags=["Event programme judging"], auth=[], responses={200: GalleryEntryPage, **ERRORS},
+    @extend_schema(summary="List public gallery entries", tags=["Event programme judging"], auth=[], responses={200: GalleryEntryPage, **ERRORS},
                    parameters=GALLERY_PARAMS, description="Publishable entries. With events.gallery_search: q, "
                    "sort (newest, az, awards) and awards=only; award badges appear only after results are published.")
     def get(self, request, public_token):
@@ -132,7 +132,7 @@ class GalleryList(PublicGalleryBase):
 
 
 class GalleryDetail(PublicGalleryBase):
-    @schema(response=GalleryEntryRead, public=True)
+    @schema(summary="Get a public gallery entry", response=GalleryEntryRead, public=True)
     def get(self, request, public_token, entry_public_id):
         event = public_event(public_token=public_token, request_context=request)
         row = GalleryEntry.objects.filter(event=event, public_id=entry_public_id).select_related("event").first()
@@ -144,7 +144,7 @@ class GalleryDetail(PublicGalleryBase):
 
 
 class GalleryAsset(PublicGalleryBase):
-    @extend_schema(tags=["Public event programme"], auth=[],
+    @extend_schema(summary="Download a public gallery file", tags=["Public event programme"], auth=[],
         parameters=[OpenApiParameter("Range", str, OpenApiParameter.HEADER)],
         responses={(200, "application/octet-stream"): OpenApiResponse(bytes, description="Live-consented bytes; no-store, no redirects."),
                    (206, "application/octet-stream"): OpenApiResponse(bytes, description="Single bounded range."),
@@ -154,7 +154,7 @@ class GalleryAsset(PublicGalleryBase):
 
 
 class PublicResults(PublicGalleryBase):
-    @extend_schema(tags=["Event programme judging"], auth=[], responses={200: PublicResultsRead, **ERRORS},
+    @extend_schema(summary="Get public awards and finalists", tags=["Event programme judging"], auth=[], responses={200: PublicResultsRead, **ERRORS},
                    parameters=[OpenApiParameter("q", str, OpenApiParameter.QUERY,
                                                 description="Keep awards and finalists whose project title or prize matches.")])
     def get(self, request, public_token):

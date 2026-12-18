@@ -1,13 +1,14 @@
-from .stage_triage import TRIAGE, apply_locked, entry_for, reinstate_locked
+from .stage_triage import apply_locked, entry_for, reinstate_locked
 from .errors import SubmissionError
 from .models_projects import HackathonSubmission
 from .ports import boundary
 from .workflow import canonical_digest
+from apps.events.constants import SUBMISSION_TRIAGE_STATUSES
 
 
 def triage(*, actor, event_id, submission_id, operation_id, expected_version, triage, reason, stage_id=None):
     """Triage one stage submission (S5); without ``stage_id``, the project's furthest stage (as before)."""
-    if triage not in TRIAGE or not isinstance(reason, str) or not 1 <= len(reason) <= 1000:
+    if triage not in SUBMISSION_TRIAGE_STATUSES or not isinstance(reason, str) or not 1 <= len(reason) <= 1000:
         raise SubmissionError("triage_reason_required")
     port = boundary()
     with port.locked(actor=actor, event_id=event_id, team_id=None, action="triage") as ctx:

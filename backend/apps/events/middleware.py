@@ -1,6 +1,7 @@
 import re
 
 from django.utils.cache import patch_vary_headers
+from apps.constants import PRIVATE_NO_STORE
 
 
 _PRIVATE_EVENT_ROUTES = frozenset({
@@ -12,7 +13,7 @@ def private_event_response(request, response):
     """Apply privacy to success AND errors without overriding DRF auth hooks."""
     match = getattr(request, "resolver_match", None)
     if match and match.view_name in _PRIVATE_EVENT_ROUTES:
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         patch_vary_headers(response, ("Cookie", "Authorization"))
     return response
 
@@ -55,7 +56,7 @@ class CalendarFeedLogRedactionMiddleware:
         try:
             response = private_event_response(request, self.get_response(request))
             if redact_media_uri(request.path_info) != request.path_info:
-                response["Cache-Control"] = "private, no-store"
+                response["Cache-Control"] = PRIVATE_NO_STORE
             return response
         finally:
             # Resolution and the view need the real token. Access/error logging happens

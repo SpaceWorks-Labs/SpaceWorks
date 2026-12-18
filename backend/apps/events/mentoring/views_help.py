@@ -1,6 +1,6 @@
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework.response import Response
 from apps.admin_api.permissions import IsActiveStaff
 from apps.events.contributions.api_common import ProgrammeView, page_schema, paginated
@@ -29,7 +29,7 @@ def collection_standing(event, actor):
 
 
 class HelpCollectionView(ProgrammeView):
-    @extend_schema(responses={200: page_schema("MemberHelpPage", HelpSerializer), **ERRORS})
+    @extend_schema(summary="List my help requests", responses={200: page_schema("MemberHelpPage", HelpSerializer), **ERRORS})
     def get(self, request, pk, makerspace_id=None):
         event = self.event(request, pk, makerspace_id,
             standing=lambda event: collection_standing(event, request.user))
@@ -47,7 +47,7 @@ class HelpCollectionView(ProgrammeView):
         return paginated(request, rows, lambda row: projections.help_request(row, actor=request.user,
             event=event, member=not self.admin))
 
-    @extend_schema(request=HelpCreateSerializer, responses={201: HelpSerializer, **ERRORS, 409: OpenApiResponse(
+    @extend_schema(summary="Ask a mentor for help", request=HelpCreateSerializer, responses={201: HelpSerializer, **ERRORS, 409: OpenApiResponse(
         ERRORS[409], description="Command conflict, including event_help_unavailable for a closed event.")})
     def post(self, request, pk, makerspace_id=None):
         # Staff authority and live switches precede even malformed input (517).
@@ -71,6 +71,7 @@ class HelpCollectionView(ProgrammeView):
             member=not self.admin), status=result.status)
 
 
+@extend_schema_view(get=extend_schema(summary="List the mentor help queue", responses={200: page_schema("MemberHelpPage", HelpSerializer), **ERRORS}))
 class AdminHelpCollectionView(HelpCollectionView):
     admin = True
     permission_classes = [IsActiveStaff]
@@ -110,26 +111,27 @@ class HelpDetailView(ProgrammeView):
         help_workflow._detail_access(request.user, event, row, member_surface=not self.admin)
         return event, row
 
-    @extend_schema(responses={200: HelpSerializer, **ERRORS})
+    @extend_schema(summary="Read my help request", responses={200: HelpSerializer, **ERRORS})
     def get(self, request, pk, help_id, makerspace_id=None):
         event, row = self.target(request, pk, help_id, makerspace_id)
         return Response(self.read(request, event, help_id, lambda: projections.help_request(
             row, actor=request.user, event=event, detail=True, member=not self.admin)))
 
 
+@extend_schema_view(get=extend_schema(summary="Read a help request", responses={200: HelpSerializer, **ERRORS}))
 class AdminHelpDetailView(HelpDetailView):
     admin = True
     permission_classes = [IsActiveStaff]
 
 
 class HelpCommentsView(HelpDetailView):
-    @extend_schema(responses={200: page_schema("HelpCommentPage", CommentSerializer), **ERRORS})
+    @extend_schema(summary="List my help request comments", responses={200: page_schema("HelpCommentPage", CommentSerializer), **ERRORS})
     def get(self, request, pk, help_id, makerspace_id=None):
         event, row = self.target(request, pk, help_id, makerspace_id)
         return self.read(request, event, help_id, lambda: paginated(
             request, row.comments.select_related("request").order_by("created_at", "pk"), projections.comment))
 
-    @extend_schema(request=CommentInputSerializer, responses={201: CommentSerializer, **ERRORS})
+    @extend_schema(summary="Comment on my help request", request=CommentInputSerializer, responses={201: CommentSerializer, **ERRORS})
     def post(self, request, pk, help_id, makerspace_id=None):
         event, _ = self.target(request, pk, help_id, makerspace_id)
         result = help_workflow.comment(actor=request.user, event_id=pk, help_id=help_id,
@@ -137,6 +139,8 @@ class HelpCommentsView(HelpDetailView):
         return Response(self.read(request, event, help_id, lambda: projections.comment(result.row)), status=result.status)
 
 
+@extend_schema_view(get=extend_schema(summary="List help request comments", responses={200: page_schema("HelpCommentPage", CommentSerializer), **ERRORS}),
+                    post=extend_schema(summary="Add a help request comment", request=CommentInputSerializer, responses={201: CommentSerializer, **ERRORS}))
 class AdminHelpCommentsView(HelpCommentsView):
     admin = True
     permission_classes = [IsActiveStaff]
@@ -160,7 +164,7 @@ class HelpCommandView(HelpDetailView):
 class HelpCancelView(HelpCommandView):
     serializer = ReasonCommandSerializer
 
-    @extend_schema(request=ReasonCommandSerializer, responses={200: HelpSerializer, **ERRORS})
+    @extend_schema(summary="Cancel my help request", request=ReasonCommandSerializer, responses={200: HelpSerializer, **ERRORS})
     def post(self, request, pk, help_id, makerspace_id):
         return self.execute(request, pk, help_id, makerspace_id)
 
@@ -169,7 +173,7 @@ class HelpReopenView(HelpCommandView):
     action = "reopen"
     serializer = ReopenInputSerializer
 
-    @extend_schema(request=ReopenInputSerializer, responses={200: HelpSerializer, **ERRORS})
+    @extend_schema(summary="Reopen my resolved help request", request=ReopenInputSerializer, responses={200: HelpSerializer, **ERRORS})
     def post(self, request, pk, help_id, makerspace_id=None):
         return self.execute(request, pk, help_id, makerspace_id)
 
@@ -179,11 +183,12 @@ class AdminHelpClaimView(HelpCommandView):
     action = "claim"
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(request=CommandSerializer, responses={200: HelpSerializer, **ERRORS})
+    @extend_schema(summary="Claim a help request", request=CommandSerializer, responses={200: HelpSerializer, **ERRORS})
     def post(self, request, pk, help_id):
         return self.execute(request, pk, help_id)
 
 
+@extend_schema_view(post=extend_schema(summary="Release a help request claim", request=CommandSerializer, responses={200: HelpSerializer, **ERRORS}))
 class AdminHelpReleaseView(AdminHelpClaimView):
     action = "release"
 
@@ -192,11 +197,12 @@ class AdminHelpResolveView(AdminHelpClaimView):
     action = "resolve"
     serializer = ResolveInputSerializer
 
-    @extend_schema(request=ResolveInputSerializer, responses={200: HelpSerializer, **ERRORS})
+    @extend_schema(summary="Resolve a help request", request=ResolveInputSerializer, responses={200: HelpSerializer, **ERRORS})
     def post(self, request, pk, help_id):
         return self.execute(request, pk, help_id)
 
 
+@extend_schema_view(post=extend_schema(summary="Reopen a help request", request=ReopenInputSerializer, responses={200: HelpSerializer, **ERRORS}))
 class AdminHelpReopenView(HelpReopenView):
     admin = True
     permission_classes = [IsActiveStaff]
@@ -206,6 +212,6 @@ class AdminHelpAssignView(AdminHelpClaimView):
     action = "assign"
     serializer = AssignHelpSerializer
 
-    @extend_schema(request=AssignHelpSerializer, responses={200: HelpSerializer, **ERRORS})
+    @extend_schema(summary="Assign a help request to a mentor", request=AssignHelpSerializer, responses={200: HelpSerializer, **ERRORS})
     def post(self, request, pk, help_id):
         return self.execute(request, pk, help_id)

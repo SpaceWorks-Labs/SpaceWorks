@@ -7,6 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
+from apps.core.lock_order import makerspace_write_boundary
 from apps.audit import services as audit
 from apps.events import event_authority
 from apps.events.event_permissions import EDIT_DETAILS
@@ -15,6 +16,7 @@ from apps.events.exceptions import EventInvalidTransition
 from apps.events.models import Event, EventCertificateArtwork, EventCertificateTemplateRevision
 from apps.events.certificate_templates import normalize_certificate_template
 from apps.events import certificate_artwork_storage as storage
+from apps.events.services_core import lock_event_parent
 from apps.makerspaces.guards import require_module_locked
 from apps.makerspaces import limits
 from apps.tenant_migration.gate_runtime import assert_write_allowed
@@ -29,7 +31,7 @@ def require_design(event, actor):
 
 def _locked(event, actor):
     assert_write_allowed(event.makerspace_id)
-    row = Event.objects.select_for_update().get(pk=event.pk)
+    row = lock_event_parent(event).get()
     row.makerspace = require_module_locked(row.makerspace_id, "events")
     from apps.events.staff_grant_locks import lock_authority
     require_design(row, lock_authority(actor, row))
@@ -90,6 +92,7 @@ def finalize_artwork(event, artwork_id, *, actor):
     except EventCertificateArtwork.DoesNotExist as exc:
         raise NotFound() from exc
     if row.promoted_at:
+        storage.cleanup_staging(row)
         return row
     # Decode/promote without database row locks. S3's conditional PUT elects one
     # immutable final object; only its bytes can be attached by the transaction.
@@ -127,8 +130,9 @@ def preview_context(event, *, actor, parameters, artwork_id=None, certificate_ki
     ))
     snapshot["merge"] = sample_merge(certificate_kind or "attendance")
     preview_signatures(event, snapshot)
-    audit.record(actor, "event.certificate_template_previewed", makerspace=event.makerspace,
-                 target=event, meta={"revision_id": None, "certificate_kind": certificate_kind, "recipient": bool(recipient)})
+    with makerspace_write_boundary((event.makerspace_id,), role="write", pii_tenants=()):
+        audit.record(actor, "event.certificate_template_previewed", makerspace=event.makerspace,
+                     target=event, meta={"revision_id": None, "certificate_kind": certificate_kind, "recipient": bool(recipient)})
     if recipient:  # the draft drawn for one planned recipient: same authority and eligibility as the sample render
         from .certificates.issue_plan import sample_context
         return sample_context(event, actor=actor, subject=dict(recipient), layout=snapshot)

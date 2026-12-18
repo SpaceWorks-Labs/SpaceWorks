@@ -20,7 +20,7 @@ class AssignedSponsorPageSerializer(serializers.Serializer):
 
 
 class AssignedSponsorListView(PrivateView):
-    @extend_schema(tags=["Event programme sponsors"], responses={200: AssignedSponsorPageSerializer, **ERRORS})
+    @extend_schema(summary="List my assigned sponsors", tags=["Event programme sponsors"], responses={200: AssignedSponsorPageSerializer, **ERRORS})
     def get(self, request, pk):
         event = admin_event(request, pk, "view_sponsor_track")
         rows = []

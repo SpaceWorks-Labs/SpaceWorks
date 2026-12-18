@@ -102,7 +102,11 @@ def effective_contacts(actor, selection, *, required=True):
     # Account values are authoritative but still must meet registration bounds.
     field = serializers.EmailField(max_length=254)
     if email:
-        email = field.run_validation(email)
+        try:
+            email = field.run_validation(email)
+        except serializers.ValidationError as exc:
+            fail("invalid_contact", gettext("Review the admission fields."), status=400,
+                 fields={"email": exc.detail})
     if len(phone) > 64:
         fail("invalid_contact", gettext("Phone number is too long."), status=400, fields={"phone": ["At most 64 characters."]})
     return {"email": email, "phone": phone}

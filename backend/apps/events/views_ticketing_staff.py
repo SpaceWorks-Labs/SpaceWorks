@@ -5,7 +5,9 @@ order list. Money policy -- the per-event refund override and venue fees -- stay
 space's event staff (`manage_events` in the makerspace), never an outside organiser.
 """
 
+from django.db.models import Prefetch, Q, prefetch_related_objects
 from django.shortcuts import get_object_or_404
+from rest_framework.exceptions import NotFound
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.response import Response
@@ -13,9 +15,10 @@ from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveStaff
 
+from . import event_authority
 from .event_permissions import MANAGE_REGISTRATIONS
 from .feature_gates import require_feature
-from .models import EventAddon, EventOrder, EventSalesSettings
+from .models import Event, EventAddon, EventAddonVariant, EventOrder, EventOrderSeat, EventSalesSettings
 from .serializers_ticketing_staff import (
     AddonListSerializer, AddonSerializer, DeskCollectResultSerializer, DeskCollectSerializer,
     SalesSettingsSerializer, StaffOrderListSerializer, StaffOrderSerializer,
@@ -27,14 +30,19 @@ from .views_invites import ERRORS, PAGE_PARAMETERS, paginated
 class EventAddonListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=None, parameters=PAGE_PARAMETERS,
+    @extend_schema(summary="List event add-ons", tags=["Admin events"], request=None, parameters=PAGE_PARAMETERS,
                    responses={200: AddonListSerializer, **ERRORS})
     def get(self, request, pk):
         event = _manageable_event(request.user, pk, MANAGE_REGISTRATIONS)
         require_feature(event, "events.addons")
-        return paginated(request, event.addons.prefetch_related("variants").order_by("pk"), AddonSerializer)
+        from .addons import with_sales
+        variants = with_sales(EventAddonVariant.objects.all(), variant=True)
+        rows = with_sales(event.addons.all()).select_related("makerspace").prefetch_related(
+            Prefetch("variants", queryset=variants),
+        )
+        return paginated(request, rows.order_by("pk"), AddonSerializer)
 
-    @extend_schema(tags=["Admin events"], request=AddonSerializer, responses={201: AddonSerializer, **ERRORS})
+    @extend_schema(summary="Create an event add-on", tags=["Admin events"], request=AddonSerializer, responses={201: AddonSerializer, **ERRORS})
     def post(self, request, pk):
         from .addons import create_addon
         event = _manageable_event(request.user, pk, MANAGE_REGISTRATIONS)
@@ -53,7 +61,7 @@ class EventAddonDetailView(APIView):
         _manageable_event(request.user, addon.event_id, MANAGE_REGISTRATIONS)
         return addon
 
-    @extend_schema(tags=["Admin events"], request=AddonSerializer, responses={200: AddonSerializer, **ERRORS})
+    @extend_schema(summary="Update an event add-on", tags=["Admin events"], request=AddonSerializer, responses={200: AddonSerializer, **ERRORS})
     def patch(self, request, pk):
         from .addons import update_addon
         addon = self.addon(request, pk)
@@ -63,7 +71,7 @@ class EventAddonDetailView(APIView):
         addon = update_addon(addon, actor=request.user, variants=values.pop("variants", None), **values)
         return Response(AddonSerializer(addon).data)
 
-    @extend_schema(tags=["Admin events"], request=None, responses={204: None, **ERRORS})
+    @extend_schema(summary="Delete an event add-on", tags=["Admin events"], request=None, responses={204: None, **ERRORS})
     def delete(self, request, pk):
         from .addons import delete_addon
         delete_addon(self.addon(request, pk), actor=request.user)
@@ -73,14 +81,14 @@ class EventAddonDetailView(APIView):
 class EventSalesSettingsView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=None, responses={200: SalesSettingsSerializer, **ERRORS})
+    @extend_schema(summary="Get event sales settings", tags=["Admin events"], request=None, responses={200: SalesSettingsSerializer, **ERRORS})
     def get(self, request, pk):
         from .orders_quote import sales_settings
         event = _manageable_event(request.user, pk, MANAGE_REGISTRATIONS)
         require_feature(event, "events.orders")
         return Response(SalesSettingsSerializer(sales_settings(event)).data)
 
-    @extend_schema(tags=["Admin events"], request=SalesSettingsSerializer,
+    @extend_schema(summary="Update event sales settings", tags=["Admin events"], request=SalesSettingsSerializer,
                    responses={200: SalesSettingsSerializer, **ERRORS})
     def put(self, request, pk):
         from django.db import transaction
@@ -90,6 +98,8 @@ class EventSalesSettingsView(APIView):
         body = SalesSettingsSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         with transaction.atomic():
+            from apps.core.lock_order import lock_makerspaces
+            lock_makerspaces((event.makerspace_id,), role="write")
             row, _ = EventSalesSettings.objects.select_for_update().get_or_create(
                 event=event, defaults={"makerspace": event.makerspace})
             before = SalesSettingsSerializer(row).data
@@ -107,7 +117,7 @@ class EventSalesSettingsView(APIView):
 class EventOrderListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=None, parameters=PAGE_PARAMETERS,
+    @extend_schema(summary="List event orders", tags=["Admin events"], request=None, parameters=PAGE_PARAMETERS,
                    description="Orders with their seats: unclaimed seats stay visible to the organiser, "
                                "and a disputed payment is flagged (nothing is cancelled automatically).",
                    responses={200: StaffOrderListSerializer, **ERRORS})
@@ -115,19 +125,53 @@ class EventOrderListView(APIView):
         event = _manageable_event(request.user, pk, MANAGE_REGISTRATIONS)
         require_feature(event, "events.orders")
         rows = (EventOrder.objects.filter(event=event) | EventOrder.objects.filter(
-            seats__event=event, kind=EventOrder.Kind.PASS)).distinct()
-        rows = rows.select_related("buyer", "event", "series").prefetch_related("lines", "seats__line")
-        return paginated(request, rows.order_by("-created_at", "-pk"), StaffOrderSerializer)
+            series_id=event.series_id, series__isnull=False, seats__event=event,
+            kind=EventOrder.Kind.PASS)).filter(makerspace_id=event.makerspace_id).distinct()
+        seats = EventOrderSeat.objects.filter(makerspace_id=event.makerspace_id).select_related("line")
+        visible_seats = Q(event=event)
+        if _can_manage_series_orders(request.user, event.series, event.makerspace_id):
+            visible_seats |= Q(order__kind=EventOrder.Kind.PASS, event__series_id=event.series_id,
+                               event__makerspace_id=event.makerspace_id)
+        seats = seats.filter(visible_seats)
+        rows = rows.select_related("buyer", "event", "series").prefetch_related("lines", Prefetch("seats", queryset=seats))
+        return paginated(request, rows.order_by("-created_at", "-pk"), StaffOrderSerializer,
+                         context={"request": request})
+
+
+def _can_manage_series_orders(actor, series, makerspace_id):
+    return bool(series and series.makerspace_id == makerspace_id
+                and event_authority.can(actor, series, MANAGE_REGISTRATIONS))
 
 
 class EventOrderDetailView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=None, responses={200: StaffOrderSerializer, **ERRORS})
+    @extend_schema(summary="Get an event order", tags=["Admin events"], request=None, responses={200: StaffOrderSerializer, **ERRORS})
     def get(self, request, pk):
-        order = get_object_or_404(EventOrder.objects.select_related("buyer", "event", "series"), pk=pk)
-        event_id = order.event_id or order.seats.values_list("event_id", flat=True).first()
-        _manageable_event(request.user, event_id, MANAGE_REGISTRATIONS)
+        orders = EventOrder.objects.select_related("buyer", "event", "series")
+        order = get_object_or_404(orders, pk=pk)
+        seats = order.seats.filter(makerspace_id=order.makerspace_id, event__makerspace_id=order.makerspace_id)
+        series_allowed = _can_manage_series_orders(request.user, order.series, order.makerspace_id)
+        event_id = order.event_id
+        if event_id is None:
+            seats = seats.filter(event__series_id=order.series_id)
+            occurrence_ids = seats.values("event_id")
+            occurrences = Event.objects.filter(pk__in=occurrence_ids)
+            allowed = event_authority.events_for(request.user, MANAGE_REGISTRATIONS, occurrences)
+            event_id = allowed.order_by("pk").values_list("pk", flat=True).first()
+            if event_id is None:
+                if not series_allowed:
+                    # Preserve the ordinary 403/404 refusal for actors without order authority.
+                    first_seat_event = seats.order_by("pk").values_list("event_id", flat=True).first()
+                    _manageable_event(request.user, first_seat_event, MANAGE_REGISTRATIONS)
+                raise NotFound()
+        event = _manageable_event(request.user, event_id, MANAGE_REGISTRATIONS)
+        if event.makerspace_id != order.makerspace_id:
+            raise NotFound()
+        require_feature(event, "events.orders")
+        if not series_allowed:
+            seats = seats.filter(event=event)
+        prefetch_related_objects([order], "lines", Prefetch("seats", queryset=seats.select_related("line")))
         return Response(StaffOrderSerializer(order, context={"request": request}).data)
 
 

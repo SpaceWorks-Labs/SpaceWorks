@@ -40,12 +40,13 @@ class SponsorListView(AdminView):
     permission = None
     feature = None
 
-    @extend_schema(operation_id="adminEventSponsorsList", responses={200: page_schema("AdminEventSponsorPage", SponsorRead), **ERRORS})
+    @extend_schema(summary="List event sponsors",
+                   operation_id="adminEventSponsorsList", responses={200: page_schema("AdminEventSponsorPage", SponsorRead), **ERRORS})
     def get(self, request, pk):
         event = self.event(request, pk)
         return paginated(request, sponsors_for(event).order_by("label", "pk"), projection)
 
-    @extend_schema(operation_id="adminEventSponsorCreate", parameters=[IDEMPOTENCY],
+    @extend_schema(summary="Create an event sponsor", operation_id="adminEventSponsorCreate", parameters=[IDEMPOTENCY],
                    request=SponsorCreate, responses={201: SponsorRead, **ERRORS})
     def post(self, request, pk):
         event = self.event(request, pk)
@@ -57,19 +58,20 @@ class SponsorListView(AdminView):
 class SponsorDetailView(SponsorListView):
     http_method_names = ["get", "patch", "delete", "head", "options"]
 
-    @extend_schema(operation_id="adminEventSponsorGet", responses={200: SponsorRead, **ERRORS})
+    @extend_schema(summary="Read an event sponsor",
+                   operation_id="adminEventSponsorGet", responses={200: SponsorRead, **ERRORS})
     def get(self, request, pk, sponsor_id):
         event = self.event(request, pk)
         return Response(projection(get_object_or_404(sponsors_for(event), pk=sponsor_id)))
 
-    @extend_schema(operation_id="adminEventSponsorUpdate", parameters=[IDEMPOTENCY],
+    @extend_schema(summary="Update an event sponsor", operation_id="adminEventSponsorUpdate", parameters=[IDEMPOTENCY],
                    request=SponsorUpdate, responses={200: SponsorRead, **ERRORS})
     def patch(self, request, pk, sponsor_id):
         event = self.event(request, pk)
         return Response(save_sponsor(event=event, actor=request.user, sponsor_id=sponsor_id,
                                      payload=self.input(request, SponsorUpdate)))
 
-    @extend_schema(operation_id="adminEventSponsorDelete", parameters=[
+    @extend_schema(summary="Delete an event sponsor", operation_id="adminEventSponsorDelete", parameters=[
         OpenApiParameter("expected_version", int, OpenApiParameter.QUERY, required=True,
                          description="The sponsor version shown in the console."),
         IDEMPOTENCY,

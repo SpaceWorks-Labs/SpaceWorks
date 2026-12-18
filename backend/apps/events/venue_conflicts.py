@@ -18,8 +18,8 @@ the outage's window and recorded reason; anyone else gets the code and severity 
 
 from django.utils import timezone
 from rest_framework import serializers
+from apps.bookings.constants import LIVE_BOOKING_STATUSES
 
-LIVE = ("pending", "confirmed")
 BLOCK, WARNING = "block", "warning"
 CODES = ["room_out_of_service", "room_outage_warning", "machine_under_repair", "space_closed"]
 MAX_CONFLICTS = 20
@@ -43,7 +43,7 @@ def may_see_detail(actor, space):
 
 def conflicts(actor, booking, starts_at, ends_at, *, closures=True):
     """Conflicts over [starts_at, ends_at) for a live booking's room; empty when nothing applies."""
-    if (booking is None or booking.status not in LIVE or not starts_at or not ends_at
+    if (booking is None or booking.status not in LIVE_BOOKING_STATUSES or not starts_at or not ends_at
             or ends_at <= max(starts_at, timezone.now())):
         return []
     from apps.bookings.busy_overlay import busy_blocks

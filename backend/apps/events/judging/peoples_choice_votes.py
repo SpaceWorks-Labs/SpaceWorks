@@ -55,8 +55,15 @@ def own_team_ids(event, member_id):
 
 
 def _entry_for_team(event, team_id):
-    rows = GalleryEntry.objects.filter(event=event, snapshot__submission__team_id=team_id, hidden_at__isnull=True)
-    return final_stage_entries(event.pk, rows).order_by("-pk").values_list("public_id", flat=True).first()
+    rows = GalleryEntry.objects.select_related("publication").filter(
+        event=event, snapshot__submission__team_id=team_id, hidden_at__isnull=True, publication__active=True)
+    for entry in final_stage_entries(event.pk, rows).order_by("-pk").iterator(chunk_size=24):
+        try:
+            live_entry(entry)
+        except Http404:
+            continue
+        return entry.public_id
+    return None
 
 
 def ballot_projection(event, voter):

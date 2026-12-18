@@ -42,13 +42,13 @@ class ListView(ProgrammeView):
 
 
 class CheckInListsView(ListView):
-    @extend_schema(tags=TAGS, request=None, responses={200: CheckInListSerializer(many=True), **ERRORS})
+    @extend_schema(summary="List event check-in lists", tags=TAGS, request=None, responses={200: CheckInListSerializer(many=True), **ERRORS})
     def get(self, request, pk):
         event = self.target(request, pk, "check_in")
         rows = EventCheckInList.objects.filter(event=event).select_related("addon").order_by("archived_at", "pk")
         return Response([checkin_lists.project(row) for row in rows])
 
-    @extend_schema(tags=TAGS, request=CheckInListInput, responses={201: CheckInListSerializer, **ERRORS})
+    @extend_schema(summary="Create an event check-in list", tags=TAGS, request=CheckInListInput, responses={201: CheckInListSerializer, **ERRORS})
     def post(self, request, pk):
         event = self.target(request, pk, "manage_registrations")
         return Response(checkin_lists.project(checkin_lists.create(event, actor=request.user,

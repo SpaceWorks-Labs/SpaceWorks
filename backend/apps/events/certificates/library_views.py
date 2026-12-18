@@ -84,7 +84,8 @@ def designer_space(request, makerspace_id):
 class LibraryListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Event certificate library"], responses={200: LibraryPageSerializer, **ERRORS})
+    @extend_schema(summary="List certificate library templates",
+                   tags=["Event certificate library"], responses={200: LibraryPageSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         space = space_for(request, makerspace_id)
         pagination = PageNumberPagination()
@@ -92,10 +93,11 @@ class LibraryListView(APIView):
         rows = pagination.paginate_queryset(Template.objects.filter(makerspace=space).order_by("pk"), request)
         return private(pagination.get_paginated_response(LibraryTemplateSerializer(rows, many=True).data))
 
-    @extend_schema(tags=["Event certificate library"], request=LibraryWriteSerializer,
+    @extend_schema(summary="Create a certificate library template",
+                   tags=["Event certificate library"], request=LibraryWriteSerializer,
                    responses={201: LibrarySaveResultSerializer, **ERRORS})
     def post(self, request, makerspace_id):
-        space_for(request, makerspace_id)
+        designer_space(request, makerspace_id)
         serializer = LibraryWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         return private(Response(library.save(makerspace_id, actor=request.user, **serializer.validated_data), status=201))
@@ -104,12 +106,14 @@ class LibraryListView(APIView):
 class LibraryDetailView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Event certificate library"], responses={200: LibraryTemplateSerializer, **ERRORS})
+    @extend_schema(summary="Read a certificate library template",
+                   tags=["Event certificate library"], responses={200: LibraryTemplateSerializer, **ERRORS})
     def get(self, request, makerspace_id, template_id):
         space = space_for(request, makerspace_id)
         return private(Response(LibraryTemplateSerializer(get_object_or_404(Template, makerspace=space, pk=template_id)).data))
 
-    @extend_schema(tags=["Event certificate library"], request=LibraryWriteSerializer,
+    @extend_schema(summary="Update a certificate library template",
+                   tags=["Event certificate library"], request=LibraryWriteSerializer,
                    responses={200: LibrarySaveResultSerializer, **ERRORS})
     def patch(self, request, makerspace_id, template_id):
         # Refusal order: outside space / feature off / missing object are 404s decided BEFORE body validation.
@@ -124,7 +128,8 @@ class LibraryDetailView(APIView):
 class LibraryRevisionsView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Event certificate library"], responses={200: LibraryRevisionPageSerializer, **ERRORS})
+    @extend_schema(summary="List certificate template revisions",
+                   tags=["Event certificate library"], responses={200: LibraryRevisionPageSerializer, **ERRORS})
     def get(self, request, makerspace_id, template_id):
         space = space_for(request, makerspace_id)
         template = get_object_or_404(Template, makerspace=space, pk=template_id)
@@ -137,7 +142,8 @@ class LibraryRevisionsView(APIView):
 class LibraryRevisionView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Event certificate library"], responses={200: LibraryRevisionSerializer, **ERRORS})
+    @extend_schema(summary="Read a certificate template revision",
+                   tags=["Event certificate library"], responses={200: LibraryRevisionSerializer, **ERRORS})
     def get(self, request, makerspace_id, template_id, revision_id):
         space = space_for(request, makerspace_id)
         row = get_object_or_404(Revision, template__makerspace=space, template_id=template_id, pk=revision_id)
@@ -147,7 +153,8 @@ class LibraryRevisionView(APIView):
 class LibraryCopyView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Event certificate library"], request=CopyLibrarySerializer,
+    @extend_schema(summary="Copy a library template to an event",
+                   tags=["Event certificate library"], request=CopyLibrarySerializer,
                    responses={200: LibraryRevisionSerializer, **ERRORS})
     def post(self, request, makerspace_id, template_id):
         designer_space(request, makerspace_id)
@@ -160,7 +167,8 @@ class LibraryCopyView(APIView):
 class LibraryCaptureView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Event certificate library"], request=CaptureLibrarySerializer,
+    @extend_schema(summary="Save an event design to the library",
+                   tags=["Event certificate library"], request=CaptureLibrarySerializer,
                    responses={201: LibrarySaveResultSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         from .library_capture import capture

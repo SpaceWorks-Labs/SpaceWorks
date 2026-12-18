@@ -61,12 +61,14 @@ def change_quote(row, actor, ticket_type_id):
     paid, payment = paid_ticket_price(row)
     if payment is not None and payment.status == "pending":
         raise OrderRefused("payment_settlement_pending", gettext("Pay for the current ticket before changing its type."))
+    currency = RateCard(event.makerspace, "events").currency
+    if payment is not None and payment.currency.casefold() != currency.casefold():
+        raise OrderRefused("type_change_not_allowed", gettext("That ticket type is not available to change to."))
     difference = new_price(event, actor, ticket) - paid
     if difference > 0 and not charge_tracking_enabled(event.makerspace, "events"):
         # #184: with event charges off a dearer type costs nothing more, so the switch is
         # immediate; a cheaper switch still refunds money that was really collected.
         difference = Decimal("0")
-    currency = RateCard(event.makerspace, "events").currency
     item = line(TYPE_CHANGE, currency=currency, quantity=1, unit_amount=max(difference, Decimal("0")),
                 rate_source="item", target={"type": "event", "id": event.pk, "label": event.title},
                 detail={"from_ticket_type_id": row.ticket_type_id, "ticket_type_id": ticket.pk,

@@ -119,11 +119,6 @@ def render_content(campaign, context, *, width=640, preview=False):
     payload = unpack(campaign)
     # Strings and context pass through the bounded, data-only placeholder engine.
     values = render(campaign.subject, payload["markdown"], _link_safe(context))
-    if campaign.render_schema_version == 2:
-        # The established renderer escapes template values for HTML. Decode its
-        # text projection once, then escape exactly once at the HTML boundary.
-        values["subject"] = html.unescape(values["subject"])
-        values["text_body"] = html.unescape(values["text_body"])
     message = values["text_body"]
     if campaign.render_schema_version == 2:
         values["text_body"] = plain_text(message)
@@ -147,8 +142,6 @@ def cover_url(campaign):
     event = getattr(campaign, "event", None)
     if event is None:
         return ""
-    key = event.image_key
-    if event.series_id and "image_key" not in (event.series_override_fields or []):
-        key = event.series.image_key
     from apps.inventory import public_image_storage
-    return public_image_storage.public_url(key) or ""
+    from .cover import cover_image_key
+    return public_image_storage.public_url(cover_image_key(event)) or ""

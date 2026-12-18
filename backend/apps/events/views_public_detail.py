@@ -16,7 +16,7 @@ class PublicEventDetailView(APIView):
     throttle_classes = [ClientTierRateThrottle]
     throttle_scope = "public_read"
 
-    @extend_schema(tags=["Public events"], auth=[], request=None,
+    @extend_schema(summary="Get a public event", tags=["Public events"], auth=[], request=None,
                    description="Reachable for listed AND unlisted public events (an unlisted event is "
                                "open to anyone holding its link); unlisted answers carry "
                                "`X-Robots-Tag: noindex, nofollow`. Offline pages are 404.",

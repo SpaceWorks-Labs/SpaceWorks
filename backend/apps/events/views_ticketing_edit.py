@@ -67,7 +67,7 @@ def _prepared(request, pk):
 class EventTicketDetailView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, request=TicketPatchSerializer, responses={200: TicketSerializer, **ERRORS, **CONFLICT},
+    @extend_schema(summary="Update an event ticket type", tags=TAGS, request=TicketPatchSerializer, responses={200: TicketSerializer, **ERRORS, **CONFLICT},
                    parameters=[PREVIEW_PARAMETER],
                    description="Edit a ticket type. Price and audience are frozen once any registration used it "
                                "(409 ticket_type_referenced), except that with `charges.price_drop_refunds` on a "
@@ -81,7 +81,7 @@ class EventTicketDetailView(APIView):
         row = ticketing_edit.update_ticket(ticket, actor=request.user, **values.validated_data)
         return Response(TicketSerializer(row).data)
 
-    @extend_schema(tags=TAGS, request=None, responses={204: None, **ERRORS, **CONFLICT},
+    @extend_schema(summary="Delete an event ticket type", tags=TAGS, request=None, responses={204: None, **ERRORS, **CONFLICT},
                    description="Delete an unused ticket type. A referenced one returns 409 ticket_type_referenced; "
                                "deactivate it instead. Audited.")
     def delete(self, request, pk):
@@ -92,7 +92,7 @@ class EventTicketDetailView(APIView):
 class EventCategoryDetailView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, request=CategoryPatchSerializer, responses={200: CategorySerializer, **ERRORS},
+    @extend_schema(summary="Update an event ticket category", tags=TAGS, request=CategoryPatchSerializer, responses={200: CategorySerializer, **ERRORS},
                    description="Rename a category or change its slug (unique per makerspace). Audited.")
     def patch(self, request, makerspace_id, pk):
         category = _category(request, makerspace_id, pk)
@@ -101,7 +101,7 @@ class EventCategoryDetailView(APIView):
         row = ticketing_edit.update_category(category, actor=request.user, **values.validated_data)
         return Response(CategorySerializer(row).data)
 
-    @extend_schema(tags=TAGS, request=None, responses={204: None, **ERRORS, **CONFLICT},
+    @extend_schema(summary="Delete an event ticket category", tags=TAGS, request=None, responses={204: None, **ERRORS, **CONFLICT},
                    description="Delete an unused category. One that events use returns 409 category_referenced. Audited.")
     def delete(self, request, makerspace_id, pk):
         ticketing_edit.delete_category(_category(request, makerspace_id, pk), actor=request.user)

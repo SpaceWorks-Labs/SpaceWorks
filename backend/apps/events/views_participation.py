@@ -30,7 +30,7 @@ def project_settings(row):
 class ParticipationSettingsView(ProgrammeView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, request=None, responses={200: ParticipationSettingsSerializer, **ERRORS})
+    @extend_schema(summary="Get participation settings", tags=TAGS, request=None, responses={200: ParticipationSettingsSerializer, **ERRORS})
     def get(self, request, pk):
         event = event_authority.get_event(request.user, pk, "manage_registrations")
         return Response(project_settings(EventParticipationSettings.for_event(event)))
@@ -44,8 +44,10 @@ class ParticipationSettingsView(ProgrammeView):
         data = ParticipationSettingsSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         from .services_preflight import fresh_actor
-        with write_boundary(event, actor=request.user, command="views_participation.patch",
-                revalidate=lambda fresh: event_authority.require(fresh_actor(request.user), fresh, None)):
+        with write_boundary(event, lock_only_tenants=(),
+            pii_tenants=(event.makerspace_id,), write_tenants=(event.makerspace_id,),
+            actor=request.user, command="views_participation.patch",
+            revalidate=lambda fresh: event_authority.require(fresh_actor(request.user), fresh, None)):
             event_authority.require(request.user, Event.objects.get(pk=pk), None)
             row, _ = EventParticipationSettings.objects.select_for_update().get_or_create(
                 event=event, defaults={"makerspace": event.makerspace})
@@ -75,7 +77,7 @@ class AttendanceStaffView(ProgrammeView):
                 "free_on_no": EventParticipationSettings.for_event(event).attendance_free_on_no,
                 "rounds": AttendanceRoundSerializer(rounds, many=True).data}
 
-    @extend_schema(tags=TAGS, request=None, responses={200: AttendanceSummarySerializer, **ERRORS})
+    @extend_schema(summary="List attendance replies", tags=TAGS, request=None, responses={200: AttendanceSummarySerializer, **ERRORS})
     def get(self, request, pk):
         event = event_authority.get_event(request.user, pk, "manage_registrations")
         attendance_confirmation.require_feature(event)
@@ -119,7 +121,7 @@ class AttendanceMemberView(ProgrammeView):
                 "replied_at": reply.replied_at, "effect": reply.effect,
                 "free_on_no": EventParticipationSettings.for_event(event).attendance_free_on_no}
 
-    @extend_schema(tags=TAGS, request=None, responses={200: OwnAttendanceSerializer, **ERRORS})
+    @extend_schema(summary="Get my attendance reply", tags=TAGS, request=None, responses={200: OwnAttendanceSerializer, **ERRORS})
     def get(self, request, pk):
         return Response(self.project(self.own(request, pk), actor=request.user))
 

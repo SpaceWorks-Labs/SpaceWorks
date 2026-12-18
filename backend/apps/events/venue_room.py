@@ -8,8 +8,7 @@ the event's location text.
 
 from .booking_decision_replacement import MAX_CHAIN
 from .models_booking_decision import EventBookingDecision
-
-LIVE = ("pending", "confirmed")
+from apps.bookings.constants import LIVE_BOOKING_STATUSES
 
 
 def linked_room_id(event):
@@ -24,4 +23,4 @@ def linked_room_id(event):
         if nxt is None:
             break
         current = nxt
-    return current.space_id if current.status in LIVE else None
+    return current.space_id if current.status in LIVE_BOOKING_STATUSES else None

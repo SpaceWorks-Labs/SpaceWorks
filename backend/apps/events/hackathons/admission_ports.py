@@ -40,7 +40,7 @@ class RegistrationBridge(Protocol):
 
     def transition_locked(self, *, application_id, registration_id, transition,
                           actor, reason_code, locks):
-        """Existing services_registration_state writes status/calendar/ledger."""
+        """The canonical services_registration_admission adapter writes status, calendar and ledger effects."""
         ...
 
     def mirror_answers_locked(self, *, application_id, registration_id, prepared, locks): ...

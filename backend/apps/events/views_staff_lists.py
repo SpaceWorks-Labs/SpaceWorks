@@ -60,19 +60,21 @@ def resolve(request, pk, list_key):
 
 
 class EventStaffList(PrivateView):
-    @extend_schema(tags=["Event staff lists"], parameters=PARAMS, responses={200: ListPage, **ERRORS},
+    @extend_schema(summary="Get an event staff list", tags=["Event staff lists"], parameters=PARAMS, responses={200: ListPage, **ERRORS},
                    description="One filtered staff list (guests, teams, submissions, results, progress); 24 per page.")
     def get(self, request, pk, list_key):
         from apps.accounts.pii_presentation import MASK, pii_visible
         event, spec, rows, params = resolve(request, pk, list_key)
         masked = spec.pii and not pii_visible(request.user, event.makerspace_id)
+        if masked:
+            params = {**params, "_mask_pii": True}
         values = [{**row, **({name: MASK for name in spec.pii} if masked else {})} for row in rows(event, params)]
         return paginated(request, values, None, columns=columns_for(spec, event),
                          **({"pii_masked": True} if masked else {}))
 
 
 class EventStaffListPresets(PrivateView):
-    @extend_schema(tags=["Event staff lists"], parameters=PARAMS[:1], responses={200: PresetList, **ERRORS},
+    @extend_schema(summary="List event staff list presets", tags=["Event staff lists"], parameters=PARAMS[:1], responses={200: PresetList, **ERRORS},
                    description="Ready-made filters for the list with their counts (the guest list only, today).")
     def get(self, request, pk, list_key):
         from .staff_list_guests import presets
@@ -81,7 +83,7 @@ class EventStaffListPresets(PrivateView):
 
 
 class EventStaffListExport(PrivateView):
-    @extend_schema(tags=["Event staff lists"], parameters=PARAMS[:-1], responses={(200, "text/csv"): OpenApiTypes.STR,
+    @extend_schema(summary="Export an event staff list", tags=["Event staff lists"], parameters=PARAMS[:-1], responses={(200, "text/csv"): OpenApiTypes.STR,
                    **ERRORS}, description="Stream exactly the filtered rows as CSV. Guests need a PII window for a superadmin.")
     def get(self, request, pk, list_key):
         from apps.accounts.pii_presentation import require_pii_access

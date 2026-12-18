@@ -48,8 +48,14 @@ def copy_definitions_locked(*, source_event_id, target_event, actor, sponsor_map
             winner_selection_mode=row.winner_selection_mode if sponsor_id else "manager")
     count = 0
     for row in bounded_children(JudgingRound.objects.filter(event=source).order_by("pk")):
+        configuration = {}
+        if row.mode == "pairwise":
+            configuration = {"guidance": row.configuration.get("guidance", ""),
+                             "pairwise": {"exploration": row.configuration.get("pairwise", {}).get("exploration", 0.1)}}
         target = JudgingRound.objects.create(event=target_event, key=row.key, mode=row.mode, min_reviews=row.min_reviews,
             normalization=row.normalization, minutes_per_view=row.minutes_per_view, judging_minutes=row.judging_minutes,
+            visibility=row.visibility, fresh_eyes=row.fresh_eyes, share_feedback=row.share_feedback,
+            judge_reminders=row.judge_reminders, configuration=configuration,
             submission_stage_id=(stage_map or {}).get(row.submission_stage_id))  # #178: the copied stage.
         for criterion in bounded_children(row.criteria.order_by("priority", "pk")):
             JudgingCriterion.objects.create(round=target, key=criterion.key, label=criterion.label,

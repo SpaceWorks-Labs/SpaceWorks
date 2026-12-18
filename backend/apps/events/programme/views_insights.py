@@ -22,6 +22,7 @@ from apps.makerspaces.platform import feature_enabled
 from apps.makerspaces.servability import servable_q
 
 from .analytics_org import hosted_insights
+from apps.constants import PRIVATE_NO_STORE
 
 FEATURE = "events.space_insights"
 
@@ -48,14 +49,15 @@ class EventInsightsSerializer(serializers.Serializer):
 
 def _respond(events):
     response = Response(EventInsightsSerializer(hosted_insights(events)).data)
-    response["Cache-Control"] = "private, no-store"
+    response["Cache-Control"] = PRIVATE_NO_STORE
     return response
 
 
 class SpaceEventInsightsView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], responses={200: EventInsightsSerializer, **ERRORS},
+    @extend_schema(tags=["Admin events"], summary="Get event insights for a space",
+        responses={200: EventInsightsSerializer, **ERRORS},
         parameters=[OpenApiParameter("makerspace", int, required=True, description="The space to summarise.")],
         description="Top events over the last 180 days by attendance and the share of returning attendees for "
                     "one space. Needs the space's manage_events action and events.space_insights (404 while "
@@ -81,7 +83,8 @@ class SpaceEventInsightsView(APIView):
 class OrganizationEventInsightsView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], responses={200: EventInsightsSerializer, **ERRORS},
+    @extend_schema(tags=["Admin events"], summary="Get event insights for an organization",
+        responses={200: EventInsightsSerializer, **ERRORS},
         description="The same insight over the events an organisation hosts, across every space where "
                     "events.space_insights is on. Needs an organisation governance role. Groups under 10 "
                     "are suppressed; no person is ever returned.")

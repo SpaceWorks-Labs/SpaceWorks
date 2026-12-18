@@ -66,7 +66,7 @@ def seal_locked(ctx, team):
 
 
 def invalidate_locked(ctx, team):
-    cohort = HackathonApplicationCohort.objects.filter(team=team).first()
+    cohort = HackathonApplicationCohort.objects.select_for_update().filter(team=team, event=ctx.event).first()
     if not cohort or not cohort.sealed_roster_hash:
         return
     if cohort.state in ("offered", "confirmed"):
@@ -77,7 +77,12 @@ def invalidate_locked(ctx, team):
     for app in cohort.applications.select_for_update().order_by("pk"):
         from .admission_answers import archive_locked
         archive_locked(ctx, app)
+        if app.state == "waitlisted" and app.registration.status != "pending_approval":
+            from .admission_workflow import transition_registration_locked
+            transition_registration_locked(application_id=app.pk, registration_id=app.registration_id,
+                transition="cohort_reset", actor=ctx.actor, reason_code="cohort_invalidated", locks=ctx.locks)
         app.cohort, app.state, app.answer_locked_at = None, "draft", None
+        app.queue_position_at = None
         app.version += 1
         app.save()
         record(ctx, "cohort_invalidated", app, cohort_id=cohort.pk)

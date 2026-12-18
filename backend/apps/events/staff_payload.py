@@ -18,7 +18,10 @@ def granted_event_entries(user, *, makerspace_ids=None):
     grants = active_grants(user)
     if makerspace_ids is not None:
         grants = grants.filter(makerspace_id__in=makerspace_ids)
-    rows = list(grants.values("event_id", "series_id", "makerspace_id", "permissions"))
+    from .contributions.authority import active_entitlements
+    rows = list(active_entitlements(scope_grants=grants, discovery=True).filter(
+        grant_id__in=grants.values("pk"),
+    ).values("event_id", "series_id", "makerspace_id", "permissions"))
     if not rows:
         return []
     events = Event.objects.filter(

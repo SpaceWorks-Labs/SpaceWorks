@@ -27,7 +27,7 @@ ERRORS = {status: ErrorSerializer for status in (400, 401, 403, 404, 409, 410, 4
 PAGE = [OpenApiParameter("page", int, OpenApiParameter.QUERY)]
 
 
-def schema(*, request=None, response=None, status=200, page=False, public=False, description=""):
+def schema(*, request=None, response=None, status=200, page=False, public=False, description="", summary=None):
     if page and isinstance(response, serializers.ListSerializer):
         child = response.child
         response = inline_serializer(name=f"{type(child).__name__}Page", fields={
@@ -40,7 +40,7 @@ def schema(*, request=None, response=None, status=200, page=False, public=False,
                                            description="The command operation_id UUID; replay requires identical body and route."))
     return extend_schema(tags=["Event programme judging"], request=request,
         responses={status: response, **ERRORS}, parameters=parameters,
-        **({"auth": []} if public else {}), description=description)
+        **({"auth": []} if public else {}), description=description, summary=summary)
 
 
 def paginated(request, rows, serializer=None, **extra):

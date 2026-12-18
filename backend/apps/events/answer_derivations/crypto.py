@@ -60,9 +60,12 @@ def decrypt_source(row, *, envelope=None, field="source_dob_envelope"):
     if strict_active():
         require_grant(event_id=row.event_id)
     require_preparation_boundary()
+    source = row.source_dob_envelope if envelope is None else envelope
     try:
+        if not source:
+            raise PiiUnavailable()
         return decrypt_with_key_loader(
-            envelope or row.source_dob_envelope,
+            source,
             makerspace_id=row.event.makerspace_id, table=row._meta.db_table, pk=row.pk,
             **({"event_id": row.event_id} if strict_active() else {}),
             field=field, load_dek=lambda version: get_dek(row.event.makerspace_id, version),

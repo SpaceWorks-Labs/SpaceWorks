@@ -32,7 +32,7 @@ class OrganizerPagination(PageNumberPagination):
 
 
 class WebsiteDiscoverOrganizersView(WebsitePublicView):
-    @extend_schema(tags=["Public websites"], auth=[], parameters=[OpenApiParameter("page", int)],
+    @extend_schema(summary="List organizers of discoverable events", tags=["Public websites"], auth=[], parameters=[OpenApiParameter("page", int)],
                    responses={200: DiscoverOrganizerPageSerializer, **ERRORS},
                    description="Public organisations organising at least one event the Discover list shows, by name. "
                                "Slug and name only; cacheable for five minutes.")

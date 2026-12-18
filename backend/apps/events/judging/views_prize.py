@@ -1,6 +1,7 @@
 """Hack-money prize money HTTP adapters (#180 G3-G6/G8/G16, #181 G7). Nothing here moves money:
 payouts stay hand-recorded, recoveries never charge anyone, claims are masked on every read."""
 
+from drf_spectacular.utils import extend_schema_view
 from rest_framework.response import Response
 
 from apps.accounts.reauthentication import require_recent_reauth
@@ -19,7 +20,7 @@ from .serializers_prize import (
 class AdminPrizeSplit(PrivateView):
     command_permission = MONEY
 
-    @schema(request=SplitInput, response=AwardSplitRead,
+    @schema(summary="Record an agreed prize split", request=SplitInput, response=AwardSplitRead,
             description="Staff record a split the team agreed (every share confirmed). events.prize_claims. "
                         "409 payout_exists once a payout stands.")
     def post(self, request, pk, award_id):
@@ -29,7 +30,7 @@ class AdminPrizeSplit(PrivateView):
 class PrizeFulfil(PrivateView):
     command_permission = MONEY
 
-    @schema(request=FulfilInput, response=OutcomeRead, status=201,
+    @schema(summary="Record prize fulfilment", request=FulfilInput, response=OutcomeRead, status=201,
             description="A non-cash prize handed over or shipped, or a sponsor_direct prize the sponsor paid. "
                         "Never a ledger entry.")
     def post(self, request, pk, award_id):
@@ -39,14 +40,14 @@ class PrizeFulfil(PrivateView):
 class PrizeForfeit(PrivateView):
     command_permission = MONEY
 
-    @schema(request=ForfeitInput, response=OutcomeRead, status=201,
+    @schema(summary="Forfeit a prize or share", request=ForfeitInput, response=OutcomeRead, status=201,
             description="After the claim window: an unpaid prize or share is forfeited. No ledger effect.")
     def post(self, request, pk, award_id):
         return Response(prize_outcomes.forfeit(pk, award_id, actor=request.user, data=request.data), status=201)
 
 
 class PrizeOutcomes(PrivateView):
-    @schema(response=OutcomeRead(many=True), page=True,
+    @schema(summary="List prize outcomes", response=OutcomeRead(many=True), page=True,
             description="Fulfilments, sponsor payments, forfeits and recoveries (record_payment or the Event Manager).")
     def get(self, request, pk):
         return paginated(request, prize_outcomes.listing(finance_event(request.user, pk)), OutcomeRead)
@@ -55,7 +56,7 @@ class PrizeOutcomes(PrivateView):
 class PrizeRecoveryResolve(PrivateView):
     command_permission = MONEY
 
-    @schema(request=RecoveryResolveInput, response=OutcomeRead, status=201,
+    @schema(summary="Resolve a prize recovery", request=RecoveryResolveInput, response=OutcomeRead, status=201,
             description="Close a recovery: 'repaid' writes a ledger receipt (prize_recovery); 'waived' needs a note.")
     def post(self, request, pk, outcome_id):
         return Response(prize_outcomes.resolve_recovery(pk, outcome_id, actor=request.user, data=request.data),
@@ -63,7 +64,7 @@ class PrizeRecoveryResolve(PrivateView):
 
 
 class PrizeClaims(PrivateView):
-    @schema(response=StaffClaimRow(many=True), page=True,
+    @schema(summary="List masked prize claims", response=StaffClaimRow(many=True), page=True,
             description="Every share with its claim: payee details and PAN are masked, never shown in full. "
                         "403 full_session_required outside an interactive browser session.")
     def get(self, request, pk):
@@ -77,7 +78,7 @@ class PrizeClaims(PrivateView):
 class PrizeClaimVerify(PrivateView):
     command_permission = MONEY
 
-    @schema(request=CommandInput, response=ClaimRead, description="Finance confirms a winner's payee details.")
+    @schema(summary="Verify the winner's payee details", request=CommandInput, response=ClaimRead, description="Finance confirms a winner's payee details.")
     def post(self, request, pk, share_id):
         return Response(prize_claims.verify(pk, share_id, actor=request.user, data=request.data))
 
@@ -88,9 +89,10 @@ class PrizeClaimReveal(PrivateView):
         require_full_session(request)
         require_recent_reauth(request)
 
-    @schema(request=RevealInput, response=RevealRead,
+    @schema(summary="Reveal the winner's payee details", request=RevealInput, response=RevealRead,
             description="Finance reads one winner's full payee details and PAN to pay them. Audited on every "
                         "release with its reason (never the values). 404 once the details are cleared. "
+                        "409 idempotency_conflict if the operation ID is reused for different input. "
                         "403 full_session_required outside an interactive browser session; 403 "
                         "recent_reauth_required until the account was re-verified in the last ten minutes.")
     def post(self, request, pk, share_id):
@@ -99,14 +101,14 @@ class PrizeClaimReveal(PrivateView):
 
 
 class PrizePool(PrivateView):
-    @schema(response=PrizePoolRead, description="G8: announced cash, sponsorship earmarked to the pool, paid, "
+    @schema(summary="Read the event prize pool", response=PrizePoolRead, description="G8: announced cash, sponsorship earmarked to the pool, paid, "
                                                 "tax recorded, owed and recovered.")
     def get(self, request, pk):
         return Response(PrizePoolRead(prize_reads.prize_pool(finance_event(request.user, pk))).data)
 
 
 class MemberPrizeSplit(MemberView):
-    @schema(request=SplitInput, response=AwardSplitRead,
+    @schema(summary="Propose a prize split", request=SplitInput, response=AwardSplitRead,
             description="The winning team's leader proposes how the prize is shared; members confirm each share.")
     def post(self, request, pk, makerspace_id, award_id):
         self.event(request, pk, makerspace_id)
@@ -116,18 +118,20 @@ class MemberPrizeSplit(MemberView):
 class MemberShareConfirm(MemberView):
     accept = True
 
-    @schema(request=ShareRespondInput, response=AwardSplitRead, description="Answer a proposed prize share.")
+    @schema(summary="Confirm my prize share", request=ShareRespondInput, response=AwardSplitRead, description="Answer a proposed prize share.")
     def post(self, request, pk, makerspace_id, share_id):
         self.event(request, pk, makerspace_id)
         return Response(prize_shares.respond(pk, share_id, actor=request.user, data=request.data, accept=self.accept))
 
 
+@extend_schema_view(post=schema(summary="Decline my prize share", request=ShareRespondInput,
+                                response=AwardSplitRead, description="Answer a proposed prize share."))
 class MemberShareDecline(MemberShareConfirm):
     accept = False
 
 
 class MemberPrizeClaim(MemberView):
-    @schema(request=PrizeClaimInput, response=ClaimRead,
+    @schema(summary="Submit my prize claim", request=PrizeClaimInput, response=ClaimRead,
             description="Give where to be paid (the space's accepted payee templates) and, optionally, a PAN. "
                         "Encrypted; returned masked. 409 claim_window_closed after the window.")
     def post(self, request, pk, makerspace_id, award_id):
@@ -136,14 +140,14 @@ class MemberPrizeClaim(MemberView):
 
 
 class MemberPrizeClaimRemove(MemberView):
-    @schema(request=CommandInput, response=ClaimRead, description="Remove my payee details and PAN while unpaid.")
+    @schema(summary="Remove my prize claim details", request=CommandInput, response=ClaimRead, description="Remove my payee details and PAN while unpaid.")
     def post(self, request, pk, makerspace_id, award_id):
         self.event(request, pk, makerspace_id)
         return Response(prize_claims.remove(pk, award_id, actor=request.user, data=request.data))
 
 
 class MyPrizes(MemberView):
-    @schema(response=MyPrizeRead(many=True), page=True,
+    @schema(summary="List my event prizes", response=MyPrizeRead(many=True), page=True,
             description="My prizes in this space: status, my share, my payout (gross, tax, net) and my claim, masked.")
     def get(self, request, makerspace_id):
         from .boundary import active_member
@@ -156,7 +160,7 @@ class PublicPrizes(PrivateView):
     permission_classes = [AllowAny]
     authentication_classes = []
 
-    @schema(response=PublicPrizeRead(many=True), public=True,
+    @schema(summary="List public event prizes", response=PublicPrizeRead(many=True), public=True,
             description="The event's prizes with kinds and amounts, only with 'show prize amounts publicly' on.")
     def get(self, request, public_token):
         from apps.events.submissions.gallery_projection import public_event

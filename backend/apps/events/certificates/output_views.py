@@ -40,11 +40,12 @@ def png_response(content, filename):
 class MyCertificatesView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=TAGS, responses={200: HolderCertificateSerializer(many=True), **ERRORS},
+    @extend_schema(summary="List my event certificates",
+                   tags=TAGS, responses={200: HolderCertificateSerializer(many=True), **ERRORS},
                    description="Your certificates issued through this space, every kind, newest first.")
     def get(self, request, makerspace_id):
-        require_member_space(request.user, makerspace_id)
-        rows = [holder.project(row) for row in holder.owned(request.user, makerspace_id)[:200]]
+        space = require_member_space(request.user, makerspace_id)
+        rows = [holder.project(row) for row in holder.owned(request.user, space)[:200]]
         return private(Response(HolderCertificateSerializer(rows, many=True).data))
 
 
@@ -52,7 +53,7 @@ class MyCertificatePngView(APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [CredentialRenderThrottle]
 
-    @extend_schema(tags=TAGS, responses={(200, "image/png"): PNG, **ERRORS},
+    @extend_schema(summary="Download my certificate as PNG", tags=TAGS, responses={(200, "image/png"): PNG, **ERRORS},
                    description="Your issued certificate as a 300 dpi PNG, rasterised from the issued PDF. Audited.")
     def get(self, request, makerspace_id, pk):
         from .outputs import certificate_png
@@ -66,7 +67,8 @@ class MyCertificateShareImageView(APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [CredentialRenderThrottle]
 
-    @extend_schema(tags=TAGS, responses={(200, "image/png"): PNG, **ERRORS},
+    @extend_schema(summary="Download my certificate share image",
+                   tags=TAGS, responses={(200, "image/png"): PNG, **ERRORS},
                    description="A 1200 x 627 share image (no QR code; your name only if you chose to show it). Audited.")
     def get(self, request, makerspace_id, pk):
         from .outputs import share_image
@@ -79,7 +81,8 @@ class MyCertificateShareImageView(APIView):
 class MyCertificateHolderNameView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=TAGS, request=CertificateHolderNameSerializer, responses={200: HolderCertificateSerializer, **ERRORS},
+    @extend_schema(summary="Set name visibility on my certificate",
+                   tags=TAGS, request=CertificateHolderNameSerializer, responses={200: HolderCertificateSerializer, **ERRORS},
                    description="Show or hide your name on this certificate's public verification page and share image. "
                                "Off by default; audited.")
     def post(self, request, makerspace_id, pk):
@@ -95,14 +98,16 @@ class PublicShareImageView(APIView):
     authentication_classes = []
     throttle_classes = [VerifyThrottle]
 
-    @extend_schema(tags=TAGS, responses={(200, "image/png"): PNG, 404: ERRORS[404], 429: ERRORS[429]},
+    @extend_schema(summary="Get a public certificate share image",
+                   tags=TAGS, responses={(200, "image/png"): PNG, 404: ERRORS[404], 429: ERRORS[429]},
                    description="Link-preview image for a publicly verifiable certificate: no QR code, and the holder's "
                                "name only when they chose to show it. Same 404 as verification otherwise.")
     def get(self, request, verification_id):
         from .outputs import share_image
         row = verified_row(verification_id, request)
         response = HttpResponse(share_image(row), content_type="image/png")
-        response["Cache-Control"] = "public, max-age=300"
+        # Name disclosure and verification can be withdrawn at any time.
+        response["Cache-Control"] = "no-store"
         response["X-Content-Type-Options"] = "nosniff"
         response["X-Robots-Tag"] = "noindex"
         response["Referrer-Policy"] = "no-referrer"
@@ -114,7 +119,8 @@ class PublicShareCardView(APIView):
     authentication_classes = []
     throttle_classes = [VerifyThrottle]
 
-    @extend_schema(tags=TAGS, responses={(200, "text/html"): OpenApiResponse(OpenApiTypes.STR), 404: ERRORS[404], 429: ERRORS[429]},
+    @extend_schema(summary="Get a public certificate link preview",
+                   tags=TAGS, responses={(200, "text/html"): OpenApiResponse(OpenApiTypes.STR), 404: ERRORS[404], 429: ERRORS[429]},
                    description="Link-preview card for crawlers: Open Graph tags pointing at the share image and the "
                                "verification page. noindex; same 404 as verification.")
     def get(self, request, verification_id):

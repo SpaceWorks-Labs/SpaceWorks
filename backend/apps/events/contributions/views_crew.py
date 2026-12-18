@@ -23,7 +23,7 @@ from apps.events.serializers_participation import (
 )
 
 from . import crew_reads, crew_workflow
-from .models_crew import LIVE, EventCrewMember
+from .models_crew import ACTIVE_CREW_ASSIGNMENT_STATES, EventCrewMember
 
 TAGS = ["Event crew"]
 
@@ -47,7 +47,8 @@ class CrewStaffView(ProgrammeView):
 
 
 class CrewRosterView(CrewStaffView):
-    @extend_schema(tags=TAGS, request=None, responses={200: CrewRowSerializer(many=True), **ERRORS},
+    @extend_schema(summary="List event crew",
+                   tags=TAGS, request=None, responses={200: CrewRowSerializer(many=True), **ERRORS},
                    parameters=[OpenApiParameter("kind", str, enum=["organiser", "volunteer", "mentor", "judge"],
                                                 description="Filter by crew kind; ignored while `events.crew_kinds` is off.")])
     def get(self, request, pk):
@@ -68,7 +69,8 @@ class CrewRosterView(CrewStaffView):
 
 
 class CrewDecisionView(CrewStaffView):
-    @extend_schema(tags=TAGS, request=CrewDecisionInput, responses={200: CrewRowSerializer, **ERRORS})
+    @extend_schema(summary="Approve or decline a crew signup",
+                   tags=TAGS, request=CrewDecisionInput, responses={200: CrewRowSerializer, **ERRORS})
     def post(self, request, pk, crew_id):
         event = self.target(request, pk)
         data = CrewDecisionInput(data=request.data)
@@ -102,7 +104,8 @@ class CrewReorderView(CrewStaffView):
 
 
 class CrewRemoveView(CrewStaffView):
-    @extend_schema(tags=TAGS, request=None, responses={200: CrewRowSerializer, **ERRORS})
+    @extend_schema(summary="Remove a crew member",
+                   tags=TAGS, request=None, responses={200: CrewRowSerializer, **ERRORS})
     def post(self, request, pk, crew_id):
         event = self.target(request, pk)
         crew = crew_workflow.end(event, actor=request.user, crew_id=crew_id, own=False)
@@ -140,7 +143,8 @@ class CrewSignupView(ProgrammeView):
                 "open": settings.crew_signup_open, "approval_required": settings.crew_approval_required,
                 "crew": crew_reads.project_own(own) if own else None}
 
-    @extend_schema(tags=TAGS, request=None, responses={200: CrewSignupStateSerializer, **ERRORS})
+    @extend_schema(summary="Read event crew signup details",
+                   tags=TAGS, request=None, responses={200: CrewSignupStateSerializer, **ERRORS})
     def get(self, request, pk):
         return Response(self.state(request, self.event(pk)))
 
@@ -159,10 +163,11 @@ class CrewSignupView(ProgrammeView):
 class CrewWithdrawView(CrewSignupView):
     http_method_names = ["post", "options"]
 
-    @extend_schema(tags=TAGS, request=None, responses={200: CrewSignupStateSerializer, **ERRORS})
+    @extend_schema(summary="Withdraw from event crew",
+                   tags=TAGS, request=None, responses={200: CrewSignupStateSerializer, **ERRORS})
     def post(self, request, pk):
         event = self.event(pk)
-        crew = EventCrewMember.objects.filter(event=event, member=request.user, state__in=LIVE).first()
+        crew = EventCrewMember.objects.filter(event=event, member=request.user, state__in=ACTIVE_CREW_ASSIGNMENT_STATES).first()
         if crew is None:
             from apps.events.hackathons.admission_errors import fail
             fail("not_found", gettext("Not found."), status=404)
@@ -176,9 +181,16 @@ class PublicCrewView(ProgrammeView):
     @extend_schema(auth=[], tags=TAGS, request=None, responses={200: PublicCrewSerializer(many=True), **ERRORS},
                    summary="The event's public crew section: opted-in crew with a public profile only")
     def get(self, request, public_token):
+        from django.utils import timezone
+        from apps.events.website_visibility import public_q
+        from apps.makerspaces.editions import require_public_surface
         from apps.makerspaces.platform import feature_enabled
-        event = get_object_or_404(Event.objects.select_related("makerspace"), public_token=public_token,
-                                  status="published", is_public=True)
+        from apps.makerspaces.servability import servable_queryset
+
+        require_public_surface("events")
+        events = servable_queryset(Event.objects.select_related("makerspace"), relation="makerspace")
+        event = get_object_or_404(events.filter(public_q(), status="published", ends_at__gte=timezone.now()),
+                                  public_token=public_token)
         if not feature_enabled(event.makerspace, crew_workflow.FEATURE):
             return Response([])
         return Response(crew_reads.public_crew(event))

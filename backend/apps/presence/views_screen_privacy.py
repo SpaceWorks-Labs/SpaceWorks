@@ -14,6 +14,7 @@ from .policy import require_enabled
 from .privacy import screen_privacy, update_screen_privacy
 from .schema import ERRORS
 from .serializers import StrictSerializer
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 
 
 class StaffScreenPrivacySerializer(StrictSerializer):
@@ -34,7 +35,7 @@ class StaffScreenPrivacyView(APIView):
     def get(self, request, makerspace_id):
         space = self._space(request, makerspace_id)
         return Response({"hidden_from_screens": screen_privacy(request.user, space)},
-                        headers={"Cache-Control": "private, no-store"})
+                        headers=PRIVATE_NO_STORE_HEADERS)
 
     @extend_schema(tags=["Presence staff"], summary="Set my presence screen privacy in this space",
                    request=StaffScreenPrivacySerializer, responses={200: StaffScreenPrivacySerializer, **ERRORS})

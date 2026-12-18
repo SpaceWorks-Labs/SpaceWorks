@@ -16,6 +16,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import APIException, NotFound
 
 from apps.accounts import rbac
+from apps.core.lock_order import makerspace_write_boundary
 from apps.audit.services import record
 from apps.inventory import availability
 from apps.inventory.models import InventoryProduct
@@ -89,10 +90,13 @@ def window_rows(actor, event, product_ids):
 def set_return_hours(actor, event, hours):
     event = planning_event(actor, event.makerspace_id, event.pk, event_permissions.EDIT_DETAILS)
     context = {"actor": actor}
-    with write_boundary(event, actor=actor, command="equipment_window.set_return_hours", capability_context=context,
-            revalidate=lambda fresh: planning_event(context["actor"], fresh.makerspace_id, fresh.pk,
+    with write_boundary(event, lock_only_tenants=(),
+        pii_tenants=(event.makerspace_id,), write_tenants=(event.makerspace_id,),
+        actor=actor, command="equipment_window.set_return_hours", capability_context=context,
+        revalidate=lambda fresh: planning_event(context["actor"], fresh.makerspace_id, fresh.pk,
                                                    event_permissions.EDIT_DETAILS)) as actor:
-        locked = Event.objects.select_for_update(of=("self",)).get(pk=event.pk)
+        from .services_core import _locked_event
+        locked = _locked_event(event.pk)
         if locked.equipment_return_hours == hours:
             return locked
         old = locked.equipment_return_hours
@@ -182,6 +186,7 @@ def plan_for_participants(actor, event, *, operation_id, requested_for, lines, p
             result["results"].append(row)
     created = sum(1 for row in result["results"] if row["outcome"] == "created")
     if created:  # m11: a pure replay changed nothing, so it writes no second audit entry
-        record(actor, "event.equipment_planned", makerspace=event.makerspace, target=event,
-               meta={"participants": len(participants), "created": created})
+        with makerspace_write_boundary((event.makerspace_id,), role="write", pii_tenants=()):
+            record(actor, "event.equipment_planned", makerspace=event.makerspace, target=event,
+                   meta={"participants": len(participants), "created": created})
     return result

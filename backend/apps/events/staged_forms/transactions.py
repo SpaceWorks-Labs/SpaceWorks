@@ -1,13 +1,18 @@
 """The R boundary: source, prepared crypto, fences, event, authority, R parents.
 
-The caller prepares form/account values before entering. Replays are checked
-after live authorization and before compare-and-swap. References contain IDs only.
+| INTERRUPTING (advances generation) | CONTINUING (preserves acknowledgement) |
+| --- | --- |
+| Cancel, payment lapse, staff remove, crew release | Create a registration or crew place, restore or reaccept the same participation |
+| Transfer away from the actor | Approve, promote, or release a continuing decision |
+| Withdraw, decline, expire, reject | Create, save (application_saved), or first submit the actor's own application |
+| Reopen or invalidate a cohort, cancel the event's applications | Accept RSVP, confirm, check in, or correct attendance |
+| Waitlist demotion that removes access to this stage | Waitlist placement that preserves access to this stage |
 """
 from contextlib import contextmanager, nullcontext
 from django.conf import settings
 from dataclasses import dataclass, field
 from django.db import transaction
-from django.utils import timezone
+from django.db.models import Q
 from apps.accounts import rbac
 from apps.accounts.account_kind_guards import require_member_account
 from apps.accounts.claim_sessions import claim_context
@@ -17,14 +22,36 @@ from apps.audit.services import record
 from apps.encryption.tenant_preparation import deferred_tenant_key, prepare_tenant_key, tenant_key_context
 from apps.events import event_authority
 from apps.events.contracts.providers import LockedContext
-from apps.events.models import Event, EventSeries, EventCommandReceipt, EventRegistration, HackathonApplication
+from apps.events.member_standing import require_event_standing
+from apps.events.models import Event, EventCommandReceipt, EventRegistration, HackathonApplication
 from apps.events.programme.commands import fingerprint
+from apps.events.services_core import lock_event_parent
 from apps.events.programme_locks import fences, lock_authority
 from apps.events.runtime_admission import boundary_scope, declare_private_scope
 from apps.makerspaces.guards import require_module_locked
 from apps.payments.event_payouts.errors import require
 from apps.presence.guard import require_active_principal
 from apps.tenant_migration.gate_runtime import boundary_tenant_write, assert_write_allowed
+from .trigger_service import Participant, participation_generation, participation_history, participation_live
+from .trigger_service import require_fresh_draft_participation, require_virtual_context, resolve_participant
+
+DRAFT_RECEIPT_PARTICIPATION = "_participation"
+DRAFT_ACK_FIELDS = ("id", "version", "state", "response_id", "response_version")
+
+
+def is_draft_acknowledgement(reference):
+    return isinstance(reference, dict) and reference.keys() - {DRAFT_RECEIPT_PARTICIPATION} == set(DRAFT_ACK_FIELDS)
+
+
+def draft_acknowledgement(reference):
+    return {field: reference[field] for field in DRAFT_ACK_FIELDS}
+
+
+def draft_participation(assignment):
+    subject = Participant(assignment.event, assignment.owner_member_id, assignment.registration, assignment.application)
+    return {"registration_id": assignment.registration_id, "application_id": assignment.application_id,
+            "generation": participation_generation(participation_history(assignment, subject)),
+            "creation_operation_id": str(assignment.creation_operation_id) if assignment.creation_operation_id else None}
 
 
 @dataclass
@@ -35,22 +62,27 @@ class Context:
     digest: str
     locks: LockedContext
     receipt: object
+    draft_read: dict | None = None
 
     @property
     def replay(self):
-        return self.receipt.response_reference if self.receipt else None
+        reference = self.receipt.response_reference if self.receipt else self.draft_read
+        if is_draft_acknowledgement(reference):
+            return draft_acknowledgement(reference)
+        return reference
 
     def cas(self, row, expected=None):
         require(row.version == (self.data["expected_version"] if expected is None else expected),
                 "stale_version", current_version=row.version)
 
-    def finish(self, row, **extra):
+    def finish(self, row, *, bind_draft=False, **extra):
         reference = {"id": str(row.pk) if not isinstance(row.pk, int) else row.pk,
                      "version": row.version, "state": getattr(row, "state", "configured"), **extra}
+        stored = {**reference, DRAFT_RECEIPT_PARTICIPATION: draft_participation(row)} if bind_draft else reference
         EventCommandReceipt.objects.create(event=self.event, actor=self.actor,
             operation_uuid=self.data["operation_id"], request_sha256=self.digest,
-            response_reference=reference)
-        return reference
+            response_reference=stored)
+        return draft_acknowledgement(reference) if bind_draft else reference
 
     def audit(self, action, row, **meta):
         record(self.actor, action, makerspace=self.event.makerspace, target=row, meta=meta)
@@ -59,13 +91,21 @@ class Context:
 @boundary_scope
 @contextmanager
 def command(*, event_id, actor, data, action, permission=None, owner=False,
-            finance=False, request=None, account_ids=(), virtual=False):
+            finance=False, request=None, account_ids=(), virtual=False, replay_only=False, expected_scope=None):
     seed = Event.objects.select_related("makerspace").get(pk=event_id)
+    require(expected_scope is None or (seed.makerspace_id, seed.series_id) == expected_scope, "scope_changed")
     from apps.events.services_preflight import fresh_actor
     actor = fresh_actor(actor)
+    draft_stage_id = action.partition(":")[2] if owner and action.startswith("stage.draft:") else None
+
+    def admit_owner(event, actor):
+        if draft_stage_id:
+            require_event_standing(actor, event)
+        owner_subject(event, actor, action)
+        owner_admission(event, actor, virtual=virtual, draft_stage_id=draft_stage_id, operation_id=data["operation_id"])
+
     if owner:
-        owner_subject(seed, actor, action)
-        owner_admission(seed, actor, virtual=virtual)
+        admit_owner(seed, actor)
     if finance:
         require(request is not None and request.user.pk == actor.pk, "full_session_required", status=403)
         require_recent_reauth(request)
@@ -78,33 +118,28 @@ def command(*, event_id, actor, data, action, permission=None, owner=False,
     def revalidate(fresh):
         live = fresh_actor(actor)
         if owner:
-            owner_subject(fresh, live, action)
-            owner_admission(fresh, live, virtual=virtual)
+            admit_owner(fresh, live)
         elif finance:
             require_recent_reauth(request)
             require(rbac.can(live, rbac.Action.VIEW_FINANCE, fresh.makerspace_id), "finance_required", status=403)
         else:
             event_authority.require(live, fresh, permission)
-    context = {"owner_member_id": actor.pk} if owner else {}
+    context = {"owner_member_id": actor.pk, "read_only": replay_only} if owner else {}
     admit_capabilities(seed, "staged_forms.transactions.command", revalidate=revalidate, actor=actor, context=context)
     assert_write_allowed(seed.makerspace_id)
     accounts = tuple(sorted(set((actor.pk, *account_ids))))
     digest = fingerprint({"action": action, "body": data})
-    with boundary_tenant_write(seed.makerspace_id), prepared_keys(
-        seed.makerspace_id, defer_creation=True,
-    ) as publish, transaction.atomic(), fences(
+    keys = nullcontext(nullcontext) if replay_only else prepared_keys(seed.makerspace_id, defer_creation=True)
+    with boundary_tenant_write(seed.makerspace_id), keys as publish, transaction.atomic(), fences(
         tenant_ids=(seed.makerspace_id,), account_ids=accounts,
     ):
-        if seed.series_id:
-            EventSeries.objects.select_for_update().get(pk=seed.series_id)
-        event = Event.objects.select_for_update(of=("self",)).select_related("makerspace").get(pk=seed.pk)
-        require((event.makerspace_id, event.series_id) == (seed.makerspace_id, seed.series_id), "scope_changed")
-        event.makerspace = require_module_locked(event.makerspace, "events")
+        require_module_locked(seed.makerspace_id, "events")
+        event = lock_event_parent(seed).first()
+        require(event is not None, "scope_changed")
         actor = lock_authority(actor, event)
         require(actor is not None, "account_inactive", status=403)
         if owner:
-            owner_subject(event, actor, action)
-            owner_admission(event, actor, virtual=virtual)
+            admit_owner(event, actor)
             require(event.status != "cancelled", "event_cancelled")
         elif finance:
             require(rbac.can(actor, rbac.Action.VIEW_FINANCE, event.makerspace_id), "finance_required", status=403)
@@ -114,27 +149,38 @@ def command(*, event_id, actor, data, action, permission=None, owner=False,
             event_authority.require(actor, event, permission)
         admit_capabilities(event, "staged_forms.transactions.command", revalidate=revalidate, actor=actor, context=context)
         declare_private_scope((event.pk,), (event.makerspace_id,), accounts)
-        receipt = EventCommandReceipt.objects.filter(event=event, actor=actor,
-            operation_uuid=data["operation_id"]).first()
+        receipt = EventCommandReceipt.objects.filter(event=event, actor=actor, operation_uuid=data["operation_id"]).first()
+        from .inline_submission import signup_draft_acknowledgement
+        draft_read = (signup_draft_acknowledgement(event, actor, draft_stage_id, data, digest=digest, receipt=receipt)
+                      if draft_stage_id else None)
+        if draft_read is not None:
+            receipt = None
+        elif draft_stage_id:
+            require(receipt is None, "idempotency_conflict")
+            require_fresh_draft_participation(event, actor, draft_stage_id)
         require(receipt is None or receipt.request_sha256 == digest, "idempotency_conflict")
-        with publish():
+        with nullcontext() if draft_read is not None else publish():
             yield Context(event, actor, data, digest,
-                LockedContext(event_id=event.pk, tenant_ids=(event.makerspace_id,), account_ids=accounts), receipt)
+                LockedContext(event_id=event.pk, tenant_ids=(event.makerspace_id,), account_ids=accounts), receipt, draft_read)
 
 
-def owner_admission(event, actor, *, virtual=False):
-    """Repeat live owner eligibility without keys, private projection or writes."""
+def owner_admission(event, actor, *, virtual=False, draft_stage_id=None, operation_id=None):
     require_member_account(actor)
     require_active_principal(actor, event.makerspace)
     require(claim_context(actor) is None, "full_session_required", status=403)
-    require(virtual or EventRegistration.objects.filter(event=event, member=actor).exists() or
+    virtual_replay = False
+    if draft_stage_id:
+        from .inline_submission import has_virtual_draft_receipt
+        virtual_replay = has_virtual_draft_receipt(event, actor, operation_id)
+    require(virtual or virtual_replay or EventRegistration.objects.filter(event=event, member=actor).exists() or
             HackathonApplication.objects.filter(event=event, member=actor).exists(),
-            "canonical_participation_required")
+            "not_found" if draft_stage_id else "canonical_participation_required", status=404 if draft_stage_id else 409)
     require(not MakerspaceMembership.objects.filter(user=actor, makerspace=event.makerspace)
         .exclude(status="active").exists(), "account_restricted", status=403)
-    if virtual and not EventRegistration.objects.filter(event=event, member=actor,
+    if virtual and not virtual_replay and not EventRegistration.objects.filter(event=event, member=actor,
             status__in=("registered", "attended", "pending_approval", "waitlisted")).exists():
-        from .trigger_service import require_virtual_context
+        if draft_stage_id:
+            require_fresh_draft_participation(event, actor, draft_stage_id)
         require_virtual_context(event, actor)
 
 
@@ -157,9 +203,48 @@ def owner_subject(event, actor, action, *, stage_form_id=None):
         require(assets.exists(), "not_found", status=404)
     elif verb == "stage.draft":
         from .definition_models import EventStageForm
-        require(EventStageForm.objects.filter(event=event, pk=target).exists(), "not_found", status=404)
+        require(EventStageForm.objects.filter(event=event, pk=target, state="published").exists(),
+                "not_found", status=404)
     elif target:
         raise RuntimeError("Undeclared owner stage command.")
+
+
+def visible_draft_responses(event, actor):
+    from .response_models import StageFormResponse
+
+    return StageFormResponse.objects.filter(event=event, owner_member=actor,
+        assignment__event=event, assignment__owner_member=actor,
+        assignment__stage_form__event=event, assignment__stage_form__state="published",
+    ).filter(
+        Q(assignment__registration__isnull=True) | Q(assignment__registration__member=actor),
+        Q(assignment__application__isnull=True) | Q(assignment__application__member=actor),
+    ).exclude(state="withdrawn").exclude(assignment__state="cancelled")
+
+
+def require_draft_replay(event, actor, receipt, *, stage_form_id):
+    from apps.audit.models import AuditLog
+    from .inline_submission import require_draft_binding
+    reference = receipt.response_reference
+    response = visible_draft_responses(event, actor).filter(
+        pk=reference["response_id"], assignment_id=reference["id"],
+    ).select_related("assignment__stage_form", "assignment__registration", "assignment__application").first()
+    require(response is not None, "not_found", status=404)
+    assignment, bound = response.assignment, reference.get(DRAFT_RECEIPT_PARTICIPATION, {})
+    subject = resolve_participant(event=event, owner_id=actor.pk)
+    require(isinstance(bound, dict) and participation_live(subject), "not_found", status=404)
+    require_draft_binding(response, subject, receipt, bound, actor)
+    history = participation_history(assignment, subject)
+    generation = bound.get("generation")
+    # Old receipts stored the last lifecycle ID, which can also bound interrupting IDs.
+    later = history.filter(pk__gt=generation) if generation is not None else history.filter(created_at__gt=receipt.created_at)
+    require(not later.exists(), "not_found", status=404)
+    reopenings = AuditLog.objects.filter(makerspace_id=event.makerspace_id, target_type=assignment._meta.label_lower,
+        target_id=str(assignment.pk), action="event.stage_form.reopened",
+        meta__reason_code="participation_resumed").filter(
+            Q(meta__assignment_version__gt=reference["version"])
+            | Q(meta__assignment_version__isnull=True, created_at__gt=receipt.created_at))
+    require(not reopenings.exists(), "not_found", status=404)
+    require(str(assignment.stage_form_id) == str(stage_form_id), "operation_conflict")
 
 
 def changed(row, **values):

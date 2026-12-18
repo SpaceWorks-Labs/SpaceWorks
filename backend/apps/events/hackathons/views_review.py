@@ -18,7 +18,7 @@ from .serializers_commands import ReviewAssignInput, ReviewInput
 
 
 class ApplicationListView(AdminView):
-    @extend_schema(tags=["Event programme review"], request=None, parameters=[STATE_PARAMETER],
+    @extend_schema(summary="List event applications", tags=["Event programme review"], request=None, parameters=[STATE_PARAMETER],
                    responses={200: queue_page_schema(ReviewApplicationSerializer), **ERRORS})
     def get(self, request, pk):
         event, config = self.admin_target(request, pk)
@@ -58,7 +58,7 @@ class ApplicationListView(AdminView):
 class ReviewAssignView(AdminView):
     throttle_classes = [ProgrammeCommandThrottle]
 
-    @extend_schema(tags=["Event programme review"], request=ReviewAssignInput,
+    @extend_schema(summary="Assign application reviewers", tags=["Event programme review"], request=ReviewAssignInput,
                    responses={200: AssignmentResultSerializer, **ERRORS})
     def post(self, request, pk):
         self.admin_target(request, pk)
@@ -68,13 +68,13 @@ class ReviewAssignView(AdminView):
 class ReviewView(AdminView):
     throttle_classes = [ProgrammeCommandThrottle]
 
-    @extend_schema(tags=["Event programme review"], request=None, responses={200: ReviewSerializer, **ERRORS})
+    @extend_schema(summary="Read my application review assignment", tags=["Event programme review"], request=None, responses={200: ReviewSerializer, **ERRORS})
     def get(self, request, pk, review_id):
         event, config = self.admin_target(request, pk)
         row = get_object_or_404(ApplicationReviewAssignment, event=event, pk=review_id, reviewer=request.user)
         return Response(project_assignment(row, actor=request.user, config=config))
 
-    @extend_schema(tags=["Event programme review"], request=ReviewInput, responses={200: ReviewSerializer, **ERRORS})
+    @extend_schema(summary="Submit an application review", tags=["Event programme review"], request=ReviewInput, responses={200: ReviewSerializer, **ERRORS})
     def patch(self, request, pk, review_id):
         event, config = self.admin_target(request, pk)
         require_review_owner(event, review_id, request.user)

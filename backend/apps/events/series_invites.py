@@ -11,6 +11,7 @@ from django.utils.translation import gettext
 from rest_framework import serializers
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_domain_parent
 from apps.makerspaces.guards import require_module_locked
 from apps.makerspaces.platform import feature_enabled
 
@@ -24,8 +25,9 @@ FEATURE = "events.series_invites"
 MAX_BATCH = 200
 
 
-def _locked_series(series_id):
-    return EventSeries.objects.select_for_update(of=("self",)).select_related("makerspace").get(pk=series_id)
+def _locked_series(series_id, makerspace_id):
+    parents = EventSeries.objects.select_related("makerspace")
+    return lock_domain_parent((makerspace_id,), parents, role="write").get(pk=series_id)
 
 
 def _require(actor, series):
@@ -45,15 +47,17 @@ def add(series, *, actor, emails, expires_at=None):
     payload = serializers.ListField(child=serializers.EmailField(max_length=254), min_length=1,
                                     max_length=MAX_BATCH).run_validation(emails)
     payload = list(dict.fromkeys(email.strip().lower() for email in payload))
-    series = _locked_series(series.pk)
+    series = _locked_series(series.pk, series.makerspace_id)
     _require(actor, series)
     now = timezone.now()
     if expires_at and expires_at <= now:
         raise serializers.ValidationError({"expires_at": gettext("Use a future expiry.")})
-    live = {row.email_digest for row in _live(EventInvite.objects.filter(series=series), now)}
+    digests = [code_digest(address, "email") for address in payload]
+    live = set(_live(EventInvite.objects.filter(
+        series=series, makerspace_id=series.makerspace_id, email_digest__in=digests,
+    ), now).values_list("email_digest", flat=True))
     created, skipped = [], 0
-    for address in payload:
-        digest = code_digest(address, "email")
+    for digest in digests:
         if digest in live:
             skipped += 1
             continue
@@ -67,7 +71,7 @@ def add(series, *, actor, emails, expires_at=None):
 
 @transaction.atomic
 def revoke(invite, *, actor):
-    series = _locked_series(invite.series_id)
+    series = _locked_series(invite.series_id, invite.makerspace_id)
     _require(actor, series)
     locked = EventInvite.objects.select_for_update().get(pk=invite.pk, series=series)
     if not locked.revoked_at:

@@ -14,6 +14,7 @@ from apps.accounts.claim_sessions import carry_claim_context
 from apps.makerspaces.guards import require_module
 from . import event_authority
 from .models import EventRegistration
+from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES
 
 
 PERMISSIONS = {
@@ -222,13 +223,13 @@ def _matches_order_amount(order, payment):
 def require_paid_settlement(target, order_id, actor, *, locked=False):
     """Internal admission for an existing, verified ledger payment; never a purchase."""
     from .models import EventOrder, EventSeries
-    from .orders_settlement import SETTLED, order_payment
+    from .orders_settlement import order_payment
     rows = EventOrder.objects.select_for_update() if locked else EventOrder.objects
     scope = {"series_id": target.pk} if isinstance(target, EventSeries) else {"event_id": target.pk}
     order = get_object_or_404(rows, pk=order_id, makerspace_id=target.makerspace_id, **scope)
     payment = order_payment(order, locked=locked)
     if (actor is None or order.buyer_id != actor.pk or order.total <= 0 or payment is None
-            or payment.status not in SETTLED or not _matches_order_amount(order, payment)
+            or payment.status not in PAID_OR_WAIVED_PAYMENT_STATUSES or not _matches_order_amount(order, payment)
             or payment.currency != order.currency or payment.member_id != order.buyer_id):
         raise NotFound()
     return order

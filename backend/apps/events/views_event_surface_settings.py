@@ -18,12 +18,13 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 
 from . import report_switches
 from apps.core.input_bounds import MaxItemsValidator
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 
 ERRORS = {code: ErrorSerializer for code in (400, 401, 403, 404, 423)}
 
 
 def private(data):
-    return Response(data, headers={"Cache-Control": "private, no-store"})
+    return Response(data, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 def _space(request, makerspace_id):

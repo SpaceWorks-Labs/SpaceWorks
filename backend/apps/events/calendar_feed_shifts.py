@@ -10,9 +10,9 @@ never another volunteer, a requirement answer or a contact.
 from datetime import timedelta, timezone as dt_timezone
 
 from django.utils import timezone
+from apps.events.constants import CALENDAR_FEED_SOURCE_LIMIT
 
 KIND_FEATURES = {"volunteer": "events.volunteering", "office_hours": "events.mentoring"}
-LIMIT = 500
 
 
 def shift_signups(space, user):
@@ -49,7 +49,7 @@ def shift_component(signup):
     return component
 
 
-def add_shifts(calendar, space, user, *, limit=LIMIT):
+def add_shifts(calendar, space, user, *, limit=CALENDAR_FEED_SOURCE_LIMIT):
     for signup in shift_signups(space, user)[:limit]:
         calendar.add_component(shift_component(signup))
     return calendar

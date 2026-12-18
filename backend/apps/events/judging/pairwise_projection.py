@@ -41,9 +41,10 @@ def _eligibility(round, snapshots):
     def ok(judge_id, snapshot_id):
         key = (judge_id, snapshot_id)
         if key not in cache:
-            judge = judges.setdefault(judge_id, runtime().judge(judge_id))
+            if judge_id not in judges:
+                judges[judge_id] = runtime().judge(judge_id)
             snapshot = snapshots.get(snapshot_id)
-            cache[key] = bool(snapshot) and eligible(judge, snapshot, round)
+            cache[key] = bool(snapshot) and eligible(judges[judge_id], snapshot, round)
         return cache[key]
     return ok
 

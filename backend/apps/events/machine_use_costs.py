@@ -47,6 +47,8 @@ def decide(actor, event, link_id, decision, note=""):
     """Append the organiser's decision for one link of `event`. Idempotent: repeating the latest changes nothing."""
     if not event_authority.can(actor, event, event_permissions.EDIT_DETAILS):
         raise NotFound()
+    from apps.core.lock_order import lock_makerspaces
+    lock_makerspaces((event.makerspace_id,), role="write")
     link = MachineEventLink.objects.select_for_update().filter(pk=link_id, event=event).first()
     if link is None:
         raise NotFound()

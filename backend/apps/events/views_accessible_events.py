@@ -18,7 +18,7 @@ from .views_admin_event_detail import _EventPagination, _annotate_registration_c
 class AccessibleEventListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=None,
+    @extend_schema(summary="List events I can access", tags=["Admin events"], request=None,
                    parameters=[OpenApiParameter("makerspace_id", int),
                                OpenApiParameter("page", int), OpenApiParameter("page_size", int)],
                    responses={200: EventListResponseSerializer, **{code: ErrorSerializer for code in (400, 401, 403, 404)}})
@@ -30,7 +30,7 @@ class AccessibleEventListView(APIView):
         selected = request.query_params.get("makerspace_id")
         if selected:
             from rest_framework.exceptions import ValidationError
-            if not selected.isdecimal() or int(selected) < 1:
+            if not selected.isdecimal() or len(selected) > 19 or int(selected) < 1:
                 raise ValidationError({"makerspace_id": gettext("Choose a valid makerspace.")})
             rows = rows.filter(makerspace_id=int(selected))
         rows = rows.filter(makerspace__enabled_modules__contains=["events"])

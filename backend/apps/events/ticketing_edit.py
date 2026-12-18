@@ -48,7 +48,7 @@ class ReferencedConflict(APIException):
 
 
 def _locked_ticket(ticket):
-    from .services import _locked_event  # lock order: event -> makerspace
+    from .services import _locked_event  # makerspace and series precede the event
     event = _locked_event(ticket.event_id)
     event.makerspace = require_module_locked(event.makerspace, "events")
     require_feature(event, "events.ticket_types")

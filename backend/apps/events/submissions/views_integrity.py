@@ -17,6 +17,7 @@ from apps.makerspaces.platform import feature_enabled
 
 from .models_projects import HackathonSubmission, SubmissionIntegrityFlag
 from .views_projects import ERRORS
+from apps.constants import PRIVATE_NO_STORE
 
 RULE_TEXT = {"github_commit_before_kickoff": "The repository has commits dated before kickoff."}
 
@@ -58,7 +59,7 @@ class FlaggedSnapshotListSerializer(serializers.Serializer):
 class SubmissionIntegrityListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Event submissions"], responses={200: FlaggedSnapshotListSerializer, **ERRORS},
+    @extend_schema(summary="List submission integrity flags", tags=["Event submissions"], responses={200: FlaggedSnapshotListSerializer, **ERRORS},
                    description="Snapshots of this event that carry an informational integrity flag "
                                "(at most 500). Information only; nothing is hidden or disqualified.")
     def get(self, request, pk):
@@ -70,14 +71,14 @@ class SubmissionIntegrityListView(APIView):
             grouped.setdefault(snapshot_id, {"snapshot_id": snapshot_id, "submission_id": submission_id,
                                              "rule_keys": []})["rule_keys"].append(rule_key)
         response = Response({"results": list(grouped.values())})
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
 
 class SubmissionIntegrityView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Event submissions"], responses={200: SubmissionIntegritySerializer, **ERRORS},
+    @extend_schema(summary="Get a submission integrity check", tags=["Event submissions"], responses={200: SubmissionIntegritySerializer, **ERRORS},
                    description="Informational GitHub first-commit signal for judges and organisers. "
                                "It never disqualifies, hides or scores a project.")
     def get(self, request, pk, submission_id):
@@ -94,5 +95,5 @@ class SubmissionIntegrityView(APIView):
                      for row in SubmissionIntegrityFlag.objects.filter(snapshot_id=snapshot_id).order_by("pk")]
         response = Response({"submission_id": submission.pk, "snapshot_id": snapshot_id,
                              "check_state": check.state if check else "not_checked", "flags": flags})
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response

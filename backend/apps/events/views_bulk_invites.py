@@ -13,7 +13,7 @@ from .views_invites import ERRORS
 class EventBulkInviteView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin events"], request=BulkInviteInputSerializer,
+    @extend_schema(summary="Create event invitations in bulk", tags=["Admin events"], request=BulkInviteInputSerializer,
                    description="Requires manage_invitations and events.invites. At most 200 email-bound invites; mail contains event navigation and no admission credential.",
                    responses={201: BulkInviteResultSerializer, **ERRORS})
     def post(self, request, pk):

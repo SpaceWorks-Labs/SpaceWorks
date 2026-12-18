@@ -15,8 +15,9 @@ from tempfile import TemporaryDirectory
 BASE = Path("/usr/local/lib/spaceworks/recovery")
 RELEASE = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-main\.[0-9]+\.[0-9a-f]{12})?")
 COMMANDS = {"restore": "restore.sh", "import-backup": "import-backup.sh"}
+SCANNER_LAYER = "docker-compose.scanner.yml"
 FILES = {
-    "docker-compose.prod.yml",
+    "docker-compose.prod.yml", SCANNER_LAYER,
     *(f"docker/compose.{name}.yml" for name in (
         "build", "tls", "saas", "api-only", "api-only-edge", "external-storage",
         "external-db", "external-redis", "no-redis", "control-tunnel", "cloudflared",
@@ -131,8 +132,14 @@ def install(base, root, release, archive, digest, repository, backend_image="", 
 
 def verified_generation(base, root, release):
     code = generation(base, root, release)
-    for relative in (*FILES, "coordinates.json"):
+    for relative in (FILES - {SCANNER_LAYER}) | {"coordinates.json"}:
         trusted(code / relative)
+    # A protected generation installed before scanner support remains usable after
+    # rollback. The current launcher still requires the overlay for newer code.
+    scanner = code / SCANNER_LAYER
+    selector = code / "scripts/compose-deployment.sh"
+    if scanner.exists() or scanner.is_symlink() or SCANNER_LAYER in selector.read_text(encoding="utf-8"):
+        trusted(scanner)
     coordinates = json.loads((code / "coordinates.json").read_text(encoding="utf-8"))
     if coordinates["MAKERSPACE_IMAGE_TAG"] != release:
         raise ValueError("Recovery image release differs from the deployment")

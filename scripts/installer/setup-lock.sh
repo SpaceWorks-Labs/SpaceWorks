@@ -5,6 +5,7 @@ acquire_setup_lock() {
   local owner=''
   if ! mkdir -m 700 "$SETUP_LOCK_DIR" 2>/dev/null; then
     [[ -d "$SETUP_LOCK_DIR" && ! -L "$SETUP_LOCK_DIR" ]] || return 1
+    [[ -f "$SETUP_LOCK_DIR/owner" && ! -L "$SETUP_LOCK_DIR/owner" ]] || return 1
     read -r owner _ < "$SETUP_LOCK_DIR/owner" || return 1
     [[ "$owner" =~ ^[0-9]+$ ]] || return 1
     ! kill -0 "$owner" 2>/dev/null || return 1

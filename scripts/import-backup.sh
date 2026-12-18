@@ -4,6 +4,15 @@ set +x
 set -euo pipefail
 umask 077
 
+# Resolve caller paths before either the root launcher or this script changes directory.
+if [[ -n "${1:-}" && "$1" != /* && "$1" != --recover-environment ]]; then
+  set -- "$PWD/$1" "${@:2}"
+fi
+if [[ -n "${BACKUP_AGE_IDENTITY_FILE:-}" && "$BACKUP_AGE_IDENTITY_FILE" != /* ]]; then
+  BACKUP_AGE_IDENTITY_FILE="$(realpath -m -- "$BACKUP_AGE_IDENTITY_FILE")"
+  export BACKUP_AGE_IDENTITY_FILE
+fi
+
 RESTORE_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="${SPACEWORKS_UPDATE_INSTALL_DIR:-$(cd "$RESTORE_SCRIPT_DIR/.." && pwd)}"
 cd "$ROOT"
@@ -41,8 +50,9 @@ EXPECTED_SHA256="${3:-}"
 
 die() { printf '[Space Works backup import] ERROR: %s\n' "$*" >&2; exit 1; }
 if [[ "$SOURCE" != --recover-environment ]]; then
-  [[ -f "$SOURCE" && -n "$USERNAME" ]] \
+  [[ -n "$SOURCE" && -n "$USERNAME" ]] \
     || die "Usage: scripts/import-backup.sh <archive.tar.age> <target-superadmin-username> [expected-sha256] (or --recover-environment)"
+  [[ -f "$SOURCE" ]] || die "Archive not found: $SOURCE"
   [[ -f "$IDENTITY_FILE" ]] || die 'The age identity is missing.'
 fi
 [[ -d "$OPS_DIR" && ! -L "$OPS_WORK_DIR" ]] || die 'The operation directory is missing or redirected.'
@@ -67,6 +77,7 @@ CONTAINER_WORK="${WORK/$OPS_WORK_DIR/\/var\/lib\/spaceworks\/ops\/work}"
 cleanup() {
   local status=$?
   trap - EXIT
+  rm -f -- "$WORK/import-identity"
   if ! rollback_import_environment; then
     echo "Import recovery requires the private state in $WORK; writers remain stopped." >&2
     exit 1
@@ -80,9 +91,16 @@ if [[ "$(id -u)" == "0" ]]; then
   chown 10001:10001 "$WORK/archive.tar.age"
 fi
 
+# Copy the operator-supplied key into the private work directory so the backend
+# can see it even if the source path is outside the ops volume.
+install -m 600 -- "$IDENTITY_FILE" "$WORK/import-identity"
+if [[ "$(id -u)" == "0" ]]; then
+  chown 10001:10001 "$WORK/import-identity"
+fi
 "${COMPOSE[@]}" exec -T backend age -d \
-  -i "${IDENTITY_FILE/$OPS_DIR/\/var\/lib\/spaceworks\/ops}" \
+  -i "$CONTAINER_WORK/import-identity" \
   -o "$CONTAINER_WORK/archive.tar" "$CONTAINER_WORK/archive.tar.age"
+rm -f -- "$WORK/import-identity"
 require_operation_capacity import "$WORK/archive.tar.age" "$WORK/archive.tar" \
   || die 'Insufficient measured archive extraction capacity.'
 "${COMPOSE[@]}" exec -T backend python - \

@@ -1,3 +1,6 @@
+x-app-security: &app-security
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
 x-logging: &default-logging
   driver: json-file
   options:
@@ -16,6 +19,7 @@ x-spaceworks-host-orchestration:
   writer_services: [backend, live, worker, beat]
   sibling_lifecycle: bundled-owned-database
 x-host-bootstrap: &host-bootstrap
+  security_opt: ["no-new-privileges:true"]
   image: ${MAKERSPACE_BACKEND_IMAGE:-ghcr.io/spaceworks-labs/spaceworks-backend}:${MAKERSPACE_IMAGE_TAG:-latest}
   user: "0:0"
   entrypoint: ["python", "/app/scripts/bootstrap_host_orchestration.py"]
@@ -35,7 +39,10 @@ x-host-bootstrap: &host-bootstrap
     - ${SPACEWORKS_HOST_STATE_DIR:-/var/lib/spaceworks/host}/public:/host-state
 services:
   db:
-    image: postgres:16
+    stop_grace_period: 1m
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: ${SPACEWORKS_DB_MEM_LIMIT:-768m}
+    image: postgres:16.16
     restart: *default-restart
     logging: *default-logging
     environment:
@@ -45,8 +52,11 @@ services:
     volumes:
       - makerspace_manager_pgdata:/var/lib/postgresql/data
       - ./backups:/backups
-    healthcheck: {test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-makerspace} -d ${POSTGRES_DB:-makerspace_manager}"], interval: 10s, timeout: 5s, retries: 6}
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""], interval: 10s, timeout: 5s, retries: 6}
   minio:
+    stop_grace_period: 1m
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: ${SPACEWORKS_STORAGE_MEM_LIMIT:-768m}
     image: pgsty/silo:${SILO_IMAGE_TAG:-RELEASE.2026-09-16T00-00-00Z}
     restart: *default-restart
     logging: *default-logging
@@ -62,6 +72,8 @@ services:
       - minio_data:/data
     healthcheck: {test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"], interval: 10s, timeout: 5s, retries: 6}
   createbuckets:
+    logging: *default-logging
+    security_opt: ["no-new-privileges:true"]
     image: pgsty/silo:${SILO_IMAGE_TAG:-RELEASE.2026-09-16T00-00-00Z}
     depends_on: {minio: {condition: service_healthy}}
     volumes:
@@ -78,7 +90,12 @@ services:
         echo "Private and public storage bucket names must be different." >&2;
         exit 1;
       fi;
-      until mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"; do sleep 1; done;
+      attempt=0;
+      until mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"; do
+        attempt=$$((attempt + 1));
+        if [ "$$attempt" -ge 60 ]; then echo "Cannot authenticate to bundled object storage." >&2; exit 1; fi;
+        sleep 1;
+      done;
       mc mb --ignore-existing "local/$$AWS_STORAGE_BUCKET_NAME";
       mc version enable "local/$$AWS_STORAGE_BUCKET_NAME";
       mc anonymous set none "local/$$AWS_STORAGE_BUCKET_NAME";
@@ -87,6 +104,9 @@ services:
       /bin/sh /minio-public-policy.sh "$$PUBLIC_IMAGE_BUCKET";
       '
   redis:
+    stop_grace_period: 1m
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: ${SPACEWORKS_REDIS_MEM_LIMIT:-1536m}
     image: redis:${REDIS_IMAGE_TAG:-7.4.11-alpine}
     restart: *default-restart
     logging: *default-logging
@@ -96,6 +116,9 @@ services:
     volumes: [redis_data:/data]
     healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 10s, timeout: 5s, retries: 6}
   backend:
+    <<: *app-security
+    stop_grace_period: 40s
+    mem_limit: ${SPACEWORKS_WEB_MEM_LIMIT:-768m}
     image: ${MAKERSPACE_BACKEND_IMAGE:-ghcr.io/spaceworks-labs/spaceworks-backend}:${MAKERSPACE_IMAGE_TAG:-latest}
     restart: *default-restart
     logging: *default-logging
@@ -197,6 +220,30 @@ services:
       ROUTE_METRICS_ENABLED: ${ROUTE_METRICS_ENABLED:-False}
       PROMETHEUS_MULTIPROC_DIR: ${PROMETHEUS_MULTIPROC_DIR:-/tmp/spaceworks-prometheus}
       METRICS_TOKEN: ${METRICS_TOKEN:-}
+      PUBLIC_IMAGE_MAX_BYTES: "${PUBLIC_IMAGE_MAX_BYTES:-10485760}"
+      PUBLIC_IMAGE_URL_TTL_SECONDS: "${PUBLIC_IMAGE_URL_TTL_SECONDS:-300}"
+      DEVICE_SIGNATURE_MAX_SKEW_SECONDS: "${DEVICE_SIGNATURE_MAX_SKEW_SECONDS:-300}"
+      DEVICE_ENROLLMENT_TTL_SECONDS: "${DEVICE_ENROLLMENT_TTL_SECONDS:-900}"
+      DEVICE_NONCE_TTL_SECONDS: "${DEVICE_NONCE_TTL_SECONDS:-86400}"
+      DEVICE_COMMAND_LEASE_SECONDS: "${DEVICE_COMMAND_LEASE_SECONDS:-60}"
+      DEVICE_COMMAND_MAX_ATTEMPTS: "${DEVICE_COMMAND_MAX_ATTEMPTS:-10}"
+      PASSWORD_BREACH_CHECK_TIMEOUT_SECONDS: "${PASSWORD_BREACH_CHECK_TIMEOUT_SECONDS:-2}"
+      TURNSTILE_AFTER_FAILURES: "${TURNSTILE_AFTER_FAILURES:-3}"
+      LOGIN_IP_BLOCK_DISTINCT_ACCOUNTS: "${LOGIN_IP_BLOCK_DISTINCT_ACCOUNTS:-10}"
+      LOGIN_IP_BLOCK_WINDOW_SECONDS: "${LOGIN_IP_BLOCK_WINDOW_SECONDS:-900}"
+      LOGIN_IP_BLOCK_SECONDS: "${LOGIN_IP_BLOCK_SECONDS:-3600}"
+      LOGIN_RISK_FAILURE_THRESHOLD: "${LOGIN_RISK_FAILURE_THRESHOLD:-3}"
+      LOGIN_REMEMBERED_DEVICE_DAYS: "${LOGIN_REMEMBERED_DEVICE_DAYS:-90}"
+      LOGIN_CODE_TTL_SECONDS: "${LOGIN_CODE_TTL_SECONDS:-600}"
+      SECURITY_ALERT_LINK_TTL_DAYS: "${SECURITY_ALERT_LINK_TTL_DAYS:-14}"
+      CARD_FONT_SOURCE_URL: "${CARD_FONT_SOURCE_URL:-https://fonts.googleapis.com/css2}"
+      CARD_FONT_CACHE_DIR: "${CARD_FONT_CACHE_DIR:-}"
+      ORGANIZATION_REVIEW_REQUIRED: "${ORGANIZATION_REVIEW_REQUIRED:-False}"
+      ORGANIZATION_PUBLIC_DIRECTORY_ENABLED: "${ORGANIZATION_PUBLIC_DIRECTORY_ENABLED:-False}"
+      ADAPTER_ARTIFACT_RETENTION_DAYS: "${ADAPTER_ARTIFACT_RETENTION_DAYS:-{}}"
+      CERTIFICATE_SHARED_RENDERER: "${CERTIFICATE_SHARED_RENDERER:-False}"
+      TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
+      TELEGRAM_WEBHOOK_SECRET: "${TELEGRAM_WEBHOOK_SECRET:-}"
       ORGANIZATION_SELF_CREATION_ENABLED: ${ORGANIZATION_SELF_CREATION_ENABLED:-False}
       ORGANIZATION_SELF_CREATION_MAX_OWNED: ${ORGANIZATION_SELF_CREATION_MAX_OWNED:-3}
       ORGANIZATION_SELF_CREATION_MAX_PER_DAY: ${ORGANIZATION_SELF_CREATION_MAX_PER_DAY:-1}
@@ -286,7 +333,7 @@ services:
       SPACEWORKS_HOST_MARKER_PATH: /run/spaceworks-host/restore-marker.json
       BACKUP_PRODUCER_CAPABILITY_MARKER_PATH: /run/spaceworks-host/producer-capability.json
       BACKUP_PRODUCER_PRIVILEGED_SCRIPTS_DIR: /run/spaceworks-privileged-scripts
-    command: ["--role", "backend", "sh", "-c", "python manage.py collectstatic --noinput && gunicorn --config python:config.gunicorn_metrics config.wsgi:application --bind 0.0.0.0:8000 --workers ${GUNICORN_WORKERS:-3} --timeout ${GUNICORN_TIMEOUT:-60} --graceful-timeout 30 --max-requests 1000 --max-requests-jitter 100 --access-logfile - --error-logfile -"]
+    command: ["--role", "backend", "sh", "-c", "python manage.py collectstatic --noinput && exec gunicorn --config python:config.gunicorn_metrics config.wsgi:application --bind 0.0.0.0:8000 --workers ${GUNICORN_WORKERS:-3} --timeout ${GUNICORN_TIMEOUT:-60} --graceful-timeout 30 --max-requests 1000 --max-requests-jitter 100 --access-logfile - --error-logfile -"]
     healthcheck: {test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/readiness/', timeout=3).read()\""], interval: 10s, timeout: 5s, retries: 6, start_period: 45s}
     depends_on: {db: {condition: service_healthy}, redis: {condition: service_healthy}, createbuckets: {condition: service_completed_successfully}, orchestration-ready: {condition: service_completed_successfully}}
     volumes:
@@ -297,6 +344,11 @@ services:
       - card_models:/var/lib/spaceworks/models
       - ./scripts:/run/spaceworks-privileged-scripts:ro
   live:
+    logging: *default-logging
+    <<: *app-security
+    stop_grace_period: 40s
+    mem_limit: ${SPACEWORKS_LIVE_MEM_LIMIT:-512m}
+    healthcheck: {test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/v1/health/', timeout=3).read()"], interval: 15s, timeout: 5s, retries: 6, start_period: 45s}
     image: ${MAKERSPACE_BACKEND_IMAGE:-ghcr.io/spaceworks-labs/spaceworks-backend}:${MAKERSPACE_IMAGE_TAG:-latest}
     restart: unless-stopped
     environment: *backend-env
@@ -307,9 +359,13 @@ services:
       # The card photo clean-up model (manage.py fetch_card_photo_model), shared by web and worker.
       - card_models:/var/lib/spaceworks/models
   orchestration-init:
+    logging: *default-logging
     <<: *host-bootstrap
     depends_on: {db: {condition: service_healthy}}
   migrate:
+    logging: *default-logging
+    <<: *app-security
+    mem_limit: ${SPACEWORKS_MIGRATION_MEM_LIMIT:-768m}
     image: ${MAKERSPACE_BACKEND_IMAGE:-ghcr.io/spaceworks-labs/spaceworks-backend}:${MAKERSPACE_IMAGE_TAG:-latest}
     environment:
       <<: *backend-env
@@ -327,9 +383,19 @@ services:
       - ${SPACEWORKS_HOST_STATE_DIR:-/var/lib/spaceworks/host}/public:/run/spaceworks-host:ro
     depends_on: {orchestration-init: {condition: service_completed_successfully}}
   orchestration-ready:
+    logging: *default-logging
     <<: *host-bootstrap
     depends_on: {migrate: {condition: service_completed_successfully}}
   worker:
+    <<: *app-security
+    stop_grace_period: 16m
+    mem_limit: ${SPACEWORKS_WORKER_MEM_LIMIT:-1536m}
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A config inspect --timeout 5 --destination celery@\"$$HOSTNAME\" ping"]
+      interval: 60s
+      timeout: 15s
+      retries: 3
+      start_period: 60s
     image: ${MAKERSPACE_BACKEND_IMAGE:-ghcr.io/spaceworks-labs/spaceworks-backend}:${MAKERSPACE_IMAGE_TAG:-latest}
     restart: *default-restart
     logging: *default-logging
@@ -344,6 +410,15 @@ services:
       - ./scripts:/run/spaceworks-privileged-scripts:ro
     depends_on: {db: {condition: service_healthy}, redis: {condition: service_healthy}, orchestration-ready: {condition: service_completed_successfully}}
   beat:
+    <<: *app-security
+    stop_grace_period: 30s
+    mem_limit: ${SPACEWORKS_SCHEDULER_MEM_LIMIT:-512m}
+    healthcheck:
+      test: ["CMD", "python", "manage.py", "shell", "-c", "from django.core.cache import cache; from apps.operations.cloud_jobs.diagnostics import KEY; from sys import exit; from datetime import datetime; from django.utils.timezone import now; heartbeat = cache.get(KEY + ':heartbeat') or {}; exit(heartbeat.get('mode') != 'beat' or not 0 <= (now() - datetime.fromisoformat(heartbeat['at'])).total_seconds() <= 180)"]
+      interval: 60s
+      timeout: 15s
+      retries: 3
+      start_period: 60s
     image: ${MAKERSPACE_BACKEND_IMAGE:-ghcr.io/spaceworks-labs/spaceworks-backend}:${MAKERSPACE_IMAGE_TAG:-latest}
     restart: *default-restart
     logging: *default-logging
@@ -356,6 +431,10 @@ services:
       - ${SPACEWORKS_HOST_STATE_DIR:-/var/lib/spaceworks/host}/public:/run/spaceworks-host:ro
     depends_on: {db: {condition: service_healthy}, redis: {condition: service_healthy}, orchestration-ready: {condition: service_completed_successfully}}
   candidate-backend:
+    logging: *default-logging
+    <<: *app-security
+    stop_grace_period: 40s
+    mem_limit: ${SPACEWORKS_WEB_MEM_LIMIT:-768m}
     profiles: [host-recovery]
     image: ${MAKERSPACE_BACKEND_IMAGE:-ghcr.io/spaceworks-labs/spaceworks-backend}:${MAKERSPACE_IMAGE_TAG:-latest}
     environment: *backend-env
@@ -369,6 +448,9 @@ services:
       - card_models:/var/lib/spaceworks/models
     depends_on: {db: {condition: service_healthy}, redis: {condition: service_healthy}, createbuckets: {condition: service_completed_successfully}}
   frontend:
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 40s
+    mem_limit: ${SPACEWORKS_EDGE_MEM_LIMIT:-256m}
     image: ${MAKERSPACE_FRONTEND_IMAGE:-ghcr.io/spaceworks-labs/spaceworks-frontend}:${MAKERSPACE_IMAGE_TAG:-latest}
     restart: *default-restart
     environment:
@@ -404,7 +486,7 @@ services:
         condition: service_healthy
         restart: true
       live:
-        condition: service_started
+        condition: service_healthy
         restart: true
 
 volumes:

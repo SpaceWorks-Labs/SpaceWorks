@@ -33,14 +33,21 @@ if [[ -z "${MAKERSPACE_IMAGE_TAG:-}" && -f "$ROOT/.spaceworks-version" ]] \
   export MAKERSPACE_IMAGE_TAG="$pinned_tag"
 fi
 
+# Compose has its own global -f flag. Only these subcommands use -f locally.
+local_short_flag=
+case "${1:-}" in logs) local_short_flag=--follow ;; rm) local_short_flag=--force ;; esac
+forwarded=()
 for argument in "$@"; do
+  if [[ "$argument" == -f && -n "$local_short_flag" ]]; then argument="$local_short_flag"; fi
   case "$argument" in
     -f|--file|--file=*|-f*|--env-file|--env-file=*|--project-directory|--project-directory=*)
       echo "Compose file, env-file and project-directory overrides are forbidden by the committed wrapper." >&2
       exit 64
       ;;
   esac
+  forwarded+=("$argument")
 done
+set -- ${forwarded[@]+"${forwarded[@]}"}
 
 compose_root="${SPACEWORKS_RECOVERY_CODE_ROOT:-$ROOT}"
 if [[ "$TOPOLOGY" == "bundled" ]]; then

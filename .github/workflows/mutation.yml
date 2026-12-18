@@ -37,7 +37,9 @@ jobs:
           - { name: evidence, shard: "1/1", files: "apps/evidence/consumption.py apps/evidence/finalization.py apps/evidence/finalization_completed.py apps/evidence/services_upload.py", dirs: "tests/evidence", regex: "apps[.]evidence[.](consumption|finalization|services_upload)|mark_consumed|evidence[.]consumption" }
           - { name: gates, shard: "1/1", files: "apps/makerspaces/platform.py apps/makerspaces/capability_eligibility.py apps/makerspaces/servability.py apps/makerspaces/module_registry.py", dirs: "tests/modules", regex: "module_enabled|feature_enabled|capability_eligibility|configuration_feature_enabled|makerspaces[.]servability|is_servable" }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Mutate in the isolated test runner
         env:
@@ -68,7 +70,7 @@ jobs:
         run: |
           grep -hE "mutation. (FINAL|baseline)|^SURVIVOR|baseline-failing" ./mutation-*.log || true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: mutation-${{ matrix.name }}-${{ strategy.job-index }}
@@ -84,9 +86,11 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
           cache: npm
@@ -97,9 +101,10 @@ jobs:
 
       # Mutates in place (the working tree is thrown away with the runner); the break threshold is 100.
       - name: Stryker
+        shell: bash
         run: npx stryker run --concurrency 2 2>&1 | tee ../mutation-frontend.log
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: mutation-frontend

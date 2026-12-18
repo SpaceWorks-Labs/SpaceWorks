@@ -44,7 +44,9 @@ if [[ "$COMPONENT" == menu ]]; then
   esac
 fi
 SETUP_NON_INTERACTIVE=0
-[[ "$COMPONENT" == status ]] || exec 3</dev/tty
+open_question_terminal() {
+  { exec 3</dev/tty; } 2>/dev/null || refuse 'This service switch requires an interactive terminal.'
+}
 
 show_status() {
   local db redis storage
@@ -89,9 +91,13 @@ rewrite_env() {
 # record, restarts, probes). A failure puts the previous .env back.
 apply_services() {
   local container
-  container="$("$ROOT/scripts/spaceworks-compose.sh" bundled ps -q backend | head -n 1)"
-  [[ -n "$container" ]] || die 'The backend service must be running to switch a service.'
-  HOST_CONFIG_IMAGE="$(docker inspect --format '{{.Image}}' "$container")"
+  if ! container="$("$ROOT/scripts/spaceworks-compose.sh" bundled ps -q backend)" \
+      || [[ -z "$container" ]] \
+      || ! HOST_CONFIG_IMAGE="$(docker inspect --format '{{.Image}}' "${container%%$'\n'*}")" \
+      || [[ -z "$HOST_CONFIG_IMAGE" ]]; then
+    cp -p -- "$ROOT/.env.before-services" "$ROOT/.env"
+    die 'Could not inspect the backend service. The previous .env is back in place.'
+  fi
   export HOST_CONFIG_IMAGE
   if ! run_outside_checks; then
     cp -p -- "$ROOT/.env.before-services" "$ROOT/.env"
@@ -101,11 +107,14 @@ apply_services() {
     cp -p -- "$ROOT/.env.before-services" "$ROOT/.env"
     die 'Applying failed; your previous .env is back. Run: bash scripts/apply-settings.sh'
   fi
+  rm -f -- "$ROOT/.env.before-services" \
+    || die 'The switch succeeded. Remove .env.before-services, which still holds the previous credentials.'
   say 'Done. Check the site, then run the install-and-update guide checks (docs/install-and-update.md, Hybrid setup).'
 }
 
 switch_redis() {
   local current choice url confirm
+  open_question_terminal
   current="$(deployment_value SPACEWORKS_REDIS)"; current="${current:-bundled}"
   ask_outside_redis || die 'Cancelled.'
   choice="$(redis_choice_word "$REDIS_CHOICE")"
@@ -122,8 +131,9 @@ switch_redis() {
 }
 
 switch_email() {
+  open_question_terminal
   ADMINEMAIL=''
-  ask_outside_email || die 'Cancelled.'
+  ask_outside_email || return $?
   if [[ "$EMAIL_CHOICE" == 2 && "$SMTP_TEST" =~ ^[Yy] ]]; then
     question ADMINEMAIL 'Send the test email to' '' email || die 'Cancelled.'
   fi
@@ -150,6 +160,7 @@ Storage holds your evidence photos, so objects are not copied automatically.
 MESSAGE
     exit 64
   }
+  open_question_terminal
   HTTPS_MODE=1; [[ "$(deployment_value ENABLE_HTTPS)" != true ]] || HTTPS_MODE=2
   ask_outside_storage || die 'Cancelled.'
   [[ "$STORAGE" == 2 ]] || refuse 'Moving files back onto this server is a reinstall-time choice; see docs/install-and-update.md, Hybrid setup.'

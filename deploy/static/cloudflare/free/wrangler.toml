@@ -21,7 +21,8 @@ CONNECT_ORIGINS = "https://account.r2.cloudflarestorage.com"
 IMAGE_ORIGINS = "https://images.example.org"
 MEDIA_ORIGINS = "https://account.r2.cloudflarestorage.com"
 ANALYTICS_SCRIPT_ORIGINS = ""
-# FREE_TICK_SECRET is provisioned with `wrangler secret put`, never vars/browser env.
+# Provision FREE_TICK_SECRET and TRUSTED_EDGE_INGRESS_SECRET with `wrangler secret put`.
+# Both are worker secrets. Frontend variables must never carry either value.
 
 [observability]
 enabled = false

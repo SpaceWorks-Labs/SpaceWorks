@@ -125,10 +125,16 @@ cleanup() {
         say "Rollback database grants could not be reprovisioned; Django remains stopped."
         restart_allowed=0
       fi
-    elif [[ "$claimed" == 1 ]]; then
-      control pause "$RESTORE_ID" --message \
-        "Privileged host restore paused before destructive work; rerun the supervisor." \
-        >/dev/null 2>&1 || true
+    else
+      if [[ ! -e "$DESTRUCTIVE_MARKER" && ! -L "$DESTRUCTIVE_MARKER" ]]; then
+        validate_restore_workspace && rm -f -- "$PLAIN" && rm -rf -- "$BUNDLE" \
+          || say "Could not remove plaintext from $WORK; inspect the private restore workspace."
+      fi
+      if [[ "$claimed" == 1 ]]; then
+        control pause "$RESTORE_ID" --message \
+          "Privileged host restore paused before destructive work; rerun the supervisor." \
+          >/dev/null 2>&1 || true
+      fi
     fi
   fi
   restart_backend

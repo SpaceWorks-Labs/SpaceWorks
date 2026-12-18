@@ -530,7 +530,7 @@ for production, `docker-compose.cloud.yml` and the managed/free files for cloud 
 | `SPACEWORKS_HOST_STATE_DIR` | `/var/lib/spaceworks/host` | Host directory for the restore marker and host state. |
 | `SPACEWORKS_OPS_HOST_DIR` | `/var/lib/spaceworks/ops` | Host directory for the database pointer, operation lock and backup work files. |
 | `SPACEWORKS_DB_POINTER_GENERATION` | set by the wrapper | Generation of the atomic database pointer. `scripts/spaceworks-compose.sh` supplies it with `DATABASE_URL`; never set it by hand. |
-| `BACKEND_PORT` | `8000` | Cloud and managed Compose files: host port of the backend. |
+| `BACKEND_PORT` | `8000` | Cloud and managed Compose files: loopback-only host port of the backend. Send remote traffic through the frontend edge. |
 | `FRONTEND_PORT` | `8080` | `docker-compose.cloud.yml`: host port of the website. |
 | `CRON_INTERVAL_SECONDS` | `900` | `docker-compose.cloud.yml`: seconds between scheduled-task runs in the cron loop. |
 | `SPACEWORKS_RUNTIME_ENV_FILE` | none | Managed brokerless and free files: required path of the protected runtime-only env file. Never put maintenance credentials in it. |

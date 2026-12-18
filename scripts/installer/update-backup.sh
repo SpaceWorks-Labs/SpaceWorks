@@ -143,6 +143,7 @@ prepare_update_runtime() {
   if [[ "$(deployment_value SPACEWORKS_STORAGE)" != external ]]; then
     jobs+=(createbuckets)
   fi
+  if bundled_scanner_selected; then infrastructure+=(clamav); fi
   if (("${#infrastructure[@]}")); then
     "${COMPOSE[@]}" up -d --wait "${infrastructure[@]}" || return
   fi
@@ -170,10 +171,12 @@ start_update_runtime() {
   configured="$("${COMPOSE[@]}" config --services)" || return
   while IFS= read -r service; do
     case "$service" in
-      ''|db|redis|minio|orchestration-init|migrate|orchestration-ready|createbuckets) ;;
+      ''|db|redis|minio|clamav|orchestration-init|migrate|orchestration-ready|createbuckets) ;;
       *) services+=("$service") ;;
     esac
   done <<< "$configured"
   [[ " ${services[*]} " == *" $APP_SERVICE "* ]] || return 1
-  "${COMPOSE[@]}" up -d --no-deps --remove-orphans "${services[@]}"
+  # Dependencies and migrations have already completed. Wait for the new
+  # containers before completion checks inspect their health state.
+  "${COMPOSE[@]}" up -d --no-deps --remove-orphans --wait --wait-timeout 300 "${services[@]}"
 }

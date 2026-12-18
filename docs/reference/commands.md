@@ -120,7 +120,7 @@ Use the full, resolved path to the install directory.
 | `export_portable_tenant_dump`, `import_portable_tenant_dump`, `export_tenant_migration_archive` | Tenant move tools |
 | `recover_source_migration_gate` | Reopen an expired or orphaned source migration gate |
 | `rls_status`, `rls_sync` | Row-level security mode and policies |
-| `verify_storage` | Qualify the configured object storage |
+| `verify_storage` | Qualify the configured object storage. An Object Lock probe remains locked for the configured retention period. Unchanged proofs are reused for up to seven days. Use `--force-object-lock-probe` to create a fresh probe. |
 
 ### Encryption and audit
 

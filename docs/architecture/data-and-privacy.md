@@ -32,6 +32,10 @@ Public inventory never exposes storage locations, box IDs, QR codes, scan histor
 - **Account deletion.** A member can delete their account after settling obligations. Sessions end immediately, memberships are revoked, and identity copies are archived for 90 days (configurable) before a daily purge removes them. See [account deletion](../privacy-account-deletion.md) and [account portability](../account-portability.md).
 - **Analytics access.** BI tools get read-only logins over curated views, scoped to a space. See [integrations](integrations.md).
 
+## Inventory import retention
+
+Inventory import jobs retain uploaded files, parsed rows, column mappings, and detailed results for 30 days after completion or failure. A daily cleanup deletes that material and keeps the job status, timestamps, and counts.
+
 ## Money records
 
 Money owed is recorded in a permanent ledger that does not depend on the online payment rail. Receipts and manual settlements are append-only, with corrections recorded as new rows. A restricted member can still see and pay their own charges.

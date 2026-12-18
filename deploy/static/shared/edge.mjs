@@ -4,7 +4,7 @@ import { failure, httpsOrigin, publicConfig, securityHeaders } from './security.
 const STRIP = ['forwarded', 'x-real-ip', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto',
   'x-forwarded-port', 'x-cron-secret', 'x-original-url', 'x-rewrite-url', 'host',
   'connection', 'transfer-encoding', 'upgrade', 'proxy-authorization', 'cf-access-jwt-assertion',
-  'x-spaceworks-edge-secret'];
+  'x-spaceworks-edge-secret', 'x-spaceworks-control-tunnel'];
 
 export async function handleRequest(request, env, assets, fetcher = fetch, clientIp = '') {
   try {
@@ -36,7 +36,8 @@ export async function handleRequest(request, env, assets, fetcher = fetch, clien
     if (live && (env.SPACEWORKS_DEPLOYMENT_PROFILE === 'free' || !env.LIVE_ORIGIN)) {
       return failure(503, 'live_unavailable_use_polling');
     }
-    const upstream = new URL(target.path + url.search, httpsOrigin(live ? env.LIVE_ORIGIN : env.BACKEND_ORIGIN));
+    const upstreamPath = target.path === path ? url.pathname : target.path;
+    const upstream = new URL(upstreamPath + url.search, httpsOrigin(live ? env.LIVE_ORIGIN : env.BACKEND_ORIGIN));
     const headers = new Headers(request.headers);
     if (typeof env.TRUSTED_EDGE_INGRESS_SECRET !== 'string'
         || env.TRUSTED_EDGE_INGRESS_SECRET.length < 32

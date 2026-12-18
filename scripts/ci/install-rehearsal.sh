@@ -16,26 +16,24 @@
 #   4. installs the old release (0.9.3) exactly as its own installer finished, records data and a staff
 #      grant, upgrades with the release installer, checks both survived and that install.sh/update.sh
 #      --version <old> refuse the downgrade, then verifies the old images, data and full schema after rollback.
-# Base images, apt packages and (by default) the old images come from the network. REHEARSAL_MEMORY
-# caps the container (default 8g: needs a >= 10 GiB Docker Desktop VM; build + one stack peak near
-# 5 GiB). On an 8 GiB VM use REHEARSAL_MEMORY=6g and ONE scenario per invocation (cache persists):
-#   REHEARSAL_MEMORY=6g REHEARSAL_SCENARIOS=full bash scripts/ci/install-rehearsal.sh   # then api, then upgrade
-# Build caches persist in spaceworks-rehearsal-docker (REHEARSAL_CLEAN=1 removes it).
-# Settings: REHEARSAL_OLD_REF (origin/codex/release-0.9.3),
-# REHEARSAL_OLD_VERSION (0.9.3-main.29.c1f9518a5eed), REHEARSAL_OLD_IMAGES (pull|build),
-# REHEARSAL_SCENARIOS ("full api upgrade"). Exit status 0 only when every check passed.
+# The default 8g rehearsal container needs a Docker VM with at least 10 GiB.
+# On an 8 GiB VM use REHEARSAL_MEMORY=6g and one scenario per invocation:
+#   REHEARSAL_OLD_REF=v0.9.3-main.29.c1f9518a5eed REHEARSAL_MEMORY=6g REHEARSAL_SCENARIOS=full \
+#     bash scripts/ci/install-rehearsal.sh   # then api, then upgrade
+# REHEARSAL_OLD_REF is required. REHEARSAL_OLD_VERSION selects the old images (pull or build).
+# REHEARSAL_CLEAN=1 removes the build cache in spaceworks-rehearsal-docker.
 set -euo pipefail
-OLD_REF="${REHEARSAL_OLD_REF:-origin/codex/release-0.9.3}"
+OLD_REF="${REHEARSAL_OLD_REF:-}"
 OLD_VERSION="${REHEARSAL_OLD_VERSION:-0.9.3-main.29.c1f9518a5eed}"
 REPO=SpaceWorks-Labs/SpaceWorks
 REG=localhost:5000
 FIXTURE=/rehearsal/install_rehearsal_fixture.py
 LOGS=/var/log/rehearsal
 FAILURES=0
-
 host_main() {
   local root work mount status=0
   root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+  [[ -n "$OLD_REF" ]] || { echo "Set REHEARSAL_OLD_REF to the tag matching REHEARSAL_OLD_VERSION ($OLD_VERSION)." >&2; exit 64; }
   for tool in docker git tar; do command -v "$tool" >/dev/null || { echo "$tool is required." >&2; exit 64; }; done
   [[ "$(git -C "$root" show "$OLD_REF:VERSION" | tr -d '[:space:]')" == "${OLD_VERSION%%-main.*}" ]] \
     || { echo "$OLD_REF does not carry VERSION ${OLD_VERSION%%-main.*}." >&2; exit 64; }

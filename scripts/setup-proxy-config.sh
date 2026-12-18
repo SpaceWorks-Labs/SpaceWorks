@@ -8,6 +8,8 @@ write_proxy_nginx_config() {
 server {
     listen 80;
     server_name @SERVER_NAMES@;
+    access_log off;
+    error_log /dev/null;
     return 301 https://$host$request_uri;
 }
 
@@ -17,6 +19,9 @@ server {
     ssl_certificate /etc/letsencrypt/live/@DOMAIN@/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/@DOMAIN@/privkey.pem;
     client_max_body_size 128m;
+    # Bearer URLs and signed query strings can appear on any proxied request.
+    access_log off;
+    error_log /dev/null;
 
     # Calendar subscription URLs are bearer credentials; keep them out of logs.
     location ~ ^/api/v1/(?:public/[^/]+/(event-calendar|bookings/calendar)|admin/makerspaces/[0-9]+/maintenance/feed)/[^/]+\.ics$ {
@@ -73,6 +78,8 @@ server {
     # 20 GiB archive ceiling plus POST multipart framing; app/store policy remains authoritative.
     client_max_body_size 20481m;
     client_body_timeout 3600s;
+    access_log off;
+    error_log /dev/null;
 
     location / {
         proxy_pass http://127.0.0.1:9000;

@@ -25,6 +25,11 @@ main() {
   warn() { printf '      %swarning:%s %s\n' "$YEL" "$OFF" "$*" >&2; logf "WARN $*"; }
   fail() { printf '%serror:%s %s\n' "$RED" "$OFF" "$*" >&2; logf "ERROR $*"; exit 1; }
   need() { command -v "$1" >/dev/null 2>&1 || fail "$1 is required; install it and run the installer again."; }
+  matches() {
+    case "$1" in *'
+'*) return 1 ;; esac
+    printf '%s' "$1" | grep -Eq "$2"
+  }
   # shellcheck disable=SC2329  # invoked through trap
   cleanup() { if [ -n "$STAGE" ]; then rm -rf -- "$STAGE"; fi; }
 
@@ -78,18 +83,14 @@ EOF
     REPO=$(sed -n 's/^SPACEWORKS_REPOSITORY=//p' "$INSTALL_DIR/.env" | tr -d "\r'\"")
   fi
   REPO=${REPO:-$DEFAULT_REPO}
-  printf '%s' "$REPO" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+$' || fail 'Invalid GitHub owner/repository.'
+  matches "$REPO" '^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+$' || fail 'Invalid GitHub owner/repository.'
   case $REPO in *..*) fail 'Invalid GitHub owner/repository.' ;; esac
   case $INSTALL_DIR in /|*"'"*) fail 'Use a dedicated installation directory (SPACEWORKS_DIR).' ;; esac
   if [ -n "$VERSION_ARG" ]; then
-    printf '%s' "$VERSION_ARG" | grep -Eq '^v?[0-9]+\.[0-9]+\.[0-9]+(-main\.[0-9]+\.[0-9a-f]{12})?$' \
+    matches "$VERSION_ARG" '^v?[0-9]+\.[0-9]+\.[0-9]+(-main\.[0-9]+\.[0-9a-f]{12})?$' \
       || fail 'Use --version X.Y.Z (or the full X.Y.Z-main.<run>.<sha> of a published release).'
     VERSION_ARG=${VERSION_ARG#v}
   fi
-  if [ -d "$INSTALL_DIR" ] && [ -w "$INSTALL_DIR" ]; then LOG_FILE="$INSTALL_DIR/install.log"
-  else LOG_FILE="${TMPDIR:-/tmp}/spaceworks-install-$$.log"; fi
-  : > "$LOG_FILE" 2>/dev/null || LOG_FILE=''
-
   if [ "$UNINSTALL" = 1 ]; then
     [ -f "$INSTALL_DIR/scripts/uninstall.sh" ] || fail "No SpaceWorks install found in $INSTALL_DIR."
     need bash
@@ -105,6 +106,9 @@ EOF
     say 'Removing services and managed files. Data volumes, keys and backups are kept.'
     exec bash "$INSTALL_DIR/scripts/uninstall.sh"
   fi
+
+  # The bootstrap may run as root and has not admitted the install directory yet.
+  LOG_FILE=$(mktemp "${TMPDIR:-/tmp}/spaceworks-install.XXXXXX" 2>/dev/null) || LOG_FILE=''
 
   step 'Checking this server'
   case $(uname -s) in
@@ -151,11 +155,14 @@ EOF
   else
     case $VERSION_ARG in
       *-main.*) TAG=v$VERSION_ARG ;;
-      *) TAG=$(curl -fsSL --proto '=https' "$API/repos/$REPO/releases?per_page=100" \
-           | grep -o "\"tag_name\": *\"v$VERSION_ARG-main\\.[0-9]*\\.[0-9a-f]*\"" | head -n 1 | sed 's/.*"\(v[^"]*\)"$/\1/') ;;
+      *) releases=$(curl -fsSL --proto '=https' "$API/repos/$REPO/releases?per_page=100") \
+           || fail "Could not reach $API. Check your connection or try again if GitHub is rate limiting requests. You can also pass the full X.Y.Z-main.N.sha version."
+         version_pattern=$(printf '%s' "$VERSION_ARG" | sed 's/\./\\./g')
+         TAG=$(printf '%s\n' "$releases" \
+           | grep -o "\"tag_name\": *\"v$version_pattern-main\\.[0-9]*\\.[0-9a-f]*\"" | head -n 1 | sed 's/.*"\(v[^"]*\)"$/\1/') ;;
     esac
   fi
-  printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+-main\.[0-9]+\.[0-9a-f]{12}$' \
+  matches "$TAG" '^v[0-9]+\.[0-9]+\.[0-9]+-main\.[0-9]+\.[0-9a-f]{12}$' \
     || fail "No published release was found${VERSION_ARG:+ for version $VERSION_ARG} in $REPO."
   VER=${TAG#v}; DL="$BASE/$REPO/releases/download/$TAG"; TARBALL="spaceworks-$VER.tar.gz"
   say "Release $VER ($REPO)"
@@ -171,7 +178,10 @@ EOF
   if [ "$DRY" = 1 ]; then say 'Dry run: nothing will be installed or started.'; fi
 
   step 'Downloading the release bundle'
-  STAGE=$(mktemp -d "${TMPDIR:-/tmp}/.spaceworks-stage.XXXXXX"); trap cleanup EXIT INT TERM
+  STAGE=$(mktemp -d "${TMPDIR:-/tmp}/.spaceworks-stage.XXXXXX")
+  trap cleanup EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
   fetch() { curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --connect-timeout 15 -o "$STAGE/$1" "$DL/$1" \
     || fail "Could not download $1 from $DL."; }
   fetch "$TARBALL"; fetch SHA256SUMS; fetch release.json
@@ -179,7 +189,7 @@ EOF
   step 'Verifying the download'
   for name in "$TARBALL" release.json; do
     expected=$(awk -v n="$name" '$2 == n || $2 == "*" n {print $1}' "$STAGE/SHA256SUMS")
-    printf '%s' "$expected" | grep -Eq '^[0-9a-f]{64}$' || fail "SHA256SUMS has no entry for $name."
+    matches "$expected" '^[0-9a-f]{64}$' || fail "SHA256SUMS has no entry for $name."
     actual=$(cd "$STAGE" && $SHA "$name" | awk '{print $1}')
     [ "$actual" = "$expected" ] || fail "Checksum mismatch for $name; the download is corrupt or was altered. Nothing was installed."
     say "sha256 ok: $name"
@@ -219,8 +229,23 @@ EOF
     printf '%sThe installer stopped (exit %s).%s Details: %s\n' "$RED" "$rc" "$OFF" "${LOG_FILE:-no log}" >&2
     exit "$rc"
   fi
-  if [ "$DRY" = 0 ] && [ -d "$INSTALL_DIR" ] && [ -n "$LOG_FILE" ] && [ "$LOG_FILE" != "$INSTALL_DIR/install.log" ]; then
-    cp "$LOG_FILE" "$INSTALL_DIR/install.log" 2>/dev/null || true
+  if [ -n "$LOG_FILE" ]; then
+    if [ "$DRY" = 1 ]; then
+      rm -f -- "$LOG_FILE"
+    elif [ -d "$INSTALL_DIR" ] && [ ! -L "$INSTALL_DIR" ] && [ ! -d "$INSTALL_DIR/install.log" ]; then
+      # Publish the private log atomically after the verified entrypoint succeeds.
+      installed_log=$(mktemp "$INSTALL_DIR/.install-log.XXXXXX" 2>/dev/null) || installed_log=''
+      if [ -n "$installed_log" ] &&
+          cat "$LOG_FILE" > "$installed_log" && mv -f -- "$installed_log" "$INSTALL_DIR/install.log"; then
+        rm -f -- "$LOG_FILE"
+        LOG_FILE=''
+      elif [ -n "$installed_log" ]; then
+        rm -f -- "$installed_log"
+      fi
+    fi
+    if [ "$DRY" = 0 ] && [ -n "$LOG_FILE" ]; then
+      printf 'Install log: %s\n' "$LOG_FILE"
+    fi
   fi
   exit 0
 }

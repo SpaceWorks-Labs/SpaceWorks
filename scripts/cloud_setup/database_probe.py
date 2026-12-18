@@ -115,8 +115,19 @@ def lock_probe(cur, other):
                 raise SetupError("session_not_retained", "Change to a verified direct/session endpoint before launch.")
             if current_pid != pid or not nested:
                 raise SetupError("session_not_retained", "Change to a verified direct/session endpoint before launch.")
-    finally:
-        cur.execute("ROLLBACK")
-        cur.execute("SELECT pg_advisory_unlock(%s)", [key])
-        if cur.fetchone()[0] is not True:
-            raise SetupError("session_lock_lost", "The probe session lost its lock; verify provider transport before retrying.")
+    except BaseException:
+        # The enclosing probe closes both connections. A failed cleanup cannot
+        # supersede the typed refusal that explains why the endpoint failed.
+        try:
+            _unlock_probe(cur, key)
+        except Exception:
+            pass
+        raise
+    _unlock_probe(cur, key)
+
+
+def _unlock_probe(cur, key):
+    cur.execute("ROLLBACK")
+    cur.execute("SELECT pg_advisory_unlock(%s)", [key])
+    if cur.fetchone()[0] is not True:
+        raise SetupError("session_lock_lost", "The probe session lost its lock; verify provider transport before retrying.")

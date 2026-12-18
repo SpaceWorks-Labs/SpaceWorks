@@ -66,7 +66,9 @@ to get a change merged.
 
 1. Run `./scripts/dev.sh test` and `./scripts/dev.sh e2e` locally before pushing, and build the frontend
    (`cd frontend && npm run build`). Actions builds/releases backend/frontend images, promotes rolling
-   tags and optionally deploys through the self-hosted runner; `pip-audit` runs on PRs. Tests are local only.
+   tags and optionally deploys through the self-hosted runner. The Tests workflow runs the backend
+   and frontend suites on pull requests into `main` or `dev` and on pushes to `dev`. Playwright runs
+   locally. Dependency audits run when lockfiles change and weekly.
 2. Update docs (`README.md`, `docs/`, and `CLAUDE.md` if you change tooling/architecture) alongside
    the code.
 3. Open the PR against `dev`—not `main`—describing **what** changed and **why**, and call out any

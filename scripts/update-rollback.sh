@@ -4,7 +4,16 @@
 # restores the database and matching host configuration before starting old images.
 rollback_application_images() {
   UPDATE_ROLLBACK_PROVEN=0
-  [[ "$previous_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-main\.[0-9]+\.[0-9a-f]{12}$ ]] || return 0
+  if [[ ! "$previous_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-main\.[0-9]+\.[0-9a-f]{12}$ ]]; then
+    say "The update failed and the previous release is unknown. The pre-update backup is at backups/$backup_name."
+    if "${COMPOSE[@]}" stop "$APP_SERVICE" "${WORKER_SERVICES[@]}"; then
+      say 'Application writers are stopped.'
+    else
+      warn 'Could not stop application writers. Check their status before attempting recovery.'
+    fi
+    say 'Run bash scripts/update.sh --rollback to check whether the backup can be restored.'
+    return 1
+  fi
   say "Update failed; rolling application containers back to $previous_version."
   export MAKERSPACE_IMAGE_TAG="$previous_version"
   "${COMPOSE[@]}" pull "${IMAGE_SERVICES[@]}" || \

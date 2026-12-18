@@ -38,8 +38,9 @@ Headers on every call under `/api/v1/device/adapter/v1/`:
 The signed message frames: domain, version, method, the **raw request target** (path and query exactly as
 sent), timestamp, nonce and the SHA-256 of the body. A nonce can be used once: the server remembers it for 24 hours
 (`DEVICE_NONCE_TTL_SECONDS`, far longer than the skew window) and a replay is `401`. A timestamp outside the skew
-window is `401`. A refusal by the tenant gate (`423`) consumes no nonce. There is no per-device rate limit on these
-routes; `status` keeps one report per binding per five seconds (`throttled`) and detections are capped (`429`).
+window is `401`. A refusal by the tenant gate (`423`) consumes no nonce. Adapter routes default to 300 requests per
+minute per device. Credential routes also have a 60-request-per-minute budget per device. Deployments can override
+these rates. `status` keeps one report per binding per five seconds (`throttled`) and detections are capped (`429`).
 
 ## Revocation and rotation
 

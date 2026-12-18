@@ -14,7 +14,11 @@ cd "$root"
 source scripts/install-host-bundle.sh
 host_bundle_files
 for relative in "${HOST_BUNDLE_FILES[@]}" scripts/installer/standalone-install.sh; do
-  [[ -f "$relative" ]] || { echo "Missing bundle file: $relative" >&2; exit 1; }
+  [[ -f "$relative" && ! -L "$relative" ]] || { echo "Missing regular bundle file: $relative" >&2; exit 1; }
+  if LC_ALL=C grep -q $'\r$' -- "$relative"; then
+    echo "Release bundle file uses CRLF: $relative" >&2
+    exit 1
+  fi
 done
 [[ "$(tr -d '[:space:]' < VERSION)" == "${version%%-main.*}" ]] || { echo 'VERSION differs from the release version.' >&2; exit 1; }
 mkdir -p "$out"

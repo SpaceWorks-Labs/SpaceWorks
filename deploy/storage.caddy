@@ -1,3 +1,5 @@
 {$STORAGE_DOMAIN} {
-    reverse_proxy minio:9000
+    reverse_proxy minio:9000 {
+        header_up -X-SpaceWorks-Control-Tunnel
+    }
 }

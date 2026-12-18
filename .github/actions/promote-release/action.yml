@@ -154,4 +154,5 @@ runs:
       shell: bash
       env:
         GHCR_OWNER: ${{ inputs.registry_owner }}
-      run: ./scripts/verify-release-images.sh "${{ inputs.version }}"
+        VERSION: ${{ inputs.version }}
+      run: ./scripts/verify-release-images.sh "$VERSION"

@@ -208,15 +208,21 @@ with open(path, "w") as out:
     out.write(json.dumps({"schema_version": 1, "repository": repo, "release": version,
                           "commit": commit, "archive_sha256": digest}) + "\n")
 PY
-if [[ -n "${SPACEWORKS_INSTALL_LOG:-}" && "${SPACEWORKS_INSTALL_TEST_MODE:-}" != 1 ]]; then
-  exec > >(tee -a "$SPACEWORKS_INSTALL_LOG") 2>&1
-fi
 die() { echo "[SpaceWorks installer] $*" >&2; exit 1; }
 if [[ "$DRY_RUN" == 1 ]] && ! grep -q SPACEWORKS_INSTALL_DRY_RUN "$STAGE_DIR/scripts/installer/install-runtime.sh"; then
   die "Release $VERSION predates --dry-run; nothing was changed."
 fi
-source "$STAGE_DIR/scripts/install-host-bundle.sh"
-validate_host_bundle "$STAGE_DIR"
-source "$STAGE_DIR/scripts/installer/install-runtime.sh"
+run_verified_install() {
+  source "$STAGE_DIR/scripts/install-host-bundle.sh"
+  validate_host_bundle "$STAGE_DIR"
+  source "$STAGE_DIR/scripts/installer/install-runtime.sh"
+}
+if [[ -n "${SPACEWORKS_INSTALL_LOG:-}" && "${SPACEWORKS_INSTALL_TEST_MODE:-}" != 1 ]]; then
+  # Wait for tee to finish before the bootstrap publishes the log.
+  set +e
+  (set -e; run_verified_install) 2>&1 | tee -a "$SPACEWORKS_INSTALL_LOG"
+  exit "${PIPESTATUS[0]}"
+fi
+run_verified_install
 exit
 }

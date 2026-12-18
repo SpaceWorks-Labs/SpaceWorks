@@ -437,6 +437,33 @@ only platform operators and never promote an existing person.
 
 ## Cross-cutting invariants (from shipped batches)
 
+**Lock hierarchy (rounds 44–66, decision 1959, `core/lock_order.py`).**
+
+- Discover scope before locking and revalidate it under lock. Enter source-gate admission before any
+  row locks and retain it through commit. Acquire only the required levels.
+- Level 0 holds the PII fence (global → tenants by PK → accounts by PK) and the audit-scope advisory
+  lock. Audit sealing, key rotation and verification take the audit-scope lock first when needed.
+  Then take the WhatsApp sender advisory lock → makerspaces by ascending PK → domain parents via
+  `lock_domain_parent` (series before occurrences) → User rows → children → dependent rows.
+- Take the strongest required makerspace lock up front. Use `FOR UPDATE` for purge,
+  `FOR NO KEY UPDATE` to serialize writers and `FOR KEY SHARE` before child FK writes, including
+  audit inserts. Never upgrade a held row lock, even before acquiring any child. On locking queries
+  with `select_related`, name the intended lock targets with `of=` (usually `of=("self",)`).
+
+**Tenant roles and write admission (rounds 44–66, decision 1959, `core/makerspace_admission.py`).**
+
+- Declare a role for every locked tenant. Use `write` for every affected data owner, including
+  owners of cross-tenant side effects. Use `pii_write` for a PII dependency that needs a fence only.
+  Use `lock_only` for references or serialization. Only `write` obtains ordinary write admission.
+- Check the canonical source gate and space controls for each write owner before locking and again
+  under its makerspace lock. Recheck servability under that lock. Keep these checks in the shared
+  admission helpers.
+- `purge` and `archived_cleanup` authority bind to the exact locked archived tenant, database
+  connection and transaction. Cascades and storage accounting inherit that authority only within
+  its scope. `purge` requires the matching `app.tenant_purge_makerspace_id` guard.
+  `archived_cleanup` requires source admission before byte deletion and retains admission through
+  quota release and receipt removal.
+
 **Analytics measurement ledgers (mobile 1f-1).** Consumable quantities have one finalized
 source per operation: pooled service requests at completion/failure (including actual =
 reserved, which writes no reconciliation adjustment), manual consume adjustments, and
@@ -600,7 +627,8 @@ overview counts it only with the excluded toggle (#183A).
 
 **Managed hosting requests (platform-level, dormant on self-host).** `apps/hosting_requests/` lets anyone
 ask to host a makerspace (`/hosting`) and lets an existing makerspace or organization send an invitation
-that pre-fills the request. Availability: `admin_available()` = not `is_self_host()`; `public_available()`
+that pre-fills the request. `admin_available()` permits managed hosting or self-host with
+`PUBLIC_SPACE_REQUESTS_ENABLED` (decision 295). `public_available()`
 additionally needs `email_enabled()` and `PUBLIC_APP_BASE_URL`. Every public and staff view calls
 `require_public_available()` first (404 otherwise); `/config` carries `hosting_requests` only when public
 availability holds; the `/control/` admin and its `_managed_item` sidebar entry are hidden on self-host; the
@@ -608,11 +636,12 @@ add form's hidden `hosting_request` field is rendered and honoured only when `ad
 - **One writer.** `hosting_requests/workflow.py` is the only code that assigns `HostingRequest.status`
   (literal `ALLOWED` pairs; anything else is `HostingRequestConflict`, 409 `invalid_transition`; field
   problems are 400; unknown/expired tokens 404). The `/control/` accept action only **marks** a request
-  accepted and emails the applicant. The web console's **Approve** (#185 item 5,
-  `space_controls/onboarding.py`) accepts through the same workflow, then creates the space exactly as the
-  `/control/` add form does (a `Makerspace` save, `assign_owner_organization`, `link_created_makerspace`),
-  turns on the space's `email` module and sends the applicant a Space Manager invitation; all of it
-  commits together, and the invitation mail goes after commit. No trial (#185). Rejection needs a 10–2000 character reason that is emailed and kept
+  accepted and emails the applicant. The web console's **Approve** and `/control/`'s **Approve and
+  create** share `space_controls/onboarding.py`. It assigns the owner before locking the request and routes
+  acceptance and linking through the workflow. When sending a Space Manager invitation, it turns on the
+  space's `email` module first. A Join invitation into the selected inviting organization grants plain
+  membership with no governance or delegated actions (decision 2039). The writes commit together and
+  invitation mail goes after commit. No trial (#185). Rejection needs a 10–2000 character reason that is emailed and kept
   after redaction (the reject form warns not to include personal details).
 - **Changes requested and resubmit (R2 L2, X31).** Only the superadmin, from `/control/`
   ("Request changes"), moves `submitted -> changes_requested` with a 10–2000 character note; the
@@ -650,13 +679,15 @@ add form's hidden `hosting_request` field is rendered and honoured only when `ad
   `invited_by`/`decided_by` edges are declared and never expand a portable closure; makerspace, organization
   and user links are `SET_NULL`, so a tenant purge leaves the platform row with null links.
 - **Retention.** A daily beat task (`hosting-request-retention`, also in `run_scheduled_tasks`) deletes
-  unconfirmed public submissions 48 hours after submit and wipes applicant details (name, email, phone,
+  unconfirmed public submissions after the 48-hour confirmation window and subsequent seven-day recovery
+  window (decision 1673), once the current link has expired. It wipes applicant details (name, email, phone,
   description, website, invite note, new organization name, both token digests) 90 days after a request
   died — rejected from `decided_at`, withdrawn from `withdrawn_at`, never-completed invitations from
-  `invite_expires_at`. Status, space name, location, slug, owner choice, inviter links, decision fields and
+  `invite_expires_at`, and unanswered requests for changes from `changes_requested_at`. Status, space name,
+  location, slug, owner choice, inviter links, decision fields and
   the rejection reason are kept as the decision record. Accepted requests are retained. **Hosting-request
   email logs follow the request's retention:** applicant mail carries `source_kind="hosting_request"` and
-  `source_id`, and those `EmailLog` rows are deleted with the 48-hour deletion and the 90-day redaction. The
+  `source_id`, and those `EmailLog` rows are deleted with the unconfirmed request or the 90-day redaction. The
   sweep runs on self-host too, so a deployment that left managed mode still honours the wipe.
 - **Reserved `/hosting`.** `hosting` is a reserved top-level segment. On the central origin `/hosting`
   shadows any pre-existing public handle named `hosting` (accepted; such a profile stays reachable only
@@ -764,6 +795,10 @@ verify absence. Failures become due again after one hour. Successful receipts re
 six hours to catch late presigned writes. The importer reserves those keys against reuse.
 An endpoint change or deployment recovery pauses deletion until the original storage is
 reachable under normal recovery state.
+- **Affected owners must admit the purge (decision 1959).** Discover and admit cross-tenant owners
+  before locking the graph and recheck under their locks. A frozen owner refuses the whole purge
+  with its typed HTTP 423 (for example, `tenant_migration_quiesced` or `space_read_only`), preserving
+  the archived tenant and the related rows. Use `require_open_space` for those other owners.
 - Self-host: `SET LOCAL session_replication_role='replica'` (all triggers off; FK off — ORM does
   CASCADE/SET_NULL in Python).
 - Managed Postgres (`MANAGED_POSTGRES=True`, e.g. Supabase forbids `session_replication_role`):
@@ -794,8 +829,13 @@ every write, audited (`space_control.*`), the web console primary and `/control/
   refusals subclass `SourceMigrationGateClosed` (`space_suspended`, `space_read_only`, HTTP 423), so every
   existing frozen-tenant handler applies. Never patch a view to check these states.
   - SUSPENDED refuses every write in every context except permits: `CONTROL_ROUTES` (the superadmin's own
-    controls), `SETTLEMENT_ROUTES` (payment and hosting-invoice webhooks) and `SETTLEMENT_OPERATIONS`
-    sweeps. Queued messages are held, never dropped, and go after unblocking.
+    controls), `SETTLEMENT_ROUTES` (payment and hosting-invoice webhooks), `SETTLEMENT_OPERATIONS`
+    sweeps and the named privacy cleanup operations below. Queued messages are held, never dropped,
+    and go after unblocking.
+  - **Paused cleanup is narrowly named (decisions 1621, 1959).** `paused_cleanup_permitted()` uses
+    `PAUSED_RETENTION_OPERATIONS` for `evidence_object_expiry`, `evidence_abandoned_upload_cleanup`
+    and `expired_data_export_purge` on paused, unarchived tenants. These operations still pass source
+    admission. `require_open_space()` disables the permit.
   - READ-ONLY is enforced only where `enforcing_read_only()` is active: unsafe HTTP requests (exports,
     PII windows, opt-outs and the controls excepted) and fan-out sweeps not in `READ_ONLY_OPERATIONS`
     (renewals, bulk imports). Delivery, expiry, retention and settlement continue. New sweeps default
@@ -5175,10 +5215,9 @@ not module keys** (one app can own several keys — `printing`/`machines`/`machi
   (`device_id`, `device_name`, `device_key_version`, `operation_id`, `outcome`, `enrollment_id`) and a
   matching append-only `DeviceEvent` (ORM guard + `devices_event_append_only` trigger honouring only the
   purge GUC). `DevicePrincipal` never reaches `accounts.rbac`.
-- **One lock order, makerspace first.** Every device mutation runs `services_locks.lock_tenant()` inside
-  its transaction — the tenant source gate (`assert_write_allowed`), `require_module_locked(..., "devices")`
-  (the row lock uninstall/purge take) and a locked `is_servable` re-check, because `module_enabled` answers
-  capability for archived tenants — then locks Device, then DeviceEnrollment.
+- **Device mutations follow the shared lock hierarchy.** `services_locks.lock_tenant()` enters the
+  source gate and any required mapped-write fence before `require_module_locked(..., "devices")`.
+  Recheck servability under that makerspace lock, then lock Device and, when needed, DeviceEnrollment.
 - **Replay authority is a DB INSERT, after signature verification.** `DeviceRequestNonce` is unique on
   `(device, key_version, nonce_digest)`; an invalid signature, a closed gate or a module-off tenant claims
   nothing. `DEVICE_NONCE_TTL_SECONDS` must be >= 2 x `DEVICE_SIGNATURE_MAX_SKEW_SECONDS` (`devices.E003`).
@@ -5200,6 +5239,28 @@ not module keys** (one app can own several keys — `printing`/`machines`/`machi
   (`semantic_remap._json_pk`).
 - `MANAGE_DEVICES` is a Space Manager default (`makerspaces/0073` backfill) and is **never
   organization-grantable**; Inventory/Machine Managers do not get it.
+
+**Device signed-route contract (decisions 1945, 1959).**
+
+- **R1 — unknown target.** For storable input, match HEAD (`4b226822e`) exactly on status, error code,
+  response bytes and effects. Preserve each route's validation order, including diagnostics HEAD
+  returned before target lookup.
+- **R2 — hidden target.** Return the byte-equal unknown-target response for the same input, with
+  the same effects. The adapter status batch preserves its caller-supplied binding ID echo,
+  `200 unknown_binding` result and signing-device liveness update.
+- **R3 — target addressed to the caller.** Preserve HEAD's response and effects, including
+  route-specific gate, lease and replay outcomes.
+- **R4 — HEAD existence disclosures.** Allow only the target-dependent differences documented in
+  `tests/devices/head_parity/r4_allowlist.py`. A case needs HEAD source evidence, a HEAD recording
+  that differs from its unknown control and a current recording that matches its unknown control.
+- **Class S — storable text.** Refuse NULs, unpaired surrogates and text beyond its storage limit
+  before persistence. Append storage diagnostics after native validation errors and preserve their
+  order and response shape. The DB-free `test_diagnostics_differential.py` compares clean inputs
+  and Class S cases against frozen HEAD validators for all signed routes.
+- **Closing gate.** Record the same signed HTTP cases on HEAD and the worktree with
+  `tests/devices/head_parity/test_record_parity.py`, then compare the complete JSONL recordings with
+  `compare.py`. Require matching status, response bytes and recorded effects after fixture
+  normalization, with only proven R4 exceptions. Missing cases and recorder errors fail the gate.
 
 **Printer commands and terminal reports (forward plan phase 7b).**
 
@@ -5266,13 +5327,14 @@ not module keys** (one app can own several keys — `printing`/`machines`/`machi
 
 - **An adapter is a Device of kind `adapter`**, never a user and never an audit actor (`actor=None`, the device id in
   metadata). Routes are `/api/v1/device/adapter/v1/...` in the SAME default-deny registry (`route_registry_adapter.py`,
-  `devices.E001`) with an EMPTY module tuple: the view answers 404 unless `machines.integrations` (now
-  `frontend_exposed`) is on, and each capability's child switch (`.access`, `.usage_billing`, `.video`) is checked the
-  same way. Staff routes (`/api/v1/admin/adapters...`, `adapter-bindings...`) need `MANAGE_DEVICES` plus the actor's
-  machine scope for a machine target; an id outside the actor's tenant is 404.
-- **An adapter reaches only its OWN enabled bindings, and only the capabilities each binding serves** (`binding_for`
-  404s anything else). Event types must belong to a declared capability; payloads are validated with the very schema
-  dicts exported to `docs/device-adapters/schemas/` (a test pins them), and unknown fields are refused.
+  `devices.E001`) with an empty module tuple. The views enforce `machines.integrations` and each applicable
+  child switch (`.access`, `.usage_billing`, `.video`) in the order defined by the signed-route contract.
+  Staff routes (`/api/v1/admin/adapters...`, `adapter-bindings...`) need `MANAGE_DEVICES` plus the actor's
+  machine scope for a machine target. An id outside the actor's tenant is 404.
+- **An adapter reaches only its OWN enabled bindings, and only the capabilities each binding serves.**
+  Binding misses use the route's unknown-target response under the signed-route contract. Event types
+  must belong to a declared capability. The schema dicts exported to `docs/device-adapters/schemas/`
+  validate payloads and refuse unknown fields.
 - **Access decisions are made by the existing rules and fail CLOSED.** `access.authorize` / `session.start` call
   `machines.sessions_rules.refusal` (machine) or active-membership (door/space), map codes to the published reasons,
   and treat any unexpected error as `internal_error_fail_closed`. A denial never touches a live session. Every decision
@@ -5287,16 +5349,17 @@ not module keys** (one app can own several keys — `printing`/`machines`/`machi
   log or the adapter's binding list, never in an export or tenant dump (omitted; re-calibrate on the target), and never
   echoed into audit metadata. Locate targets are tenant-checked (a storage location must exist on a product; items and
   boxes by id); a cross-tenant target is 404. Public inventory still never exposes a location, box or QR (above).
-- **Controls and commands are audited with the staff actor and never echo params**; delivery is lease/ack, at-least-once,
-  bounded attempts, a ten-minute TTL, and a command is delivered only to the key version it was queued for. An
-  expired command is closed before lapsed leases are requeued (never re-leased), a lease is capped at the command's
-  TTL, and an ack after the lease lapsed, after the TTL or under a rotated key is refused and audited
-  (`devices.adapter_command_ack_refused`). A command
-  whose capability's child switch went off after it was queued is never leased (it fails `capability_switched_off`,
-  `services_adapter_commands._undeliverable`), so switching `.access` off also stops a door `unlock` already queued.
-- **Every signed adapter route gates on `adapter_device` before any lookup** (switch 404, then revoked/rotated 403),
-  including `jobs/{id}/progress` and `jobs/{id}/report`. OpenAPI request bodies are the validator's own schema dicts
-  (`devices/openapi_adapter.py`); every typed `AdapterError` code must appear in `docs/device-adapters/` (a test scans).
+- **Controls and commands are audited with the staff actor and never echo params.** Lease/ACK delivery
+  is at least once, with bounded attempts, a ten-minute TTL and the key version fixed at enqueue.
+  Close expired commands before requeuing lapsed leases. Cap the lease at the command's TTL. An
+  addressed late ACK that closes or requeues a command records `devices.adapter_command_ack_refused`.
+  ACKs outside the current key's reach use the unknown-target response. If a child switch goes off
+  after enqueue, lease selection refuses the command with `capability_switched_off`
+  (`services_adapter_commands._undeliverable`), including a queued door `unlock`.
+- **Signed adapter routes recheck live device and capability authority** before acting on a target.
+  Validation and refusal order follow the signed-route contract above. OpenAPI request bodies use the
+  validator's schema dicts (`devices/openapi_adapter.py`). Every typed `AdapterError` code must
+  appear in `docs/device-adapters/` (a test scans).
 - **Camera watch is opt-in, short and audited.** Staff only, five minutes, concurrent watches and monthly snapshots are
   limit keys (`adapter_watch_streams`, `adapter_snapshots`, default none); `adapter_bridges` limits enrolled adapters.
   Snapshot frames live only in the cache (one minute). An opt-in watch RECORDING is stored: `video/webm` or `video/mp4`
@@ -9358,7 +9421,7 @@ may submit only one logical probe before verified identity correlation, across t
 platform sender. Other deliveries defer without spending attempts and expire after 72 hours without
 confirmation. A new unmapped alias STOP blocks correlations whose alias is unknown; in-app re-consent
 resets only blocked rows. Every operation affecting whether an alias STOP is matchable takes
-`lock_whatsapp_sender(sender_key)` FIRST, before row locks: unmapped STOP, probe claim, verified
+`lock_whatsapp_sender(sender_key)` before row locks: unmapped STOP, probe claim, verified
 confirmation and blocked-row re-consent reset. This transaction-scoped PostgreSQL advisory lock
 bounds exposure to one logical probe even with concurrent deliveries or missing callbacks.
 Definitive provider non-acceptance releases a probing reservation so repaired credentials or a later
@@ -9405,14 +9468,11 @@ Accepted means provider acceptance, not delivery. Progress rank is monotonic: ac
 lowers observed webhook progress, delivered/read evidence wins over failure in either arrival order,
 and failed_at records every observed failure. Provider timestamps are never invented.
 
-Tenant mutations acquire the shared cutover boundary, then the tenant source gate (reusing any
-existing same-tenant boundary), then the WhatsApp sender lock, then User/configuration and
-challenge/delivery/correlation/receipt rows; callback event rows precede delivery rows. Consent uses
-gate -> sender -> tenant -> User -> suppression/correlation rows; recovery and STOP consent
-annotations follow the same gate-before-sender order. Dedicated boundary connections span provider
-I/O without holding a long application SQL transaction. Sender-only inbound protection requires no
-tenant gate and commits before optional gated tenant updates. Sender locks precede row locks in
-probe claim, callback confirmation, unmapped STOP and re-consent. Signed Meta references bind
+Tenant mutations acquire the shared cutover boundary and tenant source gate, reusing any existing
+same-tenant boundary. Follow the shared lock hierarchy, including PII fencing before the sender
+lock where required. Callback event rows precede delivery rows. Dedicated boundary connections
+span provider I/O outside the application SQL transaction. Sender-only inbound protection commits
+before optional gated tenant updates. Signed Meta references bind
 configuration/generation/delivery/attempt. Exact sender/provider/tenant/generation/attempt mappings
 and fingerprints constrain replay. Callback correlation uses the submitted phone hash and provider
 message ID or echoed delivery ID and immutable mappings, never the user's later phone. Alias

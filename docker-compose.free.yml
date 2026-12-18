@@ -1,12 +1,25 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+x-app-security: &app-security
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
 # CL-I step-1 preparation, NOT an accepted deploy recipe. Requires the later free
 # image/build metadata and M/J/E/S implementations plus Q's fit/isolation evidence.
 # Standalone. Finite external release first; steady state is ONLY one web service.
 x-spaceworks-preparation: true
 services:
   backend:
+    <<: *app-security
+    logging: *default-logging
+    stop_grace_period: 40s
+    healthcheck: {test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/v1/health/readiness/', timeout=3).read()"], interval: 15s, timeout: 5s, retries: 6, start_period: 45s}
     image: ${MAKERSPACE_BACKEND_IMAGE:?set the reviewed immutable same-build backend image digest}
     env_file: ${SPACEWORKS_RUNTIME_ENV_FILE:?set protected runtime-only env file, never maintenance credentials}
     environment:
+      PORT: "8000"
       MANAGED_UPLOAD_TRANSFER_BOUND_SECONDS: ${MANAGED_UPLOAD_TRANSFER_BOUND_SECONDS:-0}
       SPACEWORKS_DEPLOYMENT_MODE: managed
       SPACEWORKS_DEPLOYMENT_PROFILE: free

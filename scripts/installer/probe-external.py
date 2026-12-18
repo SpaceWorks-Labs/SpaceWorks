@@ -6,6 +6,7 @@ SW_PROBE_* environment variables, never on the command line. Every check prints 
 line; a failure says what is wrong and how to fix it. Credentials and URLs are never printed.
 Exit status 0 means every selected check passed.
 """
+import ipaddress
 import os
 import smtplib
 import ssl
@@ -17,7 +18,7 @@ import urllib.error
 import urllib.request
 
 PAYLOAD = b"Space Works installer storage check\n"
-PRIVATE_NETS = ("127.", "10.", "192.168.")
+PRIVATE_NETS = tuple(map(ipaddress.ip_network, ("127.0.0.0/8", "10.0.0.0/8", "192.168.0.0/16", "172.16.0.0/12")))
 PRIVATE_NAMES = ("localhost", "db", "redis")
 
 
@@ -30,7 +31,13 @@ def env(name, default=""):
 
 
 def is_private(host):
-    return host == "::1" or host in PRIVATE_NAMES or host.startswith(PRIVATE_NETS) or any(host.startswith(f"172.{n}.") for n in range(16, 32))
+    if host == "::1" or host in PRIVATE_NAMES:
+        return True
+    try:
+        address = ipaddress.IPv4Address(host)
+    except ipaddress.AddressValueError:
+        return False
+    return any(address in network for network in PRIVATE_NETS)
 
 
 def check_database():
@@ -182,10 +189,14 @@ def check_storage():
 
 
 def check_email():
-    host, port = env("SMTP_HOST"), int(env("SMTP_PORT", "587"))
+    host = env("SMTP_HOST")
+    use_tls = env("SMTP_TLS") == "1"
+    if not use_tls and not is_private(host) and (env("SMTP_USER") or env("SMTP_PASSWORD")):
+        raise Fail("A mail server on another network must use STARTTLS when login credentials are set.")
     try:
+        port = int(env("SMTP_PORT", "587"))
         smtp = smtplib.SMTP(host, port, timeout=15)
-        if env("SMTP_TLS") == "1":
+        if use_tls:
             smtp.starttls(context=ssl.create_default_context())
         if env("SMTP_USER"):
             smtp.login(env("SMTP_USER"), env("SMTP_PASSWORD"))

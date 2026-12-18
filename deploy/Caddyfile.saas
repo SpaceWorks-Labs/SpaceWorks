@@ -9,19 +9,26 @@
 (backend_paths) {
     # The TLS ask endpoint is internal-only, even though it also fails closed.
     handle /.well-known/assetlinks.json {
-        reverse_proxy backend:8000
+        reverse_proxy backend:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
 
     handle /.well-known/apple-app-site-association {
-        reverse_proxy backend:8000
+        reverse_proxy backend:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
 
-    handle /api/v1/internal/* {
+    @internal path /api/v1/internal /api/v1/internal/* /api/v1/metrics /api/v1/metrics/*
+    handle @internal {
         respond 403
     }
 
     handle /api/v1/live/* {
-        reverse_proxy live:8000
+        reverse_proxy live:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
 
     @member_profile_crawler {
@@ -30,7 +37,9 @@
     }
     handle @member_profile_crawler {
         rewrite * /share/profiles/{re.member_profile_card.1}/
-        reverse_proxy backend:8000
+        reverse_proxy backend:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
 
     @profile_crawler {
@@ -40,7 +49,9 @@
     }
     handle @profile_crawler {
         rewrite * /share/pages/{re.profile_card.1}/
-        reverse_proxy backend:8000
+        reverse_proxy backend:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
 
     @event_code_crawler {
@@ -49,7 +60,9 @@
     }
     handle @event_code_crawler {
         rewrite * /share/e/{re.event_code_card.1}/
-        reverse_proxy backend:8000
+        reverse_proxy backend:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
 
     @event_short_code_crawler {
@@ -58,7 +71,9 @@
     }
     handle @event_short_code_crawler {
         rewrite * /share/e/{re.event_short_code.1}/
-        reverse_proxy backend:8000
+        reverse_proxy backend:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
 
     @event_crawler {
@@ -67,7 +82,9 @@
     }
     handle @event_crawler {
         rewrite * /share/events/{re.event_card.2}/
-        reverse_proxy backend:8000
+        reverse_proxy backend:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
     @booking_crawler {
         path_regexp booking_card ^/(m/[^/]+/)?bookings/([0-9a-fA-F-]{36})/?$
@@ -75,17 +92,21 @@
     }
     handle @booking_crawler {
         rewrite * /share/bookings/{re.booking_card.2}/
-        reverse_proxy backend:8000
+        reverse_proxy backend:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
 
     @backend path /embed/* /share/* /sitemap.xml /robots.txt /api/* /static/* /redoc/* /schema/*
     reverse_proxy @backend backend:8000 {
+        header_up -X-SpaceWorks-Control-Tunnel
         header_up X-Forwarded-Proto https
         header_up Host {host}
         header_up X-Real-IP {remote_host}
     }
 
     reverse_proxy {$SPACEWORKS_WEB_UPSTREAM:frontend:80} {
+        header_up -X-SpaceWorks-Control-Tunnel
         # Backend responses own their referrer policy (embeds and credentials use no-referrer).
         header_down Referrer-Policy strict-origin
         header_down X-Frame-Options "DENY"
@@ -100,7 +121,9 @@
 # Caddy would try public ACME for this host, which fails behind Cloudflare).
 files.space-works.tech {
     tls /etc/caddy/certs/spaceworks.crt /etc/caddy/certs/spaceworks.key
-    reverse_proxy minio:9000
+    reverse_proxy minio:9000 {
+        header_up -X-SpaceWorks-Control-Tunnel
+    }
 }
 
 # Platform apex and makerspace subdomains use the Cloudflare Origin CA cert.

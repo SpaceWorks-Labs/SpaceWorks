@@ -16,6 +16,7 @@ RELEASE_TAG="v$VERSION"
 
 
 CREATED_PARENT=0
+PLUGIN_STAGE=
 say() { printf '[SpaceWorks installer] %s\n' "$*"; }
 die() { printf '[SpaceWorks installer] ERROR: %s\n' "$*" >&2; exit 1; }
 prompt() {
@@ -26,6 +27,7 @@ prompt() {
   printf '%s' "${reply%$'\r'}"
 }
 cleanup() {
+  [[ -z "$PLUGIN_STAGE" ]] || rm -rf -- "$PLUGIN_STAGE"
   [[ -z "${BOOTSTRAP_STAGE:-}" ]] || rm -rf -- "$BOOTSTRAP_STAGE"
   [[ -z "$ARCHIVE" ]] || rm -f -- "$ARCHIVE"
   if [[ "$CREATED_PARENT" == 1 ]]; then
@@ -190,12 +192,13 @@ elif [[ "${INSTALL_RUNNER:-N}" =~ ^[Yy] ]] && ! command -v python3 >/dev/null 2>
   install_linux_dependencies
 fi
 if ! docker compose version >/dev/null 2>&1; then
-  plugin_stage="$(mktemp -d)"
-  python3 "$STAGE_DIR/scripts/installer/compose-plugin.py" "$ARCH" "$plugin_stage" || die 'Could not verify Compose.'
+  PLUGIN_STAGE="$(mktemp -d)"
+  python3 "$STAGE_DIR/scripts/installer/compose-plugin.py" "$ARCH" "$PLUGIN_STAGE" || die 'Could not verify Compose.'
   ${SUDO[@]+"${SUDO[@]}"} install -m 0755 -d /usr/local/lib/docker/cli-plugins
-  ${SUDO[@]+"${SUDO[@]}"} install -m 0755 "$plugin_stage/compose-plugin" "/usr/local/lib/docker/cli-plugins/.docker-compose-$$"
+  ${SUDO[@]+"${SUDO[@]}"} install -m 0755 "$PLUGIN_STAGE/compose-plugin" "/usr/local/lib/docker/cli-plugins/.docker-compose-$$"
   ${SUDO[@]+"${SUDO[@]}"} mv -f "/usr/local/lib/docker/cli-plugins/.docker-compose-$$" /usr/local/lib/docker/cli-plugins/docker-compose
-  rm -rf -- "$plugin_stage"
+  rm -rf -- "$PLUGIN_STAGE"
+  PLUGIN_STAGE=
 fi
 if ! docker info >/dev/null 2>&1; then
   if [[ "$HOST_KIND" == linux && -d /run/systemd/system ]] && command -v systemctl >/dev/null 2>&1; then

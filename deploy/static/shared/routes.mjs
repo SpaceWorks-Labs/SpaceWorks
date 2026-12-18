@@ -7,10 +7,11 @@ const RESERVED = new Set(('.well-known about account admin api assets auth booki
 const UUID = '[0-9a-fA-F-]{36}';
 
 export function safePath(pathname) {
+  if (/%2f/i.test(pathname)) return null;
   let path;
   try { path = decodeURIComponent(pathname); } catch { return null; }
   // Refuse ambiguous encodings before a downstream proxy can decode them again.
-  if (/[\\\u0000-\u0020\u007f%]/.test(path) || path.includes('//')
+  if (/[\\\u0000-\u0020\u007f%#?]/.test(path) || path.includes('//')
       || path.split('/').some(part => part === '.' || part === '..')) return null;
   return path;
 }

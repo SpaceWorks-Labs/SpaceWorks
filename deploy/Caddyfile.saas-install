@@ -7,11 +7,15 @@
 import {$STORAGE_CADDY_CONFIG:/etc/caddy/storage-disabled.caddy}
 (application) {
     handle /.well-known/assetlinks.json {
-        reverse_proxy backend:8000
+        reverse_proxy backend:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
 
     handle /.well-known/apple-app-site-association {
-        reverse_proxy backend:8000
+        reverse_proxy backend:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
 
     @internal path /api/v1/internal /api/v1/internal/* /api/v1/metrics /api/v1/metrics/*
@@ -19,7 +23,9 @@ import {$STORAGE_CADDY_CONFIG:/etc/caddy/storage-disabled.caddy}
         respond 403
     }
     handle /api/v1/live/* {
-        reverse_proxy live:8000
+        reverse_proxy live:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
     @member_profile_crawler {
         path_regexp member_profile_card (?i)^/@([a-z0-9](?:[a-z0-9._-]{1,28}[a-z0-9]))/?$
@@ -27,7 +33,9 @@ import {$STORAGE_CADDY_CONFIG:/etc/caddy/storage-disabled.caddy}
     }
     handle @member_profile_crawler {
         rewrite * /share/profiles/{re.member_profile_card.1}/
-        reverse_proxy backend:8000
+        reverse_proxy backend:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
 
     @profile_crawler {
@@ -37,7 +45,9 @@ import {$STORAGE_CADDY_CONFIG:/etc/caddy/storage-disabled.caddy}
     }
     handle @profile_crawler {
         rewrite * /share/pages/{re.profile_card.1}/
-        reverse_proxy backend:8000
+        reverse_proxy backend:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
 
     @event_code_crawler {
@@ -46,7 +56,9 @@ import {$STORAGE_CADDY_CONFIG:/etc/caddy/storage-disabled.caddy}
     }
     handle @event_code_crawler {
         rewrite * /share/e/{re.event_code_card.1}/
-        reverse_proxy backend:8000
+        reverse_proxy backend:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
 
     @event_short_code_crawler {
@@ -55,7 +67,9 @@ import {$STORAGE_CADDY_CONFIG:/etc/caddy/storage-disabled.caddy}
     }
     handle @event_short_code_crawler {
         rewrite * /share/e/{re.event_short_code.1}/
-        reverse_proxy backend:8000
+        reverse_proxy backend:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
 
     @event_crawler {
@@ -64,15 +78,9 @@ import {$STORAGE_CADDY_CONFIG:/etc/caddy/storage-disabled.caddy}
     }
     handle @event_crawler {
         rewrite * /share/events/{re.event_card.2}/
-        reverse_proxy backend:8000
-    }
-    @event_short_crawler {
-        path_regexp event_short_card ^/e/([0-9a-fA-F-]{36})/?$
-        header_regexp User-Agent (?i)(facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|TelegramBot)
-    }
-    handle @event_short_crawler {
-        rewrite * /share/events/{re.event_short_card.1}/
-        reverse_proxy backend:8000
+        reverse_proxy backend:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
     @booking_crawler {
         path_regexp booking_card ^/(m/[^/]+/)?bookings/([0-9a-fA-F-]{36})/?$
@@ -80,12 +88,17 @@ import {$STORAGE_CADDY_CONFIG:/etc/caddy/storage-disabled.caddy}
     }
     handle @booking_crawler {
         rewrite * /share/bookings/{re.booking_card.2}/
-        reverse_proxy backend:8000
+        reverse_proxy backend:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
 
     @backend path /embed/* /share/* /sitemap.xml /robots.txt /api/* /static/* /redoc* /schema*
-    reverse_proxy @backend backend:8000
+    reverse_proxy @backend backend:8000 {
+        header_up -X-SpaceWorks-Control-Tunnel
+    }
     reverse_proxy {$SPACEWORKS_WEB_UPSTREAM:frontend:80} {
+        header_up -X-SpaceWorks-Control-Tunnel
         # Backend responses own their referrer policy (embeds and credentials use no-referrer).
         header_down Referrer-Policy strict-origin
         header_down X-Frame-Options "DENY"

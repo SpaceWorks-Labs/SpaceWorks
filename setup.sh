@@ -109,6 +109,8 @@ elif [[ ! -f .env ]]; then
   persist_setup_answers "$ROOT/.spaceworks-answers"
 fi
 
+if [[ ! -f .env ]]; then check_outside_email_tls || exit $?; fi
+
 # 1. Docker must be installed and running.
 command -v docker >/dev/null 2>&1 || die "Docker is missing. On Linux, run install.sh to install it; on macOS/Windows, install Docker Desktop."
 docker info >/dev/null 2>&1 || die "Docker is inaccessible. On Linux, run sudo systemctl start docker and sudo usermod -aG docker \$(id -un), then sign out and back in. On macOS/Windows, start Docker Desktop."
@@ -117,7 +119,7 @@ source "$ROOT/scripts/installer/compose-capabilities.sh"
 probe_compose_capabilities || die 'Compose lacks the required overlay/CLI capabilities.'
 # Serialize source setup as well as install.sh retries before writing environment.
 source "$ROOT/scripts/installer/setup-lock.sh"
-acquire_setup_lock || die 'Another setup/update is active; inspect the private update lock.'
+acquire_setup_lock || die "Could not acquire $SETUP_LOCK_DIR. Check whether setup or update is running. If neither is active and the lock directory is stale, remove its stale owner file (if present), then run: rmdir -- $(printf '%q' "$SETUP_LOCK_DIR")"
 trap release_setup_lock EXIT
 # Existing hosts are locked before any environment backfill. A fresh host's shared
 # operation lock is acquired by prepare_compose_wrapper immediately after creation.

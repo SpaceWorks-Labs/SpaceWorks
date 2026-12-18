@@ -68,9 +68,15 @@ ensure_test_image() {
 # scripts/affected_tests.py picks the pytest files and the frontend sources for
 # `vitest related`. Small changes use this; the full suite stays the release gate.
 affected() {
-  local scope="${1:-all}" sel=()
+  local scope="${1:-all}" sel=() output selector_python=python
+  command -v python >/dev/null 2>&1 || selector_python=python3
   if [[ "$scope" == all || "$scope" == backend ]]; then
-    mapfile -t sel < <(python "$HOST_ROOT/scripts/affected_tests.py" backend)
+    output="$("$selector_python" "$HOST_ROOT/scripts/affected_tests.py" backend)" || {
+      echo "Could not select affected backend tests. Fix scripts/affected_tests.py or run the full suite." >&2
+      return 1
+    }
+    sel=()
+    if [[ -n "$output" ]]; then mapfile -t sel <<<"$output"; fi
     if [[ "${sel[0]:-}" == ALL ]]; then
       echo "Shared backend code changed; running the full backend suite." >&2
       test_suite -q
@@ -84,7 +90,12 @@ affected() {
     fi
   fi
   if [[ "$scope" == all || "$scope" == frontend ]]; then
-    mapfile -t sel < <(python "$HOST_ROOT/scripts/affected_tests.py" frontend)
+    output="$("$selector_python" "$HOST_ROOT/scripts/affected_tests.py" frontend)" || {
+      echo "Could not select affected frontend tests. Fix scripts/affected_tests.py or run the full suite." >&2
+      return 1
+    }
+    sel=()
+    if [[ -n "$output" ]]; then mapfile -t sel <<<"$output"; fi
     if ((${#sel[@]})); then
       # Batches keep each command line under the Windows limit.
       local i

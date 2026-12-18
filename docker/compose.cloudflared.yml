@@ -18,10 +18,18 @@ services:
       # Lets Caddy believe the connector's Cf-Connecting-Ip so per-client rate limits see real visitors.
       - ./deploy/edge-trust-on.caddy:/etc/caddy/edge-trust/on.caddy:ro
 
+  # A manual switch from TLS can still have bundled storage. Keep S3 private
+  # while leaving its service, volume and container port available to Caddy.
+  minio:
+    ports: !reset []
+
   cloudflared:
     image: cloudflare/cloudflared:2026.11.1
     command: ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:2000", "run"]
     restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: ${SPACEWORKS_TUNNEL_MEM_LIMIT:-256m}
     logging:
       driver: json-file
       options:
@@ -37,5 +45,5 @@ services:
       start_period: 20s
     depends_on:
       caddy:
-        condition: service_started
+        condition: service_healthy
     profiles: ["tls"]

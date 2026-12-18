@@ -1,5 +1,8 @@
 # Architecture
 
+See the [engineering decisions review](docs/ENGINEERING-DECISIONS.md) for the trade-offs,
+evidence and conditions for revisiting these choices.
+
 ## 1. System overview
 
 Space Works is a multi-tenant makerspace platform for public discovery and staff operation of
@@ -18,7 +21,8 @@ For example, the public hardware view only checks eligibility and calls the requ
 
 The operational posture is self-host first:
 
-- Default local infrastructure is PostgreSQL 16 and MinIO, with optional Redis/Celery.
+- The standard Compose stack uses PostgreSQL 16, Silo for S3-compatible storage, and Redis/Celery.
+  Brokerless deployment profiles are available.
 - Managed/SaaS behavior is env-gated and dormant by default: managed Postgres purge handling,
   PUT presigning for Supabase-compatible storage, connection-pool settings, hosted-domain
   verification, and fair-use limits. `MANAGED_POSTGRES` defaults to false and
@@ -81,19 +85,17 @@ memory and refreshes it on eligible 401s (`frontend/src/lib/api.ts:8-13`,
 
 ### Roles are action-based and tenant-scoped
 
-`MakerspaceMembership` connects a global user to one makerspace. It has a legacy role column
-and an optional `MakerspaceRole` with `granted_actions`; the custom role must belong to the same
-tenant and memberships cannot be assigned to inactive users
-(`backend/apps/makerspaces/models.py:280-383`). The Member role is protected rather than a
-staff privilege. `MakerspaceRole` stores a per-tenant action set with uniqueness and protected/
-default-role constraints (`backend/apps/makerspaces/models.py:386-438`).
+`MakerspaceMembership` connects a person to a makerspace on a community or staff track.
+Each space has ten fixed `MakerspaceRole` definitions. Authorized staff change assignments
+through the membership role service. Member and Space Manager each stand alone, and the
+other eight roles can be combined. Only the platform superadmin can grant, change or revoke
+Space Manager. [Role catalogue](backend/apps/makerspaces/role_catalog.py) ·
+[Assignment service](backend/apps/makerspaces/role_membership_writes.py)
 
-RBAC performs a dual read while legacy roles remain: `actions_for_membership()` resolves an
-assigned role first and falls back to the legacy role mapping; `scope_by_action()` constrains a
-queryset, while `can()` authorizes an action (`backend/apps/accounts/rbac.py:109-247`). This is
-the required route for staff domain queries and prevents cross-tenant leakage. The staff UI
-mirrors these capabilities via `staffAccess`, which gates tabs from the current membership's
-actions (`frontend/src/features/staff/staffAccess.ts:1-103`).
+RBAC resolves staff actions from the validated role set. `can()` authorizes an action and
+`scope_by_action()` narrows the queryset. The staff UI uses the resulting capabilities to
+choose available tabs. [Role resolution](backend/apps/accounts/rbac_roles.py) ·
+[Query scoping](backend/apps/accounts/rbac.py) · [Staff UI](frontend/src/features/staff/staffAccess.ts)
 
 ### Member layer (M1–M3)
 
@@ -382,7 +384,7 @@ schema URL) and writes the lightweight typed path/tag client at `src/generated/a
 ### Current stack
 
 The repo currently specifies Django 6.0.x, DRF 3.17+, PostgreSQL 16, Django Unfold, SimpleJWT,
-Celery/Redis, MinIO/S3-compatible storage, and React 19.2 + Vite 8.1 + TypeScript 6
+Celery/Redis, S3-compatible storage with Silo bundled, and React 19.2 + Vite 8.1 + TypeScript 6
 (`backend/requirements.txt`, `docker-compose.yml`, `frontend/package.json`).
 
 ### Local workflow

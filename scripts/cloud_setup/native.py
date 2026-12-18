@@ -61,8 +61,8 @@ def cloud_run(document, values, answers):
 
 def digitalocean(document, values, answers):
     image, digest = answers["backend_image"].split("@", 1)
-    registry, repository = image.removeprefix("ghcr.io/").split("/", 1)
-    if not image.startswith("ghcr.io/"):
+    registry, separator, repository = image.removeprefix("ghcr.io/").partition("/")
+    if not image.startswith("ghcr.io/") or not registry or not separator or not repository:
         raise SetupError("digitalocean_registry", "Select a GHCR image for this App Platform recipe, or configure a provider-supported registry explicitly.")
     for group in ("services", "workers", "jobs"):
         for service in document.get(group, []):

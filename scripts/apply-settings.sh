@@ -84,10 +84,40 @@ OPS_DIR="${OPS_DIR:-/var/lib/spaceworks/ops}"
 export SPACEWORKS_OPS_HOST_DIR="$OPS_DIR"
 LOCK_DIR="$ROOT/.spaceworks-update.lock"
 source "$APPLY_SCRIPT_DIR/update-lock.sh"
-APPLY_STARTED=0; ENV_REWRITTEN=0; PROBE_BODY=''; ENV_TEMP=''
+APPLY_STARTED=0; ENV_REWRITTEN=0; PROBE_BODY=''; ENV_TEMP=''; ENV_BACKUP=''
+backup_env() {
+  local backup
+  [[ ! -L "$ROOT/backups" ]] || die 'The backups directory must be local to this installation.'
+  mkdir -p -m 700 -- "$ROOT/backups" || return
+  backup="$(mktemp "$ROOT/backups/env-$1-$(date -u +%Y%m%dT%H%M%S.%NZ)-XXXXXX")" || return
+  if ! cp -- "$ROOT/.env" "$backup"; then
+    rm -f -- "$backup"
+    return 1
+  fi
+  ENV_BACKUP="$backup"
+}
+prune_env_backups() (
+  shopt -s nullglob
+  cd "$ROOT/backups" || exit
+  local file listing
+  local -a copies=()
+  for file in env-before-* env-applied-*; do
+    # Include older script backups. Keep the current rollback copy and leave operator files alone.
+    if [[ "$file" =~ ^env-(before|applied)-[0-9]{8}T[0-9]{6}(\.[0-9]{9})?Z-[[:alnum:]]+$ && "$file" != "${ENV_BACKUP##*/}" && -f "$file" && ! -L "$file" ]]; then
+      copies+=("$file")
+    fi
+  done
+  if (( ${#copies[@]} > 4 )); then
+    listing="$(printf '%s\n' "${copies[@]}" | LC_ALL=C sort -t- -k3,3r -k4,4r | tail -n +5)" || exit
+    mapfile -t copies <<< "$listing"
+    rm -f -- "${copies[@]}"
+  fi
+)
 rollback_control_plane() {
   ROLLBACK_STEP='restoring .env'
-  cp -p -- "$ROOT/.env.before-control-plane" "$ROOT/.env" || return
+  ENV_TEMP="$(mktemp "$ROOT/.env.control-plane.XXXXXX")" || return
+  cp -- "$ENV_BACKUP" "$ENV_TEMP" && mv -f -- "$ENV_TEMP" "$ROOT/.env" || return
+  ENV_TEMP=''
   if [[ "$APPLY_STARTED" == 0 ]]; then
     printf '%s\n' 'The previous .env was restored; nothing else changed.'
     return 0
@@ -105,24 +135,27 @@ cleanup() {
   set +e
   [[ -z "$PROBE_BODY" ]] || rm -f -- "$PROBE_BODY"
   [[ -z "$ENV_TEMP" ]] || rm -f -- "$ENV_TEMP"
+  ENV_TEMP=''
   if [[ "$status" != 0 && "$ENV_REWRITTEN" == 1 ]]; then
     if ! rollback_control_plane >&2; then
       printf 'Rollback incomplete (%s failed).\n' "$ROLLBACK_STEP" >&2
-      printf '%s\n' 'The previous settings are kept at .env.before-control-plane.' \
-        'Copy it over .env if it is not already: cp -p .env.before-control-plane .env' \
-        'Then run: bash scripts/apply-settings.sh' \
+      printf 'The previous settings are kept at %s.\n' "${ENV_BACKUP#"$ROOT"/}" >&2
+      printf 'To restore them from the install directory, run: cp -p -- %q .env\n' "${ENV_BACKUP#"$ROOT"/}" >&2
+      printf '%s\n' 'Then run: bash scripts/apply-settings.sh' \
         'If that refuses because the app service is not running, first run: scripts/spaceworks-compose.sh bundled up -d --pull never' >&2
     fi
   elif [[ "$status" != 0 && "$APPLY_STARTED" == 1 ]]; then
     printf '%s\n' 'Applying failed. Restore the .env you had before editing (the docs suggest keeping `.env.before-control-plane`), then rerun bash scripts/apply-settings.sh. The database was not touched.' >&2
   fi
+  [[ -z "$ENV_TEMP" ]] || rm -f -- "$ENV_TEMP"
   release_update_lock
   exit "$status"
 }
 trap cleanup EXIT
 acquire_update_lock
 if [[ -n "$CP_MODE" || -n "$LANDING_MODE" ]]; then
-  cp -p -- "$ROOT/.env" "$ROOT/.env.before-control-plane"
+  backup_env before
+  prune_env_backups
   ENV_TEMP="$(umask 077; mktemp "$ROOT/.env.control-plane.XXXXXX")"
   # Decision 300: --landing rewrites only HUB_LANDING_ENABLED; --control-plane only the CONTROL_PLANE_* keys.
   cp -- "$ROOT/.env" "$ENV_TEMP"
@@ -190,7 +223,7 @@ for service in "${IMAGE_SERVICES[@]}"; do
   [[ -n "$container" ]] || continue
   read -r reference identity <<< "$(docker inspect --format '{{.Config.Image}} {{.Image}}' "$container")"
   references[$service]="$reference"; identities[$service]="$identity"
-  [[ "$service" != api-edge ]] || continue
+  case "$service" in api-edge|clamav) continue ;; esac
   last="${reference##*/}"
   [[ "$reference" != *@* && "$last" == *:* && -n "${last##*:}" ]] || refuse "Service $service needs a tagged image, not a digest reference."
   current_tag="${last##*:}"; family="${reference%:*}"
@@ -203,7 +236,8 @@ done
 export MAKERSPACE_IMAGE_TAG="$tag"
 for service in "${!references[@]}"; do
   case "$service" in
-    api-edge) constructed=nginx:alpine ;;
+    api-edge) constructed=nginx:1.30.9-alpine ;;
+    clamav) constructed=clamav/clamav:1.5.5-debian13-slim ;;
     frontend) constructed="$MAKERSPACE_FRONTEND_IMAGE:$tag" ;;
     *) constructed="$MAKERSPACE_BACKEND_IMAGE:$tag" ;;
   esac
@@ -217,11 +251,11 @@ if [[ -z "$HOST_CONFIG_IMAGE" ]]; then
 fi
 OPS_HOST_DIR="$OPS_DIR"
 export HOST_CONFIG_IMAGE
+if [[ -z "$ENV_BACKUP" ]]; then
+  backup_env applied
+  prune_env_backups
+fi
 APPLY_STARTED=1
-mkdir -p "$ROOT/backups"
-env_backup="$ROOT/backups/env-applied-$(date -u +%Y%m%dT%H%M%SZ)-$$"
-(umask 077; cp -- "$ROOT/.env" "$env_backup")
-chmod 600 "$env_backup"
 source "$APPLY_SCRIPT_DIR/setup-host-orchestration.sh"
 refresh_compose_config
 "$ROOT/scripts/spaceworks-compose.sh" bundled up -d --remove-orphans --pull never --wait --wait-timeout 300

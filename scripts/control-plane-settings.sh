@@ -37,7 +37,9 @@ CONTROL_PLANE_TUNNEL_PORT=''
 [[ "$LAYER" != tls ]] || CONTROL_PLANE_TUNNEL_PORT="$(control_value CONTROL_PLANE_TUNNEL_PORT)"
 ENABLE_HTTPS="$(deployment_value ENABLE_HTTPS)"
 PUBLIC_APP_BASE_URL="$(deployment_value PUBLIC_APP_BASE_URL)"
-exec 3</dev/tty
+if ! { exec 3</dev/tty; } 2>/dev/null; then
+  refuse 'This question needs a terminal. Run it in an interactive session, or use bash scripts/apply-settings.sh --control-plane with on or off.'
+fi
 state=off; default=N
 if [[ "$CONTROL_PLANE_PROXY" == true ]]; then state=on; default=Y; fi
 say "Current website access: $state ($PUBLIC_APP_BASE_URL/control/)"

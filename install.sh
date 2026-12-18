@@ -7,7 +7,11 @@
 main() {
   set -eu
   repo="${SPACEWORKS_REPOSITORY:-SpaceWorks-Labs/SpaceWorks}"
-  case $repo in */*) ;; *) echo "Invalid SPACEWORKS_REPOSITORY." >&2; exit 64 ;; esac
+  owner=${repo%%/*} name=${repo#*/}
+  # Whole-string matching: grep checks line by line, so "good/repo<newline>anything" would pass it.
+  case $repo in */*) ;; *) owner='' ;; esac
+  case $owner in ''|-*|*[!A-Za-z0-9-]*) echo "Invalid SPACEWORKS_REPOSITORY." >&2; exit 64 ;; esac
+  case $name in ''|.|*..*|*[!A-Za-z0-9_.-]*) echo "Invalid SPACEWORKS_REPOSITORY." >&2; exit 64 ;; esac
   command -v curl >/dev/null 2>&1 || { echo 'curl is required.' >&2; exit 1; }
   tmp=$(mktemp "${TMPDIR:-/tmp}/.spaceworks-install.XXXXXX")
   trap 'rm -f -- "$tmp"' EXIT

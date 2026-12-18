@@ -17,13 +17,14 @@ source "$UPDATE_SCRIPT_DIR/compose-deployment.sh"
 deployment_services
 LOCK_DIR="$ROOT/.spaceworks-update.lock"
 VERSION_FILE="$ROOT/.spaceworks-version"
+RETENTION_PENDING="$ROOT/.spaceworks-retention-pending"
 source "$UPDATE_SCRIPT_DIR/spaceworks-repository.sh"
 if [[ "${1:-}" == --rollback ]]; then configure_release_repository read-only; else configure_release_repository; fi
 source "$UPDATE_SCRIPT_DIR/installer/host-paths.sh"
 resolve_host_paths || exit $?
 export SPACEWORKS_OPS_HOST_DIR="$OPS_DIR"
 RELEASE_API="https://api.github.com/repos/$SPACEWORKS_REPOSITORY/releases?per_page=100"
-update_complete=0
+release_healthy=0
 deployment_started=0
 host_configuration_started=0
 previous_version=""
@@ -45,6 +46,29 @@ BUNDLE_STAGE="" PRE_H1_BACKUP=""
 say() { printf '[Space Works updater] %s\n' "$*"; }
 warn() { printf '[Space Works updater] WARNING: %s\n' "$*" >&2; }
 die() { printf '[Space Works updater] ERROR: %s\n' "$*" >&2; exit 1; }
+retry_after_health_check() {
+  die "Release $version is healthy. $1 Retry with: bash scripts/update.sh --version $version --no-module-changes"
+}
+write_installed_version() {
+  local temporary
+  temporary="$(mktemp "$ROOT/.spaceworks-version.XXXXXX")" || return
+  if ! printf '%s\n' "$version" > "$temporary" || ! mv -fT -- "$temporary" "$VERSION_FILE"; then
+    rm -f -- "$temporary"
+    return 1
+  fi
+}
+finish_verified_release() {
+  persist_verified_release "$version" || retry_after_health_check 'Could not record the verified release revision.'
+  if [[ "${1:-}" == retry ]]; then
+    [[ -d "$RETENTION_PENDING" && ! -L "$RETENTION_PENDING" ]] || return 0
+    # A same-version retry must use the verified bundle before invoking sudo.
+    handoff_release_bundle
+  fi
+  source "$UPDATE_SCRIPT_DIR/installer/retention-schedule.sh"
+  configure_retention_maintenance install "$UPDATE_SCRIPT_DIR" \
+    || retry_after_health_check 'Could not install daily retention maintenance.'
+  rmdir -- "$RETENTION_PENDING" || retry_after_health_check 'Could not clear the retention retry marker.'
+}
 recompute_storage_once() {
   local marker="$ROOT/.spaceworks-storage-recomputed-0.12.0"
   [[ ! -e "$marker" ]] || return 0
@@ -72,7 +96,7 @@ cleanup() {
   exit_code=$?
   trap - EXIT
   set +e
-  if [[ "$deployment_started" == 1 && "$update_complete" == 0 ]]; then
+  if [[ "$deployment_started" == 1 && "$release_healthy" == 0 ]]; then
     rollback_application_images
     [[ "${UPDATE_ROLLBACK_PROVEN:-0}" != 1 ]] || seal_update_backups rolled_back \
       || warn 'Healthy image rollback retained private backups without automatic expiry.'
@@ -144,7 +168,7 @@ if [[ -z "${PRE_H1_BACKUP:-}" ]]; then
       provision_update_recovery "$(cd "$UPDATE_SCRIPT_DIR/../.." && pwd -P)" \
         || die 'Could not provision protected recovery tools for the installed release.'
     fi
-    persist_verified_release "$version" || die 'Could not record the verified release revision.'
+    finish_verified_release retry
     say "$version is already installed and verified."; recompute_storage_once retry
     if [[ "$MODULE_REQUESTED" == 1 ]]; then change_modules; fi
     exit 0
@@ -220,19 +244,19 @@ if [[ -z "${PRE_H1_BACKUP:-}" ]]; then
 fi
 source "$UPDATE_SCRIPT_DIR/installer/completion.sh"
 verify_full_host_completion "$UPDATE_SCRIPT_DIR" || die 'Required full-host runtime checks failed.'
+release_healthy=1
 if [[ ! -e "$ROOT/.git" ]]; then
   host_bundle_files
   metadata="$(cd "$UPDATE_SCRIPT_DIR/.." && pwd)/.spaceworks-release.json"
   [[ -z "${PRE_H1_BACKUP:-}" ]] || metadata="$BUNDLE_STAGE/runtime/.spaceworks-release.json"
-  project_name="$("${COMPOSE[@]}" config --format json | python3 "$UPDATE_SCRIPT_DIR/installer/project-name.py")"
+  project_name="$("${COMPOSE[@]}" config --format json | python3 "$UPDATE_SCRIPT_DIR/installer/project-name.py")" \
+    || retry_after_health_check 'Could not read the Compose project name to register the release.'
   printf '%s\n' "${HOST_BUNDLE_FILES[@]}" | python3 "$UPDATE_SCRIPT_DIR/installer/managed-files.py" \
-    "$ROOT" "$metadata" "$project_name" || die 'Runtime registration failed.'
+    "$ROOT" "$metadata" "$project_name" || retry_after_health_check 'Runtime registration failed.'
 fi
-source "$UPDATE_SCRIPT_DIR/installer/retention-schedule.sh"
-configure_retention_maintenance install "$UPDATE_SCRIPT_DIR" || die 'Daily retention maintenance could not be installed; retry the update.'
-persist_verified_release "$version" || die 'Could not record the verified release revision.'
-printf '%s\n' "$version" > "$VERSION_FILE"
-update_complete=1
+[[ ! -L "$RETENTION_PENDING" ]] && { [[ -d "$RETENTION_PENDING" ]] || (umask 077; mkdir -- "$RETENTION_PENDING"); } \
+  || retry_after_health_check 'Could not mark retention maintenance as pending.'
+write_installed_version || retry_after_health_check 'Could not write the installed release version.'
 retained_paths=("$ROOT/backups/$backup_name" "$ROOT/backups/$backup_name.state.json")
 [[ -z "${HOST_CONFIG_BACKUP_DIR:-}" ]] || retained_paths+=("$HOST_CONFIG_BACKUP_DIR")
 source "$UPDATE_SCRIPT_DIR/installer/retention.sh"
@@ -247,6 +271,7 @@ fi
 cleanup_run_once_jobs report-migration-repairs || warn "Could not remove finished start-up jobs."
 expire_recovery_batches "$UPDATE_SCRIPT_DIR" "$ROOT" "${retained_paths[@]}" \
   || warn 'Private backup retention was refused; inspect the retained backups.'
+finish_verified_release
 say "Release update complete: $version."
 if [[ "$MODULE_REQUESTED" == 1 ]]; then
   change_modules || die "Release $version is healthy, but one or more module changes were not applied."

@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import sys
 from datetime import datetime, timezone
 from tempfile import NamedTemporaryFile
@@ -48,11 +49,22 @@ def validate(record, repository):
         raise ValueError("Invalid rollback record")
 
 
+def check_record_file(info, install):
+    # Accept legacy owner-only records and records readable by the install group.
+    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid not in {0, install.st_uid}
+            or info.st_mode & 0o037 or (info.st_mode & 0o040 and info.st_gid != install.st_gid)):
+        raise ValueError("Unsafe rollback record or log")
+
+
 def log(root, record, phase):
     path = root / "deployment.log"
-    descriptor = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    descriptor = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
     with os.fdopen(descriptor, "a", encoding="utf-8") as handle:
-        receipts.check_private(path, root.stat().st_uid)
+        install = root.stat()
+        fd = handle.fileno()
+        check_record_file(os.fstat(fd), install)
+        os.fchown(fd, -1, install.st_gid)
+        os.fchmod(fd, 0o640)
         handle.write(f"{datetime.now(timezone.utc).isoformat()} rollback_{phase} "
                      f"{record['target']} -> {record['prior']} backups/{record['backup']}\n")
         handle.flush()
@@ -64,6 +76,8 @@ def write_record(journal, record):
         temporary = Path(handle.name)
         try:
             json.dump(record, handle, sort_keys=True)
+            os.fchown(handle.fileno(), -1, journal.parent.stat().st_gid)
+            os.fchmod(handle.fileno(), 0o640)
             handle.flush()
             os.fsync(handle.fileno())
             os.replace(temporary, journal)
@@ -83,8 +97,10 @@ def main(action, root, repository, *args):
         record["fingerprints"] = fingerprints(root, backup, host, prior)
         write_record(journal, record)
         return
-    receipts.check_private(journal, root.stat().st_uid)
-    record = json.loads(journal.read_text(encoding="utf-8"))
+    descriptor = os.open(journal, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(descriptor, encoding="utf-8") as handle:
+        check_record_file(os.fstat(handle.fileno()), root.stat())
+        record = json.load(handle)
     validate(record, repository)
     if action == "verify":
         marker = root / ".spaceworks-version"

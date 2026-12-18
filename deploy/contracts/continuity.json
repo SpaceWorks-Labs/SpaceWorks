@@ -9,8 +9,15 @@
     "HMAC_SECRET",
     "PUSH_TOKEN_HMAC_KEY",
     "CRON_SECRET",
-    "AUDIT_MAC_MASTER_KEY"
+    "AUDIT_MAC_MASTER_KEY",
+    "EVENT_STATION_PIN_PEPPER",
+    "ACCOUNT_PII_MASTER_KEY",
+    "ACCOUNT_PII_MASTER_KEY_PREVIOUS",
+    "EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY",
+    "EVENT_REGISTRATION_CREDENTIAL_KEYS",
+    "TRUSTED_EDGE_INGRESS_SECRET"
   ],
   "provider_credentials": "excluded; escrow separately",
-  "free_tick_secret": "deployment-local scheduling authority; rotate after rebuild"
+  "free_tick_secret": "deployment-local scheduling authority; rotate after rebuild",
+  "trusted_edge_ingress_secret": "escrow with deployment configuration; shared with the edge and excluded from archive continuity records"
 }

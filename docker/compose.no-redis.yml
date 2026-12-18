@@ -33,13 +33,36 @@ services:
   migrate:
     environment: *no-redis-env
   beat:
-    environment: *no-redis-env
+    # This service also performs the worker lane when Redis is absent.
+    mem_limit: ${SPACEWORKS_WORKER_MEM_LIMIT:-1536m}
+    environment:
+      <<: *no-redis-env
+      CRON_INTERVAL_SECONDS: "60"
+    stop_grace_period: 2m
     command:
-      - "--role"
-      - "beat"
-      - "sh"
-      - "-c"
-      - "while true; do python manage.py run_scheduled_tasks --due-only --lane scheduler; python manage.py run_scheduled_tasks --due-only --lane worker; sleep 60; done"
+      - --role
+      - beat
+      - sh
+      - -c
+      - |
+        trap 'exit 0' TERM INT
+        rm -f /tmp/spaceworks-cron-success
+        while true; do
+          status=0
+          python manage.py run_scheduled_tasks --due-only --lane scheduler || status=$$?
+          python manage.py run_scheduled_tasks --due-only --lane worker || status=$$?
+          if [ "$$status" -eq 0 ]; then touch /tmp/spaceworks-cron-success; fi
+          sleep "$$CRON_INTERVAL_SECONDS" &
+          wait "$$!" || exit 1
+        done
+    healthcheck:
+      # Budget 30 minutes for both lanes to complete, plus two polling intervals.
+      # The first pass gets the same window before a missing marker counts as stale.
+      test: ["CMD", "python", "-c", "import os,sys,time; from pathlib import Path; sys.exit(time.time() - Path('/tmp/spaceworks-cron-success').stat().st_mtime > 1800 + 2 * int(os.environ['CRON_INTERVAL_SECONDS']))"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 32m
     depends_on:
       redis: !reset null
   candidate-backend:

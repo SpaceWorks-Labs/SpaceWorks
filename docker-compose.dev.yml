@@ -74,6 +74,7 @@ services:
       EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY: ${EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY:-ZGV2LW9ubHktZXZlbnQtZGlnZXN0LWtleS0zMmJ5dGU=}
       EVENT_REGISTRATION_CREDENTIAL_KEYS: '{"1":"${EVENT_REGISTRATION_CREDENTIAL_DEV_KEY:-ZGV2LW9ubHktZXZlbnQtY2lwaGVyLWtleS0zMmJ5dGU=}"}'
     ports: !override
+      # Development only: allow reaching the Django dev server from another device.
       - "8000:8000"
     volumes:
       - ./backend:/app
@@ -151,3 +152,5 @@ services:
       - /app/node_modules
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5000/ >/dev/null"]
+    depends_on:
+      live: !reset null

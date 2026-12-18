@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import stat
 import sys
+import tempfile
 
 NAME = re.compile(r"compose-topology(?:-[a-z-]+)?\.json")
 
@@ -59,15 +60,18 @@ def main():
         for name, raw in decoded.items():
             entry = value[name]
             path = ops / name
-            temporary = path.with_suffix(".restore-new")
-            descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-            with os.fdopen(descriptor, "wb") as handle:
-                handle.write(raw); handle.flush()
-                os.fchown(handle.fileno(), entry["uid"], entry["gid"])
-                os.fchmod(handle.fileno(), entry["mode"])
-                os.fsync(handle.fileno())
-            os.utime(temporary, ns=(entry["atime_ns"], entry["mtime_ns"]))
-            os.replace(temporary, path)
+            descriptor, temporary = tempfile.mkstemp(dir=ops, prefix=".record-", suffix=".restore-new")
+            try:
+                with os.fdopen(descriptor, "wb") as handle:
+                    handle.write(raw)
+                    handle.flush()
+                    os.fchown(handle.fileno(), entry["uid"], entry["gid"])
+                    os.fchmod(handle.fileno(), entry["mode"])
+                    os.fsync(handle.fileno())
+                os.utime(temporary, ns=(entry["atime_ns"], entry["mtime_ns"]))
+                os.replace(temporary, path)
+            finally:
+                Path(temporary).unlink(missing_ok=True)
         for name, path in current.items():
             if name not in decoded:
                 path.unlink()

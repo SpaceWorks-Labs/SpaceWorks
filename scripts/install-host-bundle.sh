@@ -71,7 +71,7 @@ host_bundle_files() {
     scripts/installer/update-restore-db.sh scripts/installer/update-restore-release.sh scripts/installer/update-options.sh
     scripts/installer/update-restore-external.py scripts/installer/update-restore-reset.sql scripts/installer/update-restore-check.sql
     docker-compose.prod.yml docker-compose.cloud.yml docker-compose.free.yml deploy/cloud/free.env.example
-    scripts/minio-public-policy.sh
+    docker-compose.scanner.yml scripts/minio-public-policy.sh
     docker/compose.build.yml docker/compose.tls.yml docker/compose.saas.yml
     docker/compose.api-only.yml docker/compose.api-only-edge.yml docker/compose.external-storage.yml
     docker/compose.external-db.yml docker/compose.external-redis.yml docker/compose.no-redis.yml

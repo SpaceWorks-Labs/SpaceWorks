@@ -87,7 +87,6 @@
     "resident_roles": [
       "web"
     ],
-    "image_target": "free",
     "workers": 1,
     "threads": 1,
     "release": "external/local Linux job; no Render Free predeploy or shell",

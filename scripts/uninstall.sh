@@ -8,18 +8,21 @@ source "$ROOT/scripts/install-owner.sh"
 require_install_owner "$ROOT/scripts/uninstall.sh" "$@"
 die() { echo "[SpaceWorks uninstall] $*" >&2; exit 1; }
 say() { echo "[SpaceWorks uninstall] $*"; }
+usage_error() { printf '[SpaceWorks uninstall] %s Run bash scripts/uninstall.sh --help.\n' "$*" >&2; exit 64; }
 purge=0; confirm=''; remove_runner=0
 while (($#)); do
   case "$1" in
     --purge-local-data) purge=1 ;;
-    --confirm) (($# > 1)) || exit 64; confirm="$2"; shift ;;
+    --confirm)
+      [[ -n "${2:-}" && "$2" != -* ]] || usage_error '--confirm needs a value.'
+      confirm="$2"; shift ;;
     --remove-runner) remove_runner=1 ;;
     -h|--help)
       echo 'uninstall.sh [--remove-runner] [--purge-local-data --confirm DELETE-LOCAL-DATA:<install-directory-name>]'
       echo 'Default: remove recorded services and unchanged managed files; retain volumes, keys, config, backup/operation state and modified files.'
       echo 'Purge deletes owned Compose local volumes only. External buckets/offsite archives and recovery keys are retained.'
       exit 0 ;;
-    *) exit 64 ;;
+    *) usage_error "Unknown option: $1." ;;
   esac
   shift
 done

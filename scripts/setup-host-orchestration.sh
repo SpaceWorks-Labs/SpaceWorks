@@ -17,6 +17,7 @@ record_compose_config() {
   if [[ -n "${SPACEWORKS_RECOVERY_CODE_ROOT:-}" ]]; then
     recovery_mounts=(-v "$SPACEWORKS_RECOVERY_CODE_ROOT/docker:/repo/docker:ro"
       -v "$SPACEWORKS_RECOVERY_CODE_ROOT/docker-compose.prod.yml:/repo/docker-compose.prod.yml:ro"
+      -v "$SPACEWORKS_RECOVERY_CODE_ROOT/docker-compose.scanner.yml:/repo/docker-compose.scanner.yml:ro"
       -v "$HOST_ORCHESTRATION_SCRIPTS:/repo/scripts:ro")
   fi
   append_deployment_layers "$layer" /repo || return

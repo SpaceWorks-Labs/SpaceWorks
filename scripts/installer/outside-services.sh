@@ -11,7 +11,6 @@
 #   SMTP_PASSWORD SMTP_TLS SMTP_FROM SMTP_TEST. The website is the RUN_FRONTEND/SITE_ORIGINS answers.
 #   Sign-in (SIGNIN_CHOICE and its keys) lives in outside-signin.sh.
 source "$(dirname "${BASH_SOURCE[0]}")/outside-signin.sh"
-
 OUTSIDE_DB_PATTERN='^(postgres|postgresql)://([^:@/]+)(:([^@/]*))?@([^:/?#@]+)(:([0-9]+))?/([^?#]+)(\?([^#]*))?$'
 
 outside_defaults() {
@@ -21,7 +20,6 @@ outside_defaults() {
   EMAIL_CHOICE=${EMAIL_CHOICE:-1}; SMTP_HOST=${SMTP_HOST:-}; SMTP_PORT=${SMTP_PORT:-587}; SMTP_USER=${SMTP_USER:-}
   SMTP_PASSWORD=${SMTP_PASSWORD:-}; SMTP_TLS=${SMTP_TLS:-Y}; SMTP_FROM=${SMTP_FROM:-}; SMTP_TEST=${SMTP_TEST:-N}
 }
-
 # Sets DB_USER DB_PASS DB_HOST DB_PORT DB_NAME DB_QUERY from a postgres URL.
 db_url_parts() {
   [[ "$1" =~ $OUTSIDE_DB_PATTERN ]] || return 1
@@ -30,12 +28,14 @@ db_url_parts() {
 }
 
 outside_host_is_private() {
+  local octet='([1-9]?[0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])'
+  case "$1" in localhost|::1|db|redis) return 0 ;; esac
+  [[ "$1" =~ ^$octet\.$octet\.$octet\.$octet$ ]] || return 1
   case "$1" in
-    localhost|127.*|::1|db|redis|10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) return 0 ;;
+    127.*|10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) return 0 ;;
   esac
   return 1
 }
-
 # A transaction pooler hands every statement to a different server connection; the application
 # holds advisory locks and pg_dump/migrations cannot work through one.
 db_url_is_transaction_pooler() {
@@ -50,7 +50,6 @@ db_url_is_pooler() {
   [[ "$DB_HOST" == *.pooler.* ]]
 }
 
-# Prints the reason and returns 1 when the URL cannot be used. Never prints the URL itself.
 db_url_problem() {
   local url="$1"
   [[ "$url" != *\'* && "$url" != *\\* && "$url" != *[[:space:]]* ]] \
@@ -71,7 +70,9 @@ db_url_problem() {
 redis_url_problem() {
   local url="$1" host
   [[ "$url" =~ ^rediss?://[^[:space:]\'\"\\]+$ ]] || { echo 'Use rediss://default:password@host:6379 (the TLS address your provider shows).'; return 1; }
-  host="${url#*://}"; host="${host##*@}"; host="${host%%[:/?]*}"
+  host="${url#*://}"; host="${host%%[/?#]*}"; host="${host##*@}"
+  if [[ "$host" =~ ^\[::1\](:[0-9]+)?$ ]]; then host=::1
+  elif [[ "$host" =~ ^([^:]+)(:[0-9]+)?$ ]]; then host="${BASH_REMATCH[1]}"; else host=''; fi
   if [[ "$url" == redis://* ]] && ! outside_host_is_private "$host"; then
     echo 'An outside Redis must be reached over TLS: use the rediss:// address, not redis://.'
     return 1
@@ -177,6 +178,11 @@ ask_outside_storage() {
   fi
 }
 
+check_outside_email_tls() {
+  if [[ "${EMAIL_CHOICE:-1}" == 2 && ! "${SMTP_TLS:-Y}" =~ ^[Yy] && -n "${SMTP_USER:-}${SMTP_PASSWORD:-}" ]] && ! outside_host_is_private "${SMTP_HOST:-}"; then
+    echo 'A mail server on another network must use STARTTLS when login credentials are set.' >&2; return 64
+  fi
+}
 ask_outside_email() {
   echo 'Email:'
   echo '  1) Set it up later in the control panel (Resend, Postmark, Brevo, SES, Mailgun, SendGrid or SMTP).'
@@ -187,14 +193,12 @@ ask_outside_email() {
   question SMTP_PORT 'SMTP port' 587 integer:1:65535 || return 1
   question SMTP_USER 'SMTP user (blank = none)' '' optional || return 1
   question SMTP_PASSWORD 'SMTP password (blank = none)' '' secret || return 1
-  question SMTP_TLS 'Use STARTTLS (port 587)?' Y choices:Y,y,yes,YES,N,n,no,NO || return 1
+  question SMTP_TLS 'Use STARTTLS (port 587)?' Y choices:Y,y,yes,YES,N,n,no,NO || return $?
+  check_outside_email_tls || { if [[ "${SETUP_NON_INTERACTIVE:-0}" == 1 ]]; then exit 64; fi; return 64; }
   question SMTP_FROM 'Sender address (verified with the provider)' '' email || return 1
   question SMTP_TEST 'Send a test email to the admin address before finishing?' N choices:Y,y,yes,YES,N,n,no,NO || return 1
 }
-
-# Full questionnaire only: quick setup keeps everything on this server. File storage is always
-# asked (as before); one gate then covers the database, Redis and email so the usual all-local
-# install answers a single question. A noninteractive answers file opens the gate by naming any of them.
+# Ask about the other services when the operator or answers file selects them.
 ask_outside_services() {
   local more=N key
   echo
@@ -212,7 +216,7 @@ ask_outside_services() {
   if [[ "$more" =~ ^[Yy] ]]; then
     ask_outside_database || return 1
     ask_outside_redis || return 1
-    ask_outside_email || return 1
+    ask_outside_email || return $?
     ask_outside_signin || return 1
   fi
   echo 'The website is chosen above (Full, or hosted elsewhere / none with API-only).'

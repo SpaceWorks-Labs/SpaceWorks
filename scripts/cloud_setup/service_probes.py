@@ -25,21 +25,40 @@ def readiness(origin):
 
 
 def redis_probe(values, answers):
+    names = ("CELERY_BROKER_URL", "CACHE_URL", "LIVE_REDIS_URL", "CELERY_RESULT_BACKEND")
     if answers["task_profile"] == "brokerless":
-        if any(values.get(key) for key in ("CELERY_BROKER_URL", "CACHE_URL", "LIVE_REDIS_URL")):
+        if any(values.get(key) for key in names):
             raise SetupError("brokerless_conflict", "Clear Redis URLs for the selected no-Redis recipe.")
         return {"status": "passed", "profile": "database-cache-and-polling", "runtime_cache_test": "required"}
-    from urllib.parse import urlsplit
+    from urllib.parse import parse_qs, urlsplit
     import redis
-    url = values.get("CELERY_BROKER_URL", "")
-    if urlsplit(url).scheme != "rediss":
-        raise SetupError("redis_tls_required", "Supply a managed Redis TCP/TLS rediss URL; REST-only Redis is unsupported.")
-    client = redis.Redis.from_url(url, socket_timeout=5, socket_connect_timeout=5, ssl_cert_reqs="required")
-    try:
-        if client.ping() is not True:
-            raise SetupError("redis_unreachable", "Verify managed Redis TLS, CA and network access.")
-    finally:
-        client.close()
+
+    broker = values.get("CELERY_BROKER_URL", "")
+    # Only the cache falls back to the broker in cloud task settings.
+    urls = (broker, values.get("CACHE_URL") or broker, *(values.get(key) for key in names[2:]))
+    for name, url in zip(names, urls):
+        if not url and name != "CELERY_BROKER_URL":
+            continue
+        try:
+            parsed = urlsplit(url)
+            tls = parsed.scheme == "rediss" and parsed.hostname
+            # redis-py gives URL query options precedence over keyword arguments.
+            options = parse_qs(parsed.query, keep_blank_values=True)
+            verified = options.get("ssl_cert_reqs", ["required"]) == ["required"]
+        except ValueError:
+            tls = verified = False
+        if not tls or not verified:
+            raise SetupError("redis_tls_required", f"Set {name} to a managed Redis TCP/TLS rediss URL with certificate verification.")
+    for url in dict.fromkeys(filter(None, urls)):
+        try:
+            client = redis.Redis.from_url(url, socket_timeout=5, socket_connect_timeout=5, ssl_cert_reqs="required")
+            try:
+                if client.ping() is not True:
+                    raise SetupError("redis_unreachable", "Verify managed Redis TLS, CA and network access.")
+            finally:
+                client.close()
+        except (redis.RedisError, ValueError):
+            raise SetupError("redis_unreachable", "Verify managed Redis TLS, CA and network access.") from None
     return {"status": "passed", "profile": "redis", "worker_roundtrip": "required"}
 
 

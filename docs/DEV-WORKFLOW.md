@@ -167,6 +167,26 @@ The laptop is memory-limited (15.7 GB; Docker VM capped at 7.8 GB). These limits
   waiting on a lock (the self-deadlock signature); a test must never hold the tenant-migration gate lock across a request on
   another connection (613, 615).
 
+## Runtime lock and write-admission trackers (rounds 44–66, decision 1959)
+
+- Both trackers are autouse in `backend/conftest.py` and enforce by default. `lock_order_tracker.py`
+  observes PostgreSQL lock acquisitions and implicit DML locks at application transaction and
+  savepoint boundaries. The AST guard covers source-side FK ordering that PostgreSQL performs
+  internally. `write_admission_tracker.py` checks that tenant DML has live admission for its owner
+  on the current connection and transaction. An unresolved owner or unsupported DML shape is a finding.
+- Use `--lock-order-report=<jsonl>` or `--write-admission-report=<jsonl>` for triage. Both append
+  findings with call sites and suppress tracker failures. Add `--write-admission-enforce` to keep
+  write-admission failures while collecting its report.
+- Use `allow_lock_inversion(reason=...)` and `allow_unadmitted_write(reason=...)` only for deliberate
+  test behavior, with a nonempty reason naming the operation. The migration exemption applies only to
+  the actual migration-driving test. Keep production exemptions in the tracker registry scoped to an
+  exact file, function, SQL operation and table, with a reason for each entry.
+- Keep the **1,257-case write-admission race census** and the route-exercise guard
+  (`test_write_admission_race_census.py`, `test_write_admission_route_exercise.py`). Every mounted API
+  mutation route/method needs a race case, an existing HTTP test observed by the tracker or a reviewed,
+  route-specific exclusion with a registered reason and supporting test where required. The guard
+  requires **uncovered = 0**.
+
 ## Local development
 
 The topology bullet above explains the dev stack and isolated test runner; this section is the commands.

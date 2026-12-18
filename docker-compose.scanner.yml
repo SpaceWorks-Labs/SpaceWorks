@@ -1,15 +1,30 @@
 # Explicit host/full add-on only. Existing installs retain their selected policy.
 services:
   clamav:
-    image: clamav/clamav:stable
+    image: clamav/clamav:1.5.5-debian13-slim
     restart: unless-stopped
+    stop_grace_period: 30s
+    security_opt: ["no-new-privileges:true"]
+    # Signature reload briefly keeps two engines in memory.
+    mem_limit: ${SPACEWORKS_SCANNER_MEM_LIMIT:-4g}
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+    healthcheck:
+      test: ["CMD-SHELL", "printf 'PING\\n' | nc -w 3 127.0.0.1 3310 | grep -qx PONG"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 6m
     volumes: [clamav_signatures:/var/lib/clamav]
   backend:
+    depends_on: {clamav: {condition: service_healthy}}
     environment: &scan
       UPLOAD_SCAN_POLICY: clamav
       CLAMD_HOST: clamav
       CLAMD_PORT: "3310"
   worker:
+    depends_on: {clamav: {condition: service_healthy}}
     environment: *scan
 volumes:
   clamav_signatures:

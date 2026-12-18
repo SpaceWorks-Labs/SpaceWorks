@@ -589,11 +589,13 @@ in the install directory. It shows the current values, asks the same questions, 
 bash scripts/apply-settings.sh --control-plane on|off [--allow-cidrs "..."] [--tunnel-port N]
 ```
 
-This keeps `.env.before-control-plane` and edits `.env` under the update lock. On failure it restores the
-old `.env`; if applying had started, it also refreshes the topology records and restarts the services. If
-rollback cannot finish, it prints the exact manual steps. The backup is kept either way.
+This saves a timestamped copy in `backups/` and edits `.env` under the update lock. On failure it restores
+the saved `.env`. If applying had started, it also refreshes the topology records and restarts the services.
+If rollback cannot finish, it prints the saved copy's path and the manual recovery steps. The script keeps
+the five newest settings backups in `backups/` with permissions set to `0600`.
 
-As an advanced alternative, keep a copy of `.env` (`cp -p .env .env.before-control-plane`), edit the values,
+As an advanced alternative, save a private copy of `.env`
+(`install -m 600 .env .env.before-control-plane`), edit the values,
 then apply them without changing the release:
 
 ```bash
@@ -1064,6 +1066,10 @@ authenticator and recovery codes (passkeys only when this server answers on the 
 devices never travel, so everyone signs in again. If an email already exists here, the import refuses: pass a
 `--decisions` file that links that person instead. Re-issue kiosk station URLs and PINs afterwards. Archive
 the space on the source once the move is confirmed.
+
+The source deletes self-host move exports after `SELFHOST_MOVE_ARTIFACT_RETENTION_DAYS`
+(7 days by default). Set it to 0 to disable time-based cleanup. Purging the source space
+removes its move exports immediately.
 
 ## Tenant Frontends
 

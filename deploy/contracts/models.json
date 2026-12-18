@@ -146,10 +146,10 @@
   },
   "replaces_step1_provisional_names": true,
   "migration_heads": {
-    "backup": "0028_extension_digest_namespace",
-    "operations": "0015_storage_history_guards",
-    "integrations": "0047_email_providers",
-    "makerspaces": "0104_email_providers"
+    "backup": "0039_plain_admin_names",
+    "operations": "0025_repair_report_export_download_tickets",
+    "integrations": "0063_room_delivery_quota_reserved_at",
+    "makerspaces": "0170_encrypt_legacy_integration_secrets"
   },
   "activation": "no managed identity seeded; no free profile selected; no jobs enqueued by migration"
 }

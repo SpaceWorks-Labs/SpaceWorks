@@ -20,10 +20,14 @@ MESSAGE
 # Read only non-secret topology selectors; never source dotenv as shell code.
 deployment_value() {
   local value
-  value="$(sed -n "s/^$1=//p" "${STATIC_ENV:-${SPACEWORKS_STATIC_ENV_FILE:-$ROOT/.env}}" 2>/dev/null | head -n 1)"
+  value="$(sed -n "s/^[[:space:]]*\(export[[:space:]]\+\)\?$1=//p" "${STATIC_ENV:-${SPACEWORKS_STATIC_ENV_FILE:-$ROOT/.env}}" 2>/dev/null | head -n 1)"
   value="${value#\'}"; value="${value%\'}"
   value="${value#\"}"; value="${value%\"}"
   printf '%s' "$value"
+}
+
+bundled_scanner_selected() {
+  [[ ",$(deployment_value COMPOSE_PROFILES)," == *,clamav,* ]]
 }
 
 append_deployment_layers() {
@@ -63,6 +67,10 @@ append_deployment_layers() {
   if [[ "$redis" == none ]]; then
     COMPOSE_FILES+=("$prefix/docker/compose.no-redis.yml")
     DEPLOYMENT_SUFFIX+='-no-redis'
+  fi
+  if bundled_scanner_selected; then
+    COMPOSE_FILES+=("$prefix/docker-compose.scanner.yml")
+    DEPLOYMENT_SUFFIX+='-clamav'
   fi
   control_plane_settings_valid "$layer" || return 64
   if [[ -n "$tunnel_port" && "$layer" == *tls ]]; then
@@ -147,7 +155,7 @@ deployment_services() {
     IMAGE_SERVICES=(orchestration-init migrate orchestration-ready backend live beat)
     ROLLBACK_SERVICES=(backend live beat)
   fi
-  if [[ ",$(deployment_value COMPOSE_PROFILES)," == *,clamav,* ]]; then
+  if bundled_scanner_selected; then
     IMAGE_SERVICES+=(clamav)
   fi
   if [[ "$(deployment_value SPACEWORKS_RUN_FRONTEND)" == no ]]; then

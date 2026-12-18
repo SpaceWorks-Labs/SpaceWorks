@@ -1,3 +1,11 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+x-app-security: &app-security
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
 # CL-I step-1 preparation: requires reviewed M/E/J runtime and later acceptance.
 # Standalone file, NEVER layer over the host/H1 Compose files.
 # Run finite `--profile release run --rm release` before `up -d`.
@@ -106,6 +114,30 @@ x-runtime: &runtime
   NOTIFICATION_DISCORD_REDIRECT_URI: ${NOTIFICATION_DISCORD_REDIRECT_URI:-}
   NOTIFICATION_MATTERMOST_ALLOW_PRIVATE_HOSTS: ${NOTIFICATION_MATTERMOST_ALLOW_PRIVATE_HOSTS:-False}
   WHATSAPP_META_GRAPH_VERSION: ${WHATSAPP_META_GRAPH_VERSION:-v25.0}
+  PUBLIC_IMAGE_MAX_BYTES: "${PUBLIC_IMAGE_MAX_BYTES:-10485760}"
+  PUBLIC_IMAGE_URL_TTL_SECONDS: "${PUBLIC_IMAGE_URL_TTL_SECONDS:-300}"
+  DEVICE_SIGNATURE_MAX_SKEW_SECONDS: "${DEVICE_SIGNATURE_MAX_SKEW_SECONDS:-300}"
+  DEVICE_ENROLLMENT_TTL_SECONDS: "${DEVICE_ENROLLMENT_TTL_SECONDS:-900}"
+  DEVICE_NONCE_TTL_SECONDS: "${DEVICE_NONCE_TTL_SECONDS:-86400}"
+  DEVICE_COMMAND_LEASE_SECONDS: "${DEVICE_COMMAND_LEASE_SECONDS:-60}"
+  DEVICE_COMMAND_MAX_ATTEMPTS: "${DEVICE_COMMAND_MAX_ATTEMPTS:-10}"
+  PASSWORD_BREACH_CHECK_TIMEOUT_SECONDS: "${PASSWORD_BREACH_CHECK_TIMEOUT_SECONDS:-2}"
+  TURNSTILE_AFTER_FAILURES: "${TURNSTILE_AFTER_FAILURES:-3}"
+  LOGIN_IP_BLOCK_DISTINCT_ACCOUNTS: "${LOGIN_IP_BLOCK_DISTINCT_ACCOUNTS:-10}"
+  LOGIN_IP_BLOCK_WINDOW_SECONDS: "${LOGIN_IP_BLOCK_WINDOW_SECONDS:-900}"
+  LOGIN_IP_BLOCK_SECONDS: "${LOGIN_IP_BLOCK_SECONDS:-3600}"
+  LOGIN_RISK_FAILURE_THRESHOLD: "${LOGIN_RISK_FAILURE_THRESHOLD:-3}"
+  LOGIN_REMEMBERED_DEVICE_DAYS: "${LOGIN_REMEMBERED_DEVICE_DAYS:-90}"
+  LOGIN_CODE_TTL_SECONDS: "${LOGIN_CODE_TTL_SECONDS:-600}"
+  SECURITY_ALERT_LINK_TTL_DAYS: "${SECURITY_ALERT_LINK_TTL_DAYS:-14}"
+  CARD_FONT_SOURCE_URL: "${CARD_FONT_SOURCE_URL:-https://fonts.googleapis.com/css2}"
+  CARD_FONT_CACHE_DIR: "${CARD_FONT_CACHE_DIR:-}"
+  ORGANIZATION_REVIEW_REQUIRED: "${ORGANIZATION_REVIEW_REQUIRED:-False}"
+  ORGANIZATION_PUBLIC_DIRECTORY_ENABLED: "${ORGANIZATION_PUBLIC_DIRECTORY_ENABLED:-False}"
+  ADAPTER_ARTIFACT_RETENTION_DAYS: "${ADAPTER_ARTIFACT_RETENTION_DAYS:-{}}"
+  CERTIFICATE_SHARED_RENDERER: "${CERTIFICATE_SHARED_RENDERER:-False}"
+  TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
+  TELEGRAM_WEBHOOK_SECRET: "${TELEGRAM_WEBHOOK_SECRET:-}"
   ORGANIZATION_SELF_CREATION_ENABLED: ${ORGANIZATION_SELF_CREATION_ENABLED:-False}
   ORGANIZATION_SELF_CREATION_MAX_OWNED: ${ORGANIZATION_SELF_CREATION_MAX_OWNED:-3}
   ORGANIZATION_SELF_CREATION_MAX_PER_DAY: ${ORGANIZATION_SELF_CREATION_MAX_PER_DAY:-1}
@@ -127,23 +159,48 @@ x-runtime: &runtime
   CARD_FONT_DOWNLOADS_ENABLED: ${CARD_FONT_DOWNLOADS_ENABLED:-True}
   CARD_PHOTO_MODEL_PATH: ${CARD_PHOTO_MODEL_PATH:-}
 x-service: &service
+  <<: *app-security
+  logging: *default-logging
   image: ${MAKERSPACE_BACKEND_IMAGE:?set the reviewed immutable same-build backend image digest}
   restart: unless-stopped
   environment: *runtime
 services:
   backend:
+    mem_limit: ${SPACEWORKS_WEB_MEM_LIMIT:-768m}
+    environment:
+      <<: *runtime
+      PORT: "8000"
+    stop_grace_period: 40s
+    healthcheck: {test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/v1/health/readiness/', timeout=3).read()"], interval: 15s, timeout: 5s, retries: 6, start_period: 45s}
     <<: *service
     command: ["--role", "backend", "python", "-m", "scripts.run_cloud_role", "web"]
     ports: ["127.0.0.1:${BACKEND_PORT:-8000}:8000"]
   worker:
+    mem_limit: ${SPACEWORKS_WORKER_MEM_LIMIT:-1536m}
+    stop_grace_period: 16m
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A config inspect --timeout 5 --destination celery@\"$$HOSTNAME\" ping"]
+      interval: 60s
+      timeout: 15s
+      retries: 3
+      start_period: 60s
     <<: *service
     command: ["--role", "worker", "python", "-m", "scripts.run_cloud_role", "worker"]
   beat:
+    mem_limit: ${SPACEWORKS_SCHEDULER_MEM_LIMIT:-512m}
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "python", "manage.py", "shell", "-c", "from django.core.cache import cache; from apps.operations.cloud_jobs.diagnostics import KEY; from sys import exit; from datetime import datetime; from django.utils.timezone import now; heartbeat = cache.get(KEY + ':heartbeat') or {}; exit(heartbeat.get('mode') != 'beat' or not 0 <= (now() - datetime.fromisoformat(heartbeat['at'])).total_seconds() <= 180)"]
+      interval: 60s
+      timeout: 15s
+      retries: 3
+      start_period: 60s
     <<: *service
     command: ["--role", "beat", "python", "-m", "scripts.run_cloud_role", "beat"]
     volumes: ["celerybeat_data:/var/lib/celery"]
   release:
     <<: *service
+    mem_limit: ${SPACEWORKS_MIGRATION_MEM_LIMIT:-768m}
     profiles: [release]
     restart: "no"
     command: ["--role", "migrate", "python", "-m", "scripts.run_cloud_role", "release"]

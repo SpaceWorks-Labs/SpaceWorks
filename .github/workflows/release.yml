@@ -10,14 +10,15 @@ on:
       - main
   workflow_dispatch:
 
-permissions:
-  contents: write
-  packages: write
+permissions: {}
+concurrency: { group: release-publication, queue: max }
 
 jobs:
   prepare:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {contents: read}
     outputs:
       revision: ${{ github.sha }}
       base: ${{ steps.release.outputs.base }}
@@ -29,7 +30,8 @@ jobs:
       release: ${{ steps.release.outputs.release }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
+        with:
+          persist-credentials: false
       - name: Build release identifiers
         id: release
         shell: bash
@@ -41,6 +43,7 @@ jobs:
   publish:
     needs: prepare
     runs-on: ubuntu-latest
+    permissions: {contents: read, packages: write}
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -58,7 +61,8 @@ jobs:
             image: spaceworks-frontend
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
+        with:
+          persist-credentials: false
       # The frontend image's build context is ./frontend; /docs reads docs/ through this copy.
       - name: Snapshot docs into the frontend build context
         if: matrix.image == 'spaceworks-frontend'
@@ -108,18 +112,17 @@ jobs:
           IMAGE: ghcr.io/${{ needs.prepare.outputs.registry_owner }}/${{ matrix.image }}:${{ needs.prepare.outputs.version }}
         run: bash scripts/ci/verify-published-backend.sh
 
-  # Installer assets (decision 232): install.sh, the deploy bundle, SHA256SUMS and a keyless
-  # cosign signature of SHA256SUMS (GitHub OIDC; no secret or repository setting is needed).
+  # Installer assets include keyless signing of SHA256SUMS through GitHub OIDC (decision 232).
   assets:
     needs: prepare
     if: needs.prepare.outputs.release == 'true'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
+    timeout-minutes: 15
+    permissions: {contents: read, id-token: write}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
+        with:
+          persist-credentials: false
       - uses: sigstore/cosign-installer@dc72c7d5c4d10cd6bcb8cf6e3fd625a9e5e537da # v3.7.0
         with:
           cosign-release: v2.4.1
@@ -148,6 +151,8 @@ jobs:
     # `assets` is skipped (not failed) on pushes that cut no release.
     if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.publish.result == 'success' && (needs.assets.result == 'success' || needs.assets.result == 'skipped') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {contents: write}
     steps:
       - name: Download installer assets
         if: needs.prepare.outputs.release == 'true'
@@ -182,6 +187,8 @@ jobs:
       - publish
       - github-release
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: {contents: write, packages: write}
     outputs:
       eligible: ${{ steps.head.outputs.current }}
     concurrency:
@@ -189,6 +196,8 @@ jobs:
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Promote the current release
         id: head
         uses: ./.github/actions/promote-release

@@ -9,11 +9,15 @@ import /etc/caddy/control-tunnel-{$CONTROL_PLANE_TUNNEL:off}.caddy
     encode zstd gzip
 
     handle /.well-known/assetlinks.json {
-        reverse_proxy backend:8000
+        reverse_proxy backend:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
 
     handle /.well-known/apple-app-site-association {
-        reverse_proxy backend:8000
+        reverse_proxy backend:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
 
     @internal path /api/v1/internal /api/v1/internal/* /api/v1/metrics /api/v1/metrics/*
@@ -21,7 +25,9 @@ import /etc/caddy/control-tunnel-{$CONTROL_PLANE_TUNNEL:off}.caddy
         respond 403
     }
     handle /api/v1/live/* {
-        reverse_proxy live:8000
+        reverse_proxy live:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
 
     import /etc/caddy/control-plane-{$CONTROL_PLANE_PROXY:false}.caddy
@@ -32,7 +38,9 @@ import /etc/caddy/control-tunnel-{$CONTROL_PLANE_TUNNEL:off}.caddy
     }
     handle @member_profile_crawler {
         rewrite * /share/profiles/{re.member_profile_card.1}/
-        reverse_proxy backend:8000
+        reverse_proxy backend:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
 
     @profile_crawler {
@@ -41,8 +49,10 @@ import /etc/caddy/control-tunnel-{$CONTROL_PLANE_TUNNEL:off}.caddy
         header_regexp User-Agent (?i)(facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|TelegramBot)
     }
     handle @profile_crawler {
-        rewrite * /share/profiles/{re.profile_card.1}/
-        reverse_proxy backend:8000
+        rewrite * /share/pages/{re.profile_card.1}/
+        reverse_proxy backend:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
 
     @event_crawler {
@@ -51,7 +61,9 @@ import /etc/caddy/control-tunnel-{$CONTROL_PLANE_TUNNEL:off}.caddy
     }
     handle @event_crawler {
         rewrite * /share/events/{re.event_card.2}/
-        reverse_proxy backend:8000
+        reverse_proxy backend:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
     @event_short_crawler {
         path_regexp event_short_card ^/e/([0-9a-fA-F-]{36})/?$
@@ -59,7 +71,9 @@ import /etc/caddy/control-tunnel-{$CONTROL_PLANE_TUNNEL:off}.caddy
     }
     handle @event_short_crawler {
         rewrite * /share/events/{re.event_short_card.1}/
-        reverse_proxy backend:8000
+        reverse_proxy backend:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
     @event_short_code_crawler {
         path_regexp event_short_code ^/e/([0-9A-Za-z]{7})/?$
@@ -67,7 +81,9 @@ import /etc/caddy/control-tunnel-{$CONTROL_PLANE_TUNNEL:off}.caddy
     }
     handle @event_short_code_crawler {
         rewrite * /share/e/{re.event_short_code.1}/
-        reverse_proxy backend:8000
+        reverse_proxy backend:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
     @booking_crawler {
         path_regexp booking_card ^/(m/[^/]+/)?bookings/([0-9a-fA-F-]{36})/?$
@@ -75,16 +91,20 @@ import /etc/caddy/control-tunnel-{$CONTROL_PLANE_TUNNEL:off}.caddy
     }
     handle @booking_crawler {
         rewrite * /share/bookings/{re.booking_card.2}/
-        reverse_proxy backend:8000
+        reverse_proxy backend:8000 {
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
 
     @backend path /embed/* /share/* /sitemap.xml /robots.txt /api/* /static/* /redoc* /schema*
     reverse_proxy @backend backend:8000 {
+        header_up -X-SpaceWorks-Control-Tunnel
         header_up X-Forwarded-Proto https
         header_up X-Forwarded-Host {host}
     }
 
     reverse_proxy {$SPACEWORKS_WEB_UPSTREAM:frontend:80} {
+        header_up -X-SpaceWorks-Control-Tunnel
         # Backend responses own their referrer policy (embeds and credentials use no-referrer).
         header_down Referrer-Policy strict-origin
         header_down X-Frame-Options "DENY"

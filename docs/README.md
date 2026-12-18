@@ -120,6 +120,7 @@ and hosting other makerspaces are covered in [Install and update](install-and-up
 - [Development](../.github/DEVELOPMENT.md) — run the backend and frontend from source.
 - [Contributing](../.github/CONTRIBUTING.md) — conventions, branches and pull requests.
 - [Architecture](../ARCHITECTURE.md) — topology, tenancy, identity, domain modules and data flows.
+- [Engineering decisions](ENGINEERING-DECISIONS.md) — trade-offs, evidence and when to revisit the choices behind the system.
 - [Dev workflow](DEV-WORKFLOW.md) — program state, worktrees, the test harness and the dev stack.
 - [Project status](PROJECT-STATUS.md) — what exists today.
 - [Project history](PROJECT-HISTORY.md) — the condensed changelog, newest first.

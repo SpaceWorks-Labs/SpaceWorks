@@ -48,5 +48,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const [provider, output] = process.argv.slice(2);
   if (!output) throw new Error('output_must_be_a_new_directory');
   try { await prepare(provider, resolve(output)); }
-  catch { process.stderr.write('Static staging failed; verify the build and use a new output directory.\n'); process.exitCode = 1; }
+  catch (error) {
+    const reason = error instanceof Error ? (error.code ?? error.message) : 'unknown_error';
+    process.stderr.write(`Static staging failed (${reason}). Verify the build and use a new output directory.\n`);
+    process.exitCode = 1;
+  }
 }

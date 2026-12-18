@@ -33,6 +33,7 @@ class RequestContactCodeView(APIView):
 
     permission_classes = [AllowAny]
     throttle_classes = [AnonymousRequestIpBurstThrottle, AnonymousRequestIpHourThrottle]
+    throttle_signed_in_contacts = True
 
     @extend_schema(
         tags=["Public requests"],

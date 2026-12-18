@@ -20,8 +20,8 @@ from apps.makerspaces.models import MakerspaceMembership, MembershipTerm, Member
 from apps.operations.report_member_scope import member_ids, scope_meta
 from apps.operations.report_types import ReportResult
 from apps.operations.reports_fg_common import calendar_periods, membership_window
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
-PAID = ("paid_online", "paid_offline")
 _EPS = timedelta(microseconds=1)
 
 
@@ -156,7 +156,7 @@ def build_membership_renewals(makerspace_id, *, limit=None, date_range=None, gra
             new_due = [term for term in due if term.kind == "new"]
             new_done = [term for term in new_due if term in done]
             raised = payments.get(currency, [])
-            collected = [payment for payment in raised if payment.status in PAID]
+            collected = [payment for payment in raised if payment.status in PAID_PAYMENT_STATUSES]
             records.append({
                 "period": period, "currency": currency, "due": len(due), "renewed": len(done),
                 "renewal_rate": _rate(len(done), len(due)), "first_year_due": len(new_due),

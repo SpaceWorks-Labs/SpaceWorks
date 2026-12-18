@@ -5,6 +5,7 @@ from django.utils import timezone
 from apps.accounts import rbac
 from apps.hardware_requests.models import HardwareRequest, PublicToolLoan
 from apps.makerspaces.platform import feature_enabled, module_enabled
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 
 def _day_end(makerspace, now):
@@ -32,14 +33,15 @@ def handover_home(actor, makerspace):
             if rbac.can(actor, rbac.Action.RETURN_REQUEST, makerspace.pk):
                 # Direct loans carry a workflow request too; exclude those requests to
                 # count a physical handover once.
-                open_requests = requests.filter(status__in=("issued", "partially_returned")).exclude(
+                open_requests = requests.filter(status__in=ACTIVE_LOAN_STATUSES).exclude(
                     pk__in=direct.values("request_id"))
                 overdue += open_requests.filter(return_due_at__lt=now).count()
                 due_today += open_requests.filter(return_due_at__gte=now, return_due_at__lt=_day_end(makerspace, now)).count()
         queues["overdue"], queues["due_today"], queues["due_returns"] = overdue, due_today, overdue
     if rbac.can(actor, rbac.Action.RECORD_PAYMENT, makerspace.pk):
+        from apps.payments.area_queue import area_payments
         from apps.payments.models import Payment
-        queues["to_record"] = Payment.objects.filter(makerspace=makerspace, status=Payment.Status.PENDING).count()
+        queues["to_record"] = area_payments(actor, makerspace.pk, status=Payment.Status.PENDING).count()
     if module_enabled(makerspace, "machines") and module_enabled(makerspace, "machine_service") and rbac.can(
         actor, rbac.Action.COLLECT_SERVICE_REQUEST, makerspace.pk,
     ):

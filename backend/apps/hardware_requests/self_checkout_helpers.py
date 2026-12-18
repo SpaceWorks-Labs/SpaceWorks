@@ -7,7 +7,7 @@ from django.utils.translation import gettext
 
 from apps.boxes.access import inventory_qr_codes
 from apps.boxes.models import Box, QrCode
-from apps.boxes.qr_lookup import scanned_q
+from apps.boxes.qr_lookup import pick_scanned
 from apps.hardware_requests.box_checkout import box_checkout_contents
 from apps.hardware_requests.handover_boxes import active_public_container_loan_exists, require_reviewed_box_free
 from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem
@@ -21,11 +21,10 @@ from apps.inventory.models import InventoryAsset, InventoryProduct, TrackingMode
 def _locked_qr(makerspace, payload):
     # A member-card QR answers exactly like an unknown payload: it is an identity
     # credential, never a loanable target (see `boxes.access.inventory_qr_codes`).
-    qr = (
-        inventory_qr_codes(QrCode.objects.select_for_update())
-        .filter(scanned_q(payload), makerspace=makerspace, status=QrCode.Status.ACTIVE)
-        .first()
+    rows = inventory_qr_codes(QrCode.objects.select_for_update()).filter(
+        makerspace=makerspace, status=QrCode.Status.ACTIVE,
     )
+    qr = pick_scanned(rows, payload)
     if qr is None:
         raise RequestValidationError(gettext("QR code is not active for this makerspace."), "tool_qr_invalid")
     return qr
@@ -83,15 +82,12 @@ def _checkout_box(qr, *, require_public=True, stock_before=None):
 
 def _eligible_product(pk, makerspace, *, require_public=True):
     product = InventoryProduct.objects.select_for_update().filter(pk=pk, makerspace=makerspace).first()
-    if product is None or product.is_archived:
+    if (product is None or product.is_archived
+            or (require_public and (not product.is_public or not product.public_self_checkout_enabled))):
         raise RequestValidationError(gettext("Tool is not enabled for public self-checkout."), "tool_not_eligible")
     if product.is_consumable:
         raise RequestValidationError(gettext("Consumables are logged as used, not lent."), "consumable_not_loanable")
     refuse_event_only([product])
-    if require_public and (
-        not product.is_public or not product.public_self_checkout_enabled
-    ):
-        raise RequestValidationError(gettext("Tool is not enabled for public self-checkout."), "tool_not_eligible")
     return product
 
 

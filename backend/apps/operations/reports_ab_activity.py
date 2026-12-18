@@ -89,8 +89,9 @@ def build_qr_scan_actors(makerspace_id, *, limit=None, date_range=None, actor=No
         raise ReportNotFound()
     rows = []
     for space in spaces(makerspace_id, "scanner"):
-        from apps.operations.reports_ab_assets import _require_inventory
+        from apps.operations.reports_ab_assets import _require_inventory, scope_loan_members
         _require_inventory(actor, space.pk)
-        rows.extend(apply_range(QrScanEvent.objects.filter(makerspace=space), "created_at", calendar_range(date_range, space)
-                                ).values("actor_id").annotate(count=Count("pk")).order_by("-count", "actor_id"))
+        scans = scope_loan_members(QrScanEvent.objects.filter(makerspace=space), actor, space.pk, "actor_id")
+        rows.extend(apply_range(scans, "created_at", calendar_range(date_range, space))
+                    .values("actor_id").annotate(count=Count("pk")).order_by("-count", "actor_id"))
     return result(QR_ACTOR_FIELDS, rows, makerspace_id, limit, identity=True)

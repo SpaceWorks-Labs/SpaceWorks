@@ -59,22 +59,22 @@ def visible_incidents(actor, space):
             q |= Q(area=areas.MACHINES)
         else:
             ids = scope_machines_for_actor(actor, Machine.objects.filter(makerspace=space)).values_list("pk", flat=True)
-            q |= Q(area=areas.MACHINES, machine_id__in=list(ids))
+            q |= Q(area=areas.MACHINES, machine_id__in=ids)
     return base.filter(q)
 
 
 def _technician_machine_ids(actor, space):
     """Decision 242(f): the machines of the types a Technician's in-house coverage names (read only)."""
-    if not (rbac.can(actor, rbac.Action.WORK_REPAIRS, space.pk) or rbac.can(actor, rbac.Action.RUN_MAINTENANCE, space.pk)):
-        return []
     from apps.machines.models import Machine
+    if not (rbac.can(actor, rbac.Action.WORK_REPAIRS, space.pk) or rbac.can(actor, rbac.Action.RUN_MAINTENANCE, space.pk)):
+        return Machine.objects.none().values("pk")
     from apps.maintenance.repairs.authority import contact_for
     from apps.maintenance.repairs.authority import membership_reach
     contact = contact_for(actor, space.pk)
     type_ids = [row.machine_type_id for row in contact.coverage.all() if row.kind == "machine_type"] if contact else []
     link_types, link_machines = membership_reach(actor, space.pk)
-    return list(Machine.objects.filter(makerspace=space).filter(
-        Q(machine_type_id__in=[*type_ids, *link_types]) | Q(pk__in=link_machines)).values_list("pk", flat=True))
+    return Machine.objects.filter(makerspace=space).filter(
+        Q(machine_type_id__in=[*type_ids, *link_types]) | Q(pk__in=link_machines)).values("pk")
 
 
 def readable_incidents(actor, space):
@@ -82,8 +82,6 @@ def readable_incidents(actor, space):
     types. Handover sees none. Triage stays with `visible_incidents` / `can_triage`."""
     base = visible_incidents(actor, space)
     ids = _technician_machine_ids(actor, space)
-    if not ids:
-        return base
     return Incident.objects.filter(makerspace=space).filter(
         Q(pk__in=base.values("pk")) | Q(area=areas.MACHINES, machine_id__in=ids))
 
@@ -98,7 +96,7 @@ def can_record(actor, space):
 
 def is_staff_reader(actor, space):
     return (is_space_manager(actor, space.pk) or bool(_held_areas(actor, space.pk))
-            or bool(_technician_machine_ids(actor, space)))
+            or _technician_machine_ids(actor, space).exists())
 
 
 def can_triage(actor, incident):

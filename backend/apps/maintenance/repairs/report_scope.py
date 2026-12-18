@@ -48,14 +48,14 @@ def _coverage_q(contact):
 
 
 def visible_work_orders(actor, space):
-    from apps.machines.access import scope_machines_for_actor
+    from apps.machines.access import scope_manageable_machines_for_actor
     from apps.machines.models import Machine
     from apps.maintenance.models import WorkOrder
     from apps.maintenance.work_orders import scope_enabled_repairs
     live = work_order_areas(space)
     allowed = Q(pk__in=[])
-    if areas.MACHINES in live and rbac.can(actor, Action.MANAGE_MACHINES, space.pk):
-        machines = scope_machines_for_actor(actor, Machine.objects.filter(makerspace=space)).values("pk")
+    if areas.MACHINES in live:
+        machines = scope_manageable_machines_for_actor(actor, Machine.objects.filter(makerspace=space)).values("pk")
         allowed |= Q(subject_type="machine", machine_id__in=machines)
     if areas.INVENTORY in live and rbac.can(actor, Action.EDIT_INVENTORY, space.pk):
         allowed |= Q(subject_type__in=INVENTORY_SUBJECTS)

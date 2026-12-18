@@ -62,8 +62,10 @@ class EvidencePhotoAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
             # The list-view thumb deliberately skips this — one HEAD per row is a
             # worse trade than a missing thumbnail on an unconsumed upload.
             key = obj.object_key
-            if not object_exists(key) and object_exists(staging_key(key)):
+            if not object_exists(key):
                 key = staging_key(key)
+                if not object_exists(key):
+                    return "(image unavailable)"
             url = presigned_get_url(key)
         except Exception:
             return "(image unavailable)"

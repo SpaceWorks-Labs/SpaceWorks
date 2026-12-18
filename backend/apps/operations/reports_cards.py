@@ -33,7 +33,11 @@ def build_card_issuance(makerspace_id, *, limit=None, date_range=None, now=None,
         carded = active.values_list("membership_id", flat=True)
         members = members.filter(pk__in=ids)
         photo_requests = photo_requests.filter(member_card__membership_id__in=ids)
-    logs = AuditLog.objects.filter(makerspace_id=makerspace_id, created_at__gte=start, created_at__lt=end)
+    logs = AuditLog.objects.filter(makerspace_id=makerspace_id)
+    if start is not None:
+        logs = logs.filter(created_at__gte=start)
+    if end is not None:
+        logs = logs.filter(created_at__lt=end)
     if ids is not None:
         # Card events and public check-day totals are space-wide ledgers with no member in scope to count.
         logs = logs.none()
@@ -58,5 +62,6 @@ def build_card_issuance(makerspace_id, *, limit=None, date_range=None, now=None,
         {"metric": "open_photo_requests", "value": photo_requests.count()},
     ]
     return ReportResult(FIELDS, rows if limit is None else rows[:limit], {
-        **scope_meta(ids), "period_start": start.isoformat(), "period_end": end.isoformat(),
+        **scope_meta(ids), "period_start": start.isoformat() if start else None,
+        "period_end": end.isoformat() if end else None,
         "definition": "Member cards in counts: nothing here names a person."})

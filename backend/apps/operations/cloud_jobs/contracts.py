@@ -29,9 +29,11 @@ class ChunkResult:
     complete: bool
     checkpoint: dict = field(default_factory=dict)
     processed: int = 0
+    failed: bool = False
 
     def __post_init__(self):
-        if type(self.complete) is not bool or type(self.processed) is not int or self.processed < 0:
+        if (type(self.complete) is not bool or type(self.failed) is not bool
+                or type(self.processed) is not int or self.processed < 0):
             raise ValueError("Invalid chunk outcome")
         if not isinstance(self.checkpoint, dict):
             raise ValueError("Checkpoint must be an object")
@@ -48,6 +50,7 @@ class ChunkContext:
     attempt_id: object
     generation: int
     limit: int = 25
+    persist_checkpoint: Callable[[dict], None] | None = None
 
     def remaining(self):
         remaining = self.deadline - time.monotonic()

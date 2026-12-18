@@ -51,11 +51,14 @@ def register():
             wiring.notify_stock_transfer(instance)
 
     def order_before(sender, instance, **kwargs):
+        instance._comp1_new_assignee = False
+        if _skip(kwargs) or not instance.assignee_id:
+            return
         old = _previous(WorkOrder, instance, "assignee_id")
         changed = old is None or old["assignee_id"] != instance.assignee_id
         # Someone who opens an order already assigned to themselves is not told about their own act.
         self_made = old is None and instance.assignee_id == instance.created_by_id
-        instance._comp1_new_assignee = bool(not _skip(kwargs) and instance.assignee_id and changed and not self_made)
+        instance._comp1_new_assignee = bool(changed and not self_made)
 
     def order_after(sender, instance, **kwargs):
         if getattr(instance, "_comp1_new_assignee", False):
@@ -66,9 +69,11 @@ def register():
             wiring.notify_machine_downtime(instance)
 
     def participant_before(sender, instance, **kwargs):
+        instance._comp1_added = False
+        if _skip(kwargs) or instance.removed_at is not None:
+            return
         old = _previous(SupervisedParticipant, instance, "removed_at")
-        instance._comp1_added = bool(not _skip(kwargs) and instance.removed_at is None
-                                     and (old is None or old["removed_at"] is not None))
+        instance._comp1_added = old is None or old["removed_at"] is not None
 
     def participant_after(sender, instance, **kwargs):
         if getattr(instance, "_comp1_added", False):

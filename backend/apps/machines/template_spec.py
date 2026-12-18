@@ -62,7 +62,8 @@ def validate_consumable(row):
 
 
 def validate_spec(spec):
-    if not isinstance(spec, dict) or spec.get("version") != 1 or set(spec) - SECTIONS:
+    if (not isinstance(spec, dict) or type(spec.get("version")) is not int
+            or spec["version"] != 1 or set(spec) - SECTIONS):
         raise ValidationError({"spec": gettext("A template needs version 1 and known sections only.")})
     basics = _object(spec, "basics")
     if basics.get("metering_unit", MeteringUnit.MINUTES) not in MeteringUnit.values:
@@ -78,7 +79,7 @@ def validate_spec(spec):
     if len({row["key"] for row in consumables}) != len(consumables):
         raise ValidationError({"consumables": gettext("Consumable keys must be unique.")})
     fields = spec.get("intake_fields", [])
-    if fields:
+    if fields != []:
         validate_intake_schema({"version": 1, "fields": fields})
     if _object(spec, "pricing").get("charge_by", "none") not in CHARGE_BY:
         raise ValidationError({"pricing": gettext("charge_by must be time, material, job or none.")})

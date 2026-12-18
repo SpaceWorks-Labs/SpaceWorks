@@ -3,10 +3,12 @@
 from django.utils.translation import gettext
 from decimal import Decimal, InvalidOperation
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.core.lock_order import lock_related_makerspaces
 from apps.audit import services as audit
 from apps.procurement import access
 from apps.procurement.models import ToBuyItem
@@ -31,7 +33,10 @@ def refill_consumable(actor, item, amount):
     """
     from apps.machines import access as machine_access
     from apps.machines.models import MachineConsumable
-    locked = ToBuyItem.objects.select_for_update().select_related("makerspace").get(pk=item.pk)
+    locked = lock_related_makerspaces(
+        ToBuyItem.objects.select_related('makerspace')
+        .filter(pk=item.pk), role="write",
+    ).select_for_update(of=('self',)).get()
     if locked.source_consumable_id is None:
         raise ValidationError({"detail": gettext("This item was not raised by a machine consumable.")})
     if locked.status != ToBuyItem.Status.RECEIVED:
@@ -50,7 +55,7 @@ def refill_consumable(actor, item, amount):
         from apps.machines.service_errors import MachineRetired
         raise MachineRetired()  # decision 1136
     amount = _amount(amount)
-    row.remaining += amount
+    row.remaining = _validated_remaining(row, amount)
     row.save(update_fields=["remaining"])
     locked.moved_to_inventory_at = timezone.now()
     locked.save(update_fields=["moved_to_inventory_at", "updated_at"])
@@ -58,6 +63,19 @@ def refill_consumable(actor, item, amount):
                  meta={"item_id": locked.pk, "consumable_id": row.pk, "amount": str(amount),
                        "remaining": str(row.remaining)})
     return row
+
+
+def _validated_remaining(row, amount):
+    field = row._meta.get_field("remaining")
+    total = row.remaining + amount
+    try:
+        stored = total.quantize(Decimal(1).scaleb(-field.decimal_places))
+        if stored != total:
+            raise DjangoValidationError(gettext("Enter a valid quantity."))
+        field.run_validators(stored)
+    except (DjangoValidationError, InvalidOperation) as exc:
+        raise ValidationError({"amount": gettext("Enter a valid quantity.")}) from exc
+    return stored
 
 
 def has_unresolved_item(consumable):

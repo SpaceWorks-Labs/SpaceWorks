@@ -1,4 +1,4 @@
-"""Bookings' only seam into event links: labels for bookings that hold a room for an event.
+"""Calendar labels for bookings that hold a room or machine for an event.
 
 Empty -- every booking reads as an ordinary booking -- when the events app is tombstoned or
 the space's `events` module is off, so Bookings keeps working without Events. The events

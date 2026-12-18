@@ -1,11 +1,6 @@
-from django.utils.translation import gettext
-from datetime import datetime, time, timedelta
-
-from django.utils import timezone
-from django.utils.dateparse import parse_date
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, PolymorphicProxySerializer, extend_schema
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -17,8 +12,8 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.machines.service_reports import build_machine_service_report, build_printer_service_report, report_sections
 from apps.machines.service_reports_serializers import MachineServiceReportSerializer, PrinterServiceReportSerializer
 from apps.makerspaces.guards import require_module
-from apps.makerspaces.local_time import local_day_bounds
 from apps.makerspaces.models import Makerspace
+from apps.operations.views_report_helpers import _date_range
 
 
 DATE_RANGE_PARAMETERS = [
@@ -82,25 +77,3 @@ def _is_superadmin(user):
     return bool(getattr(user, "is_superuser", False) or getattr(user, "role", None) == User.Role.SUPERADMIN)
 
 
-def _date_range(request, makerspace=None):
-    """[start, end + 1 day) as instants: a space's own local days, or the platform (UTC) days for the aggregate."""
-    start, end = _date_param(request, "start"), _date_param(request, "end")
-    if start and end and start > end:
-        raise ValidationError({"end": gettext("End date must be on or after start date.")})
-    if makerspace is not None:
-        start_dt = local_day_bounds(makerspace, start)[0] if start else None
-        end_dt = local_day_bounds(makerspace, end + timedelta(days=1))[0] if end else None
-        return (start_dt, end_dt) if start_dt or end_dt else None
-    start_dt = timezone.make_aware(datetime.combine(start, time.min)) if start else None
-    end_dt = timezone.make_aware(datetime.combine(end + timedelta(days=1), time.min)) if end else None
-    return (start_dt, end_dt) if start_dt or end_dt else None
-
-
-def _date_param(request, name):
-    raw = (request.query_params.get(name) or "").strip()
-    if not raw:
-        return None
-    parsed = parse_date(raw)
-    if parsed is None:
-        raise ValidationError({name: gettext("Use YYYY-MM-DD.")})
-    return parsed

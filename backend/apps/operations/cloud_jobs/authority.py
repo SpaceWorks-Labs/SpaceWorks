@@ -5,6 +5,7 @@ from django.utils import timezone
 from apps.accounts import rbac
 from apps.admin_api.permissions import active_user
 from apps.audit.services import record
+from apps.core.lock_order import lock_makerspaces
 
 
 def allowed(actor, action, makerspace_id):
@@ -47,6 +48,7 @@ def prepare_export_claim(queryset, job_id):
 
 def refuse_export(queryset, job, code, message):
     with transaction.atomic():
+        lock_makerspaces((job.makerspace_id,), role="write")
         if queryset.filter(pk=job.pk, status="pending").update(status="failed", failure_code=code,
                 failure_detail=message, completed_at=timezone.now()):
             record(job.requested_by, "data_export.failed", makerspace=job.makerspace,

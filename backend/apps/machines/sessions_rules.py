@@ -10,8 +10,7 @@ session's time afterwards, never override machine access or check-in.
 from django.utils.translation import gettext
 from django.utils import timezone
 from rest_framework.exceptions import APIException
-
-DOWN = ("maintenance", "offline")
+from apps.machines.constants import MACHINE_DOWNTIME_STATES
 
 
 class SessionRefused(APIException):
@@ -33,10 +32,7 @@ def _person(machine, member):
     from apps.makerspaces.minors_guard import require_minor_clearance  # decision 223 (k)
     require_minor_clearance(member, machine.makerspace, "machine")
     try:
-        active = require_member_or_guest(member, machine.makerspace)
-        if active.guest_pass is not None:  # decision 223 (d): the pass's machine mode decides
-            from apps.machines.guest_access import require_guest_machine
-            require_guest_machine(active.guest_pass, member, machine.makerspace, machine=machine)
+        return require_member_or_guest(member, machine.makerspace)
     except WaiverAcceptanceRequired:
         raise SessionRefused("waiver_acceptance_required", gettext("Accept the space's current waiver first."),
                              status_code=403)
@@ -47,17 +43,11 @@ def _person(machine, member):
                              status_code=403)
 
 
-def _is_member(machine, member):
-    from apps.makerspaces.models import MakerspaceMembership
-    return MakerspaceMembership.objects.filter(
-        makerspace_id=machine.makerspace_id, user=member, status="active").exists()
-
-
 def _machine(machine, member, now):
     from apps.machines import booking_gate
     from apps.machines.lockout import require_not_locked_out
     from apps.machines.models import MachineServiceRequest, MachineSession
-    if not machine.is_active or machine.status in DOWN:
+    if not machine.is_active or machine.status in MACHINE_DOWNTIME_STATES:
         raise SessionRefused("machine_unavailable", gettext("This machine is down or under maintenance."))
     require_not_locked_out(machine)
     from apps.machines.supervised import open_session_for
@@ -76,12 +66,15 @@ def _machine(machine, member, now):
 
 def require_can_start(machine, member, *, now=None):
     now = now or timezone.now()
-    _person(machine, member)
-    if _is_member(machine, member):  # decision 319: the Space Manager's grant, not a certification
+    admission = _person(machine, member)
+    if admission.guest_pass is None:
         from apps.machines.access_grants import REASON_TEXT, can_use
         allowed, reason = can_use(member, machine, now=now)
         if not allowed:
             raise SessionRefused(reason, gettext(REASON_TEXT[reason]), status_code=403)
+    else:
+        from apps.machines.guest_access import require_guest_machine
+        require_guest_machine(admission.guest_pass, member, machine.makerspace, machine=machine)
     _machine(machine, member, now)
 
 

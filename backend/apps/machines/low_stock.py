@@ -5,6 +5,7 @@ import zlib
 
 from django.db import connection, transaction
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from apps.procurement.models import ToBuyItem
 from apps.separability.registry import runtime_active
@@ -31,6 +32,7 @@ def maybe_flag_low_stock(actor, pool):
             return None
         from apps.machines.models import MachineConsumablePool
         with transaction.atomic():
+            lock_makerspaces((pool.makerspace_id,), role="write", serialize=True)
             locked = MachineConsumablePool.objects.select_for_update(of=("self",)).select_related(
                 "machine"
             ).get(pk=pool.pk)
@@ -44,6 +46,7 @@ def maybe_flag_low_stock(actor, pool):
             if threshold is None or threshold <= 0 or not locked.is_active or locked.remaining_grams > threshold:
                 return None
             name = f"{_RESTOCK.get(locked.unit, 'Material')} restock: {locked.material} {locked.color}".strip()
+            name = name[:ToBuyItem._meta.get_field("name").max_length]
             name_key = zlib.crc32(name.encode("utf-8"))
             if name_key >= 2 ** 31:
                 name_key -= 2 ** 32

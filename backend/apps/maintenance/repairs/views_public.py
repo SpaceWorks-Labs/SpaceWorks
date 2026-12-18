@@ -92,11 +92,21 @@ class PublicIssueReportView(APIView):
         # Prove the address FIRST, so an unproven caller learns nothing about whose loan is whose.
         consume_code(space, email, data["email_code"])
         source, origin, subject_type, subject = report_subject(space, data, email_key=key, email=email)
+        areas.require(space, areas.REPORTING[areas.SUBJECT_AREA[subject_type]])
         validated = photos.validate(space, data["photos"], photos.owner_for_email(key))
         issue = svc.file_report(space, reporter=None, source=source, origin=origin, subject_type=subject_type,
                                 subject=subject, title=data["title"], description=data["description"],
                                 validated=validated, reporter_name=data["contact_name"], reporter_email=email)
         return Response({"id": issue.pk, "state": issue.state}, status=status.HTTP_201_CREATED)
+
+
+def _opt_in_response(contact, token):
+    return Response({
+        "makerspace_name": contact.makerspace.name, "technician_name": contact.name,
+        "has_phone": bool(contact.phone), "telegram_start": optin.telegram_command(contact, token),
+        "consent": {"email": True, "telegram": bool(contact.telegram_opted_in_at),
+                    "whatsapp": bool(contact.whatsapp_opted_in_at), "sms": bool(contact.sms_opted_in_at)},
+    })
 
 
 class TechnicianOptInView(APIView):
@@ -106,12 +116,7 @@ class TechnicianOptInView(APIView):
     @extend_schema(tags=TAGS, summary="What a technician's opt-in link is for", auth=[],
                    responses={200: TechnicianOptInPageSerializer, 404: OpenApiResponse(description="Invalid or expired.")})
     def get(self, request, token):
-        contact = optin.contact_for_token(token)
-        return Response({"makerspace_name": contact.makerspace.name, "technician_name": contact.name,
-                         "has_phone": bool(contact.phone), "telegram_start": f"/start {token}",
-                         "consent": {"email": True, "telegram": bool(contact.telegram_opted_in_at),
-                                     "whatsapp": bool(contact.whatsapp_opted_in_at),
-                                     "sms": bool(contact.sms_opted_in_at)}})
+        return _opt_in_response(optin.contact_for_token(token), token)
 
     @extend_schema(tags=TAGS, summary="Agree to repair requests by WhatsApp and/or SMS", auth=[],
                    request=TechnicianOptInAcceptSerializer,
@@ -120,5 +125,5 @@ class TechnicianOptInView(APIView):
     def post(self, request, token):
         body = TechnicianOptInAcceptSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        optin.accept(token, body.validated_data["channels"])
-        return self.get(request, token)
+        contact = optin.accept(token, body.validated_data["channels"])
+        return _opt_in_response(contact, token)

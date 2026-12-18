@@ -31,8 +31,9 @@ def _command(version=0, **values):
 def seed_participation(space, manager, members, build_night):
     from apps.events.services_event_details import create_event
     from apps.events.services_lifecycle import publish
-    space.enabled_features = sorted(set(space.enabled_features or []) | set(FEATURES))
-    space.save(update_fields=["enabled_features"])
+    from ._showcase_people import enable_features
+
+    enable_features(space, FEATURES, manager)
     people = list(members.values())
     starts = (timezone.now() + timedelta(days=30)).replace(hour=10, minute=0, second=0, microsecond=0)
     residency = create_event(makerspace=space, actor=manager, title="Open studio residency",

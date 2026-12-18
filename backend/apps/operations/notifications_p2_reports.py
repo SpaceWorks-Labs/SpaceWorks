@@ -14,7 +14,7 @@ from .report_registry import REPORT_REGISTRY
 SOURCE = "operations.report_ready"
 
 
-def recipients(schedule, definition):
+def recipients(schedule, definition, *, user_id=None):
     """Only role/action selectors establish personal recipients, never raw email."""
     # Report recipients are chosen by staff role/action: staff-track rows (U-A1).
     rows = rbac.scope_notification_policy(
@@ -22,13 +22,16 @@ def recipients(schedule, definition):
     ).select_related(
         "user", "assigned_role",
     ).prefetch_related(additional_roles_prefetch()).filter(status="active", receives_notifications=True)
+    if user_id is not None:
+        rows = rows.filter(user_id=user_id)
     from apps.makerspaces.membership_summary import opted_out_user_ids
+    from .report_schedule_reach import recipient_reaches
     opted_out = opted_out_user_ids(schedule)
     for member in rows:
         user = member.user
         if not active_user(user) or not rbac.can(user, definition.required_action, schedule.makerspace_id):
             continue
-        if user.pk in opted_out:
+        if user.pk in opted_out or not recipient_reaches(user, schedule, definition):
             continue
         selected = any(role.slug in schedule.recipient_roles for role in membership_roles(member))
         if member.assigned_role_id is None and schedule.recipient_roles:
@@ -60,7 +63,8 @@ def eligible(envelope):
     return bool(delivery.object_key and delivery.expires_at and delivery.expires_at > timezone.now()
         and schedule.is_active and not _skip_reason(schedule, definition)
         and envelope.revision == source_revision(delivery)
-        and envelope.recipient_id in {user.pk for user in recipients(schedule, definition)})
+        and envelope.recipient_id is not None
+        and next(recipients(schedule, definition, user_id=envelope.recipient_id), None) is not None)
 
 
 def content(delivery):
@@ -95,8 +99,10 @@ def emailed_by_envelope(delivery, definition):
     space = delivery.schedule.makerspace
     key = identity(space.pk, SOURCE, delivery.pk, source_revision(delivery), "scheduled_report")
     found = set()
-    for user in recipients(delivery.schedule, definition):
-        envelope = NotificationEnvelope.objects.filter(dedup_key=f"p2:{key}:u:{user.pk}").first()
+    users = {f"p2:{key}:u:{user.pk}": user for user in recipients(delivery.schedule, definition)}
+    envelopes = NotificationEnvelope.objects.filter(dedup_key__in=users).in_bulk(field_name="dedup_key")
+    for dedup_key, user in users.items():
+        envelope = envelopes.get(dedup_key)
         if user.email and envelope and any(target.channel == "email" for target in resolve(envelope)):
             found.add(user.email.strip().casefold())
     return found

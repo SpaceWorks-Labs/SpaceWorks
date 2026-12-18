@@ -5,6 +5,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import NotFound
 from rest_framework.pagination import PageNumberPagination
 
+from apps.constants import MAX_SAFE_JSON_INTEGER
 from apps.inventory.models import InventoryProduct
 from apps.inventory.models_equipment_proposals import EquipmentKitVersion
 from apps.makerspaces.platform import feature_enabled, module_enabled
@@ -55,8 +56,9 @@ THEN NOT EXISTS (
    ELSE NOT EXISTS (
      SELECT 1 FROM inventory_inventoryproduct AS product
      WHERE product.id = (line.value->>'product_id')::bigint
-       AND product.id <= 9007199254740991
+       AND product.id <= %s
        AND product.makerspace_id = %s AND product.is_public AND NOT product.is_archived
+       AND (%s OR NOT product.event_only)
        AND ((line.value->>'kind' = 'returnable' AND NOT product.is_consumable AND %s)
          OR (line.value->>'kind' = 'consumable' AND product.is_consumable AND %s))
    )
@@ -68,24 +70,27 @@ THEN NOT EXISTS (
 """
 
 
-def eligible_versions(maker):
+def eligible_versions(maker, *, allow_event_only=True):
     return EquipmentKitVersion.objects.filter(
         template__makerspace=maker, template__published_for_contexts=True,
         template__archived=False, version=F("template__current_version"),
     ).annotate(_public_safe=RawSQL(
-        _SAFE_KIT, [maker.pk, module_enabled(maker, "request_workflow")
+        _SAFE_KIT, [MAX_SAFE_JSON_INTEGER, maker.pk, allow_event_only, module_enabled(maker, "request_workflow")
                     and feature_enabled(maker, "loans.enabled"),
                     feature_enabled(maker, "inventory.consumables")],
         output_field=BooleanField(),
     )).filter(_public_safe=True).select_related("template").order_by("template_id")
 
 
-def _products(maker, versions):
+def _products(maker, versions, *, allow_event_only=True):
     """One product query for every line of every kit on the page."""
     ids = {line["product_id"] for version in versions for line in version.lines}
-    return {p.pk: p for p in InventoryProduct.objects.filter(
-        pk__in=ids, makerspace=maker, is_public=True, is_archived=False,
-    ).only("id", "name", "is_consumable")} if ids else {}
+    if not ids:
+        return {}
+    products = InventoryProduct.objects.filter(pk__in=ids, makerspace=maker, is_public=True, is_archived=False)
+    if not allow_event_only:
+        products = products.filter(event_only=False)
+    return {p.pk: p for p in products.only("id", "name", "is_consumable")}
 
 
 def _projection(version, products):
@@ -102,10 +107,10 @@ def _projection(version, products):
     return {"id": version.template_id, "name": version.name, "version": version.version, "lines": lines}
 
 
-def kit_page(request, maker):
+def kit_page(request, maker, *, allow_event_only=True):
     paginator = Page()
-    versions = list(paginator.paginate_queryset(eligible_versions(maker), request))
-    products = _products(maker, versions)
+    versions = list(paginator.paginate_queryset(eligible_versions(maker, allow_event_only=allow_event_only), request))
+    products = _products(maker, versions, allow_event_only=allow_event_only)
     return paginator.get_paginated_response([_projection(version, products) for version in versions])
 
 

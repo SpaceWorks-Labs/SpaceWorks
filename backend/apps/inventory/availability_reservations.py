@@ -16,6 +16,8 @@ def _atomic(name):
 
 
 def _move(product, quantity, *, to_reserved):
+    if quantity < 0:
+        raise InsufficientStock(gettext("Reservation quantity cannot be negative."))
     if to_reserved and product.available_quantity < quantity:
         raise InsufficientStock(
             f"Insufficient stock for product {product.pk}: requested {quantity}, "

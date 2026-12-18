@@ -2,17 +2,20 @@
 
 The status-only branch is closed so a real response cannot match both branches.
 """
+
+from apps.bookings.constants import LIVE_BOOKING_STATUSES
+
 BOOKING_SUBMISSION_RESPONSE = {
     "oneOf": [
         {
             "type": "object", "additionalProperties": False,
-            "properties": {"status": {"type": "string", "enum": ["pending", "confirmed"]}},
+            "properties": {"status": {"type": "string", "enum": list(LIVE_BOOKING_STATUSES)}},
             "required": ["status"],
         },
         {
             "type": "object", "additionalProperties": False,
             "properties": {
-                "status": {"type": "string", "enum": ["pending", "confirmed"]},
+                "status": {"type": "string", "enum": list(LIVE_BOOKING_STATUSES)},
                 "public_token": {"type": "string", "format": "uuid"},
                 "confirmation_available": {"type": "boolean"},
                 "amount_due": {"type": "string", "nullable": True},

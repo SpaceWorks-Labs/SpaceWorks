@@ -14,8 +14,9 @@ from apps.accounts import rbac
 from apps.hardware_requests.models import HardwareRequest, PublicToolLoan
 from apps.inventory.models import InventoryAsset, InventoryProduct
 from apps.makerspaces.local_time import local_day_bounds, to_local
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
-OPEN_STATUSES = (HardwareRequest.Status.ISSUED, HardwareRequest.Status.PARTIALLY_RETURNED)
+OPEN_STATUSES = ACTIVE_LOAN_STATUSES
 SOON_DAYS = 3
 
 

@@ -3,9 +3,11 @@ from django.utils.translation import gettext
 from django.db import IntegrityError, transaction
 from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.core.lock_order import lock_domain_parent
 from apps.devices.errors_printers import PrinterConflict
 from apps.devices.models import Device, DeviceCommand, PrinterDeviceBinding, PrinterJob
 from apps.devices.printer_access import authorize_staff, lock_printer_tenant, scope_printers
+from apps.devices.report_replay import binding_generation
 from apps.devices.services_printer_events import record
 from apps.machines.models import Machine, MachineServiceRequest
 
@@ -25,11 +27,17 @@ def create_job(actor, makerspace_id, *, binding_id, service_request_id, external
             if device is None or binding is None:
                 raise NotFound()
             authorize_staff(actor, makerspace_id, binding.machine)
-            request = MachineServiceRequest.objects.select_for_update().filter(pk=service_request_id, makerspace=makerspace).first()
+            request = lock_domain_parent(
+                (makerspace.pk,), MachineServiceRequest.objects.filter(pk=service_request_id),
+                role="lock_only", pii_tenants=(),
+            ).first()
             if (request is None or request.status != MachineServiceRequest.Status.IN_PROGRESS or
                 request.assigned_machine_id is None or request.assigned_machine_id != binding.machine_id):
                 raise ValidationError(gettext("An in-progress request assigned to this printer is required."))
-            machine = Machine.objects.select_for_update().filter(pk=request.assigned_machine_id, makerspace=makerspace).first()
+            machine = lock_domain_parent(
+                (makerspace.pk,), Machine.objects.filter(pk=request.assigned_machine_id),
+                role="lock_only", pii_tenants=(),
+            ).first()
             if machine is None:
                 raise ValidationError(gettext("Machine belongs to a different makerspace."))
             binding = PrinterDeviceBinding.objects.select_for_update().filter(pk=binding_id, makerspace=makerspace, device=device).first()
@@ -45,7 +53,8 @@ def create_job(actor, makerspace_id, *, binding_id, service_request_id, external
                 machine=machine, service_request=request, machine_id_snapshot=machine.pk,
                 machine_name=machine.name, service_request_id_snapshot=request.pk,
                 service_request_name=f"Request {request.pk}", external_job_id=external_job_id)
-            record(makerspace, device, "printer_job_created", actor=actor, job=job, command=command)
+            record(makerspace, device, "printer_job_created", actor=actor, job=job, command=command,
+                   binding_scope=binding_generation(binding, device.key_version))
             return job
     except IntegrityError as exc:
         raise PrinterConflict(gettext("External job or active request already has a printer job.")) from exc

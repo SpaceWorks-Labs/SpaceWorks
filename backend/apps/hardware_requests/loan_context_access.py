@@ -6,12 +6,11 @@ from apps.accounts import rbac
 from apps.accounts.staff_identity import is_person, is_platform
 from apps.hardware_requests.models import HardwareRequest, PublicToolLoan
 from apps.makerspaces.guards import require_feature, require_module
-
-MAX_SAFE = 9007199254740991
+from apps.constants import MAX_SAFE_JSON_INTEGER
 
 
 def safe_id(value):
-    if type(value) is not int or not 1 <= value <= MAX_SAFE:
+    if type(value) is not int or not 1 <= value <= MAX_SAFE_JSON_INTEGER:
         raise NotFound()
     return value
 

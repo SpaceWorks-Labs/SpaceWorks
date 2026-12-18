@@ -10,6 +10,7 @@ from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem
 from apps.makerspaces.models import MembershipTerm
 from apps.makerspaces.models_loan_policy import MakerspaceLoanPolicy
 from apps.makerspaces.platform import feature_enabled, module_enabled
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 
 def _borrower_caps(makerspace, borrower):
@@ -31,16 +32,19 @@ def _borrower_caps(makerspace, borrower):
 
 
 def _active_loans(makerspace, borrower, contact_key=""):
-    active = rbac.scope_by_borrower(borrower, HardwareRequest.objects.all(), makerspace=makerspace).filter(
-        status__in=[HardwareRequest.Status.ISSUED, HardwareRequest.Status.PARTIALLY_RETURNED],
-    )
-    return active.filter(anonymous_payload_fingerprint=contact_key) if contact_key else active
+    requests = HardwareRequest.objects.filter(status__in=ACTIVE_LOAN_STATUSES)
+    if contact_key and borrower is not None and borrower.pk == makerspace.anonymous_requester_id:
+        # The workflow has confirmed this contact. The shared principal is deliberately inactive.
+        return rbac.scope_verified_tenant(requests, makerspace).filter(
+            requester=borrower, anonymous_payload_fingerprint=contact_key,
+        ).exclude(anonymous_idempotency_key_fingerprint="")
+    requests = rbac.scope_by_borrower(borrower, requests, makerspace=makerspace)
+    return requests.filter(anonymous_payload_fingerprint=contact_key) if contact_key else requests
 
 
-def _outstanding_items(makerspace, borrower, active):
-    items = rbac.scope_by_borrower(
-        borrower, HardwareRequestItem.objects.all(), makerspace=makerspace,
-        field="request__makerspace_id", owner_field="request__requester",
+def _outstanding_items(makerspace, active):
+    items = rbac.scope_verified_tenant(
+        HardwareRequestItem.objects.all(), makerspace, field="request__makerspace_id",
     ).filter(request__in=active)
     return items.aggregate(total=Sum(
         F("issued_quantity") - F("returned_quantity") - F("damaged_quantity") - F("missing_quantity"),
@@ -63,7 +67,7 @@ def enforce_borrow_limits(makerspace, borrower, incoming_quantity, *, contact_ke
     active = _active_loans(makerspace, borrower, contact_key)
     if max_active and active.count() >= max_active:
         raise ValidationError({"code": "loan_limit", "detail": gettext("The borrower has reached the active-loan limit.")})
-    outstanding = _outstanding_items(makerspace, borrower, active)
+    outstanding = _outstanding_items(makerspace, active)
     if max_items and outstanding + incoming_quantity > max_items:
         raise ValidationError({"code": "item_limit", "detail": gettext("This handover exceeds the borrower item limit.")})
 
@@ -79,7 +83,7 @@ def borrower_allowance(makerspace, borrower):
     max_active, max_items = _borrower_caps(makerspace, borrower)
     active = _active_loans(makerspace, borrower)
     return {"active_loans": {"used": active.count(), "limit": max_active or None},
-            "items_out": {"used": _outstanding_items(makerspace, borrower, active), "limit": max_items or None}}
+            "items_out": {"used": _outstanding_items(makerspace, active), "limit": max_items or None}}
 
 
 def enforce_request_borrow_limits(request, rejects_by_item=None, *, lines=None):

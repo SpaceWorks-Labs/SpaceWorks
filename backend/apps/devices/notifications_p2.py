@@ -26,10 +26,9 @@ def eligible(envelope):
 
 
 @safe_notification
-def notify_device_state(makerspace, device, event, *, now):
-    edge = scoped(DeviceEvent, makerspace.pk).filter(
-        device=device, event_type=EDGE_TYPES[event],
-    ).order_by("-created_at", "-pk").first()
+def notify_device_state(makerspace, device, event, *, now, edge_id=None):
+    edges = scoped(DeviceEvent, makerspace.pk).filter(device=device, event_type=EDGE_TYPES[event])
+    edge = (edges.filter(pk=edge_id) if edge_id is not None else edges.order_by("-created_at", "-pk")).first()
     if edge is None:
         raise ValueError("Device state notification requires its immutable edge")
     context = {"device": bag(id=str(device.pk), name=edge.device_name, kind=device.kind,

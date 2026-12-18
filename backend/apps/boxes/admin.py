@@ -3,6 +3,7 @@ from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.db import transaction
+from django.http import Http404
 from django.template.response import TemplateResponse
 from django.utils.safestring import mark_safe
 from rest_framework.exceptions import APIException
@@ -97,6 +98,7 @@ class QrRebindAdminForm(forms.Form):
 @admin.register(Box)
 class BoxAdmin(CapacityAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
     quota_key = "boxes"
+    capacity_lock_role = "write"
     list_display = ("label", "makerspace", "parent", "code", "is_active", "updated_at")
     list_filter = ("makerspace", "is_active")
     search_fields = ("label", "code", "location")
@@ -147,6 +149,9 @@ class QrCodeAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
     def revoke_selected(self, request, queryset):
         succeeded, skipped = 0, 0
         for qr in queryset:
+            if qr.target_type == QrCode.TargetType.MEMBER_CARD:
+                skipped += 1
+                continue
             try:
                 revoke_qr_code(request.user, qr)
             except APIException as exc:
@@ -190,10 +195,12 @@ class QrCodeAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
                 result = rebind_qr_target(request.user, qr.pk, serializer.validated_data)
         except APIException as exc:
             self.message_user(request, _api_exception_message(exc), level=messages.ERROR)
+        except Http404:
+            self.message_user(request, gettext("QR code is no longer available. Refresh and try again."), level=messages.ERROR)
         else:
             self.message_user(
                 request,
-                f"Rebound QR {result.qr.payload}.",
+                f"Rebound QR {label_value(result.qr)}.",
                 level=messages.SUCCESS,
             )
         return None

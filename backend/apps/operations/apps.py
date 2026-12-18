@@ -7,6 +7,7 @@ class OperationsConfig(AppConfig):
 
     def ready(self):
         from django.conf import settings
+        from .cloud_jobs import outcomes  # noqa: F401 - register scheduler checks
         if getattr(settings, "SPACEWORKS_DEPLOYMENT_MODE", "host") == "managed":
             from .cloud_runtime import install
             install()

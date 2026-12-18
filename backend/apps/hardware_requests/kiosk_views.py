@@ -106,8 +106,7 @@ UPLOAD_ERRORS = {
 class KioskEvidencePrepareView(_KioskView):
     @extend_schema(tags=TAGS, summary="Presign a direct-to-staging evidence upload",
                    request=KioskEvidencePrepareSerializer, parameters=[LEASE_HEADER_PARAM],
-                   responses={201: EvidenceUrlResponseSerializer, **ERRORS, **UPLOAD_ERRORS,
-                              503: OpenApiResponse(ErrorSerializer, description="Storage unavailable.")})
+                   responses={201: EvidenceUrlResponseSerializer, **ERRORS, **UPLOAD_ERRORS})
     def post(self, request, public_token, *args, **kwargs):
         serializer = KioskEvidencePrepareSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

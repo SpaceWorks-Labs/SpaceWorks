@@ -16,7 +16,7 @@ from apps.devices.services_enrollment import (
     revoke_open_enrollments,
 )
 from apps.devices.services_events import EventType, record_device_event
-from apps.devices.services_locks import lock_tenant
+from apps.devices.services_locks import lock_tenant, require_staff_device_management
 
 UPDATABLE_FIELDS = ("name", "offline_threshold_seconds")
 
@@ -24,6 +24,7 @@ UPDATABLE_FIELDS = ("name", "offline_threshold_seconds")
 def create_device(actor, makerspace_id, *, kind, name, offline_threshold_seconds=300):
     with transaction.atomic():
         makerspace = lock_tenant(makerspace_id)
+        require_staff_device_management(actor, makerspace.pk)
         from apps.managed_hosting.extra_quotas import check_extra_quota
         check_extra_quota(makerspace, "devices")  # decision 284: typed 409 devices_quota_reached
         if kind == Device.Kind.ADAPTER:  # decision 312: 404 while the switch is off; own limit key
@@ -46,7 +47,8 @@ def update_device(actor, device_id, changes):
     makerspace_id = _device_makerspace_id(device_id)
     with transaction.atomic():
         makerspace = lock_tenant(makerspace_id)
-        device = Device.objects.select_for_update().get(pk=device_id)
+        require_staff_device_management(actor, makerspace.pk)
+        device = Device.objects.select_for_update().get(pk=device_id, makerspace=makerspace)
         diff = {
             field: {"before": getattr(device, field), "after": value}
             for field, value in changes.items()
@@ -67,7 +69,8 @@ def revoke_device(actor, device_id):
     makerspace_id = _device_makerspace_id(device_id)
     with transaction.atomic():
         makerspace = lock_tenant(makerspace_id)
-        device = Device.objects.select_for_update().get(pk=device_id)
+        require_staff_device_management(actor, makerspace.pk)
+        device = Device.objects.select_for_update().get(pk=device_id, makerspace=makerspace)
         if device.status == Device.Status.REVOKED:
             return device
         now = timezone.now()

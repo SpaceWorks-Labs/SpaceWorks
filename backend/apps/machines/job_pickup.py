@@ -20,4 +20,5 @@ def normalize(code):
 
 
 def matches(row, code):
-    return bool(row.pickup_code) and secrets.compare_digest(row.pickup_code, normalize(code))
+    normalized = normalize(code)
+    return bool(row.pickup_code) and normalized.isascii() and secrets.compare_digest(row.pickup_code, normalized)

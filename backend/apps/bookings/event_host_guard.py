@@ -1,4 +1,4 @@
-"""A member booker cancelling a room that hosts an event must be told, and confirm (decision 223 (m)).
+"""Require member confirmation before cancelling an event-linked booking (decision 223 (m)).
 
 The label comes from `event_labels` (Bookings' only seam into events), so it is empty while the
 events app is tombstoned or the space's `events` module is off. The event title is shown only
@@ -10,6 +10,7 @@ organizers are always notified (`event_link_notices`).
 from rest_framework.exceptions import APIException
 from django.utils.translation import gettext
 from apps.audit import services as audit
+from apps.audit.constants import BOOKING_EVENT_ROOM_CANCELLED_ACTION
 
 CODE = "booking_hosts_event"
 
@@ -41,5 +42,5 @@ def require_confirmation(booking, actor, confirmed):
 
 def record_confirmed(booking, actor, label):
     if label is not None:
-        audit.record(actor, "booking.cancelled_event_room_confirmed", makerspace=booking.space.makerspace,
+        audit.record(actor, BOOKING_EVENT_ROOM_CANCELLED_ACTION, makerspace=booking.space.makerspace,
                      target=booking, meta={"booking_id": booking.pk})

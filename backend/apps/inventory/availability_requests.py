@@ -67,7 +67,7 @@ def reserve_for_request(request):
         )
 
 
-def assert_individual_assets_available(product, required_qty):
+def assert_individual_assets_available(product, required_qty, *, available_assets=None):
     """Fail fast when quantity buckets outpace serialized asset rows.
 
     Individual-mode asset rows only flip AVAILABLE->ISSUED at handover, so a unit
@@ -80,10 +80,11 @@ def assert_individual_assets_available(product, required_qty):
     if product.tracking_mode != TrackingMode.INDIVIDUAL or required_qty <= 0:
         return
 
-    available_assets = InventoryAsset.objects.filter(
-        product_id=product.pk,
-        status=InventoryAsset.Status.AVAILABLE,
-    ).count()
+    if available_assets is None:
+        available_assets = InventoryAsset.objects.filter(
+            product_id=product.pk,
+            status=InventoryAsset.Status.AVAILABLE,
+        ).count()
     already_reserved = max(int(getattr(product, "reserved_quantity", 0) or 0), 0)
     if available_assets < required_qty + already_reserved:
         raise InsufficientStock(

@@ -17,8 +17,9 @@ from rest_framework.views import APIView
 from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin
 from apps.accounts.pii_presentation import require_pii_access
 from apps.audit.services import record
+from apps.core.lock_order import lock_makerspaces
 from apps.evidence.storage import StorageUnavailable
-from apps.managed_hosting.extra_quotas import check_extra_quota, check_extra_quota_locked
+from apps.managed_hosting.extra_quotas import check_extra_quota
 from apps.openapi_errors import errors
 from apps.tenant_migration.gate_runtime import tenant_write
 
@@ -34,10 +35,10 @@ from .report_request_contract import PREVIEW_PARAMETERS
 from .report_render_throttles import ReportRenderThrottle
 from .tasks_report_schedules import run_report_export_task
 from .views_reports import _report_context_with_sources
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 
 
 logger = logging.getLogger(__name__)
-NO_STORE = {"Cache-Control": "private, no-store"}
 PARAMETERS = [
     *(param for param in PREVIEW_PARAMETERS if param.name != "limit"),
     OpenApiParameter("format", str, enum=["csv", "xlsx", "pdf"]),
@@ -85,7 +86,7 @@ class ReportEstimateView(APIView):
                    parameters=PARAMETERS, responses={200: ReportEstimateSerializer, **errors(400, 401, 403, 404, 429)})
     def get(self, request, makerspace_id, report_key):
         space, definition = _report_context_with_sources(request, makerspace_id, report_key, for_export=True)
-        return Response(estimate_rows(request, definition, space), headers=NO_STORE)
+        return Response(estimate_rows(request, definition, space), headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class AggregateReportEstimateView(APIView):
@@ -96,7 +97,7 @@ class AggregateReportEstimateView(APIView):
                    parameters=PARAMETERS, responses={200: ReportEstimateSerializer, **errors(400, 401, 403, 404, 429)})
     def get(self, request, report_key):
         definition, context = aggregate_context(request, report_key)
-        return Response(estimate_rows(request, definition, platform_context=context), headers=NO_STORE)
+        return Response(estimate_rows(request, definition, platform_context=context), headers=PRIVATE_NO_STORE_HEADERS)
 
 
 def _export_definition(request, makerspace_id, report_key):
@@ -128,7 +129,7 @@ class ReportExportJobCreateView(APIView):
         if jobs.filter(status="ready").exists():
             visible |= Q(status="ready", disclosure_signature=disclosure_signature(request.user, space, definition))
         recent = jobs.filter(visible).order_by("-created_at")[:5]
-        return Response({"results": ReportExportJobSerializer(recent, many=True).data}, headers=NO_STORE)
+        return Response({"results": ReportExportJobSerializer(recent, many=True).data}, headers=PRIVATE_NO_STORE_HEADERS)
 
     @extend_schema(tags=["Reports"], summary="Queue a report export",
                    request=None, parameters=PARAMETERS,
@@ -146,7 +147,7 @@ class ReportExportJobCreateView(APIView):
                 # The scheduled sweep will pick up the persisted job.
                 logger.exception("report_export_dispatch_failed", extra={"job_id": str(job.pk)})
         transaction.on_commit(start, robust=True)
-        return Response(ReportExportJobSerializer(job).data, status=202, headers=NO_STORE)
+        return Response(ReportExportJobSerializer(job).data, status=202, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 @extend_schema_view(get=extend_schema(operation_id="api_v1_admin_reports_export_jobs_list"))
@@ -181,7 +182,7 @@ class ReportExportJobDetailView(APIView):
                    responses={200: ReportExportJobSerializer, **errors(401, 403, 404, 409)})
     def get(self, request, report_key, job_id, makerspace_id=None):
         _, job = _owned_job(request, makerspace_id, report_key, job_id)
-        return Response(ReportExportJobSerializer(job).data, headers=NO_STORE)
+        return Response(ReportExportJobSerializer(job).data, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class AggregateReportExportJobDetailView(ReportExportJobDetailView):
@@ -193,6 +194,7 @@ def _ready_job(request, makerspace_id, report_key, job_id):
     # Check ownership and admission before taking a tenant write boundary.
     _owned_job(request, makerspace_id, report_key, job_id, verify_file=False)
     with tenant_write(makerspace_id) if makerspace_id is not None else transaction.atomic():
+        lock_makerspaces((makerspace_id,), role="write", serialize=True)
         space, job = _owned_job(request, makerspace_id, report_key, job_id, lock=True)
         if job.status != "ready":
             raise ReportExportConflict("report_export_not_ready", gettext("The export file is not ready."))
@@ -218,7 +220,7 @@ class ReportExportJobTicketView(APIView):
             job.save(update_fields=["download_tickets"])
             record(request.user, "report.export_download_authorized", makerspace=space, target=job,
                    meta={"report_key": report_key})
-        return Response({"ticket": str(token)}, headers=NO_STORE)
+        return Response({"ticket": str(token)}, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class AggregateReportExportJobTicketView(ReportExportJobTicketView):
@@ -263,7 +265,7 @@ class ReportExportJobDownloadView(APIView):
                 if ticket_id is not None and job.download_tickets.get(ticket_id, 0) <= timezone.now().timestamp():
                     raise invalid_ticket()
                 if space is not None:
-                    check_extra_quota_locked(space, QUOTA)
+                    check_extra_quota(space, QUOTA)
                 fmt = job.parameters["format"]
                 body = open_report_stream(job.object_key)
                 if ticket_id is not None:
@@ -273,14 +275,14 @@ class ReportExportJobDownloadView(APIView):
                        meta={"report_key": report_key, "format": fmt, "filters": job.parameters})
         except StorageUnavailable:
             return Response({"code": "storage_unavailable", "detail": gettext("The report file is temporarily unavailable.")},
-                            status=503, headers=NO_STORE)
+                            status=503, headers=PRIVATE_NO_STORE_HEADERS)
         except BaseException:
             if body is not None:
                 body.close()
             raise
         prefix = "all-makerspaces-" if makerspace_id is None else ""
         response = FileResponse(body, as_attachment=True, filename=f"{prefix}{report_key}.{fmt}", content_type=CONTENT_TYPES[fmt],
-                                headers=NO_STORE)
+                                headers=PRIVATE_NO_STORE_HEADERS)
         response["Content-Length"] = str(job.size_bytes)
         return response
 

@@ -16,6 +16,8 @@ from django.utils import timezone
 from apps.accounts import rbac
 from apps.makerspaces.local_time import local_day_bounds, to_local
 from apps.makerspaces.platform import feature_enabled, module_enabled
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
+from apps.makerspaces.constants import MACHINES_MAINTENANCE
 
 logger = logging.getLogger(__name__)
 A = rbac.Action
@@ -32,7 +34,7 @@ def _scope(actor, queryset, field="makerspace_id"):
 def lending(actor, space, now):
     from apps.hardware_requests.models import HardwareRequest, PublicToolLoan
     from apps.operations.dashboard_due_back import due_back_counts, stock_health_counts
-    from apps.operations.models import StocktakeSession
+    from apps.operations.stocktake_discipline import approvable_stocktakes
     from apps.hardware_requests.models import PublicProblemReport
 
     if not feature_enabled(space, "loans.enabled"):
@@ -48,7 +50,7 @@ def lending(actor, space, now):
     if can(A.RETURN_REQUEST) or can(A.VIEW_INVENTORY):
         direct = _scope(actor, PublicToolLoan.objects.filter(makerspace=space, returned_at__isnull=True))
         overdue = requests.filter(
-            status__in=("issued", "partially_returned"), return_due_at__lt=now,
+            status__in=ACTIVE_LOAN_STATUSES, return_due_at__lt=now,
         ).exclude(pk__in=direct.values("request_id")).count() + direct.filter(due_at__lt=now).count()
         due = due_back_counts(actor, space, now)
         out += [item("overdue_loans", overdue, "ledger", overdue="true"),
@@ -60,10 +62,15 @@ def lending(actor, space, now):
                     makerspace=space, resolved_at__isnull=True)).count(), "needsfix", section="problems"),
                 item("true_low_stock", health["true_low_stock"], "inventory", low_stock="true"),
                 item("in_repair", health["in_repair"], "needsfix")]
-        if module_enabled(space, "stocktake"):
-            out.append(item("stocktakes_awaiting_approval", _scope(actor, StocktakeSession.objects.filter(
-                makerspace=space, status=StocktakeSession.Status.COMPLETED)).count(), "stocktake", status="completed"))
+        if module_enabled(space, "stocktake") and can(A.MANAGE_MAKERSPACE) and can(A.EDIT_INVENTORY):
+            out.append(item("stocktakes_awaiting_approval", approvable_stocktakes(actor, space).count(),
+                            "stocktake", status="completed"))
     return out
+
+
+def scope_machine_job_members(rows, actor, space_id):
+    from apps.makerspaces.member_unit_scope import narrow_user_queryset
+    return narrow_user_queryset(rows, actor, space_id, "requester_id", A.MANAGE_MACHINES)
 
 
 def machines(actor, space, now):
@@ -81,10 +88,11 @@ def machines(actor, space, now):
         if module_enabled(space, "machine_service"):
             jobs = role_scope.scoped_service_requests(
                 actor, _scope(actor, MachineServiceRequest.objects.filter(makerspace=space)), [space.pk])
+            jobs = scope_machine_job_members(jobs, actor, space.pk)
             for key, status in (("jobs_to_review", "pending"), ("jobs_in_progress", "in_progress"),
                                 ("jobs_awaiting_collection", "completed")):
                 out.append(item(key, jobs.filter(status=status).count(), "machines", work_queue=key))
-        if feature_enabled(space, "machines.maintenance"):
+        if feature_enabled(space, MACHINES_MAINTENANCE):
             from apps.maintenance.models import MaintenanceSchedule
             schedules = MaintenanceSchedule.objects.filter(
                 machine__in=fleet, is_active=True, next_due__lt=to_local(space, now).date())
@@ -131,7 +139,7 @@ def events(actor, space, now):
 def bookings(actor, space, now):
     from apps.bookings.models import Booking
     from apps.bookings.models_departure import BookingIssue
-    from apps.maintenance.models import RoomOutage
+    from .dashboard_programmes import _room_outages_week
 
     if not (module_enabled(space, "bookings") and rbac.can(actor, A.MANAGE_BOOKINGS, space.pk)):
         return []
@@ -146,8 +154,7 @@ def bookings(actor, space, now):
            item("open_booking_issues", rbac.scope_by_action(actor, A.MANAGE_BOOKINGS, BookingIssue.objects.filter(
                makerspace=space, resolved_at__isnull=True), field="makerspace_id").count(), "bookings", view="issues")]
     if feature_enabled(space, "bookings.room_maintenance"):
-        out.append(item("room_outages_week", RoomOutage.objects.filter(
-            makerspace=space, ended_at__isnull=True, started_at__lt=now + timedelta(days=7)).count(), "bookings"))
+        out.append(item("room_outages_week", _room_outages_week(space, actor, now=now), "bookings"))
     return out
 
 
@@ -169,19 +176,25 @@ def people(actor, space, now):
 
     if not rbac.can(actor, A.MANAGE_MEMBERS, space.pk):
         return []
-    scope = lambda qs: rbac.scope_by_action(actor, A.MANAGE_MEMBERS, qs, field="makerspace_id")  # noqa: E731
+    from apps.makerspaces.member_unit_scope import narrow_by_unit_lookup, narrow_user_queryset
+
+    def scope(rows, lookup, *, by_unit=False):
+        rows = rbac.scope_by_action(actor, A.MANAGE_MEMBERS, rows, field="makerspace_id")
+        narrow = narrow_by_unit_lookup if by_unit else narrow_user_queryset
+        return narrow(rows, actor, space.pk, lookup, A.MANAGE_MEMBERS)
+
     out = [item("membership_requests", scope(MembershipRequest.objects.filter(
-        makerspace=space, kind="request", state__in=("requested", "awaiting_vouches", "awaiting_payment"))).count(),
-        "members", section="requests"),
+        makerspace=space, kind="request", state__in=("requested", "awaiting_vouches", "awaiting_payment")),
+        "unit_choice__unit__path", by_unit=True).count(), "members", section="requests"),
         item("erasure_requests", scope(MembershipErasureRequest.objects.filter(
-            makerspace=space, status="requested")).count(), "members", section="tools")]
+            makerspace=space, status="requested"), "membership__user_id").count(), "members", section="tools")]
     if feature_enabled(space, "membership.guest_passes"):
         today = to_local(space, now).date()
         out.append(item("guest_passes_today", scope(GuestPass.objects.filter(
-            makerspace=space, status__in=GuestPass.LIVE_STATUSES, pass_date=today)).count(), "members", section="guests"))
+            makerspace=space, status__in=GuestPass.LIVE_STATUSES, pass_date=today), "holder_id").count(), "members", section="guests"))
     if feature_enabled(space, "membership.volunteer_credit"):
         out.append(item("volunteer_hours_pending", scope(VolunteerHourEntry.objects.filter(
-            makerspace=space, status="pending")).count(), "members", section="volunteering"))
+            makerspace=space, status="pending"), "member_id").count(), "members", section="volunteering"))
     return out
 
 
@@ -221,19 +234,20 @@ def build_attention(actor, space, *, area=None, now=None):
     """`{"areas": [...], "waiting": [...], "errors": [...]}` for one actor in one space."""
     now = now or timezone.now()
     areas, errors = [], []
+    from apps.operations.dashboard_attention_wiring import EXTRAS
+
     for key, builder in AREAS:
         if area and key != area:
             continue
-        try:
-            items = builder(actor, space, now)
-            from apps.operations.dashboard_attention_wiring import EXTRAS  # decision 976: presence, to-buy, supervised
-            if key in EXTRAS:
-                items = [*items, *EXTRAS[key](actor, space, now)]
-        except Exception as exc:  # one failing area must not blank the whole home (U13)
-            logger.error("Attention counter failed", extra={"makerspace_id": space.pk, "area": key,
-                                                            "error_type": type(exc).__name__}, exc_info=True)
-            errors.append(key)
-            continue
+        items = []
+        for counter in filter(None, (builder, EXTRAS.get(key))):
+            try:
+                items.extend(counter(actor, space, now))
+            except Exception as exc:
+                logger.error("Attention counter failed", extra={"makerspace_id": space.pk, "area": key,
+                                                                "error_type": type(exc).__name__})
+                if key not in errors:
+                    errors.append(key)
         if items:
             areas.append({"key": key, "total": sum(row["count"] for row in items), "items": items})
     waiting = sorted(({"area": group["key"], **row} for group in areas for row in group["items"] if row["count"]),

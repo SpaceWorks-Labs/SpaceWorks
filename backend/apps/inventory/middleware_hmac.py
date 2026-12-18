@@ -33,6 +33,7 @@ from apps.inventory.middleware_observability import (
     failure_reason,
     set_failure_reason,
 )
+from apps.constants import PRIVATE_NO_STORE
 
 logger = logging.getLogger("apps.inventory.middleware")
 LEGACY_NONCE_WARNING_EVENT = "api_client_nonce_missing_legacy"
@@ -78,7 +79,7 @@ class FrontendHMACMiddleware(PublishableKeyMixin, ClientScopeMixin):
     @staticmethod
     def _hidden_target_response():
         response = JsonResponse({"detail": str(NotFound().detail), "code": "not_found"}, status=404)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         response["Referrer-Policy"] = "no-referrer"
         patch_vary_headers(response, ("Cookie",))
         return response
@@ -130,9 +131,9 @@ class FrontendHMACMiddleware(PublishableKeyMixin, ClientScopeMixin):
 
         if is_calendar_feed_bearer_path(request.path_info):
             return False
-        return requires_signed_read(request.path_info) or any(
-            request.path.startswith(p) for p in settings.HMAC_PROTECTED_PATH_PREFIXES
-        )
+        prefixes = tuple(settings.HMAC_PROTECTED_PATH_PREFIXES)
+        return (requires_signed_read(request.path_info) or request.path_info.startswith(prefixes)
+                or request.path.startswith(prefixes))
 
     def _is_valid(self, request):
         request._api_client_signed_target_hidden = False
@@ -153,6 +154,9 @@ class FrontendHMACMiddleware(PublishableKeyMixin, ClientScopeMixin):
             signature = request.headers.get("X-Signature", "")
             nonce = request.headers.get("X-Nonce", "")
             if not (client_id and timestamp and signature):
+                return False
+            if not signature.isascii():
+                set_failure_reason(request, BAD_SIGNATURE)
                 return False
             client = ApiClient.objects.filter(
                 client_id=client_id, is_active=True

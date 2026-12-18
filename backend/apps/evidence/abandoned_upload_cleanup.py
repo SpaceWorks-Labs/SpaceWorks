@@ -177,7 +177,12 @@ def _sweep_makerspace(makerspace, *, now, run_id, batch_size, summary, window):
                 outcomes=outcomes, run_id=run_id,
             )
         except Exception as exc:  # per-photo isolation keeps the bounded sweep moving
-            release(current, exc)
+            try:
+                release(current, exc)
+            except Exception as release_error:
+                raise_if_fenced(release_error)
+                logger.warning("evidence_abandoned_upload_release_failed", extra={"evidence_id": current.evidence_id},
+                               exc_info=log_traceback())
             raise_if_fenced(exc)
             summary["photos_failed"] += 1
             logger.warning(

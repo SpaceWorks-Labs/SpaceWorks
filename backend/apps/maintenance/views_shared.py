@@ -1,3 +1,4 @@
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.pagination import PageNumberPagination
@@ -7,13 +8,14 @@ from apps.accounts import rbac
 from apps.admin_api.machine_access import refuse_without_machine_authority
 from apps.machines import access
 from apps.machines.models import Machine
-from apps.makerspaces.folded_capabilities import MACHINES_MAINTENANCE, require_capability
+from apps.makerspaces.folded_capabilities import require_capability
 from apps.makerspaces.models import Makerspace
 from apps.maintenance.models import (
     MaintenanceLog,
     MaintenanceLogDocument,
     MaintenanceSchedule,
 )
+from apps.makerspaces.constants import MACHINES_MAINTENANCE
 
 
 class MaintenancePagination(PageNumberPagination):
@@ -42,9 +44,11 @@ def resolve_collection(actor, makerspace_id, machine_id, *, manage=False):
     )
     base = Machine.objects.select_related("makerspace", "machine_type")
     scoped = access.scope_machines_for_actor(actor, base)
-    if not scoped.filter(pk=machine_id, makerspace=makerspace).exists():
+    try:
+        machine = get_object_or_404(scoped, pk=machine_id, makerspace=makerspace)
+    except Http404:
         _hidden_machine_refusal(actor, base.filter(pk=machine_id, makerspace=makerspace).first())
-    machine = get_object_or_404(scoped, pk=machine_id, makerspace=makerspace)
+        raise
     require_capability(makerspace, MACHINES_MAINTENANCE)
     require_machine_access(actor, machine, manage=manage)
     return machine
@@ -57,10 +61,12 @@ def resolve_schedule(actor, pk, *, manage=True):
     rows = rbac.scope_by_makerspace(actor, MaintenanceSchedule.objects.select_related(
         "machine", "machine__makerspace", "machine__machine_type",
     ), makerspace_field="machine__makerspace_id")
-    if not rows.filter(machine__in=machines, pk=pk).exists():
+    try:
+        schedule = get_object_or_404(rows.filter(machine__in=machines), pk=pk)
+    except Http404:
         hidden = rows.filter(pk=pk).first()
         _hidden_machine_refusal(actor, hidden.machine if hidden else None)
-    schedule = get_object_or_404(rows.filter(machine__in=machines), pk=pk)
+        raise
     require_capability(schedule.machine.makerspace, MACHINES_MAINTENANCE)
     require_machine_access(actor, schedule.machine, manage=manage)
     return schedule
@@ -71,10 +77,12 @@ def resolve_log(actor, pk):
     rows = rbac.scope_by_makerspace(actor, MaintenanceLog.objects.select_related(
         "machine", "machine__makerspace", "machine__machine_type",
     ), makerspace_field="machine__makerspace_id")
-    if not rows.filter(machine__in=machines, pk=pk).exists():
+    try:
+        log = get_object_or_404(rows.filter(machine__in=machines), pk=pk)
+    except Http404:
         hidden = rows.filter(pk=pk).first()
         _hidden_machine_refusal(actor, hidden.machine if hidden else None)
-    log = get_object_or_404(rows.filter(machine__in=machines), pk=pk)
+        raise
     require_capability(log.machine.makerspace, MACHINES_MAINTENANCE)
     require_machine_access(actor, log.machine, manage=False)
     return log
@@ -86,10 +94,12 @@ def resolve_document(actor, pk, *, manage=False):
         "log", "log__machine", "log__machine__makerspace",
         "log__machine__machine_type",
     ), makerspace_field="log__machine__makerspace_id")
-    if not rows.filter(log__machine__in=machines, pk=pk).exists():
+    try:
+        document = get_object_or_404(rows.filter(log__machine__in=machines), pk=pk)
+    except Http404:
         hidden = rows.filter(pk=pk).first()
         _hidden_machine_refusal(actor, hidden.log.machine if hidden else None)
-    document = get_object_or_404(rows.filter(log__machine__in=machines), pk=pk)
+        raise
     require_capability(document.log.machine.makerspace, MACHINES_MAINTENANCE)
     require_machine_access(actor, document.log.machine, manage=manage)
     return document

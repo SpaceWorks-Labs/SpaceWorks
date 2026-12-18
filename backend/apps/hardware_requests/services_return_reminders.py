@@ -12,6 +12,7 @@ from apps.hardware_requests import notifications
 from apps.hardware_requests.models import HardwareRequest
 from apps.notifications.emit import emit_notification
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 
 RETRY_DELAY = timedelta(hours=24)
@@ -31,6 +32,8 @@ def run_return_reminders(*, now=None, limit=200) -> dict:
 
 
 def _run_legacy_return_reminders(*, now=None, limit=200) -> dict:
+    from apps.core.lock_order import lock_makerspaces
+
     now = now or timezone.now()
     limit = max(int(limit), 1)
     # Keep frozen/not-restored tenants in the RBAC scan so the gate counts skips.
@@ -57,6 +60,7 @@ def _run_legacy_return_reminders(*, now=None, limit=200) -> dict:
             # Claim and durable notification intent share a transaction. Broker
             # failures are recovered by the outbox, never by re-sending a new intent.
             with transaction.atomic():
+                lock_makerspaces((hardware_request.makerspace_id,), role="write", serialize=True)
                 claimed = _legacy_rows(now).filter(
                     pk=hardware_request.pk, return_due_at=hardware_request.return_due_at,
                 ).update(
@@ -98,6 +102,6 @@ def _legacy_rows(now):
     return rbac.scope_for_scheduled_work(HardwareRequest.objects.all()).filter(
         makerspace__loan_policy__isnull=True,
         makerspace_id__in=live_space_ids(("request_workflow", "loans.enabled")),
-        status__in=[HardwareRequest.Status.ISSUED, HardwareRequest.Status.PARTIALLY_RETURNED],
+        status__in=list(ACTIVE_LOAN_STATUSES),
         return_due_at__lte=now, return_reminder_sent_at__isnull=True,
     ).filter(Q(return_reminder_retry_at__isnull=True) | Q(return_reminder_retry_at__lte=now))

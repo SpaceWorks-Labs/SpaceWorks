@@ -71,6 +71,7 @@ def build_payment_message(makerspace, reminder, now, local_tz):
 
 @transaction.atomic
 def dispatch_payment_message(makerspace, reminder, message, now, local_tz):
+    from apps.integrations.notify import NotificationResult
     from apps.makerspaces.membership_admission_notifications import notify_admission
 
     request = _current_request(makerspace, reminder, now)
@@ -79,6 +80,7 @@ def dispatch_payment_message(makerspace, reminder, message, now, local_tz):
         from .notifications_p2 import finish_reminder
         finish_reminder(makerspace, reminder, now, result)
         return result
+    return NotificationResult(scheduled=False)
 
 
 MEMBERSHIP_PAYMENT_SOURCE = ReminderSource(

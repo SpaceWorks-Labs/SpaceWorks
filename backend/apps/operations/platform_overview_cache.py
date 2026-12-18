@@ -41,13 +41,13 @@ def compute_and_store(window, include_excluded):
     key = cache_key(window, include_excluded)
     try:
         data = build_platform_overview(window, include_excluded=include_excluded)
+        _safe(cache.set, key, data, READY_TTL_SECONDS)
     except Exception:
         logger.exception("platform_overview.compute_failed")
         _safe(cache.set, key, FAILED, FAILED_TTL_SECONDS)
         raise
     finally:
         _safe(cache.delete, f"{key}:lock")
-    _safe(cache.set, key, data, READY_TTL_SECONDS)
     return data
 
 

@@ -17,6 +17,8 @@ class PeriodicTask:
     writer: str = "cron"
     heavy: bool = False
     critical: bool = False
+    idempotent: bool = True
+    reconcile_hook: str = ""
     free_policy: str = "bounded_adapter_required"
 
     def resolve(self):
@@ -68,6 +70,7 @@ LEGACY_ENTRIES = (
     ("canonical-messaging-retention", "apps.integrations.tasks_messaging.canonical_retention_task", 60),
     ("messaging-credential-wipe", "apps.integrations.tasks_messaging_settings.wipe_messaging_credentials_task", 1440),
     ("inventory-stock-snapshot", "apps.inventory.tasks.snapshot_stock_task", 1440),
+    ("bulk-import-retention", "apps.admin_api.tasks.purge_expired_import_payloads", 1440),
     ("member-push-recovery", "apps.notifications.tasks.sweep_member_push", 5),
     ("purge-deleted-accounts", "apps.accounts.tasks.purge_deleted_accounts_task", 1440),
     ("pii-access-expiry", "apps.accounts.tasks.expire_pii_access_windows_task", 5),
@@ -197,6 +200,9 @@ def all_declarations():
     tasks = [PeriodicTask(
         key, path, minutes, app=path.split(".")[1], retained=key in _RETAINED,
         heavy=key in _HEAVY, critical=key in _CRITICAL,
+        idempotent=key != "notification-contract-outbox",
+        reconcile_hook=("apps.operations.cloud_jobs.reconciliation.reconcile_outbox"
+                        if key == "notification-contract-outbox" else ""),
         free_policy="disabled_in_free_profile" if key == "scheduled-deployment-backup"
         else "bounded_adapter_required",
     ) for key, path, minutes in LEGACY_ENTRIES]

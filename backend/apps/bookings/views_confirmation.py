@@ -9,6 +9,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
+from apps.core.lock_order import lock_makerspaces
 from apps.hardware_requests.exceptions import ErrorSerializer
 from .confirmation_access import owned_confirmation, private_response, require_feature
 from .confirmation_render import confirmation_data, confirmation_png, qr_available
@@ -29,14 +30,16 @@ class PrivateBookingView(APIView):
 
 
 class BookingConfirmationView(PrivateBookingView):
-    @extend_schema(tags=["Member bookings"], responses={200: BookingConfirmationSerializer, **ERRORS})
+    @extend_schema(summary="Get my booking confirmation",
+                   tags=["Member bookings"], responses={200: BookingConfirmationSerializer, **ERRORS})
     def get(self, request, makerspace_slug, public_token):
         booking = owned_confirmation(request, makerspace_slug, public_token)
         return private_response(Response(BookingConfirmationSerializer(confirmation_data(booking)).data))
 
 
 class BookingConfirmationPngView(PrivateBookingView):
-    @extend_schema(tags=["Member bookings"], responses={
+    @extend_schema(summary="Download my booking confirmation image",
+                   tags=["Member bookings"], responses={
         (200, "image/png"): OpenApiResponse(OpenApiTypes.BINARY), **ERRORS})
     def get(self, request, makerspace_slug, public_token):
         from .services_bookings import _audit
@@ -44,27 +47,33 @@ class BookingConfirmationPngView(PrivateBookingView):
         if not qr_available(booking):
             raise NotFound()
         png = confirmation_png(booking)
-        _audit(booking.space, request.user, "booking.confirmation_downloaded", booking)
+        with transaction.atomic():
+            lock_makerspaces((booking.space.makerspace_id,), role="write")
+            _audit(booking.space, request.user, "booking.confirmation_downloaded", booking)
         response = HttpResponse(png, content_type="image/png")
         response["Content-Disposition"] = 'attachment; filename="booking-confirmation.png"'
         return private_response(response)
 
 
 class BookingConfirmationCalendarView(PrivateBookingView):
-    @extend_schema(tags=["Member bookings"], responses={
+    @extend_schema(summary="Download my booking calendar entry",
+                   tags=["Member bookings"], responses={
         (200, "text/calendar"): OpenApiResponse(OpenApiTypes.BINARY), **ERRORS})
     def get(self, request, makerspace_slug, public_token):
         from .calendar_render import booking_calendar
         from .services_bookings import _audit
         booking = owned_confirmation(request, makerspace_slug, public_token)
-        _audit(booking.space, request.user, "booking.calendar_downloaded", booking)
+        with transaction.atomic():
+            lock_makerspaces((booking.space.makerspace_id,), role="write")
+            _audit(booking.space, request.user, "booking.calendar_downloaded", booking)
         response = HttpResponse(booking_calendar([booking]), content_type="text/calendar; charset=utf-8")
         response["Content-Disposition"] = 'attachment; filename="booking.ics"'
         return private_response(response)
 
 
 class BookingCredentialRotateView(PrivateBookingView):
-    @extend_schema(tags=["Member bookings"], request=EmptyActionSerializer,
+    @extend_schema(summary="Replace my booking check-in code",
+                   tags=["Member bookings"], request=EmptyActionSerializer,
                    responses={200: BookingConfirmationSerializer, **ERRORS})
     def post(self, request, makerspace_slug, public_token):
         from .services_bookings import _audit, _locked_booking

@@ -31,10 +31,10 @@ class ReportViewStateSerializer(serializers.Serializer):
         attrs.setdefault("columns", [])
         if "report_key" not in attrs:
             raise serializers.ValidationError({"report_key": gettext("Choose a report.")})
-        definition = REPORT_REGISTRY[attrs["report_key"]]
-        attrs.setdefault("grain", (definition.grains or ("day",))[0])
-        if not definition.previewable:
+        definition = REPORT_REGISTRY.get(attrs["report_key"])
+        if definition is None or not definition.previewable:
             raise serializers.ValidationError({"report_key": gettext("Report cannot be opened as a saved view.")})
+        attrs.setdefault("grain", (definition.grains or ("day",))[0])
         if attrs["grain"] not in (definition.grains or ("day",)):
             raise serializers.ValidationError({"grain": gettext("Unsupported report grain.")})
         columns = attrs["columns"]

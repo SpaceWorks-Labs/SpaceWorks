@@ -7,6 +7,7 @@ from django.template.response import TemplateResponse
 from django.views.decorators.http import require_safe
 
 from apps.makerspaces.models import Makerspace
+from apps.constants import PRIVATE_NO_STORE
 
 
 def storage_summary():
@@ -37,5 +38,5 @@ def control_storage(request):
     response = TemplateResponse(request, "admin/storage.html", {
         **admin.site.each_context(request), **storage_summary(), "title": "Storage",
     })
-    response["Cache-Control"] = "private, no-store"
+    response["Cache-Control"] = PRIVATE_NO_STORE
     return response

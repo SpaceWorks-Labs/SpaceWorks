@@ -40,7 +40,7 @@ def provenance_valid(envelope, row):
     }:
         return False
     if loan.source == PublicToolLoan.Source.ADMIN_DIRECT:
-        action = rbac.Action.ISSUE_REQUEST if envelope.event == "issued" else rbac.Action.RETURN_REQUEST
+        action = rbac.Action.ISSUE_DIRECT_LOAN if envelope.event == "issued" else rbac.Action.RETURN_REQUEST
         return bool(receipt.actor and rbac.can(receipt.actor, action, row.makerspace_id))
     return (receipt.actor_id == row.requester_id or (
         receipt.actor_id is None and bool(row.anonymous_idempotency_key_fingerprint)

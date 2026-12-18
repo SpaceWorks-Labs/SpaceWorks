@@ -14,15 +14,14 @@ The member sees the outcome on the job timeline.
 """
 
 from apps.machines.service_errors import ServiceConsumptionInvalid
+from apps.machines.constants import MACHINE_JOB_FAILURE_CODES
 
-FAIL_CODES = ("adhesion", "nozzle_jam", "material_ran_out", "machine_fault", "power_cut", "operator_error",
-              "file_problem", "material_defect", "other")
 SPACE, MEMBER = "space", "member"
 
 
 def validate_failure(code, fault):
     code, fault = str(code or "").strip(), str(fault or "").strip()
-    if code and code not in FAIL_CODES:
+    if code and code not in MACHINE_JOB_FAILURE_CODES:
         raise ServiceConsumptionInvalid("Unknown failure reason.")
     if fault and fault not in (SPACE, MEMBER):
         raise ServiceConsumptionInvalid("Fault must be the space's or the member's.")
@@ -38,20 +37,28 @@ def _set_outcome(row, outcome):
 def _requeue(row_id, actor_id, root_id):
     import logging
 
+    from django.db import transaction
+
     from apps.accounts.models import User
+    from apps.core.lock_order import lock_makerspaces
     from apps.machines.models import MachineServiceRequest
     from apps.machines.service_workflow_actions import create_reprint
     from apps.machines.service_workflow_helpers import _audit_transition
     row = MachineServiceRequest.objects.get(pk=row_id)
     actor = User.objects.filter(pk=actor_id).first() if actor_id else None
     try:
-        child = create_reprint(row, actor)
+        with transaction.atomic():
+            child = create_reprint(row, actor)
+            MachineServiceRequest.objects.filter(pk=child.pk, makerspace_id=row.makerspace_id).update(
+                auto_requeue_count=row.auto_requeue_count + 1,
+            )
+            _audit_transition(actor, row, "requeued", extra={"rerun_id": child.pk, "root_id": root_id})
     except Exception:
         logging.getLogger(__name__).exception("machine_job_requeue_failed", extra={"service_request_id": row_id})
-        _set_outcome(row, "staff_decide")
+        with transaction.atomic():
+            lock_makerspaces((row.makerspace_id,), role="write", serialize=True)
+            _set_outcome(row, "staff_decide")
         return None
-    MachineServiceRequest.objects.filter(pk=child.pk).update(auto_requeue_count=row.auto_requeue_count + 1)
-    _audit_transition(actor, row, "requeued", extra={"rerun_id": child.pk, "root_id": root_id})
     from apps.machines.notifications_job_flow import notify_job
     notify_job(row, "requeued")
     return child

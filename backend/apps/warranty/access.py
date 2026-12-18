@@ -1,3 +1,4 @@
+from django.db.models import F, Q
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import PermissionDenied
 
@@ -38,7 +39,9 @@ def resolve_warranty(user, warranty_pk):
         rbac.scope_by_visibility_or_action(
             user,
             rbac.Action.EDIT_INVENTORY,
-            Warranty.objects.select_related("makerspace", "asset", "machine"),
+            Warranty.objects.select_related("makerspace", "asset", "machine").filter(
+                Q(asset__makerspace_id=F("makerspace_id")) | Q(machine__makerspace_id=F("makerspace_id")),
+            ),
             field="makerspace_id",
         ),
         pk=warranty_pk,
@@ -55,6 +58,9 @@ def resolve_document(user, doc_pk):
                 "warranty__asset",
                 "warranty__machine",
                 "warranty__machine__machine_type",
+            ).filter(
+                Q(warranty__asset__makerspace_id=F("warranty__makerspace_id"))
+                | Q(warranty__machine__makerspace_id=F("warranty__makerspace_id")),
             ),
             field="warranty__makerspace_id",
         ),

@@ -11,7 +11,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
-from apps.inventory.models import InventoryProduct
+from apps.inventory.models import InventoryProduct, TrackingMode
 
 from . import consumable_profile_services as profiles
 from .views_consumable_profiles import ERRORS, TAGS
@@ -47,6 +47,8 @@ class TypeConsumableStockOptionsView(APIView):
         query = str(request.query_params.get("q") or "").strip()[:100]
         products = []
         if query and rbac.can(request.user, rbac.Action.VIEW_INVENTORY, space.pk):
-            rows = rbac.scope_verified_tenant(InventoryProduct.objects.all(), space).filter(name__icontains=query)
+            rows = rbac.scope_verified_tenant(InventoryProduct.objects.all(), space).filter(
+                name__icontains=query, is_archived=False, tracking_mode=TrackingMode.QUANTITY,
+            )
             products = [{"id": row.pk, "name": row.name} for row in rows.order_by("name", "id")[:20]]
         return Response(ConsumableStockOptionsSerializer({"pools": pools, "products": products}).data)

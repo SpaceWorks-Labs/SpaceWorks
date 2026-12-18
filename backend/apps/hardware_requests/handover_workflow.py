@@ -3,6 +3,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.translation import gettext
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.accounts import rbac
 from apps.boxes.models import Box, BoxScan
@@ -32,14 +33,14 @@ from apps.hardware_requests.workflow_utils import constraint_name, lock_active_b
 from apps.inventory import availability
 from apps.makerspaces.local_time import add_local_days
 from apps.makerspaces.loan_policy import loan_days
-from apps.makerspaces.models import Makerspace
 from apps.separability import equipment_context_bridge as bridge
 from apps.hardware_requests import kit_checklists as kits
+from apps.audit.constants import REQUEST_ISSUED_ACTION
 
 
 def assign_box(actor, request, box_code):
     with transaction.atomic():
-        Makerspace.objects.select_for_update().get(pk=request.makerspace_id)
+        lock_makerspace(request.makerspace_id, role="write")
         locked = locked_request(request)
         if locked.status != HardwareRequest.Status.ACCEPTED:
             raise InvalidTransition(
@@ -120,7 +121,7 @@ def issue_request(
         raise EvidenceNotUploaded(gettext("Issue evidence has not been uploaded."))
 
     with transaction.atomic():
-        Makerspace.objects.select_for_update().get(pk=request.makerspace_id)
+        lock_makerspace(request.makerspace_id, role="write")
         locked = locked_request(request)
         if locked.status != HardwareRequest.Status.ACCEPTED:
             raise InvalidTransition(
@@ -128,6 +129,7 @@ def issue_request(
                     status=gettext(locked.get_status_display()).lower()), replay_code="request_state_changed",
             )
         lock_active_borrower(locked.makerspace, locked.requester)
+        guest_lending.guest_issue_gate(locked, actor)
         assigned_box = lock_issue_box(locked, expected_box_id)
         if not lock_evidence_for_attachment(evidence.pk):
             raise RequestValidationError(gettext("Evidence has expired under the retention policy."),
@@ -208,7 +210,7 @@ def issue_request(
                 meta={"short_reason": short_reason, "items": lines},
             )
         audit.record(
-            actor, "request.issued", makerspace=locked.makerspace, target=locked,
+            actor, REQUEST_ISSUED_ACTION, makerspace=locked.makerspace, target=locked,
             meta={"box_id": locked.assigned_box_id, "evidence_id": evidence.pk, "rejects": reject_summary},
         )
         notifications.notify_request_issued(locked)
@@ -218,7 +220,7 @@ def issue_request(
 
 def set_return_due(actor, request, return_due_at):
     with transaction.atomic():
-        Makerspace.objects.select_for_update().get(pk=request.makerspace_id)
+        lock_makerspace(request.makerspace_id, role="write")
         locked = locked_request(request)
         if locked.status not in {
             HardwareRequest.Status.ACCEPTED,

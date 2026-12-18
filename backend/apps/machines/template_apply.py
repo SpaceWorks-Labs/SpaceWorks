@@ -18,6 +18,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 
 from apps.accounts import rbac
 from apps.audit import services as audit
+from apps.makerspaces.guards import require_module_locked
 
 from . import consumable_profile_services as profiles
 from .models import MachineType
@@ -59,6 +60,7 @@ def _new_type(actor, space, template, name, slug):
 
 @transaction.atomic
 def apply_template(actor, space, key, *, machine_type=None, name="", slug=""):
+    space = require_module_locked(space.pk, "machines")
     template = resolve(space, key)
     if template is None:
         raise NotFound()
@@ -70,11 +72,13 @@ def apply_template(actor, space, key, *, machine_type=None, name="", slug=""):
         audit.record(actor, "machine_type.created", makerspace=space, target=machine_type,
                      target_type="machine_type")
     else:
-        profiles.space_and_type(actor, space.pk, machine_type.pk, write=True)
+        _, machine_type = profiles.space_and_type(actor, space.pk, machine_type.pk, write=True)
         fields = spec.get("intake_fields") or []
-        if machine_type.makerspace_id == space.pk and not machine_type.intake_schema and fields:
-            machine_type.intake_schema = {"version": 1, "fields": fields}
-            machine_type.save(update_fields=["intake_schema"])
+        if machine_type.makerspace_id == space.pk and fields:
+            machine_type = MachineType.objects.select_for_update().get(pk=machine_type.pk, makerspace=space)
+            if not machine_type.intake_schema:
+                machine_type.intake_schema = {"version": 1, "fields": fields}
+                machine_type.save(update_fields=["intake_schema"])
     existing = set(profiles.profile(space, machine_type).values_list("key", flat=True))
     created, skipped = [], []
     for position, row in enumerate(spec.get("consumables") or []):

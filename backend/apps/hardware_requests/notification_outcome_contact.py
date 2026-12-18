@@ -4,28 +4,9 @@ from apps.accounts import rbac
 from apps.audit.models import AuditLog
 from apps.integrations.notification_catalog import is_notification_enabled
 from apps.integrations.notification_rules import is_requester_muted
-from .models import HardwareRequest, PublicProblemReport
+from .notification_outcomes import current_subject
 
 SOURCE = "hardware.outcome_contact"
-
-
-def _row(receipt, event):
-    action = rbac.Action.ACCEPT_REQUEST if event == "return_due_changed" else rbac.Action.EDIT_INVENTORY
-    if not receipt.actor or not rbac.can(receipt.actor, action, receipt.makerspace_id):
-        return None
-    if event == "return_due_changed" and receipt.action == "request.return_due_updated":
-        row = rbac.scope_notification_policy(HardwareRequest.objects.all(), makerspace_id=receipt.makerspace_id).filter(
-            pk=receipt.target_id, status__in=["accepted", "issued", "partially_returned"]).first()
-        if not row or (row.return_due_at.isoformat() if row.return_due_at else None) != receipt.meta.get("return_due_at"):
-            return None
-        if rbac.scope_notification_policy(AuditLog.objects.all(), makerspace_id=receipt.makerspace_id).filter(action=receipt.action,
-                target_id=receipt.target_id, target_type=receipt.target_type, pk__gt=receipt.pk).exists():
-            return None
-        return row
-    if event == "problem_report_triaged" and receipt.action == "problem_report.triaged":
-        report = rbac.scope_notification_policy(PublicProblemReport.objects.all(), makerspace_id=receipt.makerspace_id).filter(
-            pk=receipt.target_id, outcome__in=["damaged", "missing", "needs_fix"], resolved_at__isnull=False).first()
-        return report.request if report else None
 
 
 def notify(row, event, receipt, context):
@@ -47,7 +28,8 @@ def notify(row, event, receipt, context):
 def prepare(log):
     from apps.makerspaces.servability import is_servable
     receipt = rbac.scope_notification_policy(AuditLog.objects.all(), makerspace_id=log.makerspace_id).filter(pk=log.source_id).first()
-    row = _row(receipt, log.event) if receipt else None
+    subject = current_subject(receipt, log.event) if receipt else None
+    row = subject.request if subject is not None and log.event == "problem_report_triaged" else subject
     if not row or not (row.anonymous_idempotency_key_fingerprint and row.requester_contact_verified
             and row.requester_contact_email == log.to_email and is_servable(row.makerspace)):
         return False

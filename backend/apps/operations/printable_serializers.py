@@ -12,7 +12,7 @@ class PrintInputSerializer(serializers.Serializer):
             raise serializers.ValidationError(gettext("Expected an object."))
         unknown = set(data) - set(self.fields)
         if unknown:
-            raise serializers.ValidationError({key: "Unexpected field." for key in sorted(unknown)})
+            raise serializers.ValidationError({key: gettext("Unexpected field.") for key in sorted(unknown)})
         return super().to_internal_value(data)
 
 

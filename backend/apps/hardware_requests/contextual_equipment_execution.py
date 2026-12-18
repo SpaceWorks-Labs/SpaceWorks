@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db import DatabaseError, IntegrityError, transaction
 from django.http import Http404
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.accounts.account_obligations import lock_obligation_owner
 from apps.accounts.loan_context_identity import borrower_aliases, borrower_survivor
 from apps.accounts.models import User
@@ -33,6 +34,7 @@ from apps.tenant_migration.gate_runtime import assert_write_allowed, boundary_te
 
 
 from .contextual_equipment_common import ProposalConflict, _aliases, _require_same_outcome
+from apps.constants import MAX_SAFE_JSON_INTEGER
 
 
 def _create_pending(*, makerspace_id, actor, borrower, intent_kind, operation_id,
@@ -98,18 +100,17 @@ def _create_pending(*, makerspace_id, actor, borrower, intent_kind, operation_id
         old_booking_id = old_intent["booking_id"] if old_intent else None
         registration_ids = sorted({x for x in (event_registration_id, old_registration_id) if x is not None})
         booking_ids = sorted({x for x in (booking_id, old_booking_id) if x is not None})
-        event_for = {x: bridge.observe_event(makerspace_id, x) for x in registration_ids}
-        space_for = {x: bridge.observe_booking(makerspace_id, x) for x in booking_ids}
-        events = {x: bridge.lock_event(makerspace_id, x) for x in sorted(set(event_for.values()))}
+        event_sources = {x: bridge.observe_event(makerspace_id, x, include_owner=True) for x in registration_ids}
+        booking_sources = {x: bridge.observe_booking(makerspace_id, x, include_owner=True) for x in booking_ids}
+        event_for = {pk: parent for pk, (parent, _) in event_sources.items()}
+        space_for = {pk: parent for pk, (parent, _) in booking_sources.items()}
+        maker = lock_makerspace_rows((makerspace_id,), role="write", nowait=True, no_key=True).first()
+        if maker is None:
+            raise Http404
+        events = bridge.lock_events(makerspace_id, set(event_for.values()))
         spaces = {x: bridge.lock_space(makerspace_id, x) for x in sorted(set(space_for.values()))}
         event = events[event_for[event_registration_id]] if event_registration_id is not None else None
         space = spaces[space_for[booking_id]] if booking_id is not None else None
-        registration = booking = None
-        maker = Makerspace.objects.select_for_update(nowait=True, no_key=True, of=("self",)).filter(
-            pk=makerspace_id,
-        ).first()
-        if maker is None:
-            raise Http404
         if intent_kind == "self":
             if not maker.public_site_enabled or not maker.public_inventory_enabled:
                 raise Http404
@@ -118,14 +119,12 @@ def _create_pending(*, makerspace_id, actor, borrower, intent_kind, operation_id
             require_module_locked(maker, "events")
         if booking_ids:
             require_module_locked(maker, "bookings")
-        registrations = {x: bridge.lock_registration(events[event_for[x]], x) for x in registration_ids}
-        bookings = {x: bridge.lock_booking(spaces[space_for[x]], x) for x in booking_ids}
-        registration = registrations.get(event_registration_id)
-        booking = bookings.get(booking_id)
         if intent_kind == "staff":
             # Only a member attached to an authorized exact source may be proposed
             # for. A supplied identity is a consistency check, never discovery.
-            source_members = [row.member_id for row in (registration, booking) if row is not None]
+            source_members = [sources[pk][1] for sources, pk in (
+                (event_sources, event_registration_id), (booking_sources, booking_id),
+            ) if pk is not None]
             if not source_members or any(member is None for member in source_members):
                 raise Http404
             try:
@@ -142,6 +141,13 @@ def _create_pending(*, makerspace_id, actor, borrower, intent_kind, operation_id
             borrower = lock_obligation_owner(borrower, nowait=True)
         except User.DoesNotExist:
             raise Http404 from None
+        registrations = {x: bridge.lock_registration(events[event_for[x]], x) for x in registration_ids}
+        bookings = {x: bridge.lock_booking(spaces[space_for[x]], x) for x in booking_ids}
+        for sources, locked in ((event_sources, registrations), (booking_sources, bookings)):
+            if any(locked[pk].member_id != owner_id for pk, (_, owner_id) in sources.items()):
+                raise Http404
+        registration = registrations.get(event_registration_id)
+        booking = bookings.get(booking_id)
         if module_enabled(maker, "membership"):
             admit_borrower(maker, borrower, planning=True)
         else:
@@ -172,7 +178,7 @@ def _create_pending(*, makerspace_id, actor, borrower, intent_kind, operation_id
                 raise Http404
             if not isinstance(kit_version.lines, list) or any(
                 not isinstance(line, dict) or type(line.get("product_id")) is not int
-                or not 0 < line["product_id"] <= 9007199254740991 for line in kit_version.lines
+                or not 0 < line["product_id"] <= MAX_SAFE_JSON_INTEGER for line in kit_version.lines
             ):
                 raise Http404
             ids = [line["product_id"] for line in kit_version.lines]

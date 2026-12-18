@@ -36,7 +36,8 @@ class RecurrenceResultSerializer(serializers.Serializer):
 class StaffRecurringBookingView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=['Admin bookings'], request=RecurringBookingInputSerializer,
+    @extend_schema(summary="Create a weekly booking series",
+                   tags=['Admin bookings'], request=RecurringBookingInputSerializer,
                    parameters=[IDEMPOTENCY_HEADER],
                    responses={200: RecurrenceResultSerializer, **errors(400, 401, 403, 404, 409, 423, 503)},
                    description='Create a finite weekly series in makerspace local time. Each occurrence has its own flat charge and cancellation. Conflicts are reported, never silently skipped.')

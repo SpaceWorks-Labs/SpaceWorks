@@ -17,6 +17,7 @@ from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
+from apps.devices.input_safety import JSON_TEXT_LIMIT, json_strings, storable_text
 
 from .consumable_profiles import parse_quantity, selected_attributes
 from .models_consumable_profiles import MachineTypeConsumable, ServiceRequestConsumableUsage as Usage
@@ -46,11 +47,15 @@ def parse_entries(space, machine_type, entries, *, field="consumables"):
         return []
     if not isinstance(entries, list) or len(entries) > MAX_ENTRIES:
         raise ValidationError({field: gettext("Send up to 32 consumables as a list.")})
+    for path, value in json_strings(entries):
+        limit = 100 if len(path) == 3 and path[1] == "attributes" else JSON_TEXT_LIMIT
+        if code := storable_text(value, limit):
+            raise ValidationError({field: gettext("Attribute values must be short text.")}, code=code)
     by_key = {row.key: row for row in definitions(space, machine_type)}
     parsed, seen = [], set()
     for entry in entries:
         key = entry.get("key") if isinstance(entry, dict) else None
-        definition = by_key.get(key)
+        definition = by_key.get(key) if isinstance(key, str) else None
         if definition is None:
             raise ValidationError({field: gettext("{key} is not a consumable of this machine type.").format(key=key),
                                    "code": "unknown_consumable_key"})
@@ -93,29 +98,45 @@ def record_estimates(service_request, actor, entries, *, source):
     return rows
 
 
+def validate_actuals(service_request, entries, *, source):
+    """Check recorder authority and existing actuals, returning only entries that need to be written."""
+    parsed = parse_entries(service_request.makerspace, type_of(service_request), entries)
+    recorded = {
+        row.definition_id: row
+        for row in Usage.objects.filter(
+            service_request=service_request, phase=ACTUAL,
+            definition_id__in=[definition.pk for definition, _, _ in parsed],
+        )
+    }
+    pending = []
+    for definition, quantity, attributes in parsed:
+        if source != "staff" and source not in definition.record_by:
+            raise ValidationError({"consumables": gettext("{name} is recorded by staff.").format(
+                name=definition.name), "code": "consumable_recorder_not_allowed"})
+        existing = recorded.get(definition.pk)
+        if existing is None:
+            pending.append((definition, quantity, attributes))
+        elif existing.quantity != quantity or existing.source != source or existing.attributes != attributes:
+            raise _already_recorded(definition)
+    return pending
+
+
+def _already_recorded(definition):
+    return ValidationError({"consumables": gettext("{name} was already recorded for this job.").format(
+        name=definition.name), "code": "consumable_already_recorded"})
+
+
 def record_actuals(service_request, actor, entries, *, source, device_ref=""):
     """Record actual use once per consumable; an identical replay is a no-op, a different one is refused."""
-    parsed = parse_entries(service_request.makerspace, type_of(service_request), entries)
     created = []
     with transaction.atomic():
-        for definition, quantity, attributes in parsed:
-            if source != "staff" and source not in definition.record_by:
-                raise ValidationError({"consumables": gettext("{name} is recorded by staff.").format(
-                    name=definition.name), "code": "consumable_recorder_not_allowed"})
-            existing = Usage.objects.filter(service_request=service_request, definition=definition,
-                                            phase=ACTUAL).first()
-            if existing is not None:
-                if existing.quantity == quantity and existing.source == source:
-                    continue
-                raise ValidationError({"consumables": gettext("{name} was already recorded for this job.").format(
-                    name=definition.name), "code": "consumable_already_recorded"})
+        for definition, quantity, attributes in validate_actuals(service_request, entries, source=source):
             try:
                 with transaction.atomic():
                     row = _row(service_request, definition, quantity, attributes, phase=ACTUAL, source=source,
                                device_ref=device_ref)
             except IntegrityError as exc:
-                raise ValidationError({"consumables": gettext("{name} was already recorded for this job.").format(
-                    name=definition.name), "code": "consumable_already_recorded"}) from exc
+                raise _already_recorded(definition) from exc
             from .consumable_stock import draw
             draw(service_request, actor, definition, quantity)
             created.append(row)
@@ -145,7 +166,7 @@ def require_required(service_request):
     """A required consumable must have its actual before the job completes."""
     recorded = Usage.objects.filter(service_request=service_request, phase=ACTUAL).values_list("definition_id", flat=True)
     missing = definitions(service_request.makerspace, type_of(service_request)).filter(required=True).exclude(
-        pk__in=list(recorded)).first()
+        pk__in=recorded).first()
     if missing is not None:
         raise ServiceConsumptionInvalid(f"Record how much {missing.name} this job used.")
 

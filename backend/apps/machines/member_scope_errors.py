@@ -2,4 +2,4 @@
 
 
 class MemberMachineScopeConflict(Exception):
-    """This membership is exempt or does not hold Machine Manager."""
+    """This membership is exempt or holds neither Machine Manager nor Technician."""

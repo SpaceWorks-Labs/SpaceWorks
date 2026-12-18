@@ -35,6 +35,7 @@ from apps.tenant_migration.gate_runtime import assert_write_allowed, boundary_te
 # Re-exported: existing callers import these names from this module.
 from .contextual_equipment_common import ProposalConflict, _aliases, _require_same_outcome  # noqa: F401
 from .contextual_equipment_execution import _create_pending
+from apps.constants import MAX_SAFE_JSON_INTEGER
 
 
 def _preflight_equipment(maker, items, kit):
@@ -56,7 +57,7 @@ def _preflight_equipment(maker, items, kit):
     if version is None or not isinstance(version.lines, list):
         raise Http404
     if any(not isinstance(line, dict) or type(line.get("product_id")) is not int
-           or not 0 < line["product_id"] <= 9007199254740991 for line in version.lines):
+           or not 0 < line["product_id"] <= MAX_SAFE_JSON_INTEGER for line in version.lines):
         raise Http404
     ids = [line["product_id"] for line in version.lines]
     products = {p.pk: p for p in InventoryProduct.objects.filter(makerspace=maker, pk__in=ids)}

@@ -24,6 +24,7 @@ class ShelfCoverageView(APIView):
     @extend_schema(tags=[TAG], summary="Which targets a calibrated shelf pointer can light (staff only, no pose)",
                    request=ShelfCoverageRequestSerializer, responses={200: ShelfCoverageResponseSerializer, **ERRORS})
     def post(self, request, makerspace_id):
+        shelf.authorize(request.user, makerspace_id)
         data = _valid(ShelfCoverageRequestSerializer, request.data)
         return Response({"results": shelf.coverage(request.user, makerspace_id, data["targets"])})
 
@@ -34,6 +35,7 @@ class ShelfShowView(APIView):
     @extend_schema(tags=[TAG], summary="Show on shelf: point or light the pointer at a target (audited, caps applied)",
                    request=ShelfShowSerializer, responses={201: ShelfResultSerializer, **ERRORS})
     def post(self, request, makerspace_id):
+        shelf.authorize(request.user, makerspace_id)
         shelf.show(request.user, makerspace_id, **_valid(ShelfShowSerializer, request.data))
         return Response({"sent": 1}, status=201)
 
@@ -44,6 +46,7 @@ class ShelfClearView(APIView):
     @extend_schema(tags=[TAG], summary="Clear the shelf pointer (never capped or rate limited)",
                    request=ShelfClearSerializer, responses={201: ShelfResultSerializer, **ERRORS})
     def post(self, request, makerspace_id):
+        shelf.authorize(request.user, makerspace_id)
         sent = shelf.clear(request.user, makerspace_id, **_valid(ShelfClearSerializer, request.data))
         return Response({"sent": len(sent)}, status=201)
 
@@ -72,6 +75,7 @@ class ShelfCheckListView(APIView):
     @extend_schema(tags=[TAG], summary="Save a shelf check (each location OK or needs attention, with a note)",
                    request=ShelfCheckWriteSerializer, parameters=[IDEMPOTENCY_HEADER], responses={201: ShelfCheckDetailSerializer, **ERRORS})
     def post(self, request, makerspace_id):
+        checks.authorize(request.user, makerspace_id, checks.CHECK_ACTIONS)
         data = _valid(ShelfCheckWriteSerializer, request.data)
         row = checks.record(request.user, makerspace_id, data["scope_label"], data["entries"],
                             idempotency_key=request.headers.get("Idempotency-Key"))

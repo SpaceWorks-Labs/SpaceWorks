@@ -4,6 +4,7 @@ from rest_framework import serializers
 from rest_framework.settings import api_settings
 
 from .models_broadcasts import BookingBroadcast
+from apps.bookings.constants import LIVE_BOOKING_STATUSES
 
 
 class BookingBroadcastInputSerializer(serializers.Serializer):
@@ -11,7 +12,7 @@ class BookingBroadcastInputSerializer(serializers.Serializer):
     body = serializers.CharField(max_length=10000)
     window_start = serializers.DateTimeField(default=timezone.now)
     window_end = serializers.DateTimeField()
-    statuses = serializers.ListField(child=serializers.ChoiceField(choices=["pending", "confirmed"]),
+    statuses = serializers.ListField(child=serializers.ChoiceField(choices=list(LIVE_BOOKING_STATUSES)),
                                     min_length=1, max_length=2, default=["confirmed"])
 
     def to_internal_value(self, data):
@@ -25,7 +26,7 @@ class BookingBroadcastInputSerializer(serializers.Serializer):
 class BookingBroadcastSerializer(serializers.ModelSerializer):
     subject = serializers.CharField(max_length=200, read_only=True)
     body = serializers.CharField(max_length=10000, read_only=True)
-    statuses = serializers.ListField(child=serializers.ChoiceField(choices=["pending", "confirmed"]),
+    statuses = serializers.ListField(child=serializers.ChoiceField(choices=list(LIVE_BOOKING_STATUSES)),
                                     min_length=1, max_length=2, read_only=True)
 
     class Meta:

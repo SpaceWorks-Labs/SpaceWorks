@@ -5,18 +5,19 @@ session's linked event, needs two characters and returns only `{id, display_name
 space-wide member directory: an empty pool or a one-letter query yields nothing.
 """
 from django.db.models import Q
+from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
 from apps.accounts.models import User
+from apps.accounts.staff_identity import person_q
+from apps.inventory.search import clean_query
 from apps.openapi_errors import errors
 
-from . import supervised
 from .serializers_workshop import _name
 from .views_supervised import TAGS, _Base, _session, supervisee_pool
-from django.utils.translation import gettext
 
 MIN_QUERY = 2
 MAX_RESULTS = 20
@@ -42,14 +43,18 @@ class SupervisedPeoplePickerView(_Base):
         session = _session(request, pk)
         if session.instructor_id != request.user.pk or session.closed_at is not None:
             raise NotFound()
-        query = (request.query_params.get("q") or "").strip()
+        query = clean_query(request.query_params.get("q"))
         if len(query) < MIN_QUERY:
             raise ValidationError({"q": gettext("Type at least two characters.")})
         # One pool with the join check (`supervisee_pool`), so Events off adds no registrants (218).
         pool = supervisee_pool(session)
         match = (Q(display_name__icontains=query) | Q(first_name__icontains=query) | Q(last_name__icontains=query))
-        rows = (User.objects.filter(pool, match, is_active=True, access_status="active")
+        rows = (User.objects.filter(pool, match, person_q(), is_active=True, access_status="active",
+                                    is_tenant_dump_stub=False, deletion_requested_at__isnull=True,
+                                    account_purged_at__isnull=True)
                 .exclude(pk=session.instructor_id)
                 .exclude(pk__in=session.participants.filter(removed_at__isnull=True).values("user_id"))
                 .order_by("display_name", "pk")[:MAX_RESULTS])
-        return Response({"results": [{"id": u.pk, "display_name": _name(u)} for u in rows]})
+        response = Response({"results": [{"id": u.pk, "display_name": _name(u)} for u in rows]})
+        response["Cache-Control"] = "no-store"
+        return response

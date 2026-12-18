@@ -45,17 +45,20 @@ class BookingLoanContextView(APIView):
     def _request(self, **kwargs):
         return request_for_path(kwargs["makerspace_id"], kwargs.get("request_id"), kwargs.get("loan_id"))
 
-    @extend_schema(parameters=[OpenApiParameter("intended_booking_id", int, required=False)], responses={**PUBLIC_ERROR_RESPONSES, 200: BookingContextResponse})
+    @extend_schema(summary="Get the booking linked to a loan",
+                   parameters=[OpenApiParameter("intended_booking_id", int, required=False)], responses={**PUBLIC_ERROR_RESPONSES, 200: BookingContextResponse})
     def get(self, request, **kwargs):
         return Response(read(request.user, self._request(**kwargs), _intended(request)))
 
-    @extend_schema(request=BookingContextPut, auth=[{"jwtAuth": []}], responses={**PUBLIC_ERROR_RESPONSES, 200: BookingContextResponse})
+    @extend_schema(summary="Link a booking to a loan",
+                   request=BookingContextPut, auth=[{"jwtAuth": []}], responses={**PUBLIC_ERROR_RESPONSES, 200: BookingContextResponse})
     def put(self, request, **kwargs):
         data = BookingContextPut(data=request.data)
         data.is_valid(raise_exception=True)
         return Response(mutate(request.user, self._request(**kwargs), data.validated_data))
 
-    @extend_schema(parameters=[OpenApiParameter("intended_booking_id", int, required=False)], request=ContextCAS, auth=[{"jwtAuth": []}], responses={**PUBLIC_ERROR_RESPONSES, 200: BookingContextResponse})
+    @extend_schema(summary="Remove a loan's booking link",
+                   parameters=[OpenApiParameter("intended_booking_id", int, required=False)], request=ContextCAS, auth=[{"jwtAuth": []}], responses={**PUBLIC_ERROR_RESPONSES, 200: BookingContextResponse})
     def delete(self, request, **kwargs):
         data = ContextCAS(data=request.data)
         data.is_valid(raise_exception=True)

@@ -1,11 +1,10 @@
 """Pure row aggregation for organization reports, except identity-aware strategies."""
 
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 
 from apps.operations.org_report_strategies import LimitSemantics, organization_strategy
 
 
-CENT = Decimal("0.01")
 COMBINE_FUNCTIONS = {}
 
 
@@ -40,24 +39,8 @@ def aggregate_rows(report_key, rows_by_space, *, limit):
     rows = [row for _space_id, space_rows in source for row in space_rows]
     if report_key == "payment-cash-book":
         return _group_sum(rows, ("currency", "method"), ("collected_amount", "refunded_amount", "net_amount"), limit)
-    if report_key == "summary":
-        return [_summed(rows, strategy.total_fields)] if rows else []
-    if report_key == "qr-scans":
-        return _group_sum(rows, ("context",), ("count",), limit)
-    if report_key == "payment-reconciliation":
-        # `settlement_method` is part of the GRAIN. Omitting it merged cash and UPI rows
-        # that shared a currency, subject and status, and the projection then emitted a
-        # null method -- silently undoing the split the report exists for.
-        return _group_sum(
-            rows, ("currency", "subject_type", "status", "settlement_method"),
-            ("payment_count", "amount_total", "outstanding_amount", "refunded_amount"), limit,
-        )
     if report_key == "event-attendance":
         return _event_total(rows)
-    if report_key == "booking-utilization":
-        return _booking_total(rows)
-    if report_key == "maintenance-activity":
-        return _maintenance_total(rows)
     if report_key == "fablab-health":
         return _health_total(rows)
     if report_key == "evidence-compliance":
@@ -95,47 +78,6 @@ def _event_total(rows):
     completed = [row for row in rows if row.get("status") == "completed"]
     denominator = _sum(completed, "confirmed")
     total["attendance_rate_percent"] = _percent(_sum(completed, "attended"), denominator)
-    return [total]
-
-
-def _booking_total(rows):
-    if not rows:
-        return []
-    fields = (
-        "booked", "completed", "no_show", "cancelled", "upcoming",
-        "reserved_hours", "completed_hours", "window_hours",
-    )
-    total = _summed(rows, fields)
-    windows = [row.get("window_hours") for row in rows]
-    total["window_hours"] = None if not any(value is not None for value in windows) else _sum(rows, "window_hours")
-    total["reservation_utilization_percent"] = _percent(
-        total["reserved_hours"], total["window_hours"]
-    )
-    terminal = total["completed"] + total["no_show"]
-    total["no_show_rate_percent"] = _percent(total["no_show"], terminal)
-    return [total]
-
-
-def _maintenance_total(rows):
-    from .reports_maintenance import combine_costs
-
-    if not rows:
-        return []
-    fields = (
-        "log_count", "costed_log_count", "active_schedules",
-        "overdue_schedules",
-    )
-    total = _summed(rows, fields)
-    costs = combine_costs(row.get("costs_by_currency", {}) for row in rows)
-    total["costs_by_currency"] = costs
-    total["total_cost"] = next(iter(costs.values())) if len(costs) == 1 and "unknown" not in costs else None
-    total["average_cost"] = (_decimal_average(total["total_cost"], total["costed_log_count"])
-                             if total["total_cost"] is not None else None)
-    timestamps = [row.get("last_performed_at") for row in rows if row.get("last_performed_at")]
-    total["last_performed_at"] = max(timestamps) if timestamps else None
-    gaps = _sum(rows, "_interval_gap_count")
-    interval_days = _sum(rows, "_interval_total_days")
-    total["average_interval_days"] = round(float(interval_days / gaps), 2) if gaps else None
     return [total]
 
 
@@ -202,12 +144,6 @@ def _available_sum(rows, field):
     if not values:
         return None
     return sum(values, Decimal("0")) if any(isinstance(value, Decimal) for value in values) else sum(values, 0)
-
-
-def _decimal_average(numerator, denominator):
-    if not denominator:
-        return None
-    return (Decimal(numerator) / denominator).quantize(CENT, rounding=ROUND_HALF_UP)
 
 
 def _percent(numerator, denominator):

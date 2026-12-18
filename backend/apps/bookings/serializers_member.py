@@ -6,6 +6,7 @@ from rest_framework import serializers
 
 from apps.bookings.models import Booking
 from apps.bookings.services_schedule import cancellation_cutoff, member_can_cancel
+from apps.bookings.constants import LIVE_BOOKING_STATUSES
 
 
 class MemberBookingSerializer(serializers.ModelSerializer):
@@ -26,8 +27,10 @@ class MemberBookingSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.JSONField(allow_null=True))
     def get_hosts_event(self, booking):
-        if booking.member_id is None or booking.status not in (Booking.Status.PENDING, Booking.Status.CONFIRMED):
+        if booking.member_id is None or booking.status not in LIVE_BOOKING_STATUSES:
             return None
+        if "event_labels" in self.context:
+            return self.context["event_labels"].get(booking.pk)
         from apps.bookings.event_host_guard import hosted_event_label
         return hosted_event_label(booking.member, booking)
 
@@ -42,10 +45,14 @@ class MemberBookingSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_departure_outcome(self, booking):
+        if hasattr(booking, "departure_outcome"):
+            return booking.departure_outcome
         return booking.departure_events.values_list("outcome", flat=True).first()
 
     @extend_schema_field(serializers.BooleanField())
     def get_confirmation_available(self, booking):
+        if "confirmation_available" in self.context:
+            return self.context["confirmation_available"]
         from apps.makerspaces.platform import feature_enabled
         return feature_enabled(booking.space.makerspace, "bookings.confirmations")
 

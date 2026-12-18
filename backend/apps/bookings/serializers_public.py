@@ -8,8 +8,9 @@ from rest_framework import serializers
 
 from apps.bookings import storage
 from apps.bookings.busy_overlay import PublicBusyBlockSerializer
-from apps.bookings.models import BookableSpace, Booking
+from apps.bookings.models import BookableSpace
 from apps.core.input_bounds import MaxItemsValidator
+from apps.bookings.constants import LIVE_BOOKING_STATUSES
 
 
 PUBLIC_BOOKABLE_SPACE_FIELDS = (
@@ -168,25 +169,13 @@ class PublicBookingResponseSerializer(serializers.Serializer):
         return feature_enabled(booking.space.makerspace, "bookings.confirmations")
 
     status = serializers.ChoiceField(
-        choices=(Booking.Status.PENDING, Booking.Status.CONFIRMED),
+        choices=LIVE_BOOKING_STATUSES,
         read_only=True,
     )
-    amount_due = serializers.SerializerMethodField()
-    currency = serializers.SerializerMethodField()
-    pay_online = serializers.SerializerMethodField()
+    amount_due = serializers.CharField(read_only=True, allow_null=True)
+    currency = serializers.CharField(read_only=True, allow_null=True)
+    pay_online = serializers.BooleanField(read_only=True)
 
-    def _money(self, booking):
+    def to_representation(self, booking):
         from apps.bookings.response_money import booking_money
-        return booking_money(booking)
-
-    @extend_schema_field(serializers.CharField(allow_null=True))
-    def get_amount_due(self, booking):
-        return self._money(booking)["amount_due"]
-
-    @extend_schema_field(serializers.CharField(allow_null=True))
-    def get_currency(self, booking):
-        return self._money(booking)["currency"]
-
-    @extend_schema_field(serializers.BooleanField())
-    def get_pay_online(self, booking):
-        return self._money(booking)["pay_online"]
+        return {**super().to_representation(booking), **booking_money(booking)}

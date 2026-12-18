@@ -53,6 +53,7 @@ from .report_download import _export_response
 from .report_definitions_machines import MACHINE_REPORT_KEYS
 from config.locale_resolution import display
 from .report_groups import catalog_group_fields
+from apps.constants import PRIVATE_NO_STORE
 
 ERROR_RESPONSES = {
     400: OpenApiResponse(ReportErrorSerializer, description="Invalid report request."),
@@ -112,7 +113,7 @@ class AnalyticsView(APIView):
             report_filters=_report_filters(request, report_key), grain=_grain_param(request, definition),
         ))
         if definition.subject_kind or request.query_params.get("subject_kind"):
-            response["Cache-Control"] = "private, no-store"
+            response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
 

@@ -18,6 +18,7 @@ import logging
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 
 logger = logging.getLogger(__name__)
@@ -41,10 +42,9 @@ def attributed_member(machine, request):
 def _open(job):
     from apps.machines.models import MachineSession
     from apps.machines.sessions_state import sessions_on
-    from apps.makerspaces.models import Makerspace
 
     request, machine = job.service_request, job.machine
-    space = Makerspace.objects.select_for_update(no_key=True).get(pk=machine.makerspace_id)
+    space = lock_makerspace(machine.makerspace_id, role="write", no_key=True)
     if not sessions_on(space):
         return None
     if MachineSession.objects.filter(service_request=request, source="device").exists():

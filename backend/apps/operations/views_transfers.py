@@ -5,7 +5,7 @@ from rest_framework import generics, status
 from rest_framework.response import Response
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff, gate_local_action, require_action
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action, gate_local_any_action, require_action
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import module_off, require_module
 from apps.makerspaces.platform import module_enabled
@@ -44,12 +44,16 @@ class StockTransferListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         makerspace_id = self.kwargs["makerspace_id"]
+        gate_local_action(self.request.user, rbac.Action.VIEW_INVENTORY, Makerspace.objects.all(), field="id",
+                          pk=makerspace_id, before=lambda sid: require_module(sid, "stock_transfers"))
         require_module(makerspace_id, "stock_transfers")
-        require_action(self.request.user, rbac.Action.VIEW_INVENTORY, makerspace_id)
         return StockTransfer.objects.filter(Q(source_makerspace_id=makerspace_id) | Q(destination_makerspace_id=makerspace_id)).prefetch_related("lines").order_by("-created_at")
 
     def create(self, request, *args, **kwargs):
-        makerspace = get_object_or_404(Makerspace, pk=self.kwargs["makerspace_id"])
+        makerspace = gate_local_any_action(
+            request.user, (rbac.Action.EDIT_INVENTORY, rbac.Action.TRANSFER_STOCK), Makerspace.objects.all(),
+            field="id", pk=self.kwargs["makerspace_id"], before=lambda sid: require_module(sid, "stock_transfers"),
+        )
         require_module(makerspace, "stock_transfers")
         # Validate the payload BEFORE the RBAC branch so we can tell an intra-makerspace
         # relocation (allowed for EDIT_INVENTORY holders) from a cross-makerspace move

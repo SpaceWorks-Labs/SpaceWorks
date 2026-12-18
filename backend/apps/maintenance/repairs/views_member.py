@@ -21,6 +21,7 @@ from rest_framework.views import APIView
 from apps.hardware_requests.exceptions import ErrorSerializer
 
 from apps.apiclients.throttling import MemberPrincipalRateThrottle
+from apps.core.ascii_int import ascii_int
 from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
 from apps.machines.views_service_cancel import _require_owner_session
@@ -82,11 +83,11 @@ class MemberIssueListView(APIView):
         user = _require_owner_session(request)
         rows = servable_queryset(IssueReport.objects.filter(reporter=user).select_related(
             "makerspace", "machine", "product", "asset", "room"), relation="makerspace")
-        if (space := request.query_params.get("makerspace")) and str(space).isdigit():
-            rows = rows.filter(makerspace_id=int(space))
+        if space_id := ascii_int(request.query_params.get("makerspace")):
+            rows = rows.filter(makerspace_id=space_id)
         visible = []
         # Filter streams before the cap so disabled history cannot crowd out live rows.
-        for row in rows.order_by("-created_at").iterator(chunk_size=100):
+        for row in rows.order_by("-created_at", "-id").iterator(chunk_size=100):
             if areas.area_on(row.makerspace, row.area):
                 visible.append(row)
                 if len(visible) == 100:
@@ -117,12 +118,21 @@ class MemberIssueListView(APIView):
         prior = svc.replayed_report(space, user, operation, fingerprint)
         if prior is not None:
             return Response({"id": prior.pk, "state": prior.state})
-        validated = photos.validate(space, data["photos"], photos.owner_for_user(user))
-        issue = svc.file_report(space, reporter=user, source=source, origin=origin, subject_type=subject_type,
-                                subject=subject, title=data["title"], description=data["description"],
-                                validated=validated, reporter_name=user.display_name or user.get_full_name(),
-                                reporter_email="", operation=operation, fingerprint=fingerprint)
-        return Response({"id": issue.pk, "state": issue.state}, status=status.HTTP_201_CREATED)
+        try:
+            validated = photos.validate(space, data["photos"], photos.owner_for_user(user))
+        except serializers.ValidationError:
+            # Another request can attach the photos after the first replay lookup.
+            prior = svc.replayed_report(space, user, operation, fingerprint)
+            if prior is not None:
+                return Response({"id": prior.pk, "state": prior.state})
+            raise
+        issue, created = svc.file_report_with_status(
+            space, reporter=user, source=source, origin=origin, subject_type=subject_type, subject=subject,
+            title=data["title"], description=data["description"], validated=validated,
+            reporter_name=user.display_name or user.get_full_name(), operation=operation, fingerprint=fingerprint,
+        )
+        return Response({"id": issue.pk, "state": issue.state},
+                        status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
 
 class MemberIssuePhotoUploadView(APIView):
@@ -164,10 +174,11 @@ class MemberLoanItemsView(APIView):
     def get(self, request):
         from apps.hardware_requests.models import HardwareRequestItemAsset
         user = _require_owner_session(request)
-        space_id, loan_id = request.query_params.get("makerspace", ""), request.query_params.get("loan", "")
-        if not (space_id.isdigit() and loan_id.isdigit()):
+        space_id = ascii_int(request.query_params.get("makerspace"))
+        loan_id = ascii_int(request.query_params.get("loan"))
+        if space_id is None or loan_id is None:
             raise serializers.ValidationError({"loan": gettext("Give the makerspace and the loan.")})
-        loan = reporting._loan(_space(int(space_id)), int(loan_id), user, None)
+        loan = reporting._loan(_space(space_id), loan_id, user, None)
         units = HardwareRequestItemAsset.objects.filter(request_item__request=loan).select_related("asset__product")
         rows = [{"product_id": unit.asset.product_id, "asset_id": unit.asset_id,
                  "name": f"{unit.asset.product.name} ({unit.asset.asset_tag})"} for unit in units]

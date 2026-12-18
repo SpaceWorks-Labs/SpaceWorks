@@ -47,7 +47,7 @@ def _qr_checkout_eligible(qr, *, require_public):
     if qr.target_type == QrCode.TargetType.ASSET:
         asset = (
             InventoryAsset.objects.select_related("product")
-            .filter(pk=qr.target_id, makerspace=qr.makerspace)
+            .filter(pk=qr.target_id, makerspace=qr.makerspace, product__makerspace_id=qr.makerspace_id)
             .first()
         )
         return _asset_checkout_eligible(asset, require_public=require_public)
@@ -57,7 +57,7 @@ def _qr_checkout_eligible(qr, *, require_public):
 
 
 def _product_checkout_eligible(product, *, require_public):
-    if product is None or product.is_archived or product.available_quantity < 1:
+    if product is None or product.is_archived or product.is_consumable or product.event_only or product.available_quantity < 1:
         return False
     if product.tracking_mode == TrackingMode.INDIVIDUAL:
         return False
@@ -70,7 +70,7 @@ def _asset_checkout_eligible(asset, *, require_public):
     if asset is None or asset.status != InventoryAsset.Status.AVAILABLE:
         return False
     product = asset.product
-    if product is None or product.is_archived or product.available_quantity < 1:
+    if product is None or product.is_archived or product.is_consumable or product.event_only or product.available_quantity < 1:
         return False
     if require_public and (
         not asset.public_self_checkout_enabled

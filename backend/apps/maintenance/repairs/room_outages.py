@@ -14,7 +14,7 @@ from apps.bookings.exceptions import BookingConflict
 
 def open_outage(room):
     from apps.maintenance.models import RoomOutage
-    return RoomOutage.objects.filter(room=room, ended_at__isnull=True).first()
+    return RoomOutage.objects.filter(room=room, makerspace_id=room.makerspace_id, ended_at__isnull=True).first()
 
 
 def _overlaps(outage, starts_at, ends_at):
@@ -34,5 +34,6 @@ def affected_bookings(outage):
     window = Q(ends_at__gt=max(outage.started_at, timezone.now()))
     if outage.expected_back_at is not None:
         window &= Q(starts_at__lt=outage.expected_back_at)
-    return (Booking.objects.filter(space_id=outage.room_id, status__in=("pending", "confirmed"))
+    return (Booking.objects.filter(space_id=outage.room_id, space__makerspace_id=outage.makerspace_id,
+                                   status__in=(Booking.Status.PENDING, Booking.Status.CONFIRMED))
             .filter(window).order_by("starts_at", "id"))

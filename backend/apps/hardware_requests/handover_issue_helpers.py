@@ -3,6 +3,7 @@ from collections import Counter, defaultdict
 from django.utils.translation import gettext
 
 from apps.audit import services as audit
+from apps.boxes.access import inventory_qr_codes
 from apps.boxes.models import QrCode, QrScanEvent
 from apps.boxes.qr_lookup import by_scanned_key, normalize_scanned, scanned_in_q
 from apps.hardware_requests.models import HardwareRequestItemAsset
@@ -37,8 +38,8 @@ def validate_broken_rejects(locked, rejects_by_item):
 def _resolve_scans(request, payloads, *, lock):
     if not payloads:
         return []
-    qrs = QrCode.objects.filter(
-        scanned_in_q(payloads), makerspace_id=request.makerspace_id, target_type=QrCode.TargetType.ASSET,
+    qrs = inventory_qr_codes(QrCode.objects.all()).filter(
+        scanned_in_q(payloads), makerspace_id=request.makerspace_id,
     ).order_by("pk")
     if lock:
         qrs = qrs.select_for_update()
@@ -47,7 +48,7 @@ def _resolve_scans(request, payloads, *, lock):
     seen = set()
     for payload in payloads:
         qr = qrs_by_payload.get(normalize_scanned(payload))
-        if qr is None:
+        if qr is None or qr.target_type != QrCode.TargetType.ASSET:
             raise _scan_required()
         if qr.status != QrCode.Status.ACTIVE:
             raise RequestValidationError(gettext("QR code is not active for this makerspace."), replay_code="qr_revoked")

@@ -23,8 +23,9 @@ def _donor(user):
 
 
 def seed_donations(space, manager, members):
-    space.enabled_features = sorted(set(space.enabled_features or []) | set(FEATURES))
-    space.save(update_fields=["enabled_features"])
+    from ._showcase_people import enable_features
+
+    enable_features(space, FEATURES, manager)
     today = timezone.localdate()
     DonationSettings.objects.update_or_create(makerspace=space, defaults={
         "page_intro": "Every gift keeps the doors open and the tools sharp.", "suggested_amounts": ["500", "1000", "2500"],

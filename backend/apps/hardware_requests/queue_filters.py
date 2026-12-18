@@ -14,8 +14,9 @@ from rest_framework.filters import BaseFilterBackend
 
 from apps.core.ascii_int import ascii_int
 from apps.hardware_requests.models import HardwareRequestItem
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
-OPEN_LOAN_STATUSES = ("issued", "partially_returned")
+OPEN_LOAN_STATUSES = ACTIVE_LOAN_STATUSES
 
 
 def _positive_int(params, name):
@@ -33,7 +34,10 @@ def _local_date(params, name):
     if not raw:
         return None
     try:
-        return date.fromisoformat(raw)
+        day = date.fromisoformat(raw)
+        if day.isoformat() != raw:
+            raise ValueError
+        return day
     except ValueError as exc:
         raise ValidationError({name: gettext("Use the YYYY-MM-DD date format.")}) from exc
 
@@ -67,10 +71,17 @@ class RequestQueueFilter(BaseFilterBackend):
         from apps.makerspaces.models import Makerspace
 
         space = Makerspace.objects.get(pk=view.kwargs["makerspace_id"])
-        if after is not None:
-            queryset = queryset.filter(created_at__gte=local_day_bounds(space, after)[0])
-        if before is not None:
-            queryset = queryset.filter(created_at__lt=local_day_bounds(space, before)[1])
+        for day, field, lookup, boundary in (
+            (after, "created_after", "created_at__gte", 0),
+            (before, "created_before", "created_at__lt", 1),
+        ):
+            if day is None:
+                continue
+            try:
+                timestamp = local_day_bounds(space, day)[boundary]
+            except OverflowError as exc:
+                raise ValidationError({field: gettext("Enter a valid date.")}) from exc
+            queryset = queryset.filter(**{lookup: timestamp})
         return queryset
 
     def _due(self, queryset, params, view):

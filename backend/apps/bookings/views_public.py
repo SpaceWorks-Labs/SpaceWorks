@@ -26,6 +26,7 @@ from apps.makerspaces.guards import require_module_for_servable
 from apps.makerspaces.lookup import get_public_makerspace
 from apps.bookings.access import require_booking_account
 from .website_visibility import public_spaces as _public_spaces
+from apps.constants import PRIVATE_NO_STORE
 
 
 LOOSE_ERROR_SCHEMA = {'type': 'object', 'additionalProperties': {}}
@@ -53,6 +54,7 @@ class PublicBookableSpaceListView(ListAPIView):
     serializer_class = PublicBookableSpaceSerializer
 
     @extend_schema(
+        summary="List public bookable spaces",
         tags=['Public bookings'],
         description='List published bookable spaces, in pages of 24.',
         auth=[],
@@ -77,6 +79,7 @@ class PublicSpaceAvailabilityView(APIView):
     throttle_scope = 'public_read'
 
     @extend_schema(
+        summary="Get a public space's availability",
         tags=['Public bookings'],
         auth=[],
         request=None,
@@ -101,11 +104,18 @@ class PublicSpaceAvailabilityView(APIView):
         availability = None
         if space.show_public_availability:
             # Busy windows contain occupancy only; cleanup settings remain private.
-            bookings = confirmed_occupancy(space, starts_at, ends_at).only('starts_at', 'ends_at', 'name', 'status')
-            availability = [
-                {
-                    'starts_at': occupied_window(space, booking.starts_at, booking.ends_at)[0],
-                    'ends_at': occupied_window(space, booking.starts_at, booking.ends_at)[1],
+            fields = ['space_id', 'starts_at', 'ends_at', 'status']
+            if space.show_public_booker_names:
+                fields.append('name')
+            bookings = confirmed_occupancy(space, starts_at, ends_at).only(*fields)
+            availability = []
+            for booking in bookings:
+                # The scoped name accessor needs the tenant from this already-authorized resource.
+                booking.space = space
+                occupied_start, occupied_end = occupied_window(space, booking.starts_at, booking.ends_at)
+                availability.append({
+                    'starts_at': occupied_start,
+                    'ends_at': occupied_end,
                     # A pending event hold is tentative: it never names its booker, even where
                     # the room publishes booker names (the request is not yet approved).
                     'booker_name': (
@@ -114,9 +124,7 @@ class PublicSpaceAvailabilityView(APIView):
                         else None
                     ),
                     'tentative': booking.status != Booking.Status.CONFIRMED,
-                }
-                for booking in bookings
-            ]
+                })
 
         from .busy_overlay import public_busy_blocks
         payload = {
@@ -142,6 +150,7 @@ class PublicBookingSubmissionView(APIView):
     throttle_scope = 'booking_submit'
 
     @extend_schema(
+        summary="Request a booking",
         tags=['Public bookings'],
         request=PublicBookingInputSerializer,
         parameters=[IDEMPOTENCY_HEADER],
@@ -201,5 +210,5 @@ class PublicBookingSubmissionView(APIView):
         return Response(
             PublicBookingResponseSerializer(booking).data,
             status=status.HTTP_201_CREATED,
-            headers={"Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer"},
+            headers={"Cache-Control": PRIVATE_NO_STORE, "Referrer-Policy": "no-referrer"},
         )

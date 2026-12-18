@@ -49,17 +49,15 @@ class BindingSerializer(serializers.ModelSerializer):
                   "created_at", "config", "effective_config")
         read_only_fields = fields
 
-    def _view(self, obj):
-        from apps.devices.services_adapter_safety import config_view
-        return config_view(obj)
-
     @extend_schema_field(serializers.DictField())
     def get_config(self, obj):
-        return self._view(obj)["config"]
+        from apps.devices.services_adapter_safety import own_config
+        return own_config(obj)
 
     @extend_schema_field(serializers.DictField())
     def get_effective_config(self, obj):
-        return self._view(obj)["effective_config"]
+        from apps.devices.services_adapter_safety import config_view
+        return config_view(obj)["effective_config"]
 
 
 class CommandCreateSerializer(StrictSerializer):
@@ -79,6 +77,8 @@ class CommandSerializer(serializers.ModelSerializer):
 
 
 class EventSerializer(serializers.ModelSerializer):
+    data = serializers.JSONField(source="reported_data", read_only=True)
+
     class Meta:
         model = AdapterEvent
         fields = ("id", "binding", "operation_id", "event_type", "capability", "data", "observed_at", "received_at")

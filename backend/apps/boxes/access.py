@@ -1,7 +1,7 @@
 from django.http import Http404
 from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
-from apps.accounts.bare_lookup import get_object_or_404, get_or_bare_404
+from apps.accounts.bare_lookup import get_or_bare_404
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import gate_local_action
@@ -85,13 +85,9 @@ def locked_qr_for_action(user, action, **filters):
     return get_or_bare_404(queryset, **filters)
 
 
-def target_for_rebind(user, target_type, target_id):
-    action = rbac.Action.EDIT_INVENTORY
-    if target_type == QrCode.TargetType.PRODUCT:
-        queryset = rbac.scope_by_action(user, action, InventoryProduct.objects.select_for_update())
-    else:
-        queryset = rbac.scope_by_action(user, action, InventoryAsset.objects.select_for_update())
-    return get_object_or_404(queryset, pk=target_id)
+def rebind_targets(user, target_type):
+    model = InventoryProduct if target_type == QrCode.TargetType.PRODUCT else InventoryAsset
+    return rbac.scope_by_action(user, rbac.Action.EDIT_INVENTORY, model.objects.all())
 
 
 def require_labelable_asset(asset):

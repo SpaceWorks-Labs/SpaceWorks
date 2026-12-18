@@ -1,10 +1,11 @@
+from apps.core.lock_order import lock_makerspaces
 from apps.inventory.availability_stock import save_stock_change
 from django.db import connection, transaction
 from django.utils.translation import gettext
 
-from apps.inventory.models import InventoryProduct
+from apps.inventory.models import InventoryProduct, TrackingMode
 from apps.inventory.availability_types import (
-    MAX_STOCK_QUANTITY, MAX_STORED_STOCK_QUANTITY, InsufficientStock, StaleStockCount,
+    MAX_STOCK_QUANTITY, MAX_STORED_STOCK_QUANTITY, InsufficientStock, StaleStockCount, UnitOwnedStock,
 )
 
 
@@ -17,7 +18,7 @@ def check_expected_counts(product, expected_counts):
 
 def adjust_quantities(
     product, *, delta_available, delta_damaged, delta_lost, reason, actor,
-    expected_counts=None, _return_adjustment=False,
+    expected_counts=None, _return_adjustment=False, require_quantity_tracking=False,
 ):
     """Apply signed deltas to a product's available/damaged/lost buckets, recompute
     total, record an InventoryAdjustment, and audit. Row-locked; refuses to make any
@@ -25,7 +26,10 @@ def adjust_quantities(
     if any(abs(delta) > MAX_STOCK_QUANTITY for delta in (delta_available, delta_damaged, delta_lost)):
         raise InsufficientStock(gettext("Quantity adjustment is out of range."))
     with transaction.atomic():
+        lock_makerspaces((product.makerspace_id,), role="write")
         locked = InventoryProduct.objects.select_for_update().get(pk=product.pk)
+        if require_quantity_tracking and locked.tracking_mode == TrackingMode.INDIVIDUAL:
+            raise UnitOwnedStock(gettext("Individually tracked items change through their units, not count adjustments."))
         check_expected_counts(locked, expected_counts)
         available = locked.available_quantity + delta_available
         damaged = locked.damaged_quantity + delta_damaged
@@ -117,6 +121,8 @@ def issue_available(product, quantity):
     place instead of being open-coded in each workflow."""
     if not connection.in_atomic_block:
         raise RuntimeError("issue_available must be called inside transaction.atomic().")
+    if type(quantity) is not int or quantity < 0:
+        raise InsufficientStock(gettext("Issue quantity must be a nonnegative integer."))
     if product.available_quantity < quantity:
         raise InsufficientStock(
             f"Insufficient stock for product {product.pk}: "
@@ -134,6 +140,8 @@ def return_to_available(product, quantity):
     contract as above."""
     if not connection.in_atomic_block:
         raise RuntimeError("return_to_available must be called inside transaction.atomic().")
+    if type(quantity) is not int or quantity < 0:
+        raise InsufficientStock(gettext("Return quantity must be a nonnegative integer."))
     if product.issued_quantity < quantity:
         raise InsufficientStock(
             f"Insufficient issued stock for product {product.pk}: "

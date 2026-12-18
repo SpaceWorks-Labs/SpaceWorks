@@ -6,17 +6,12 @@ from django.utils import timezone
 from django.utils.translation import gettext
 
 from apps.hardware_requests.display import is_internal_checkin_username
-from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem
+from apps.hardware_requests.models import HardwareRequestItem
 from apps.hardware_requests.self_checkout_models import PublicToolLoan
 from apps.inventory.models import InventoryProduct, PublicAvailabilityMode
 from apps.makerspaces.account_profile import public_display_name_for_user
 from apps.makerspaces.local_time import local_day_bounds, to_local
-
-
-ACTIVE_LOAN_STATUSES = (
-    HardwareRequest.Status.ISSUED,
-    HardwareRequest.Status.PARTIALLY_RETURNED,
-)
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 
 def public_display_name(*, request=None, requester=None) -> str:
@@ -149,6 +144,7 @@ def _public_products(makerspace):
         makerspace=makerspace,
         is_public=True,
         is_archived=False,
+        is_consumable=False,
     )
 
 
@@ -156,6 +152,7 @@ def _public_exact_count_products(products):
     return products.filter(
         public_availability_mode=PublicAvailabilityMode.EXACT_COUNT,
         show_public_count=True,
+        event_only=False,
     )
 
 

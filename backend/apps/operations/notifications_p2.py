@@ -15,9 +15,9 @@ from apps.accounts.models import User
 from apps.integrations.notification_outbox import emit
 from apps.integrations.notify import NotificationResult
 from apps.integrations.staff_notifications import staff_user_ids_for_feature
+from apps.integrations.constants import STAFF_ROOM_FANOUT_CHANNELS
 
 logger = logging.getLogger(__name__)
-ROOM_CHANNELS = ("telegram", "slack", "mattermost", "discord", "webhook")
 
 
 def safe_notification(function):
@@ -142,7 +142,7 @@ def fanout(*, row, space, feature, stream, event, source_kind, revision,
     if staff and rooms and room_body and space.staff_notifications_enabled:
         from apps.integrations.chat_templates import render_chat_text
         room_text = render_chat_text(space, staff_feature, event, room_body["text"], staff_context)
-        for channel in ROOM_CHANNELS:
+        for channel in STAFF_ROOM_FANOUT_CHANNELS:
             if not is_notification_enabled(space, staff_feature, channel):
                 continue
             # Domain row locks serialize repeated edge emission. The room logs

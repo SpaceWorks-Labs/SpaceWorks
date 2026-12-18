@@ -36,7 +36,7 @@ def set_credential(actor, makerspace_id, user_id, kind, secret, label=""):
     authorize_staff(actor, makerspace_id, child=ACCESS_SWITCH)
     # New PINs (decision 336j): 6 to 12 digits and not guessable. PINs set before 0.12.0 with 4 or 5 digits keep
     # working until the member's next PIN change; only setting a PIN is checked here.
-    if kind == "pin" and not PIN.match(secret):
+    if kind == "pin" and not PIN.fullmatch(secret):
         raise AdapterError("invalid_pin", "A PIN is 6 to 12 digits.")
     if kind == "pin" and weak_pin(secret):
         raise AdapterError("weak_pin", "That PIN is too easy to guess; choose another.")
@@ -48,6 +48,7 @@ def set_credential(actor, makerspace_id, user_id, kind, secret, label=""):
     try:
         with transaction.atomic():
             makerspace = lock_tenant(makerspace_id)
+            authorize_staff(actor, makerspace.pk, child=ACCESS_SWITCH)
             now = timezone.now()
             AdapterCredential.objects.filter(makerspace=makerspace, user=member, kind=kind,
                                              disabled_at__isnull=True).update(disabled_at=now)
@@ -73,6 +74,7 @@ def disable_credential(actor, credential_id):
     authorize_staff(actor, row.makerspace_id, child=ACCESS_SWITCH)
     with transaction.atomic():
         makerspace = lock_tenant(row.makerspace_id)
+        authorize_staff(actor, makerspace.pk, child=ACCESS_SWITCH)
         disabled = AdapterCredential.objects.filter(pk=row.pk, disabled_at__isnull=True).update(
             disabled_at=timezone.now())
         if disabled:  # disabling an already-disabled credential changes nothing, so it audits nothing
@@ -85,4 +87,4 @@ def disable_credential(actor, credential_id):
 def list_credentials(actor, makerspace_id, user_id=None):
     authorize_staff(actor, makerspace_id, child=ACCESS_SWITCH)
     rows = AdapterCredential.objects.filter(makerspace_id=makerspace_id).select_related("user").order_by("-created_at")
-    return rows.filter(user_id=user_id) if user_id else rows[:200]
+    return rows.filter(user_id=user_id) if user_id is not None else rows[:200]

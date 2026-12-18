@@ -1,10 +1,13 @@
 """Resume one reminder source at a time, reserving room for committed dispatch."""
 from dataclasses import replace
+import logging
 
 from django.utils import timezone
 
 from . import bounded
-from .contracts import BudgetExpired, ChunkResult
+from .contracts import BudgetExpired, ChunkResult, JobsUnavailable
+
+logger = logging.getLogger(__name__)
 
 
 def chunk(context):
@@ -19,6 +22,8 @@ def chunk(context):
     index = int(context.checkpoint.get("next", 0)) % len(phases)
     processed = 0
     start = index
+    failed = False
+    checkpoint = context.checkpoint
     try:
         for offset in range(len(phases)):
             position = (start + offset) % len(phases)
@@ -36,15 +41,27 @@ def chunk(context):
             else:
                 # Reserve turns for committed dispatch after subject discovery.
                 callback = lambda: run_reminder_sweep(limit=3, source_keys=(phase,))
-            result = bounded.invoke(inner, callback)
-            processed += result.processed
-            if result.complete:
+            try:
+                result = bounded.invoke(inner, callback)
+            except JobsUnavailable:
+                raise
+            except Exception as exc:
+                failed = True
+                logger.warning("reminder_phase_failed", extra={"phase": phase, "error_type": type(exc).__name__})
                 done.add(phase)
                 states.pop(phase, None)
             else:
-                states[phase] = result.checkpoint
+                processed += result.processed
+                if result.complete:
+                    done.add(phase)
+                    states.pop(phase, None)
+                else:
+                    states[phase] = result.checkpoint
             index = (position + 1) % len(phases)
+            checkpoint = {"next": index, "states": states, "done": sorted(done)}
+            if context.persist_checkpoint is not None:
+                context.persist_checkpoint(ChunkResult(False, checkpoint).checkpoint)
     except BudgetExpired:
         pass
     complete = set(phases) <= done
-    return ChunkResult(complete, {} if complete else {"next": index, "states": states, "done": sorted(done)}, processed)
+    return ChunkResult(complete, {} if complete else checkpoint, processed, failed=failed)

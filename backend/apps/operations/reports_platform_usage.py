@@ -30,7 +30,6 @@ from apps.operations.reports_platform_consumables import consumption_rows, cost_
 from apps.operations.report_fields_j import USAGE_FIELDS as FIELDS
 
 
-
 def _in_window(at, date_range):
     return at is not None and (not date_range or ((date_range[0] is None or at >= date_range[0]) and (date_range[1] is None or at < date_range[1])))
 

@@ -8,6 +8,7 @@ from rest_framework.exceptions import APIException
 
 from apps.accounts import rbac
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.hardware_requests.models_replay import ReplayCommand
 from apps.hardware_requests.replay_records import audit_meta, lease_snapshot
 from apps.hardware_requests.replay_recovery_policy import OPERATION_ACTIONS, subject_context, visible_replays
@@ -52,6 +53,7 @@ def resolve_replay(user, pk, *, resolution_code, replacement_command_id=None):
     source = failed_replay(user, pk)
     with boundary_tenant_write(source.makerspace_id), transaction.atomic():
         assert_write_allowed(source.makerspace_id)
+        lock_makerspaces((source.makerspace_id,), role="write")
         ids = {pk}
         if replacement_command_id:
             ids.add(replacement_command_id)

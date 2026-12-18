@@ -14,6 +14,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspace_rows, lock_makerspaces
 from apps.makerspaces.guards import require_feature
 from apps.makerspaces.models import Makerspace
 from apps.procurement.serializers import ToBuyItemSerializer
@@ -208,6 +209,7 @@ class ToBuyDetailView(generics.RetrieveUpdateDestroyAPIView):
     def perform_update(self, serializer):
         # Re-read the status under the lock: concurrent PATCHes must observe one
         # received edge, and its audit/write must commit before any alert is sent.
+        lock_makerspaces((serializer.instance.makerspace_id,), role="write")
         serializer.instance = get_object_or_404(
             _scoped_items(self.request.user).select_for_update(), pk=serializer.instance.pk,
         )
@@ -261,6 +263,7 @@ class ToBuyDetailView(generics.RetrieveUpdateDestroyAPIView):
     @transaction.atomic
     def perform_destroy(self, instance):
         actor = self.request.user
+        get_object_or_404(lock_makerspace_rows((instance.makerspace_id,), role="write", no_key=True))
         instance = get_object_or_404(access.scope_items(
             _scoped_items(actor), actor, instance.makerspace_id,
         ).select_for_update(), pk=instance.pk)

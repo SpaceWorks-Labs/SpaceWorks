@@ -7,6 +7,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.servability import servable_queryset
@@ -41,6 +42,7 @@ def report_file_write(space_id, operation):
 
 @transaction.atomic
 def delete_schedule(actor, schedule):
+    lock_makerspaces((schedule.makerspace_id,), role="write")
     schedule = get_object_or_404(ReportSchedule.objects.select_for_update(),
                                  pk=schedule.pk, makerspace_id=schedule.makerspace_id)
     now = timezone.now()
@@ -110,6 +112,7 @@ def _queue_expired_file(delivery, now):
 
 @transaction.atomic
 def _finish_cleanup(receipt, deleted, now):
+    lock_makerspaces((receipt.source_makerspace_id,), role="write")
     current = ReportFileCleanup.objects.select_for_update().filter(
         pk=receipt.pk, next_attempt_at__lte=now,
     ).first()

@@ -1,9 +1,11 @@
+from django.conf import settings
+from django.contrib.postgres.search import SearchVector
 from django.http import Http404
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.generics import ListAPIView
 from rest_framework.permissions import AllowAny
 
-from apps.inventory.search import apply_q
+from apps.inventory.search import SEARCH_CONFIG, apply_q
 from apps.makerspaces.editions import require_public_surface
 from apps.apiclients.throttling import ClientTierRateThrottle
 from apps.machines.models import Machine
@@ -29,7 +31,7 @@ from apps.openapi import PUBLIC_API_AUTH_PARAMETERS
         ),
         OpenApiParameter(
             name='q', type=str, location=OpenApiParameter.QUERY, required=False,
-            description='Full-text search over name, location, firmware version and notes; tolerates typos in the name.',
+            description='Full-text search with typo tolerance in the name. Deployments can limit search to the public name.',
         ),
     ],
     responses={
@@ -63,4 +65,9 @@ class PublicMachineListView(ListAPIView):
             .order_by('name', 'id')
         )
         query = self.request.query_params.get('q', '')
-        return apply_q(queryset, query) if query.strip() else queryset
+        if not query.strip():
+            return queryset
+        if getattr(settings, "PUBLIC_MACHINE_SEARCH_NAME_ONLY", False):
+            queryset = queryset.annotate(public_search_vector=SearchVector("name", config=SEARCH_CONFIG))
+            return apply_q(queryset, query, vector_field="public_search_vector")
+        return apply_q(queryset, query)

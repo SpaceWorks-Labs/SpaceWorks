@@ -2,6 +2,7 @@ from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.accounts.pii_presentation import mask_data, pii_visible
 from apps.boxes.models import ScanCaptureSource
 from apps.hardware_requests.self_checkout_serializers import PublicToolLoanSerializer
 from apps.hardware_requests.serializers import ReturnItemResolutionSerializer
@@ -82,7 +83,31 @@ class DirectLoanReturnItemSerializer(serializers.Serializer):
     assets = DirectLoanReturnAssetSerializer(many=True)
 
 
+def _issued_assets(makerspace_ids, asset_ids):
+    return InventoryAsset.objects.filter(
+        pk__in=asset_ids, makerspace_id__in=makerspace_ids, status=InventoryAsset.Status.ISSUED,
+    ).only("id", "asset_tag", "product_id", "makerspace_id").order_by("pk")
+
+
+def _asset_ids(loan):
+    return {int(asset_id) for asset_id in (loan.asset_ids or [])}
+
+
+class DirectLoanListSerializer(serializers.ListSerializer):
+    def to_representation(self, data):
+        loans = list(data)
+        asset_ids = {asset_id for loan in loans for asset_id in _asset_ids(loan)}
+        self.issued_assets = {
+            (asset.makerspace_id, asset.pk): asset
+            for asset in _issued_assets({loan.makerspace_id for loan in loans}, asset_ids)
+        }
+        return super().to_representation(loans)
+
+
 class DirectLoanSerializer(PublicToolLoanSerializer):
+    class Meta:
+        list_serializer_class = DirectLoanListSerializer
+
     id = serializers.IntegerField(read_only=True)
     # Lane L15: the loan's request, which every loan-charge route is addressed by.
     request_id = serializers.IntegerField(read_only=True)
@@ -105,7 +130,7 @@ class DirectLoanSerializer(PublicToolLoanSerializer):
 
     @extend_schema_field(serializers.BooleanField())
     def get_return_scan_required(self, obj) -> bool:
-        return bool(obj.qr_ids) or obj.container_id is not None
+        return bool(obj.qr_ids or obj.qr_code_id or obj.container_id)
 
     @extend_schema_field(DirectLoanReturnItemSerializer(many=True))
     def get_return_items(self, obj) -> list[dict[str, object]]:
@@ -118,17 +143,17 @@ class DirectLoanSerializer(PublicToolLoanSerializer):
             items = list(
                 obj.request.items.select_related("product").order_by("product__name")
             )
-        asset_ids = [int(asset_id) for asset_id in (obj.asset_ids or [])]
+        asset_ids = _asset_ids(obj)
+        cached = getattr(self.parent, "issued_assets", None)
+        if cached is None:
+            assets = _issued_assets([obj.makerspace_id], asset_ids)
+        else:
+            assets = [cached[(obj.makerspace_id, pk)] for pk in sorted(asset_ids) if (obj.makerspace_id, pk) in cached]
         assets_by_product: dict[int, list[dict[str, object]]] = {}
-        if asset_ids:
-            for asset in InventoryAsset.objects.filter(
-                pk__in=asset_ids,
-                makerspace_id=obj.makerspace_id,
-                status=InventoryAsset.Status.ISSUED,
-            ).only("id", "asset_tag", "product_id"):
-                assets_by_product.setdefault(asset.product_id, []).append(
-                    {"asset_id": asset.id, "asset_tag": asset.asset_tag}
-                )
+        for asset in assets:
+            assets_by_product.setdefault(asset.product_id, []).append(
+                {"asset_id": asset.id, "asset_tag": asset.asset_tag}
+            )
         result = []
         for item in items:
             remaining = remaining_quantity(item)
@@ -167,6 +192,13 @@ class DirectLoanMemberSerializer(serializers.Serializer):
     is_walk_in = serializers.BooleanField(source="user.is_walk_in", read_only=True)
     is_guest_pass = serializers.SerializerMethodField()
     pass_valid_until = serializers.SerializerMethodField()
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        view = self.context.get("view")
+        if view is not None and not pii_visible(view.request.user, view.kwargs["makerspace_id"], subject=instance.user):
+            mask_data(data, ("display_name",))
+        return data
 
     def get_is_guest_pass(self, obj) -> bool:
         return bool(getattr(obj, "is_guest_pass", False))

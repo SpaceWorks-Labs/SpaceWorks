@@ -16,7 +16,7 @@ Kernel consumable pools keep their own hook (`machines/low_stock.py`).
 import logging
 from datetime import timedelta
 
-from django.db import transaction
+from django.db import DatabaseError, transaction
 from django.db.models import CharField, Exists, F, OuterRef
 from django.db.models.functions import Cast
 from django.utils import timezone
@@ -54,12 +54,24 @@ def _open(**origin):
 
 def _announce(item):
     from apps.machines.notifications_p2_stock import notify
-    transaction.on_commit(lambda: notify(item, "to_buy_created"))
+    transaction.on_commit(lambda: notify(item, "to_buy_created"), robust=True)
     return item
 
 
 def schedule_product(product_id):
-    transaction.on_commit(lambda: draft_for_product(product_id))
+    transaction.on_commit(lambda: draft_for_product(product_id), robust=True)
+
+
+def _failed(origin_model, pk, *, machine_source=False):
+    logger.exception("Automatic To-Buy failed", extra={"origin": origin_model._meta.label_lower, "origin_id": pk})
+    relation = "machine__makerspace" if machine_source else "makerspace"
+    try:
+        row = origin_model.objects.select_related(relation).filter(pk=pk).first()
+        if row is not None:
+            space = row.machine.makerspace if machine_source else row.makerspace
+            audit.record(None, "procurement.auto_tobuy_failed", makerspace=space, target=row)
+    except DatabaseError:
+        logger.exception("Automatic To-Buy failure audit unavailable", extra={"origin_id": pk})
 
 
 def draft_for_product(product_id):
@@ -85,15 +97,12 @@ def draft_for_product(product_id):
                 "available": product.available_quantity, "reorder_point": point})
             return _announce(item)
     except Exception:
-        product = InventoryProduct.objects.select_related("makerspace").filter(pk=product_id).first()
-        if product is not None:
-            audit.record(None, "procurement.auto_tobuy_failed", makerspace=product.makerspace, target=product)
-        logger.exception("Automatic To-Buy failed for product %s", product_id)
+        _failed(InventoryProduct, product_id)
         return None
 
 
 def schedule_consumable(consumable_id):
-    transaction.on_commit(lambda: draft_for_consumable(consumable_id))
+    transaction.on_commit(lambda: draft_for_consumable(consumable_id), robust=True)
 
 
 def draft_for_consumable(consumable_id):
@@ -121,10 +130,7 @@ def draft_for_consumable(consumable_id):
                 "remaining": str(row.remaining), "threshold": str(threshold)})
             return _announce(item)
     except Exception:
-        row = MachineConsumable.objects.select_related("machine__makerspace").filter(pk=consumable_id).first()
-        if row is not None:
-            audit.record(None, "procurement.auto_tobuy_failed", makerspace=row.machine.makerspace, target=row)
-        logger.exception("Automatic To-Buy failed for machine consumable %s", consumable_id)
+        _failed(MachineConsumable, consumable_id, machine_source=True)
         return None
 
 

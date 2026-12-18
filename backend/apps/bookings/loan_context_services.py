@@ -11,11 +11,13 @@ from apps.hardware_requests.loan_context_access import require_request_actor, sa
 from apps.hardware_requests.models import HardwareRequest
 from apps.makerspaces.guards import require_module, require_module_locked
 from apps.makerspaces.loan_context_generations import validate_generations
+from apps.core.lock_order import lock_domain_parent
 from apps.makerspaces.models import Makerspace
 from apps.tenant_migration.gate_runtime import assert_write_allowed
 from . import booking_authority, booking_permissions
 from .models import Booking, BookableSpace
-from .models_loan_context import BookingLoanContext, MAX_REVISION
+from .models_loan_context import BookingLoanContext
+from apps.constants import MAX_SAFE_JSON_INTEGER
 
 
 class Conflict(APIException):
@@ -70,9 +72,14 @@ def _view(actor, req, row, intended):
     return {"active": False, "revision": row.revision if row else 0, "can_write": can_write}
 
 
-def read(actor, req, intended=None):
+def _authorize(actor, req):
     actor = require_request_actor(actor, req, before=lambda _space_id: require_module(req.makerspace, "bookings"))
     require_module(req.makerspace, "bookings")
+    return actor
+
+
+def read(actor, req, intended=None):
+    actor = _authorize(actor, req)
     row = BookingLoanContext.objects.filter(request=req).first()
     result = _view(actor, req, row, intended)
     if req.status not in {"draft", "pending_approval", "accepted", "issued", "partially_returned"}:
@@ -95,22 +102,44 @@ def _refuse_event_only_without_event(req):
     refuse_event_only(products)
 
 
+def _require_write_scope(actor, makerspace_id, targets, *, old_id, new_id, delete, intended):
+    if delete and old_id and intended != old_id:
+        raise NotFound()
+    booking_ids = {old_id, new_id} - {None}
+    if delete and not old_id:
+        if intended is not None:
+            booking_ids.add(intended)
+        elif not rbac.can(actor, rbac.Action.MANAGE_BOOKINGS, makerspace_id):
+            raise NotFound()
+    for booking_id in booking_ids:
+        if not booking_authority.can(actor, targets[booking_id], booking_permissions.MANAGE_RESERVATIONS):
+            raise NotFound()
+
+
 def mutate(actor, req, payload, *, delete=False, intended=None):
+    actor = _authorize(actor, req)
     snapshot = BookingLoanContext.objects.filter(request=req).values("booking_id", "active", "revision").first()
     expected = snapshot or {"booking_id": None, "active": False, "revision": 0}
     new_id = None if delete else payload["booking_id"]
     booking_ids = sorted({pk for pk in (expected["booking_id"], new_id, intended) if pk is not None})
-    observed = dict(Booking.objects.filter(pk__in=booking_ids, space__makerspace_id=req.makerspace_id).values_list("pk", "space_id"))
-    if len(observed) != len(booking_ids):
+    candidates = Booking.objects.filter(pk__in=booking_ids, space__makerspace_id=req.makerspace_id)
+    targets = {booking.pk: booking.space for booking in candidates.select_related("space__makerspace")}
+    if len(targets) != len(booking_ids):
         raise NotFound()
+    old_id = expected["booking_id"] if expected["active"] else None
+    # A busy lock is visible only to someone who may edit the association.
+    _require_write_scope(actor, req.makerspace_id, targets,
+                         old_id=old_id, new_id=new_id, delete=delete, intended=intended)
+    observed = {pk: target.pk for pk, target in targets.items()}
     try:
         with transaction.atomic():
             assert_write_allowed(req.makerspace_id)
             assert_mapped_write_allowed(req.makerspace_id)
-            spaces = {x.pk: x for x in BookableSpace.objects.select_for_update(nowait=True, of=("self",)).filter(pk__in=sorted(set(observed.values())), makerspace_id=req.makerspace_id).order_by("pk")}
+            parents = BookableSpace.objects.filter(pk__in=set(observed.values()))
+            spaces = {row.pk: row for row in lock_domain_parent((req.makerspace_id,), parents, role="write", nowait=True)}
             if len(spaces) != len(set(observed.values())):
                 raise NotFound()
-            space = Makerspace.objects.select_for_update(nowait=True, no_key=True, of=("self",)).get(pk=req.makerspace_id)
+            space = Makerspace.objects.get(pk=req.makerspace_id)
             require_module_locked(space, "bookings")
             bookings = {x.pk: x for x in Booking.objects.select_for_update(nowait=True, of=("self",)).filter(pk__in=booking_ids).order_by("pk")}
             if len(bookings) != len(booking_ids) or any(bookings[k].space_id != observed[k] for k in booking_ids):
@@ -125,18 +154,8 @@ def mutate(actor, req, payload, *, delete=False, intended=None):
             if actual != expected:
                 raise NotFound()
 
-            old_id = actual["booking_id"] if actual["active"] else None
-            if delete and old_id and intended != old_id:
-                raise NotFound()
-            for bid in {old_id, new_id} - {None}:
-                if not booking_authority.can(actor, spaces[observed[bid]], booking_permissions.MANAGE_RESERVATIONS):
-                    raise NotFound()
-            if delete and not old_id:
-                if intended is not None:
-                    if not booking_authority.can(actor, spaces[observed[intended]], booking_permissions.MANAGE_RESERVATIONS):
-                        raise NotFound()
-                elif not rbac.can(actor, rbac.Action.MANAGE_BOOKINGS, space.pk):
-                    raise NotFound()
+            _require_write_scope(actor, space.pk, {pk: spaces[sid] for pk, sid in observed.items()},
+                                 old_id=old_id, new_id=new_id, delete=delete, intended=intended)
             if locked.status not in {"draft", "pending_approval", "accepted", "issued", "partially_returned"}:
                 raise Conflict(gettext("This request is no longer editable."))
             # Check CAS only after old/new resource authorization to avoid leaking
@@ -154,7 +173,7 @@ def mutate(actor, req, payload, *, delete=False, intended=None):
                 result = _view(actor, locked, row, intended if delete else None)
                 result["generation"] = _generation(space)
                 return result
-            if actual["revision"] >= MAX_REVISION:
+            if actual["revision"] >= MAX_SAFE_JSON_INTEGER:
                 raise RevisionExhausted(gettext("Context revision exhausted."))
             if row is None:
                 try:

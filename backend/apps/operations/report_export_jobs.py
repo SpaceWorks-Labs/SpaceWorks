@@ -16,6 +16,7 @@ from rest_framework.exceptions import APIException, PermissionDenied
 from apps.accounts.pii_presentation import require_pii_access
 from apps.admin_api.permissions import active_user
 from apps.audit.services import record
+from apps.core.lock_order import lock_makerspaces
 from apps.evidence.storage import StorageUnavailable
 from apps.managed_hosting.extra_quotas import check_extra_quota
 from apps.makerspaces.guards import require_module_locked
@@ -63,6 +64,8 @@ def export_context(request, definition, space=None):
     grain = _grain_param(request, definition)
     local_dates = filters.get("subject_kind") or definition.subject_kind or definition.key in MACHINE_REPORT_KEYS
     dates = _date_range(request, space if local_dates else None)
+    from .report_request_contract import validate_report_window
+    validate_report_window(dates, definition.key)
     if space is not None:
         require_report_action(request.user, definition, space.pk, filters)
         authorize(request.user, space, definition, filters)
@@ -165,7 +168,8 @@ def _write_export(job, space, definition, fmt, filters, grain, dates, platform_c
     rows = reports.report_rows(job.report_key, job.makerspace_id, date_range=dates, report_filters=filters,
                                grain=grain, actor=actor, platform_context=platform_context, stream=True)
     provenance = build_provenance(job.report_key, version=definition.version, makerspace_id=job.makerspace_id,
-                                  generated_by=actor_label(actor), filters=export_filters(
+                                  generated_by=actor_label(actor), timezone_name=space.timezone if space else None,
+                                  filters=export_filters(
                                       date_range=dates, report_filters=filters, grain=grain,
                                       extra={"timezone": space.timezone} if space and filters.get("subject_kind") else None))
     with closing(rows), TemporaryFile() as spool:
@@ -200,6 +204,7 @@ def run_export_job(job_id):
 
 
 def _run_locked_export(job_id, space_id):
+    lock_makerspaces((space_id,), role="write")
     job = ReportExportJob.objects.select_for_update(skip_locked=True).filter(
         pk=job_id, makerspace_id=space_id, status="queued", expires_at__gt=timezone.now(),
     ).first()
@@ -228,6 +233,7 @@ def sweep_export_jobs(now):
     for job in bounded.page(expired.only("pk", "makerspace")[:100], "expired-report-exports"):
         try:
             with report_file_write(job.makerspace_id, "report_delivery_retention"):
+                lock_makerspaces((job.makerspace_id,), role="write")
                 locked = expired.select_for_update(skip_locked=True).filter(pk=job.pk).first()
                 if locked is not None:
                     record(None, "report.export_expired", makerspace=locked.makerspace, target=locked)

@@ -79,7 +79,7 @@ def _booking_counts(makerspace, actor):
     }
 
 
-def _room_outages_week(makerspace, actor):
+def _room_outages_week(makerspace, actor, *, now=None):
     """Open room outages overlapping the next 7 days, only while room maintenance applies."""
     from datetime import timedelta
 
@@ -91,13 +91,13 @@ def _room_outages_week(makerspace, actor):
     from django.db.models import Q
     from apps.maintenance.models import RoomOutage
 
-    now = _now()
+    now = now or _now()
     rows = RoomOutage.objects.filter(makerspace=makerspace, ended_at__isnull=True,
                                      started_at__lt=now + timedelta(days=7)).filter(
         Q(expected_back_at__isnull=True) | Q(expected_back_at__gt=now))
     if actor is not None:
         rows = rbac.scope_by_action(actor, rbac.Action.MANAGE_BOOKINGS, rows, field="makerspace_id")
-    return rows.values("room_id").distinct().count()
+    return rows.order_by().values("room_id").distinct().count()
 
 
 def _today_bounds(makerspace):

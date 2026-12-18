@@ -5,6 +5,7 @@ import re
 from uuid import UUID
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext
+from apps.constants import MAX_SAFE_JSON_INTEGER
 
 KEYS = frozenset({"version", "makerspace_id", "operation_id", "original_borrower_id",
                   "original_creator_id", "intent_kind", "outcome_kind", "event_registration_id",
@@ -14,7 +15,7 @@ KEYS = frozenset({"version", "makerspace_id", "operation_id", "original_borrower
 def _id(value, nullable=False):
     if value is None and nullable:
         return None
-    if type(value) is not int or not 0 < value <= 9007199254740991:
+    if type(value) is not int or not 0 < value <= MAX_SAFE_JSON_INTEGER:
         raise ValidationError(gettext("Invalid proposal."))
     return value
 

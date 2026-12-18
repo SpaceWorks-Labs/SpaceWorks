@@ -29,6 +29,7 @@ class DatabaseScheduler(Scheduler):
         self._leader = None
 
     def tick(self, **kwargs):
+        from apps.operations.models_cloud_jobs import CloudTaskState
         from apps.operations.models_scheduling import PeriodicTaskRun
         from .diagnostics import scheduler_heartbeat
         if self._leader_context is None:
@@ -38,23 +39,31 @@ class DatabaseScheduler(Scheduler):
         self._leader.check()
         scheduler_heartbeat("beat")
         now = timezone.now()
+        retries = {state.key: state for state in CloudTaskState.objects.filter(status="failed", next_due_at__lte=now)}
         for task in periodic_catalog():
             self._leader.check()
+            dispatch_error = None
             with transaction.atomic():
                 row, _ = PeriodicTaskRun.objects.select_for_update().get_or_create(
                     name=task.key, defaults={"last_run_at": now})
                 declaration = settings.CELERY_BEAT_SCHEDULE.get(task.key, {})
                 schedule = maybe_schedule(declaration.get("schedule", task.minutes * 60), app=self.app)
-                if not schedule.is_due(row.last_run_at or now).is_due:
+                retry = retries.get(task.key)
+                retry_due = retry is not None and (row.last_run_at is None or row.last_run_at <= retry.last_attempt_at)
+                if not retry_due and not schedule.is_due(row.last_run_at or now).is_due:
                     continue
-                row.last_run_at, row.last_error = now, ""
-                row.save(update_fields=["last_run_at", "last_error"])
-            try:
-                self._leader.check()
-                task.resolve().apply_async()
-            except Exception:
-                PeriodicTaskRun.objects.filter(name=task.key).update(last_error="DispatchFailure")
-                raise
+                try:
+                    self._leader.check()
+                    task.resolve().apply_async()
+                except Exception as exc:
+                    row.last_error = "DispatchFailure"
+                    row.save(update_fields=["last_error"])
+                    dispatch_error = exc
+                else:
+                    row.last_run_at, row.last_error = now, ""
+                    row.save(update_fields=["last_run_at", "last_error"])
+            if dispatch_error is not None:
+                raise dispatch_error
         return self.max_interval
 
     def sync(self):

@@ -12,6 +12,7 @@ from rest_framework.exceptions import PermissionDenied
 from apps.accounts import rbac
 from apps.audit.area_scope import can_read_audit, scope_audit_rows
 from apps.audit.models import AuditLog
+from apps.makerspaces.member_unit_scope import narrow_user_queryset
 from apps.operations.report_types import ReportNotFound
 from apps.operations.report_fields_j import PRESENCE_FIELDS, AUDIT_FIELDS, HOUR_FIELDS, PERSON_FIELDS
 from apps.operations.reports_common import apply_range
@@ -20,8 +21,10 @@ from apps.presence.models import PresenceSession
 
 
 
-def _presence(space, date_range):
-    return apply_range(PresenceSession.objects.filter(makerspace=space), "started_at", calendar_range(date_range, space)).values(
+def _presence(space, date_range, actor=None):
+    rows = narrow_user_queryset(PresenceSession.objects.filter(makerspace=space), actor, space.pk,
+                               "account_id", rbac.Action.MANAGE_MEMBERS)
+    return apply_range(rows, "started_at", calendar_range(date_range, space)).values(
         "member_id", "started_at", "ended_at", "expires_at",
     ).iterator()
 
@@ -31,11 +34,11 @@ def _duration(row, now):
     return max(0, (end - row["started_at"]).total_seconds())
 
 
-def build_presence_activity(makerspace_id, *, limit=None, date_range=None, grain="day"):
+def build_presence_activity(makerspace_id, *, limit=None, date_range=None, grain="day", actor=None):
     records, now = [], timezone.now()
     for space in area_spaces(makerspace_id):
         groups = {}
-        for row in _presence(space, date_range):
+        for row in _presence(space, date_range, actor):
             key = period(row["started_at"], grain, space)
             state = groups.setdefault(key, {"period": key, "visits": 0, "declared_presence_seconds": 0, "_visitors": set()})
             state["visits"] += 1
@@ -95,7 +98,7 @@ def build_presence_top_visitors(makerspace_id, *, actor=None, limit=None, date_r
     _ranking_authority(actor, makerspace_id, rbac.Action.MANAGE_MEMBERS)
     groups, now = {}, timezone.now()
     for space in area_spaces(makerspace_id):
-        for row in _presence(space, date_range):
+        for row in _presence(space, date_range, actor):
             state = groups.setdefault(row["member_id"], {"person_id": row["member_id"], "count": 0, "declared_presence_seconds": 0})
             state["count"] += 1
             state["declared_presence_seconds"] += _duration(row, now)
@@ -114,7 +117,7 @@ def build_audit_top_actors(makerspace_id, *, actor=None, limit=None, date_range=
     return result(PERSON_FIELDS, [{"person_id": r["actor_id"], "count": r["count"], "declared_presence_seconds": None} for r in rows], makerspace_id, limit)
 
 
-def _hours(makerspace_id, *, presence, limit, date_range, viewer=None):
+def _hours(makerspace_id, *, presence, limit, date_range, viewer=None, actor=None):
     # Local hour-of-week has no single calendar across organizations.
     _tenant(makerspace_id)
     groups, now = defaultdict(lambda: {"count": 0, "declared_presence_seconds": 0}), timezone.now()
@@ -124,7 +127,8 @@ def _hours(makerspace_id, *, presence, limit, date_range, viewer=None):
         if presence:
             # Occupancy is accumulated over each overlapping actual hour, rather
             # than pretending that arrival counts measure occupancy.
-            qs = PresenceSession.objects.filter(makerspace=space)
+            qs = narrow_user_queryset(PresenceSession.objects.filter(makerspace=space), actor, space.pk,
+                                      "account_id", rbac.Action.MANAGE_MEMBERS)
             if date_range:
                 start, end = date_range
                 if start:
@@ -157,8 +161,8 @@ def _hours(makerspace_id, *, presence, limit, date_range, viewer=None):
     return result(HOUR_FIELDS, rows, makerspace_id, limit, definition="Local hour-of-week; presence seconds measure declared occupancy, not verified attendance.")
 
 
-def build_presence_activity_hours(makerspace_id, *, limit=None, date_range=None):
-    return _hours(makerspace_id, presence=True, limit=limit, date_range=date_range)
+def build_presence_activity_hours(makerspace_id, *, limit=None, date_range=None, actor=None):
+    return _hours(makerspace_id, presence=True, limit=limit, date_range=date_range, actor=actor)
 
 
 def build_audit_activity_hours(makerspace_id, *, limit=None, date_range=None, viewer=None):

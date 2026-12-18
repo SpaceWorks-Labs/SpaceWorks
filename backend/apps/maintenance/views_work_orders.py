@@ -18,6 +18,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, deny_local
+from apps.core.ascii_int import ascii_int
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.platform import feature_enabled
@@ -26,6 +27,7 @@ from apps.maintenance.serializers_cost import MaintenanceCostFields
 from . import work_orders as service
 from .work_order_filters import QUEUE_PARAMETERS, narrow_orders, status_counts
 from .models import WorkOrder
+from apps.makerspaces.constants import MACHINES_MAINTENANCE
 
 ERRORS = {code: ErrorSerializer for code in (400, 401, 403, 404)}
 
@@ -90,11 +92,11 @@ def _subject(space, subject_type, pk):
     return get_object_or_404(model.objects.filter(makerspace=space), pk=pk)
 
 
-def visible(actor, space):
+def visible(actor, space, *, include_disabled_assignments=False):
     from apps.machines.access import scope_machines_for_actor
     from apps.machines.models import Machine
     rows, allowed = WorkOrder.objects.filter(makerspace=space), Q(pk__in=[])
-    if feature_enabled(space, "machines.maintenance"):
+    if feature_enabled(space, MACHINES_MAINTENANCE):
         machines = scope_machines_for_actor(actor, Machine.objects.filter(makerspace=space)).values("pk")
         allowed |= Q(subject_type="machine", machine_id__in=machines)
     if feature_enabled(space, "inventory.maintenance") and rbac.can(actor, rbac.Action.EDIT_INVENTORY, space.pk):
@@ -103,6 +105,8 @@ def visible(actor, space):
         allowed |= Q(subject_type="bookable_space")
     from .work_order_technician import technician_q
     allowed |= technician_q(actor, space)  # decision 242(n): assigned and covered work orders
+    if not include_disabled_assignments:
+        rows = rows.filter(subject_type__in=[kind for kind, key in _SUBJECT_FEATURE.items() if feature_enabled(space, key)])
     return service.scope_enabled_repairs(rows.filter(allowed).distinct(), space)
 
 
@@ -125,7 +129,8 @@ def _order(actor, pk):
     if row is None:
         raise Http404
     in_scope = rbac.scope_by_makerspace(actor, WorkOrder.objects.filter(pk=pk)).exists()
-    found = visible(actor, row.makerspace).filter(pk=row.pk).first() if in_scope else None
+    # An assignee may receive the typed capability refusal from the mutation service.
+    found = visible(actor, row.makerspace, include_disabled_assignments=True).filter(pk=row.pk).first() if in_scope else None
     if found is None:
         # 593: staff standing without reach is 403, no standing is 404. A repair whose area switch is off stays
         # a plain 404 for everyone (448).
@@ -153,8 +158,8 @@ class WorkOrderListView(APIView):
                    responses={200: WorkOrderPageSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         rows = narrow_orders(visible(request.user, _space(request.user, makerspace_id)), request.query_params)
-        if (machine := request.query_params.get("machine")) and str(machine).isdigit():
-            rows = rows.filter(machine_id=int(machine))
+        if machine_id := ascii_int(request.query_params.get("machine")):
+            rows = rows.filter(machine_id=machine_id)
         counts = status_counts(rows)
         if status_value := request.query_params.get("status"):
             rows = rows.filter(status__in=status_value.split(","))

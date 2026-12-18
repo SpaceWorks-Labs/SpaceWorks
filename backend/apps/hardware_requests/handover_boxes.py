@@ -6,10 +6,11 @@ from apps.boxes.access import inventory_qr_codes
 from apps.boxes.models import Box, BoxScan, QrCode
 from apps.hardware_requests.models import HardwareRequest, PublicToolLoan
 from apps.hardware_requests.workflow_errors import BoxUnavailable, RequestValidationError
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 
 def reviewed_box_holder(box, *, excluding=None, include_accepted=True):
-    statuses = [HardwareRequest.Status.ISSUED, HardwareRequest.Status.PARTIALLY_RETURNED]
+    statuses = list(ACTIVE_LOAN_STATUSES)
     if include_accepted:
         statuses.append(HardwareRequest.Status.ACCEPTED)
     return HardwareRequest.objects.filter(

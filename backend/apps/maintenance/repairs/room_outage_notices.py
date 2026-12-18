@@ -15,7 +15,8 @@ recipient's, Bookings on (plus the room repairs or maintenance switch, `EVENT_SO
 from django.utils.translation import gettext, ngettext
 from apps.hardware_requests.notifications_p2 import fanout, revision, safe_adapter
 from apps.integrations.notification_links import local_link
-from apps.makerspaces.platform import module_enabled
+from apps.makerspaces.local_time import to_local
+from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.makerspaces.servability import is_servable
 from apps.operations.notifications_p2 import staff_link
 
@@ -24,7 +25,8 @@ EVENT = "room_outage"
 
 
 def _on(space):
-    return is_servable(space) and module_enabled(space, "bookings")
+    return (is_servable(space) and module_enabled(space, "bookings")
+            and feature_enabled(space, "bookings.room_maintenance"))
 
 
 def _staff_version(outage):
@@ -36,7 +38,10 @@ def _booker_version(outage, booking):
 
 
 def _back(outage):
-    return f" It is expected back {outage.expected_back_at:%Y-%m-%d %H:%M}." if outage.expected_back_at else ""
+    if outage.expected_back_at is None:
+        return ""
+    expected = to_local(outage.makerspace, outage.expected_back_at)
+    return " " + gettext("It is expected back {time}.").format(time=f"{expected:%Y-%m-%d %H:%M}")
 
 
 @safe_adapter
@@ -62,7 +67,7 @@ def staff_notice(outage, bookings):
 @safe_adapter
 def booker_notice(outage, booking):
     space, room = outage.makerspace, outage.room
-    if not _on(space) or booking.member is None:
+    if not _on(space) or booking.member is None or booking.space_id != room.pk:
         return None
     text = gettext(
         "%(room)s at %(space)s is out of service.%(back)s\n\n"
@@ -79,7 +84,8 @@ def eligible(envelope):
     from apps.maintenance.models import RoomOutage
     from .room_outages import affected_bookings
     outage = RoomOutage.objects.select_related("makerspace").filter(
-        pk=envelope.source_id, makerspace_id=envelope.makerspace_id, ended_at__isnull=True).first()
+        pk=envelope.source_id, makerspace_id=envelope.makerspace_id, room__makerspace_id=envelope.makerspace_id,
+        ended_at__isnull=True).first()
     if outage is None or envelope.event != EVENT or not _on(outage.makerspace):
         return False
     if envelope.audience == "staff":

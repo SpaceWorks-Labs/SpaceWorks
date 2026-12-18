@@ -9,6 +9,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.hardware_requests.models_replay import ReplayCommand
 from apps.hardware_requests.replay_claims import fail_locked
 from apps.hardware_requests.replay_failures import ReplayFailure
@@ -30,6 +31,9 @@ def cleanup_replay_commands(*, now=None, tenant_limit=500):
             if not allowed:
                 continue
             with transaction.atomic():
+                list(lock_makerspace_rows(
+                    (makerspace_id,), role="write", no_key=True, archived_cleanup=(makerspace_id,),
+                ))
                 pending = ReplayCommand.objects.select_for_update().filter(
                     makerspace_id=makerspace_id, expires_at__lte=now,
                 ).filter(Q(state="prepared") | Q(state="claimed", claimed_at__lte=stale)).order_by("pk")

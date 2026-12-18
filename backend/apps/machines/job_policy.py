@@ -53,7 +53,13 @@ def file_groups(makerspace, machine_type):
 
 def runs_unattended(makerspace, machine_type, policy=None):
     value = (policy or policy_for(makerspace, machine_type)).runs_unattended
-    return machine_type.slug in UNATTENDED_SLUGS if value is None else bool(value)
+    return resolve_runs_unattended(machine_type.slug, machine_type.makerspace_id, value)
+
+
+def resolve_runs_unattended(slug, type_makerspace_id, configured):
+    if configured is not None:
+        return configured
+    return type_makerspace_id is None and slug in UNATTENDED_SLUGS
 
 
 def charges_tracked(makerspace):

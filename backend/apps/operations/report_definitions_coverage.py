@@ -50,6 +50,7 @@ COVERAGE_REPORT_DEFINITIONS = (
         ("period", "attendees", "guests", "joined", "guest_rate_percent", "join_rate_percent"),
         ("membership",), required_action=rbac.Action.MANAGE_MEMBERS, title=gettext_noop("Attendee join funnel"), chart_hint="grouped_bar", grains=("day", "month"),
         section_modules=("membership", "events"), required_feature="membership.join_funnel",
+        aggregate_feature_by_space=True,
         chart_spec=chart("period", (("attendees", "people"), ("guests", "people"), ("joined", "people")), time=True),
     ),
     ReportDefinition(

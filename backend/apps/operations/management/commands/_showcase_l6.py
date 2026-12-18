@@ -22,8 +22,9 @@ CREW_CODE = "TINKER-CREW-2026"
 
 
 def seed_ticketing(space, manager, organiser):
-    space.enabled_features = sorted(set(space.enabled_features or []) | set(FEATURES))
-    space.save(update_fields=["enabled_features"])
+    from ._showcase_people import enable_features
+
+    enable_features(space, FEATURES, manager)
     starts = (timezone.now() + timedelta(days=16)).replace(hour=18, minute=0, second=0, microsecond=0)
     event = services.create_event(
         makerspace=space, actor=manager, title="Build night: robot arena", description="Bring a bot, or build one.",

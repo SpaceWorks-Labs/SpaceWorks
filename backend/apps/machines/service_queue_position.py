@@ -47,7 +47,9 @@ def queue_counts_for(requests) -> dict[int, dict]:
 
 
 def _scope_key(row):
-    return ("bucket", row.bucket_id) if row.bucket_id else ("queue", row.queue_id)
+    return (row.makerspace_id, "bucket", row.bucket_id) if row.bucket_id else (
+        row.makerspace_id, "queue", row.queue_id,
+    )
 
 
 def _scope_keys(rows):
@@ -55,11 +57,17 @@ def _scope_keys(rows):
 
 
 def _waiting_rows(keys):
-    queue_ids = [value for field, value in keys if field == "queue"]
-    bucket_ids = [value for field, value in keys if field == "bucket"]
-    rows = MachineServiceRequest.objects.filter(status__in=WAITING_STATUSES).filter(
-        Q(queue_id__in=queue_ids) | Q(bucket_id__in=bucket_ids),
-    ).only("id", "status", "queue_id", "bucket_id", "created_at", "queued_at", "urgent").order_by(*ordering())
+    by_tenant = defaultdict(lambda: {"queue": [], "bucket": []})
+    for tenant, field, value in keys:
+        by_tenant[tenant][field].append(value)
+    scope = Q(pk__in=[])
+    for tenant, ids in by_tenant.items():
+        scope |= Q(makerspace_id=tenant) & (
+            Q(queue_id__in=ids["queue"], bucket_id__isnull=True) | Q(bucket_id__in=ids["bucket"])
+        )
+    rows = MachineServiceRequest.objects.filter(scope, status__in=WAITING_STATUSES).only(
+        "id", "status", "makerspace_id", "queue_id", "bucket_id", "created_at", "queued_at", "urgent",
+    ).order_by(*ordering())
     grouped = defaultdict(list)
     for row in rows:
         grouped[_scope_key(row)].append(row)

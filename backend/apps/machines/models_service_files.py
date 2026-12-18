@@ -38,16 +38,14 @@ class ServiceRequestFile(models.Model):
         if self._state.adding and self.makerspace_id is None and self.machine_id:
             self.makerspace_id = self.machine.makerspace_id
         if self.pk:
-            original = type(self).objects.only(
-                "attached_at", "owner_user_id", "object_key", "size_bytes", "content_type", "original_filename",
+            immutable_fields = (
+                "attached_at", "service_request_id", "makerspace_id", "machine_id", "queue_id", "kind",
+                "owner_user_id", "object_key", "size_bytes", "content_type", "original_filename",
                 "file_policy_name", "file_policy_version",
-            ).get(pk=self.pk)
+            )
+            original = type(self).objects.only(*immutable_fields).get(pk=self.pk)
             if original.attached_at and any(
-                getattr(self, field) != getattr(original, field)
-                for field in (
-                    "owner_user_id", "object_key", "size_bytes", "content_type", "original_filename",
-                    "file_policy_name", "file_policy_version",
-                )
+                getattr(self, field) != getattr(original, field) for field in immutable_fields
             ):
                 raise RuntimeError("Attached ServiceRequestFile metadata is immutable.")
         return super().save(*args, **kwargs)

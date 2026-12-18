@@ -8,6 +8,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.hardware_requests.models_replay import ReplayCommand
 from apps.hardware_requests.replay_failures import ReplayFailure
 from apps.hardware_requests.replay_records import audit_meta
@@ -46,13 +47,19 @@ def fail_locked(command, failure, lease):
 def release(command_id, token):
     # A stale executor can neither release nor fail a newer caller's claim.
     with transaction.atomic():
-        return ReplayCommand.objects.filter(
+        owned_claim = ReplayCommand.objects.filter(
             pk=command_id, state=ReplayCommand.State.CLAIMED, claim_token=token,
-        ).update(state=ReplayCommand.State.PREPARED, claim_token=None, claimed_at=None, updated_at=timezone.now())
+        )
+        tenant_ids = list(owned_claim.values_list("makerspace_id", flat=True))
+        lock_makerspaces(tenant_ids, role="write")
+        return owned_claim.filter(makerspace_id__in=tenant_ids).update(
+            state=ReplayCommand.State.PREPARED, claim_token=None, claimed_at=None, updated_at=timezone.now(),
+        )
 
 
 def fail_claim(command_id, token, failure, lease):
     with transaction.atomic():
+        lock_makerspaces(ReplayCommand.objects.filter(pk=command_id).values_list("makerspace_id", flat=True), role="write")
         command = ReplayCommand.objects.select_for_update().get(pk=command_id)
         if command.state == ReplayCommand.State.CLAIMED and command.claim_token == token:
             fail_locked(command, failure, lease)

@@ -9,6 +9,7 @@ through the payments ledger. Nothing writes a status or quantity field directly.
 The shared password is never printed. Pass `--password`, or let the command generate
 one and write it ONLY to `--credentials-file`.
 """
+import os
 import secrets
 from pathlib import Path
 
@@ -42,9 +43,10 @@ from ._showcase_l21a import seed_participation
 from ._showcase_l21b import seed_l21b
 from ._showcase_peoples_choice import seed_peoples_choice
 from ._showcase_l22 import seed_shop
-from ._showcase_people import create_members, create_space, create_staff, member_account, restrict
+from ._showcase_people import (
+    check_showcase_usernames, create_members, create_space, create_staff, member_account, restrict,
+)
 from ._showcase_requests import RequestSeeder
-from apps.operations.seed_handles import claim_seeded_handles
 
 
 class Command(BaseCommand):
@@ -57,14 +59,13 @@ class Command(BaseCommand):
                             help="Where to write a generated password (required without --password).")
         parser.add_argument("--reset", action="store_true",
                             help="Archive and purge an existing showcase space, then rebuild it.")
-        parser.add_argument("--allow-production-demo", action="store_true",
-                            help="Explicitly allow fictional demo data in a production database.")
 
     def handle(self, *args, **options):
-        if not settings.DEBUG and not options["allow_production_demo"]:
-            raise CommandError(
-                "seed_showcase requires DEBUG=True or the explicit --allow-production-demo flag."
-            )
+        if not settings.DEBUG or os.environ.get("SPACEWORKS_ALLOW_DEMO_SEED") != "true":
+            raise CommandError("seed_showcase requires DEBUG=True and SPACEWORKS_ALLOW_DEMO_SEED=true.")
+        accounts = {username: "member" for username, *_ in (*data.STAFF, *data.MEMBERS, data.RESTRICTED_MEMBER)}
+        accounts.update({"tinker_tech": "member", data.SUPERADMIN[0]: "platform"})
+        check_showcase_usernames(accounts)
         password, credentials = options["password"], options["credentials_file"]
         if not password and not credentials:
             raise CommandError("Pass --password, or --credentials-file to receive a generated one.")
@@ -84,17 +85,14 @@ class Command(BaseCommand):
             # Decision 1132(a): check before changing credentials or archiving the space.
             # Purge checks again under its own lock before it deletes any rows.
             require_money_settled(existing)
-        if not password:
-            password = secrets.token_urlsafe(18)
+        password = password or secrets.token_urlsafe(18)
+        if credentials:
             self._write_credentials(Path(credentials), password)
         root = member_account(*data.SUPERADMIN, password, kind="platform",
                               role=User.Role.SUPERADMIN, is_staff=True)
         if existing is not None:
             lifecycle.purge(lifecycle.archive(existing, root), root)
         space = self._build(root, password)
-        # Decision 308: a personal account without a username handle is blocked from every write (403
-        # `handle_required`), so a fresh seed gives each account one (see operations/seed_handles.py).
-        claim_seeded_handles()
         self.stdout.write(self.style.SUCCESS(
             f"Seeded {space.name} (/{space.slug}). Superadmin: {root.username}. "
             f"Staff: {', '.join(name for name, *_ in data.STAFF)}. "
@@ -138,8 +136,12 @@ class Command(BaseCommand):
         path.parent.mkdir(parents=True, exist_ok=True)
         accounts = [data.SUPERADMIN[0], *(name for name, *_ in data.STAFF),
                     *(name for name, _ in data.MEMBERS), data.RESTRICTED_MEMBER[0]]
-        path.write_text(
-            f"{data.NAME} showcase accounts (fictional). Password for every account:\n"
-            f"{password}\n\nAccounts:\n" + "\n".join(accounts) + "\n",
-            encoding="utf-8",
-        )
+        def private_file(name, flags):
+            return os.open(name, flags | os.O_EXCL, 0o600)
+
+        try:
+            with open(path, "x", encoding="utf-8", opener=private_file) as output:
+                output.write(f"{data.NAME} showcase accounts (fictional). Password for every account:\n"
+                             f"{password}\n\nAccounts:\n" + "\n".join(accounts) + "\n")
+        except FileExistsError:
+            raise CommandError("The credentials file already exists.") from None

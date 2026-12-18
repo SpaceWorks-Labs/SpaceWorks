@@ -23,17 +23,16 @@ from rest_framework.exceptions import Throttled, ValidationError
 from apps.accounts.audit_events import fingerprint
 from apps.accounts.models import EmailVerificationChallenge
 from apps.accounts.services_registration import (
-    CHALLENGE_TTL,
-    GENERIC_CONFIRM_ERROR,
-    RESEND_COOLDOWN,
     _digest,
     _generate_otp,
 )
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.anonymous_requesters import get_or_create_anonymous_requester
+from apps.accounts.constants import INVALID_VERIFICATION_CODE, VERIFICATION_CHALLENGE_MAX_ATTEMPTS
+from apps.accounts.constants import EMAIL_VERIFICATION_RESEND_COOLDOWN, EMAIL_VERIFICATION_TTL
 
 logger = logging.getLogger(__name__)
-MAX_ATTEMPTS = 5
 
 
 def normalize_email(email):
@@ -47,7 +46,7 @@ def email_key(makerspace, email):
 def _usable(principal, key, now):
     return EmailVerificationChallenge.objects.filter(
         user=principal, email=key, consumed_at__isnull=True,
-        failed_attempts__lt=MAX_ATTEMPTS, expires_at__gt=now,
+        failed_attempts__lt=VERIFICATION_CHALLENGE_MAX_ATTEMPTS, expires_at__gt=now,
     )
 
 
@@ -56,7 +55,6 @@ def issue_code(makerspace, email):
     from apps.integrations.email import send_email_verification_otp
     from apps.makerspaces.limits import reserve_platform_otp_quota
 
-    now = timezone.now()
     email = normalize_email(email)
     principal = get_or_create_anonymous_requester(makerspace)
     key = email_key(makerspace, email)
@@ -64,15 +62,16 @@ def issue_code(makerspace, email):
         # Serialise concurrent senders on the requester principal's row so the cooldown check below and the insert
         # are one step (two simultaneous requests would otherwise both pass it and both mail a live code).
         type(principal).objects.select_for_update().filter(pk=principal.pk).first()
+        now = timezone.now()
         if EmailVerificationChallenge.objects.filter(
-            user=principal, email=key, last_sent_at__gte=now - RESEND_COOLDOWN,
+            user=principal, email=key, last_sent_at__gte=now - EMAIL_VERIFICATION_RESEND_COOLDOWN,
         ).exists():
-            raise Throttled(wait=RESEND_COOLDOWN.total_seconds())
+            raise Throttled(wait=EMAIL_VERIFICATION_RESEND_COOLDOWN.total_seconds())
         _usable(principal, key, now).update(consumed_at=now)
         code = _generate_otp()
         EmailVerificationChallenge.objects.create(
             user=principal, email=key, code_digest=_digest(code),
-            expires_at=now + CHALLENGE_TTL, last_sent_at=now,
+            expires_at=now + EMAIL_VERIFICATION_TTL, last_sent_at=now,
         )
         quota_reserved = reserve_platform_otp_quota()
     sent = False
@@ -100,13 +99,14 @@ def consume_code(makerspace, email, code, *, spend=True):
     A wrong code burns an attempt and is audited in its own committed transaction, so a
     later rollback of the caller cannot reopen the guess.
     """
-    now = timezone.now()
     principal = get_or_create_anonymous_requester(makerspace)
     key = email_key(makerspace, email)
     with transaction.atomic():
-        challenge = (
-            _usable(principal, key, now).select_for_update().order_by("-created_at").first()
-        )
+        lock_makerspaces((makerspace.pk,), role="write")
+        challenge = _usable(principal, key, timezone.now()).select_for_update().order_by("-created_at").first()
+        now = timezone.now()
+        if challenge is not None and challenge.expires_at <= now:
+            challenge = None
         matched = challenge is not None and hmac.compare_digest(
             challenge.code_digest, _digest(str(code or "").strip()),
         )
@@ -120,5 +120,5 @@ def consume_code(makerspace, email, code, *, spend=True):
             audit.record(None, "request.contact_code_failed", makerspace=makerspace,
                          meta={"email_hash": key})
     if not matched:
-        raise ValidationError({"email_code": GENERIC_CONFIRM_ERROR})
+        raise ValidationError({"email_code": INVALID_VERIFICATION_CODE})
     return challenge

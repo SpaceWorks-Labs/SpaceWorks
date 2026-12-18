@@ -32,6 +32,8 @@ def date_range_from_dates(start, end, *, makerspace=None):
     """
     if start and end and start > end:
         raise ValidationError({"end": gettext("End date must be on or after start date.")})
+    from .report_request_contract import validate_report_dates
+    validate_report_dates(start, end)
     try:
         if makerspace is not None:
             from apps.makerspaces.local_time import local_day_bounds

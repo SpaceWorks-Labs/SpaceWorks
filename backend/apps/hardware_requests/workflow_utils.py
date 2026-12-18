@@ -1,5 +1,6 @@
 from django.utils.translation import gettext
 
+from apps.core.lock_order import lock_related_makerspaces
 from apps.accounts.account_obligations import lock_obligation_owner
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.workflow_errors import RequesterBlocked
@@ -24,7 +25,8 @@ def constraint_name(exc):
 def locked_request(request):
     # Nullable FKs must not be select_related under SELECT FOR UPDATE in Postgres.
     return (
-        HardwareRequest.objects.select_for_update()
-        .select_related("makerspace", "requester")
-        .get(pk=request.pk)
+        lock_related_makerspaces(
+            HardwareRequest.objects.select_related('makerspace', 'requester')
+            .filter(pk=request.pk), role="write",
+        ).select_for_update(of=('self', 'requester')).get()
     )

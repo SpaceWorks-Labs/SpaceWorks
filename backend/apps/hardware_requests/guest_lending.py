@@ -50,6 +50,17 @@ def admit_self_checkout(makerspace, user, *, taking):
     return active
 
 
+def admit_kiosk_issue(makerspace, user, *, request=None):
+    """Check borrowing under the kiosk's tenant and borrower locks, including the products on a receipt."""
+    from apps.accounts.account_kind_guards import require_member_account
+    from apps.hardware_requests.loan_eligibility import require_loan_eligible
+
+    admit_self_checkout(makerspace, user, taking=True)
+    require_member_account(user)
+    if request is not None:
+        require_loan_eligible(user, makerspace, request.items.values_list("product_id", flat=True))
+
+
 def _is_member(makerspace, user):
     return MakerspaceMembership.objects.filter(makerspace=makerspace, user=user, status="active").exists()
 

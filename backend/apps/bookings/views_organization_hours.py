@@ -32,6 +32,7 @@ from .serializers_organization_hours import (
 )
 from .views_admin_booking_create import ERRORS
 from .views_grant_pagination import PAGE_PARAMETERS
+from apps.constants import PRIVATE_NO_STORE, PRIVATE_NO_STORE_HEADERS
 
 TAG = "Admin bookings"
 CONTRACT = ("An unservable space or a caller without staff standing there receives 404 not_found. For staff "
@@ -70,7 +71,7 @@ def ledger_page(request, rows, *, staff):
     page = paginator.paginate_queryset(rows, request)
     response = paginator.get_paginated_response(
         OrganizationHoursLedgerRowSerializer(page, many=True, context={"staff": staff}).data)
-    response["Cache-Control"] = "private, no-store"
+    response["Cache-Control"] = PRIVATE_NO_STORE
     return response
 
 
@@ -82,7 +83,7 @@ class OrganizationHoursBankView(APIView):
     def get(self, request, makerspace_id, organization_id):
         space, organization = staff_target(request, makerspace_id, organization_id)
         return Response(OrganizationHoursBankSerializer(service.state(space, organization)).data,
-                        headers={"Cache-Control": "private, no-store"})
+                        headers=PRIVATE_NO_STORE_HEADERS)
 
     @extend_schema(tags=[TAG], summary="Set an organization's hours allowance", description=CONTRACT,
                    request=OrganizationHoursBankWriteSerializer,

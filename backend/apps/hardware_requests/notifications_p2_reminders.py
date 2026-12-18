@@ -12,6 +12,7 @@ from apps.integrations.notification_sources import NotificationSource, register_
 from apps.hardware_requests.notifications_p2 import safe_adapter
 from .models import HardwareRequest
 from .notifications_p2 import content, fanout, revision
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 KIND = "hardware.loan_reminder"
 
@@ -19,21 +20,29 @@ KIND = "hardware.loan_reminder"
 def eligible(envelope):
     from apps.makerspaces.models_loan_policy import MakerspaceLoanPolicy
     from .loan_reminders import _offsets
+    context = envelope.context
+    if not isinstance(context, dict):
+        return False
+    kind, offset = context.get("kind"), context.get("offset_seconds")
+    if kind not in ("borrower", "escalation") or type(offset) is not int:
+        return False
     row = rbac.scope_for_scheduled_work(HardwareRequest.objects.all(),
         makerspace_id=envelope.makerspace_id).filter(pk=envelope.source_id,
-        status__in=["issued", "partially_returned"]).first()
+        status__in=list(ACTIVE_LOAN_STATUSES)).first()
     if row is None or row.return_due_at is None:
         return False
     policy = rbac.scope_for_scheduled_work(MakerspaceLoanPolicy.objects.all(),
         makerspace_id=envelope.makerspace_id).first()
-    context = envelope.context
-    if policy is None or context["offset_seconds"] not in _offsets(policy, context["kind"]):
+    if policy is None or offset not in _offsets(policy, kind):
         return False
-    if row.return_due_at.isoformat() != context["due_at"]:
+    if row.return_due_at.isoformat() != context.get("due_at"):
         return False
-    if envelope.audience == "requester":
-        return row.requester_id == envelope.recipient_id and not row.anonymous_idempotency_key_fingerprint
-    return context["kind"] == "escalation"
+    if envelope.revision != revision(row.return_due_at, kind, offset):
+        return False
+    if kind == "borrower":
+        return (envelope.event == "return_reminder" and envelope.audience == "requester"
+                and row.requester_id == envelope.recipient_id and not row.anonymous_idempotency_key_fingerprint)
+    return envelope.event == "overdue_escalated" and envelope.audience == "staff"
 
 
 @safe_adapter

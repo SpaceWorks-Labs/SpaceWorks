@@ -1,4 +1,4 @@
-"""Induction events: one-click certification grant after a workshop (decision 223 (k), P1).
+"""Historical induction certification workflow (decision 223 (k), retired by decision 319).
 
 An event is marked as an induction for one or more certification types (`link`). After the
 event, staff who may grant that certification see who checked in (`attendees`) and grant
@@ -18,6 +18,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.core.lock_order import lock_makerspaces
 from apps.accounts.account_kind_guards import require_member_account
 from apps.audit.services import record
 from apps.makerspaces.guards import feature_off, require_module
@@ -107,15 +108,11 @@ def holds_type(user, certification_type, at=None, *, include_guest=True):
 def holds_certification(user, machine_type, makerspace, at=None, *, include_guest=True):
     """True when `user` holds a live certification for any active type of `machine_type`.
 
-    The single predicate guest machine modes call (decision 223 (d)). A member counts via
-    their `CertificationGrant`, a guest via a `GuestCertificationGrant`; this never checks
-    the guest pass itself, which the caller owns. A machine type with no certification
-    type configured yields False: there is nothing to hold.
+    Reads historical member and guest records. Machine access is decided by `access_grants`.
     """
     if user is None or machine_type is None or makerspace is None or not getattr(user, "pk", None):
         return False
-    # Decision 218: guest certifications come only from induction events, so with that switch off
-    # (or Events off) they stop unlocking anything; the rows are kept for a later re-enable.
+    # The historical predicate counts guest grants only when induction is enabled.
     include_guest = include_guest and feature_enabled(makerspace, FEATURE)
     types = CertificationType.objects.filter(makerspace=makerspace, machine_type=machine_type, is_active=True)
     return any(holds_type(user, row, at, include_guest=include_guest) for row in types)
@@ -141,6 +138,7 @@ def _grant_guest(row, user, *, actor, event, expires_at, notes):
     now = timezone.now()
     # Lock the certification type row so two concurrent grants for one guest serialise: the second
     # sees the first's grant below and reports it as already certified instead of duplicating it.
+    lock_makerspaces((row.makerspace_id,), role="write")
     CertificationType.objects.select_for_update().filter(pk=row.pk).first()
     pass_row = guest_pass_window(user, row.makerspace, now)
     if pass_row is None:
@@ -215,6 +213,7 @@ def grant_from_induction(event, user_ids, *, actor, certification_type_ids=None,
 
 @transaction.atomic
 def revoke_guest_grant(grant, *, actor):
+    lock_makerspaces((grant.makerspace_id,), role="write")
     grant = GuestCertificationGrant.objects.select_for_update(of=("self",)).select_related(
         "certification_type__machine_type", "makerspace").get(pk=grant.pk)
     require_induction(grant.makerspace)

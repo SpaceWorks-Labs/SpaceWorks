@@ -21,6 +21,7 @@ from apps.makerspaces.folded_capabilities import require_capability
 from apps.makerspaces.platform import module_enabled
 from .report_types import ReportNotFound
 from .reports_consumable_context import build_booking_consumables, build_event_consumables
+from apps.bookings.constants import LIVE_BOOKING_STATUSES
 
 WINDOW_DAYS = 30
 MAX_SUBJECTS = 40
@@ -41,7 +42,7 @@ def _upcoming_bookings(space, now, until):
     loans = apps.get_model("bookings", "BookingLoanContext").objects.filter(makerspace=space, active=True)
     return apps.get_model("bookings", "Booking").objects.filter(
         space__makerspace=space, ends_at__gte=now, starts_at__lte=until,
-        status__in=("pending", "confirmed"),
+        status__in=LIVE_BOOKING_STATUSES,
     ).filter(Q(pk__in=contexts.values("booking_id")) | Q(pk__in=loans.values("booking_id"))).select_related(
         "space").order_by("starts_at", "pk")
 

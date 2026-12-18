@@ -6,6 +6,7 @@ break a status report.
 import logging
 from datetime import timedelta
 
+from django.db import transaction
 from django.db.models import F, Sum
 from django.utils import timezone
 
@@ -20,8 +21,9 @@ def record_drop(makerspace_id, count):
     try:
         # Decision 627 rule 1: the counter row is the owning space's local day, never the UTC day.
         day = to_local(Makerspace.objects.only("timezone").get(pk=makerspace_id), timezone.now()).date()
-        AdapterTelemetryDrop.objects.get_or_create(makerspace_id=makerspace_id, day=day)
-        AdapterTelemetryDrop.objects.filter(makerspace_id=makerspace_id, day=day).update(count=F("count") + int(count))
+        with transaction.atomic():
+            AdapterTelemetryDrop.objects.get_or_create(makerspace_id=makerspace_id, day=day)
+            AdapterTelemetryDrop.objects.filter(makerspace_id=makerspace_id, day=day).update(count=F("count") + int(count))
     except Exception:  # noqa: BLE001
         logger.warning("adapter_telemetry_drop_uncounted", extra={"makerspace_id": makerspace_id})
 

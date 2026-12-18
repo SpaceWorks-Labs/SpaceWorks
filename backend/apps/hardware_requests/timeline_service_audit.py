@@ -40,9 +40,9 @@ def request_audit_rows(hardware_request, actor=None):
     return rows.select_related("actor").order_by("created_at", "pk")
 
 
-def audit_events(hardware_request, make_event, actor=None):
+def audit_events(hardware_request, make_event, actor=None, *, limit=None):
     events = []
-    for row in request_audit_rows(hardware_request, actor):
+    for row in request_audit_rows(hardware_request, actor)[:limit]:
         projection = project(row)
         events.append(
             make_event(

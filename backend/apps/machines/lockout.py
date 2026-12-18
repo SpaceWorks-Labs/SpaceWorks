@@ -17,8 +17,8 @@ from datetime import timedelta
 from django.utils.translation import gettext
 from rest_framework import status
 from rest_framework.exceptions import APIException
+from apps.makerspaces.constants import MACHINES_MAINTENANCE
 
-FEATURE = "machines.maintenance"
 METERS = "maintenance.meters"
 
 
@@ -36,7 +36,7 @@ def lockout_active(makerspace):
     """Lockout applies only while the maintenance app ships and the space enabled the switch."""
     from apps.makerspaces.platform import feature_enabled
     from apps.separability.registry import runtime_active
-    return runtime_active("maintenance") and feature_enabled(makerspace, FEATURE)
+    return runtime_active("maintenance") and feature_enabled(makerspace, MACHINES_MAINTENANCE)
 
 
 def meters_active(makerspace):

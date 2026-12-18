@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
+from apps.accounts import rbac
 from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
 from apps.inventory.models import InventoryProduct
 
@@ -27,14 +28,21 @@ class ConsumableDefinitionSerializer(serializers.ModelSerializer):
     attributes = serializers.DictField(child=serializers.ListField(child=serializers.CharField(max_length=100),
                                                                    max_length=100),
                                        required=False, validators=[MaxItemsValidator(50)])
-    # Missing and foreign ids both answer the canonical 404 (decision 733/1085; the foreign check is in `_stock`).
-    consumable_pool = ConcealedPrimaryKeyRelatedField(queryset=MachineConsumablePool.objects.all(),
+    consumable_pool = ConcealedPrimaryKeyRelatedField(queryset=MachineConsumablePool.objects.none(),
                                                          required=False, allow_null=True)
-    product = ConcealedPrimaryKeyRelatedField(queryset=InventoryProduct.objects.all(), required=False,
+    product = ConcealedPrimaryKeyRelatedField(queryset=InventoryProduct.objects.none(), required=False,
                                                  allow_null=True)
     consumable_pool_label = serializers.SerializerMethodField()
     product_name = serializers.SerializerMethodField()
     in_use = serializers.SerializerMethodField()
+
+    def get_fields(self):
+        fields = super().get_fields()
+        space = self.context.get("space")
+        if space is not None:
+            fields["consumable_pool"].queryset = rbac.scope_verified_tenant(MachineConsumablePool.objects.all(), space)
+            fields["product"].queryset = rbac.scope_verified_tenant(InventoryProduct.objects.all(), space)
+        return fields
 
     class Meta:
         model = MachineTypeConsumable
@@ -50,6 +58,8 @@ class ConsumableDefinitionSerializer(serializers.ModelSerializer):
         return row.product.name if row.product_id else ""
 
     def get_in_use(self, row) -> bool:
+        if hasattr(row, "usage_recorded"):
+            return row.usage_recorded
         return row.usage.exists()
 
 

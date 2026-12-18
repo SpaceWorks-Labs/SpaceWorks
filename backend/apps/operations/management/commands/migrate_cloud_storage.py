@@ -1,7 +1,11 @@
 """Supervised empty-source handoff; data transfers must complete before this command."""
 import uuid
 
+import logging
+
 from django.core.management.base import BaseCommand, CommandError
+
+logger = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):
@@ -43,7 +47,10 @@ class Command(BaseCommand):
                     receipt = migrate_empty_binding(actor=actor, role=role, source_contract=source,
                         destination_contract=target, source_client=source_client, destination_client=target_client,
                         retired_destination=retired, owner=owner, guard=guard)
-        except Exception:
+        except Exception as exc:
+            logger.warning("cloud_command_refused", extra={
+                "command": "migrate_cloud_storage", "error_type": type(exc).__name__,
+            })
             raise CommandError("Bucket handoff refused; keep the old configuration and any durable pause until reconciled.") from None
         finally:
             if source_client is not None:

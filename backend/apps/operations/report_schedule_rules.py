@@ -117,6 +117,10 @@ def recipient_emails(schedule, definition):
     Explicit addresses remain for external recipients of existing schedules. If one
     names a local account, it is also subject to current report authority and opt-out.
     """
+    from django.db.models import CharField, Subquery
+    from django.db.models.functions import Cast, Lower
+    from apps.accounts.models import User
+    from apps.audit.models import AuditLog
     from .report_schedule_reach import recipient_reaches
     candidates = rbac.scope_for_scheduled_work(
         MakerspaceMembership.staff_tracks.filter(makerspace=schedule.makerspace),
@@ -148,5 +152,14 @@ def recipient_emails(schedule, definition):
         action_selected = any(rbac.can(user, action, schedule.makerspace_id) for action in schedule.recipient_actions)
         if email and (is_explicit or role_selected or action_selected):
             emails[normalized] = email
+    if explicit:
+        previously_staff = AuditLog.objects.filter(
+            makerspace_id=schedule.makerspace_id, target_type="accounts.user", action="staff_role.granted",
+        ).values("target_id")
+        departed = User.objects.annotate(address=Lower("email"), audit_target_id=Cast("pk", CharField())).filter(
+            address__in=explicit, audit_target_id__in=Subquery(previously_staff),
+        ).values_list("address", flat=True)
+        for address in departed:
+            explicit.pop(address, None)
     emails.update(explicit)
     return list(emails.values())

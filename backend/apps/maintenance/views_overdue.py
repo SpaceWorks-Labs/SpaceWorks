@@ -8,10 +8,11 @@ from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.machines import role_scope
 from apps.makerspaces.local_time import to_local
-from apps.makerspaces.folded_capabilities import MACHINES_MAINTENANCE, require_capability
+from apps.makerspaces.folded_capabilities import require_capability
 from apps.makerspaces.servability import servable_queryset
 from apps.maintenance.models import MaintenanceSchedule
 from apps.openapi_errors import errors
+from apps.makerspaces.constants import MACHINES_MAINTENANCE
 
 
 class OverdueScheduleSerializer(serializers.ModelSerializer):

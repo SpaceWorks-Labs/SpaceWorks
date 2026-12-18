@@ -3,10 +3,12 @@
 These bounds describe supported inputs, not an assertion of a measured runtime.
 Full deployments never query or apply this policy.
 """
+import csv
 from pathlib import Path
 
 from django.apps import apps
 from django.conf import settings
+from django.core.exceptions import EmptyResultSet
 from django.db import connection
 
 MAX_ROWS = 500
@@ -24,7 +26,10 @@ def free():
 
 
 def _query_bytes(query):
-    sql, params = query.query.sql_with_params()
+    try:
+        sql, params = query.query.sql_with_params()
+    except EmptyResultSet:
+        return 0
     with connection.cursor() as cursor:
         # Preserve DISTINCT/joins and bind parameters from Django's compiler.
         # The derived row is expanded on PostgreSQL, never materialised in web RAM.
@@ -121,10 +126,16 @@ def admit_import(job):
     return True
 
 
+def _archive_csv_lines(handle):
+    for line in handle:
+        if "\x00" in line:
+            raise csv.Error("NUL byte in archive CSV")
+        yield line
+
+
 def assert_archive(root):
     if not free():
         return
-    import csv
     files = []
     for path in Path(root).rglob("*"):
         if path.is_file():
@@ -136,13 +147,16 @@ def assert_archive(root):
     rows = 0
     for path in files:
         if path.suffix == ".csv":
-            with path.open(encoding="utf-8", newline="") as handle:
-                reader = csv.reader(handle)
-                next(reader, None)
-                for row in reader:
-                    rows += 1
-                    if rows > MAX_ROWS:
-                        raise FreeJobTooLarge("This import exceeds the free profile's 500-row limit; use an external full worker.")
+            try:
+                with path.open(encoding="utf-8", newline="") as handle:
+                    reader = csv.reader(_archive_csv_lines(handle), strict=True)
+                    next(reader, None)
+                    for _ in reader:
+                        rows += 1
+                        if rows > MAX_ROWS:
+                            raise FreeJobTooLarge("This import exceeds the free profile's 500-row limit; use an external full worker.")
+            except (csv.Error, UnicodeDecodeError):
+                raise FreeJobTooLarge("This import contains an invalid CSV file.") from None
     objects = [path for path in files if "objects" in path.relative_to(root).parts and path.name != "manifest.jsonl"]
     if len(objects) > MAX_OBJECTS:
         raise FreeJobTooLarge("This import exceeds the free profile's four-object limit; use an external full worker.")

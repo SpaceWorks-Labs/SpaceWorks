@@ -8,6 +8,7 @@ from rest_framework import serializers
 
 from apps.bookings.models import Booking
 from apps.makerspaces.local_time import next_open_interval
+from apps.bookings.constants import LIVE_BOOKING_STATUSES
 
 
 def occupied_window(space, starts_at, ends_at):
@@ -106,4 +107,4 @@ def cancellation_cutoff(booking):
 
 
 def member_can_cancel(booking, *, now):
-    return booking.status in (Booking.Status.PENDING, Booking.Status.CONFIRMED) and now < cancellation_cutoff(booking)
+    return booking.status in LIVE_BOOKING_STATUSES and now < cancellation_cutoff(booking)

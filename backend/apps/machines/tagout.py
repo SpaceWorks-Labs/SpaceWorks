@@ -19,6 +19,7 @@ from rest_framework import status
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 
 from apps.audit.services import record
+from apps.makerspaces.folded_capabilities import require_capability_locked
 
 FEATURE = "safety.tagout"
 KIND = "tagout"
@@ -77,19 +78,25 @@ def require_not_tagged_out(machine):
 
 
 def _lock(machine):
-    return type(machine).objects.select_for_update().get(pk=machine.pk)
+    space = require_capability_locked(machine.makerspace_id, FEATURE)
+    machine = type(machine).objects.select_for_update().get(pk=machine.pk, makerspace=space)
+    machine.makerspace = space
+    return machine
 
 
 @transaction.atomic
 def tag_out(machine, actor, reason):
     from . import access
     from .models import MachineDowntime
+    from .service_errors import MachineRetired
     reason = str(reason or "").strip()
     if not reason:
         raise ValidationError({"reason": gettext("Say why the machine is tagged out.")})
     machine = _lock(machine)
     if not access.can_operate_machine(actor, machine):
         raise PermissionDenied()
+    if not machine.is_active:
+        raise MachineRetired()
     open_rows = list(MachineDowntime.objects.select_for_update().filter(machine=machine, ended_at__isnull=True))
     if any(row.kind == KIND for row in open_rows):
         raise ValidationError({"detail": gettext("This machine is already tagged out."), "code": "already_tagged_out"})

@@ -5,10 +5,10 @@ from uuid import UUID
 
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext
+from apps.constants import MAX_SAFE_JSON_INTEGER
 
 KEYS = frozenset({"version", "makerspace_id", "operation_id", "original_creator_id",
                   "product_id", "source_kind", "source_id", "quantity", "note"})
-MAX_SAFE_ID = 9007199254740991
 
 
 def canonical_use_intent_json(snapshot):
@@ -16,7 +16,7 @@ def canonical_use_intent_json(snapshot):
         raise ValidationError(gettext("Invalid consumable operation."))
     for key in ("makerspace_id", "original_creator_id", "product_id", "source_id"):
         value = snapshot[key]
-        if type(value) is not int or not 0 < value <= MAX_SAFE_ID:
+        if type(value) is not int or not 0 < value <= MAX_SAFE_JSON_INTEGER:
             raise ValidationError(gettext("Invalid consumable operation."))
     if (not isinstance(snapshot["source_kind"], str) or snapshot["source_kind"] not in {"allocation", "plan"} or type(snapshot["quantity"]) is not int
             or not 1 <= snapshot["quantity"] <= 100000 or not isinstance(snapshot["note"], str)

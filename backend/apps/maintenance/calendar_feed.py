@@ -11,16 +11,18 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
+from apps.core.lock_order import lock_makerspace_rows, lock_makerspaces
 from apps.accounts import rbac
 from apps.audit.services import record
 from apps.machines import access
 from apps.machines.models import Machine
-from apps.makerspaces.folded_capabilities import MACHINES_MAINTENANCE, require_capability
+from apps.makerspaces.folded_capabilities import require_capability
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.platform import feature_enabled
 from apps.makerspaces.servability import is_servable
 from .models import MaintenanceSchedule
 from .models_feed import MaintenanceCalendarFeed
+from apps.makerspaces.constants import MACHINES_MAINTENANCE
 
 
 def scope(actor, space):
@@ -72,8 +74,8 @@ def feed_space(actor, pk):
 @transaction.atomic
 def issue(actor, space):
     # Serialize first issue as well as rotations on the tenant row.
-    rbac.scope_by_makerspace(actor, Makerspace.objects.select_for_update(),
-                            makerspace_field="id").get(pk=space.pk)
+    spaces = rbac.scope_by_makerspace(actor, Makerspace.objects.all(), makerspace_field="id")
+    lock_makerspace_rows((space.pk,), role="write", rows=spaces).get()
     feed_space(actor, space.pk)
     token = secrets.token_urlsafe(32)
     row, _ = rbac.scope_verified_tenant(MaintenanceCalendarFeed.objects.all(), space).update_or_create(makerspace=space, user=actor,
@@ -85,6 +87,7 @@ def issue(actor, space):
 
 @transaction.atomic
 def revoke(actor, space):
+    lock_makerspaces((space.pk,), role="write")
     row = rbac.scope_verified_tenant(MaintenanceCalendarFeed.objects.select_for_update(), space).filter(user=actor).first()
     if row and row.revoked_at is None:
         row.revoked_at = timezone.now()

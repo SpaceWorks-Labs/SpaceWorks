@@ -4,7 +4,7 @@ from contextvars import ContextVar
 from django.conf import settings
 
 from . import journal
-from .contracts import admit
+from .contracts import GuardLost, admit
 from .outcomes import require_success
 
 _active = ContextVar("cloud_full_attempt", default=None)
@@ -23,13 +23,16 @@ def begin(task, guard):
     return row
 
 
-def end(row, task, guard, *, failed=False):
+def end(row, task, guard, *, failed=False, guard_lost=False):
     if row is None:
         return
     try:
-        journal.finish(row, task, status="uncertain" if failed else "completed",
-                       code="full_task_failed_reconciliation_required" if failed else "",
-                       guard=None if failed else guard)
+        if failed:
+            uncertain = guard_lost or not task.idempotent
+            code = "full_task_failed_reconciliation_required" if uncertain else "domain_job_failed"
+            journal.finish(row, task, status="uncertain" if uncertain else "failed", code=code)
+        else:
+            journal.finish(row, task, status="completed", guard=guard)
     finally:
         _active.set(None)
 
@@ -52,8 +55,8 @@ def invoke(task_name, callback):
         guard.check()
         result = require_success(callback())
         guard.check()
-    except BaseException:
-        end(row, task, guard, failed=True)
+    except BaseException as exc:
+        end(row, task, guard, failed=True, guard_lost=isinstance(exc, GuardLost))
         raise
     end(row, task, guard)
     return result

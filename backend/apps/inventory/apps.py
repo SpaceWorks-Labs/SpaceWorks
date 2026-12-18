@@ -1,8 +1,8 @@
 from django.apps import AppConfig
 
 
-def _seed_categories(sender, instance, created, **kwargs):
-    if created:
+def _seed_categories(sender, instance, created, raw=False, **kwargs):
+    if created and not raw:
         from apps.inventory.categories import ensure_default_categories
 
         ensure_default_categories(instance)

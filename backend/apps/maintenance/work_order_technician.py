@@ -21,8 +21,9 @@ def technician_q(actor, space):
         allowed |= Q(issue__assignments__contact__person_id=actor.pk, issue__assignments__contact__is_archived=False)
     if rbac.can(actor, rbac.Action.RUN_MAINTENANCE, space.pk):
         contact = authority.contact_for(actor, space.pk)
+        type_ids, machine_ids = authority.membership_reach(actor, space.pk)
         if contact is not None:
-            type_ids = [row.machine_type_id for row in contact.coverage.all() if row.kind == "machine_type"]
-            if type_ids:
-                allowed |= Q(subject_type="machine", schedule__isnull=False, machine__machine_type_id__in=type_ids)
+            type_ids = type_ids.union(row.machine_type_id for row in contact.coverage.all() if row.kind == "machine_type")
+        scheduled_reach = Q(machine__machine_type_id__in=type_ids) | Q(machine_id__in=machine_ids)
+        allowed |= Q(subject_type="machine", schedule__isnull=False) & scheduled_reach
     return allowed

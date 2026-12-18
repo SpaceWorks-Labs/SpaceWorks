@@ -1,7 +1,8 @@
 """Schema-only contracts for strict JSON loan-context commands."""
 from apps.openapi_contract.schema import SpaceWorksAutoSchema
+from apps.constants import MAX_SAFE_JSON_INTEGER
 
-_SAFE_ID = {"type": "integer", "minimum": 1, "maximum": 9007199254740991}
+_SAFE_ID = {"type": "integer", "minimum": 1, "maximum": MAX_SAFE_JSON_INTEGER}
 _ID_PARAMETERS = frozenset({
     "makerspace_id", "request_id", "loan_id", "intended_event_id", "intended_booking_id",
 })

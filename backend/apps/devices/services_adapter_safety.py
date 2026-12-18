@@ -6,6 +6,7 @@ by a periodic sweep (``sweep_safety``) that powers an idle machine off through t
 A sweep problem in one binding never stops the others.
 """
 import logging
+import math
 from datetime import timedelta
 
 from django.db import transaction
@@ -156,7 +157,7 @@ def enforce_session_limits(binding, now):
             _safety_step(binding, "max_session_power_off", queue_power_off, binding, now,
                          reason="max_session", session_id=session.pk)
         elif remaining <= timedelta(seconds=ENDING_SOON_SECONDS):
-            notified += bool(notify_session_ending(binding, session, int(remaining.total_seconds() // 60) + 1))
+            notified += bool(notify_session_ending(binding, session, math.ceil(remaining.total_seconds() / 60)))
     return ended, notified
 
 

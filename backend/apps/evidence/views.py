@@ -17,6 +17,7 @@ from apps.accounts.permissions import (
 from apps.accounts.models import User
 from apps.admin_api.permissions import gate_local_action
 from apps.audit import services as audit
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 from apps.evidence.models import EvidenceObjectRetentionState, EvidencePhoto
 from apps.evidence.serializers import (
     EvidenceCleaningResponseSerializer,
@@ -55,6 +56,7 @@ class EvidenceUploadUrlView(StaffAPIView):
     permission_classes = [IsAuthenticated, HasMakerspaceAction]
 
     @extend_schema(
+        summary="Create an evidence upload URL",
         request=EvidenceUrlRequestSerializer,
         responses={
             201: EvidenceUrlResponseSerializer,
@@ -90,9 +92,10 @@ class EvidenceUploadUrlView(StaffAPIView):
                 exc_info=True,
             )
             return storage_unavailable_response(gettext("Storage is unavailable."))
-        return Response(EvidenceUrlResponseSerializer(data).data, status=201)
+        return Response(EvidenceUrlResponseSerializer(data).data, status=201, headers=PRIVATE_NO_STORE_HEADERS)
 
 
+@extend_schema(summary="Get an evidence photo URL")
 class EvidenceDetailView(generics.RetrieveAPIView):
     permission_classes = [IsAuthenticated, ActiveAuthenticatedPermission]
     queryset = EvidencePhoto.objects.all()
@@ -213,5 +216,6 @@ class EvidenceDetailView(generics.RetrieveAPIView):
         return Response(
             EvidenceGetResponseSerializer(
                 {"url": url, "expires_in": settings.EVIDENCE_URL_TTL_SECONDS}
-            ).data
+            ).data,
+            headers=PRIVATE_NO_STORE_HEADERS,
         )

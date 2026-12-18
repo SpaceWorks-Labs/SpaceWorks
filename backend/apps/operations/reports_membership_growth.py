@@ -4,12 +4,11 @@ from datetime import timedelta
 
 from django.utils import timezone
 
-from apps.accounts import rbac
 from apps.makerspaces.member_unit_scope import narrow_memberships
 from apps.makerspaces.models import MakerspaceMembership
 from apps.operations.report_member_scope import member_ids, scope_meta
 from apps.operations.membership_report_history import active_at, membership_intervals
-from apps.operations.membership_report_scope import report_queryset
+from apps.operations.membership_report_scope import membership_history_action, report_queryset
 from apps.operations.report_types import ReportResult
 from apps.operations.reports_fg_common import calendar_periods, membership_window, scoped_spaces
 
@@ -19,7 +18,7 @@ FIELDS = ("period", "new_members", "activated_members", "revoked_members", "acti
 def build_membership_growth(makerspace_id, *, limit=None, date_range=None, grain="day", now=None, actor=None):
     now = now or timezone.now()
     records = []
-    action = rbac.Action.VIEW_AUDIT
+    action = membership_history_action()
     for space in scoped_spaces(makerspace_id, action, actor=actor, modules=("membership",)):
         created = list(narrow_memberships(report_queryset(MakerspaceMembership.objects.all(), space.pk, action, actor=actor),
                                           actor, space.pk, action).values_list("created_at", flat=True))  # decision 963

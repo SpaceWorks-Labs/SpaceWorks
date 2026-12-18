@@ -7,6 +7,7 @@ import uuid
 import boto3
 from botocore.client import Config
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 from django.conf import settings
 from rest_framework.exceptions import ValidationError
 
@@ -55,9 +56,10 @@ def _public_client():
     return _s3_client(settings.AWS_S3_PUBLIC_ENDPOINT_URL)
 
 
-def receipt_object_key(makerspace_id, ext):
+def receipt_object_key(makerspace_id, ext, *, item_id=None):
     safe_ext = str(ext).lower().lstrip(".")
-    return f"procurement/{makerspace_id}/{uuid.uuid4().hex}.{safe_ext}"
+    folder = f"purchase/{item_id}/" if item_id is not None and getattr(settings, "BOUND_DOCUMENT_UPLOAD_KEYS", False) else ""
+    return f"procurement/{makerspace_id}/{folder}{uuid.uuid4().hex}.{safe_ext}"
 
 
 def staging_key(final_key):
@@ -75,6 +77,12 @@ def assert_receipt_object_key_for_item(item, object_key):
     from apps.procurement.models import ToBuyReceipt
 
     assert_receipt_object_key_for_makerspace(object_key, item.makerspace_id)
+    relative_key = str(object_key).removeprefix(f"procurement/{item.makerspace_id}/")
+    if relative_key.startswith("purchase/") or getattr(settings, "BOUND_DOCUMENT_UPLOAD_KEYS", False):
+        prefix = f"purchase/{item.pk}/"
+        filename = relative_key.removeprefix(prefix)
+        if filename == relative_key or not filename or "/" in filename:
+            raise ValidationError({"object_key": gettext("Receipt key does not belong to this purchase.")})
     if ToBuyReceipt.objects.filter(object_key=object_key).exists():
         raise ValidationError({"object_key": gettext("This receipt is already attached.")})
 
@@ -185,7 +193,8 @@ def finalize_upload(object_key, max_bytes):
 
 def finalize_receipt_upload(item, object_key):
     assert_receipt_object_key_for_item(item, object_key)
-    finalize_upload(object_key, settings.PROCUREMENT_RECEIPT_MAX_BYTES)
+    size = finalize_upload(object_key, settings.PROCUREMENT_RECEIPT_MAX_BYTES)
+    _validate_receipt_size(size)
     return validate_receipt_object(object_key)
 
 
@@ -204,8 +213,7 @@ def presigned_get_url(object_key, *, filename="procurement-receipt"):
         raise StorageUnavailable from exc
 
 
-def validate_receipt_object(object_key):
-    size = object_size(object_key)
+def _validate_receipt_size(size):
     if size is None:
         raise ValidationError({"object_key": gettext("Receipt document was not found.")})
     if size == 0:
@@ -213,21 +221,34 @@ def validate_receipt_object(object_key):
     if size > settings.PROCUREMENT_RECEIPT_MAX_BYTES:
         raise ValidationError({"object_key": gettext("Receipt document exceeds the size limit.")})
 
+
+def validate_receipt_object(object_key):
+    size = object_size(object_key)
+    _validate_receipt_size(size)
     try:
         response = _client().get_object(
             Bucket=settings.AWS_STORAGE_BUCKET_NAME,
             Key=object_key,
         )
-        data = response["Body"].read(settings.PROCUREMENT_RECEIPT_MAX_BYTES)
-    except (BotoCoreError, ClientError, OSError) as exc:
+        body = response["Body"]
+        try:
+            data = body.read(settings.PROCUREMENT_RECEIPT_MAX_BYTES + 1)
+        finally:
+            if close := getattr(body, "close", None):
+                close()
+    except (BotoCoreError, ClientError, OSError, ResponseParserError) as exc:
         raise StorageUnavailable from exc
 
+    _validate_receipt_size(len(data))
     content_type = PDF_CONTENT_TYPE if b"%PDF-" in data[:1024] else None
     if content_type is None:
         image_type = image_mime_from_bytes(data)
         if image_type and image_type.startswith("image/"):
             content_type = image_type
-    if content_type not in set(settings.PROCUREMENT_RECEIPT_ALLOWED_MIME):
+    declared = response.get("ContentType")
+    if (content_type not in settings.PROCUREMENT_RECEIPT_ALLOWED_MIME
+            or extension_from_name(object_key) not in ALLOWED_EXTENSIONS_BY_MIME.get(content_type, ())
+            or (declared and canonical_mime(declared, object_key) != content_type)):
         raise ValidationError(
             {"object_key": gettext("Receipt document is not a valid PDF or image.")},
             code="invalid_document",

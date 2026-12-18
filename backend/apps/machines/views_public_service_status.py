@@ -12,7 +12,7 @@ from apps.machines.public_service_status import public_service_status
 
 STATUS_ERRORS = {
     404: OpenApiResponse(description=("Unknown, unservable or edition-hidden tracking token, or the job's "
-                                      "makerspace has machine service (or printing) disabled.")),
+                                      "makerspace has machine service disabled.")),
     429: OpenApiResponse(ErrorSerializer, description="Status lookup rate limit exceeded."),
 }
 
@@ -32,4 +32,6 @@ class PublicMachineServiceStatusView(APIView):
     )
     def get(self, request, public_token):
         row, context = public_service_status(public_token)
-        return Response(PublicMachineServiceStatusSerializer(row, context=context).data)
+        response = Response(PublicMachineServiceStatusSerializer(row, context=context).data)
+        response["Cache-Control"] = "no-store"
+        return response

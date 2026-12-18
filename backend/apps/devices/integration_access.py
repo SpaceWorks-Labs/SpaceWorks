@@ -14,6 +14,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import NotFound, PermissionDenied
 
 from apps.accounts import rbac
+from apps.core.lock_order import lock_domain_parent
 from apps.devices.models import Device, MachineTypeIntegration, PrinterDeviceBinding
 from apps.machines.models import Machine
 from apps.machines.role_scope import covers_type
@@ -66,7 +67,8 @@ def device_binding(device, *, lock=False):
     if binding is None:
         raise NotFound()
     machines = Machine.objects.filter(pk=binding.machine_id, makerspace_id=device.makerspace_id, is_active=True)
-    machine = (machines.select_for_update(no_key=True) if lock else machines).first()
+    machine = (lock_domain_parent((device.makerspace_id,), machines, role="lock_only",
+                                  strength="key_share", pii_tenants=()) if lock else machines).first()
     if machine is None:
         raise NotFound()
     if lock:
@@ -74,10 +76,11 @@ def device_binding(device, *, lock=False):
             pk=binding.pk, enabled=True, machine_id=machine.pk).first()
         if binding is None:
             raise NotFound()
-    integration = MachineTypeIntegration.objects.filter(
+    integrations = MachineTypeIntegration.objects.filter(
         makerspace_id=device.makerspace_id, machine_type_id=machine.machine_type_id,
         kind=MachineTypeIntegration.Kind.PRINTER_AGENT, enabled=True,
-    ).first()
+    )
+    integration = (integrations.select_for_update() if lock else integrations).first()
     if integration is None:
         raise NotFound()
     return binding, machine, integration

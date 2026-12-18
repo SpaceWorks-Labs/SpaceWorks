@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext
@@ -62,8 +63,10 @@ class ExternalQrAssignView(APIView):
         if data.get("create_product") or data.get("create_asset"):
             require_module(makerspace, "staff_admin")
             require_action(request.user, rbac.Action.EDIT_INVENTORY, makerspace.id)
-        if data.get("asset_id") or data.get("create_asset"):
-            require_module(makerspace, "asset_units")  # unit labels are an asset_units surface
+        if (data.get("asset_id") or data.get("create_asset")) and getattr(
+            settings, "EXTERNAL_UNIT_QR_REQUIRES_ASSET_UNITS", True,
+        ):
+            require_module(makerspace, "asset_units")
         with transaction.atomic():
             makerspace = require_module_locked(makerspace, "qr_management")
             if data.get("create_product"):

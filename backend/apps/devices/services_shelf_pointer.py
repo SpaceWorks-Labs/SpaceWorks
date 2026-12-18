@@ -49,12 +49,12 @@ def _item_locations(makerspace_id, item_ids):
 def _resolve(makerspace_id, targets):
     """``{(type, id): AdapterPose or None}``: an exact pose, else (for an item) the pose of its storage location."""
     poses = {(row.target_type, row.target_id): row for row in _live_poses(makerspace_id)}
-    item_ids = [int(i) for t, i in targets if t == "item" and str(i).isdigit()]
+    item_ids = [int(i) for t, i in targets if t == "item" and str(i).isdecimal()]
     where = _item_locations(makerspace_id, item_ids) if item_ids and poses else {}
     out = {}
     for target_type, target_id in targets:
         row = poses.get((target_type, target_id))
-        if row is None and target_type == "item" and str(target_id).isdigit():
+        if row is None and target_type == "item" and str(target_id).isdecimal():
             row = poses.get(("storage_location", where.get(int(target_id), "")))
         out[(target_type, target_id)] = row
     return out

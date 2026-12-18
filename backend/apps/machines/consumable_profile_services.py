@@ -7,18 +7,19 @@ deleted -- it is switched off -- so every recorded usage keeps its definition.
 
 from django.core.exceptions import ValidationError as ModelValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Exists, OuterRef
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.accounts import rbac
 from apps.audit import services as audit
-from apps.makerspaces.guards import require_module
+from apps.makerspaces.guards import require_module, require_module_locked
 from apps.makerspaces.models import Makerspace
 
 from .consumable_profiles import validate_stock_link
 from .models import MachineConsumablePool, MachineType
-from .models_consumable_profiles import MachineTypeConsumable
+from .models_consumable_profiles import MachineTypeConsumable, ServiceRequestConsumableUsage
 from .template_spec import validate_consumable
 
 EDITABLE = ("name", "kind", "unit", "attributes", "required", "estimate_by", "record_by", "unit_price",
@@ -54,6 +55,11 @@ def profile(space, machine_type, *, active_only=False):
     return rows.filter(is_active=True) if active_only else rows
 
 
+def with_usage(rows):
+    usage = ServiceRequestConsumableUsage.objects.filter(definition_id=OuterRef("pk"))
+    return rows.select_related("consumable_pool", "product").annotate(usage_recorded=Exists(usage))
+
+
 def _stock(space, data):
     pool, product = data.get("consumable_pool"), data.get("product")
     if pool is not None and pool.makerspace_id != space.pk:
@@ -82,6 +88,7 @@ def create(actor, space, machine_type, data, *, template_key=""):
     data = {"kind": "material", "attributes": {}, "required": False, "estimate_by": "none", "record_by": ["staff"],
             **data}
     _check(space, data)
+    space = require_module_locked(space.pk, "machines")
     try:
         with transaction.atomic():
             row = MachineTypeConsumable.objects.create(
@@ -96,7 +103,8 @@ def create(actor, space, machine_type, data, *, template_key=""):
 
 @transaction.atomic
 def update(actor, row, data):
-    row = MachineTypeConsumable.objects.select_for_update().get(pk=row.pk)  # fix839: lock + fresh read
+    space = require_module_locked(row.makerspace_id, "machines")
+    row = get_object_or_404(MachineTypeConsumable.objects.select_for_update(), pk=row.pk, makerspace=space)
     merged = {key: getattr(row, key) for key in ("key", *EDITABLE)}
     merged.update({key: value for key, value in data.items() if key in EDITABLE})
     if "unit" in data and data["unit"] != row.unit and row.usage.exists():
@@ -114,6 +122,8 @@ def update(actor, row, data):
 @transaction.atomic
 def remove(actor, row):
     """Delete an unused row; a used one is switched off so its job history keeps resolving."""
+    space = require_module_locked(row.makerspace_id, "machines")
+    row = get_object_or_404(MachineTypeConsumable.objects.select_for_update(), pk=row.pk, makerspace=space)
     space, machine_type, key = row.makerspace, row.machine_type, row.key
     if row.usage.exists():
         row.is_active = False

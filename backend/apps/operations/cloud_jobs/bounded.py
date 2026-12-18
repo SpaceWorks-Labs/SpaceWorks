@@ -9,6 +9,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 
 from .contracts import BudgetExpired, ChunkResult, GuardLost
+from .outcomes import require_success
 
 _scope = ContextVar("cloud_bounded_chunk", default=None)
 
@@ -196,8 +197,7 @@ def invoke(context, callback):
             context.check()
             if isinstance(result, ChunkResult):
                 return result
-            if isinstance(result, dict) and result.get("failed"):
-                raise RuntimeError("Domain sweep has unresolved failures")
+            require_success(result)
         except BudgetExpired:
             progress.incomplete = True
         except _StopChunk as stop:

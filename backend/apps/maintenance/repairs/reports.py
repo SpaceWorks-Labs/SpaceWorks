@@ -9,6 +9,7 @@ viewer means no rows: the family is never scheduled or aggregated across spaces.
 from collections import defaultdict
 from statistics import median
 
+from django.db.models import F
 from django.utils import timezone
 
 from apps.makerspaces.local_time import to_local
@@ -52,10 +53,14 @@ def build_work_orders(makerspace_id, *, limit=None, date_range=None, actor=None)
     if actor is None:
         return ReportResult(WORK_ORDER_FIELDS, [])
     now = timezone.now()
-    today = to_local(_space(makerspace_id), now).date()
-    orders = (report_scope.visible_work_orders(actor, _space(makerspace_id))
+    space = _space(makerspace_id)
+    today = to_local(space, now).date()
+    orders = (report_scope.visible_work_orders(actor, space)
               .filter(status__in=WorkOrder.OPEN_STATUSES)
-              .select_related("machine__machine_type", "product", "asset", "space", "issue"))
+              .select_related("machine__machine_type", "product", "asset", "space", "issue")
+              .order_by(F("due_on").asc(nulls_last=True), "created_at", "-pk"))
+    if limit is not None:
+        orders = orders[:limit]
     records = []
     for order in orders:
         issue = getattr(order, "issue", None)  # the reverse one-to-one: absent for maintenance
@@ -68,9 +73,7 @@ def build_work_orders(makerspace_id, *, limit=None, date_range=None, actor=None)
             "days_open": (now - order.created_at).days, "assigned": order.assignee_id is not None,
             "issue_id": getattr(issue, "pk", None), "created_at": order.created_at,
         })
-    records.sort(key=lambda row: (not row["overdue"], row["due_on"] is None, row["due_on"] or today,
-                                  row["created_at"]))
-    return ReportResult(WORK_ORDER_FIELDS, _limited(records, limit))
+    return ReportResult(WORK_ORDER_FIELDS, records)
 
 
 def _party(assignment):
@@ -87,8 +90,9 @@ def build_technician_workload(makerspace_id, *, limit=None, date_range=None, act
     from apps.maintenance.models import IssueAssignment, IssueReport
     if actor is None:
         return ReportResult(WORKLOAD_FIELDS, [])
-    today = to_local(_space(makerspace_id), timezone.now()).date()
-    issues = report_scope.visible_issues(actor, _space(makerspace_id)).values("pk")
+    space = _space(makerspace_id)
+    today = to_local(space, timezone.now()).date()
+    issues = report_scope.visible_issues(actor, space).values("pk")
     rows = {}
     assignments = (IssueAssignment.objects.filter(issue_id__in=issues)
                    .select_related("issue__work_order", "contact", "person"))

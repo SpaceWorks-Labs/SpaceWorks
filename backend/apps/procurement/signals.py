@@ -2,14 +2,22 @@ import logging
 from copy import copy
 
 from django.db import transaction
-from django.db.models.signals import post_delete
+from django.db.models.signals import post_delete, pre_delete
 from django.dispatch import receiver
 
 from apps.audit.services import record
+from apps.core.lock_order import lock_makerspaces
+from apps.core.makerspace_admission import archived_authority
 from apps.makerspaces import limits
 from apps.procurement.models import ToBuyReceipt
 
 logger = logging.getLogger(__name__)
+
+
+@receiver(pre_delete, sender=ToBuyReceipt)
+def lock_receipt_storage_owner(sender, instance, using, **kwargs):
+    if instance.object_key and instance.size_bytes:
+        lock_makerspaces((instance.to_buy_item.makerspace_id,), role="write", using=using, serialize=True)
 
 
 @receiver(post_delete, sender=ToBuyReceipt)
@@ -22,7 +30,8 @@ def delete_to_buy_receipt_object(sender, instance, using, **kwargs):
     if not instance.object_key:
         return
     space = instance.to_buy_item.makerspace
-    limits.free_storage(space, instance.size_bytes)
+    if archived_authority(space.pk, using) == "purge":
+        return  # The purge's durable object receipt owns post-commit deletion.
     deleted_row = copy(instance)
 
     def delete_after_commit(key):
@@ -32,12 +41,13 @@ def delete_to_buy_receipt_object(sender, instance, using, **kwargs):
                 try:
                     if size is None:
                         size = storage.object_size(key)
-                        limits.free_storage(space, size)
                     deleted = storage.delete_object(key)
+                    if deleted is True:
+                        limits.free_storage(space, size)
                 except Exception:
                     logger.exception("procurement.receipt_delete_failed", extra={"makerspace_id": space.pk})
                     deleted = False
-                if deleted is False:
+                if deleted is not True:
                     audit_space = space if type(space).objects.filter(pk=space.pk).exists() else None
                     record(None, "procurement.receipt_delete_failed", makerspace=audit_space, target=deleted_row,
                            meta={"receipt_id": deleted_row.pk, "size_bytes": size, "object_key": key,
@@ -45,4 +55,4 @@ def delete_to_buy_receipt_object(sender, instance, using, **kwargs):
         except SourceMigrationGateClosed:
             logger.info("procurement_object_delete_skipped_closed_source_gate", extra={"makerspace_id": space.pk})
 
-    transaction.on_commit(lambda key=instance.object_key: delete_after_commit(key), using=using)
+    transaction.on_commit(lambda key=instance.object_key: delete_after_commit(key), using=using, robust=True)

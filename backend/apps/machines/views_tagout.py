@@ -57,13 +57,13 @@ def _state(machine, user):
         machine=machine, kind=tagout.KIND)[:50]
     return TagOutStateSerializer({
         "tagged_out": current is not None, "current": current, "history": list(history),
-        "can_tag_out": access.can_operate_machine(user, machine),
+        "can_tag_out": machine.is_active and access.can_operate_machine(user, machine),
         "can_release": access.can_manage_machine(user, machine)}).data
 
 
 def _machine(request, pk, *, operate=True):
     machine = resolve_machine(request.user, pk)
-    require_capability(machine.makerspace_id, tagout.FEATURE)
+    machine.makerspace = require_capability(machine.makerspace_id, tagout.FEATURE)
     check = access.can_operate_machine if operate else access.can_manage_machine
     if not check(request.user, machine):
         raise PermissionDenied()

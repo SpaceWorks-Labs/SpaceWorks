@@ -7,6 +7,7 @@ from .access import require_booking_account
 from .exceptions import BookingConflict, BookingInvalidTransition
 from .models import BookableSpace, Booking
 from .services_schedule import confirmed_overlap
+from apps.makerspaces.constants import MACHINE_TIME_BOOKING_FEATURE
 
 
 def admission_status(space):
@@ -69,7 +70,7 @@ def machine_time_booking_off(space):
     """Decision 230 (d): a machine-linked resource takes bookings only while `machines.time_booking` is on
     (admission, readiness and the busy overlay all ask this one predicate)."""
     from apps.makerspaces.platform import feature_enabled
-    return bool(space.machine_id) and not feature_enabled(space.makerspace, "machines.time_booking")
+    return bool(space.machine_id) and not feature_enabled(space.makerspace, MACHINE_TIME_BOOKING_FEATURE)
 
 
 def _refuse_machine_time_booking_off(space):
@@ -103,7 +104,9 @@ def _refuse_machine_tagged_out(space):
     if space.machine_id:
         from apps.machines.models import Machine
         from apps.machines.tagout import require_not_tagged_out
-        machine = Machine.objects.select_related("makerspace").filter(pk=space.machine_id).first()
+        machine = Machine.objects.select_related("makerspace").filter(
+            pk=space.machine_id, makerspace_id=space.makerspace_id,
+        ).first()
         if machine is not None:
             require_not_tagged_out(machine)
 

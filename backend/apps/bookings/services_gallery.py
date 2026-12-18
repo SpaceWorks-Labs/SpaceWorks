@@ -12,6 +12,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_domain_parent
 from apps.makerspaces import limits
 
 from . import storage
@@ -21,7 +22,8 @@ from .models_gallery import MAX_PHOTOS_PER_SPACE, BookableSpacePhoto
 
 
 def _locked(space, actor):
-    locked = BookableSpace.objects.select_for_update().select_related("makerspace").get(pk=space.pk)
+    parents = BookableSpace.objects.select_related("makerspace")
+    locked = lock_domain_parent((space.makerspace_id,), parents, role="write", strength="update").get(pk=space.pk)
     require(actor, locked, "edit_details")
     if not locked.is_active:
         raise serializers.ValidationError({"space": gettext("Inactive spaces cannot have photos changed.")})
@@ -42,16 +44,6 @@ def presign_photo(space, *, filename, content_type, size=None):
     ext = storage.ext_for(content_type, filename)
     object_key = storage.build_object_key(space.makerspace_id, space.pk, ext)
     return object_key, storage.presigned_upload(object_key, content_type, **({"exact_bytes": size} if size is not None else {}))
-
-
-def cleanup_unattached(object_key):
-    """Remove bytes of an upload that never became a photo (rollback / failed finalize)."""
-    if not (BookableSpace.objects.filter(image_key=object_key).exists()
-            or BookableSpacePhoto.objects.filter(object_key=object_key).exists()):
-        storage.delete_object(object_key)
-    staged = storage.staging_key(object_key)
-    if staged != object_key:
-        storage.delete_object(staged)
 
 
 @transaction.atomic

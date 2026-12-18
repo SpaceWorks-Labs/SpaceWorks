@@ -10,6 +10,7 @@ from apps.integrations.notification_sources import NotificationSource, register_
 from apps.hardware_requests.notifications_p2 import safe_adapter
 from apps.makerspaces.local_time import to_local
 from .notifications_p2_certifications import staff_allowed
+from apps.makerspaces.constants import MACHINES_MAINTENANCE
 
 KIND = "machines.maintenance"
 
@@ -21,16 +22,17 @@ def version(row):
 
 def eligible(envelope):
     from apps.maintenance.models import MaintenanceLog, MaintenanceSchedule
-    model = MaintenanceSchedule if envelope.context["schedule"] else MaintenanceLog
+    is_schedule = envelope.context.get("schedule")
+    model = MaintenanceSchedule if is_schedule else MaintenanceLog
     row = rbac.scope_notification_policy(model.objects.all(), makerspace_id=envelope.makerspace_id,
         field="machine__makerspace_id").select_related("machine__machine_type").filter(pk=envelope.source_id).first()
     if row is None or version(row) != envelope.revision or envelope.audience != "staff":
         return False
-    from apps.makerspaces.folded_capabilities import MACHINES_MAINTENANCE, capability_on
+    from apps.makerspaces.folded_capabilities import capability_on
     if not capability_on(envelope.makerspace, MACHINES_MAINTENANCE):
         return False  # switched off since queueing (#97): the rows stay, the alert does not
     if envelope.event in {"due_soon", "overdue"}:
-        if not row.is_active:
+        if not is_schedule or not row.is_active or not row.machine.is_active:
             return False
         if envelope.context.get("meter"):
             from apps.maintenance.meters import meter_due
@@ -48,9 +50,14 @@ def eligible(envelope):
         from apps.accounts.models import User
         from .access import can_manage_machine, can_operate_machine
         actor = User.objects.filter(pk=actor_id).first()
-        permitted = can_manage_machine if envelope.context["schedule"] else can_operate_machine
-        if actor is None or not permitted(actor, row.machine):
+        permitted = can_manage_machine if is_schedule else can_operate_machine
+        if actor is None:
             return False
+        if not permitted(actor, row.machine):
+            from apps.maintenance.repairs.authority import technician_on_machine
+
+            if is_schedule or not technician_on_machine(actor, row.machine):
+                return False
     return staff_allowed(envelope, row.machine.machine_type_id)
 
 

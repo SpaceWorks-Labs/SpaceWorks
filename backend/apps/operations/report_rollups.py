@@ -4,11 +4,12 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import Count, Sum
+from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
-from apps.evidence.models import EvidencePhoto
+from apps.evidence.models import EvidenceObjectRetentionState, EvidencePhoto
 from apps.hardware_requests.models import HardwareRequest, RequesterAccountability, ReturnEvent
 from apps.hardware_requests.self_checkout_models import PublicToolLoan
 from apps.operations.models import ReportMetricRollup, ReportRollupCursor
@@ -28,6 +29,7 @@ METRICS = (
 def finalize_evidence_rollups(makerspace, *, through=None, start_at=None, actor=None):
     through = _day_start(through or timezone.now())
     with transaction.atomic():
+        lock_makerspaces((makerspace.pk,), role="write")
         cursor, _ = ReportRollupCursor.objects.select_for_update().get_or_create(
             makerspace=makerspace, source_module=SOURCE_MODULE
         )
@@ -47,6 +49,7 @@ def finalize_evidence_rollups(makerspace, *, through=None, start_at=None, actor=
 
 @transaction.atomic
 def record_rollup_failure(makerspace, started_at):
+    lock_makerspaces((makerspace.pk,), role="write")
     cursor, _ = ReportRollupCursor.objects.select_for_update().get_or_create(
         makerspace=makerspace, source_module=SOURCE_MODULE,
     )
@@ -86,14 +89,17 @@ def _finalize_bucket(makerspace, start, end, actor):
     evidence = EvidencePhoto.objects.filter(makerspace=makerspace, created_at__gte=start, created_at__lt=end)
     attached_ids = _attached_ids(makerspace.id, evidence.values_list("id", flat=True))
     facts = {}
-    for row in evidence.values("evidence_type").annotate(created=Count("id"), bytes=Sum("size_bytes")):
+    expired = Q(object_retention_state__status=EvidenceObjectRetentionState.Status.EXPIRED)
+    for row in evidence.values("evidence_type").annotate(
+        created=Count("id"), expired=Count("id", filter=expired), bytes=Sum("size_bytes"),
+    ):
         evidence_type = row["evidence_type"]
         created = row["created"]
         attached = len(attached_ids.get(evidence_type, set()))
         facts[evidence_type] = {
             "created_count": created, "attached_count": attached,
-            "unattached_count": created - attached, "object_live_count": created,
-            "object_expired_count": 0, "metadata_retained_count": created,
+            "unattached_count": created - attached, "object_live_count": created - row["expired"],
+            "object_expired_count": row["expired"], "metadata_retained_count": created,
             "bytes": row["bytes"] or 0,
         }
     changed = 0

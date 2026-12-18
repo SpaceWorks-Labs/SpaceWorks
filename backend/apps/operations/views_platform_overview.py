@@ -25,10 +25,10 @@ from apps.operations.report_sources import filter_sources
 from apps.operations.serializers_platform_overview import (
     PlatformOverviewComputingSerializer, PlatformOverviewErrorSerializer, PlatformOverviewSerializer,
 )
+from apps.constants import PRIVATE_NO_STORE, PRIVATE_NO_STORE_HEADERS
 
 RETRY_AFTER_SECONDS = 5
 PARAMS = {"period", "start", "end", "include_excluded"}
-NO_STORE = {"Cache-Control": "private, no-store"}
 
 PARAMETERS = [
     OpenApiParameter("period", OpenApiTypes.STR, enum=list(PRESETS), description="Default this_month. UTC periods."),
@@ -63,9 +63,9 @@ def _request_args(request, allowed):
 def _pending(data):
     if data["status"] == "computing":
         return Response({"status": "computing", "retry_after_seconds": RETRY_AFTER_SECONDS}, status=202,
-                        headers={**NO_STORE, "Retry-After": str(RETRY_AFTER_SECONDS)})
+                        headers={**PRIVATE_NO_STORE_HEADERS, "Retry-After": str(RETRY_AFTER_SECONDS)})
     return Response({"detail": gettext("The platform overview could not be computed. Try again shortly."),
-                     "code": "overview_failed"}, status=503, headers=NO_STORE)
+                     "code": "overview_failed"}, status=503, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 def _reports_space_ids(spaces):
@@ -95,7 +95,7 @@ class PlatformOverviewView(APIView):
         if data["status"] != "ready":
             return _pending(data)
         payload = {**data, "reports_space_ids": _reports_space_ids(data["spaces"])}
-        return Response(PlatformOverviewSerializer(payload).data, headers=NO_STORE)
+        return Response(PlatformOverviewSerializer(payload).data, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class PlatformOverviewExportView(APIView):
@@ -121,5 +121,5 @@ class PlatformOverviewExportView(APIView):
         })
         response = HttpResponse(body, content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = f'attachment; filename="platform-overview-{window.preset}.csv"'
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response

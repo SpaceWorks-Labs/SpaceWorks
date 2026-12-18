@@ -19,8 +19,9 @@ FEATURES = ("inventory.consumables", "inventory.vendors", "inventory.expected_ba
 
 
 def seed_l12(space, manager, inventory_manager, machine_manager, members):
-    space.enabled_features = sorted(set(space.enabled_features or []) | set(FEATURES))
-    space.save(update_fields=["enabled_features"])
+    from ._showcase_people import enable_features
+
+    enable_features(space, FEATURES, manager)
     _inventory(space, inventory_manager)
     laser = Machine.objects.filter(makerspace=space, machine_type__slug="laser_cutter").first()
     if laser is not None:

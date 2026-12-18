@@ -10,11 +10,12 @@ from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
 from apps.devices.models import Device, DeviceEnrollment
+from apps.devices.serializers_input import StorableSerializer
 
 MAX_OFFLINE_THRESHOLD_SECONDS = 7 * 24 * 3600
 
 
-class StrictSerializer(serializers.Serializer):
+class StrictSerializer(StorableSerializer):
     def validate(self, attrs):
         unknown = set(getattr(self, "initial_data", {}) or {}) - set(self.fields)
         if unknown:

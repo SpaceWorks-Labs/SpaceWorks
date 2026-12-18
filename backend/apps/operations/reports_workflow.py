@@ -1,11 +1,12 @@
 from collections import defaultdict
 
+from django.db.models import OuterRef, Subquery
+
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.self_checkout_models import PublicToolLoan
 from apps.makerspaces.anonymous_requesters import anonymous_requester_ids
 from apps.makerspaces.local_time import to_local
 from apps.makerspaces.platform import module_enabled
-from apps.operations.report_scope import scoped_ids
 from apps.operations.report_types import ReportResult
 from apps.operations.reports_common import apply_range, limited, report_spaces
 
@@ -24,19 +25,19 @@ def build_loan_throughput(makerspace_id, *, limit=None, date_range=None, grain="
     space_ids = [space.id for space in spaces]
     by_id = {space.id: space for space in spaces}
     direct_enabled = {space.id for space in spaces if module_enabled(space, "guest_handover")}
-    sources = dict(PublicToolLoan.objects.filter(
-        makerspace_id__in=direct_enabled
-    ).values_list("request_id", "source"))
+    direct_source = PublicToolLoan.objects.filter(
+        makerspace_id=OuterRef("makerspace_id"), makerspace_id__in=direct_enabled, request_id=OuterRef("pk"),
+    ).values("source")
     requests = apply_range(
         HardwareRequest.objects.filter(makerspace_id__in=space_ids).prefetch_related("items"),
         "created_at", date_range,
-    ).order_by("created_at", "id")
+    ).annotate(direct_source=Subquery(direct_source)).order_by("created_at", "id")
     sentinels = anonymous_requester_ids(space_ids)
     groups = defaultdict(_empty_group)
     for request in requests.iterator(chunk_size=200):
         day = to_local(by_id[request.makerspace_id], request.created_at).date()  # the owning space's own day
         period = day.replace(day=1) if grain == "month" else day
-        source = sources.get(request.id, "request_workflow")
+        source = request.direct_source if request.direct_source is not None else "request_workflow"
         key = (request.makerspace_id if aggregate else None, period, source, request.status)
         row = groups[key]
         row["request_count"] += 1

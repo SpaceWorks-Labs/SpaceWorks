@@ -1,10 +1,9 @@
 from rest_framework import serializers
-
-SAFE_ID = 9007199254740991
+from apps.constants import MAX_SAFE_JSON_INTEGER
 
 
 class KitLineInput(serializers.Serializer):
-    product_id = serializers.IntegerField(min_value=1, max_value=SAFE_ID)
+    product_id = serializers.IntegerField(min_value=1, max_value=MAX_SAFE_JSON_INTEGER)
     quantity_per_person = serializers.IntegerField(min_value=1, max_value=99)
     kind = serializers.ChoiceField(choices=["returnable", "consumable"])
 
@@ -15,16 +14,16 @@ class KitCreateInput(serializers.Serializer):
 
 
 class KitVersionInput(KitCreateInput):
-    expected_revision = serializers.IntegerField(min_value=1, max_value=SAFE_ID)
+    expected_revision = serializers.IntegerField(min_value=1, max_value=MAX_SAFE_JSON_INTEGER)
 
 
 class KitPublicationInput(serializers.Serializer):
-    expected_revision = serializers.IntegerField(min_value=1, max_value=SAFE_ID)
+    expected_revision = serializers.IntegerField(min_value=1, max_value=MAX_SAFE_JSON_INTEGER)
     published_for_contexts = serializers.BooleanField()
 
 
 class KitArchiveInput(serializers.Serializer):
-    expected_revision = serializers.IntegerField(min_value=1, max_value=SAFE_ID)
+    expected_revision = serializers.IntegerField(min_value=1, max_value=MAX_SAFE_JSON_INTEGER)
     archived = serializers.BooleanField()
 
 

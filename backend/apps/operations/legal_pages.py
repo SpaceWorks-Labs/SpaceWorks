@@ -5,7 +5,9 @@ operator's language-neutral text -> the shipped, translated default. Everything 
 without raw HTML. Writes are audited by the callers (`platform.legal_page_updated`, `makerspace.legal_page_updated`).
 """
 
-from django.utils import translation
+from django.db import transaction
+from django.utils import timezone, translation
+from django.utils.dateparse import parse_datetime
 
 from .legal_defaults import DEFAULTS
 
@@ -29,10 +31,15 @@ def space_pages_enabled(makerspace) -> bool:
     return feature_enabled(makerspace, "legal.space_pages")
 
 
+def _space_page(makerspace, slug):
+    return ((makerspace.branding_config or {}).get(BRANDING_KEY) or {}).get(slug)
+
+
 def space_override(makerspace, slug) -> str:
     if not space_pages_enabled(makerspace):
         return ""
-    return clean_markdown(((makerspace.branding_config or {}).get(BRANDING_KEY) or {}).get(slug))
+    page = _space_page(makerspace, slug)
+    return clean_markdown(page.get("markdown") if isinstance(page, dict) else page)
 
 
 def resolve(slug, *, makerspace=None, language=None) -> dict:
@@ -40,7 +47,14 @@ def resolve(slug, *, makerspace=None, language=None) -> dict:
     if makerspace is not None:
         text = space_override(makerspace, slug)
         if text:
-            return {"slug": slug, "markdown": text, "source": "space", "language": "", "updated_at": makerspace.updated_at}
+            page = _space_page(makerspace, slug)
+            stamp = page.get("updated_at") if isinstance(page, dict) else None
+            try:
+                updated_at = parse_datetime(stamp) if isinstance(stamp, str) else None
+            except ValueError:
+                updated_at = None
+            return {"slug": slug, "markdown": text, "source": "space", "language": "",
+                    "updated_at": updated_at}
     row = _platform_row(slug, language)
     if row is not None:
         return {"slug": slug, "markdown": row.markdown, "source": "platform", "language": row.language,
@@ -61,13 +75,17 @@ def reset_platform_page(slug, language) -> bool:
     return bool(PlatformLegalPage.objects.filter(slug=slug, language=language).delete()[0])
 
 
+@transaction.atomic
 def set_space_override(makerspace, slug, markdown) -> str:
     """Store (or, when blank, remove) a space's own text in `branding_config`; the caller wraps the audit."""
     text = clean_markdown(markdown)
-    branding = dict(makerspace.branding_config or {})
+    locked = type(makerspace).objects.select_for_update().only("branding_config").get(pk=makerspace.pk)
+    branding = dict(locked.branding_config or {})
     pages = dict(branding.get(BRANDING_KEY) or {})
     if text:
-        pages[slug] = text
+        current = pages.get(slug)
+        if not isinstance(current, dict) or current.get("markdown") != text:
+            pages[slug] = {"markdown": text, "updated_at": timezone.now().isoformat()}
     else:
         pages.pop(slug, None)
     if pages:

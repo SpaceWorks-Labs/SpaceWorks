@@ -13,6 +13,7 @@ from django.db import transaction
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from apps.machines.consumable_scope import pool_serves_machine
 from apps.machines.metering import MeteringUnit, metering_unit_for_pool
@@ -27,6 +28,7 @@ def _locked_link(service_request, machine):
     makerspace_id = MachineServiceRequest.objects.filter(pk=service_request.pk).values_list("makerspace_id", flat=True).first()
     if makerspace_id is None:
         raise ValidationError({"service_request": gettext("Service request was not found.")})
+    lock_makerspaces((makerspace_id, machine.makerspace_id), role="write", serialize=True)
     assert_mapped_write_allowed(makerspace_id)
     request = MachineServiceRequest.objects.select_for_update(no_key=True, of=("self",)).select_related(
         "queue", "bucket").get(pk=service_request.pk)
@@ -75,13 +77,14 @@ def log_typed_manual_usage(machine, actor, *, duration_minutes, outcome, percent
     if service_request is not None:
         service_request, machine = _locked_link(service_request, machine)
     else:
+        lock_makerspaces((machine.makerspace_id,), role="write", serialize=True)
         machine = Machine.objects.select_for_update(no_key=True, of=("self",)).select_related("makerspace").get(pk=machine.pk)
     _retired(machine)
     if outcome not in {"success", "failed"}:
         raise ValidationError({"outcome": gettext("Outcome must be success or failed.")})
-    if not isinstance(duration_minutes, int) or duration_minutes < 0:
-        raise ValidationError({"duration_minutes": gettext("Duration must be a non-negative whole number.")})
-    if not isinstance(percent_complete, int) or not 0 <= percent_complete <= 100:
+    if type(duration_minutes) is not int or not 0 <= duration_minutes <= 2**31 - 1:
+        raise ValidationError({"duration_minutes": gettext("Duration must be a whole number from 0 to 2147483647.")})
+    if type(percent_complete) is not int or not 0 <= percent_complete <= 100:
         raise ValidationError({"percent_complete": gettext("Percent must be between 0 and 100.")})
     if outcome == "failed" and not str(reason).strip():
         raise ValidationError({"reason": gettext("A failure reason is required.")})

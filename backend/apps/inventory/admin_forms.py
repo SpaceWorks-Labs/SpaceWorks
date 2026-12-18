@@ -1,11 +1,11 @@
 from django import forms
 from django.db import transaction
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.inventory.availability_types import MAX_STOCK_QUANTITY
 from apps.inventory.admin_image_uploads import PublicImageAdminForm
 from apps.inventory.models import InventoryProduct
-from apps.makerspaces.models import Makerspace
 
 
 class InventoryQuantityAdjustmentForm(forms.Form):
@@ -56,6 +56,6 @@ class InventoryProductAdminGuards:
             return obj
         # Django saves every loaded column. Read the product under the same tenant/product
         # lock order as stock writers so a metadata edit cannot restore stale quantities.
-        Makerspace.objects.select_for_update(no_key=True).get(pk=obj.makerspace_id)
+        lock_makerspace(obj.makerspace_id, role="write", no_key=True)
         return self.get_queryset(request).select_for_update(of=("self",)).filter(pk=obj.pk).first()
 

@@ -146,6 +146,9 @@ def _machine_hosts(user, makerspace, today, filters):
 
 
 def _apply_host_filters(qs, today, filters):
+    from django.db.models import F
+
+    qs = qs.filter(Q(warranty__isnull=True) | Q(warranty__makerspace_id=F("makerspace_id")))
     qs = qs.annotate(document_count=Count("warranty__documents", distinct=True))
     if filters.get("missing_docs") is True:
         qs = qs.filter(Q(warranty__isnull=True) | Q(document_count=0))

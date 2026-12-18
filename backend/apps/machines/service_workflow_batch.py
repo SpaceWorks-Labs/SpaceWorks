@@ -14,10 +14,11 @@ from decimal import Decimal
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspace
 from apps.machines import role_scope
 from apps.machines.job_policy import BATCH_START
 from apps.machines.models import Machine, MachineJobBatch, MachineServiceRequest
-from apps.makerspaces.guards import require_feature
+from apps.makerspaces.guards import require_feature_locked
 
 Status = MachineServiceRequest.Status
 
@@ -36,7 +37,7 @@ def start_batch(jobs, actor, *, machine_id, plans=None, note=""):
         raise ValidationError({"plans": gettext("Enter plans only for jobs in this batch.")}, code="invalid")
     with transaction.atomic():
         space_id = spaces.pop()
-        require_feature(space_id, BATCH_START)
+        require_feature_locked(space_id, BATCH_START)
         machine = Machine.objects.filter(pk=machine_id, makerspace_id=space_id, is_active=True).first()
         if machine is None:
             raise ValidationError({"machine_id": gettext("Choose an active machine.")})
@@ -93,7 +94,9 @@ def complete_batch(batch, actor, *, actual_minutes, actual_quantity=None, splits
     from apps.machines.service_workflow_actions import complete
     splits = splits or {}
     with transaction.atomic():
-        jobs = list(MachineServiceRequest.objects.select_for_update(no_key=True).filter(
+        lock_makerspace(batch.makerspace_id, role="write", no_key=True)
+        # Completion and metering take FOR UPDATE on the same request rows.
+        jobs = list(MachineServiceRequest.objects.select_for_update(of=("self",)).filter(
             batch=batch, status=Status.IN_PROGRESS,
         ).order_by("pk"))
         if not jobs:

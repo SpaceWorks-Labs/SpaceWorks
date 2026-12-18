@@ -44,8 +44,17 @@ def _items(actor, space):
     products = list(rbac.scope_by_action(actor, rbac.Action.VIEW_INVENTORY, InventoryProduct.objects.filter(
         makerspace=space, is_consumable=True, is_archived=False)))
     open_items = _open_items(space, actor, "source_product_id", [p.pk for p in products])
-    return [_row("item", p.pk, p.name, unit="count", remaining=p.available_quantity,
-                 threshold=p.reorder_point or None, open_item=open_items.get(p.pk)) for p in products]
+    return [_item_row(product, open_items.get(product.pk)) for product in products]
+
+
+def _item_row(product, open_item):
+    return _row("item", product.pk, product.name, unit="count", remaining=product.available_quantity,
+                threshold=product.reorder_point or None, open_item=open_item)
+
+
+def consumable_item_row(actor, space, product):
+    open_items = _open_items(space, actor, "source_product_id", [product.pk])
+    return _item_row(product, open_items.get(product.pk))
 
 
 def _machine_rows(actor, space):

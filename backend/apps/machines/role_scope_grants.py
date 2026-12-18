@@ -76,8 +76,8 @@ def organization_grants_directly(actor, makerspace_id, action):
 
 
 def makerspaces_granting_directly(actor, action):
-    """Query-level twin of :func:`grants_directly`: ids, or ``rbac.ALL``."""
-    if actor is None or not getattr(actor, "is_authenticated", False):
+    """Directly granted makerspace IDs for an actor in standing, or ``rbac.ALL``."""
+    if rbac._actor_refused(actor) or not actor.is_active or actor.access_status == rbac.User.AccessStatus.SUSPENDED:
         return set()
     if rbac._is_superadmin(actor):
         return rbac.makerspaces_for_action(actor, action)

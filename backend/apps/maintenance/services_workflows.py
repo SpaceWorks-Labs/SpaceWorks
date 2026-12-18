@@ -2,6 +2,7 @@ from datetime import date
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
 from apps.audit.services import record
@@ -49,10 +50,10 @@ def _append_log(machine, actor, values, ledger=None):
 @transaction.atomic
 def log_maintenance(
     machine, *, actor, summary, performed_at=None, cost=None,
-    parts_note="", set_idle=False, cost_method=None, cost_currency=None,
+    parts_note="", set_idle=False, cost_method=None, cost_currency=None, work_order=None,
 ):
     machine = lock_machine(machine, actor)
-    prepare_machine(machine, actor, manage=False, technician=True)
+    prepare_machine(machine, actor, manage=False, technician=True, work_order=work_order)
     ensure_idle_transition(machine, set_idle)
     values = validate_log_values(
         summary=summary, performed_at=performed_at, cost=cost,
@@ -108,7 +109,7 @@ def update_schedule(schedule, *, actor, **changes):
                "blocks_use"}
     unknown = sorted(set(changes) - allowed)
     if unknown:
-        raise ValidationError({name: "This field cannot be changed." for name in unknown})
+        raise ValidationError({name: gettext("This field cannot be changed.") for name in unknown})
     if not schedule.is_active:
         raise InactiveMaintenanceSchedule("Maintenance schedule is inactive.")
     if "anchor" in changes:

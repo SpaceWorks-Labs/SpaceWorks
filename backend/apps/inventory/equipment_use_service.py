@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import DatabaseError, IntegrityError, transaction
 from django.http import Http404
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.accounts.loan_context_identity import borrower_aliases
@@ -111,7 +112,7 @@ def _linked_use(*, actor, makerspace_id, product_id, operation_id, source_kind, 
         raise Http404
     assert_write_allowed(makerspace_id)
     assert_mapped_write_allowed(makerspace_id)
-    maker = Makerspace.objects.select_for_update(nowait=True, no_key=True, of=("self",)).get(pk=makerspace_id)
+    maker = lock_makerspace(makerspace_id, role="write", nowait=True, no_key=True)
     try:
         actor.refresh_from_db()
     except User.DoesNotExist:

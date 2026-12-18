@@ -13,13 +13,15 @@ procurement stream authority. No approval threshold.
 """
 
 from django.utils.translation import gettext
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.core.lock_order import lock_related_makerspaces
 from apps.audit import services as audit
+from apps.makerspaces.folded_capabilities import require_capability, tobuy_key
 from apps.payments.money import quantize_money
 from apps.procurement import access
 from apps.procurement.models import ToBuyItem, Vendor
@@ -112,7 +114,11 @@ def mark_bought(actor, item, *, amount, currency, method, reference="", receipt_
     from apps.machines.service_errors import MachineRetired
 
 
-    locked = ToBuyItem.objects.select_for_update().select_related("makerspace").get(pk=item.pk)
+    locked = lock_related_makerspaces(
+        ToBuyItem.objects.select_related('makerspace')
+        .filter(pk=item.pk), role="write",
+    ).select_for_update(of=('self',)).get()
+    require_capability(locked.makerspace, tobuy_key(locked.kind))
     if locked.status not in OPEN:
         raise ValidationError({"status": gettext("Only an open To-Buy item can be marked bought.")})
     if not access.can_manage_kind(actor, locked.makerspace_id, locked.kind):
@@ -120,8 +126,11 @@ def mark_bought(actor, item, *, amount, currency, method, reference="", receipt_
     domain, machine_type_id = ledger_scope(locked)
     if not finance_view(actor, locked.makerspace_id).may_record(domain, machine_type_id):
         raise PermissionDenied(gettext("You cannot record spending in this area."))
-    amount = Decimal(amount)
-    if amount <= 0:
+    try:
+        amount = Decimal(amount)
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise ValidationError({"amount": gettext("Enter what was paid.")}) from exc
+    if not amount.is_finite() or amount <= 0:
         raise ValidationError({"amount": gettext("Enter what was paid.")})
     vendor = _vendor(locked, vendor_id)
     supplier = (vendor.name if vendor else str(vendor_name or "").strip() or locked.vendor_name)[:200]

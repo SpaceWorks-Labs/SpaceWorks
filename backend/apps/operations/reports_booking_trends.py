@@ -28,7 +28,7 @@ def overlapping(space, bounds):
     return qs
 
 
-def resource_periods(space, bounds, grain, bookings):
+def resource_periods(space, bounds, grain, bookings, *, report_key=None):
     """Emit idle buckets too when a complete reporting window is supplied."""
     start, end = bounds
     if not start:
@@ -40,6 +40,9 @@ def resource_periods(space, bounds, grain, bookings):
             return []
         at = period_at(timezone.now(), grain, space)
         return [(at, at, next_period(at, grain))]
+    from .report_request_contract import validate_report_window
+    from apps.makerspaces.local_time import to_local
+    validate_report_window((to_local(space, start), to_local(space, end)), report_key)
     periods = []
     at = period_at(start, grain, space)
     while at < end:

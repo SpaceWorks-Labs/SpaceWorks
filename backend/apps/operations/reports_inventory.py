@@ -9,6 +9,7 @@ from apps.makerspaces.models import Makerspace
 from apps.makerspaces.module_registry import module_available
 from apps.makerspaces.platform import module_enabled
 from apps.operations.report_scope import eligible_makerspace_ids
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 
 def build_summary(makerspace_id, *, limit=None, date_range=None):
@@ -63,10 +64,7 @@ def _summary(makerspace_id):
         "products": products.count(),
         "assets": assets.count(),
         "active_loans": requests.filter(
-            status__in=[
-                HardwareRequest.Status.ISSUED,
-                HardwareRequest.Status.PARTIALLY_RETURNED,
-            ]
+            status__in=list(ACTIVE_LOAN_STATUSES)
         ).count(),
         "available_quantity": products.aggregate(total=Sum("available_quantity"))["total"] or 0,
         "issued_quantity": products.aggregate(total=Sum("issued_quantity"))["total"] or 0,
@@ -85,7 +83,9 @@ def _taken_items(makerspace_id, aggregate, limit=None, date_range=None):
         group = ["request__makerspace_id", *group]
         display = ["request__makerspace_id", *display]
         header = ["makerspace_id", *header]
-    qs = _apply_date_range(_items(makerspace_id), "request__issued_at", date_range).values(*group).annotate(quantity=Sum("issued_quantity")).order_by("-quantity")
+    qs = (_apply_date_range(_items(makerspace_id), "request__issued_at", date_range)
+          .filter(issued_quantity__gt=0).values(*group).annotate(quantity=Sum("issued_quantity"))
+          .order_by("-quantity"))
     qs = _limit_queryset(qs, limit)
     return [header, *[[_value(row, key) for key in display] + [row["quantity"] or 0] for row in qs]]
 
@@ -95,7 +95,7 @@ def _active_loans(makerspace_id, aggregate, limit=None, date_range=None):
     if aggregate:
         header = ["makerspace_id", *header]
     qs = _apply_date_range(_requests(makerspace_id), "issued_at", date_range).select_related("requester").filter(
-        status__in=[HardwareRequest.Status.ISSUED, HardwareRequest.Status.PARTIALLY_RETURNED]
+        status__in=list(ACTIVE_LOAN_STATUSES)
     ).order_by("-issued_at")
     qs = _limit_queryset(qs, limit)
     return [header, *[_request_row(request, aggregate, request.issued_at) for request in qs]]
@@ -199,15 +199,16 @@ def _top_borrowers(makerspace_id, aggregate, limit=None, date_range=None):
             "request__requester_id",
         )
     )
-    keys = {(row.get("request__makerspace_id"), row["request__requester_id"]) for row in qs}
-    source = _requests(makerspace_id).select_related("requester").only("id", "makerspace_id", "requester_id", "requester_username", "requester__username")
-    labels = {}
-    for request in source.iterator(chunk_size=200):
-        key = (request.makerspace_id if aggregate else None, request.requester_id)
-        if key in keys and key not in labels:
-            labels[key] = label_from_candidates(request.requester_username, request.requester.username)
+    ranked = list(_limit_queryset(qs, limit))
+    keys = {(row.get("request__makerspace_id"), row["request__requester_id"]) for row in ranked}
+    group = ("makerspace_id", "requester_id") if aggregate else ("requester_id",)
+    source = _requests(makerspace_id).filter(requester_id__in={requester for _, requester in keys}).order_by(
+        *group, "-pk",
+    ).distinct(*group).values_list("makerspace_id", "requester_id", "requester_username", "requester__username")
+    labels = {(space_id if aggregate else None, requester_id): label_from_candidates(snapshot, username)
+              for space_id, requester_id, snapshot, username in source}
     rows = []
-    for row in qs:
+    for row in ranked:
         holder = labels.get((row.get("request__makerspace_id") if aggregate else None, row["request__requester_id"]), "Member")
         prefix = [row["request__makerspace_id"]] if aggregate else []
         rows.append([*prefix, holder, row["requests"], row["items_borrowed"] or 0])

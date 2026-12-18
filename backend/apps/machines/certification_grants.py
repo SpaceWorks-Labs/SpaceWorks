@@ -7,6 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.core.lock_order import lock_audited_rows
 from apps.accounts import rbac
 from apps.accounts.account_kind_guards import require_member_account
 from apps.audit.services import record
@@ -20,7 +21,8 @@ from .notifications_certifications import notify_certification
 @transaction.atomic
 def issue_grant(certification_type, membership, *, actor, expires_at=None, notes="", previous=None,
                 source_event=None):
-    row = rbac.scope_by_makerspace(actor, CertificationType.objects.select_for_update()).get(pk=certification_type.pk)
+    rows = rbac.scope_by_makerspace(actor, CertificationType.objects.filter(pk=certification_type.pk))
+    row = lock_audited_rows(rows, role="write").get()
     require_module(row.makerspace, "machines")
     if not access.can_create_machine(actor, row.makerspace_id, row.machine_type):
         raise PermissionDenied()

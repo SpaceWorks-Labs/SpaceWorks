@@ -21,6 +21,7 @@ from django.utils.translation import gettext
 
 from apps.makerspaces.guest_pass_policy import guest_passes_on, policy_for
 from apps.makerspaces.models import GuestPass
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 logger = logging.getLogger(__name__)
 
@@ -119,9 +120,11 @@ def record_outstanding_at_pass_end(now=None, *, limit=200, makerspace=None):
             continue
         loans = HardwareRequest.objects.filter(
             makerspace_id=guest_pass.makerspace_id, requester_id=guest_pass.holder_id,
-            status__in=(HardwareRequest.Status.ISSUED, HardwareRequest.Status.PARTIALLY_RETURNED),
+            status__in=ACTIVE_LOAN_STATUSES,
             issued_at__gte=guest_pass.valid_from, issued_at__lt=guest_pass.valid_until)
-        for loan in loans:
+        for loan in loans.order_by("pk").iterator(chunk_size=100):
+            if handled >= limit:
+                return count
             if Incident.objects.filter(guest_pass=guest_pass, loan=loan).exists():
                 continue
             handled += 1

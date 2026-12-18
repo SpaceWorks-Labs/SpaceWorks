@@ -13,13 +13,14 @@ from apps.hardware_requests.serializers_timeline import (
     InventoryChainOfCustodyResponseSerializer,
     RequestTimelineResponseSerializer,
 )
+from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.timeline_service import (
     DEFAULT_LIMIT,
     MAX_LIMIT,
     build_inventory_chain_of_custody,
     build_request_timeline,
 )
-from apps.hardware_requests.view_helpers import ACTION_ERROR_RESPONSES, request_queryset
+from apps.hardware_requests.view_helpers import ACTION_ERROR_RESPONSES
 from apps.inventory.models import InventoryProduct
 
 LIMIT_PARAMETER = OpenApiParameter(
@@ -52,7 +53,7 @@ class RequestTimelineView(APIView):
         _require_any_audit_scope(request.user)
         scoped = _lending_audit_scope(
             request.user,
-            request_queryset().select_related(
+            HardwareRequest.objects.select_related(
                 "requester",
                 "accepted_by",
                 "assigned_box",
@@ -78,7 +79,7 @@ class InventoryChainOfCustodyView(APIView):
         _require_any_audit_scope(request.user)
         scoped = _lending_audit_scope(request.user, InventoryProduct.objects.all())
         product = get_object_or_404(scoped, pk=pk)
-        data = build_inventory_chain_of_custody(product, limit=_limit(request))
+        data = build_inventory_chain_of_custody(product, limit=_limit(request), actor=request.user)
         return Response(InventoryChainOfCustodyResponseSerializer(data).data)
 
 

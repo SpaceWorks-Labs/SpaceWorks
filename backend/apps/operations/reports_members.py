@@ -59,7 +59,7 @@ def _count(queryset):
 
 
 def _in_range(field, date_range):
-    query = Q()
+    query = Q(**{f"{field}__isnull": False})
     if date_range:
         start, end = date_range
         if start is not None:

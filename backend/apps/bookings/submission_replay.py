@@ -29,7 +29,7 @@ def replay_booking(space, submission, member):
     if result is None:
         return None
     booking = Booking.objects.filter(space=space, pk=result["booking_id"]).first()
-    if booking is None:
+    if booking is None or booking.member_id != getattr(member, "pk", None):
         raise NotFound()
     if member is not None:
         from .access import require_booking_account

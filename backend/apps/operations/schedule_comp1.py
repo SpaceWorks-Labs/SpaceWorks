@@ -11,6 +11,7 @@ re-sorts, re-caps and re-groups it as one.
 """
 
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.accounts import rbac
 from apps.makerspaces.platform import module_enabled
@@ -42,7 +43,7 @@ def downtime_rows(actor, space, low, high):
     out = []
     for row in rows[:MAX_ENTRIES]:
         end = max(row.ended_at or row.expected_back_at or high, row.started_at)
-        out.append(entry(DOWNTIME, "machines", row.pk, f"Down: {row.machine.name}", row.started_at, end,
+        out.append(entry(DOWNTIME, "machines", row.pk, gettext("Down: {name}").format(name=row.machine.name), row.started_at, end,
                          "ended" if row.ended_at else row.kind, "machines", machine=row.machine_id))
     return out
 
@@ -51,13 +52,15 @@ def followup_rows(actor, space, low, high, now):
     from apps.maintenance.incidents import scope
     from apps.maintenance.incidents.models import IncidentAction
     first, last = to_local(space, low).date(), to_local(space, high).date()
+    today = to_local(space, now).date()
     incidents = scope.visible_incidents(actor, space).values("pk")
     rows = IncidentAction.objects.filter(incident__in=incidents, done_at__isnull=True, due_date__gte=first,
                                          due_date__lt=last).order_by("due_date", "pk")
     out = []
     for row in rows[:MAX_ENTRIES]:
         at = local_day_bounds(space, row.due_date)[0]
-        out.append(entry(FOLLOWUPS, "safety", row.pk, row.description, at, at, "overdue" if at < now else "due",
+        status = "overdue" if row.due_date < today else "due"
+        out.append(entry(FOLLOWUPS, "safety", row.pk, row.description, at, at, status,
                          "incidents", id=row.incident_id))
     return out
 

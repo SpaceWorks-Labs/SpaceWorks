@@ -15,6 +15,11 @@ from apps.hardware_requests.models import (
 )
 from apps.hardware_requests.workflow_errors import ReturnValidationError
 from apps.inventory.models import InventoryAsset, TrackingMode
+from apps.audit.constants import (
+    REQUEST_CLOSED_WITH_ISSUE_ACTION,
+    REQUEST_PARTIALLY_RETURNED_ACTION,
+    REQUEST_RETURNED_ACTION,
+)
 
 
 OUTCOME_MAP = {
@@ -234,7 +239,7 @@ def finalize_return_status(locked, actor):
     if not all_resolved:
         locked.status = HardwareRequest.Status.PARTIALLY_RETURNED
         locked.save(update_fields=["status", "updated_at"])
-        return "request.partially_returned"
+        return REQUEST_PARTIALLY_RETURNED_ACTION
 
     locked.status = (
         HardwareRequest.Status.CLOSED_WITH_ISSUE
@@ -249,8 +254,8 @@ def finalize_return_status(locked, actor):
     request_id = locked.pk
     transaction.on_commit(lambda: loan_payments.on_request_closed(request_id, actor))
     if has_issue:
-        return "request.closed_with_issue"
-    return "request.returned"
+        return REQUEST_CLOSED_WITH_ISSUE_ACTION
+    return REQUEST_RETURNED_ACTION
 
 
 def _write_issue(actor, locked, item, evidence, issue_type, quantity):

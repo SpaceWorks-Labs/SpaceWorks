@@ -137,7 +137,8 @@ class LedgerExportView(APIView):
         makerspace = _gate_ledger(request.user, makerspace_id,
                                  lambda space: require_module(space, "public_inventory"))
         refuse_handout_only(request.user, makerspace)
-        return _ledger_export_response(makerspace.id, request, f"ledger-{makerspace.slug}")
+        return _ledger_export_response(makerspace.id, request, f"ledger-{makerspace.slug}",
+                                       timezone_name=makerspace.timezone)
 
 
 class AggregateLedgerExportView(APIView):
@@ -177,13 +178,14 @@ def _ledger_payload(makerspace_id, request):
     return serializer.data
 
 
-def _ledger_export_response(makerspace_id, request, filename_base):
+def _ledger_export_response(makerspace_id, request, filename_base, *, timezone_name=None):
     fmt = _export_format(request)
     filters = _ledger_filters(request)
     rows = ledger.ledger_export_rows(makerspace_id, filters=filters)
     provenance = build_provenance(
         LEDGER_REPORT_KEY, version=LEDGER_REPORT_VERSION, makerspace_id=makerspace_id,
         generated_by=actor_label(request.user), filters=export_filters(extra=filters),
+        timezone_name=timezone_name,
     )
     if fmt == "xlsx":
         return _xlsx_response(rows, f"{filename_base}.xlsx", provenance=provenance)

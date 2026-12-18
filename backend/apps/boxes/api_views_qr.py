@@ -13,7 +13,6 @@ from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.audit import services as audit
 from apps.boxes.access import (
     inventory_qr_codes,
-    locked_qr_for_action,
     makerspace_for_action,
     qr_for_action,
     require_labelable_asset,
@@ -42,6 +41,7 @@ from apps.boxes.services_scans import record_scan
 from apps.inventory.models import InventoryAsset, InventoryProduct, TrackingMode
 from apps.makerspaces.guards import require_module, require_module_locked
 from apps.openapi_errors import errors
+from apps.tenant_rls.context import tenant_context
 from apps.openapi import (
     QR_BOX_EXAMPLE, QR_RESOLVE_REQUEST_EXAMPLE, QR_RESOLVE_RESPONSE_EXAMPLE, QR_SCAN_EXAMPLE,
 )
@@ -164,7 +164,7 @@ class QrScanView(QrPermissionMixin, APIView):
                 pk=request_id, makerspace_id=qr.makerspace_id
             ).exists():
                 raise ValidationError({"request_id": gettext("Request belongs to a different makerspace.")})
-        scan = record_scan(request.user, qr, data["context"], request_id=request_id)
+        scan = record_scan(request.user, qr, data["context"], module="qr_management", request_id=request_id)
         return Response(
             {
                 "qr": QrCodeSerializer(qr).data,
@@ -197,7 +197,7 @@ class QrResolveView(QrPermissionMixin, APIView):
     )
     def post(self, request, *args, **kwargs):
         qr, target = self.resolve_target(request)
-        record_scan(request.user, qr, QrScanEvent.Context.SCANNER_LOOKUP)
+        record_scan(request.user, qr, QrScanEvent.Context.SCANNER_LOOKUP, module="scanner")
         return Response({
             "qr": QrCodeSerializer(qr).data,
             "target": target,
@@ -258,14 +258,14 @@ class QrRevokeView(QrPermissionMixin, APIView):
         request=None,
         responses={
             200: QrCodeSerializer,
-            **errors(400, 401, 403, 404, e403="Staff in this makerspace without manage_qr, after the module gate."),
+            **errors(400, 401, 403, 404, 423, e403="Staff in this makerspace without manage_qr, after the module gate."),
         },
     )
     @transaction.atomic
     def post(self, request, pk, *args, **kwargs):
-        qr = locked_qr_for_action(request.user, rbac.Action.MANAGE_QR, pk=pk)
+        qr = qr_for_action(request.user, rbac.Action.MANAGE_QR, pk=pk)
         self._require_qr(request.user, qr.makerspace_id)
-        qr = revoke_qr_code(request.user, qr)
+        qr = revoke_qr_code(request.user, qr, inventory=True)
         return Response(QrCodeSerializer(qr).data)
 
 
@@ -278,7 +278,7 @@ class QrRebindTargetView(APIView):
         request=QrRebindTargetSerializer,
         responses={
             200: QrRebindResultSerializer,
-            **errors(400, 401, 403, 404, e400="Invalid target, including asset_retired and target_product_individual.",
+            **errors(400, 401, 403, 404, 423, 503, e400="Invalid target, including asset_retired and target_product_individual.",
                      e403="Staff in this makerspace without manage_qr, after the module gate."),
             409: OpenApiResponse(description=(
                 "asset_on_reviewed_request, asset_on_loan, asset_unavailable, asset_has_open_maintenance, target_product_archived "
@@ -291,9 +291,8 @@ class QrRebindTargetView(APIView):
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
             result = rebind_qr_target(request.user, pk, serializer.validated_data)
-        return Response(
-            {
-                "qr": QrCodeSerializer(result.qr).data,
-                "target": qr_target_payload(result.qr),
-            }
-        )
+            with tenant_context(result.qr.makerspace_id, label="qr.rebind_response"):
+                return Response({
+                    "qr": QrCodeSerializer(result.qr).data,
+                    "target": qr_target_payload(result.qr),
+                })

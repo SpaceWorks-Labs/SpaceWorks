@@ -14,7 +14,7 @@ from apps.apiclients.throttling import ClientTierRateThrottle
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.audit.services import record
 from apps.hardware_requests.exceptions import ErrorSerializer
-from apps.makerspaces.guards import require_module_for_servable, require_module
+from apps.makerspaces.guards import require_feature, require_module, require_module_for_servable, require_module_locked
 from apps.makerspaces.lookup import get_public_makerspace
 from apps.makerspaces.platform import feature_enabled
 from apps.makerspaces.models import Makerspace
@@ -40,7 +40,6 @@ def type_for(space, pk):
 
 def managed_space(actor, pk, feature="machines.material_catalogue"):
     def modules(sid):
-        from apps.makerspaces.guards import require_feature
         require_module(sid, "machines")
         require_feature(sid, feature)
     space = gate_local_action(actor, rbac.Action.MANAGE_MAKERSPACE, Makerspace.objects.all(), field="id",
@@ -52,6 +51,11 @@ def managed_space(actor, pk, feature="machines.material_catalogue"):
     if not rbac.is_space_manager_identity(actor, space.pk):
         raise PermissionDenied()
     return space
+
+
+def _lock_catalogue(makerspace_id):
+    space = require_module_locked(makerspace_id, "machines")
+    return require_feature(space, "machines.material_catalogue")
 
 
 class MaterialSerializer(serializers.ModelSerializer):
@@ -135,7 +139,8 @@ class PublicTypeIntakeView(APIView):
     throttle_classes = [ClientTierRateThrottle]
     throttle_scope = "public_read"
 
-    @extend_schema(auth=[], request=None, parameters=PUBLIC_API_AUTH_PARAMETERS, responses={200: PublicTypeIntakeSerializer, **ERRORS})
+    @extend_schema(summary="Get public machine intake and materials", auth=[], request=None,
+                   parameters=PUBLIC_API_AUTH_PARAMETERS, responses={200: PublicTypeIntakeSerializer, **ERRORS})
     def get(self, request, makerspace_slug, type_id):
         space = get_public_makerspace(makerspace_slug)
         require_module_for_servable(space, "machines")
@@ -184,17 +189,19 @@ class MaterialListView(generics.ListCreateAPIView):
     def get_serializer_context(self):
         return {**super().get_serializer_context(), "space": managed_space(self.request.user, self.kwargs["makerspace_id"])}
 
-    @extend_schema(request=None, parameters=[OpenApiParameter("machine_type_id", int)], responses={200: MaterialSerializer(many=True), **ERRORS})
+    @extend_schema(summary="List machine materials", request=None, parameters=[OpenApiParameter("machine_type_id", int)],
+                   responses={200: MaterialSerializer(many=True), **ERRORS})
     def get(self, request, *args, **kwargs):
         return super().get(request, *args, **kwargs)
 
-    @extend_schema(request=MaterialSerializer, responses={201: MaterialSerializer, **MATERIAL_WRITE_ERRORS})
+    @extend_schema(summary="Create a machine material", request=MaterialSerializer,
+                   responses={201: MaterialSerializer, **MATERIAL_WRITE_ERRORS})
     def post(self, request, *args, **kwargs):
         return super().post(request, *args, **kwargs)
 
     @transaction.atomic
     def perform_create(self, serializer):
-        space = serializer.context["space"]
+        space = _lock_catalogue(serializer.context["space"].pk)
         try:
             row = serializer.save(makerspace=space)
         except IntegrityError as exc:
@@ -209,22 +216,25 @@ class MaterialDetailView(MaterialListView, generics.RetrieveUpdateDestroyAPIView
         # The machine_type_id filter belongs to the list; a detail route is selected by its path alone.
         return self.scoped_rows().order_by("name", "pk")
 
-    @extend_schema(request=None, responses={200: MaterialSerializer, **ERRORS})
+    @extend_schema(summary="Get a machine material", request=None, responses={200: MaterialSerializer, **ERRORS})
     def get(self, request, *args, **kwargs):
         return self.retrieve(request, *args, **kwargs)
 
-    @extend_schema(request=MaterialSerializer, responses={200: MaterialSerializer, **MATERIAL_WRITE_ERRORS})
+    @extend_schema(summary="Update a machine material", request=MaterialSerializer,
+                   responses={200: MaterialSerializer, **MATERIAL_WRITE_ERRORS})
     def patch(self, request, *args, **kwargs):
         return self.partial_update(request, *args, **kwargs)
 
-    @extend_schema(request=None, responses={204: None, **ERRORS})
+    @extend_schema(summary="Delete a machine material", request=None, responses={204: None, **ERRORS})
     def delete(self, request, *args, **kwargs):
         return self.destroy(request, *args, **kwargs)
 
     @transaction.atomic
     def perform_update(self, serializer):
         # fix839: apply the validated changes to a locked, fresh row so a stale GET copy never overwrites other edits.
-        serializer.instance = type(serializer.instance).objects.select_for_update().get(pk=serializer.instance.pk)
+        space = _lock_catalogue(serializer.instance.makerspace_id)
+        serializer.instance = get_object_or_404(MachineMaterial.objects.select_for_update(),
+                                               pk=serializer.instance.pk, makerspace=space)
         try:
             row = serializer.save()
         except IntegrityError as exc:
@@ -233,5 +243,7 @@ class MaterialDetailView(MaterialListView, generics.RetrieveUpdateDestroyAPIView
 
     @transaction.atomic
     def perform_destroy(self, instance):
-        record(self.request.user, "machine.material_deleted", makerspace=instance.makerspace, target=instance)
+        space = _lock_catalogue(instance.makerspace_id)
+        instance = get_object_or_404(MachineMaterial.objects.select_for_update(), pk=instance.pk, makerspace=space)
+        record(self.request.user, "machine.material_deleted", makerspace=space, target=instance)
         instance.delete()

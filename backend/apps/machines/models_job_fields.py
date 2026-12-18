@@ -44,7 +44,7 @@ class JobFlowFields(models.Model):
     fail_fault = models.CharField(max_length=8, blank=True)
     failure_outcome = models.CharField(max_length=16, blank=True)
     auto_requeue_count = models.PositiveSmallIntegerField(default=0)
-    # Pickup (OQ-7/OQ-15): the code anyone collecting must show, where it waits, reminders.
+    # Pickup (OQ-7/OQ-15): the handover code, pickup location, and reminders.
     pickup_code = models.CharField(max_length=8, blank=True, db_index=True)
     pickup_location = models.CharField(max_length=120, blank=True)
     pickup_reminders_sent = models.PositiveSmallIntegerField(default=0)

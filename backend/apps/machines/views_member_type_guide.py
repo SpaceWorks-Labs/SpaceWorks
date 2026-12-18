@@ -13,6 +13,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts import rbac
 from apps.evidence.storage import StorageUnavailable
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.member_activity_service import active_membership
@@ -55,10 +56,8 @@ class MemberTypeGuideView(APIView):
                    responses={200: MachineTypeGuideSerializer, **errors(403, 404)})
     def get(self, request, makerspace_id, type_id):
         space = _member_space(request.user, makerspace_id)
-        machine_type = MachineType.objects.filter(pk=type_id).filter(makerspace__isnull=True).first() or \
-            MachineType.objects.filter(pk=type_id, makerspace=space).first()
-        if machine_type is None:
-            raise NotFound()
+        types = rbac.scope_verified_tenant(MachineType.objects.all(), space)
+        machine_type = get_object_or_404(types | MachineType.objects.filter(makerspace__isnull=True), pk=type_id)
         setup = type_setup.setup_for(space, machine_type)
         return Response(MachineTypeGuideSerializer({
             "machine_type_id": machine_type.pk, "machine_type_name": machine_type.name,
@@ -79,6 +78,8 @@ class MemberTypeDocumentUrlView(APIView):
             raise NotFound()
         require_module(membership.makerspace, "machines")
         try:
-            return Response({"url": type_documents.signed_url(row)})
+            response = Response({"url": type_documents.signed_url(row)})
         except StorageUnavailable:
             return _unavailable()
+        response["Cache-Control"] = "no-store"
+        return response

@@ -27,6 +27,7 @@ from apps.inventory.models import InventoryAsset
 from apps.managed_hosting.extra_quotas import check_extra_quota
 from apps.makerspaces.guards import require_module, require_module_locked
 from apps.makerspaces.guards import require_feature
+from apps.makerspaces.models import Makerspace
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.operations.container_filters import CONTAINER_FILTER_PARAMETERS, narrow_containers
 from apps.operations.serializers import (
@@ -60,14 +61,18 @@ class ContainerListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         makerspace_id = self.kwargs["makerspace_id"]
+        gate_local_action(self.request.user, rbac.Action.VIEW_INVENTORY, Makerspace.objects.all(), field="id",
+                          pk=makerspace_id, before=lambda sid: require_module(sid, "containers"))
         require_module(makerspace_id, "containers")
-        require_action(self.request.user, rbac.Action.VIEW_INVENTORY, makerspace_id)
         scoped = rbac.scope_by_action(self.request.user, rbac.Action.VIEW_INVENTORY, Box.objects.filter(makerspace_id=makerspace_id))
         return _with_active_box_qr(narrow_containers(scoped, self.request.query_params)).order_by("label")
 
     def create(self, request, *args, **kwargs):
         # The module gate answers before payload validation: an off module never reveals field errors.
-        require_module(self.kwargs["makerspace_id"], "containers")
+        makerspace_id = self.kwargs["makerspace_id"]
+        gate_local_action(request.user, rbac.Action.MANAGE_QR, Makerspace.objects.all(), field="id", pk=makerspace_id,
+                          before=lambda sid: require_module(sid, "containers"))
+        require_module(makerspace_id, "containers")
         return super().create(request, *args, **kwargs)
 
     @transaction.atomic
@@ -120,13 +125,15 @@ class ContainerDetailView(generics.RetrieveUpdateAPIView):
 
     @transaction.atomic
     def perform_update(self, serializer):
-        require_module(serializer.instance.makerspace, "containers")
+        space = require_module_locked(serializer.instance.makerspace_id, "containers")
+        box = get_object_or_404(Box.objects.filter(makerspace=space), pk=serializer.instance.pk)
+        old_parent_id = box.parent_id
         parent = serializer.validated_data.get("parent")
         if parent and parent.makerspace_id != serializer.instance.makerspace_id:
             raise ValidationError({"parent": gettext("Parent belongs to a different makerspace.")})
-        # The serializer locks the tenant before re-reading and locking the container.
         box = serializer.save()
-        audit.record(self.request.user, "container.moved", makerspace=box.makerspace, target=box)
+        action = "container.moved" if box.parent_id != old_parent_id else "container.updated"
+        audit.record(self.request.user, action, makerspace=box.makerspace, target=box)
 
 
 class ContainerMoveView(APIView):
@@ -159,6 +166,7 @@ class ContainerMoveView(APIView):
             require_feature(box.makerspace, "loans.kit_checklist")
         if "label" in data:
             validate_label_in_makerspace(space, data["label"], excluding=box.pk)
+        old_parent_id = box.parent_id
         if "parent_id" in data:
             box.parent = None if data["parent_id"] is None else get_object_or_404(scoped, pk=data["parent_id"], makerspace=space)
         if not box.is_active and data.get("is_active"):
@@ -171,7 +179,8 @@ class ContainerMoveView(APIView):
         except ModelValidationError as exc:
             raise ValidationError(exc.message_dict) from exc
         box.save()
-        audit.record(request.user, "container.moved", makerspace=box.makerspace, target=box)
+        action = "container.moved" if box.parent_id != old_parent_id else "container.updated"
+        audit.record(request.user, action, makerspace=box.makerspace, target=box)
         return Response(BoxSerializer(box).data)
 
 

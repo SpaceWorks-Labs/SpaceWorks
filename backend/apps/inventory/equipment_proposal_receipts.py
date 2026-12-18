@@ -12,9 +12,12 @@ FINGERPRINT_VERSION = 2
 
 
 def receipt_matches(receipt, expected_digest):
+    digest = receipt.payload_sha256
     return (not receipt.imported_nonreplayable and receipt.intent_version == FINGERPRINT_VERSION
-            and receipt.fingerprint_version == FINGERPRINT_VERSION and isinstance(receipt.payload_sha256, str)
-            and isinstance(expected_digest, str) and hmac.compare_digest(receipt.payload_sha256, expected_digest))
+            and receipt.fingerprint_version == FINGERPRINT_VERSION
+            and isinstance(digest, str) and digest.isascii()
+            and isinstance(expected_digest, str) and expected_digest.isascii()
+            and hmac.compare_digest(digest, expected_digest))
 
 
 def locked_receipt(*, makerspace_id, operation_id):

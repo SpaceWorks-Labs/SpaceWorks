@@ -29,6 +29,8 @@ def build_event_signups(makerspace_id, *, limit=None, date_range=None, grain="da
         for event_id, event in events.items():
             counts = event["periods"]
             first = period_at(start, grain, space) if start else min(counts)
+            from .report_request_contract import validate_report_window
+            validate_report_window((first, last))
             cumulative = sum(count[0] for period, count in counts.items() if period < first)
             at = first
             while at < last:

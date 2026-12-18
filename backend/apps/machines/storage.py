@@ -1,20 +1,19 @@
-from django.utils.translation import gettext
-from apps.storage_clients import s3_client
 """Private-bucket storage for machine manuals/SOP documents.
 
 Mirrors apps/warranty/storage.py: same PRIVATE evidence bucket, presign POST/PUT per
 STORAGE_PRESIGN_METHOD, TOCTOU-safe finalize, and byte-sniff validation (%PDF- for PDFs,
 image magic for images) — stronger than trusting the declared content type.
 """
+from contextlib import closing
 from dataclasses import dataclass
 import logging
 import uuid
 
-import boto3
 from botocore.client import Config
 from botocore.exceptions import BotoCoreError, ClientError
 from django.conf import settings
 from django.utils.http import content_disposition_header
+from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
 from apps.evidence.storage import StorageUnavailable
@@ -28,6 +27,7 @@ from apps.maker_file_formats import (
 )
 from apps.maker_formats import normalise_declared_mime
 from apps.object_storage import delete_all_versions
+from apps.storage_clients import s3_client
 
 logger = logging.getLogger(__name__)
 PDF_CONTENT_TYPE = "application/pdf"
@@ -75,6 +75,15 @@ def assert_machine_object_key_for_makerspace(object_key, makerspace_id):
         raise ValidationError(
             {"object_key": gettext("Machine document key does not belong to this makerspace.")}
         )
+
+
+def document_key_attached(object_key, makerspace_id):
+    from .models import MachineDocument, MachineTypeDocument
+
+    return (
+        MachineDocument.objects.filter(machine__makerspace_id=makerspace_id, object_key=object_key).exists()
+        or MachineTypeDocument.objects.filter(makerspace_id=makerspace_id, object_key=object_key).exists()
+    )
 
 
 def canonical_mime(content_type, filename):
@@ -231,7 +240,8 @@ def validate_machine_object(object_key):
             Bucket=settings.AWS_STORAGE_BUCKET_NAME,
             Key=object_key,
         )
-        data = response["Body"].read(settings.MACHINE_DOC_MAX_BYTES)
+        with closing(response["Body"]) as body:
+            data = body.read(settings.MACHINE_DOC_MAX_BYTES)
         stored_content_type = str(response.get("ContentType", "")).lower()
     except (BotoCoreError, ClientError, OSError) as exc:
         raise StorageUnavailable from exc

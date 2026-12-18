@@ -46,6 +46,8 @@ class Source:
     title_is_pii: bool = False
     # Optional `(queryset, mode, actor) -> queryset` for an assignment that is not a single FK (repairs).
     assign_filter: Callable | None = None
+    # The requester displayed when the primary relation is unset.
+    requester_fallback: str | None = None
 
 
 def person(user):

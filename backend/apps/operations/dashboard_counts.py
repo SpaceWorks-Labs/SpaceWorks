@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from .serializers_dashboard import DashboardSerializer
 from .dashboard_programmes import programme_counts
+from .dashboard_attention import scope_machine_job_members
 from .dashboard_due_back import due_back_counts, stock_health_counts
 from apps.separability.registry import runtime_active
 from apps.accounts import rbac
@@ -19,9 +20,10 @@ from apps.inventory.models import InventoryProduct
 from apps.makerspaces.platform import module_enabled, feature_enabled
 from apps.makerspaces.local_time import to_local
 from apps.machines import role_scope
-from apps.operations.models import StocktakeSession
+from apps.operations.stocktake_discipline import approvable_stocktakes
 from apps.payments.models import Payment
 from apps.warranty.models import Warranty
+from apps.makerspaces.constants import MACHINES_MAINTENANCE
 
 logger = logging.getLogger(__name__)
 
@@ -151,7 +153,9 @@ def build_dashboard(
             # (a laser- or CNC-scoped Machine Manager saw zero). The tile keys keep their
             # historic `*_prints` names so the client contract does not move.
             printers = scope(MachineServiceRequest.objects.filter(makerspace=makerspace))
-            prints = printers.filter(role_scope.service_request_scope_q(machine_scope)).distinct()
+            prints = scope_machine_job_members(
+                printers.filter(role_scope.service_request_scope_q(machine_scope)), actor, makerspace.pk,
+            ).distinct()
             counts["pending_prints"] = prints.filter(status=MachineServiceRequest.Status.PENDING).count()
             counts["active_prints"] = prints.filter(status=MachineServiceRequest.Status.IN_PROGRESS).count()
             # Awaiting collection follows COLLECTION authority, which is cumulative and
@@ -178,10 +182,7 @@ def build_dashboard(
             _failed(counts, "email", makerspace, exc)
     if not restricted and include_hardware and feature_enabled(makerspace, "loans.enabled") and module_enabled(makerspace, "stocktake"):
         try:
-            counts["stocktakes_awaiting_approval"] = scope(StocktakeSession.objects.filter(
-                makerspace=makerspace,
-                status=StocktakeSession.Status.COMPLETED,
-            )).count()
+            counts["stocktakes_awaiting_approval"] = approvable_stocktakes(actor, makerspace).count()
         except Exception as exc:
             _failed(counts, "inventory", makerspace, exc)
     try:
@@ -218,7 +219,7 @@ def build_dashboard(
         counts["warranty_expiring"] = warranties.count()
     except Exception as exc:
         _failed(counts, "warranty", makerspace, exc)
-    if include_machines and feature_enabled(makerspace, "machines.maintenance"):
+    if include_machines and feature_enabled(makerspace, MACHINES_MAINTENANCE):
         try:
             from apps.maintenance.models import MaintenanceSchedule
 

@@ -18,6 +18,7 @@ import logging
 from django.db import IntegrityError, transaction
 
 from apps.payments.models import Payment
+from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES
 
 logger = logging.getLogger(__name__)
 SUBJECT = Payment.SubjectType.MACHINE_SERVICE_REQUEST
@@ -91,8 +92,9 @@ def charge_completed(job, actor):
         except Exception:
             logger.exception("machine_job_actual_quote_failed", extra={"service_request_id": job.pk})
             actual = None
-        if actual is None or actual.total > quote.total:
+        if actual is None or actual.currency != quote.currency or actual.total > quote.total:
             return _raise_frozen(job, actor, quote, stage="completed_frozen")
+        return service_payments.create_for_completed_request(job, actor, priced=actual)
     return service_payments.create_for_completed_request(job, actor)
 
 
@@ -104,8 +106,7 @@ def charge_failed(job, actor, failure_charge):
 
 
 def settled(payment):
-    return payment is not None and payment.status in (Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE,
-                                                      Payment.Status.WAIVED)
+    return payment is not None and payment.status in PAID_OR_WAIVED_PAYMENT_STATUSES
 
 
 def open_refund_due(job, actor):

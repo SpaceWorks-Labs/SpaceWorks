@@ -166,7 +166,17 @@ class Machine(models.Model):
 
     def clean(self):
         super().clean()
-        validate_machine_payload(self.machine_type, self.type_payload)
+        if self.machine_type_id is not None:
+            # Field validation reports an invalid FK. Model forms also call clean()
+            # after field validation, when no related type may be available.
+            try:
+                machine_type = self.machine_type
+            except MachineType.DoesNotExist:
+                machine_type = None
+            if machine_type is not None:
+                if machine_type.makerspace_id not in (None, self.makerspace_id):
+                    raise ValidationError(gettext("Machine type must be global or belong to this makerspace."))
+                validate_machine_payload(machine_type, self.type_payload)
         if self.required_quiz_id and self.required_quiz.makerspace_id != self.makerspace_id:
             raise ValidationError({"required_quiz": gettext("Choose a test from this makerspace.")})
 

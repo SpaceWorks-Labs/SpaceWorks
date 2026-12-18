@@ -10,7 +10,7 @@ A source that fails is logged and named in `errors` (never a silent 0), like the
 
 from apps.core.ascii_int import ascii_int
 import logging
-from datetime import date, datetime, time, timezone as dt_timezone
+from datetime import date, datetime, time, timedelta, timezone as dt_timezone
 
 from django.db import transaction
 from django.db.models import Q
@@ -33,6 +33,7 @@ class HubParams:
         self.types = types or list(available_keys)
         self.status = (data.get("status") or "").strip()[:40]
         self.q = (data.get("q") or "").strip()[:100]
+        self.search_requester_names = True
         self.requester = _positive_int(data.get("requester"))
         self.assigned = data.get("assigned") if data.get("assigned") in ASSIGNED else ""
         self.overdue = data.get("overdue") in ("1", "true")
@@ -65,18 +66,26 @@ def _date(value):
         return None
 
 
+def _requester_match(source, lookup, value):
+    match = Q(**{f"{source.requester}{lookup}": value})
+    if source.requester_fallback:
+        match |= Q(**{f"{source.requester}__isnull": True,
+                      f"{source.requester_fallback}{lookup}": value})
+    return match
+
+
 def filtered(source, queryset, params, actor, now):
     """Apply the hub filters through the source's declared ORM paths. Never widens the scoped queryset."""
     if params.status:
         queryset = queryset.filter(**{source.status_field: params.status})
     if params.created_after:
-        queryset = queryset.filter(**{f"{source.created}__date__gte": params.created_after})
+        queryset = queryset.filter(**{f"{source.created}__gte": params.created_after})
     if params.created_before:
-        queryset = queryset.filter(**{f"{source.created}__date__lte": params.created_before})
+        queryset = queryset.filter(**{f"{source.created}__lt": params.created_before})
     if params.requester:
         if not source.requester:
             return queryset.none()
-        queryset = queryset.filter(**{f"{source.requester}_id": params.requester})
+        queryset = queryset.filter(_requester_match(source, "_id", params.requester))
     if params.assigned:
         if not source.assignee:  # a type with no assignment concept matches no assignment filter
             return queryset.none()
@@ -95,9 +104,9 @@ def filtered(source, queryset, params, actor, now):
         match = Q()
         for path in source.search:
             match |= Q(**{f"{path}__icontains": params.q})
-        if source.requester:
+        if source.requester and params.search_requester_names:
             for path in REQUESTER_SEARCH:
-                match |= Q(**{f"{source.requester}__{path}__icontains": params.q})
+                match |= _requester_match(source, f"__{path}__icontains", params.q)
         search_id = ascii_int(params.q)
         if search_id is not None and queryset.model._meta.pk.get_internal_type() in ("AutoField", "BigAutoField"):
             match |= Q(pk=search_id)
@@ -143,16 +152,26 @@ def build_hub(actor, space, sources, data, *, now=None):
     """`{count, page, page_size, results, types, total, errors}` for one actor in one space."""
     from apps.accounts.pii_presentation import pii_visible
 
-    from apps.makerspaces.local_time import to_local
+    from apps.makerspaces.local_time import local_wall_to_utc, to_local
 
     now = now or timezone.now()
     params = HubParams(data, [source.key for source in sources])
+    if params.created_after and params.created_after != date.min:
+        params.created_after = local_wall_to_utc(space, datetime.combine(params.created_after, time.min))
+    else:
+        params.created_after = None
+    if params.created_before and params.created_before != date.max:
+        next_day = params.created_before + timedelta(days=1)
+        params.created_before = local_wall_to_utc(space, datetime.combine(next_day, time.min))
+    else:
+        params.created_before = None
     params.today = to_local(space, now).date()  # day-granular deadlines are judged on the space's local calendar
     # A platform superadmin without an open PII window sees masked names, and may not search by them either
     # (a name search would answer "is this person here?" through the count).
     masked = not pii_visible(actor, space.pk)
     if masked:
         params.q = params.q if ascii_int(params.q) is not None else ""
+        params.search_requester_names = False
     offset = (params.page - 1) * PAGE_SIZE
     types, rows, errors, count = [], [], [], 0
     for source in sources:

@@ -8,6 +8,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.ascii_int import ascii_int
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.hardware_requests import waitlist, workflow
@@ -180,7 +181,8 @@ class StaffWaitlistView(APIView):
         require_feature(space, waitlist.FEATURE)
         rows = LoanWaitlistEntry.objects.filter(makerspace=space, status__in=LoanWaitlistEntry.ACTIVE)
         if product := request.query_params.get("product"):
-            rows = rows.filter(product_id=int(product) if str(product).isdigit() else 0)
+            product_id = ascii_int(product)
+            rows = rows.filter(product_id=product_id) if product_id is not None else rows.none()
         return Response(StaffWaitlistEntrySerializer(rows.select_related("product", "user")[:500], many=True).data)
 
 

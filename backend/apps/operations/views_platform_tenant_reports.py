@@ -17,6 +17,7 @@ from .views_report_export_jobs import (
     ReportExportJobDownloadView, ReportExportJobTicketView,
 )
 from .views_reports import AnalyticsView, ReportCatalogView, ReportExportView
+from apps.constants import PRIVATE_NO_STORE
 
 
 class PlatformTenantReadMixin:
@@ -33,7 +34,7 @@ class PlatformTenantReadMixin:
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
 

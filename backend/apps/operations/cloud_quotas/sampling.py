@@ -16,7 +16,7 @@ from apps.storage_capabilities.runtime import configured_contracts
 logger = logging.getLogger(__name__)
 
 
-def sample_storage_chunk(context):
+def sample_storage_chunk(context, *, actor=None):
     from apps.operations.cloud_jobs.contracts import ChunkResult
     from .storage import enabled
     if not enabled():
@@ -80,7 +80,7 @@ def sample_storage_chunk(context):
             row.started_at, row.cursor = None, {}
         row.save()
     if complete:
-        _fold_drained_reservations(identity, sample_started)
+        _fold_drained_reservations(identity, sample_started, actor=actor)
     if complete:
         index += 1
     finished = index == len(roles)
@@ -161,7 +161,7 @@ def _save_sample(**values):
             CloudUsageSample.objects.create(**values)
 
 
-def _fold_drained_reservations(identity, started):
+def _fold_drained_reservations(identity, started, *, actor=None):
     from apps.backup.cloud_continuity import current_operation
     guard = current_operation()
     if guard is None:
@@ -177,5 +177,5 @@ def _fold_drained_reservations(identity, started):
         rows = CloudObjectReservation.objects.filter(account_id=identity, state__in=["reserved", "writing", "uncertain"], created_at__lte=state.paused_at)
         changed = rows.update(state="inventoried")
         from apps.audit import services as audit
-        audit.record(None, "storage.reservations_reconciled", meta={
+        audit.record(actor, "storage.reservations_reconciled", meta={
             "identity_fingerprint": identity, "reservations": changed, "drain_generation": state.generation})

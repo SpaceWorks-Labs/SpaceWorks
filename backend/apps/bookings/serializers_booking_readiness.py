@@ -16,11 +16,15 @@ class StaffBookingReadinessQuerySerializer(serializers.Serializer):
 
 
 class ReadinessCheckSerializer(serializers.Serializer):
-    code = serializers.ChoiceField(choices=['room_outage', 'machine_repair', 'machine_lockout', 'certification'])
+    code = serializers.ChoiceField(choices=[
+        'room_outage', 'machine_repair', 'machine_lockout', 'certification', 'machine_access', 'machine_time_booking',
+        'machine_tagged_out',
+    ])
     state = serializers.ChoiceField(
         choices=['ok', 'blocked', 'warning'],
         help_text='`blocked` is a refusal the booking would meet at admission; `warning` is advisory.')
     detail = serializers.CharField()
+    reason = serializers.CharField(required=False, help_text='Refusal code for a blocked machine access check.')
     certifications = serializers.ListField(
         child=serializers.CharField(), required=False,
         help_text='Missing certification names; only on a blocked `certification` check.')

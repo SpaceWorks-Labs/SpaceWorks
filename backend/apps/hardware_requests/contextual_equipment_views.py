@@ -21,7 +21,6 @@ from apps.hardware_requests.public_request_views import _honeypot_filled, _honey
 from apps.makerspaces.lookup import get_public_makerspace
 from apps.makerspaces.guards import require_module_for_servable
 from apps.makerspaces.platform import module_enabled
-from apps.makerspaces.request_access import require_current_term
 from apps.hardware_requests.guest_lending import admit_borrower
 from apps.presence.guard import require_active_account
 
@@ -70,7 +69,7 @@ class ContextualSelfView(APIView):
     throttle_classes = [MemberPrincipalRateThrottle]
     throttle_scope = "public_request_submit"
 
-    @extend_schema(request=ContextualSelfSerializer, responses={
+    @extend_schema(summary="Propose equipment for yourself", request=ContextualSelfSerializer, responses={
         200: ContextualSelfResultSerializer, 201: ContextualSelfResultSerializer,
         400: OpenApiResponse(description="Invalid request."),
         401: OpenApiResponse(description="Authentication required."),
@@ -111,7 +110,7 @@ class ContextualStaffView(APIView):
     authentication_classes = [SpaceWorksJWTAuthentication]
     permission_classes = [IsAuthenticated, IsActiveStaff]
 
-    @extend_schema(request=ContextualStaffSerializer, responses={
+    @extend_schema(summary="Propose equipment for a borrower", request=ContextualStaffSerializer, responses={
         200: ContextualStaffResultSerializer, 201: ContextualStaffResultSerializer,
         400: OpenApiResponse(description="Invalid request."),
         401: OpenApiResponse(description="Authentication required."),

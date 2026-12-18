@@ -88,10 +88,11 @@ def notify_expiring(now=None):
         with fanout_tenant_write(grant.makerspace_id, operation="machine_access_expiry", counts=counts) as go:
             if not go:
                 continue
-            # Claim BEFORE sending: two overlapping sweeps can never both win the row, so a member is
-            # told once (the notice itself is queued after commit by the catalogue).
-            if not MachineAccessGrant.objects.filter(pk=grant.pk, expiry_notice_sent_at__isnull=True).update(
-                    expiry_notice_sent_at=moment):
+            # Claim this expiry so a concurrent renewal retains its own reminder.
+            if not MachineAccessGrant.objects.filter(
+                pk=grant.pk, expires_at=grant.expires_at, revoked_at__isnull=True,
+                expiry_notice_sent_at__isnull=True,
+            ).update(expiry_notice_sent_at=moment):
                 continue
             notify_access(grant, "expiring")
             sent += 1

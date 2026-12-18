@@ -5,6 +5,7 @@ from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
 from apps.audit.services import record
+from apps.core.lock_order import lock_makerspaces
 from .models_tracking import MachineStatusEvent
 
 
@@ -24,9 +25,12 @@ def require_no_running_job(machine):
 
 @transaction.atomic
 def change_status(machine, status, *, source, actor=None, extra_fields=(), reason="", expected_back_at=None):
-    # fix839: lock the machine row and read the stored status, not the caller's possibly stale copy, so two
-    # concurrent changes serialize and each sees the true previous status (the downtime ledger depends on it).
-    previous = type(machine).objects.select_for_update().values_list("status", flat=True).get(pk=machine.pk)
+    lock_makerspaces((machine.makerspace_id,), role="write")
+    # Read the previous status under the same lock as the workflow. This serializes
+    # the downtime ledger while remaining compatible with deferred FK checks.
+    previous = type(machine).objects.select_for_update(no_key=True).values_list("status", flat=True).get(
+        pk=machine.pk, makerspace_id=machine.makerspace_id,
+    )
     machine.status = status
     machine.save(update_fields=["status", "updated_at", *extra_fields])
     if previous != status:

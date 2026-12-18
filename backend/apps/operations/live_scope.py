@@ -10,12 +10,14 @@ Technician no longer learns which payment was refunded or which member was revok
 """
 
 import json
+import time
 
 from apps.accounts import rbac
 from apps.audit import areas
 
 from . import live
 
+SCOPE_REFRESH_SECONDS = 30
 _SPACE_PREFIX = live.makerspace_channel(0)[:-1]
 
 
@@ -53,9 +55,11 @@ def redactor_for(actor):
             return data
         if not isinstance(payload, dict) or payload.get("actor_id") == actor.pk:
             return data
-        if space_id not in held_by_space:
-            held_by_space[space_id] = stream_areas(actor, space_id)
-        held = held_by_space[space_id]
+        now = time.monotonic()
+        expires, held = held_by_space.get(space_id, (0, ()))
+        if now >= expires:
+            held = stream_areas(actor, space_id)
+            held_by_space[space_id] = now + SCOPE_REFRESH_SECONDS, held
         if areas.PLATFORM in held or set(areas.areas_for_action(str(payload.get("kind") or ""))) & held:
             return data
         payload.update(actor_id=None, target_id="")

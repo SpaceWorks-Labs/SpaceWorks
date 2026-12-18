@@ -10,9 +10,12 @@ if it was paid, and its refund shows when staff approved it. Amounts never mix c
 from collections import defaultdict
 from decimal import Decimal
 
+from django.db.models.functions import Coalesce
+
 from apps.makerspaces.local_time import to_local
 from apps.operations.report_types import ReportResult
-from apps.operations.reports_finance_sources import finance_window, in_window
+from apps.operations.reports_common import apply_range
+from apps.operations.reports_finance_sources import finance_window
 
 FIELDS = ("month", "channel", "currency", "orders", "units", "sales", "tax", "refunds", "net")
 ZERO = Decimal("0.00")
@@ -31,7 +34,7 @@ def paid_orders(space, bounds):
 
     rows = ShopOrder.objects.filter(makerspace=space, status__in=SOLD, paid_at__isnull=False).prefetch_related(
         "lines").order_by("paid_at", "pk")
-    return [order for order in rows if in_window(order.paid_at, bounds)]
+    return apply_range(rows, "paid_at", bounds)
 
 
 def shop_refunds(space, bounds):
@@ -39,7 +42,7 @@ def shop_refunds(space, bounds):
 
     rows = Refund.objects.filter(payment__makerspace=space, payment__subject_type="shop_order",
                                  status=Refund.Status.SUCCEEDED, amended_by__isnull=True).select_related("payment")
-    return [row for row in rows if in_window(row.settled_at or row.created_at, bounds)]
+    return apply_range(rows.alias(report_refund_at=Coalesce("settled_at", "created_at")), "report_refund_at", bounds)
 
 
 def build_shop_sales(makerspace_id, *, limit=None, date_range=None, actor=None):

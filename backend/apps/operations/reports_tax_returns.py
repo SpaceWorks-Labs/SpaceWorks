@@ -14,7 +14,8 @@ from decimal import Decimal
 
 from apps.makerspaces.local_time import to_local
 from apps.operations.report_types import ReportResult
-from apps.operations.reports_finance_sources import finance_window, in_window
+from apps.operations.reports_common import apply_range
+from apps.operations.reports_finance_sources import finance_window
 
 ZERO = Decimal("0.00")
 B3_FIELDS = ("month", "section", "place_of_supply", "taxable", "igst", "cgst", "sgst")
@@ -35,7 +36,7 @@ def _documents(space, date_range, **lookup):
 
     bounds = finance_window(space, date_range)
     rows = PaymentDocument.objects.filter(makerspace=space, **lookup).exclude(kind="bill").order_by("issued_at", "pk")
-    return [doc for doc in rows if in_window(doc.issued_at, bounds)]
+    return apply_range(rows, "issued_at", bounds)
 
 
 def build_gstr3b(makerspace_id, *, limit=None, date_range=None, actor=None):

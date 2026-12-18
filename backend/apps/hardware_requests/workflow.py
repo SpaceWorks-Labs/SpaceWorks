@@ -31,6 +31,7 @@ from apps.hardware_requests.workflow_errors import (
     RequesterBlocked,
     ReturnValidationError,
 )
+from apps.audit.constants import REQUEST_CLOSED_WITH_ISSUE_ACTION
 
 def close_returned_with_issue(request, actor, *, problem_report_id):
     """Record a confirmed issue on an already returned loan under the workflow lock."""
@@ -38,9 +39,10 @@ def close_returned_with_issue(request, actor, *, problem_report_id):
         raise InvalidTransition(gettext("Only a returned loan can be closed after triage."))
     request.status = HardwareRequest.Status.CLOSED_WITH_ISSUE
     request.closed_by = actor
-    request.closed_at = timezone.now()
+    # Triage can happen later. Return charges use the recorded handover time.
+    request.closed_at = request.closed_at or timezone.now()
     request.save(update_fields=["status", "closed_by", "closed_at", "updated_at"])
-    audit.record(actor, "request.closed_with_issue", makerspace=request.makerspace,
+    audit.record(actor, REQUEST_CLOSED_WITH_ISSUE_ACTION, makerspace=request.makerspace,
                  target=request, meta={"problem_report_id": problem_report_id})
 
 

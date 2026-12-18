@@ -21,6 +21,17 @@ from .notify import subject_label
 from .services_issues import _expect, _require_manager
 
 MAX_CONTACTS = 10
+CHANNELS = ("email", "telegram", "whatsapp", "sms")
+
+
+def _validate_selection(contact_ids, channel_names):
+    if not isinstance(contact_ids, list) or not contact_ids or len(contact_ids) > MAX_CONTACTS:
+        raise ValidationError({"contact_ids": gettext('Pick one to {MAX_CONTACTS} technicians.').format(MAX_CONTACTS=MAX_CONTACTS)})
+    if any(type(pk) is not int or not 0 < pk <= 9223372036854775807 for pk in contact_ids):
+        raise ValidationError({"contact_ids": gettext("Choose technicians of this makerspace.")})
+    if channel_names is not None and (not isinstance(channel_names, list)
+                                      or any(channel not in CHANNELS for channel in channel_names)):
+        raise ValidationError({"channels": gettext("Choose email, Telegram, WhatsApp or SMS.")})
 
 
 def _plan(contacts, requested):
@@ -29,7 +40,9 @@ def _plan(contacts, requested):
         wanted = requested if requested is not None else [
             channel for channel in (contact.channels or ["email"]) if channel == "email"
             or channels.consented(contact, channel)]
-        wanted = list(dict.fromkeys(["email", *wanted])) if channels.consented(contact, "email") else wanted
+        if channels.consented(contact, "email"):
+            wanted = ["email", *wanted]
+        wanted = list(dict.fromkeys(wanted))
         missing = [channel for channel in wanted if not channels.consented(contact, channel)]
         if missing or not wanted:
             raise errors.no_consent(f"{contact.name} has not opted in to {', '.join(missing) or 'any channel'}.")
@@ -52,18 +65,14 @@ def send_planned(actor, issue, *, contact_ids, channel_names=None, note=""):
     """Validate, send over every planned channel, record the append-only rows. Runs in the Celery worker
     (or inline where none exists): provider calls never block the staff request."""
     from apps.maintenance.models import IssueAssignment, TechnicianContact, TechnicianDispatch
-    if not isinstance(contact_ids, list) or not contact_ids or len(contact_ids) > MAX_CONTACTS:
-        raise ValidationError({"contact_ids": gettext('Pick one to {MAX_CONTACTS} technicians.').format(MAX_CONTACTS=MAX_CONTACTS)})
-    if channel_names is not None and (not isinstance(channel_names, list)
-                                      or set(channel_names) - {"email", "telegram", "whatsapp", "sms"}):
-        raise ValidationError({"channels": gettext("Choose email, Telegram, WhatsApp or SMS.")})
+    _validate_selection(contact_ids, channel_names)
     with transaction.atomic():
         issue = history.lock(issue)
         _require_manager(actor, issue)
         areas.require(issue.makerspace, areas.REPAIRS[issue.area])
         _expect(issue, "triaged", "assigned", "in_progress")
-        contacts = list(TechnicianContact.objects.select_related("person").filter(
-            makerspace_id=issue.makerspace_id, pk__in=contact_ids, is_archived=False))
+        contacts = list(TechnicianContact.objects.select_for_update(of=("self",)).select_related("person").filter(
+            makerspace_id=issue.makerspace_id, pk__in=contact_ids, is_archived=False).order_by("pk"))
         if len(contacts) != len(set(contact_ids)):
             raise ValidationError({"contact_ids": gettext("Choose technicians of this makerspace.")})
         plan = _plan(contacts, channel_names)
@@ -99,8 +108,7 @@ def dispatch(actor, issue, *, contact_ids, channel_names=None, note=""):
     if not defer_enabled():
         return send_planned(actor, issue, contact_ids=contact_ids, channel_names=channel_names, note=note)
     from apps.maintenance.models import TechnicianContact
-    if not isinstance(contact_ids, list) or not contact_ids or len(contact_ids) > MAX_CONTACTS:
-        raise ValidationError({"contact_ids": gettext('Pick one to {MAX_CONTACTS} technicians.').format(MAX_CONTACTS=MAX_CONTACTS)})
+    _validate_selection(contact_ids, channel_names)
     with transaction.atomic():  # permission, area, state and consent errors surface here, not in the worker
         locked = history.lock(issue)
         _require_manager(actor, locked)

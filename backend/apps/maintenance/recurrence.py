@@ -16,8 +16,8 @@ def clean_anchor(value):
 
 
 def next_due_after_completion(schedule, performed_at):
-    completed = to_local(schedule.machine.makerspace, performed_at).date()
     try:
+        completed = to_local(schedule.machine.makerspace, performed_at).date()
         if schedule.anchor == MaintenanceSchedule.Anchor.COMPLETION:
             return completed + timedelta(days=schedule.interval_days)
         # Always advance at least one occurrence, including an early completion.

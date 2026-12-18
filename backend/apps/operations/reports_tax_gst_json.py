@@ -64,6 +64,13 @@ def gstr1_json(supplier_gstin, period, tables):
                   "rt": float(row["rate"]), "iamt": float(row["igst"]), "camt": float(row["cgst"]),
                   "samt": float(row["sgst"]), "csamt": 0} for row in tables.get("b2cs", [])],
         "cdnr": [{"ctin": ctin, "nt": rows} for ctin, rows in sorted(notes.items())],
+        "cdnur": [{
+            "typ": "EXPWOP", "ntty": "C", "nt_num": row["document"], "nt_dt": _date(row["date"]),
+            "val": _amount(row["value"]), "itms": [{"num": 1, "itm_det": {
+                "txval": _amount(row["taxable"]), "rt": float(row["rate"]),
+                "iamt": _amount(row["igst"]), "csamt": 0,
+            }}],
+        } for row in tables.get("cdnur", [])],
         "exp": [{"exp_typ": "WOPAY", "inv": [{
             "inum": row["document"], "idt": _date(row["date"]), "val": _amount(row["value"]),
             "itms": [{"txval": _amount(row["taxable"]), "rt": 0, "iamt": 0, "csamt": 0}]}

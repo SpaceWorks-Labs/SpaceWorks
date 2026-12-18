@@ -7,17 +7,19 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action
+from apps.devices.adapter_access import require_adapters
 from apps.devices.authentication import DeviceAuthentication
-from apps.devices.errors import DeviceErrorSerializer
+from apps.devices.errors import DeviceErrorSerializer, DeviceReportErrorSerializer
 from apps.devices.label_access import require_adapter
-from apps.devices.models import LabelPrintCommand
+from apps.devices.models import Device, LabelPrintCommand
 from apps.devices.permissions import DeviceRoutePermission
 from apps.devices.serializers_labels import (
     LabelCommandSerializer, LabelCreateSerializer, LabelReceiptSerializer, LabelResultSerializer,
 )
 from apps.devices.services_label_commands import create_label_command
 from apps.devices.services_label_delivery import command_content
-from apps.devices.services_label_results import report_result
+from apps.devices.services_label_results import report_payload
+from apps.devices.views_printer_common import REPORT_ERRORS, REPORT_VALIDATION, check_optional_body
 from apps.operations.models import QrPrintBatch
 
 LABEL_ERRORS = {code: OpenApiResponse(DeviceErrorSerializer, description=text)
@@ -70,10 +72,16 @@ class SignedLabelView(APIView):
 
 
 class LabelContentView(SignedLabelView):
+    def check_permissions(self, request):
+        super().check_permissions(request)
+        if request.user.kind == Device.Kind.ADAPTER:
+            require_adapters(request.user.makerspace_id)
+
     @extend_schema(tags=["Device protocol"], summary="Download acknowledged label ZIP",
                    responses={(200, "application/zip"): OpenApiResponse(OpenApiTypes.BINARY), **LABEL_ERRORS})
     def get(self, request, pk):
-        content, filename = command_content(request.user, pk)
+        check_optional_body(request)
+        content, filename = command_content(request.user, pk, conceal_previous_key=True)
         response = HttpResponse(content, content_type="application/zip")
         response["Content-Disposition"] = f'attachment; filename="{filename}"'
         response["Cache-Control"] = "no-store"
@@ -82,9 +90,11 @@ class LabelContentView(SignedLabelView):
 
 class LabelResultView(SignedLabelView):
     @extend_schema(tags=["Device protocol"], summary="Report an idempotent label result",
-                   request=LabelResultSerializer, responses={200: LabelReceiptSerializer, **LABEL_ERRORS})
+                   request=LabelResultSerializer,
+                   responses={200: LabelReceiptSerializer, **REPORT_ERRORS, 400: REPORT_VALIDATION,
+                              409: OpenApiResponse(DeviceReportErrorSerializer, description="label_conflict."),
+                              410: OpenApiResponse(DeviceReportErrorSerializer,
+                                                   description="label_gone: first result after a batch was removed.")})
     def post(self, request, pk):
-        serializer = LabelResultSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        receipt = report_result(request.user, pk, **serializer.validated_data)
+        receipt = report_payload(request.user, pk, request.data)
         return Response(LabelReceiptSerializer(receipt).data)

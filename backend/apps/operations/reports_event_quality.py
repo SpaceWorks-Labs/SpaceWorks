@@ -40,13 +40,18 @@ def build_event_checkin_times(makerspace_id, *, limit=None, date_range=None, gra
     })
 
 
-def numeric_scores(snapshot):
-    """Private snapshots may be read for arithmetic; no answer or label is returned."""
+def parse_feedback_snapshot(snapshot):
     try:
         parsed = json.loads(snapshot)
     except (TypeError, ValueError):
-        return
-    if not isinstance(parsed, dict) or not isinstance(parsed.get("answers"), list):
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def numeric_scores(snapshot):
+    """Private snapshots may be read for arithmetic; no answer or label is returned."""
+    parsed = parse_feedback_snapshot(snapshot)
+    if not isinstance(parsed.get("answers"), list):
         return
     for answer in parsed["answers"]:
         if not isinstance(answer, dict) or answer.get("type") != "number" or not isinstance(answer.get("id"), str):

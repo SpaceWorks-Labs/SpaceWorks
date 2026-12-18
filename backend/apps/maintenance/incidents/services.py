@@ -8,10 +8,12 @@ the space); the person involved, sponsor, guest pass and repair links are staff 
 """
 
 from django.db import transaction
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit.services import record
 
 from .models import Incident, IncidentAction
@@ -74,6 +76,7 @@ def _meta(incident, **extra):
 
 
 def _create(actor, space, fields, *, staff, trusted=False):
+    lock_makerspaces((space.pk,), role="write", for_pii=True)
     _validate(actor, space, fields, staff=staff, trusted=trusted)
     links = {name: fields.get(name) for name in LINKS}
     area = area_for(**links, explicit=fields.get("area"))
@@ -87,10 +90,13 @@ def _create(actor, space, fields, *, staff, trusted=False):
 
 
 @transaction.atomic
-def report(actor, space, **fields):
+def report(actor, space, *, as_member=False, **fields):
     """A member's or staff member's report (an active member, or someone who reads the register)."""
-    require_incidents(space)
-    staff = can_record(actor, space)  # a read-only Technician reports as an ordinary member
+    from apps.makerspaces.models import Makerspace
+
+    lock_makerspaces((space.pk,), role="write", for_pii=True, serialize=True)
+    space = require_incidents(Makerspace.objects.get(pk=space.pk))
+    staff = not as_member and can_record(actor, space)
     if not staff:
         from apps.machines.access import is_active_member
         if not is_active_member(actor, space.pk):
@@ -114,6 +120,7 @@ def record_incident(makerspace, *, title, actor=None, force_record=False, **fiel
 
 @transaction.atomic
 def update(actor, incident, **fields):
+    lock_makerspaces((incident.makerspace_id,), role="write")
     incident = Incident.objects.select_for_update(of=("self",)).select_related("makerspace").get(pk=incident.pk)
     require_incidents(incident.makerspace)
     if not can_triage(actor, incident):
@@ -158,7 +165,9 @@ def update(actor, incident, **fields):
 
 @transaction.atomic
 def add_action(actor, incident, *, description, assignee=None, due_date=None):
-    incident = Incident.objects.select_related("makerspace").get(pk=incident.pk)
+    lock_makerspaces((incident.makerspace_id,), role="write")
+    incident = get_object_or_404(Incident.objects.select_for_update(of=("self",)).select_related("makerspace"),
+                                pk=incident.pk, makerspace_id=incident.makerspace_id)
     require_incidents(incident.makerspace)
     if not can_triage(actor, incident):
         raise PermissionDenied()
@@ -172,12 +181,15 @@ def add_action(actor, incident, *, description, assignee=None, due_date=None):
 
 @transaction.atomic
 def set_action_done(actor, action, *, done):
+    lock_makerspaces((action.incident.makerspace_id,), role="write")
     action = IncidentAction.objects.select_for_update(of=("self",)).select_related(
         "incident__makerspace").get(pk=action.pk)
     incident = action.incident
     require_incidents(incident.makerspace)
     if not can_triage(actor, incident):
         raise PermissionDenied()
+    if (action.done_at is not None) == done:
+        return action
     action.done_at, action.done_by = (timezone.now(), actor) if done else (None, None)
     action.save(update_fields=["done_at", "done_by"])
     record(actor, "incident.action_done", makerspace=incident.makerspace, target=action,

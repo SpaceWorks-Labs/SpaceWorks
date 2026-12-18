@@ -1,7 +1,6 @@
 """Check live sources before claiming; build, store and deliver admitted report schedules."""
 from django.utils.translation import gettext
 from apps.operations.cloud_jobs import bounded
-
 import logging
 from datetime import timedelta
 
@@ -12,6 +11,7 @@ from django.utils.dateparse import parse_date
 
 from apps.accounts import rbac
 from apps.audit import services as audit
+from apps.core.lock_order import lock_audited_rows, lock_makerspaces
 from apps.integrations.dispatch import dispatch_email
 from apps.integrations.dispatch_destination import deliver_text_to_destination
 from apps.integrations.models import EmailLog
@@ -97,12 +97,11 @@ def _claim(schedule_id, now, force, counts, *, actor=None):
         # Lock the schedule so a skipped occurrence advances exactly once.
         queryset = (
             rbac.scope_for_scheduled_work(ReportSchedule.objects.all())
-            .select_for_update(skip_locked=True, of=("self",))
             .filter(pk=schedule_id, is_active=True)
         )
         if not force:
             queryset = queryset.filter(next_run_at__lte=now)
-        schedule = queryset.first()
+        schedule = lock_audited_rows(queryset, role="write", skip_locked=True, of=("self",)).first()
         if schedule is None:
             return None
         definition = REPORT_REGISTRY.get(schedule.report_key)
@@ -186,7 +185,7 @@ def _build_and_deliver(schedule, definition, now, actor):
         date_range, report_filters = schedule_inputs(schedule, now)
         provenance = build_provenance(
             definition.key, version=definition.version, makerspace_id=makerspace.id,
-            generated_by=f"schedule:{schedule.pk}", now=now,
+            generated_by=f"schedule:{schedule.pk}", now=now, timezone_name=makerspace.timezone,
             filters=export_filters(
                 date_range=date_range, report_filters=report_filters, grain=schedule.grain,
             ),
@@ -214,8 +213,8 @@ def _build_and_deliver(schedule, definition, now, actor):
     except Exception as exc:  # noqa: BLE001 - recorded on the delivery row instead
         logger.error("report_schedule_build_failed", extra={"schedule_id": schedule.pk, "error_type": type(exc).__name__})
         errors.append(f"build:{type(exc).__name__}")
-    delivered = not errors
     with transaction.atomic():
+        lock_makerspaces((makerspace.pk,), role="write", for_pii=True)
         if not ReportSchedule.objects.select_for_update().filter(pk=schedule.pk, makerspace=makerspace).exists():
             _, created = queue_report_file(makerspace, object_key, now)
             if created:
@@ -223,8 +222,7 @@ def _build_and_deliver(schedule, definition, now, actor):
             return None
         delivery = ReportDelivery.objects.create(
             schedule=schedule, object_key=object_key,
-            status=ReportDelivery.Status.SENT if delivered else ReportDelivery.Status.FAILED,
-            error="; ".join(errors)[:2000],
+            status=ReportDelivery.Status.FAILED, error="; ".join(errors)[:2000] or "interrupted",
             expires_at=(
                 now + timedelta(seconds=settings.REPORT_DELIVERY_URL_TTL_SECONDS) if object_key else None
             ),
@@ -239,14 +237,13 @@ def _build_and_deliver(schedule, definition, now, actor):
         except Exception as exc:
             errors.append(f"send:{type(exc).__name__}")
     delivered = not errors
-    delivery.status = ReportDelivery.Status.SENT if delivered else ReportDelivery.Status.FAILED
-    delivery.error = "; ".join(errors)[:2000]
-    delivery.save(update_fields=["status", "error"])
-    audit.record(
-        actor, "report_schedule.delivered" if delivered else "report_schedule.failed",
-        makerspace=makerspace, target=schedule,
-        meta={"schedule_id": schedule.pk, "delivery_id": delivery.pk},
-    )
+    with transaction.atomic():
+        delivery.status = ReportDelivery.Status.SENT if delivered else ReportDelivery.Status.FAILED
+        delivery.error = "; ".join(errors)[:2000]
+        delivery.save(update_fields=["status", "error"])
+        audit.record(actor, "report_schedule.delivered" if delivered else "report_schedule.failed",
+                     makerspace=makerspace, target=schedule,
+                     meta={"schedule_id": schedule.pk, "delivery_id": delivery.pk})
     return delivery
 
 

@@ -83,7 +83,8 @@ class MemberMachineServiceCancelView(APIView):
         tags=["Member machine service"], summary="Cancel your own machine-service job",
         description=("Owner-only. A job can be cancelled until staff start it (submitted, needs changes, "
                      "quoted or queued); a running job is the staff's to stop (403). Any held consumables "
-                     "are released with no charge. Repeating a successful cancel returns the same result."),
+                     "are released. A settled prepaid charge follows the machine job refund policy. "
+                     "Repeating a successful cancel returns the same result."),
         request=MemberServiceCancelSerializer,
         responses={200: PublicMachineServiceStatusSerializer, **OWNER_ERRORS},
     )

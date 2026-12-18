@@ -98,7 +98,8 @@ def _require_machine_free(locked, machine, batch):
             # member or supervised session holds the machine the same way (audit 0.12.0).
             raise ServiceMachineUnavailable("Machine is not available for service requests.")
         return
-    if not machine.is_active or batch.machine_id != machine.pk or others.exclude(batch_id=batch.pk).exists():
+    if (not machine.is_active or batch.machine_id != machine.pk
+            or _in_session(machine) or others.exclude(batch_id=batch.pk).exists()):
         raise ServiceMachineUnavailable("Machine is not available for this batch.")
     if machine.status != Machine.Status.RUNNING:
         _require_available(machine)
@@ -175,12 +176,15 @@ def start(service_request, actor, machine_scope, *, machine_id=None, estimated_m
         locked.assigned_machine, locked.status, locked.handled_by, locked.started_at = machine, MachineServiceRequest.Status.IN_PROGRESS, actor, timezone.now()
         locked.batch = batch
         locked.run_machine_name = machine.name
-        locked.run_machine_model = str((machine.type_payload or {}).get("model", ""))
+        model_limit = MachineServiceRequest._meta.get_field("run_machine_model").max_length
+        locked.run_machine_model = str((machine.type_payload or {}).get("model", ""))[:model_limit]
         locked.run_estimated_minutes = locked.estimated_minutes
         locked.run_planned_grams = locked.planned_grams
         if locked.run_consumable_pool_id:
             pool = locked.run_consumable_pool
-            locked.run_consumable_label, locked.run_consumable_material, locked.run_consumable_color = pool.label, pool.material, pool.color
+            label_limit = MachineServiceRequest._meta.get_field("run_consumable_label").max_length
+            locked.run_consumable_label = pool.label[:label_limit]
+            locked.run_consumable_material, locked.run_consumable_color = pool.material, pool.color
         locked.save(update_fields=["assigned_machine", "batch", "status", "handled_by", "started_at", "estimated_minutes", "run_machine_name", "run_machine_model", "run_consumable_label", "run_consumable_material", "run_consumable_color", "run_estimated_minutes", "run_planned_grams", "updated_at"])
         if machine.status != Machine.Status.RUNNING:
             from apps.machines.status_tracking import change_status

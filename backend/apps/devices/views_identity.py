@@ -9,7 +9,6 @@ through a locked, audited service.
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import generics, status
-from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -18,6 +17,7 @@ from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.devices import services_enrollment, services_identity
 from apps.devices.errors import DeviceErrorSerializer
 from apps.devices.models import Device
+from apps.devices.services_locks import require_staff_device_management as authorize
 from apps.devices.serializers_identity import (
     DeviceCreatedSerializer,
     DeviceCreateSerializer,
@@ -39,12 +39,6 @@ ERRORS = {
 
 def scoped_devices(actor):
     return rbac.scope_by_action(actor, rbac.Action.MANAGE_DEVICES, Device.objects.all())
-
-
-def authorize(actor, makerspace_id):
-    require_module(makerspace_id, MODULE_KEY)
-    if not rbac.can(actor, rbac.Action.MANAGE_DEVICES, makerspace_id):
-        raise PermissionDenied()
 
 
 class DeviceObjectMixin:

@@ -2,7 +2,6 @@
 
 from django.db import transaction
 from django.http import Http404
-from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
@@ -11,7 +10,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin, require_action
+from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
+from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin, gate_local_action
 from apps.apiclients.throttling import ClientTierRateThrottle
 from apps.audit import services as audit
 from apps.makerspaces.lookup import get_public_makerspace
@@ -72,7 +72,7 @@ class PublicLegalPageView(APIView):
         return Response(LegalPageSerializer(page).data, headers={"Cache-Control": "public, max-age=300"})
 
 
-class PlatformLegalPageView(APIView):
+class PlatformLegalPageView(RecentReauthenticationMixin, APIView):
     """GET / PUT / DELETE admin/platform/legal-pages/<slug> — the operator's text (superadmin only)."""
 
     permission_classes = [IsActiveSuperAdmin]
@@ -122,8 +122,8 @@ class SpaceLegalPageView(APIView):
     http_method_names = ["get", "put", "head", "options"]
 
     def _space(self, request, makerspace_id):
-        require_action(request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace_id)
-        return get_object_or_404(servable_queryset(), pk=makerspace_id)
+        return gate_local_action(request.user, rbac.Action.MANAGE_MAKERSPACE, servable_queryset(),
+                                 field="id", pk=makerspace_id)
 
     @extend_schema(tags=["Makerspaces"], summary="Read the page a space's visitors see",
                    responses={200: LegalPageSerializer, **errors(401, 403, 404)})

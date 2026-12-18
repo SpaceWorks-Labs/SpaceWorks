@@ -9,19 +9,21 @@ member-visible and they hold an active membership of the space.
 from django.conf import settings
 from django.db import transaction
 from django.utils.translation import gettext
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.makerspaces import limits
 from apps.makerspaces.guards import require_module_locked
-from apps.makerspaces.models import Makerspace
 from apps.makerspaces.storage_reservations import claimed_receipt, deletion_claim, object_operation
 
 from . import storage
 from .models_type_setup import MachineTypeDocument
 
 
+@transaction.atomic
 def presign(space, content_type, filename, size=None):
+    space = require_module_locked(space.pk, "machines")
     content_type = storage.canonical_mime(content_type, filename)
     ext = storage.ext_for(content_type, filename)
     object_key = storage.machine_object_key(space.pk, ext)
@@ -31,8 +33,11 @@ def presign(space, content_type, filename, size=None):
 
 @transaction.atomic
 def attach(actor, space, machine_type, *, object_key, title, original_filename, member_visible=True):
+    if machine_type.makerspace_id not in (None, space.pk):
+        raise NotFound()
     storage.assert_machine_object_key_for_makerspace(object_key, space.pk)
-    if MachineTypeDocument.objects.filter(object_key=object_key).exists():
+    space = require_module_locked(space.pk, "machines")
+    if storage.document_key_attached(object_key, space.pk):
         raise ValidationError({"object_key": gettext("This upload is already attached.")})
     title = str(title or original_filename or "").strip()[:200]
     if not title:
@@ -56,7 +61,7 @@ def remove(actor, row):
         return
     with object_operation(found.object_key):
         with transaction.atomic():
-            space = Makerspace.objects.select_for_update().get(pk=row.makerspace_id)
+            space = lock_makerspace(row.makerspace_id, role="write")
             require_module_locked(space, "machines")
             found = MachineTypeDocument.objects.select_for_update().filter(**identity).first()
             if found is None:
@@ -67,7 +72,7 @@ def remove(actor, row):
         if storage.delete_object(found.object_key) is not None:
             raise storage.StorageUnavailable
         with transaction.atomic():
-            space = Makerspace.objects.select_for_update().get(pk=row.makerspace_id)
+            space = lock_makerspace(row.makerspace_id, role="write")
             require_module_locked(space, "machines")
             fresh = MachineTypeDocument.objects.select_for_update().filter(**identity).first()
             receipt = claimed_receipt(receipt, version)

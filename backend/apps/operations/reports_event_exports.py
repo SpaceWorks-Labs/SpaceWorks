@@ -4,6 +4,7 @@ import json
 from apps.events.models import EventRegistration, EventFeedbackResponse
 from .report_definitions_events import REGISTRATION_FIELDS, FEEDBACK_FIELDS
 from .report_types import ReportResult
+from .reports_event_quality import parse_feedback_snapshot
 
 
 def _reply(row):
@@ -45,5 +46,5 @@ def build_feedback(makerspace_id, *, subject_kind, subject_id, limit=None, date_
         rows = rows[:limit]
     return ReportResult(FEEDBACK_FIELDS, [{
         "response_id": row.pk, "created_at": row.created_at, "registration_id": row.registration_id,
-        "answers": json.dumps(json.loads(row.answers_snapshot), ensure_ascii=False),
+        "answers": json.dumps(parse_feedback_snapshot(row.answers_snapshot), ensure_ascii=False),
     } for row in rows])

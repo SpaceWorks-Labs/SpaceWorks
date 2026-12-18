@@ -28,6 +28,7 @@ from apps.machines.serializers_sessions import (
     MemberSessionSerializer, SessionPreviewSerializer, SessionStartSerializer, rate_payload,
 )
 from apps.machines.sessions_rules import refusal
+from apps.makerspaces.servability import servable_queryset
 
 TAGS = ["Member machine sessions"]
 ERRORS = {
@@ -52,7 +53,6 @@ def _member(request):
 
 def _machine(user, machine_id):
     from apps.makerspaces.models import MakerspaceMembership
-    from apps.makerspaces.servability import servable_queryset
     machine = servable_queryset(Machine.objects.select_related("makerspace", "machine_type").filter(
         pk=machine_id, is_active=True), relation="makerspace").first()
     # Members of this space only (any membership state): a stranger learns nothing.
@@ -63,19 +63,22 @@ def _machine(user, machine_id):
 
 
 def _render(rows, *, many=False):
+    from apps.payments.models import Payment
+
     rows = list(rows) if many else [rows]
-    payments = {}
-    for row in rows:
-        payment = billing.payment_for(row) if row.billable and row.ended_at else None
-        if payment is not None:
-            payments[row.pk] = payment
+    payable = {row.pk: row.makerspace_id for row in rows if row.billable and row.ended_at}
+    charges = Payment.objects.filter(
+        subject_type=Payment.SubjectType.MACHINE_SESSION, subject_id__in=payable, makerspace_id__in=set(payable.values()),
+    ).order_by("pk")
+    payments = {row.subject_id: row for row in charges if payable[row.subject_id] == row.makerspace_id}
     serializer = MemberSessionSerializer(rows if many else rows[0], many=many, context={"payments": payments})
     return serializer.data
 
 
 def _owned(user, pk):
-    row = MachineSession.objects.select_related("makerspace", "machine", "machine_type").prefetch_related(
-        "amendments").filter(pk=pk, member=user).first()
+    rows = MachineSession.objects.select_related("makerspace", "machine", "machine_type").prefetch_related(
+        "amendments").filter(pk=pk, member=user)
+    row = servable_queryset(rows, relation="makerspace").first()
     if row is None or not state.sessions_on(row.makerspace):
         raise NotFound()
     return row
@@ -155,13 +158,14 @@ class MemberSessionListView(_MemberView):
                                OpenApiParameter("live", bool, required=False)],
                    responses={200: MemberSessionSerializer(many=True), **ERRORS})
     def get(self, request):
-        from apps.makerspaces.servability import servable_queryset
         user = _member(request)
         rows = servable_queryset(event_use.with_event(MachineSession.objects.select_related(
             "makerspace", "machine", "machine_type")).prefetch_related("amendments").filter(member=user),
             relation="makerspace").filter(makerspace__enabled_features__contains=[state.FEATURE])
-        if (space := request.query_params.get("makerspace")) and str(space).isdigit():
-            rows = rows.filter(makerspace_id=int(space))
+        space = request.query_params.get("makerspace", "")
+        if space.isdecimal():
+            digits = space.lstrip("0") or "0"
+            rows = rows.none() if len(digits) > 19 else rows.filter(makerspace_id=int(digits))
         if request.query_params.get("live") in ("1", "true"):
             rows = rows.filter(Q(ended_at__isnull=True))
         rows = [row for row in rows.order_by("-started_at", "-pk")[:100] if state.sessions_on(row.makerspace)]

@@ -7,6 +7,7 @@ from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.machines.consumable_scope import pool_serves_machine
 from apps.machines.metering import MeteringUnit, metering_unit_for_pool, pool_unit_for_metering
 from apps.machines.models import MachineConsumableAdjustment, MachineServiceRequest
@@ -80,6 +81,7 @@ def reserve_for_request(legacy, service_request, actor, *, pool, planned_grams=N
         # fix839: one transaction with the request locked, so the mirrored columns cannot be written from
         # a row a concurrent reconcile has already changed.
         with transaction.atomic():
+            lock_makerspaces((service_request.makerspace_id, pool.makerspace_id), role="write", serialize=True)
             MachineServiceRequest.objects.select_for_update(of=("self",)).get(pk=service_request.pk)
             row = legacy(service_request, actor, pool=pool, planned_grams=planned_grams, machine=machine)
             row.metering_unit = MeteringUnit.WEIGHT
@@ -88,6 +90,7 @@ def reserve_for_request(legacy, service_request, actor, *, pool, planned_grams=N
             row.save(update_fields=["metering_unit", "planned_quantity", "reserved_quantity", "updated_at"])
             return row
     with transaction.atomic():
+        lock_makerspaces((service_request.makerspace_id, pool.makerspace_id), role="write", serialize=True)
         request = MachineServiceRequest.objects.select_for_update(of=("self",)).get(pk=service_request.pk)
         locked = pool.__class__.objects.select_for_update(of=("self",)).select_related("makerspace", "machine").get(pk=pool.pk)
         unit = _unit(request, machine)
@@ -133,6 +136,7 @@ def reconcile_request(legacy, service_request, actor, *, actual_grams=None, actu
     if actual_quantity is None:
         if not _is_generic_reservation(service_request):
             with transaction.atomic():  # fix839: request locked across the legacy call and the mirror write
+                lock_makerspaces((service_request.makerspace_id,), role="write", serialize=True)
                 MachineServiceRequest.objects.select_for_update(of=("self",)).get(pk=service_request.pk)
                 row = legacy(service_request, actor, actual_grams=actual_grams, reason=reason)
                 row.metering_unit = MeteringUnit.WEIGHT
@@ -141,8 +145,9 @@ def reconcile_request(legacy, service_request, actor, *, actual_grams=None, actu
                 row.save(update_fields=["metering_unit", "actual_consumed_quantity", "reserved_quantity", "updated_at"])
                 return row
     with transaction.atomic():
+        lock_makerspaces((service_request.makerspace_id,), role="write", serialize=True)
         request = MachineServiceRequest.objects.select_for_update(of=("self",)).select_related("run_consumable_pool").get(pk=service_request.pk)
-        if request.run_consumable_pool_id is None:
+        if request.run_consumable_pool_id is None or not request.reserved_quantity:
             return request
         actual = _quantity(request.reserved_quantity if actual_quantity is None else actual_quantity, "actual_quantity")
         pool = request.run_consumable_pool.__class__.objects.select_for_update(of=("self",)).get(pk=request.run_consumable_pool_id)

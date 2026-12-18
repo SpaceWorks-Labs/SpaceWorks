@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 
 from apps.devices import services_adapter_media as media
 from apps.devices.errors import DeviceErrorSerializer
+from apps.devices.input_safety import decimal_query_value
 from apps.devices.openapi_adapter_staff import REQUESTS as DOC_REQUESTS
 from apps.devices.openapi_adapter_staff import RESPONSES as DOC
 from apps.devices.serializers_adapter import WatchSerializer
@@ -37,8 +38,8 @@ class ViewerSignalView(APIView):
     @extend_schema(tags=[TAG], summary="Read the adapter signaling messages (and optional TURN servers)",
                    parameters=[AFTER], responses={200: DOC["viewer_poll"], **ERRORS})
     def get(self, request, pk):
-        after = request.query_params.get("after", "0")
-        return Response(media.viewer_poll(request.user, pk, int(after) if after.isdigit() else 0))
+        after = decimal_query_value(request.query_params.get("after")) or 0
+        return Response(media.viewer_poll(request.user, pk, after))
 
     @extend_schema(tags=[TAG], summary="Send an SDP offer/answer or ICE candidate to the adapter",
                    request=DOC_REQUESTS["viewer_signal"], responses={201: DOC["viewer_signal"], **ERRORS})

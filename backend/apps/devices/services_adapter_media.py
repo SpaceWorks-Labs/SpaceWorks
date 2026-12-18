@@ -1,17 +1,14 @@
 """media.stream signaling relay, snapshot fallback and opt-in recording (decision 312 addenda).
 
-The server only RELAYS WebRTC signaling (SDP offer/answer, ICE candidates) between the viewer and the adapter
-under an ``AdapterWatch``; media never touches the server. A watch lasts five minutes. Who may watch: staff with
-MANAGE_DEVICES and the machine scope (``services_adapter_watch.start_watch``), or the owner of the in-progress
-request running on that machine (``start_for_job_owner``). Snapshots are accepted only while a watch is open and
-live for a minute in the cache. Recording is opt-in per watch, needs ``machines.integrations.recording``, is audited
-at every step and expires (``RECORDING_DAYS``) via ``purge_recordings``.
+An ``AdapterWatch`` relays signaling for five minutes for scoped staff or the owner of an in-progress job.
+Stills live in the cache for one minute. Recordings require per-watch consent and the recording switch.
 """
 from django.utils.translation import gettext
 import base64
 import hashlib
 import hmac
 from datetime import timedelta
+from functools import partial
 
 from django.conf import settings
 from django.core.cache import cache
@@ -21,14 +18,16 @@ from rest_framework.exceptions import NotFound, PermissionDenied
 
 from apps.audit import services as audit
 from apps.devices.adapter_access import (AUDIO_RECORDING_SWITCH, AUDIO_SWITCH, TALK_SWITCH, VIDEO_SWITCH, adapter_device,
-                                         authorize_staff, require_adapters)
+                                         authorize_staff, locked_report_binding, require_adapters)
 from apps.devices.adapters.caps.media_snapshot import FRAME
 from apps.devices.adapters.caps.media_stream import SIGNAL
 from apps.devices.models import AdapterBinding, AdapterWatch
 from apps.devices.services_adapter_core import AdapterError, check
-from apps.devices.services_adapter_watch import WATCH_SECONDS, VIDEO_CAPABILITIES
+from apps.devices.services_adapter_watch import (
+    WATCH_SECONDS, VIDEO_CAPABILITIES, require_live_viewer, watch_job_id, watch_key_matches,
+)
 from apps.devices.services_adapter_recording import RECORDING_DAYS, RECORDING_SWITCH  # noqa: F401 (re-export)
-from apps.devices.services_locks import lock_tenant
+from apps.devices.services_locks import lock_tenant, signed_read_admission
 from apps.managed_hosting.extra_quotas import check_extra_quota
 
 MAX_SIGNALS = 60
@@ -55,6 +54,7 @@ def _live(watch):
             AdapterWatch.objects.filter(pk=watch.pk, status=AdapterWatch.Status.ACTIVE, expires_at__lte=timezone.now()
                                         ).update(status=AdapterWatch.Status.ENDED, ended_at=timezone.now())
         raise AdapterError("watch_ended", "This watch session has ended.", status_code=409)
+    require_live_viewer(watch.viewer, watch.binding, watch_job_id(watch.binding.device, watch))
 
 
 def _append(watch, sender, body):
@@ -82,28 +82,51 @@ def adapter_signal(principal, watch_id, body):
 
 
 def adapter_poll(principal, watch_id, after=0):
-    with transaction.atomic():
-        watch = _adapter_watch(principal, watch_id)
+    gate = partial(require_adapters, child=VIDEO_SWITCH)
+    with signed_read_admission(principal, gate=gate, source_guard=True) as device:
+        watch = _adapter_watch(principal, watch_id, device=device)
         _live(watch)
-        return {"signals": _since(watch, "viewer", after), "ice_servers": ice_servers(watch),
-                "record": watch.record, "audio": watch.audio, "talk": watch.talk,
-                # The adapter must make the audio notice perceptible at the device (a chime, a light, a sign).
-                "announce_audio": watch.audio or watch.talk, "expires_at": int(watch.expires_at.timestamp())}
+        response = {"signals": _since(watch, "viewer", after), "ice_servers": ice_servers(watch),
+                    "record": watch.record, "audio": watch.audio, "talk": watch.talk,
+                    # The adapter must make the audio notice perceptible at the device (a chime, a light, a sign).
+                    "announce_audio": watch.audio or watch.talk, "expires_at": int(watch.expires_at.timestamp())}
+        _require_track_features(device.makerspace_id, audio=watch.audio, talk=watch.talk, recording=False)
+        return response
 
 
-def _adapter_watch(principal, watch_id):
-    require_adapters(principal.makerspace_id, VIDEO_SWITCH)
-    device = adapter_device(principal, lock=True)
-    watch = AdapterWatch.objects.select_for_update().select_related("binding").filter(
-        pk=watch_id, binding__device=device, makerspace_id=device.makerspace_id).first()
-    if watch is None:
+def _require_track_features(makerspace_id, *, audio, talk, recording):
+    for enabled, feature in ((audio, AUDIO_SWITCH), (talk, TALK_SWITCH),
+                             (audio and recording, AUDIO_RECORDING_SWITCH)):
+        if enabled:
+            require_adapters(makerspace_id, feature)
+
+
+def _adapter_watch(principal, watch_id, *, child=VIDEO_SWITCH, device=None):
+    if device is None:
+        device = adapter_device(principal, lock=True, child=child)
+    if child != VIDEO_SWITCH:
+        require_adapters(device.makerspace_id, VIDEO_SWITCH)
+    rows = AdapterWatch.objects.filter(pk=watch_id, binding__device=device, makerspace_id=device.makerspace_id)
+    binding_id = rows.values_list("binding_id", flat=True).first()
+    if binding_id is None:
         raise NotFound()
+    binding = locked_report_binding(device, binding_id=binding_id)
+    watch = rows.select_for_update(of=("self",)).filter(binding=binding).first()
+    if watch is None or not watch_key_matches(device, watch):
+        raise NotFound()
+    if watch.created_at < binding.created_at or not any(name in binding.capabilities for name in VIDEO_CAPABILITIES):
+        raise NotFound()
+    watch.binding = binding
+    _require_track_features(device.makerspace_id, audio=watch.audio, talk=watch.talk,
+                            recording=child == RECORDING_SWITCH)
     return watch
 
 
 def viewer_watch(actor, watch_id):
     """The watch for its own viewer (staff or job owner); anyone else, or the switch off, is 404."""
-    watch = AdapterWatch.objects.select_for_update().select_related("binding").filter(pk=watch_id).first()
+    from apps.core.lock_order import lock_audited_rows
+    rows = AdapterWatch.objects.filter(pk=watch_id, viewer_id=actor.pk)
+    watch = lock_audited_rows(rows, role="write", of=("self",)).select_related("binding").first()
     if watch is None or watch.viewer_id != actor.pk:
         raise NotFound()
     require_adapters(watch.makerspace_id, VIDEO_SWITCH)
@@ -152,13 +175,14 @@ def start_for_job_owner(actor, request_id, record=False):
     if binding is None or not any(name in binding.capabilities for name in VIDEO_CAPABILITIES):
         raise NotFound()
     require_adapters(binding.makerspace_id, VIDEO_SWITCH)
-    watch = _open(actor, binding, "job_owner", record=False)
-    audit.record(actor, "devices.adapter_watch_viewed", makerspace=watch.makerspace, target=binding.device,
-                 meta={"watch_id": str(watch.pk), "service_request_id": request.pk})
+    with transaction.atomic():
+        watch = _open(actor, binding, "job_owner", record=False, job_id=request.pk)
+        audit.record(actor, "devices.adapter_watch_viewed", makerspace=watch.makerspace, target=binding.device,
+                     meta={"watch_id": str(watch.pk), "service_request_id": request.pk})
     return watch
 
 
-def _open(actor, binding, reason, *, record, audio=False, talk=False, notice_ack=False):
+def _open(actor, binding, reason, *, record, audio=False, talk=False, notice_ack=False, job_id=None):
     with transaction.atomic():
         makerspace = lock_tenant(binding.makerspace_id)
         binding = AdapterBinding.objects.select_for_update(of=("self",)).select_related("device").filter(
@@ -170,6 +194,7 @@ def _open(actor, binding, reason, *, record, audio=False, talk=False, notice_ack
             raise AdapterError("capability_missing", gettext("This binding has no available camera."), status_code=409)
         if binding.device.status != "active":
             raise AdapterError("adapter_unavailable", gettext("The adapter is not active."), status_code=409)
+        require_live_viewer(actor, binding, job_id)
         if record:
             require_adapters(makerspace.pk, RECORDING_SWITCH)
         talk = _audio_gate(makerspace.pk, binding, audio=audio, talk=talk, record=record, notice_ack=notice_ack)
@@ -177,7 +202,8 @@ def _open(actor, binding, reason, *, record, audio=False, talk=False, notice_ack
         now = timezone.now()
         live = AdapterWatch.objects.filter(makerspace=makerspace, binding=binding, viewer=actor,
                                            status=AdapterWatch.Status.ACTIVE, expires_at__gt=now).first()
-        if live is not None:
+        if (live is not None and watch_key_matches(binding.device, live)
+                and watch_job_id(binding.device, live) == job_id):
             if (live.record, live.audio, live.talk) != (record, audio, talk):
                 raise AdapterError("watch_already_open", gettext("End the current watch before changing its options."),
                                    status_code=409)
@@ -192,7 +218,7 @@ def _open(actor, binding, reason, *, record, audio=False, talk=False, notice_ack
                 "notice_acknowledged": notice_ack})
         audit.record(actor, "devices.adapter_watch_started", makerspace=makerspace, target=binding.device, meta={
             "device_id": str(binding.device_id), "binding_id": str(binding.pk), "watch_id": str(watch.pk),
-            "reason": reason[:120], "record": record})
+            "key_version": binding.device.key_version, "reason": reason[:120], "record": record})
         if record:
             audit.record(actor, "devices.adapter_watch_recording_requested", makerspace=makerspace,
                          target=binding.device, meta={"watch_id": str(watch.pk)})
@@ -268,5 +294,7 @@ def latest_frame(actor, watch_id):
 
 # --- opt-in recording: services_adapter_recording (re-exported so existing imports keep resolving) ----------------
 from apps.devices.services_adapter_recording import (  # noqa: E402
-    due_recordings, purge_recordings, recording_upload,
+    due_recordings as due_recordings,
+    purge_recordings as purge_recordings,
+    recording_upload as recording_upload,
 )

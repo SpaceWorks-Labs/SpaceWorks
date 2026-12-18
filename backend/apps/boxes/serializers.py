@@ -1,12 +1,12 @@
 from django.utils.translation import gettext
 from django.http import Http404
-from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 from django.core.exceptions import ValidationError as ModelValidationError
 from django.db import IntegrityError, transaction
 
 from apps.accounts import concealed_fields, rbac
+from apps.accounts.bare_lookup import get_or_bare_404
 from apps.boxes.models import Box, QrCode, QrScanEvent
 from apps.inventory.models import InventoryAsset, InventoryProduct
 from apps.inventory.kit_serializers import KitDefinitionField
@@ -207,11 +207,12 @@ def qr_target_payload(qr):
         # Never a person from the generic scanner: VIEW_INVENTORY must not resolve identity.
         raise Http404
     if qr.target_type == QrCode.TargetType.BOX:
-        box = get_object_or_404(Box, pk=qr.target_id, makerspace_id=qr.makerspace_id)
+        box = get_or_bare_404(Box, pk=qr.target_id, makerspace_id=qr.makerspace_id)
         return {"type": "box", "id": box.id, "label": box.label, "code": box.code}
     if qr.target_type == QrCode.TargetType.ASSET:
-        asset = get_object_or_404(
+        asset = get_or_bare_404(
             InventoryAsset.objects.select_related("product"), pk=qr.target_id, makerspace_id=qr.makerspace_id,
+            product__makerspace_id=qr.makerspace_id,
         )
         return {
             "type": "asset",
@@ -221,5 +222,7 @@ def qr_target_payload(qr):
             "product_id": asset.product_id,
             "status": asset.status,
         }
-    product = get_object_or_404(InventoryProduct, pk=qr.target_id, makerspace_id=qr.makerspace_id)
+    if qr.target_type != QrCode.TargetType.PRODUCT:
+        raise Http404
+    product = get_or_bare_404(InventoryProduct, pk=qr.target_id, makerspace_id=qr.makerspace_id)
     return {"type": "product", "id": product.id, "name": product.name}

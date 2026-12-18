@@ -7,7 +7,7 @@ so a return for a closed month reads the same forever. Tables:
 * B2CL (5) -- inter-state invoices to unregistered recipients above the B2CL limit;
 * B2CS (7) -- every other unregistered supply, summed by place of supply and rate, net of
   credit notes to unregistered recipients;
-* EXP (6A) -- exports under LUT; CDNR (9B) -- credit notes to registered recipients;
+* EXP (6A) -- exports under LUT; CDNR and CDNUR (9B) -- registered and export credit notes;
 * NIL (8) -- exempt and non-GST supplies; HSN (12) -- by SAC code; DOCS (13) -- series.
 """
 
@@ -24,12 +24,12 @@ TABLE_FIELDS = ("table", "document", "date", "recipient_gstin", "place_of_supply
 
 def gst_documents(space, bounds):
     """GST-mode documents issued in [start, end) with a frozen breakdown, oldest first."""
-    from apps.operations.reports_finance_sources import in_window
+    from apps.operations.reports_common import apply_range
     from apps.payments.models import PaymentDocument
 
     rows = PaymentDocument.objects.filter(makerspace=space, tax_breakdown__mode="gst_india").exclude(
         kind="bill").order_by("issued_at", "pk")
-    return [doc for doc in rows if in_window(doc.issued_at, bounds)]
+    return list(apply_range(rows, "issued_at", bounds))
 
 
 def _components(breakdown, sign=1):
@@ -69,7 +69,8 @@ def gstr1_tables(space, bounds):
                 += row["value"]
             continue
         if supply == "export_lut":
-            tables["exp"].append({**row, "table": "exp"})
+            table = "cdnur" if credit else "exp"
+            tables[table].append({**row, "table": table})
         elif credit and registered:
             tables["cdnr"].append({**row, "table": "cdnr"})
         elif registered:
@@ -120,12 +121,12 @@ def build_gstr1(makerspace_id, *, limit=None, date_range=None, actor=None):
     records = []
     for space in _spaces(makerspace_id):
         tables = gstr1_tables(space, finance_window(space, date_range))
-        for name in ("b2b", "b2cl", "b2cs", "exp", "cdnr", "nil", "hsn", "docs"):
+        for name in ("b2b", "b2cl", "b2cs", "exp", "cdnr", "cdnur", "nil", "hsn", "docs"):
             records.extend(tables.get(name, []))
     return ReportResult(TABLE_FIELDS, records if limit is None else records[:limit], {
         "definition": "GSTR-1 rows from tax documents issued in the window (local issue date). Credit notes "
                       "carry negative amounts. Choose one calendar month to file.",
-        "columns": "table=b2b|b2cl|b2cs|exp|cdnr|nil|hsn|docs; sgst also carries UTGST; for hsn rows "
+        "columns": "table=b2b|b2cl|b2cs|exp|cdnr|cdnur|nil|hsn|docs; sgst also carries UTGST; for hsn rows "
                    "place_of_supply holds the document count, for docs rows the number range and taxable the "
                    "number of documents.",
     })

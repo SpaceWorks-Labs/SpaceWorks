@@ -6,6 +6,7 @@ import logging
 from rest_framework.exceptions import PermissionDenied
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_domain_parent
 from apps.makerspaces import resource_grants_services as lifecycle
 from apps.makerspaces.guards import require_module_locked
 from apps.makerspaces.platform import feature_enabled
@@ -28,7 +29,7 @@ def require_feature(space):
 def _locked_target(target):
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(target.makerspace_id)
-    locked = BookableSpace.objects.select_for_update().get(pk=target.pk)
+    locked = lock_domain_parent((target.makerspace_id,), BookableSpace.objects.all(), role="write").get(pk=target.pk)
     locked.makerspace = require_module_locked(locked.makerspace_id, "bookings")
     if not booking_authority._servable(locked):
         raise PermissionDenied()

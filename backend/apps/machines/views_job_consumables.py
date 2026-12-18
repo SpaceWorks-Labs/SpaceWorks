@@ -8,6 +8,7 @@ running or done -- never before staff took it on.
 
 from django.db import transaction
 from django.db.models import Q
+from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.exceptions import NotFound, ValidationError
@@ -17,9 +18,10 @@ from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveStaff
 from apps.apiclients.throttling import MemberPrincipalRateThrottle
-from apps.makerspaces.guards import require_module
+from apps.makerspaces.guards import require_module, require_module_locked
 
 from . import consumable_usage as usage
+from .consumable_profile_services import with_usage
 from .models import MachineServiceRequest
 from .serializers_consumable_profiles import (
     ConsumableEntrySerializer, JobConsumablesSerializer, RecordConsumablesSerializer, JobConsumableUsageSerializer,
@@ -37,7 +39,7 @@ NO_ACTUALS_STATUSES = (MachineServiceRequest.Status.CANCELLED, MachineServiceReq
 
 def snapshot(row):
     machine_type = usage.type_of(row)
-    profile = usage.definitions(row.makerspace, machine_type).select_related("consumable_pool", "product")
+    profile = with_usage(usage.definitions(row.makerspace, machine_type))
     actuals = usage.latest(row, usage.ACTUAL)
     recorded = {item.definition_id for item in actuals}
     return {"profile": profile, "estimates": usage.latest(row, usage.ESTIMATE), "actuals": actuals,
@@ -76,7 +78,9 @@ class StaffJobConsumablesView(APIView):
         payload.is_valid(raise_exception=True)
         entries = _entries(payload.validated_data["entries"])
         with transaction.atomic():
-            locked = MachineServiceRequest.objects.select_for_update(no_key=True, of=("self",)).get(pk=row.pk)
+            space = require_module_locked(row.makerspace_id, "machine_service")
+            locked = get_object_or_404(MachineServiceRequest.objects.select_for_update(no_key=True, of=("self",)),
+                                       pk=row.pk, makerspace=space)
             if payload.validated_data["phase"] == "estimate":
                 usage.record_estimates(locked, request.user, entries, source="staff")
             else:
@@ -84,7 +88,7 @@ class StaffJobConsumablesView(APIView):
                     from .service_errors import ServiceInvalidTransition
                     raise ServiceInvalidTransition("A job that did not complete cannot take actual consumables.")
                 usage.record_actuals(locked, request.user, entries, source="staff")
-        return Response(JobConsumablesSerializer(snapshot(row)).data)
+        return Response(JobConsumablesSerializer(snapshot(locked)).data)
 
 
 class MemberJobConsumablesView(APIView):
@@ -103,7 +107,9 @@ class MemberJobConsumablesView(APIView):
         payload = ConsumableEntrySerializer(data=request.data, many=True, max_length=100)
         payload.is_valid(raise_exception=True)
         with transaction.atomic():
-            locked = MachineServiceRequest.objects.select_for_update(no_key=True, of=("self",)).get(pk=row.pk)
+            space = require_module_locked(row.makerspace_id, "machine_service")
+            locked = get_object_or_404(MachineServiceRequest.objects.select_for_update(no_key=True, of=("self",)),
+                                       pk=row.pk, makerspace=space, member_id=user.pk)
             if locked.status not in MEMBER_STATUSES:
                 raise ValidationError({"detail": gettext("You can report use once staff have accepted the job."),
                                        "code": "job_not_running"})

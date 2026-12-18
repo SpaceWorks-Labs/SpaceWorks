@@ -43,7 +43,12 @@ def scanned_keys(qr):
 
 
 def by_scanned_key(qrs):
-    return {key: qr for qr in qrs for key in scanned_keys(qr)}
+    external, payloads = {}, {}
+    for qr in qrs:
+        if qr.source == QrCode.Source.EXTERNAL:
+            external[qr.external_value] = qr
+        payloads[qr.payload] = qr
+    return {**external, **payloads}
 
 
 def pick_scanned(queryset, value):

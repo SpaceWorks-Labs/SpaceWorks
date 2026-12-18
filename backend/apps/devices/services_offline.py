@@ -70,8 +70,8 @@ def _scan_tenant(space, now, batch_size, counts):
         device.offline_since = deadline
         device.offline_notified_at = now
         device.save(update_fields=["offline_since", "offline_notified_at"])
-        record_device_event(space, device, EventType.OFFLINE, outcome="offline")
-        notify_device_state(space, device, "offline", now=now)
+        edge = record_device_event(space, device, EventType.OFFLINE, outcome="offline")
+        notify_device_state(space, device, "offline", now=now, edge_id=edge.pk)
         counts["offline"] += 1
     _purge_auth_artifacts(space, now, batch_size, counts)
 
@@ -105,5 +105,5 @@ def record_activity_locked(makerspace, device, *, now):
     device.offline_notified_at = None
     device.save(update_fields=["last_seen_at", "offline_since", "offline_notified_at"])
     if recovered:
-        record_device_event(makerspace, device, EventType.RECOVERED)
-        notify_device_state(makerspace, device, "recovered", now=now)
+        edge = record_device_event(makerspace, device, EventType.RECOVERED)
+        notify_device_state(makerspace, device, "recovered", now=now, edge_id=edge.pk)

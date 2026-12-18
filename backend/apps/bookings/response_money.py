@@ -5,6 +5,9 @@ The success screen used to repeat the client's live quote. This reads the bookin
 never disagree with what was actually recorded.
 """
 
+from decimal import Decimal, InvalidOperation
+
+from apps.bookings.constants import BOOKING_PENDING
 from apps.payments.availability import charge_tracking_enabled, online_payments_enabled
 from apps.payments.models import Payment
 
@@ -23,9 +26,15 @@ def booking_money(booking):
             return none
         amount, currency = payment.amount, payment.currency
     else:
+        if booking.status != BOOKING_PENDING:
+            return none
         snapshot = booking.pricing_snapshot or {}
         amount, currency = snapshot.get("total"), snapshot.get("currency")
-        if not amount or float(amount) <= 0:
+        try:
+            total = Decimal(str(amount))
+        except InvalidOperation:
+            return none
+        if not total.is_finite() or total <= 0:
             return none
     return {
         "amount_due": str(amount), "currency": (currency or "").lower() or None,

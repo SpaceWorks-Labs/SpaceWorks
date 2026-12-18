@@ -36,11 +36,11 @@ class PrinterBindingListView(generics.ListAPIView):
         authorize_staff(self.request.user, makerspace_id)
         return scope_printers(self.request.user, PrinterDeviceBinding.objects.all()).filter(makerspace_id=makerspace_id).order_by("created_at", "id")
 
-    @extend_schema(tags=["Devices"], responses={200: BindingSerializer(many=True), **PRINTER_ERRORS})
+    @extend_schema(tags=["Devices"], summary="List printer bindings", responses={200: BindingSerializer(many=True), **PRINTER_ERRORS})
     def get(self, request, *args, **kwargs):
         return super().get(request, *args, **kwargs)
 
-    @extend_schema(tags=["Devices"], request=BindingCreateSerializer, responses={201: BindingSerializer, **PRINTER_ERRORS})
+    @extend_schema(tags=["Devices"], summary="Bind a printer to a machine", request=BindingCreateSerializer, responses={201: BindingSerializer, **PRINTER_ERRORS})
     def post(self, request, makerspace_id):
         authorize_staff(request.user, makerspace_id)
         serializer = BindingCreateSerializer(data=request.data)
@@ -52,14 +52,14 @@ class PrinterBindingListView(generics.ListAPIView):
 class PrinterBindingDetailView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Devices"], request=BindingUpdateSerializer, responses={200: BindingSerializer, **PRINTER_ERRORS})
+    @extend_schema(tags=["Devices"], summary="Update a printer binding", request=BindingUpdateSerializer, responses={200: BindingSerializer, **PRINTER_ERRORS})
     def patch(self, request, pk):
         scoped_object(request.user, PrinterDeviceBinding, pk)
         serializer = BindingUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         return Response(BindingSerializer(update_binding(request.user, pk, serializer.validated_data)).data)
 
-    @extend_schema(tags=["Devices"], request=None, responses={204: None, **PRINTER_ERRORS})
+    @extend_schema(tags=["Devices"], summary="Remove a printer binding", request=None, responses={204: None, **PRINTER_ERRORS})
     def delete(self, request, pk):
         scoped_object(request.user, PrinterDeviceBinding, pk)
         delete_binding(request.user, pk)
@@ -75,11 +75,11 @@ class PrinterJobListView(generics.ListAPIView):
         authorize_staff(self.request.user, makerspace_id)
         return scope_printers(self.request.user, PrinterJob.objects.all()).filter(makerspace_id=makerspace_id).prefetch_related("consumptions").order_by("-created_at", "id")
 
-    @extend_schema(tags=["Devices"], responses={200: JobSerializer(many=True), **PRINTER_ERRORS})
+    @extend_schema(tags=["Devices"], summary="List printer jobs", responses={200: JobSerializer(many=True), **PRINTER_ERRORS})
     def get(self, request, *args, **kwargs):
         return super().get(request, *args, **kwargs)
 
-    @extend_schema(tags=["Devices"], request=JobCreateSerializer, responses={201: JobSerializer, **PRINTER_ERRORS})
+    @extend_schema(tags=["Devices"], summary="Create a printer job", request=JobCreateSerializer, responses={201: JobSerializer, **PRINTER_ERRORS})
     def post(self, request, makerspace_id):
         authorize_staff(request.user, makerspace_id)
         serializer = JobCreateSerializer(data=request.data)
@@ -90,7 +90,7 @@ class PrinterJobListView(generics.ListAPIView):
 class PrinterJobDetailView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Devices"], responses={200: JobSerializer, **PRINTER_ERRORS})
+    @extend_schema(tags=["Devices"], summary="Retrieve a printer job", responses={200: JobSerializer, **PRINTER_ERRORS})
     def get(self, request, pk):
         return Response(JobSerializer(scoped_object(request.user, PrinterJob, pk)).data)
 
@@ -98,7 +98,7 @@ class PrinterJobDetailView(APIView):
 class PrinterJobApplyView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Devices"], request=StrictSerializer, responses={200: JobSerializer, **PRINTER_ERRORS})
+    @extend_schema(tags=["Devices"], summary="Approve a printer job result", request=StrictSerializer, responses={200: JobSerializer, **PRINTER_ERRORS})
     def post(self, request, pk):
         scoped_object(request.user, PrinterJob, pk)
         serializer = StrictSerializer(data=request.data)

@@ -29,14 +29,21 @@ def _cover(event):
     return public_url(key) or None
 
 
+def listed_upcoming(makerspace):
+    from apps.events.models import Event
+    from apps.events.website_visibility import listed_events
+
+    return listed_events(makerspace).exclude(
+        registration_audience=Event.RegistrationAudience.INVITE,
+    ).order_by("starts_at", "id")
+
+
 def events_section(makerspace, window):
     if not (public_surface_available("events") and module_enabled(makerspace, "events")):
         return None
     from apps.events.models import Event, EventRegistration
-    from apps.events.website_visibility import listed_events
 
-    upcoming = (listed_events(makerspace).exclude(registration_audience=Event.RegistrationAudience.INVITE)
-                .select_related("series").order_by("starts_at", "id"))
+    upcoming = listed_upcoming(makerspace).select_related("series")
     held = in_window(_listed(makerspace).filter(
         status__in=(Event.Status.PUBLISHED, Event.Status.COMPLETED)), "starts_at", window)
     attendees = EventRegistration.objects.filter(event__in=held, status=EventRegistration.Status.ATTENDED)

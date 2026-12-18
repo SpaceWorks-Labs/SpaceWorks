@@ -7,6 +7,7 @@ import json
 from django.db import transaction
 from django.db.models import Q
 from rest_framework.exceptions import NotFound, ValidationError
+from apps.core.lock_order import lock_makerspace
 from apps.accounts import rbac
 
 from apps.machines.metering import ConsumablePoolUnit
@@ -78,7 +79,9 @@ def resolve_queue(makerspace, queue_id, *, compatibility=False):
     return row
 
 
+@transaction.atomic
 def stage_upload(makerspace, data, actor, *, compatibility=False, legacy_presigner=None):
+    makerspace = lock_makerspace(makerspace.pk, role="write", no_key=True)
     queue = resolve_queue(makerspace, data.get("queue_id"), compatibility=compatibility)
     from apps.machines.job_intake import require_member_job_gate
     require_member_job_gate(makerspace, actor, queue.machine_type)
@@ -146,8 +149,7 @@ def submit_request(makerspace, data, actor, *, compatibility=False, submission_k
     # The 3D-printer form is an alias of the uniform job intake (#140): same gate and limit.
     from apps.machines import job_intake
     with transaction.atomic():
-        from apps.makerspaces.models import Makerspace
-        makerspace = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
+        makerspace = lock_makerspace(makerspace.pk, role="write", no_key=True)
         if (prior := job_intake.replay_submission(makerspace, actor, submission_key)) is not None:
             return prior
         queue = resolve_queue(makerspace, data.get("queue_id"), compatibility=compatibility)

@@ -1,5 +1,6 @@
 """Self-checkout issue workflow and active-QR guard."""
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts.account_kind_guards import require_member_account
 
 from apps.makerspaces.local_time import add_local_days
@@ -24,7 +25,6 @@ from apps.hardware_requests.self_checkout_evidence import _lock_unused_evidence,
 from apps.hardware_requests.self_checkout_helpers import _checkout_target, _issued_request, _locked_qr
 from apps.hardware_requests.workflow_errors import InvalidTransition, RequestValidationError
 from apps.makerspaces.guards import require_feature, require_feature_locked
-from apps.makerspaces.models import Makerspace
 from apps.makerspaces.servability import is_servable
 from apps.makerspaces.loan_policy import loan_days
 from apps.hardware_requests import kit_checklists as kits
@@ -57,7 +57,7 @@ def checkout_tool(makerspace, requester, payload, *, evidence_id, remark="", kit
     with transaction.atomic():
         from apps.tenant_migration.gate_runtime import assert_write_allowed
         assert_write_allowed(makerspace.pk)
-        makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        makerspace = lock_makerspace(makerspace.pk, role="write", no_key=True)
         makerspace = require_feature_locked(makerspace, "inventory.self_checkout")
         requester = lock_active_borrower(makerspace, requester)
         if not is_servable(makerspace):
@@ -66,6 +66,9 @@ def checkout_tool(makerspace, requester, payload, *, evidence_id, remark="", kit
         if prior is not None:
             prior._handover_replayed = True
             return prior
+        if contact is None:
+            # Evidence promotion can outlast a presence session, pass or membership.
+            guest_lending.admit_self_checkout(makerspace, requester, taking=True)
         _lock_unused_evidence(evidence, issue=True)
         charge_storage_once(evidence, finalized.size)
         mark_consumed(evidence)

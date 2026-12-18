@@ -12,6 +12,7 @@ from django.utils.translation import gettext
 from django.db import IntegrityError, transaction
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.core.lock_order import lock_related_makerspaces, lock_makerspaces
 from apps.accounts import rbac
 from apps.audit import services as audit
 
@@ -90,6 +91,7 @@ def _coverage(space, actor, contact, rows):
 def create_contact(actor, space, values):
     from apps.maintenance.models import TechnicianContact
     _require(actor, space.pk)
+    lock_makerspaces((space.pk,), role="write", for_pii=True)
     person = _person(space, values.get("person_id"))
     kind = TechnicianContact.Kind.IN_HOUSE if person is not None else TechnicianContact.Kind.EXTERNAL
     if person is not None and TechnicianContact.objects.filter(makerspace=space, person=person).exists():
@@ -112,13 +114,18 @@ def create_contact(actor, space, values):
 @transaction.atomic
 def update_contact(actor, contact, values):
     from apps.maintenance.models import TechnicianContact
-    contact = TechnicianContact.objects.select_for_update().select_related("makerspace").get(pk=contact.pk)
+    contact = lock_related_makerspaces(
+        TechnicianContact.objects.select_related('makerspace')
+        .filter(pk=contact.pk), role="write",
+    ).select_for_update(of=('self',)).get()
     _require(actor, contact.makerspace_id)
     fields = _clean(values)
-    if "phone" in fields and fields["phone"] != contact.phone:
-        # A new number has not opted in: chat consent was given for the old one.
-        contact.whatsapp_opted_in_at = contact.sms_opted_in_at = None
+    phone_changed = "phone" in fields and fields["phone"] != contact.phone
+    email_changed = "email" in fields and fields["email"] != contact.email
+    if phone_changed:
         fields.update({"whatsapp_opted_in_at": None, "sms_opted_in_at": None})
+    if phone_changed or email_changed:
+        fields.update({"opt_in_digest": "", "opt_in_expires_at": None})
     for name, value in fields.items():
         setattr(contact, name, value)
     if fields:
@@ -134,6 +141,10 @@ def update_contact(actor, contact, values):
 @transaction.atomic
 def archive_contact(actor, contact):
     _require(actor, contact.makerspace_id)
+    lock_makerspaces((contact.makerspace_id,), role="write", for_pii=True)
+    contact = type(contact).objects.select_for_update(of=("self",)).get(
+        pk=contact.pk, makerspace_id=contact.makerspace_id,
+    )
     if not contact.is_archived:
         contact.is_archived = True
         contact.save(update_fields=["is_archived", "updated_at"])
@@ -149,6 +160,7 @@ def withdraw_consent(actor, contact, channel):
     if channel not in field:
         raise ValidationError({"channel": gettext("Withdraw Telegram, WhatsApp or SMS.")})
     from apps.maintenance.models import TechnicianContact
+    lock_makerspaces((contact.makerspace_id,), role="write")
     contact = TechnicianContact.objects.select_for_update().get(pk=contact.pk)  # fix839: lock + fresh read
     touched = [field[channel]]
     setattr(contact, field[channel], None)
@@ -170,6 +182,7 @@ def set_default(actor, space, *, area, contact, machine_type=None, room=None, re
         raise PermissionDenied()
     if contact.makerspace_id != space.pk:
         raise ValidationError({"contact_id": gettext("Choose a technician of this makerspace.")})
+    lock_makerspaces((space.pk,), role="write")
     lookup = {"makerspace": space, "area": area, "machine_type": machine_type if area == areas.MACHINES else None,
               "room": room if area == areas.ROOMS else None, "contact": contact}
     if remove:

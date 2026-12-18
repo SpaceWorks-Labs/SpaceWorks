@@ -7,6 +7,7 @@ immutable record: the ``AdapterEvent`` (needs attention, material runout, sessio
 machine-service workflow every adapter job reports through; offline/recovered are the device state edges
 (``notifications_p2.py``); maintenance due is the maintenance schedule's own notice.
 """
+import logging
 import uuid
 
 from django.core.cache import cache
@@ -18,6 +19,8 @@ from apps.integrations.notification_sources import NotificationSource, register_
 from apps.makerspaces.platform import module_enabled
 from apps.operations.notifications_p2 import body, fanout, revision, safe_notification, scoped, staff_link
 from .models import AdapterAccessLog, AdapterEvent, Device
+
+logger = logging.getLogger(__name__)
 
 EVENT_SOURCE = "devices.adapter_event"
 ACCESS_SOURCE = "devices.adapter_access"
@@ -66,11 +69,11 @@ def _send(row, event, kind, stamp, staff_text, owner=None, owner_text=None):
 
 
 @safe_notification
-def notify_event(row):
+def notify_event(row, owner=None):
     event = EVENTS[row.event_type]
     name = _name(row.binding, row.device)
     if event == "adapter_detection":
-        return _notify_detection(row, name)
+        return _notify_detection(row, name, owner)
     if event == "adapter_attention":
         text = _("%(name)s reported that it needs attention: %(reason)s.") % {
             "name": name, "reason": row.data.get("reason", "")}
@@ -85,18 +88,19 @@ def _job_owner(binding):
         return None
     from apps.machines.models import MachineServiceRequest
     request = MachineServiceRequest.objects.select_related("member", "requester").filter(
-        assigned_machine_id=binding.machine_id, status=MachineServiceRequest.Status.IN_PROGRESS).first()
+        makerspace_id=binding.makerspace_id, assigned_machine_id=binding.machine_id,
+        status=MachineServiceRequest.Status.IN_PROGRESS,
+    ).first()
     return (request.member or request.requester) if request else None
 
 
-def _notify_detection(row, name):
+def _notify_detection(row, name, owner):
     """Staff and the job owner learn of a detection once per binding and kind per five minutes. Never acts."""
     kind = row.data.get("kind", "other")
     if not cache.add(f"adapter-detect-notify:{row.binding_id}:{kind}", 1, DETECTION_WINDOW):
         return None
     pct = int(round(float(row.data.get("confidence", 0)) * 100))
     staff_text = _("%(name)s: %(kind)s detected (%(pct)s%% confidence).") % {"name": name, "kind": kind, "pct": pct}
-    owner = _job_owner(row.binding)
     return _send(row, "adapter_detection", EVENT_SOURCE, row.received_at, staff_text, owner=owner,
                  owner_text=staff_text if owner else None)
 
@@ -116,14 +120,21 @@ def _send_owner(row, session, text):
 
 def on_event(row):
     if row.event_type in EVENTS:
-        notify_event(row)
+        # Capture the job owner before the deferred worker can see the machine's next job.
+        owner = _job_owner(row.binding) if row.event_type == "detection.reported" else None
+        notify_event(row, owner)
 
 
 def on_access(row):
     """Staff learn of a denial once per binding and reason per ten minutes (never a flood from a held-down tag)."""
     if row.allowed or row.reason in ("unknown_credential", "credential_locked", "pin_required"):
         return
-    if cache.add(f"adapter-denied:{row.binding_id}:{row.reason}", 1, DENIED_WINDOW):
+    try:
+        should_notify = cache.add(f"adapter-denied:{row.binding_id}:{row.reason}", 1, DENIED_WINDOW)
+    except Exception:  # noqa: BLE001 - optional notification must not roll back the access decision
+        logger.warning("adapter_access_notification_cache_failed", exc_info=True)
+        return
+    if should_notify:
         notify_access_denied(row)
 
 

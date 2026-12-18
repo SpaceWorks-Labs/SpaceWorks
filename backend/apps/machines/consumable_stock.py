@@ -13,6 +13,7 @@ zero (an item is left untouched) and the shortfall is audited for staff to corre
 import logging
 from decimal import Decimal
 
+from apps.accounts import rbac
 from apps.audit import services as audit
 
 from .consumable_profiles import POOL_UNITS
@@ -34,13 +35,18 @@ def _short(actor, service_request, definition, short):
 
 
 def _draw_pool(service_request, actor, definition, quantity):
-    from .models import MachineConsumableAdjustment, MachineConsumablePool
+    from .consumable_profile_services import pools_for
+    from .models import MachineConsumableAdjustment
     from .service_metering import _apply
-    pool = MachineConsumablePool.objects.select_for_update(of=("self",)).select_related("makerspace").get(
-        pk=definition.consumable_pool_id)
     pool_unit, factor = POOL_UNITS.get(definition.unit, (None, None))
-    if pool_unit != pool.unit or not pool.is_active:
-        logger.warning("machine_profile_pool_mismatch", extra={"definition_id": definition.pk, "pool_id": pool.pk})
+    pool = pools_for(service_request.makerspace_id, definition.machine_type_id).select_for_update(
+        of=("self",),
+    ).select_related("makerspace").filter(pk=definition.consumable_pool_id, unit=pool_unit).first()
+    if pool is None:
+        logger.warning("machine_profile_pool_mismatch", extra={
+            "definition_id": definition.pk, "pool_id": definition.consumable_pool_id,
+        })
+        _short(actor, service_request, definition, quantity)
         return None
     wanted = (Decimal(quantity) * factor).quantize(Decimal("0.01"))
     taken = min(wanted, pool.remaining_grams)
@@ -56,8 +62,14 @@ def _draw_pool(service_request, actor, definition, quantity):
 def _draw_item(service_request, actor, definition, quantity):
     from apps.inventory import availability
     from apps.inventory.availability import InsufficientStock
-    from apps.inventory.models import InventoryProduct
-    product = InventoryProduct.objects.select_for_update().get(pk=definition.product_id)
+    from apps.inventory.models import InventoryProduct, TrackingMode
+    products = rbac.scope_verified_tenant(InventoryProduct.objects.all(), service_request.makerspace_id)
+    product = products.select_for_update().filter(
+        pk=definition.product_id, is_archived=False, tracking_mode=TrackingMode.QUANTITY,
+    ).first()
+    if product is None:
+        _short(actor, service_request, definition, quantity)
+        return None
     try:
         return availability.consume_available(product, int(quantity),
                                               reason=f"Machine job {service_request.pk}: {definition.name}",

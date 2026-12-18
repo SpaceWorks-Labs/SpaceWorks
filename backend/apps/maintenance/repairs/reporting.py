@@ -35,19 +35,22 @@ def _loan(space, pk, member, email_key):
 def loan_subject(space, loan_id, *, member=None, email_key=None, product_id=None, asset_id=None):
     from apps.hardware_requests.models import HardwareRequestItemAsset
     loan = _loan(space, loan_id, member, email_key)
-    items = list(loan.items.select_related("product"))
     if asset_id:
-        link = HardwareRequestItemAsset.objects.filter(request_item__request=loan, asset_id=asset_id).select_related(
-            "asset__product").first()
+        link = HardwareRequestItemAsset.objects.filter(
+            request_item__request=loan, asset_id=asset_id, asset__makerspace=space,
+        ).select_related("asset__product").first()
         if link is None:
             raise ValidationError({"asset_id": gettext("That unit was not part of this loan.")})
         return loan, "inventory_asset", link.asset
-    if product_id is None and len(items) == 1:
-        return loan, "inventory_product", items[0].product
-    match = next((item.product for item in items if item.product_id == product_id), None)
-    if match is None:
+    items = loan.items.select_related("product").filter(product__makerspace=space)
+    if product_id is None:
+        candidates = list(items[:2])
+        item = candidates[0] if len(candidates) == 1 else None
+    else:
+        item = items.filter(product_id=product_id).first()
+    if item is None:
         raise ValidationError({"product_id": gettext("Choose an item that was part of this loan.")})
-    return loan, "inventory_product", match
+    return loan, "inventory_product", item.product
 
 
 def booking_subject(space, booking_id=None, *, token=None, member=None, email=None):

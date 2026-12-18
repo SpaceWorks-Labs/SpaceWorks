@@ -12,19 +12,18 @@ from apps.integrations.notification_catalog import is_notification_enabled
 from apps.integrations.notification_sources import source_eligible
 from apps.integrations.recipients import feature_available
 from apps.makerspaces.servability import is_servable
-
-ROOM_CHANNELS = ("telegram", "slack", "mattermost", "discord", "webhook")
+from apps.integrations.constants import STAFF_ROOM_FANOUT_CHANNELS
 
 
 @transaction.atomic
 def queue_rooms(*, space, feature, event, kind, source, version, subject, scope, context, body, key, staff_context=None):
-    # Serialise repeated fan-out on the domain row, without inventing another model.
-    type(subject).objects.select_for_update().get(pk=subject.pk)
+    # Serialize repeat fan-out at the workflow lock strength. The subject key is never changed.
+    type(subject).objects.select_for_update(no_key=True).get(pk=subject.pk)
     payload = {"equipment_source": kind, "source_id": str(source),
                "revision": version, "context": context, "intent_key": key,
                "scope": scope.as_dict()}
     room_text = render_chat_text(space, feature, event, body, staff_context, audience="staff")
-    for channel in ROOM_CHANNELS:
+    for channel in STAFF_ROOM_FANOUT_CHANNELS:
         if not is_notification_enabled(space, feature, channel):
             continue
         if rbac.scope_notification_policy(NotificationDeliveryLog.objects.all(),

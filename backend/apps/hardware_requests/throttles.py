@@ -13,7 +13,7 @@ from apps.accounts.audit_events import fingerprint
 class _AnonymousIpThrottle(SimpleRateThrottle):
     def get_cache_key(self, request, view):
         user = getattr(request, "user", None)
-        if getattr(user, "is_authenticated", False):
+        if getattr(user, "is_authenticated", False) and not getattr(view, "throttle_signed_in_contacts", False):
             return None
         ident = self.get_ident(request)
         return None if not ident else self.cache_format % {"scope": self.scope, "ident": ident}

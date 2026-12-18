@@ -20,11 +20,15 @@ def model(name):
 
 def prepare(tasks):
     now = timezone.now()
-    for task in tasks:
-        model("CloudTaskState").objects.get_or_create(key=task.key, defaults={
-            "next_due_at": now if task.critical else now + timedelta(minutes=task.minutes),
-        })
-    return {row.key: row for row in model("CloudTaskState").objects.filter(key__in=[t.key for t in tasks])}
+    state = model("CloudTaskState")
+    tasks = {task.key: task for task in tasks}
+    rows = {row.key: row for row in state.objects.filter(key__in=tasks)}
+    missing = [state(key=task.key, next_due_at=now if task.critical else now + timedelta(minutes=task.minutes))
+               for key, task in tasks.items() if key not in rows]
+    if missing:
+        state.objects.bulk_create(missing, ignore_conflicts=True)
+        rows.update((row.key, row) for row in state.objects.filter(key__in=[row.key for row in missing]))
+    return rows
 
 
 @transaction.atomic
@@ -55,6 +59,14 @@ def check_token(row, guard):
     guard.check()
 
 
+def save_checkpoint(row, checkpoint, guard):
+    guard.check()
+    if not model("CloudTaskState").objects.filter(
+        pk=row.pk, token=row.token, generation=row.generation, status="running",
+    ).update(checkpoint=checkpoint):
+        raise GuardLost()
+
+
 @transaction.atomic
 def finish(row, task, *, status, checkpoint=None, code="", guard=None):
     if guard is not None:
@@ -69,7 +81,9 @@ def finish(row, task, *, status, checkpoint=None, code="", guard=None):
     if status == "completed":
         locked.last_completed_at = now
         locked.next_due_at = now + timedelta(minutes=task.minutes)
-    # Deferred/failed work remains due; incomplete pages are never sweep success.
+    if status == "failed":
+        locked.next_due_at = now + timedelta(seconds=30)
+    # Deferred work remains due; incomplete pages are never sweep success.
     locked.save(update_fields=["status", "failure_code", "checkpoint", "last_completed_at", "next_due_at"])
     if status == "completed":
         from django.conf import settings

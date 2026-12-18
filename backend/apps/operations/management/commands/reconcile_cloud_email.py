@@ -2,7 +2,11 @@
 import json
 from pathlib import Path
 
+import logging
+
 from django.core.management.base import BaseCommand, CommandError
+
+logger = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):
@@ -37,6 +41,9 @@ class Command(BaseCommand):
                     refused = True
             if refused:
                 raise ValueError()
-        except Exception:
+        except Exception as exc:
+            logger.warning("cloud_command_refused", extra={
+                "command": "reconcile_cloud_email", "error_type": type(exc).__name__,
+            })
             raise CommandError("Email reconciliation refused; verify exact provider evidence and operator authority.") from None
         self.stdout.write(f"Reservation reconciled: {state}.")

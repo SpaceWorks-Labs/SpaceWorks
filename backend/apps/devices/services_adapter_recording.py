@@ -20,7 +20,7 @@ from django.utils.translation import gettext
 from rest_framework.exceptions import PermissionDenied
 
 from apps.audit import services as audit
-from apps.devices.adapter_access import require_adapters
+from apps.core.lock_order import lock_makerspaces
 from apps.devices.adapters.caps.media_stream import RECORDING
 from apps.devices.models import AdapterArtifact, AdapterWatch
 from apps.devices.services_adapter_cleanup import eligible_retries, record_delete_failure
@@ -72,12 +72,11 @@ def recording_upload(principal, watch_id, body):
     from apps.evidence.storage import StorageUnavailable
     check(RECORDING, body, label="recording")
     content_type = str(body["content_type"]).strip().lower()
-    if content_type not in RECORDING_CONTENT_TYPES:  # a typed 400, like artifacts (errors.md)
+    if content_type not in RECORDING_CONTENT_TYPES:
         raise AdapterError("content_type_not_allowed", "A recording must be video/webm or video/mp4.")
     with transaction.atomic():
-        watch = _adapter_watch(principal, watch_id)
+        watch = _adapter_watch(principal, watch_id, child=RECORDING_SWITCH)
         _live(watch)
-        require_adapters(watch.makerspace_id, RECORDING_SWITCH)
         if not watch.record:
             raise PermissionDenied(gettext("Recording was not requested for this watch."))
         if watch.recording_key:
@@ -127,9 +126,11 @@ def _purge_recording(watch, now):
             return 0
         purge_upload(watch.recording_key)  # final AND staging, every version, confirmed
         with transaction.atomic():
-            updated = due_recordings(now).filter(pk=watch.pk, recording_key=watch.recording_key).update(
-                recording_purged_at=now,
-            )
+            # Retention still expires bytes after module disable. Serialize the DB writes against purge.
+            lock_makerspaces((watch.makerspace_id,), role="write")
+            updated = due_recordings(now).filter(
+                pk=watch.pk, makerspace_id=watch.makerspace_id, recording_key=watch.recording_key,
+            ).update(recording_purged_at=now)
             if updated:
                 StorageQuotaReservation.objects.filter(
                     makerspace_id=watch.makerspace_id, object_key=watch.recording_key, converted=False,
@@ -147,13 +148,11 @@ def purge_recordings(now=None, space_id=None):
         rows = rows.filter(makerspace_id=space_id)
     ready = eligible_retries(rows, "recording_purge_attempted_at", now).order_by("recording_expires_at", "pk")
     done = 0
-    for watch in ready.iterator(chunk_size=200):
+    for watch in ready[:200].iterator(chunk_size=200):
         try:
             done += _purge_recording(watch, now)
         except Exception:
             logger.warning("adapter_recording_purge_failed", extra={"watch_id": str(watch.pk)}, exc_info=True)
             record_delete_failure(rows, watch, field="recording_purge_attempted_at",
                                   action="devices.adapter_watch_recording_purge_failed", id_field="watch_id", now=now)
-        if done >= 200:
-            break
     return done

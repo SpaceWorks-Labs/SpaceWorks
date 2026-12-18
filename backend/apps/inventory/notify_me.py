@@ -2,12 +2,15 @@
 
 from django.utils.translation import gettext
 from django.db import transaction
+from django.db.models import F
 from django.db.models import CharField, Value
 from django.db.models.functions import Cast, Concat
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspaces
 from apps.accounts import rbac
+from apps.accounts.bare_lookup import get_or_bare_404
 from apps.audit.services import record
 from apps.makerspaces.platform import feature_enabled
 from apps.operations.reminder_types import ReminderMessage, ReminderSource, ReminderSubject
@@ -29,10 +32,15 @@ def subscribe(product, user):
         from apps.makerspaces.guards import feature_off
         raise feature_off("inventory.notify_when_back", "Notify-me is turned off.")
     # Same lock as quantity writes: a return cannot slip between eligibility and watch.
-    product = rbac.scope_public_catalogue(
+    lock_makerspaces((product.makerspace_id,), role="write")
+    products = rbac.scope_public_catalogue(
         type(product).objects.select_for_update(), product.makerspace,
-    ).get(pk=product.pk, is_public=True, is_archived=False)
-    from .notifications_p2 import public_availability
+    )
+    product = get_or_bare_404(products, pk=product.pk, is_public=True, is_archived=False)
+    from .notifications_p2 import public_availability, watch_audience_allowed
+    if not watch_audience_allowed(user, product.makerspace, product.pk):
+        from django.http import Http404
+        raise Http404
     if not public_availability(product):
         raise ValidationError({"detail": gettext("Availability is not public for this item.")})
     if product.available_quantity > 0:
@@ -54,17 +62,19 @@ def subscribe(product, user):
 @transaction.atomic
 def unsubscribe(product, user):
     require_active_member(user, product.makerspace)
+    lock_makerspaces((product.makerspace_id,), role="write")
     removed, _ = tenant_watches(product.makerspace).filter(product=product, user=user).delete()
     if removed:  # deleting nothing changed nothing, so it leaves no audit entry
         record(user, "inventory.watch_unsubscribed", makerspace=product.makerspace, target=product)
 
 
 def availability_rose(product, previous):
+    from .notifications_p2 import public_availability
+
     if product.available_quantity <= 0:
         tenant_watches(product.makerspace).filter(product=product, notified_at__isnull=True).update(ready_at=None)
         return
-    if (previous > 0 or product.available_quantity <= 0
-            or not product.is_public or product.is_archived or product.public_availability_mode == "hidden"
+    if (previous > 0 or not public_availability(product)
             or not feature_enabled(product.makerspace, "inventory.notify_when_back")):
         return
     # Latch only the first rise. No count or borrower identity enters the notification.
@@ -77,7 +87,9 @@ def watches(space):
         InventoryWatch.objects.select_related("user", "product", "makerspace"),
         makerspace_id=space.pk,
     ).filter(ready_at__isnull=False, notified_at__isnull=True,
-             product__is_public=True, product__is_archived=False, product__available_quantity__gt=0).exclude(product__public_availability_mode="hidden")
+             product__is_public=True, product__is_archived=False, product__event_only=False,
+             product__is_consumable=False, product__makerspace_id=F("makerspace_id"),
+             product__available_quantity__gt=0).exclude(product__public_availability_mode="hidden")
 
 
 def discover(space, now, limit, local_tz):
@@ -96,6 +108,8 @@ def current(space, reminder, *, lock=False):
 
 
 def build(space, reminder, now, local_tz):
+    from .notifications_p2 import watch_audience_allowed
+
     row = current(space, reminder)
     if row is None or row.ready_at != reminder.due_at:
         return None
@@ -103,11 +117,14 @@ def build(space, reminder, now, local_tz):
         require_active_member(row.user, space)
     except (MemberPresenceRequired, WaiverAcceptanceRequired):
         return None
+    if not watch_audience_allowed(row.user, space, row.product_id):
+        return None
     return ReminderMessage(row.product.name, "available", "An item you follow is available again.")
 
 
 @transaction.atomic
 def dispatch(space, reminder, message, now, local_tz):
+    lock_makerspaces((space.pk,), role="write", for_pii=True)
     row = current(space, reminder, lock=True)
     if row is None:
         return None

@@ -19,6 +19,7 @@ unit of an already-overdue loan (it is late, so it is not counted on).
 """
 from django.db.models import F, Sum
 from django.utils import timezone
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 
 def window_availability(products, starts_at, ends_at, *, now=None):
@@ -34,7 +35,7 @@ def window_availability(products, starts_at, ends_at, *, now=None):
     if starts_at > now:
         rows = (HardwareRequestItem.objects
                 .filter(product_id__in=[row.pk for row in products],
-                        request__status__in=("issued", "partially_returned"),
+                        request__status__in=ACTIVE_LOAN_STATUSES,
                         request__return_due_at__gte=now, request__return_due_at__lte=starts_at)
                 .values("product_id")
                 .annotate(out=Sum(F("issued_quantity") - F("returned_quantity")

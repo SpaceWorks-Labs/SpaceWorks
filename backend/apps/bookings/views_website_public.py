@@ -28,19 +28,22 @@ class PublicWebsiteBase(APIView):
 
 
 class PublicBookingResourceView(PublicWebsiteBase):
-    @extend_schema(tags=["Public booking website"], auth=[], responses={200: PublicBookingResourceSerializer, **ERRORS})
+    @extend_schema(summary="Get a public booking resource",
+                   tags=["Public booking website"], auth=[], responses={200: PublicBookingResourceSerializer, **ERRORS})
     def get(self, request, makerspace_slug, public_token):
         return Response(PublicBookingResourceSerializer(detail(resolve(makerspace_slug, public_token))).data)
 
 
 class PublicBookingWebsiteView(PublicWebsiteBase):
-    @extend_schema(tags=["Public booking website"], auth=[], responses={200: BookingWebsiteSerializer, **ERRORS})
+    @extend_schema(summary="Get a published booking website",
+                   tags=["Public booking website"], auth=[], responses={200: BookingWebsiteSerializer, **ERRORS})
     def get(self, request, makerspace_slug, public_token):
         return Response(BookingWebsiteSerializer(project(resolve(makerspace_slug, public_token), public=True)).data)
 
 
 class PublicBookingWebsiteImageView(PublicWebsiteBase):
-    @extend_schema(tags=["Public booking website"], auth=[], responses={(200, "image/webp"): OpenApiResponse(bytes, description="Live-gated released WebP image."), **ERRORS})
+    @extend_schema(summary="Get a published booking website image",
+                   tags=["Public booking website"], auth=[], responses={(200, "image/webp"): OpenApiResponse(bytes, description="Live-gated released WebP image."), **ERRORS})
     def get(self, request, makerspace_slug, public_token, asset_id):
         page = visible_page(resolve(makerspace_slug, public_token))
         asset = get_object_or_404(page.assets.filter(

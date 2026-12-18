@@ -14,6 +14,7 @@ from collections import defaultdict
 from decimal import Decimal
 
 from apps.accounts.models import User
+from apps.makerspaces.local_time import to_local
 from apps.operations.report_types import ReportResult
 from apps.operations.reports_finance_sources import finance_window
 
@@ -47,6 +48,8 @@ def _collectors(space, end, actor=None):
         table[(user_id, currency)]["refunded_cash"] += amount
     handovers = LedgerEntry.objects.filter(makerspace=space, source_kind=SOURCE_KIND, voided_at__isnull=True,
                                            reference__startswith=REFERENCE_PREFIX)
+    if end is not None:
+        handovers = handovers.filter(entry_date__lt=to_local(space, end).date())
     for reference, currency, amount in handovers.values_list("reference", "currency", "amount"):
         user_id = reference[len(REFERENCE_PREFIX):]
         if user_id.isdigit() and (payers is None or int(user_id) == actor.pk):

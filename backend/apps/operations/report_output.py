@@ -13,7 +13,7 @@ META_FIELDS = frozenset({
     "source", "grain", "rollup_through", "definition", "limitations", "history",
     "observed_at", "money_dates", "legacy_dates", "owed", "calendar", "tax",
     "basis", "row_cap", "arrival_counts_available",
-    "context_dimensions_available",
+    "context_dimensions_available", "scope", "scope_note", "period_start", "period_end",
 })
 # The one non-scalar meta key: makerspace ids a platform report may drill into (ids only, never names).
 ID_LIST_META_FIELDS = frozenset({"space_ids"})

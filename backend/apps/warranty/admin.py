@@ -1,6 +1,8 @@
 from django.contrib import admin
+from django.db import transaction
 from unfold.admin import ModelAdmin
 
+from apps.core.lock_order import lock_makerspaces
 from apps.separability.tombstones import app_is_tombstoned
 from apps.warranty.models import Warranty, WarrantyDocument
 from config.admin_access import SuperuserOnlyModelAdmin
@@ -8,6 +10,11 @@ from django.utils.translation import gettext_lazy
 
 
 class WarrantyAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
+    @transaction.atomic
+    def delete_queryset(self, request, queryset):
+        lock_makerspaces(queryset.values_list("makerspace_id", flat=True), role="write", using=queryset.db, serialize=True)
+        super().delete_queryset(request, queryset)
+
     list_display = (
         "id",
         "makerspace",
@@ -40,6 +47,12 @@ class WarrantyAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
 
 
 class WarrantyDocumentAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
+    @transaction.atomic
+    def delete_queryset(self, request, queryset):
+        lock_makerspaces(queryset.values_list("warranty__makerspace_id", flat=True), role="write",
+                         using=queryset.db, serialize=True)
+        super().delete_queryset(request, queryset)
+
     list_display = ("id", "warranty", "original_filename", "content_type", "size_bytes", "created_at")
     list_filter = ("content_type",)
     search_fields = ("original_filename", "object_key", "warranty__vendor_name")

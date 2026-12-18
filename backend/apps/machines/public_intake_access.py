@@ -33,8 +33,9 @@ def require_public_machine_requester(user, makerspace):
     return require_member_or_guest(user, makerspace)  # decision 223: a live guest pass is admitted too
 
 
-def require_guest_job(active, user, makerspace, machine_type):
+def require_guest_job(active, user, makerspace, machine_type, *, machine=None):
     """A pass holder's job intake follows the machine mode (supervised use is never a job)."""
     if active.guest_pass is not None:
         from apps.machines.guest_access import require_guest_machine
-        require_guest_machine(active.guest_pass, user, makerspace, machine_type=machine_type, surface="job")
+        require_guest_machine(active.guest_pass, user, makerspace, machine=machine,
+                              machine_type=machine_type, surface="job")

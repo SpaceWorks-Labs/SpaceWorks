@@ -77,7 +77,8 @@ def _staff_space(actor, makerspace_id):
 
 
 def _staff_incident(actor, pk, *, read_only=False):
-    row = Incident.objects.select_related("makerspace", "reporter", "involved_user").filter(pk=pk).first()
+    rows = Incident.objects.select_related("makerspace", "reporter", "involved_user").filter(pk=pk)
+    row = servable_queryset(rows, relation="makerspace").first()
     if row is None:
         raise NotFound()  # bare: a missing id reads exactly like a foreign one (existence oracle, GAP-MACH2)
     if not (scope.can_read(actor, row) if read_only else scope.can_triage(actor, row)):
@@ -113,8 +114,10 @@ class IncidentListView(APIView):
             if request.query_params.get(name):
                 rows = rows.filter(**{name: request.query_params[name]})
         for name, lookup in SUBJECT_FILTERS.items():
-            if str(request.query_params.get(name, "")).isdigit():
-                rows = rows.filter(**{lookup: int(request.query_params[name])})
+            value = request.query_params.get(name, "")
+            if value.isdecimal():
+                digits = value.lstrip("0") or "0"
+                rows = rows.none() if len(digits) > 19 else rows.filter(**{lookup: int(digits)})
         rows = rows.distinct()
         return _page(request, self, rows.prefetch_related("actions__assignee"), IncidentSerializer)
 
@@ -211,5 +214,5 @@ class MemberIncidentView(APIView):
         space = self._space(makerspace_id)
         serializer = MemberIncidentReportSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        incident = services.report(request.user, space, **_fields(serializer.validated_data, space))
+        incident = services.report(request.user, space, as_member=True, **_fields(serializer.validated_data, space))
         return Response(MemberIncidentSerializer(incident).data, status=status.HTTP_201_CREATED)

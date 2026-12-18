@@ -2,6 +2,7 @@ from ._seed_demo_fixtures import seed_machine_service, seed_staff, seed_user
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 
 from apps.accounts.models import User
 from apps.apiclients.models import ApiClient
@@ -69,7 +70,18 @@ class Command(BaseCommand):
             raise CommandError(
                 "seed_demo requires DEBUG=True or the explicit --allow-production-demo flag."
             )
-        password = options["password"]
+        fresh_only = getattr(settings, "DEMO_SEED_FRESH_ONLY", False)
+        if fresh_only:
+            users = {"superadmin", *(spec["manager"] for spec in DEMO_SPACES),
+                     *(f"{spec['slug']}_member" for spec in DEMO_SPACES)}
+            slugs = {spec["slug"] for spec in DEMO_SPACES}
+            if User.objects.filter(username__in=users).exists() or Makerspace.objects.filter(slug__in=slugs).exists():
+                raise CommandError("Demo seed refused because a demo account or space already exists.")
+            with transaction.atomic():
+                return self._seed(options["password"], fresh_only=True)
+        return self._seed(options["password"])
+
+    def _seed(self, password, *, fresh_only=False):
         superadmin = self._user(
             "superadmin",
             "superadmin@makerspace.local",
@@ -77,14 +89,17 @@ class Command(BaseCommand):
             User.Role.SUPERADMIN,
             is_staff=True,
             is_superuser=True,
+            fresh_only=fresh_only,
         )
 
         spaces_created = 0
         products_written = 0
         assets_written = 0
         machine_services_written = 0
+        people = []
+        write_space = Makerspace.objects.get_or_create if fresh_only else Makerspace.objects.update_or_create
         for spec in DEMO_SPACES:
-            makerspace, created = Makerspace.objects.update_or_create(
+            makerspace, created = write_space(
                 slug=spec["slug"],
                 defaults={
                     "name": spec["name"],
@@ -93,6 +108,8 @@ class Command(BaseCommand):
                     "created_by": superadmin,
                 },
             )
+            if fresh_only and not created:
+                raise CommandError(f"Demo seed refused because space {spec['slug']!r} already exists.")
             spaces_created += int(created)
             # Modules are opt-in, so a freshly created makerspace starts core-only and
             # the machine-service seed below would hit `require_module` and abort the
@@ -102,18 +119,23 @@ class Command(BaseCommand):
             if created:
                 apply_profile(makerspace, EVERYTHING, actor=superadmin)
             ensure_default_categories(makerspace)
-            seed_staff(makerspace, superadmin, spec["manager"], password)
+            staff = seed_staff(makerspace, superadmin, spec["manager"], password, fresh_only=fresh_only)
             member = self._user(f"{makerspace.slug}_member", f"{makerspace.slug}-member@makerspace.local",
-                                password, User.Role.REQUESTER)
+                                password, User.Role.REQUESTER, fresh_only=fresh_only)
+            people.extend((staff, member))
             box = self._box(makerspace, "Starter Inventory", spec["location"])
             products_written += self._products(makerspace, box)
             assets_written += self._assets(makerspace, box)
             machine_services_written += self._machine_service(makerspace, member)
 
-        self._sync_legacy_hmac_client()
-        # Decision 308: a personal account without a username handle is blocked from every write (403
-        # `handle_required`), so a fresh seed gives each account one (see operations/seed_handles.py).
-        claim_seeded_handles()
+        if fresh_only:
+            from apps.makerspaces.public_profile_handles import claim_for_signup
+
+            for person in people:
+                claim_for_signup(person)
+        else:
+            self._sync_legacy_hmac_client()
+            claim_seeded_handles()
         self.stdout.write(
             self.style.SUCCESS(
                 "Seeded demo data: "
@@ -124,7 +146,8 @@ class Command(BaseCommand):
                 "Accounts: superadmin, alpha_manager, beta_manager, gamma_manager."
             )
         )
-        self.stdout.write(self.style.WARNING(f"Demo password for all accounts: {password}"))
+        if not fresh_only:
+            self.stdout.write(self.style.WARNING(f"Demo password for all accounts: {password}"))
 
     _user = staticmethod(seed_user)
 

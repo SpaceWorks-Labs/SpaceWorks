@@ -75,7 +75,7 @@ def used_minutes(term, kind):
 
 
 def live_consumption(booking):
-    """The booking's un-reversed consume row, if any (at most one by constraint)."""
+    """The booking's un-reversed consume row, if any, under the booking's writer locks."""
     reversed_ids = IncludedHoursUsage.objects.filter(booking=booking, entry=REVERSE).values("reverses_id")
     return IncludedHoursUsage.objects.filter(booking=booking, entry=CONSUME).exclude(
         pk__in=reversed_ids).select_related("term__plan").order_by("-generation").first()

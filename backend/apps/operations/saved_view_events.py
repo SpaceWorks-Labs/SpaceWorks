@@ -39,12 +39,13 @@ def authorize(actor, space, entity, state):
 def check_quota(space, owner, entity, event_id, *, exclude_pk=None):
     from apps.managed_hosting.extra_quotas import check_scoped_quota  # `saved_views`: per person and list
     from .models_saved_views import SavedView
-    rows = SavedView.objects.filter(makerspace=space, owner=owner, entity=entity, state__event=str(event_id))
+    rows = SavedView.objects.filter(makerspace=space, owner=owner, entity=entity,
+                                    state__event__regex=rf"^0*{event_id}$")
     check_scoped_quota(space, "saved_views", rows.exclude(pk=exclude_pk).count() if exclude_pk else rows.count())
 
 
 def narrow(rows, event_param):
     """Event-scoped views show only for their event; space-wide lists never include them."""
     if event_param:
-        return rows.filter(state__event=str(event_param))
+        return rows.filter(state__event__regex=rf"^0*{event_param}$")
     return rows.exclude(state__has_key=KEY)

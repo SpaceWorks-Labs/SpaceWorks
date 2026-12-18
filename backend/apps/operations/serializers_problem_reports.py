@@ -45,6 +45,7 @@ class AccountabilityTruncationSerializer(serializers.Serializer):
     repeat_offenders = serializers.BooleanField()
     overdue = serializers.BooleanField()
     problem_reports = serializers.BooleanField()
+    restrictions = serializers.BooleanField()
 
 
 class AccountabilityReportSerializer(serializers.Serializer):

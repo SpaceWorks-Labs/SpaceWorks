@@ -12,14 +12,16 @@ listed once, by the tool loan's own due time, exactly as `dashboard_due_back` co
 """
 
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.accounts import rbac
 from apps.makerspaces.platform import feature_enabled
 from apps.operations.schedule import LAYERS, MAX_ENTRIES, build_schedule, entry, parse_window
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 LOANS = "loans"
 ALL_LAYERS = (*LAYERS, LOANS)
-OPEN_STATUSES = ("issued", "partially_returned")
+OPEN_STATUSES = ACTIVE_LOAN_STATUSES
 
 
 def loans_available(actor, space):
@@ -31,7 +33,7 @@ def _label(request):
     """`(title, ledger search)`: the first item's name finds the loan on the Ledger."""
     names = [item.product.name for item in request.items.all()]
     if not names:
-        return f"Loan #{request.pk}", ""
+        return gettext("Loan #{id}").format(id=request.pk), ""
     return (names[0] if len(names) == 1 else f"{names[0]} +{len(names) - 1}"), names[0]
 
 
@@ -43,10 +45,10 @@ def loan_rows(actor, space, low, high, now):
     requests = rbac.scope_by_makerspace(actor, HardwareRequest.objects.filter(
         makerspace=space, status__in=OPEN_STATUSES, return_due_at__gte=low, return_due_at__lt=high,
     )).exclude(pk__in=direct.values("request_id")).prefetch_related("items__product")
-    rows = [(request.return_due_at, request.pk, *_label(request)) for request in requests[:MAX_ENTRIES]]
+    rows = [(request.return_due_at, request.pk, *_label(request)) for request in requests.order_by("return_due_at", "pk")[:MAX_ENTRIES]]
     rows += [(loan.due_at, loan.request_id, loan.target_label, loan.target_label)
-             for loan in direct.filter(due_at__gte=low, due_at__lt=high)[:MAX_ENTRIES]]
-    return [entry(LOANS, "lending", request_id, f"Due back: {label}", due, due,
+             for loan in direct.filter(due_at__gte=low, due_at__lt=high).order_by("due_at", "request_id")[:MAX_ENTRIES]]
+    return [entry(LOANS, "lending", request_id, gettext("Due back: {label}").format(label=label), due, due,
                   "overdue" if due < now else "due", "ledger", **({"q": search} if search else {}))
             for due, request_id, label, search in sorted(rows, key=lambda row: (row[0], row[1]))]
 

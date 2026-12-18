@@ -46,7 +46,8 @@ class _Base(APIView):
 
 
 def _session(request, pk):
-    row = SupervisedSession.objects.select_related("makerspace", "machine__machine_type", "instructor").filter(pk=pk).first()
+    rows = SupervisedSession.objects.select_related("makerspace", "machine__machine_type", "instructor").filter(pk=pk)
+    row = servable_queryset(rows, relation="makerspace").first()
     if row is None:
         raise NotFound()  # bare, like the foreign-id refusal below: a missing id must not read differently (GAP-MACH2B)
     if row.instructor_id != request.user.pk and not access.can_manage_machine(request.user, row.machine):
@@ -67,7 +68,7 @@ def supervisee_pool(session):
         makerspace=session.makerspace, ended_at__isnull=True, expires_at__gt=timezone.now()).values("account_id"))
     if session.event_id and module_enabled(session.makerspace, "events"):  # decision 218: Events off, no registrants
         pool |= Q(pk__in=EventRegistration.objects.filter(
-            event_id=session.event_id, member__isnull=False,
+            event_id=session.event_id, event__makerspace_id=session.makerspace_id, member__isnull=False,
             status__in=[EventRegistration.Status.REGISTERED, EventRegistration.Status.ATTENDED],
         ).values("member_id"))
     return pool
@@ -116,18 +117,17 @@ class SupervisedSessionListView(_Base):
         supervised.require_supervised(space)
         rows = SupervisedSession.objects.filter(makerspace=space).select_related("machine", "instructor")
         rows = rows.prefetch_related("participants__user", "uses")
-        led = rows.filter(instructor=request.user)
-        managed = [row.pk for row in rows.exclude(instructor=request.user)
-                   if access.can_manage_machine(request.user, row.machine)]
-        rows = rows.filter(pk__in=[*led.values_list("pk", flat=True), *managed])
+        managed = access.scope_manageable_machines_for_actor(request.user, Machine.objects.filter(makerspace=space))
+        rows = rows.filter(Q(instructor=request.user) | Q(machine_id__in=managed.values("pk")))
         wanted = request.query_params.get("status")
         if wanted in {"open", "closed"}:
             rows = rows.filter(closed_at__isnull=wanted == "open")
         machine = request.query_params.get("machine")
         if machine:
-            if not machine.isdecimal() or not 0 < int(machine) <= 9223372036854775807:
+            digits = machine.lstrip("0")
+            if not digits.isdecimal() or len(digits) > 19 or int(digits) > 9223372036854775807:
                 raise ValidationError({"machine": gettext("Choose a valid machine.")})
-            rows = rows.filter(machine_id=int(machine))
+            rows = rows.filter(machine_id=int(digits))
         paginator = PageNumberPagination()
         paginator.page_size = 24
         page = paginator.paginate_queryset(rows, request, view=self)

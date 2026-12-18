@@ -9,7 +9,9 @@ from rest_framework import serializers
 from rest_framework.pagination import PageNumberPagination
 
 from apps.inventory import public_image_storage
+from apps.inventory.availability import outstanding_request_items
 from apps.inventory.requestable_products import requestable_products
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 
 class RequestableProductSerializer(serializers.Serializer):
@@ -49,13 +51,15 @@ class PickerPage(PageNumberPagination):
     page_size = 24
 
 
-def _due_back(products):
+def _due_back(products, makerspace_id):
     from django.db.models import Min
     from apps.hardware_requests.models import HardwareRequestItem
-    rows = HardwareRequestItem.objects.filter(
+    items = HardwareRequestItem.objects.filter(
         product_id__in=[product.pk for product in products],
-        request__status__in=("issued", "partially_returned"), request__return_due_at__isnull=False,
-    ).values("product_id").annotate(first=Min("request__return_due_at"))
+        request__makerspace_id=makerspace_id,
+        request__status__in=ACTIVE_LOAN_STATUSES, request__return_due_at__isnull=False,
+    )
+    rows = outstanding_request_items(items).values("product_id").annotate(first=Min("request__return_due_at"))
     return {row["product_id"]: row["first"] for row in rows}
 
 
@@ -63,5 +67,5 @@ def product_page(request, maker, *, availability=False, event_context=False):
     rows = requestable_products(maker, event_context=event_context).order_by("pk")
     paginator = PickerPage()
     page = paginator.paginate_queryset(rows, request)
-    context = {"due_back": _due_back(page)} if availability else {}
+    context = {"due_back": _due_back(page, maker.pk)} if availability else {}
     return paginator.get_paginated_response(RequestableProductSerializer(page, many=True, context=context).data)

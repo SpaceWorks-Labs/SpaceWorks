@@ -8,6 +8,7 @@ non-voided `LedgerEntry` rows. Amounts stay Decimal and are returned as strings.
 """
 
 from collections import defaultdict
+import logging
 from datetime import timedelta
 from decimal import Decimal
 
@@ -103,7 +104,10 @@ def money_section(spaces, window):
         return None
     table = collect_money(on, window)
     currencies = []
-    for currency in sorted(table):
+    valid = [currency for currency in table if isinstance(currency, str) and currency]
+    if len(valid) != len(table):
+        logging.getLogger(__name__).warning("platform_overview_invalid_currency")
+    for currency in sorted(valid):
         per_space = table[currency]
         rows = [{"makerspace_id": space_id, **_figures(per_space[space_id])}
                 for space_id in on if per_space.get(space_id)]

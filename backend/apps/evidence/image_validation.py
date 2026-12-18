@@ -17,7 +17,7 @@ def image_mime_from_bytes(data):
                 return None
             detected = IMAGE_MIME_BY_FORMAT.get(image.format)
             image.verify()
-    except (OSError, Image.DecompressionBombError, Image.DecompressionBombWarning):
+    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError, Image.DecompressionBombWarning):
         return None
     return detected
 

@@ -3,6 +3,7 @@ from django.db import transaction
 from unfold.admin import ModelAdmin
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.procurement.models import ToBuyItem, ToBuyReceipt
 from apps.separability.tombstones import app_is_tombstoned
 from config.admin_access import SuperuserOnlyModelAdmin
@@ -62,6 +63,12 @@ class ToBuyItemAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
 
 
 class ToBuyReceiptAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
+    @transaction.atomic
+    def delete_queryset(self, request, queryset):
+        lock_makerspaces(queryset.values_list("to_buy_item__makerspace_id", flat=True), role="write",
+                         using=queryset.db, serialize=True)
+        super().delete_queryset(request, queryset)
+
     list_display = ("id", "to_buy_item", "uploaded_by", "created_at")
     search_fields = ("object_key", "to_buy_item__name", "to_buy_item__makerspace__name")
     readonly_fields = ("to_buy_item", "object_key", "uploaded_by", "created_at")

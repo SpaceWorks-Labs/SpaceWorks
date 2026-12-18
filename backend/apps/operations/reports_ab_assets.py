@@ -11,6 +11,7 @@ from apps.operations.report_types import ReportNotFound
 from apps.operations.reports_ab_common import (
     calendar_range, dated, hours, percent, result, spaces, window,
 )
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 
 ASSET_FIELDS = ("asset_id", "product_id", "product_name", "times_lent", "days_on_loan",
@@ -62,6 +63,14 @@ def build_asset_usage(makerspace_id, *, limit=None, date_range=None):
     return result(ASSET_FIELDS, rows, makerspace_id, limit)
 
 
+def scope_loan_members(rows, actor, space_id, lookup="requester_id"):
+    from apps.accounts import rbac
+    from apps.makerspaces.member_unit_scope import narrow_user_queryset
+    for action in (rbac.Action.VIEW_INVENTORY, rbac.Action.VIEW_AUDIT):
+        rows = narrow_user_queryset(rows, actor, space_id, lookup, action)
+    return rows
+
+
 def build_longest_loans(makerspace_id, *, limit=None, date_range=None, actor=None):
     if makerspace_id is None:
         raise ReportNotFound()
@@ -72,7 +81,7 @@ def build_longest_loans(makerspace_id, *, limit=None, date_range=None, actor=Non
         qs = apply_range(HardwareRequest.objects.filter(makerspace=space, issued_at__isnull=False),
                          "issued_at", calendar_range(date_range, space)).select_related("requester")
         end = timezone.now()
-        for request in qs.iterator():
+        for request in scope_loan_members(qs, actor, space.pk).iterator():
             records.append(dict(request_id=request.pk, holder=requester_label(request), status=request.status,
                 issued_at=request.issued_at, closed_at=request.closed_at,
                 loan_days=round(hours(request.issued_at, request.closed_at or end) / 24, 2)))
@@ -95,8 +104,8 @@ def build_overdue_loans(makerspace_id, *, limit=None, date_range=None, grain="da
         qs = dated(HardwareRequest.objects.filter(makerspace=space, issued_at__isnull=False,
                                                    return_due_at__isnull=False),
                    "return_due_at", space, date_range, grain).select_related("requester")
-        for request in qs.iterator():
-            open_loan = request.status in ("issued", "partially_returned")
+        for request in scope_loan_members(qs, actor, space.pk).iterator():
+            open_loan = request.status in ACTIVE_LOAN_STATUSES
             overdue = open_loan and request.return_due_at < now
             period = request.report_period.date()
             groups[period][0] += int(open_loan)

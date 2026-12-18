@@ -49,8 +49,9 @@ class StocktakeListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         makerspace_id = self.kwargs["makerspace_id"]
+        gate_local_action(self.request.user, rbac.Action.VIEW_INVENTORY, Makerspace.objects.all(),
+                          field="id", pk=makerspace_id, before=lambda sid: require_module(sid, "stocktake"))
         require_module(makerspace_id, "stocktake")
-        require_action(self.request.user, rbac.Action.VIEW_INVENTORY, makerspace_id)
         queryset = rbac.scope_by_action(self.request.user, rbac.Action.VIEW_INVENTORY, StocktakeSession.objects.all()).filter(makerspace_id=makerspace_id)
         status_value = self.request.query_params.get("status", "")
         if status_value:

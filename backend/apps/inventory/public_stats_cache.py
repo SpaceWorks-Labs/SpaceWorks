@@ -26,22 +26,34 @@ def _pointer(makerspace_id):
 
 
 def _key(makerspace):
-    from apps.inventory.public_stats_hardware import _public_exact_count_products, _public_products
-    from apps.makerspaces.editions import current_edition
+    from apps.inventory.public_stats_hardware import _public_products
+    from apps.makerspaces.editions import current_edition, public_surface_available
+    from apps.makerspaces.platform import module_enabled
     from apps.makerspaces.public_stats_catalogue import source_available
     from apps.makerspaces.public_stats_settings import read_config
 
     # The deployment edition hides whole sections, so it is part of the key too.
     parts = [current_edition().key, *(repr(getattr(makerspace, name, None)) for name in _FIELDS)]
     parts += [",".join(sorted(makerspace.enabled_modules or [])), ",".join(sorted(makerspace.enabled_features or []))]
-    if "lending" in read_config(makerspace)["sections"] and source_available(makerspace, "lending.library"):
-        products = _public_exact_count_products(_public_products(makerspace))
-        # A visibility edit must hide cached loan rows immediately, even when
-        # no makerspace setting changed and the activity TTL has time left.
-        ids = products.order_by("pk").values_list("pk", flat=True).iterator()
-        parts.append(",".join(map(str, ids)))
-    digest = hashlib.sha256("|".join(parts).encode()).hexdigest()[:16]
-    return f"{_pointer(makerspace.pk)}:{digest}"
+    digest = hashlib.sha256("|".join(parts).encode())
+    sections = read_config(makerspace)["sections"]
+    if "lending" in sections and source_available(makerspace, "lending.library"):
+        # Both name-only library rows and quantity-bearing rows depend on item visibility.
+        products = _public_products(makerspace).order_by("pk").values_list(
+            "pk", "public_availability_mode", "show_public_count", "event_only",
+        )
+        for pk, mode, show_count, event_only in products.iterator(chunk_size=500):
+            digest.update(f"|{pk}:{mode}:{int(show_count)}:{int(event_only)}".encode())
+    if "events" in sections and public_surface_available("events") and module_enabled(makerspace, "events"):
+        from .public_stats_events import UPCOMING_LIMIT, listed_upcoming
+
+        cards = listed_upcoming(makerspace).values_list(
+            "pk", "public_token", "title", "starts_at", "ends_at", "image_key", "series__image_key",
+            "series_override_fields",
+        )[:UPCOMING_LIMIT]
+        for card in cards:
+            digest.update(repr(card).encode())
+    return f"{_pointer(makerspace.pk)}:{digest.hexdigest()[:16]}"
 
 
 def cached(makerspace, build):

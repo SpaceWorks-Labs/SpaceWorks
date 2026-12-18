@@ -4,7 +4,16 @@ A manual read is authorized by the reader's own action; background fan-out has n
 reader, so it uses the scheduled-work eligibility instead.
 """
 
+from django.conf import settings
+
 from apps.accounts import rbac
+
+
+def membership_history_action():
+    """Opt in to the membership action declared by the growth and retention reports."""
+    if getattr(settings, "MEMBERSHIP_HISTORY_REPORTS_USE_MANAGE_MEMBERS", False):
+        return rbac.Action.MANAGE_MEMBERS
+    return rbac.Action.VIEW_AUDIT
 
 
 def report_queryset(queryset, space_id, action, *, actor=None, field="makerspace_id"):

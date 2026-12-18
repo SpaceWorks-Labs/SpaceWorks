@@ -136,9 +136,12 @@ class Timeline:
                 "active_machine_count": machines,
                 "missing_estimate_count": self._running_missing.get(job.scope, 0) + missing + own}
 
-    def _eligible(self, scope):
-        if scope.machine_id is not None:
-            return [scope.machine_id] if scope.machine_id in self.lanes else []
+    def _eligible(self, scope, machine_id=None):
+        if machine_id is None:
+            machine_id = scope.machine_id
+        if machine_id is not None:
+            machine = self.machines.get(machine_id)
+            return [machine_id] if machine_id in self.lanes and machine.group == scope.group else []
         return sorted(mid for mid, row in self.machines.items()
                       if row.group == scope.group and mid in self.lanes)
 
@@ -160,15 +163,12 @@ class Timeline:
         """Return (machine id | None, start | None, reasons). None start means withheld."""
         if not scope.is_active:
             return None, None, {INACTIVE}
-        eligible = self._eligible(scope)
+        eligible = self._eligible(scope, job.machine_id)
         if not eligible:
             return None, None, {NO_MACHINE}
         reasons = set()
         if any(self.lanes[mid].scopes - {scope.key} for mid in eligible):
             reasons.add(COMPETING)
-        if job.machine_id in eligible:
-            # A job staff pre-assigned to a machine binds to that lane (#141 board).
-            eligible = [job.machine_id]
         known = [mid for mid in eligible if self.lanes[mid].known]
         unknown = [mid for mid in eligible if not self.lanes[mid].known]
         best = min(known, key=lambda mid: (self.lanes[mid].free, mid)) if known else None
@@ -215,7 +215,7 @@ class Timeline:
             reasons.add(AWAITING)
         if start is None:
             if commit and machine_id is None and scope.is_active:
-                self._taint(scope, reasons)
+                self._taint(scope, reasons, job.machine_id)
             return Forecast(reasons=reasons)
         if job.minutes is None:
             reasons.add(MISSING)
@@ -237,11 +237,11 @@ class Timeline:
             self._occupy(scope, finish, reasons & CARRIED)
         return Forecast(start=start, finish=finish, reasons=reasons)
 
-    def _taint(self, scope, reasons):
-        """An approved job whose machine cannot be known makes every candidate unknown."""
+    def _taint(self, scope, reasons, machine_id):
+        """An approved job with unknown timing taints its eligible machines."""
         if reasons & {INACTIVE, NO_MACHINE}:
             return
-        for mid in self._eligible(scope):
+        for mid in self._eligible(scope, machine_id):
             lane = self.lanes[mid]
             lane.known = False
             lane.reasons |= reasons & CARRIED or {UNKNOWN_RUN}

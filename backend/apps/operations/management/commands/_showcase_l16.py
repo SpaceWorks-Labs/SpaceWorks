@@ -22,8 +22,9 @@ def seed_l16(space, root, manager, password):
     from apps.makerspaces.staff_role_grants import grant_staff_role
 
     from ._showcase_people import member_account
-    space.enabled_features = sorted(set(space.enabled_features or []) | set(FEATURES))
-    space.save(update_fields=["enabled_features"])
+    from ._showcase_people import enable_features
+
+    enable_features(space, FEATURES, root)
     tech = member_account("tinker_tech", "Tara Technician", password)
     grant_staff_role(makerspace=space, user=tech, actor=root, roles=[space.roles.get(slug="technician")],
                      machine_type_ids=[])

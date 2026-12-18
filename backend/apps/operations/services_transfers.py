@@ -6,6 +6,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.boxes.models import Box
@@ -28,9 +29,8 @@ def apply_stock_transfer(actor, makerspace, data):
         # acquire the same ordered locks and serialize with API product creators.
         action = (rbac.Action.TRANSFER_STOCK if destination_makerspace_id != makerspace.pk
                   else rbac.Action.EDIT_INVENTORY)
-        spaces = list(rbac.scope_by_action(actor, action, Makerspace.objects.all(), field="id").select_for_update().filter(
-            pk__in={makerspace.pk, destination_makerspace_id},
-        ).order_by("pk"))
+        scoped_spaces = rbac.scope_by_action(actor, action, Makerspace.objects.all(), field="id")
+        spaces = list(lock_makerspace_rows((makerspace.pk, destination_makerspace_id), role="write", rows=scoped_spaces))
         locked_spaces = {space.pk: space for space in spaces}
         if {makerspace.pk, destination_makerspace_id} - locked_spaces.keys():
             raise NotFound()
@@ -52,8 +52,6 @@ def apply_stock_transfer(actor, makerspace, data):
         check_extra_quota_locked(makerspace, "stock_transfers_monthly")  # decision 328a: refuses only a NEW transfer
         is_cross = destination_makerspace_id != makerspace.id
         source = _transfer_container(data.get("source_container_id"), makerspace.id, "source_container_id")
-        # For a cross-makerspace move the destination container lives in the
-        # destination makerspace; intra-makerspace keeps it in the same one.
         destination = _transfer_container(
             data.get("destination_container_id"),
             destination_makerspace_id if is_cross else makerspace.id,
@@ -164,6 +162,8 @@ def _apply_intra_makerspace_line(actor, transfer, makerspace, source, destinatio
         if from_status and asset.status != from_status:
             raise ValidationError({"from_status": gettext("Asset is not currently in this status.")})
         to_status = line_data.get("to_status") or ""
+        if asset.box_id == transfer.destination_container_id and (not to_status or to_status == asset.status):
+            raise ValidationError({"destination_container_id": gettext("Asset is already in the destination container.")})
         if to_status and to_status != asset.status:
             if to_status in _LOAN_OWNED and asset.status != InventoryAsset.Status.RETIRED:
                 raise OperationsInvalidTransition(
@@ -188,6 +188,8 @@ def _apply_intra_makerspace_line(actor, transfer, makerspace, source, destinatio
         )
         if source and product.box_id != source.id:
             raise ValidationError({"product_id": gettext("Product is not in the source container.")})
+        if product.box_id == transfer.destination_container_id:
+            raise ValidationError({"destination_container_id": gettext("Product is already in the destination container.")})
         destination_product, split_created = move_quantity_stock(
             product,
             destination,
@@ -202,9 +204,7 @@ def _apply_intra_makerspace_line(actor, transfer, makerspace, source, destinatio
         to_status=line_data.get("to_status", ""),
         notes=line_data.get("notes", ""),
     )
-    adjustment_product = product
-    if not asset and split_created:
-        adjustment_product = destination_product
+    adjustment_product = destination_product if split_created else product
     InventoryAdjustment.objects.create(
         makerspace=makerspace,
         transfer=transfer,
@@ -227,6 +227,8 @@ def _apply_cross_makerspace_line(
     src = _line_target(
         InventoryProduct.objects.select_for_update(), "product_id", line_data["product_id"], source_makerspace,
     )
+    if transfer.source_container_id and src.box_id != transfer.source_container_id:
+        raise ValidationError({"product_id": gettext("Product is not in the source container.")})
     if src.tracking_mode == TrackingMode.INDIVIDUAL:
         raise ValidationError(
             {"product_id": gettext("Individual-tracked products cannot be moved across makerspaces yet.")}

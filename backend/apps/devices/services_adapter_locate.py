@@ -6,6 +6,7 @@ export or tenant dump, and the commands carry the pose only to the adapter that 
 audited with the staff actor and never echoes the pose.
 """
 import json
+import math
 from datetime import timedelta
 
 from django.db import transaction
@@ -18,6 +19,7 @@ from apps.devices.models import AdapterEvent, AdapterPose
 from apps.devices.services_adapter_commands import enqueue
 from apps.devices.services_adapter_core import AdapterError
 from apps.devices.services_adapter_locate_safety import indicate_params, safe_pose
+from apps.devices.services_locks import lock_tenant
 from apps.devices.adapters.caps.locate_poses import KIND, POSE_KINDS
 from apps.devices.adapters.schema import errors as schema_errors
 
@@ -38,7 +40,7 @@ def _target_exists(makerspace_id, target_type, target_id):
     from apps.inventory.models import InventoryProduct
     if target_type == "storage_location":
         return InventoryProduct.objects.filter(makerspace_id=makerspace_id, storage_location=target_id).exists()
-    if not str(target_id).isdigit():
+    if not str(target_id).isdecimal():
         return False
     model = Box if target_type == "box" else InventoryProduct
     return model.objects.filter(pk=int(target_id), makerspace_id=makerspace_id).exists()
@@ -53,7 +55,7 @@ def _valid_pose(pose):
     if not isinstance(pose, dict) or not pose or len(json.dumps(pose)) > MAX_POSE_BYTES:
         raise AdapterError("invalid_pose", "A pose is a small non-empty JSON object.")
     for value in pose.values():
-        if not isinstance(value, (int, float, str, bool)) or isinstance(value, float) and value != value:
+        if not isinstance(value, (int, float, str, bool)) or isinstance(value, float) and not math.isfinite(value):
             raise AdapterError("invalid_pose", "Pose values are numbers, strings or booleans.")
     kind = pose.get(KIND)
     if kind is not None and (kind not in POSE_KINDS or schema_errors(POSE_KINDS[kind], pose)):
@@ -65,6 +67,9 @@ def save_pose(actor, binding_id, target_type, target_id, pose, note=""):
     _valid_target(binding, target_type, target_id)
     _valid_pose(pose)
     with transaction.atomic():
+        lock_tenant(binding.makerspace_id)
+        binding = _binding(actor, binding_id, "locate.calibrate")
+        _valid_target(binding, target_type, target_id)
         row, created = AdapterPose.objects.update_or_create(
             binding=binding, target_type=target_type, target_id=str(target_id),
             defaults={"makerspace_id": binding.makerspace_id, "pose": pose, "note": note[:80], "saved_by": actor,
@@ -78,6 +83,8 @@ def save_pose(actor, binding_id, target_type, target_id, pose, note=""):
 def clear_pose(actor, binding_id, target_type, target_id):
     binding = _binding(actor, binding_id, "locate.calibrate")
     with transaction.atomic():
+        lock_tenant(binding.makerspace_id)
+        binding = _binding(actor, binding_id, "locate.calibrate")
         deleted, _ = AdapterPose.objects.filter(binding=binding, target_type=target_type,
                                                 target_id=str(target_id)).delete()
         if not deleted:

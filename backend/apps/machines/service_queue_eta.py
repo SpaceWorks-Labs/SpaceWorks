@@ -20,6 +20,7 @@ from django.utils import timezone
 
 from apps.accounts import rbac
 from apps.machines.job_order import order_key
+from apps.machines.job_policy import resolve_runs_unattended
 from apps.machines.models import Machine, MachineServiceRequest, ServiceQueue
 from apps.machines.service_queue_eta_core import (
     INACTIVE, Forecast, JobRecord, MachineRecord, ScopeRecord, Timeline, UNAVAILABLE, lane_summary, project,
@@ -27,7 +28,7 @@ from apps.machines.service_queue_eta_core import (
 
 WAITING = (MachineServiceRequest.Status.PENDING, MachineServiceRequest.Status.ACCEPTED)
 RUNNING = MachineServiceRequest.Status.IN_PROGRESS
-LIVE = frozenset((*WAITING, RUNNING))
+LIVE_MACHINE_QUEUE_STATUSES = frozenset((*WAITING, RUNNING))
 
 
 def _policy(field):
@@ -56,11 +57,6 @@ def _lockout_rows():
         return Value(None, output_field=IntegerField())
     from apps.machines.lockout_batch import schedules_annotation
     return schedules_annotation()
-
-
-def _runs_unattended(slug, stored):
-    from apps.machines.job_policy import UNATTENDED_SLUGS
-    return slug in UNATTENDED_SLUGS if stored is None else bool(stored)
 
 
 def _on_the_calendar(tenant, job, payload):
@@ -106,11 +102,11 @@ class _TenantSnapshot:
             "id", "machine_type_id", "is_active", "status", "service_buckets__id", "service_buckets__is_active",
             "machine_type__slug", "unattended", "makerspace__opening_hours", "makerspace__timezone",
             "grace", "lockout", "makerspace__lifecycle_state", "makerspace__enabled_modules",
-            "makerspace__enabled_features", "tagged"))
+            "makerspace__enabled_features", "tagged", "machine_type__makerspace_id"))
         machines = [row[:6] for row in rows]
         self.calendar = SimpleNamespace(opening_hours=rows[0][8], timezone=rows[0][9]) if rows else None
         locked = self._locked_out(rows, now)
-        self.attended = {row[1] for row in rows if not _runs_unattended(row[6], row[7])}
+        self.attended = {row[1] for row in rows if not resolve_runs_unattended(row[6], row[16], row[7])}
         queue_type = {row[0]: row[1] for row in queues}
         machine_type = {row[0]: row[1] for row in machines}
         bucket_machine = {row[4]: row[0] for row in machines if row[4] is not None}
@@ -193,7 +189,7 @@ class QueueSnapshot:
 
     def eta(self, row):
         """Nullable ETA for one already-authorized row; terminal rows have none."""
-        if row is None or row.status not in LIVE:
+        if row is None or row.status not in LIVE_MACHINE_QUEUE_STATUSES:
             return None
         tenant, job = self._locate(row.pk)
         if job is None:
@@ -232,7 +228,7 @@ def queue_snapshot_for(requests=(), *, machines=(), now=None):
     targets = defaultdict(list)
     machine_ids = defaultdict(set)
     for row in requests:
-        if row.status in LIVE:
+        if row.status in LIVE_MACHINE_QUEUE_STATUSES:
             targets[row.makerspace_id].append(row)
     for machine in machines:
         machine_ids[machine.makerspace_id].add(machine.pk)

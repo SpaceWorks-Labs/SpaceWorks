@@ -140,6 +140,12 @@ class AdapterEvent(models.Model):
         indexes = [models.Index(fields=["device", "received_at"], name="adapter_event_device_idx")]
         constraints = [models.UniqueConstraint(fields=("device", "operation_id"), name="adapter_event_once")]
 
+    RECEIPT_FIELD = "_device_receipt"
+
+    @property
+    def reported_data(self):
+        return {key: value for key, value in self.data.items() if key != self.RECEIPT_FIELD}
+
     def save(self, *args, **kwargs):
         if not self._state.adding:
             raise RuntimeError("AdapterEvent rows are append-only.")

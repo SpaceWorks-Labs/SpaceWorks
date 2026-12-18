@@ -2,6 +2,7 @@
 from django.utils.translation import gettext
 from contextlib import nullcontext
 
+from apps.core.lock_order import lock_makerspaces
 from apps.operations import reports
 from apps.tenant_migration.gate_runtime import tenant_write
 from .report_request_contract import _export_format, _grain_param, _report_filters
@@ -9,6 +10,7 @@ from .report_exports import _csv_response, _xlsx_response
 from .report_exports_provenance import actor_label, build_provenance, export_filters
 from .views_report_helpers import _date_range, _makerspace_for_report_view
 from .report_definitions_machines import MACHINE_REPORT_KEYS
+from apps.constants import PRIVATE_NO_STORE
 
 
 def _export_response(request, definition, makerspace_id, *, platform_context=None):
@@ -41,12 +43,15 @@ def _export_response(request, definition, makerspace_id, *, platform_context=Non
     provenance = build_provenance(
         definition.key, version=definition.version, makerspace_id=makerspace_id,
         generated_by=actor_label(request.user),
+        timezone_name=local_space.timezone if local_space else None,
         filters=export_filters(date_range=date_range, report_filters=report_filters, grain=grain,
             extra={"timezone": local_space.timezone} if local_space and report_filters.get("subject_kind") else None),
     )
     from apps.audit.services import record
     # GET bypasses the request write gate; hold the service gate through audit commit.
     with tenant_write(local_space.pk) if local_space is not None else nullcontext():
+        if local_space is not None:
+            lock_makerspaces((local_space.pk,), role="write")
         record(request.user, "report.downloaded", makerspace=local_space,
                meta={"report_key": definition.key, "format": fmt, "filters": provenance.filters})
     if fmt == "pdf":
@@ -55,12 +60,12 @@ def _export_response(request, definition, makerspace_id, *, platform_context=Non
         response = HttpResponse(import_string(definition.pdf_renderer_path)(rows, provenance=provenance,
                                 title=definition.title), content_type="application/pdf")
         response["Content-Disposition"] = f'attachment; filename="{definition.key}.pdf"'
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
     if fmt == "xlsx":
         response = _xlsx_response(rows, f"{definition.key}.xlsx", provenance=provenance)
     else:
         response = _csv_response(rows, f"{definition.key}.csv", provenance=provenance)
     if definition.subject_kind or report_filters.get("subject_kind"):
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
     return response

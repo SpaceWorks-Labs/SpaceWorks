@@ -18,6 +18,7 @@ from apps.accounts.principal_guards import refuse_anonymous_requester_access_mut
 from apps.admin_api.permissions import require_user_access_mutation
 from apps.admin_api.serializers_makerspaces import MakerspaceSerializer
 from apps.audit import services as audit
+from apps.audit.models import AuditLog
 from apps.machines.models import MachineType
 from apps.makerspaces.capabilities import FEATURES
 from apps.makerspaces.capability_definitions import RETIRED_FEATURES
@@ -25,10 +26,11 @@ from apps.makerspaces.capability_validation import prune_features
 from apps.makerspaces.membership_plan_services import create_term
 from apps.makerspaces.membership_services import approve_request, claim_invitation, invite_membership
 from apps.makerspaces.membership_term_charges import raise_term_start
-from apps.makerspaces.module_install import apply_profile
+from apps.makerspaces.module_install import apply_profile, install_module
 from apps.makerspaces.module_profiles import EVERYTHING
 from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.setup_settings import save_space
+from apps.makerspaces.public_profile_handles import claim_for_signup
 from apps.makerspaces.staff_role_grants import grant_staff_role
 from apps.organizations.models import Organization
 
@@ -42,22 +44,56 @@ from . import _showcase_data as data
 FEATURES_LEFT_OFF = frozenset({"billing.maker_checker"}) | RETIRED_FEATURES
 
 
+def _owned_showcase_account(user, kind):
+    return (
+        context_label(user) == kind and user.retired_at is None
+        and user.email == f"{user.username.replace('_', '.')}@example.org"
+        and AuditLog.objects.filter(action="showcase.account_created", target_type="accounts.user",
+                                    target_id=str(user.pk), actor_id=user.pk).exists()
+    )
+
+
+def check_showcase_usernames(accounts):
+    for user in User.objects.filter(username__in=accounts):
+        if not _owned_showcase_account(user, accounts[user.username]):
+            raise CommandError(f"Existing account {user.username!r} is not owned by the showcase seed.")
+
+
+@transaction.atomic
 def member_account(username, display_name, password, kind="member", **flags):
-    user = User.objects.filter(username=username).first()
+    user = User.objects.select_for_update().filter(username=username).first()
     if user is None:
         user = User.objects.create_user(
             username, email=f"{username.replace('_', '.')}@example.org", password=password,
-            account_kind=kind, display_name=display_name, **flags,
+            account_kind=kind, display_name=display_name, phone="+44 7700 900123",
+            email_verified_at=timezone.now(), **flags,
         )
-    if context_label(user) != kind or user.retired_at is not None:
-        raise CommandError(f"Existing account {username!r} is not a reusable {kind} account.")
-    user.display_name, user.phone = display_name, "+44 7700 900123"
-    user.must_change_password = False
-    user.set_password(password)
-    # No service verifies an email without a delivered OTP; the tests set it the same way.
-    user.email_verified_at = user.email_verified_at or timezone.now()
-    user.save()
+        audit.record(user, "showcase.account_created", target=user)
+        if kind == "member":
+            claim_for_signup(user)
+        return user
+    if not _owned_showcase_account(user, kind):
+        raise CommandError(f"Existing account {username!r} is not owned by the showcase seed.")
+    from django.contrib.auth.hashers import check_password
+    from apps.accounts.credential_revocation import revoke_sessions_only
+    if not check_password(password, user.password):
+        user.set_password(password)
+        user.save(update_fields=["password"])
+        revoke_sessions_only(user, reason="showcase.password_rotated", actor=user)
+    if kind == "member" and not user.public_handle:
+        claim_for_signup(user)
     return user
+
+
+@transaction.atomic
+def enable_features(space, keys, actor, *, module=None):
+    if module and module not in space.enabled_modules:
+        install_module(space, module, actor=actor)
+    from apps.core.lock_order import lock_makerspace
+    locked = lock_makerspace(space.pk, role="write", no_key=True)
+    features, _ = prune_features(set(locked.enabled_features) | set(keys), locked.enabled_modules)
+    save_space(actor, locked, {"enabled_features": features})
+    space.refresh_from_db()
 
 
 def create_space(root):
@@ -69,21 +105,23 @@ def create_space(root):
         "public_inventory_enabled": True, **owner,
     }, context={"request": SimpleNamespace(user=root)})
     serializer.is_valid(raise_exception=True)
-    space = serializer.save(created_by=root)
-    audit.record(root, "makerspace.created", makerspace=space, target=space)
+    with transaction.atomic():
+        space = serializer.save(created_by=root)
+        audit.record(root, "makerspace.created", makerspace=space, target=space)
     apply_profile(space, EVERYTHING, actor=root)
     space.refresh_from_db()
     # Every feature the installed module set can carry; a module this deployment does
     # not ship would otherwise make the whole capability write refuse.
     features, _unsupported = prune_features(
         [key for key in FEATURES if key not in FEATURES_LEFT_OFF], space.enabled_modules)
-    space = save_space(root, space, {
-        "enabled_features": features,
-        "public_site_enabled": True,
-        "public_stats_enabled": True,
-        "public_display_name": data.NAME,
-        "membership_dues_amount": "25.00",
-    })
+    with transaction.atomic():
+        space = save_space(root, space, {
+            "enabled_features": features,
+            "public_site_enabled": True,
+            "public_stats_enabled": True,
+            "public_display_name": data.NAME,
+            "membership_dues_amount": "25.00",
+        })
     # L26 (#170): every stats section, a headline row and the lobby TV board.
     from apps.makerspaces.public_stats_settings import save_config
     save_config(root, space, {
@@ -117,6 +155,8 @@ def create_staff(space, root, password):
 
 @transaction.atomic
 def create_members(space, root, manager, plan, password):
+    from apps.core.lock_order import lock_makerspace
+    lock_makerspace(space.pk, role="write")
     role = space.roles.get(slug="member")
     members = {}
     for username, name in (*data.MEMBERS, data.RESTRICTED_MEMBER):

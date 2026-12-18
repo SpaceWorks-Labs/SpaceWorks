@@ -104,7 +104,7 @@ class StaffIncidentCreateSerializer(MemberIncidentReportSerializer):
     involved_note = serializers.CharField(required=False, allow_blank=True, max_length=200)
     sponsor_user_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     repair_issue_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
-    guest_pass_id = serializers.IntegerField(required=False, allow_null=True, min_value=1)
+    guest_pass_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
 
 
 class StaffIncidentUpdateSerializer(StaffIncidentCreateSerializer):

@@ -5,6 +5,7 @@ from rest_framework import generics
 from rest_framework.permissions import AllowAny
 
 from apps.apiclients.throttling import ClientTierRateThrottle
+from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.serializers import PublicRequestStatusSerializer
 from apps.hardware_requests.view_helpers import ERROR_401, ERROR_403, ERROR_404, ERROR_429
 from apps.makerspaces.servability import servable_queryset
@@ -19,9 +20,7 @@ class RequestStatusView(generics.RetrieveAPIView):
     lookup_field = "public_token"
 
     def get_queryset(self):
-        from apps.hardware_requests.view_helpers import request_queryset
-
-        return servable_queryset(request_queryset(), relation="makerspace")
+        return servable_queryset(HardwareRequest.objects.prefetch_related("items__product"), relation="makerspace")
 
     @extend_schema(
         tags=["Public requests"],

@@ -8,7 +8,9 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.lock_order import lock_makerspaces
 from apps.accounts import rbac
+from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.audit import services as audit
 from apps.makerspaces.guards import require_module
@@ -66,7 +68,7 @@ def _scoped_schedule(user, pk):
         responses={201: ReportScheduleSerializer, **ERROR_RESPONSES},
     ),
 )
-class ReportScheduleListCreateView(generics.ListCreateAPIView):
+class ReportScheduleListCreateView(RecentReauthenticationMixin, generics.ListCreateAPIView):
     permission_classes = [IsActiveStaff]
     serializer_class = ReportScheduleSerializer
 
@@ -119,7 +121,7 @@ class ReportScheduleListCreateView(generics.ListCreateAPIView):
             )
 
 
-class ReportScheduleDetailView(APIView):
+class ReportScheduleDetailView(RecentReauthenticationMixin, APIView):
     permission_classes = [IsActiveStaff]
     serializer_class = ReportScheduleSerializer
 
@@ -138,6 +140,7 @@ class ReportScheduleDetailView(APIView):
         if is_payout_report(REPORT_REGISTRY[new_key]) or (old is not None and is_payout_report(old)):
             require_full_session(request)  # 224(c)
         with transaction.atomic():  # fix839: apply the validated changes to a locked, fresh row
+            lock_makerspaces((schedule.makerspace_id,), role="write")
             serializer.instance = ReportSchedule.objects.select_for_update().get(pk=schedule.pk)
             schedule = serializer.save()
             audit.record(

@@ -10,6 +10,7 @@ through the pricing kernel and never recomputed.
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspace, lock_makerspaces
 from apps.audit import services as audit
 from apps.hardware_requests import notifications
 from apps.hardware_requests.loan_charges_common import (
@@ -24,6 +25,7 @@ from apps.hardware_requests.loan_charges_issue import charge_stage
 from apps.hardware_requests.models import HardwareRequest
 from apps.payments.models import Payment, RefundCase
 from apps.payments.reconciliation import cancel_pending
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 
 def on_request_closed(request_id, actor, now=None):
@@ -45,13 +47,15 @@ def void_uncollected_deposit(request, actor, *, stage):
     """Void an unpaid deposit or record what is owed back when pickup closes."""
     # Run independently of fee pricing and of the current charge-tracking switch.
     with charge_stage(request, actor, stage, Payment.SubjectType.LOAN_DEPOSIT):
+        if stage == "pickup_close":
+            lock_makerspaces((request.makerspace_id,), role="write", serialize=True)
         payment = cancel_pending(makerspace=request.makerspace, subject_type=Payment.SubjectType.LOAN_DEPOSIT,
                                  subject_id=request.pk, actor=actor, pending_only=stage != "pickup_close")
         if stage == "pickup_close" and payment is not None:
             from apps.audit.models import AuditLog
-            from apps.payments.services_refund_cases import SETTLED, open_due_case
+            from apps.payments.services_refund_cases import open_due_case
 
-            if payment.status not in SETTLED:
+            if payment.status not in PAID_PAYMENT_STATUSES:
                 return
             facts = {"request_id": request.pk, "stage": stage, "subject_type": Payment.SubjectType.LOAN_DEPOSIT,
                      "deposit_release_assessed": True}
@@ -89,12 +93,11 @@ def raise_late_fee(request, actor, now):
     # Unlike new voluntary obligations, return fees survive an in-flight departure.
     # Serialize the check and debt with Stage A, and keep its extra audit atomic.
     from apps.accounts.models import User
-    from apps.makerspaces.models import Makerspace
     from apps.payments.pricing import quote
     from apps.payments.pricing.charging import record_free
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(request.makerspace_id)
-    Makerspace.objects.select_for_update().get(pk=request.makerspace_id)
+    lock_makerspace(request.makerspace_id, role="write")
     owner = User.objects.select_for_update(no_key=True).filter(pk=request.requester_id).first()
     if request.return_due_at is None or not loans_enabled(request.makerspace) or fee_exempt(request):
         return None

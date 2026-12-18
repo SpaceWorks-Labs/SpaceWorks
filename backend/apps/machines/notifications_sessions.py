@@ -28,7 +28,9 @@ def eligible(envelope):
     from apps.machines.models import MachineSession
     from apps.machines.sessions_state import sessions_on
     row = rbac.scope_notification_policy(MachineSession.objects.all(),
-                                         makerspace_id=envelope.makerspace_id).filter(pk=envelope.source_id).first()
+                                         makerspace_id=envelope.makerspace_id).select_related("machine").filter(
+        pk=envelope.source_id,
+    ).first()
     if row is None or row.ended_at is None or _version(row) != envelope.revision:
         return False
     if not sessions_on(envelope.makerspace):
@@ -40,7 +42,7 @@ def eligible(envelope):
 
         from . import access
         recipient = User.objects.filter(pk=envelope.recipient_id).first()
-        return recipient is not None and access.can_create_machine(recipient, row.makerspace_id, row.machine_type)
+        return recipient is not None and access.can_manage_machine(recipient, row.machine)
     return True
 
 

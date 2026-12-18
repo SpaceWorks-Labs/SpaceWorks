@@ -7,9 +7,9 @@ from decimal import Decimal
 from dateutil.relativedelta import relativedelta
 from django.utils import timezone
 
-from apps.accounts import rbac
 from apps.makerspaces.local_time import to_local
 from apps.operations.membership_report_history import active_at, membership_intervals
+from apps.operations.membership_report_scope import membership_history_action
 from apps.operations.report_types import ReportResult
 from apps.operations.reports_fg_common import scoped_spaces
 from apps.operations.reports_finance_sources import finance_window
@@ -24,12 +24,13 @@ def build_member_retention(makerspace_id, *, limit=None, date_range=None, months
     now = now or timezone.now()
     observed = now
     records = []
-    spaces = scoped_spaces(makerspace_id, rbac.Action.VIEW_AUDIT, actor=actor, modules=("membership",))
+    action = membership_history_action()
+    spaces = scoped_spaces(makerspace_id, action, actor=actor, modules=("membership",))
     for space in spaces:
         start, end = finance_window(space, date_range)
         observed = min(now, end - timedelta(microseconds=1)) if end else now
         cohorts = defaultdict(list)
-        for intervals in membership_intervals(space, actor=actor).values():
+        for intervals in membership_intervals(space, actor=actor, action=action).values():
             if not intervals:
                 continue
             joined = intervals[0][0]

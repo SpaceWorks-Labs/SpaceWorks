@@ -19,10 +19,13 @@ from apps.integrations.models_contract import NotificationDelivery, Notification
 from apps.integrations.models_email import EmailLog
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
 from apps.makerspaces.servability import servable_queryset
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 
 
 def require_platform(actor):
-    if (not active_user(actor) or not is_platform(actor)
+    from apps.accounts.native_session import is_native_session
+
+    if (not active_user(actor) or not is_platform(actor) or is_native_session(actor)
             or not (actor.is_superuser or actor.role == User.Role.SUPERADMIN)):
         raise PermissionDenied()
 
@@ -141,6 +144,7 @@ class PlatformInsightsView(APIView):
     permission_classes = [IsActiveSuperAdmin]
 
     @extend_schema(tags=["Platform insights"], request=None,
+                   summary="Read platform growth, security and outbox counts",
                    parameters=[OpenApiParameter("days", int, description="1–30 UTC days, default 30.")],
                    responses={200: PlatformInsightsSerializer,
                               **{code: InsightsError for code in (400, 401, 403, 429)}})
@@ -151,4 +155,4 @@ class PlatformInsightsView(APIView):
         if len(raw) > 2 or not raw.isascii() or not raw.isdecimal():
             raise ValidationError({"days": gettext("Choose a window from 1 to 30 days.")})
         data = platform_insights(request.user, days=int(raw))
-        return Response(PlatformInsightsSerializer(data).data, headers={"Cache-Control": "private, no-store"})
+        return Response(PlatformInsightsSerializer(data).data, headers=PRIVATE_NO_STORE_HEADERS)

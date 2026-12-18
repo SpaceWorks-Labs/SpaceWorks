@@ -18,6 +18,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.core.lock_order import lock_makerspaces
 from apps.accounts.account_kind_guards import require_member_account
 from apps.audit.services import record
 from apps.makerspaces.guards import feature_off, require_module
@@ -28,7 +29,8 @@ from .access_grants import quiz_requirement_met, require_quiz_pass
 from .induction import holds_certification
 from .lockout import require_not_locked_out
 from .models import Machine, MachineSession, SupervisedParticipant, SupervisedSession, SupervisedUse
-from .sessions_rules import DOWN, SessionRefused
+from .sessions_rules import SessionRefused
+from apps.machines.constants import MACHINE_DOWNTIME_STATES
 
 FEATURE = "machines.supervised_sessions"
 
@@ -72,6 +74,7 @@ def may_use_supervised(user, machine, at=None):
 
 
 def _locked(session):
+    lock_makerspaces((session.makerspace_id,), role="write")
     return SupervisedSession.objects.select_for_update(of=("self",)).select_related(
         "makerspace", "machine__machine_type", "instructor").get(pk=session.pk)
 
@@ -89,7 +92,7 @@ def _open(session):
 def _require_machine_usable(machine):
     """Down, under maintenance or locked out blocks THIS machine for supervised use, at open AND on
     every use, so a session opened earlier stops recording uses once the machine goes down (audit 0.12.0)."""
-    if not machine.is_active or machine.status in DOWN:
+    if not machine.is_active or machine.status in MACHINE_DOWNTIME_STATES:
         raise SessionRefused("machine_unavailable", gettext("This machine is down or under maintenance."))
     require_not_locked_out(machine)
 
@@ -119,6 +122,7 @@ def _require_adult_instructor(instructor, makerspace):
 @transaction.atomic
 def open_session(machine, instructor, *, event=None, note=""):
     require_supervised(machine.makerspace)
+    lock_makerspaces((machine.makerspace_id,), role="write")
     machine = Machine.objects.select_for_update(no_key=True).get(pk=machine.pk, makerspace_id=machine.makerspace_id)
     if not may_instruct(instructor, machine):
         raise PermissionDenied(gettext("Only a certified instructor can open a supervised session."))
@@ -155,9 +159,6 @@ def add_supervisee(session, user, *, actor):
     _open(session)
     if user.pk == session.instructor_id:
         raise ValidationError({"user_id": gettext("The instructor cannot supervise themselves.")})
-    require_member_account(user)
-    if not user.is_active or user.access_status != "active":
-        raise ValidationError({"user_id": gettext("This account is unavailable.")})
     now = timezone.now()
     _require_supervisee_rules(user, session.makerspace, now)
     row, created = SupervisedParticipant.objects.get_or_create(
@@ -178,6 +179,9 @@ def _require_supervisee_rules(user, makerspace, now):
     from apps.makerspaces.guest_pass_queries import active_pass_for, pass_entitlements
     from apps.makerspaces.minors_guard import require_minor_clearance
     from apps.makerspaces.models import MakerspaceMembership
+    require_member_account(user)
+    if not user.is_active or user.access_status != "active":
+        raise ValidationError({"user_id": gettext("This account is unavailable.")})
     if not MakerspaceMembership.objects.filter(makerspace=makerspace, user=user, status="active").exists():
         guest_pass = active_pass_for(user, makerspace, now)
         if guest_pass is None or pass_entitlements(guest_pass).machines not in ("supervised", "after_induction_cert"):
@@ -233,6 +237,7 @@ def start_use(session, user, *, actor, note=""):
 
 @transaction.atomic
 def end_use(use, *, actor):
+    lock_makerspaces((use.session.makerspace_id,), role="write")
     use = SupervisedUse.objects.select_for_update(of=("self",)).select_related(
         "session__machine__machine_type", "session__makerspace").get(pk=use.pk)
     session = use.session

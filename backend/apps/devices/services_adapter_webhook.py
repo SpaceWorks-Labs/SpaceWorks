@@ -25,6 +25,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.audit import services as audit
 from apps.devices.adapter_access import adapters_enabled, authorize_staff, scoped_adapter
 from apps.devices.models import AdapterWebhook, AdapterWebhookDelivery
@@ -142,18 +143,20 @@ def recent_deliveries(actor, device_id, limit=50):
 def wake(device, event_type, *, binding_id=None, capability="", command=""):
     """Record a push for this adapter if it has an enabled endpoint; never raises into the caller's workflow."""
     try:
-        hook = AdapterWebhook.objects.filter(device=device, enabled=True).first()
-        if hook is None:
-            return None
-        envelope = {"id": str(uuid.uuid4()), "type": event_type, "api_version": 1, "device_id": str(device.pk),
-                    "binding_id": str(binding_id) if binding_id else None, "created_at": int(timezone.now().timestamp())}
-        if hook.include_data and capability:
-            envelope["data"] = {"capability": capability, **({"command": command} if command else {})}
-        row = AdapterWebhookDelivery.objects.create(makerspace_id=device.makerspace_id, device=device,
-                                                    event_type=event_type, envelope=envelope)
-        from apps.devices.tasks import deliver_adapter_webhook_task
-        transaction.on_commit(lambda: deliver_adapter_webhook_task.delay(str(row.pk)))
-        return row
+        with transaction.atomic():
+            lock_tenant(device.makerspace_id)
+            hook = AdapterWebhook.objects.filter(device=device, makerspace_id=device.makerspace_id, enabled=True).first()
+            if hook is None:
+                return None
+            envelope = {"id": str(uuid.uuid4()), "type": event_type, "api_version": 1, "device_id": str(device.pk),
+                        "binding_id": str(binding_id) if binding_id else None, "created_at": int(timezone.now().timestamp())}
+            if hook.include_data and capability:
+                envelope["data"] = {"capability": capability, **({"command": command} if command else {})}
+            row = AdapterWebhookDelivery.objects.create(makerspace_id=device.makerspace_id, device=device,
+                                                        event_type=event_type, envelope=envelope)
+            from apps.devices.tasks import deliver_adapter_webhook_task
+            transaction.on_commit(lambda: deliver_adapter_webhook_task.delay(str(row.pk)), robust=True)
+            return row
     except Exception:  # noqa: BLE001 - a push problem must never fail the workflow that caused it
         logger.warning("adapter webhook wake failed", exc_info=True)
         return None
@@ -200,15 +203,22 @@ def deliver(delivery_id, *, now=None, post=None):
     return _record(delivery_id, now, code)
 
 
+def _lock_delivery(rows):
+    makerspace_id = rows.values_list("makerspace_id", flat=True).first()
+    if makerspace_id is None or not lock_makerspace_rows((makerspace_id,), role="write").first():
+        return None
+    return rows.filter(makerspace_id=makerspace_id).select_for_update(of=("self",)).first()
+
+
 def _claim(delivery_id, now):
     """-> (url, body, headers) to send, or the outcome string when there is nothing to send."""
     with transaction.atomic():
-        row = AdapterWebhookDelivery.objects.select_for_update().filter(
-            pk=delivery_id, status=AdapterWebhookDelivery.Status.PENDING, next_attempt_at__lte=now).first()
+        row = _lock_delivery(AdapterWebhookDelivery.objects.filter(
+            pk=delivery_id, status=AdapterWebhookDelivery.Status.PENDING, next_attempt_at__lte=now))
         if row is None:
             return "skipped"
-        hook = AdapterWebhook.objects.select_for_update().select_related("makerspace", "device").filter(
-            device_id=row.device_id).first()
+        hook = AdapterWebhook.objects.select_related("makerspace", "device").select_for_update(of=("self", "device"))
+        hook = hook.filter(device_id=row.device_id, makerspace_id=row.makerspace_id).first()
         if hook is None or not hook.enabled:
             row.status, row.last_error = AdapterWebhookDelivery.Status.DEAD, "endpoint_disabled"
             row.save(update_fields=["status", "last_error"])
@@ -234,11 +244,13 @@ def _claim(delivery_id, now):
 
 def _record(delivery_id, now, code):
     with transaction.atomic():
-        row = AdapterWebhookDelivery.objects.select_for_update().filter(
-            pk=delivery_id, status=AdapterWebhookDelivery.Status.PENDING).first()
-        hook = AdapterWebhook.objects.select_for_update().select_related("makerspace", "device").filter(
-            device_id=row.device_id).first() if row else None
-        if row is None or hook is None:
+        row = _lock_delivery(AdapterWebhookDelivery.objects.filter(
+            pk=delivery_id, status=AdapterWebhookDelivery.Status.PENDING))
+        if row is None:
+            return "skipped"
+        hook = AdapterWebhook.objects.select_related("makerspace", "device").select_for_update(of=("self", "device"))
+        hook = hook.filter(device_id=row.device_id, makerspace_id=row.makerspace_id).first()
+        if hook is None:
             return "skipped"
         if isinstance(code, int) and 200 <= code < 300:
             row.status, row.attempts, row.last_status_code = AdapterWebhookDelivery.Status.DELIVERED, row.attempts + 1, code
@@ -274,7 +286,6 @@ def sweep(now=None):
                 expired = expired.filter(device__status="revoked")
             removed = expired.delete()[0]
             if removed:
-                from apps.audit import services as audit
                 from apps.makerspaces.models import Makerspace
                 audit.record(None, "devices.adapter_webhook_expired", makerspace=Makerspace.objects.get(pk=space_id),
                              meta={"count": removed})

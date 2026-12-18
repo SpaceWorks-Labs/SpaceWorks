@@ -15,8 +15,8 @@ from .event_labels import LinkedEventLabelSerializer
 from .staff_availability import availability
 from .views_admin_booking_create import ERRORS
 from .views_admin_spaces import manageable_space
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 
-NO_STORE = {'Cache-Control': 'private, no-store'}
 MAX_WINDOW = timedelta(days=14)
 
 
@@ -68,7 +68,7 @@ class RequestedWindowSerializer(serializers.Serializer):
     ends_at = serializers.DateTimeField()
     within_rules = serializers.BooleanField(help_text='Duration, lead time, advance limit and opening hours allow it.')
     rule_detail = serializers.CharField(allow_blank=True)
-    conflict = serializers.BooleanField(help_text='Overlaps a confirmed booking (buffers included).')
+    conflict = serializers.BooleanField(help_text='Overlaps a confirmed booking or a tentative event hold, including buffers.')
     holds_room_on_create = serializers.BooleanField(
         help_text='Instant rooms confirm on create, so a conflict refuses the booking; approval rooms '
                   'create a pending booking that holds nothing and is refused at approval instead.')
@@ -80,8 +80,8 @@ class StaffAvailabilitySerializer(serializers.Serializer):
     range_starts_at = serializers.DateTimeField()
     range_ends_at = serializers.DateTimeField()
     opening_intervals = OpenIntervalSerializer(many=True)
-    busy = BusyWindowSerializer(many=True, help_text='Confirmed bookings: the only bookings that hold the room.')
-    pending = PendingWindowSerializer(many=True, help_text='Awaiting approval; they do not hold the room.')
+    busy = BusyWindowSerializer(many=True, help_text='Confirmed bookings and tentative event holds.')
+    pending = PendingWindowSerializer(many=True, help_text='Other reservations awaiting approval.')
     requested = RequestedWindowSerializer()
     unavailable = StaffBusyBlockSerializer(many=True, help_text=(
         'Room outage (block or warn), machine repair and closed time over the range (`busy_overlay`).'))
@@ -106,4 +106,4 @@ class StaffBookingAvailabilityView(APIView):
         query = StaffAvailabilityQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
         data = availability(request.user, space, **query.validated_data)
-        return Response(StaffAvailabilitySerializer(data).data, headers=NO_STORE)
+        return Response(StaffAvailabilitySerializer(data).data, headers=PRIVATE_NO_STORE_HEADERS)

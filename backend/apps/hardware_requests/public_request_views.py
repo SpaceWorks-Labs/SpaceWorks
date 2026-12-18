@@ -26,7 +26,7 @@ from apps.hardware_requests.throttles import AnonymousRequestIpBurstThrottle, An
 from apps.hardware_requests.view_helpers import (
     PUBLIC_ERROR_RESPONSES,
 )
-from apps.inventory.event_only import refuse_event_only_ids
+from apps.inventory.event_only import refuse_event_only
 from apps.inventory.requestable_products import requestable_products
 from apps.makerspaces.lookup import get_public_makerspace
 from apps.makerspaces.guards import require_feature
@@ -102,7 +102,8 @@ class RequestSubmitView(APIView):
                 # with membership off; staff acceptance is the proposal-time control.
                 require_active_account(request.user, makerspace)
         from apps.hardware_requests.loan_eligibility import require_loan_eligible  # decision 977: Who can use loans
-        require_loan_eligible(request.user, makerspace)  # area default now; per-product keys right after validation
+        eligibility_actor = None if contact else request.user
+        require_loan_eligible(eligibility_actor, makerspace)
         if _honeypot_filled(request.data):
             return _honeypot_response()
 
@@ -122,13 +123,13 @@ class RequestSubmitView(APIView):
                     return _created_response(prior)
 
         product_ids = [item["product_id"] for item in data["items"]]
-        refuse_event_only_ids(makerspace, product_ids)  # decision 221b: clear code, not "unavailable"
         products = _requestable_products(product_ids, makerspace)
         if len(products) != len(product_ids):
             raise ValidationError(
                 {"items": gettext("One or more products are unavailable for request.")}
             )
-        require_loan_eligible(request.user, makerspace, product_ids)  # per-product `loan` overrides
+        refuse_event_only(products.values())  # Only name products visible in this public catalogue.
+        require_loan_eligible(eligibility_actor, makerspace, product_ids)  # per-product `loan` overrides
 
         if contact:
             identity = confirm_contact(makerspace, data)
@@ -190,13 +191,13 @@ def _honeypot_filled(payload):
         value = payload.get("website", "")
     except AttributeError:
         return False
-    return bool(str(value).strip())
+    return value is not None and bool(str(value).strip())
 
 
 def _requestable_products(product_ids, makerspace):
     return {
         product.pk: product
-        for product in requestable_products(makerspace).filter(pk__in=product_ids)
+        for product in requestable_products(makerspace, event_context=True).filter(pk__in=product_ids)
     }
 
 

@@ -23,9 +23,10 @@ from django.utils.translation import gettext
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.exceptions import APIException
+from apps.makerspaces.constants import MACHINE_TIME_BOOKING_FEATURE
+from apps.bookings.constants import BOOKING_CONFIRMED
 
-LIVE = ("confirmed",)
-FEATURE = "machines.time_booking"
+MACHINE_ACCESS_BOOKING_STATUSES = (BOOKING_CONFIRMED,)
 
 
 class MachineBookingRefused(APIException):
@@ -45,11 +46,11 @@ def live_bookings(machine, at=None):
     """Confirmed bookings on this machine's time covering `at` (empty when not bookable)."""
     from apps.makerspaces.platform import feature_enabled
     from apps.separability.registry import runtime_active
-    if not runtime_active("bookings") or not feature_enabled(machine.makerspace, FEATURE):
+    if not runtime_active("bookings") or not feature_enabled(machine.makerspace, MACHINE_TIME_BOOKING_FEATURE):
         return None
     from apps.bookings.models import Booking
     at = at or timezone.now()
-    return Booking.objects.filter(space__machine_id=machine.pk, space__is_active=True, status__in=LIVE,
+    return Booking.objects.filter(space__machine_id=machine.pk, space__is_active=True, status__in=MACHINE_ACCESS_BOOKING_STATUSES,
                                   starts_at__lte=at, ends_at__gt=at)
 
 
@@ -99,7 +100,7 @@ def bookings_in_repair(machine, expected_back_at=None, *, now=None):
     if not runtime_active("bookings"):
         return []
     from apps.bookings.models import Booking
-    rows = Booking.objects.filter(space__machine_id=machine.pk, status__in=("pending", "confirmed"),
+    rows = Booking.objects.filter(space__machine_id=machine.pk, status__in=("pending", BOOKING_CONFIRMED),
                                   ends_at__gt=now or timezone.now())
     if expected_back_at is not None:
         rows = rows.filter(starts_at__lt=expected_back_at)

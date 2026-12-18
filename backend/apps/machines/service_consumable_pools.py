@@ -8,6 +8,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.machines.consumable_scope import pool_serves_machine
 from apps.machines.models import (
     Machine,
@@ -51,6 +52,7 @@ def create_pool(makerspace, actor, *, material, initial_grams, machine=None, mac
         raise ValidationError({"color_hex": gettext("Enter a colour in #RRGGBB format.")})
     if machine is not None and machine_type is not None:
         raise ValidationError({"machine_type": gettext("Choose either machine or machine_type, not both.")})
+    lock_makerspaces((makerspace.pk,), role="write")
     if machine is not None:
         machine = Machine.objects.select_for_update().get(pk=machine.pk)
         if machine.makerspace_id != makerspace.pk:
@@ -89,6 +91,7 @@ def create_pool(makerspace, actor, *, material, initial_grams, machine=None, mac
 
 
 def _locked_pool(pool):
+    lock_makerspaces((pool.makerspace_id,), role="write", serialize=True)
     return MachineConsumablePool.objects.select_for_update(of=("self",)).select_related("makerspace", "machine").get(pk=pool.pk)
 
 
@@ -116,6 +119,7 @@ def _apply(pool, actor, *, kind, delta, service_request=None, usage_entry=None, 
 
 @transaction.atomic
 def reserve_for_request(service_request, actor, *, pool, planned_grams, machine):
+    lock_makerspaces((service_request.makerspace_id, pool.makerspace_id), role="write", serialize=True)
     request = MachineServiceRequest.objects.select_for_update(of=("self",)).select_related("queue__makerspace", "bucket__machine__makerspace").get(pk=service_request.pk)
     locked = _locked_pool(pool)
     planned = _grams(planned_grams, "planned_grams")
@@ -141,8 +145,9 @@ def reserve_for_request(service_request, actor, *, pool, planned_grams, machine)
 
 @transaction.atomic
 def reconcile_request(service_request, actor, *, actual_grams, reason=""):
+    lock_makerspaces((service_request.makerspace_id,), role="write", serialize=True)
     request = MachineServiceRequest.objects.select_for_update(of=("self",)).select_related("run_consumable_pool", "queue__makerspace", "bucket__machine__makerspace").get(pk=service_request.pk)
-    if request.run_consumable_pool_id is None:
+    if request.run_consumable_pool_id is None or not request.reserved_grams:
         return request
     actual = _grams(actual_grams, "actual_grams")
     pool = _locked_pool(request.run_consumable_pool)

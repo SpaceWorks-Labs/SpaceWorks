@@ -1,9 +1,9 @@
-from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.views import APIView
 
 from apps.accounts.authentication import SpaceWorksJWTAuthentication
+from apps.accounts.bare_lookup import get_or_bare_404
 from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.bookings import booking_authority, booking_permissions
 from apps.bookings.models import BookableSpace
@@ -17,13 +17,14 @@ class BookingEquipmentProductsView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(
+        summary="List equipment available to request for a booking",
         parameters=[OpenApiParameter("page", int, OpenApiParameter.QUERY, description="One-based page number.")],
         responses={200: RequestableProductPage, 401: OpenApiResponse(description="Authentication required."),
                    403: OpenApiResponse(description="Staff or origin authority required."),
                    404: OpenApiResponse(description="Target, module, feature or page unavailable.")},
     )
     def get(self, request, makerspace_id, space_id):
-        space = get_object_or_404(BookableSpace.objects.select_related("makerspace"),
+        space = get_or_bare_404(BookableSpace.objects.select_related("makerspace"),
                                   pk=space_id, makerspace_id=makerspace_id)
         if not space.is_active:
             raise NotFound()
@@ -41,13 +42,14 @@ class BookingEquipmentKitsView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(
+        summary="List equipment kits available for a booking",
         parameters=[OpenApiParameter("page", int, OpenApiParameter.QUERY, description="One-based page number.")],
         responses={200: PublicKitPage, 401: OpenApiResponse(description="Authentication required."),
                    403: OpenApiResponse(description="Staff or origin authority required."),
                    404: OpenApiResponse(description="Target, module, feature or page unavailable.")},
     )
     def get(self, request, makerspace_id, space_id):
-        space = get_object_or_404(BookableSpace.objects.select_related("makerspace"),
+        space = get_or_bare_404(BookableSpace.objects.select_related("makerspace"),
                                   pk=space_id, makerspace_id=makerspace_id)
         if not space.is_active or not booking_authority.can(request.user, space, booking_permissions.MANAGE_RESERVATIONS):
             from apps.accounts.tenant_refusal import has_staff_standing
@@ -57,4 +59,4 @@ class BookingEquipmentKitsView(APIView):
                 raise PermissionDenied()
             raise NotFound()
         require_module(space.makerspace, "bookings")
-        return kit_page(request, space.makerspace)
+        return kit_page(request, space.makerspace, allow_event_only=False)

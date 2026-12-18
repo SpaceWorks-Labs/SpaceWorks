@@ -22,7 +22,8 @@ _TOKEN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
 def clamp(value, low, high, *, label):
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or isinstance(value, float) and not math.isfinite(value)):
         raise serializers.ValidationError(gettext('{label} must be a finite number.').format(label=label))
     return min(max(value, low), high)
 

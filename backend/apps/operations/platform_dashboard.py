@@ -3,6 +3,7 @@
 from collections import Counter
 
 from django.utils import timezone
+from django.utils.translation import get_language
 
 from apps.integrations.models import EmailLog, NotificationDeliveryLog, NotificationDelivery
 from apps.integrations.models_tracking import PushDeliveryAttempt
@@ -30,17 +31,39 @@ def build_platform_dashboard():
         states["archived" if row["archived_at"] else row["lifecycle_state"]] += 1
     live = list(servable_queryset(spaces).order_by("id"))
     ids = [space.pk for space in live]
+    totals, tenants = _usage_block(live)
+    # Scoping is resolved once at the tenant boundary; all related summaries use
+    # exactly those IDs. No raw errors or recipient/subject text enters the API.
+    return _dashboard_summary(now, ids, states, totals, tenants)
+
+
+def _usage_block(spaces):
+    from django.core.cache import cache
+    from .platform_overview_cache import _safe
+
+    key = f"platform-dashboard-usage:v1:{get_language()}"
+    try:
+        cached = cache.get(key)
+    except Exception:
+        cached = None
+    identity = [(space.pk, space.updated_at) for space in spaces]
+    if cached is not None and cached[0] == identity:
+        return cached[1], cached[2]
     totals = Counter()
     tenants = []
-    for space in live:
+    for space in spaces:
         usage = usage_snapshot(space)
         totals.update({row["key"]: row["used"] for row in usage["resources"]
                        if row["used"] is not None})
         tenants.append({"id": space.pk, "name": space.name, "slug": space.slug,
                         "reports_enabled": module_enabled(space, "reports"),
                         "usage": usage})
-    # Scoping is resolved once at the tenant boundary; all related summaries use
-    # exactly those IDs. No raw errors or recipient/subject text enters the API.
+    totals = dict(totals)
+    _safe(cache.set, key, (identity, totals, tenants), 60)
+    return totals, tenants
+
+
+def _dashboard_summary(now, ids, states, totals, tenants):
     from .deployment_projection import deployment_projection
     return {
         "deployment": deployment_projection(),

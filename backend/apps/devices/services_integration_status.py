@@ -2,7 +2,7 @@
 
 Idempotent: the snapshot carries ``observed_at``; one that is not newer than the stored
 row changes nothing (``stale``), so a retried or reordered heartbeat is harmless. It is
-also rate-limited per device: a snapshot arriving within ``MIN_INTERVAL_SECONDS`` of the
+also rate-limited per binding: a snapshot arriving within ``MIN_INTERVAL_SECONDS`` of the
 last stored one is dropped (``throttled``). The heartbeat itself always succeeds; a
 device without the integration is told ``not_integrated`` and nothing is written.
 """
@@ -36,10 +36,12 @@ def store_snapshot(principal, payload, *, now=None):
         makerspace = lock_tenant(principal.makerspace_id)
         device = Device.objects.select_for_update().get(pk=principal.device_id, makerspace=makerspace)
         try:
-            device_binding(device)
+            binding, _machine, _integration = device_binding(device, lock=True)
         except NotFound:
             return "not_integrated"
-        current = PrinterStatusSnapshot.objects.select_for_update().filter(device=device).first()
+        current = PrinterStatusSnapshot.objects.select_for_update(of=("self",)).filter(
+            device=device, device__printer_binding__pk=binding.pk,
+        ).first()
         if current is not None and observed <= current.observed_at:
             return "stale"
         if current is not None and now - current.received_at < timedelta(seconds=MIN_INTERVAL_SECONDS):

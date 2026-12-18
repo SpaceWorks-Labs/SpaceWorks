@@ -1,7 +1,9 @@
 """Observe availability edges while the availability service holds the product lock."""
 
 from django.db import transaction
+from django.utils.translation import gettext
 
+from apps.core.lock_order import lock_makerspaces
 from .models import InventoryProduct
 from apps.integrations.notifications_research import safe_adapter
 
@@ -42,6 +44,15 @@ def save_stock_change(product, *, update_fields):
     # Read the committed-before value under the caller's existing row lock. Comparing
     # against the database also handles stale instances and repeated writes in one txn.
     previous = type(product).objects.values_list("available_quantity", flat=True).get(pk=product.pk)
+    if product.is_consumable and product.available_quantity < previous:
+        from apps.separability.registry import runtime_active
+
+        if runtime_active("shop"):
+            from .availability_shop import linked_held
+            from .availability_types import InsufficientStock
+
+            if product.available_quantity < linked_held(product.makerspace_id, product.pk):
+                raise InsufficientStock(gettext("Quantity adjustment cannot consume stock held for shop checkout."))
     product.save(update_fields=update_fields)
     from .notify_me import availability_rose
     availability_rose(product, previous)
@@ -83,6 +94,7 @@ def observe_stock(makerspace, *, now):
     from .models_tracking import InventoryStockSnapshot
 
     day = to_local(makerspace, now).date()
+    lock_makerspaces((makerspace.pk,), role="write")
     products = rbac.scope_for_scheduled_work(
         InventoryProduct.objects.select_for_update().filter(is_archived=False),
         makerspace_id=makerspace.pk,

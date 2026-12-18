@@ -53,18 +53,31 @@ def _locked_variants(ids):
     return {row.pk: row for row in ShopVariant.objects.select_for_update().filter(pk__in=ids).order_by("pk")}
 
 
-def _linked_held(product_id):
+def linked_held(makerspace_id, product_id):
     ShopVariant = _models()[0]
-    return ShopVariant.objects.filter(linked_product_id=product_id).aggregate(total=Sum("held"))["total"] or 0
+    return ShopVariant.objects.filter(makerspace_id=makerspace_id, linked_product_id=product_id).aggregate(
+        total=Sum("held"),
+    )["total"] or 0
+
+
+def _lock_linked_products(makerspace_id, variants):
+    from apps.inventory.models import InventoryProduct
+
+    product_ids = {variant.linked_product_id for variant in variants if variant.linked_product_id is not None}
+    if product_ids:
+        list(InventoryProduct.objects.select_for_update().filter(
+            makerspace_id=makerspace_id, pk__in=product_ids,
+        ).order_by("pk").values_list("pk", flat=True))
 
 
 def available(variant):
     """Units of THIS stock variant a buyer may take now (no kit expansion)."""
     if variant.linked_product_id:
         from apps.inventory.models import InventoryProduct
-        product = InventoryProduct.objects.filter(pk=variant.linked_product_id).values_list(
-            "available_quantity", flat=True).first() or 0
-        return max(product - _linked_held(variant.linked_product_id), 0)
+        product = InventoryProduct.objects.filter(
+            pk=variant.linked_product_id, makerspace_id=variant.makerspace_id,
+        ).values_list("available_quantity", flat=True).first() or 0
+        return max(product - linked_held(variant.makerspace_id, variant.linked_product_id), 0)
     return max(variant.on_hand - variant.held, 0)
 
 
@@ -92,10 +105,12 @@ def hold_for_checkout(order, pairs, *, expires_at):
     _, ShopCheckoutHold, _ = _models()
     totals = _merge(pairs)
     locked = _locked_variants(totals)
+    _lock_linked_products(order.makerspace_id, locked.values())
     for pk in sorted(totals):
         variant, units = locked[pk], totals[pk]
-        if available(variant) < units:
-            raise OutOfStock(pk, available(variant))
+        free = available(variant)
+        if free < units:
+            raise OutOfStock(pk, free)
         variant.held += units
         variant.save(update_fields=["held"])
         ShopCheckoutHold.objects.create(makerspace_id=order.makerspace_id, order=order, variant=variant,
@@ -126,6 +141,7 @@ def sell(order, pairs, *, actor, reason="Sold"):
     holds = {hold.variant_id: hold for hold in ShopCheckoutHold.objects.select_for_update().filter(
         order=order, released_at__isnull=True)}
     locked = _locked_variants(set(totals) | set(holds))
+    _lock_linked_products(order.makerspace_id, locked.values())
     for pk in sorted(totals):
         variant, units, hold = locked[pk], totals[pk], holds.get(pk)
         kept = min(hold.quantity, units) if hold else 0
@@ -227,4 +243,4 @@ def _after_drop(variant, before):
         from apps.shop.reorder import stock_fell
         stock_fell(variant_id)
 
-    transaction.on_commit(fell)
+    transaction.on_commit(fell, robust=True)

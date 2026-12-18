@@ -31,14 +31,17 @@ def finalize(storage, key):
 
 
 def _finalize(storage, key):
-    from .public_image_promotion import _snapshot, is_missing_object
+    from .public_image_promotion import _discard_staging, _snapshot, is_missing_object
     from apps.evidence.image_validation import image_mime_from_bytes
     client = storage._client()
-    existing, _, _ = _snapshot(client, key, storage.FinalizeResult)
-    if existing.status != "missing":
-        return existing
     candidates = public_image_staging_candidates(key, private_bucket=settings.AWS_STORAGE_BUCKET_NAME,
                                                public_bucket=settings.PUBLIC_IMAGE_BUCKET)
+    existing, _, _ = _snapshot(client, key, storage.FinalizeResult)
+    if existing.status != "missing":
+        if existing.status == "ok":
+            for locator in candidates:
+                _discard_staging(storage, client, locator)
+        return existing
     for locator in candidates:
         try:
             head = client.head_object(Bucket=locator.bucket, Key=locator.key)
@@ -46,6 +49,10 @@ def _finalize(storage, key):
             if is_missing_object(exc):
                 continue
             raise
+        size = head["ContentLength"]
+        if size == 0 or size > settings.PUBLIC_IMAGE_MAX_BYTES:
+            _discard_staging(storage, client, locator)
+            return storage.FinalizeResult("empty" if size == 0 else "too_large", size)
         expected_type = head.get("ContentType", "").split(";", 1)[0].lower()
 
         def validate(spool, size):
@@ -65,7 +72,6 @@ def _finalize(storage, key):
             if exc.code == "storage_invalid_public_image":
                 return storage.FinalizeResult("invalid_image", head.get("ContentLength"))
             raise
-        from apps.object_storage import delete_all_versions
-        delete_all_versions(client, bucket=locator.bucket, key=locator.key)
+        _discard_staging(storage, client, locator)
         return storage.FinalizeResult("ok", result["size"])
     return storage.FinalizeResult("missing", None)

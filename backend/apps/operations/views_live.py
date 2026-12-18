@@ -20,9 +20,11 @@ from rest_framework.renderers import BaseRenderer, JSONRenderer
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.accounts.models import User
+from apps.admin_api.permissions import active_user
 from apps.makerspaces.models import Makerspace
 from apps.operations import live
-from apps.operations.live_scope import redactor_for
+from apps.operations.live_scope import SCOPE_REFRESH_SECONDS, redactor_for
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +45,7 @@ def subscribed_channels(user):
     return channels
 
 
-def _event_stream(pubsub, deadline, redact=None):
+def _event_stream(pubsub, deadline, redact=None, *, refresh=None):
     """Yield SSE frames until the deadline, a Redis failure or the client going away.
 
     A Redis outage mid-stream ends the stream *cleanly*: the generator returns, the
@@ -55,7 +57,17 @@ def _event_stream(pubsub, deadline, redact=None):
     try:
         yield "retry: 5000\n\n"
         last_beat = time.monotonic()
+        refresh_at = last_beat + SCOPE_REFRESH_SECONDS
         while time.monotonic() < deadline:
+            if refresh is not None and time.monotonic() >= refresh_at:
+                try:
+                    still_authorized, redact = refresh()
+                except Exception as exc:
+                    logger.warning("live_stream_scope_unavailable", extra={"error_type": type(exc).__name__})
+                    return
+                if not still_authorized:
+                    return
+                refresh_at = time.monotonic() + SCOPE_REFRESH_SECONDS
             try:
                 message = pubsub.get_message(ignore_subscribe_messages=True, timeout=1.0)
             except Exception:
@@ -143,8 +155,16 @@ class LiveStreamView(APIView):
             logger.warning("live_subscribe_failed", extra={"user_id": request.user.pk})
             return _unavailable("Live updates are temporarily unavailable.")
         deadline = time.monotonic() + getattr(settings, "LIVE_MAX_STREAM_SECONDS", MAX_STREAM_SECONDS)
+        def refresh():
+            user = User.objects.filter(pk=request.user.pk).first()
+            if (user is None or not active_user(user) or user.retired_at is not None
+                    or subscribed_channels(user) != channels):
+                return False, None
+            return True, redactor_for(user)
+
         response = StreamingHttpResponse(
-            _event_stream(pubsub, deadline, redactor_for(request.user)), content_type="text/event-stream"
+            _event_stream(pubsub, deadline, redactor_for(request.user), refresh=refresh),
+            content_type="text/event-stream",
         )
         response["Cache-Control"] = "no-cache"
         response["X-Accel-Buffering"] = "no"

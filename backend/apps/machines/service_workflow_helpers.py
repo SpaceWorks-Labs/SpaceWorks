@@ -2,6 +2,7 @@ from django.utils.translation import gettext
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.makerspaces.platform import module_enabled
 from apps.machines.models import Machine, MachineServiceRequest, ServiceBucket, ServiceQueue
@@ -12,6 +13,7 @@ from apps.machines.printer_capabilities import is_printer_type, validate_service
 
 _S = MachineServiceRequest.Status
 _CANCELLED = _S.CANCELLED
+_MAX_STORED_MINUTES = 2**31 - 1  # PostgreSQL PositiveIntegerField columns use integer.
 # The job lifecycle (#141): every edge is taken here and nowhere else.
 _ALLOWED = {
     _S.PENDING: {_S.ACCEPTED, _S.REJECTED, _CANCELLED, _S.CHANGES_REQUESTED, _S.QUOTED},
@@ -59,10 +61,12 @@ def _assert_request_write_allowed(service_request):
     from apps.encryption.write_fence import assert_mapped_write_allowed
     makerspace_id = MachineServiceRequest.objects.filter(pk=service_request.pk).values_list("makerspace_id", flat=True).get()
     assert_mapped_write_allowed(makerspace_id)
+    # Transitions can emit inline notices or charge quota after locking the job.
+    lock_makerspace(makerspace_id, role="write", no_key=True)
 
 
 def _locked_request(service_request):
-    return MachineServiceRequest.objects.select_for_update(no_key=True, of=("self",)).select_related("bucket__machine__makerspace", "queue__makerspace", "queue__machine_type", "requester", "assigned_machine", "run_consumable_pool").get(pk=service_request.pk)
+    return MachineServiceRequest.objects.select_for_update(of=("self",)).select_related("bucket__machine__makerspace", "queue__makerspace", "queue__machine_type", "requester", "assigned_machine", "run_consumable_pool").get(pk=service_request.pk)
 
 
 def _lock_assigned_machine(service_request):
@@ -149,9 +153,8 @@ def _require_module(makerspace, *, locked=False):
     # concurrent uninstall cannot commit between this check and the create
     # (plan A8). The error shape is deliberately identical either way.
     if locked:
-        from apps.makerspaces.models import Makerspace
 
-        makerspace = Makerspace.objects.select_for_update(no_key=True).get(pk=getattr(makerspace, "pk", makerspace))
+        makerspace = lock_makerspace(getattr(makerspace, "pk", makerspace), role="write", no_key=True)
     if not module_enabled(makerspace, "machine_service"):
         from apps.makerspaces.guards import module_off
         raise module_off("machine_service", "Machine service is turned off for this makerspace.")
@@ -163,14 +166,13 @@ def _require_edge(service_request, next_status):
 
 
 def _minutes(value, field):
-    if isinstance(value, bool):
-        raise ServiceConsumptionInvalid(f"{field} must be a non-negative whole number.")
+    message = f"{field} must be a non-negative whole number."
     try:
         parsed = int(value)
-    except (TypeError, ValueError) as exc:
-        raise ServiceConsumptionInvalid(f"{field} must be a non-negative whole number.") from exc
-    if parsed < 0 or str(value).strip() not in {str(parsed), f"{parsed}.0"}:
-        raise ServiceConsumptionInvalid(f"{field} must be a non-negative whole number.")
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ServiceConsumptionInvalid(message) from exc
+    if not 0 <= parsed <= _MAX_STORED_MINUTES or str(value).strip() not in {str(parsed), f"{parsed}.0"}:
+        raise ServiceConsumptionInvalid(message)
     return parsed
 
 

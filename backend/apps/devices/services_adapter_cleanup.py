@@ -5,6 +5,7 @@ from django.db import transaction
 from django.db.models import Q
 
 from apps.audit.services import record
+from apps.core.lock_order import lock_makerspaces
 
 PURGE_RETRY_DELAY = timedelta(hours=1)
 
@@ -27,6 +28,7 @@ def eligible_retries(rows, field, now):
 
 def record_delete_failure(rows, row, *, field, action, id_field, now):
     with transaction.atomic():
+        lock_makerspaces((row.makerspace_id,), role="write")
         locked = rows.select_for_update().filter(pk=row.pk, makerspace_id=row.makerspace_id).first()
         if locked is None:
             return

@@ -1,5 +1,6 @@
 """Server booking reads authorize by HMAC scopes, never resource/user grants."""
 
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils.crypto import salted_hmac
 from drf_spectacular.utils import extend_schema
@@ -10,6 +11,7 @@ from apps.apiclients.read_contract import SignedReadView, keyset_page
 from apps.apiclients.read_schema import HMAC_PARAMETERS, PAGE_PARAMETERS, READ_ERRORS
 from apps.apiclients.scope_registry_booking_reads import ARRIVAL_READ, BOOKING_READ, RESOURCE_READ
 from apps.audit.services import record
+from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.makerspaces.servability import is_servable
 from apps.tenant_migration.gate_runtime import boundary_tenant_write
@@ -47,7 +49,8 @@ class BookingIntegrationReadView(SignedReadView):
 
     def reservation_response(self, request, queryset, *, subject, target=None, detail=False):
         tenant = self.tenant(request)
-        with boundary_tenant_write(tenant.pk):
+        with boundary_tenant_write(tenant.pk), transaction.atomic():
+            lock_makerspaces((tenant.pk,), role="write")
             attendance = ARRIVAL_READ in request.api_client.scopes
             if detail:
                 rows, cursor = [get_object_or_404(queryset)], None

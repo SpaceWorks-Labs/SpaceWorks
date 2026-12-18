@@ -2,7 +2,7 @@
 
 Staff-only. ``entries`` is a list of ``{"location", "status": "ok"|"attention", "note"}`` rows; the two counts are
 denormalised so the history list and the inventory report never have to open the JSON. Append-only in practice:
-the service creates rows and never edits them. Like the adapter models it is OMITTED from exports and tenant dumps.
+the service creates rows and never edits them. Checks travel in exports and tenant dumps (decision 337e).
 """
 import uuid
 

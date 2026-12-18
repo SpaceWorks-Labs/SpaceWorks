@@ -4,7 +4,6 @@ from django.utils.translation import gettext
 from django.db import transaction
 from django.db.models import Exists, OuterRef
 from django.utils import timezone
-from apps.accounts.account_obligations import lock_obligation_owner
 
 from apps.makerspaces import limits
 from apps.operations.cancellation_restore import require_exact_restore, require_restorable
@@ -35,8 +34,7 @@ def _priced(booking):
 
 @transaction.atomic  # the resource -> booking row locks below need a transaction
 def restore_booking(booking, *, actor):
-    space, locked = _locked_booking(booking)
-    locked.member = lock_obligation_owner(locked.member)
+    space, locked = _locked_booking(booking, lock_owner=True)
     booking_authority.require(actor, space, "manage_reservations")
     require_feature(space, "bookings.staff_tools")
     now = timezone.now()

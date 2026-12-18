@@ -20,9 +20,9 @@ from rest_framework.exceptions import ValidationError
 
 from apps.devices import protocol
 from apps.devices.errors import DeviceKeyConflict, EnrollmentGone, EnrollmentRejected
-from apps.devices.models import Device, DeviceEnrollment
+from apps.devices.models import AdapterWatch, Device, DeviceEnrollment
 from apps.devices.services_events import EventType, record_device_event
-from apps.devices.services_locks import lock_tenant
+from apps.devices.services_locks import lock_tenant, require_staff_device_management
 from apps.ed25519 import Ed25519Error, fingerprint_public_key, verify_bytes
 
 Purpose = DeviceEnrollment.Purpose
@@ -74,7 +74,8 @@ def start_enrollment(actor, device_id):
     makerspace_id = _device_makerspace_id(device_id)
     with transaction.atomic():
         makerspace = lock_tenant(makerspace_id)
-        device = Device.objects.select_for_update().get(pk=device_id)
+        require_staff_device_management(actor, makerspace.pk)
+        device = Device.objects.select_for_update().get(pk=device_id, makerspace=makerspace)
         if device.status == Device.Status.REVOKED:
             _check_reactivation_quota(makerspace, device)
         return open_enrollment(actor, makerspace, device)
@@ -144,6 +145,10 @@ def complete_enrollment(enrollment_id, token, public_key, challenge, signature):
                 ])
         except IntegrityError as exc:
             raise DeviceKeyConflict() from exc
+        if device.kind == Device.Kind.ADAPTER and enrollment.purpose == Purpose.ROTATE:
+            AdapterWatch.objects.filter(
+                makerspace=makerspace, binding__device=device, status=AdapterWatch.Status.ACTIVE,
+            ).update(status=AdapterWatch.Status.ENDED, ended_at=now)
         enrollment.used_at = now
         enrollment.save(update_fields=["used_at"])
         event = EventType.ROTATED if enrollment.purpose == Purpose.ROTATE else EventType.ENROLLED

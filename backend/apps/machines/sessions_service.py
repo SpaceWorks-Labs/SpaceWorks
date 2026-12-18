@@ -1,7 +1,7 @@
 """The machine-session workflow (lane L23, #158): start, stop, amend, assign, confirm.
 
 One authority for every source (member QR, staff, device). Locks: write fence ->
-tenant capacity (bounded starts) -> machine, or session (every later step). A session
+makerspace -> machine (start) or session (every later step). A session
 is closed exactly once; what staff decide afterwards is an append-only amendment. Finishing a session ("final")
 writes ONE `MachineUsageEntry` (source `session`, minutes) so usage, meters and reports
 keep seeing machine time, and raises its PENDING charge when it bills. A session stopped
@@ -14,7 +14,10 @@ from decimal import Decimal
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.accounts import rbac
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from apps.machines import sessions_billing as billing
 from apps.machines import sessions_state as state
@@ -31,9 +34,23 @@ def _fence(makerspace_id):
 
 
 def _locked_session(session):
-    _machine, Session, _amendment, _usage = _models()
-    return Session.objects.select_for_update(of=("self",)).select_related(
-        "makerspace", "machine", "machine_type").get(pk=session.pk)
+    from django.shortcuts import get_object_or_404
+    from rest_framework.exceptions import NotFound
+
+    from apps.core.lock_order import lock_makerspace
+    from apps.machines.models import MachineSession
+    from apps.makerspaces.servability import is_servable
+
+    # The callers fence before entering the review or stop path. This row lock
+    # serializes revalidation with archival and covers finalization's writes.
+    makerspace = lock_makerspace(session.makerspace_id, role="write", no_key=True)
+    if not is_servable(makerspace):
+        raise NotFound()
+    state.require_sessions(makerspace)
+    rows = MachineSession.objects.select_for_update(of=("self",)).select_related("machine", "machine_type")
+    locked = get_object_or_404(rows, pk=session.pk, makerspace_id=makerspace.pk)
+    locked.makerspace = makerspace
+    return locked
 
 
 class _SessionCapacityChanged(Exception):
@@ -69,8 +86,9 @@ def _start_attempt(machine, member, *, actor, source, digest, now, capacity_lock
         # the shared capacity lock before acquiring the machine lock when bounded.
         makerspace = Makerspace.objects.get(pk=machine.makerspace_id)
         capacity_lock = capacity_lock or quota_limit(makerspace, "machine_sessions_monthly") is not None
+        lock_makerspaces((makerspace.pk,), role="write", serialize=capacity_lock)
         if capacity_lock:
-            makerspace = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
+            makerspace = Makerspace.objects.get(pk=machine.makerspace_id)
         machine = Machine.objects.select_for_update(no_key=True, of=("self",)).select_related(
             "makerspace", "machine_type").get(pk=machine.pk)
         # A switch-off can win while this start waits for the machine row. The
@@ -174,12 +192,32 @@ def amend(session, actor, *, minutes, reason):
     return session
 
 
+def _assignment_member(session, actor, member):
+    from apps.accounts.models import User
+    from apps.accounts.staff_identity import person_q
+    from apps.makerspaces.member_unit_scope import narrow_user_queryset
+    from apps.makerspaces.models import MakerspaceMembership
+    from .access import can_manage_machine
+
+    if not rbac.can(actor, rbac.Action.MANAGE_MACHINES, session.makerspace_id) or not can_manage_machine(actor, session.machine):
+        raise PermissionDenied()
+    active = MakerspaceMembership.objects.filter(
+        makerspace_id=session.makerspace_id, user_id=member.pk, status="active",
+    )
+    candidates = User.objects.filter(person_q(), pk__in=active.values("user_id"))
+    live = narrow_user_queryset(candidates, actor, session.makerspace_id, "pk", "manage_machines").first()
+    if live is None:
+        raise ValidationError({"member_id": gettext("Choose a member of this makerspace.")})
+    return live
+
+
 def assign(session, actor, *, member, reason):
     """Attribute an unattributed device session to a member (never to a guess: staff decide)."""
     _machine, _session, Amendment, _usage = _models()
     with transaction.atomic():
         _fence(session.makerspace_id)
         session = _reviewable(session)
+        member = _assignment_member(session, actor, member)
         if session.member_id is not None:
             raise SessionRefused("session_attributed", gettext("This session already belongs to a member."))
         Amendment.objects.create(makerspace=session.makerspace, session=session, kind="assign", member=member,

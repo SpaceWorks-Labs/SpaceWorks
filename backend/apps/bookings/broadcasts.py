@@ -27,9 +27,9 @@ def authorize(campaign, actor):
         raise PermissionDenied()
     campaign.makerspace = space.makerspace
     booking_authority.require(actor, space, MANAGE_RESERVATIONS)
-    require_feature(space.makerspace, "bookings.broadcasts")
     for module in ("notifications", "email"):
         require_module(space.makerspace, module)
+    require_feature(space.makerspace, "bookings.broadcasts")
 
 
 def bookings(campaign):

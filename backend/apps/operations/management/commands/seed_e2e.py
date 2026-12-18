@@ -5,8 +5,7 @@ file the specs read, because the loan spine is built on immutable rows (scan eve
 rows, audit entries) that cannot be deleted to "reset" an existing one. Old e2e makerspaces
 simply accumulate in a development database; CI databases are ephemeral.
 
-Refuses to run against anything that is not a development database: `DEBUG` must be on, or
-`E2E_SEED_ALLOWED=1` must be set explicitly (the CI job sets it).
+Requires DEBUG and explicit SPACEWORKS_ALLOW_DEMO_SEED=true. Credentials go to the private seed file.
 """
 import json
 import os
@@ -31,9 +30,7 @@ from apps.makerspaces.module_install import apply_profile
 from apps.makerspaces.module_profiles import RECOMMENDED
 from ._seed_e2e_discovery import seed_discovery, seed_machine_journey
 from apps.operations.e2e_kiosk_seed import seed_kiosk
-from apps.operations.seed_handles import claim_seeded_handles
 
-DEFAULT_PASSWORD = "e2e-pass-12345"
 SECRET_LOCATION = "E2E SECRET SHELF 42"
 PRODUCT_NAME = "E2E Cordless Drill"
 PENDING_REQUEST_FOR = "E2E robotics workshop"
@@ -45,36 +42,28 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--slug", default=None, help="Makerspace slug (default: e2e-<random>).")
-        parser.add_argument("--password", default=os.environ.get("E2E_PASSWORD", DEFAULT_PASSWORD))
+        parser.add_argument("--password", default=os.environ.get("E2E_PASSWORD"))
         parser.add_argument("--write-json", default=None, help="Write the seeded identifiers here.")
         parser.add_argument("--reset", action="store_true", help="Accepted for symmetry; every run is fresh.")
         parser.add_argument("--overlap", action="store_true", help="Seed disposable accounts for the overlap sweep.")
 
     def handle(self, *args, **options):
-        if not settings.DEBUG and os.environ.get("E2E_SEED_ALLOWED") != "1":
-            raise CommandError(
-                "seed_e2e only runs against a development database (DEBUG=True) or with "
-                "E2E_SEED_ALLOWED=1 set explicitly."
-            )
+        if not settings.DEBUG or os.environ.get("SPACEWORKS_ALLOW_DEMO_SEED") != "true":
+            raise CommandError("seed_e2e requires DEBUG=True and SPACEWORKS_ALLOW_DEMO_SEED=true.")
         token = secrets.token_hex(3)
         slug = options["slug"] or f"e2e-{token}"
-        password = options["password"]
-        if options["overlap"] and not options["write_json"]:
-            raise CommandError("--overlap requires --write-json.")
+        if not options["write_json"]:
+            raise CommandError("--write-json is required for the private seed credentials.")
+        password = options["password"] or secrets.token_urlsafe(24)
         with transaction.atomic():
             seeded = self._seed(slug, token, password)
             if options["overlap"]:
                 seeded["overlap"] = self._overlap_accounts(token)
                 if not settings.PUBLIC_APP_BASE_URL.startswith("https://"):
                     seeded["overlap"]["unsubscribe"] = self._capture_unsubscribe(seeded)
-        # Decision 308: a personal account without a username handle is blocked from every write (403
-        # `handle_required`), so a fresh seed gives each account one (see operations/seed_handles.py).
-        claim_seeded_handles()
         payload = json.dumps(seeded, indent=2)
-        if options["write_json"]:
-            self._write_seed(Path(options["write_json"]), payload)
-        # The kiosk and overlap credentials belong only in the ignored seed file.
-        self.stdout.write(json.dumps({key: value for key, value in seeded.items() if key not in {"kiosk", "overlap"}}, indent=2))
+        self._write_seed(Path(options["write_json"]), payload)
+        self.stdout.write(f"Seeded /{slug}. Credentials were written to the seed file.")
 
     @staticmethod
     def _write_seed(path, payload):
@@ -157,6 +146,9 @@ class Command(BaseCommand):
         )
         user.must_change_password = False
         user.save(update_fields=["must_change_password"])
+        if user.account_kind == PERSON_KIND:
+            from apps.makerspaces.public_profile_handles import claim_for_signup
+            claim_for_signup(user)
         return user
 
     def _seed(self, slug, token, password):

@@ -73,8 +73,8 @@ class HardwareRequestAdmin(
         "created_at",
         "review_link",
     )
-    # `requester_contact_verified` is filterable so the unverified submissions -- which
-    # are exactly the account-less ones -- can be pulled up as a group before handover.
+    # Legacy submissions from the retired unverified contact flow can be
+    # pulled up as a group before handover.
     list_filter = ("status", "makerspace", "requester_contact_verified")
     search_fields = (
         "requested_for",
@@ -105,7 +105,7 @@ class HardwareRequestAdmin(
     fields = readonly_fields
     inlines = [HardwareRequestItemInline]
     pii_search_model = "hardware_requests.HardwareRequest"
-    pii_extra_fields = ("requester_identity",)
+    pii_extra_fields = ("requester_identity", "requester")
     pii_search_fields = ("requester_name", "requester_contact_email")
 
     @admin.display(description=gettext_lazy("Requester"))
@@ -113,9 +113,7 @@ class HardwareRequestAdmin(
         label = obj.requester_name or obj.requester_contact_email or "-"
         if obj.requester_contact_verified:
             return label
-        # An account-less submitter typed this address themselves and nothing has ever
-        # proved it is theirs -- staff acceptance does not prove it either. Marking it
-        # here is what stops the queue from reading like a list of known people.
+        # Legacy unverified contacts are still unverified after staff acceptance.
         return f"{label} (unverified contact)"
 
     @admin.display(description=gettext_lazy("Review"))

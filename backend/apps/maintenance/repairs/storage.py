@@ -5,12 +5,13 @@ its final key exactly once, then checks it really is a JPEG, PNG or WebP image u
 evidence size limit. Reads are short-lived signed URLs on the private bucket.
 """
 
-from django.utils.translation import gettext
+from contextlib import closing
 import sys
 import uuid
 
 from botocore.exceptions import BotoCoreError, ClientError
 from django.conf import settings
+from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
 from apps.evidence.storage import StorageUnavailable
@@ -48,7 +49,7 @@ def photo_key(makerspace_id, content_type):
 def owns_key(object_key, makerspace_id):
     prefix = f"repairs/{makerspace_id}/"
     rest = str(object_key or "")[len(prefix):]
-    return str(object_key or "").startswith(prefix) and rest and "/" not in rest
+    return str(object_key or "").startswith(prefix) and bool(rest) and "/" not in rest
 
 
 from apps.makerspaces.storage_reservations import reserved_presign
@@ -57,7 +58,6 @@ from apps.makerspaces.storage_reservations import reserved_presign
 @reserved_presign("EVIDENCE_MAX_BYTES")
 def presign(object_key, content_type, *, exact_bytes=None):
     from apps.private_uploads import presign as shared_presign
-    import sys
     try:
         return shared_presign(sys.modules[__name__], object_key, content_type, max_bytes(), exact_bytes=exact_bytes)
     except (BotoCoreError, ClientError) as exc:
@@ -90,11 +90,15 @@ def validated_photo(object_key):
     if not 1 <= size <= max_bytes():
         raise ValidationError({"photos": gettext("A photo is empty or too large.")})
     try:
-        body = _client().get_object(Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=object_key)["Body"].read(64)
+        response = _client().get_object(Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=object_key)
+        with closing(response["Body"]) as body:
+            data = body.read(size + 1)
     except (BotoCoreError, ClientError, OSError) as exc:
         raise StorageUnavailable from exc
+    if len(data) != size:
+        raise StorageUnavailable
     from apps.maker_formats.legacy import sniff_pdf_or_image
-    sniffed = sniff_pdf_or_image(body)
+    sniffed = sniff_pdf_or_image(data)
     if sniffed not in EXTENSIONS or EXTENSIONS[sniffed] != object_key.rsplit(".", 1)[-1]:
         raise ValidationError({"photos": gettext("A photo is not the image type it claimed to be.")})
     return size, sniffed

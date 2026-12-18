@@ -16,6 +16,7 @@ from .member_history_serializers import OwnBorrowingHistorySerializer
 from .models import HardwareRequest, HardwareRequestItem, PublicToolLoan
 from .return_models import ReturnEvent
 from .view_helpers import ERROR_400, ERROR_401, ERROR_403, ERROR_404
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 
 class HistoryPeriodSerializer(serializers.Serializer):
@@ -41,8 +42,7 @@ class MemberBorrowingHistoryView(generics.ListAPIView):
         if not feature_enabled(space, "loans.enabled") and period == "current":
             open_loans = rows.filter(
                 Q(public_tool_loan__makerspace=space, public_tool_loan__status=PublicToolLoan.Status.CHECKED_OUT)
-                | Q(public_tool_loan__isnull=True, status__in=(HardwareRequest.Status.ISSUED,
-                                                              HardwareRequest.Status.PARTIALLY_RETURNED))
+                | Q(public_tool_loan__isnull=True, status__in=ACTIVE_LOAN_STATUSES)
             )
             if open_loans.exists():
                 rows = open_loans

@@ -3,6 +3,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import Http404
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.accounts import rbac
 from apps.admin_api.permissions import require_action
@@ -10,12 +11,11 @@ from apps.encryption.write_fence import assert_mapped_write_allowed
 from apps.inventory.equipment_kit_validation import normalize_lines
 from apps.inventory.models import InventoryProduct
 from apps.inventory.models_equipment_proposals import EquipmentKitTemplate, EquipmentKitVersion
-from apps.makerspaces.models import Makerspace
 from apps.makerspaces.guards import require_module_locked
 from apps.tenant_migration.gate_runtime import assert_write_allowed
 from django.utils.translation import gettext
+from apps.constants import MAX_SAFE_JSON_INTEGER
 
-MAX_SAFE_REVISION = 9007199254740991
 MAX_VERSION = 2147483647
 
 
@@ -45,7 +45,7 @@ def create_template(*, actor, makerspace_id, name, lines):
     """Caller must enforce EDIT_INVENTORY before invoking this mutation."""
     assert_write_allowed(makerspace_id)
     assert_mapped_write_allowed(makerspace_id)
-    maker = Makerspace.objects.select_for_update(nowait=True, no_key=True, of=("self",)).get(pk=makerspace_id)
+    maker = lock_makerspace(makerspace_id, role="write", nowait=True, no_key=True)
     _refresh_actor(actor)
     require_module_locked(maker, "staff_admin")
     require_action(actor, rbac.Action.EDIT_INVENTORY, maker.pk)
@@ -62,7 +62,7 @@ def create_template(*, actor, makerspace_id, name, lines):
 def _locked_template(actor, makerspace_id, template_id, expected_revision):
     assert_write_allowed(makerspace_id)
     assert_mapped_write_allowed(makerspace_id)
-    maker = Makerspace.objects.select_for_update(nowait=True, no_key=True, of=("self",)).get(pk=makerspace_id)
+    maker = lock_makerspace(makerspace_id, role="write", nowait=True, no_key=True)
     _refresh_actor(actor)
     require_module_locked(maker, "staff_admin")
     require_action(actor, rbac.Action.EDIT_INVENTORY, maker.pk)
@@ -77,7 +77,7 @@ def _locked_template(actor, makerspace_id, template_id, expected_revision):
 
 
 def _advance(template):
-    if template.revision >= MAX_SAFE_REVISION:
+    if template.revision >= MAX_SAFE_JSON_INTEGER:
         raise KitRevisionConflict("revision_exhausted")
     template.revision += 1
 

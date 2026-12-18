@@ -12,9 +12,11 @@ from botocore.exceptions import BotoCoreError, ClientError
 from botocore.parsers import ResponseParserError
 from django.utils.translation import gettext
 from django.conf import settings
+from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.maker_formats.errors import FormatError
 from apps.maker_formats.range_reader import S3RangeReader
 from apps.maker_formats.registry import extension_from_name
@@ -44,10 +46,12 @@ def resolve(filename, content_type, groups):
     raise ValidationError({"file": gettext("This file type is not accepted for this machine."), "code": last})
 
 
+@transaction.atomic
 def stage_job_file(queue, actor, *, filename, content_type, kind, size=None):
     from apps.machines.service_storage import presigned_upload, service_object_key
     kind = ServiceRequestFile.Kind.SCREENSHOT if kind == "screenshot" else ServiceRequestFile.Kind.MODEL
     spec, cap, group = resolve(filename, content_type, groups_for(queue, kind))
+    lock_makerspaces((queue.makerspace_id,), role="write")
     upload = ServiceRequestFile.objects.create(
         makerspace=queue.makerspace, queue=queue, kind=kind,
         object_key=service_object_key(queue.makerspace_id, f"queue-{queue.pk}"),

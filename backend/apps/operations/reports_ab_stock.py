@@ -9,6 +9,7 @@ from apps.inventory.models_tracking import InventoryStockSnapshot
 from apps.makerspaces.platform import module_enabled
 from apps.operations.reports_ab_assets import asset_records
 from apps.operations.reports_ab_common import bucket, calendar_range, percent, result, spaces
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 
 UTIL_FIELDS = ("row_kind", "period", "product_id", "product_name", "asset_id", "issued_quantity",
@@ -106,7 +107,7 @@ def build_summary(makerspace_id, *, limit=None, date_range=None):
             row["missing_quantity" if field == "lost_quantity" else field] = products.aggregate(n=Sum(field))["n"] or 0
         if module_enabled(space, "request_workflow"):
             row["active_loans"] = HardwareRequest.objects.filter(makerspace=space,
-                status__in=("issued", "partially_returned")).count()
+                status__in=ACTIVE_LOAN_STATUSES).count()
         if module_enabled(space, "asset_units"):
             for status in InventoryAsset.objects.filter(makerspace=space, product__is_archived=False
                                                         ).values("status").annotate(n=Count("pk")):

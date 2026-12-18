@@ -20,6 +20,7 @@ from datetime import timedelta
 from django.utils import timezone
 
 from apps.accounts import rbac
+from apps.makerspaces.constants import MACHINE_SESSIONS_FEATURE
 
 logger = logging.getLogger(__name__)
 LIMIT = 200
@@ -32,13 +33,14 @@ def _check_out(session, now):
     from apps.separability.registry import runtime_active
     if not runtime_active("presence") or not module_enabled(session.makerspace, "presence"):
         return None
-    latest = PresenceSession.objects.filter(member_id=session.member_id, makerspace_id=session.makerspace_id,
-                                            started_at__lte=now).order_by("-started_at", "-pk").first()
-    if latest is None:
+    presence = PresenceSession.objects.filter(
+        member_id=session.member_id, makerspace_id=session.makerspace_id,
+        started_at__lte=session.started_at, expires_at__gt=session.started_at,
+    ).order_by("-started_at", "-pk").first()
+    if presence is None or (presence.ended_at is not None and presence.ended_at < session.started_at):
         return None
-    if latest.ended_at is not None:
-        return latest.ended_at
-    return latest.expires_at if latest.expires_at <= now else None
+    end = min(presence.ended_at or presence.expires_at, presence.expires_at)
+    return end if end <= now else None
 
 
 def due_stop(session, now=None):
@@ -60,9 +62,8 @@ def due_stop(session, now=None):
 
 def _rows():
     from apps.machines.models import MachineSession
-    from apps.machines.sessions_state import FEATURE
     from apps.makerspaces.scheduled_scope import live_space_ids
-    rows = MachineSession.objects.filter(ended_at__isnull=True, makerspace_id__in=live_space_ids(FEATURE)) \
+    rows = MachineSession.objects.filter(ended_at__isnull=True, makerspace_id__in=live_space_ids(MACHINE_SESSIONS_FEATURE)) \
         .exclude(source=MachineSession.Source.DEVICE).select_related("makerspace", "machine", "machine_type")
     return rbac.scope_for_scheduled_work(rows).order_by("pk")[:LIMIT]
 
@@ -72,7 +73,6 @@ def _failed_charges(now):
     from django.db.models.functions import Cast
     from apps.machines.models import MachineSession
     from apps.machines.sessions_billing import CHARGE_FAILED, CHARGE_FREE, charge_audits
-    from apps.machines.sessions_state import FEATURE
     from apps.makerspaces.scheduled_scope import live_space_ids
     from apps.payments.models import Payment
 
@@ -82,7 +82,7 @@ def _failed_charges(now):
     payments = Payment.objects.filter(makerspace_id=OuterRef("makerspace_id"),
                                       subject_type=Payment.SubjectType.MACHINE_SESSION, subject_id=OuterRef("pk"))
     rows = MachineSession.objects.filter(
-        makerspace_id__in=live_space_ids((FEATURE, "charges.enabled", "charges.machines")),
+        makerspace_id__in=live_space_ids((MACHINE_SESSIONS_FEATURE, "charges.enabled", "charges.machines")),
         ended_at__isnull=False, billable=True, service_request__isnull=True,
     ).filter(Exists(failures), ~Exists(recent), ~Exists(logs.filter(action=CHARGE_FREE)), ~Exists(payments))
     return rbac.scope_for_scheduled_work(rows).select_related("makerspace", "machine", "member").order_by("pk")[:LIMIT]

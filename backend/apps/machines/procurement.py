@@ -44,13 +44,11 @@ def _create_printer(makerspace, actor, data, machine_type):
 
 def _origin_defaults(data, source_pool):
     """A restock of a low pool refills that pool's line (MI-40): the new spool keeps the
-    origin's material, colour, brand and machine unless the receiver says otherwise."""
+    origin's material, colour and brand unless the receiver says otherwise."""
     if source_pool is None:
         return data
-    printer = source_pool.machine_id if (
-        source_pool.machine_id and source_pool.machine.machine_type.slug == PRINTER_SLUG) else None
     merged = {"material": source_pool.material, "color": source_pool.color,
-              "brand": source_pool.brand, "printer": printer}
+              "brand": source_pool.brand}
     merged.update({key: value for key, value in dict(data).items() if value not in (None, "")})
     return merged
 
@@ -73,17 +71,25 @@ def _create_pool(makerspace, actor, data, machine_type, *, source_pool=None):
         raise ValidationError({"remaining_weight_grams": gettext("Must be zero or greater.")})
     if remaining > initial:
         raise ValidationError({"remaining_weight_grams": gettext("Remaining weight cannot exceed initial weight.")})
-    machine = None
+    machine = source_pool.machine if source_pool is not None and source_pool.machine_id else None
     if data.get("printer") is not None:
-        machine = Machine.objects.filter(pk=data["printer"], makerspace=makerspace, machine_type__slug=PRINTER_SLUG).first()
+        machine = Machine.objects.filter(
+            pk=data["printer"], makerspace=makerspace, machine_type__slug=PRINTER_SLUG,
+            machine_type__makerspace__isnull=True,
+        ).first()
         if machine is None:
             raise ValidationError({"printer": gettext("Printer must belong to the same makerspace.")})
-        if machine_type is not None and machine.machine_type_id != machine_type.pk:
-            raise ValidationError(
-                {"machine_type": gettext("This item cannot create a pool for another machine type.")}
-            )
+    if machine is not None and machine.makerspace_id != makerspace.pk:
+        raise ValidationError({"printer": gettext("Printer must belong to the same makerspace.")})
+    if machine is not None and machine_type is not None and machine.machine_type_id != machine_type.pk:
+        raise ValidationError(
+            {"machine_type": gettext("This item cannot create a pool for another machine type.")}
+        )
     if machine is None and source_pool is not None and source_pool.machine_type_id:
         machine_type = source_pool.machine_type
+    threshold = source_pool.low_threshold_grams if source_pool is not None else None
+    if threshold is None:
+        threshold = makerspace.filament_low_stock_threshold_grams or None
     pool = MachineConsumablePool.objects.create(
         makerspace=makerspace,
         machine=machine,
@@ -96,8 +102,7 @@ def _create_pool(makerspace, actor, data, machine_type, *, source_pool=None):
         remaining_grams=remaining,
         unit=source_pool.unit if source_pool is not None else MachineConsumablePool._meta.get_field("unit").default,
         color_hex=source_pool.color_hex if source_pool is not None else "",
-        low_threshold_grams=(source_pool.low_threshold_grams if source_pool is not None else None)
-        or makerspace.filament_low_stock_threshold_grams or None,
+        low_threshold_grams=threshold,
         is_active=data.get("is_active", True),
         opened_at=data.get("opened_at"),
         created_by=actor,

@@ -18,7 +18,7 @@ from apps.machines.public_service_serializers import (
     PublicMachineServiceSubmitResponseSerializer,
     PublicMachineServiceSubmitSerializer,
 )
-from apps.makerspaces.guards import require_module_for_servable
+from apps.makerspaces.guards import require_module_for_servable, require_module_locked
 from apps.makerspaces.lookup import get_public_makerspace
 from apps.machines.public_intake_access import require_public_machine_requester
 
@@ -61,8 +61,7 @@ class PublicMachineServiceSubmitView(APIView):
         serializer = PublicMachineServiceSubmitSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        from apps.makerspaces.models import Makerspace
-        makerspace = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
+        makerspace = require_module_locked(makerspace.pk, "machine_service")
         key = job_intake.submission_key(request, data, surface="machine")
         if (prior := job_intake.replay_submission(makerspace, request.user, key)) is not None:
             return Response(PublicMachineServiceSubmitResponseSerializer(prior).data, status=status.HTTP_201_CREATED)
@@ -72,7 +71,7 @@ class PublicMachineServiceSubmitView(APIView):
         )
         # One intake for every type (#140): the same switch, per-type setting and limit.
         from apps.machines.job_rules import require_open_job_limit
-        job_intake.require_member_job_gate(makerspace, request.user, machine.machine_type)
+        job_intake.require_member_job_gate(makerspace, request.user, machine.machine_type, machine=machine)
         require_open_job_limit(makerspace, request.user, machine.machine_type)
         service_request = service_workflow.submit(
             machine,

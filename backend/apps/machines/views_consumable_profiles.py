@@ -12,7 +12,7 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.audit.services import record
-from apps.makerspaces.guards import require_module
+from apps.makerspaces.guards import require_module, require_module_locked
 from apps.makerspaces.models import Makerspace
 
 from . import consumable_profile_services as profiles
@@ -49,14 +49,14 @@ class TypeConsumablesView(APIView):
                    responses={200: ConsumableDefinitionSerializer(many=True), **ERRORS})
     def get(self, request, makerspace_id, type_id):
         space, machine_type = profiles.space_and_type(request.user, makerspace_id, type_id)
-        rows = profiles.profile(space, machine_type).select_related("consumable_pool", "product")
+        rows = profiles.with_usage(profiles.profile(space, machine_type))
         return Response(ConsumableDefinitionSerializer(rows, many=True).data)
 
     @extend_schema(tags=TAGS, summary="Add a consumable to a machine type's profile",
                    request=ConsumableDefinitionSerializer, responses={201: ConsumableDefinitionSerializer, **ERRORS})
     def post(self, request, makerspace_id, type_id):
         space, machine_type = profiles.space_and_type(request.user, makerspace_id, type_id, write=True)
-        payload = ConsumableDefinitionSerializer(data=request.data)
+        payload = ConsumableDefinitionSerializer(data=request.data, context={"space": space})
         payload.is_valid(raise_exception=True)
         row = profiles.create(request.user, space, machine_type, _ids(payload.validated_data))
         return Response(ConsumableDefinitionSerializer(row).data, status=status.HTTP_201_CREATED)
@@ -74,7 +74,9 @@ class TypeConsumableDetailView(APIView):
                    responses={200: ConsumableDefinitionSerializer, **ERRORS})
     def patch(self, request, makerspace_id, type_id, pk):
         row = self._row(request, makerspace_id, type_id, pk)
-        payload = ConsumableDefinitionUpdateSerializer(row, data=request.data, partial=True)
+        payload = ConsumableDefinitionUpdateSerializer(
+            row, data=request.data, partial=True, context={"space": row.makerspace},
+        )
         payload.is_valid(raise_exception=True)
         return Response(ConsumableDefinitionSerializer(profiles.update(request.user, row,
                                                                        _ids(payload.validated_data))).data)
@@ -117,6 +119,7 @@ class TemplateListView(APIView):
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
         _validate(data["spec"])
+        space = require_module_locked(space.pk, "machines")
         defaults = {name: data[name] for name in ("name", "description", "category", "icon", "spec", "is_active")}
         defaults["based_on"] = data["key"] if data["key"] in builtin_templates() else ""
         row, created = MachineTypeTemplate.objects.update_or_create(makerspace=space, key=data["key"],
@@ -144,6 +147,7 @@ class TemplateDetailView(APIView):
     @transaction.atomic
     def delete(self, request, makerspace_id, key):
         space = _manager_space(request.user, makerspace_id, write=True)
+        space = require_module_locked(space.pk, "machines")
         row = get_object_or_404(MachineTypeTemplate, makerspace=space, key=key)
         record(request.user, "machine_type_template.deleted", makerspace=space, target=row, meta={"key": key})
         row.delete()

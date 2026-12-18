@@ -4,6 +4,7 @@ from django.contrib import messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.core.exceptions import ObjectDoesNotExist, ValidationError as DjangoValidationError
 from django.db import transaction
+from django.http import Http404
 from django.template.response import TemplateResponse
 from django.urls import path
 from rest_framework.exceptions import ValidationError as DRFValidationError
@@ -83,8 +84,7 @@ class InventoryProductAdmin(InventoryProductAdminGuards, CapacityAdminMixin, Pub
         ("updated_at", RangeDateTimeFilter),
     )
     search_fields = ("name", "description", "makerspace__name", "makerspace__slug")
-    # Admin autocomplete is not yet tenant-scoped; deferred to Phase 2 RBAC.
-    # InventoryProduct.clean() is the safety net.
+    # The platform can search across spaces. Model validation keeps the saved links in one space.
     autocomplete_fields = ("makerspace", "category", "box")
     list_select_related = ("makerspace", "category", "box")
     ordering = ("name",)
@@ -148,7 +148,8 @@ class InventoryProductAdmin(InventoryProductAdminGuards, CapacityAdminMixin, Pub
                     product,
                     serializer.validated_data,
                 )
-            except (DRFValidationError, DjangoValidationError, ObjectDoesNotExist, SurfaceOff, TrackingConversionRefused) as exc:
+            except (DRFValidationError, DjangoValidationError, Http404, ObjectDoesNotExist,
+                    SurfaceOff, TrackingConversionRefused) as exc:
                 self.message_user(request, f"{product.pk}: {exc}", level=messages.ERROR)
             else:
                 success_count += 1
@@ -206,6 +207,7 @@ class InventoryProductAdmin(InventoryProductAdminGuards, CapacityAdminMixin, Pub
                 delta_lost=data["delta_lost"],
                 reason=data["reason"],
                 actor=request.user,
+                require_quantity_tracking=True,
             )
         except availability.InsufficientStock as exc:
             self.message_user(request, str(exc), level=messages.ERROR)

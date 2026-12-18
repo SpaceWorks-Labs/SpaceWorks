@@ -3,6 +3,7 @@ from apps.audit import services as audit
 from apps.audit.models import AuditLog
 from apps.integrations.notification_outbox import emit
 from apps.integrations.notification_sources import NotificationSource
+from .access import is_active_member
 from .models import MachineOperator
 
 SOURCE = "machines.operator_authority"
@@ -33,9 +34,12 @@ def eligible(envelope):
     latest = AuditLog.objects.filter(action="machine.authority_notice_queued", makerspace_id=envelope.makerspace_id,
         target_type="accounts.user", target_id=str(envelope.recipient_id),
         meta__machine_id=receipt.meta["machine_id"]).order_by("-pk").first()
-    return bool(latest.pk == receipt.pk and module_enabled(envelope.makerspace, "machines") and MachineOperator.objects.filter(
+    if not latest or latest.pk != receipt.pk or not module_enabled(envelope.makerspace, "machines"):
+        return False
+    operator = MachineOperator.objects.select_related("user").filter(
         machine_id=receipt.meta["machine_id"], machine__makerspace_id=envelope.makerspace_id, machine__is_active=True,
-        user_id=envelope.recipient_id, access_level=receipt.meta["level"]).exists())
+        user_id=envelope.recipient_id, access_level=receipt.meta["level"]).first()
+    return operator is not None and is_active_member(operator.user, envelope.makerspace_id)
 
 
 def register():

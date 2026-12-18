@@ -6,6 +6,7 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.evidence.models import EvidencePhoto, EvidenceObjectRetentionState, EvidenceUploadFinalization
 from apps.evidence.services_upload import issue_upload, upload_maximum
@@ -15,7 +16,7 @@ from apps.hardware_requests.kiosk_online_commands import channel_meta
 from apps.hardware_requests.replay_failures import ReplayFailure
 from apps.hardware_requests.replay_fingerprint import fingerprint
 from apps.hardware_requests.replay_records import age, audit_meta, ownership, result, scoped_targets
-from apps.makerspaces.models import Makerspace, StorageQuotaReservation
+from apps.makerspaces.models import StorageQuotaReservation
 from apps.makerspaces.storage_reservations import reserve
 from apps.storage_capabilities.presigning import renewal_authorization
 from apps.tenant_migration.gate_runtime import assert_write_allowed
@@ -26,7 +27,7 @@ def _upload_again(command, envelope):
         return None
     # Cleanup and attachment acquire the space before the photo and receipt.
     # Keep that order while deciding whether this authorization is still live.
-    space = Makerspace.objects.select_for_update(no_key=True).get(pk=command.makerspace_id)
+    space = lock_makerspace(command.makerspace_id, role="write", no_key=True)
     photo = EvidencePhoto.objects.select_for_update().get(pk=command.evidence_id)
     if EvidenceObjectRetentionState.objects.filter(evidence_id=command.evidence_id).exists():
         raise ReplayFailure("evidence_invalid")
@@ -67,6 +68,7 @@ def prepare(identity, envelope):
     with transaction.atomic():
         station, lease, user = identity.live(envelope["kind"])
         assert_write_allowed(station.makerspace_id)
+        lock_makerspace(station.makerspace_id, role="write", no_key=True)
         expires = age(envelope, lease)
         owner = dict(station=station, station_session_id=identity.session_id,
                      client_command_id=envelope["client_command_id"])

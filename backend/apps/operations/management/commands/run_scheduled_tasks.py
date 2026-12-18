@@ -125,6 +125,10 @@ class Command(BaseCommand):
         failed = []
         catalog = {task.key: task for task in periodic_catalog()}
         heavy = {task.key for task in catalog.values() if task.heavy}
+        retries = {}
+        if lock is not None:
+            from apps.operations.models_cloud_jobs import CloudTaskState
+            retries = {row.key: row for row in CloudTaskState.objects.filter(status="failed", next_due_at__lte=now)}
         for name, dotted_path, interval_minutes in SCHEDULED_TASKS:
             if only and name != only:
                 continue
@@ -141,7 +145,9 @@ class Command(BaseCommand):
                 # Claiming first makes this AT-MOST-ONCE, deliberately: a missed run is
                 # preferable to sending the return reminder twice.
                 row, _ = PeriodicTaskRun.objects.select_for_update().get_or_create(name=name)
-                if options["due_only"] and not row.is_due(now, interval_minutes):
+                retry = retries.get(name)
+                retry_due = retry is not None and (row.last_run_at is None or row.last_run_at <= retry.last_attempt_at)
+                if options["due_only"] and not retry_due and not row.is_due(now, interval_minutes):
                     self.stdout.write(f"skip {name} (last run {row.last_run_at:%Y-%m-%d %H:%M})")
                     continue
                 # A preview must not postpone the next real sweep under --due-only.
@@ -172,7 +178,7 @@ class Command(BaseCommand):
                 scheduler_completed()
             except Exception as exc:  # noqa: BLE001 - one failing task must not stop the rest
                 scheduler_completed(failed=True)
-                full_progress.end(attempt, task, lock, failed=True)
+                full_progress.end(attempt, task, lock, failed=True, guard_lost=bool(lock and lock.lost))
                 with transaction.atomic():
                     row = PeriodicTaskRun.objects.select_for_update().get(name=name)
                     row.last_error = type(exc).__name__

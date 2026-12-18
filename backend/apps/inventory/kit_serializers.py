@@ -11,6 +11,12 @@ class KitComponentSerializer(serializers.Serializer):
     label = serializers.CharField(max_length=200)
     quantity = serializers.IntegerField(min_value=1, max_value=999)
 
+    def run_validation(self, data=serializers.empty):
+        # PATCH can omit the whole list. When supplied, every row replaces a full component.
+        if getattr(self.root, "partial", False):
+            return type(self)().run_validation(data)
+        return super().run_validation(data)
+
     def to_internal_value(self, data):
         value = super().to_internal_value(data)
         value["key"] = str(value["key"])

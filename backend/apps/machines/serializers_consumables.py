@@ -54,7 +54,7 @@ class LinkMachineConsumableSerializer(serializers.Serializer):
     measurement = serializers.ChoiceField(choices=MachineConsumable.Measurement.choices)
     product_id = ConcealedPrimaryKeyRelatedField(
         source="product",
-        queryset=InventoryProduct.objects.all(),
+        queryset=InventoryProduct.objects.none(),
         required=False,
         allow_null=True,
     )
@@ -70,6 +70,13 @@ class LinkMachineConsumableSerializer(serializers.Serializer):
         allow_null=True,
     )
     note = serializers.CharField(max_length=255, required=False, allow_blank=True)
+
+
+    def get_fields(self):
+        fields = super().get_fields()
+        if makerspace_id := self.context.get("makerspace_id"):
+            fields["product_id"].queryset = InventoryProduct.objects.filter(makerspace_id=makerspace_id)
+        return fields
 
 
 class LogMachineConsumptionSerializer(serializers.Serializer):

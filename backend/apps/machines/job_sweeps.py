@@ -17,6 +17,7 @@ from django.utils import timezone
 from apps.accounts import rbac
 from apps.machines import job_policy
 from apps.machines.models import MachineServiceRequest as Job
+from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES
 
 logger = logging.getLogger(__name__)
 LIMIT = 200
@@ -83,8 +84,7 @@ def run_job_flow_sweep(*, now=None):
     awaiting = Job.objects.filter(status=Job.Status.QUOTED, prepay=True, quote_approved_at__isnull=False)
     payments = Payment.objects.filter(makerspace_id=OuterRef("makerspace_id"), subject_type=SUBJECT,
                                       subject_id=OuterRef("pk"))
-    settled = payments.filter(status__in=(Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE,
-                                          Payment.Status.WAIVED))
+    settled = payments.filter(status__in=PAID_OR_WAIVED_PAYMENT_STATUSES)
     charges_off = ~Q(makerspace_id__in=live_space_ids(("charges.enabled", "charges.machines")))
     ready = awaiting.filter(Exists(settled) | (~Exists(payments) & charges_off))
     _each(_rows(ready), "prepaid_queued", counts, promote_prepaid)

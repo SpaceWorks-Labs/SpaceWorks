@@ -4,6 +4,7 @@ from django.http import Http404
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_related_makerspaces
 from apps.admin_api.serializers_inventory import InventoryProductAdminCreateSerializer
 from apps.admin_api.views_inventory import _assert_box_in_makerspace, _assert_category_in_makerspace
 from apps.audit import services as audit
@@ -11,6 +12,8 @@ from apps.inventory import availability
 from apps.inventory.availability_types import MAX_STOCK_QUANTITY
 from apps.inventory.models import InventoryProduct
 from apps.inventory.tracking_conversion import MAX_CONVERSION_UNITS, add_units
+from apps.makerspaces.folded_capabilities import require_capability, tobuy_key
+from apps.procurement import access
 from apps.procurement.models import ToBuyItem
 from apps.procurement.services_drafts import create_hardware_draft, create_reorder_draft
 
@@ -43,8 +46,11 @@ def move_to_inventory(
     description="",
 ):
     with transaction.atomic():
-        locked = ToBuyItem.objects.select_for_update().select_related("makerspace").get(pk=item.pk)
-        _assert_move_allowed(locked, ToBuyItem.Kind.HARDWARE)
+        locked = lock_related_makerspaces(
+            ToBuyItem.objects.select_related('makerspace')
+            .filter(pk=item.pk), role="write",
+        ).select_for_update(of=('self',)).get()
+        _assert_move_allowed(actor, locked, ToBuyItem.Kind.HARDWARE)
         quantity = _positive_quantity(quantity)
 
         if mode == MoveMode.CREATE:
@@ -68,7 +74,10 @@ def move_to_inventory(
         if product.tracking_mode == "individual":
             # Decision 1091: an individual item's stock is its units. Received hardware becomes units, never a bare
             # bucket credit that would leave stock without units to issue.
-            product = InventoryProduct.objects.select_for_update().select_related("makerspace").get(pk=product.pk)
+            product = lock_related_makerspaces(
+                InventoryProduct.objects.select_related('makerspace')
+                .filter(pk=product.pk), role="write",
+            ).select_for_update(of=('self',)).get()
             if quantity > MAX_CONVERSION_UNITS:
                 raise ValidationError({"detail": gettext("Too many individual units for one stock move."),
                                        "code": "conversion_unit_limit"})
@@ -112,10 +121,11 @@ def move_to_printing(actor, item, *, target, data):
         # attribute is read a few lines down and lazy-loads in one extra query, which is
         # free next to the writes this transaction already performs. `makerspace` is
         # non-nullable, so its INNER JOIN is fine to lock against.
-        locked = ToBuyItem.objects.select_for_update().select_related(
-            "makerspace"
-        ).get(pk=item.pk)
-        _assert_move_allowed(locked, ToBuyItem.Kind.PRINTING)
+        locked = lock_related_makerspaces(
+            ToBuyItem.objects.select_related('makerspace')
+            .filter(pk=item.pk), role="write",
+        ).select_for_update(of=('self',)).get()
+        _assert_move_allowed(actor, locked, ToBuyItem.Kind.PRINTING)
         from apps.machines.procurement import move_received_printing
         result = move_received_printing(
             locked.makerspace,
@@ -138,7 +148,11 @@ def move_to_printing(actor, item, *, target, data):
         audit.record(actor, "procurement.moved_to_printing", makerspace=locked.makerspace, target=locked, meta={"item_id": locked.id, "target": target, "result_id": result.id, "kernel": True})
         return result
 
-def _assert_move_allowed(item, expected_kind):
+def _assert_move_allowed(actor, item, expected_kind):
+    from apps.accounts.bare_lookup import get_or_bare_404
+
+    require_capability(item.makerspace, tobuy_key(item.kind))
+    get_or_bare_404(access.scope_items(ToBuyItem.objects.all(), actor, item.makerspace_id), pk=item.pk)
     if item.source_shop_variant_id or item.source_consumable_id:
         raise ValidationError({"detail": gettext("Use the purchase's own stock workflow."),
                                "code": "procurement_origin_move_forbidden"})
@@ -203,7 +217,7 @@ def _topup_product(item, product_id):
     if not product_id:
         raise ValidationError({"product_id": gettext("This field is required for topup.")})
     try:
-        product = InventoryProduct.objects.select_related("makerspace").get(
+        product = InventoryProduct.objects.select_related("makerspace").select_for_update(of=("self",)).get(
             pk=product_id,
             makerspace_id=item.makerspace_id,
         )

@@ -1,5 +1,6 @@
 """Private attachment storage for machine service requests."""
 from django.utils.translation import gettext
+from contextlib import closing
 from dataclasses import dataclass
 import logging
 import re
@@ -8,9 +9,11 @@ import uuid
 from botocore.exceptions import BotoCoreError, ClientError
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspace
 from apps.evidence.storage import StorageUnavailable
 from apps.maker_file_formats import (
     STRICT_MIME_BY_EXTENSION,
@@ -72,7 +75,7 @@ def create_staged_file(service_request, *, actor, filename, content_type, size=N
         queue, context_id, makerspace = None, machine.pk, machine.makerspace
     validate_upload_declaration(policy, filename, content_type)
     limits.check_upload_headroom(makerspace)  # #234: storage full refuses before the upload
-    upload = ServiceRequestFile.objects.create(
+    upload = ServiceRequestFile(
         makerspace=makerspace, machine=machine, queue=queue,
         kind=ServiceRequestFile.Kind.ATTACHMENT,
         object_key=service_object_key(makerspace.pk, context_id),
@@ -82,15 +85,13 @@ def create_staged_file(service_request, *, actor, filename, content_type, size=N
         file_policy_name=policy.name,
         file_policy_version=policy.version,
     )
-    try:
-        presigned = presigned_upload(upload.object_key, upload.content_type, policy.max_bytes, **({"exact_bytes": size} if size is not None else {}))
-    except Exception:
-        upload.delete()
-        raise
-    audit.record(
-        actor, "machine_service.file_staged", makerspace=makerspace,
-        target=upload, meta={"request_id": service_request.pk, "file_id": upload.pk},
-    )
+    presigned = presigned_upload(upload.object_key, upload.content_type, policy.max_bytes,
+                                 **({"exact_bytes": size} if size is not None else {}))
+    with transaction.atomic():
+        lock_makerspace(makerspace.pk, role="write", no_key=True)
+        upload.save(force_insert=True)
+        audit.record(actor, "machine_service.file_staged", makerspace=makerspace, target=upload,
+                     meta={"request_id": service_request.pk, "file_id": upload.pk})
     return upload, presigned
 
 
@@ -185,17 +186,6 @@ def cleanup_upload(object_key):
     delete_object(staging_key(object_key))
 
 
-def _pinned_source(source, head):
-    """CopySource pinned to the exact staged object that was measured: its version, else its ETag."""
-    copy_source = {"Bucket": settings.AWS_STORAGE_BUCKET_NAME, "Key": source}
-    extra = {}
-    if head.get("VersionId") and head["VersionId"] != "null":
-        copy_source["VersionId"] = head["VersionId"]
-    elif head.get("ETag"):
-        extra["CopySourceIfMatch"] = head["ETag"]
-    return copy_source, extra
-
-
 def finalize_upload(object_key, max_bytes):
     """Promote the staged upload to the final key exactly once, pinned to the object that was measured.
 
@@ -232,7 +222,8 @@ def validate_service_object(file, policy):
         raise ValidationError({"file_id": gettext("Uploaded attachment exceeds the size limit.")}, code="invalid_attachment")
     try:
         response = _client().get_object(Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=file.object_key)
-        data = response["Body"].read(policy.max_bytes)
+        with closing(response["Body"]) as body:
+            data = body.read(policy.max_bytes)
         stored_content_type = str(response.get("ContentType", "")).lower().strip()
     except (BotoCoreError, ClientError, OSError) as exc:
         raise StorageUnavailable from exc

@@ -50,7 +50,12 @@ def combine_ageing(rows_by_space, *, limit):
     rows = _sum_groups(rows_by_space, ("currency", "age_bucket"), (
         "payment_count", "outstanding_amount"), None)
     order = {bucket: index for index, bucket in enumerate(("0-30", "31-60", "61-90", "90+"))}
-    return sorted(rows, key=lambda row: (row["currency"], order[row["age_bucket"]]))[:limit]
+    import logging
+
+    valid = [row for row in rows if row.get("age_bucket") in order and isinstance(row.get("currency"), str)]
+    if len(valid) != len(rows):
+        logging.getLogger(__name__).warning("invalid_org_report_ageing_bucket")
+    return sorted(valid, key=lambda row: (row["currency"], order[row["age_bucket"]]))[:limit]
 
 
 def combine_reconciliation(rows_by_space, *, limit):

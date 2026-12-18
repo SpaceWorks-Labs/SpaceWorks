@@ -23,6 +23,7 @@ from .serializers_staff_grants import (
     BookingStaffGrantRedeemSerializer, BookingStaffGrantSerializer,
 )
 from .views_grant_pagination import PAGE_PARAMETERS, paginated
+from apps.constants import PRIVATE_NO_STORE
 
 ERRORS = {code: ErrorSerializer for code in (401, 403, 404, 409, 423, 429, 503)}
 ERRORS[400] = OpenApiResponse({"type": "object", "additionalProperties": {}},
@@ -51,19 +52,22 @@ class BookingStaffGrantListView(RecentReauthenticationMixin, APIView):
     def rows(self, model, target):
         return model.objects.filter(space=target, makerspace_id=target.makerspace_id).order_by("id")
 
-    @extend_schema(tags=["Admin bookings"], description=MANAGER_CONTRACT, request=None, parameters=PAGE_PARAMETERS,
+    @extend_schema(summary="List booking staff grants",
+                   tags=["Admin bookings"], description=MANAGER_CONTRACT, request=None, parameters=PAGE_PARAMETERS,
                    responses={200: BookingStaffGrantListSerializer, **ERRORS})
     def get(self, request, pk):
         return paginated(request, self.rows(BookingSpaceStaffGrant, self.target(request, pk)), BookingStaffGrantSerializer)
 
 
 class BookingStaffInviteListView(BookingStaffGrantListView):
-    @extend_schema(tags=["Admin bookings"], description=MANAGER_CONTRACT, request=None, parameters=PAGE_PARAMETERS,
+    @extend_schema(summary="List booking staff invitations",
+                   tags=["Admin bookings"], description=MANAGER_CONTRACT, request=None, parameters=PAGE_PARAMETERS,
                    responses={200: BookingStaffGrantInviteListSerializer, **ERRORS})
     def get(self, request, pk):
         return paginated(request, self.rows(BookingSpaceStaffGrantInvite, self.target(request, pk)), BookingStaffGrantInviteSerializer)
 
-    @extend_schema(tags=["Admin bookings"], description=MANAGER_CONTRACT, request=BookingStaffGrantInviteInputSerializer,
+    @extend_schema(summary="Create a booking staff invitation",
+                   tags=["Admin bookings"], description=MANAGER_CONTRACT, request=BookingStaffGrantInviteInputSerializer,
                    responses={201: BookingStaffGrantInviteCreatedSerializer, **ERRORS})
     def post(self, request, pk):
         target = self.target(request, pk)
@@ -72,7 +76,7 @@ class BookingStaffInviteListView(BookingStaffGrantListView):
         delivery = {}
         row, token = services.create_invite(target, actor=request.user, delivery=delivery, **serializer.validated_data)
         response = Response({**BookingStaffGrantInviteSerializer(row).data, "token": token, **delivery}, status=201)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
 
@@ -87,7 +91,8 @@ def _manageable_row(actor, model, pk):
 class BookingStaffGrantDetailView(RecentReauthenticationMixin, APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin bookings"], description=MANAGER_CONTRACT, request=BookingStaffGrantPermissionsSerializer,
+    @extend_schema(summary="Update a booking staff grant",
+                   tags=["Admin bookings"], description=MANAGER_CONTRACT, request=BookingStaffGrantPermissionsSerializer,
                    responses={200: BookingStaffGrantSerializer, **ERRORS})
     def patch(self, request, pk):
         row = _manageable_row(request.user, BookingSpaceStaffGrant, pk)
@@ -101,7 +106,8 @@ class BookingStaffGrantDetailView(RecentReauthenticationMixin, APIView):
 class BookingStaffGrantRevokeView(RecentReauthenticationMixin, APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin bookings"], description=MANAGER_CONTRACT, request=EmptyActionSerializer,
+    @extend_schema(summary="Revoke a booking staff grant",
+                   tags=["Admin bookings"], description=MANAGER_CONTRACT, request=EmptyActionSerializer,
                    responses={200: BookingStaffGrantSerializer, **ERRORS})
     def post(self, request, pk):
         row = _manageable_row(request.user, BookingSpaceStaffGrant, pk)
@@ -112,8 +118,9 @@ class BookingStaffGrantRevokeView(RecentReauthenticationMixin, APIView):
 class BookingStaffInviteRevokeView(RecentReauthenticationMixin, APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin bookings"], description=MANAGER_CONTRACT, request=EmptyActionSerializer,
-                   responses={200: BookingStaffGrantInviteSerializer, **ERRORS})
+    @extend_schema(summary="Revoke a booking staff invitation",
+                   tags=["Admin bookings"], description=MANAGER_CONTRACT, request=EmptyActionSerializer,
+                   responses={200: BookingStaffGrantInviteSerializer, 400: ErrorSerializer, **ERRORS})
     def post(self, request, pk):
         row = _manageable_row(request.user, BookingSpaceStaffGrantInvite, pk)
         EmptyActionSerializer(data=request.data).is_valid(raise_exception=True)
@@ -124,7 +131,8 @@ class BookingStaffInviteRedeemView(RecentReauthenticationMixin, APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [StaffGrantRedeemThrottle]
 
-    @extend_schema(tags=["Bookings"], description="Authenticated active account; single-use invite with verified email binding, current sender authority, selected tenant/origin, expiry and revocation checks. Rate limited to 10/min/account; private/no-store.", request=BookingStaffGrantRedeemSerializer,
+    @extend_schema(summary="Accept a booking staff invitation",
+                   tags=["Bookings"], description="Authenticated active account; single-use invite with verified email binding, current sender authority, selected tenant/origin, expiry and revocation checks. Rate limited to 10/min/account; private/no-store.", request=BookingStaffGrantRedeemSerializer,
                    responses={200: BookingStaffGrantSerializer, **ERRORS})
     def post(self, request):
         if not active_user(request.user):
@@ -139,5 +147,5 @@ class BookingStaffInviteRedeemView(RecentReauthenticationMixin, APIView):
             makerspace_id=None if scope is NO_STAFF_ORIGIN_SCOPE else scope,
         )
         response = Response(BookingStaffGrantSerializer(grant).data)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response

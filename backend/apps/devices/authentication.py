@@ -103,6 +103,6 @@ def _uuid(value):
 
 
 def _positive(value, label):
-    if not isinstance(value, str) or not _DIGITS.match(value):
+    if not isinstance(value, str) or not _DIGITS.fullmatch(value):
         raise AuthenticationFailed(gettext('Invalid device {label}.').format(label=label))
     return int(value)

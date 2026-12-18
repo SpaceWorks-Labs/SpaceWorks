@@ -2,6 +2,7 @@ from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.accounts.pii_presentation import mask_data, pii_visible, registry_field_names
 from apps.hardware_requests.display import requester_label
 from apps.hardware_requests.due_policy import closed_notice
 from apps.inventory.models import TrackingMode
@@ -134,7 +135,11 @@ class AdminRequestItemSerializer(serializers.Serializer):
     def get_issued_assets(self, obj) -> list:
         if obj.product.tracking_mode != TrackingMode.INDIVIDUAL:
             return []
-        links = obj.asset_links.select_related("asset").filter(outcome="issued").order_by("asset_id")
+        prefetched = getattr(obj, "_prefetched_objects_cache", {}).get("asset_links")
+        if prefetched is None:
+            links = obj.asset_links.select_related("asset").filter(outcome="issued").order_by("asset_id")
+        else:
+            links = sorted((link for link in prefetched if link.outcome == "issued"), key=lambda link: link.asset_id)
         return IssuedAssetSerializer(links, many=True).data
 
 
@@ -191,6 +196,13 @@ class AdminRequestSerializer(serializers.Serializer):
     issue_evidence_id = serializers.IntegerField(read_only=True, allow_null=True)
     return_evidence_ids = serializers.SerializerMethodField()
     items = AdminRequestItemSerializer(many=True, read_only=True)
+
+    def to_representation(self, instance):
+        result = super().to_representation(instance)
+        viewer = self.context.get("actor") or getattr(self.context.get("request"), "user", None)
+        if not pii_visible(viewer, instance.makerspace_id):
+            mask_data(result, (*registry_field_names(instance._meta.label), "requester_display"))
+        return result
 
     def get_return_evidence_ids(self, obj) -> list:
         return [event.evidence_id for event in obj.returnevent_set.all() if event.evidence_id]

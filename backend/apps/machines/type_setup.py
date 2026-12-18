@@ -10,7 +10,9 @@ from django.db import transaction
 from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
+from apps.makerspaces.guards import require_module_locked
 
 from .models_type_setup import MachineTypeSetup
 
@@ -28,6 +30,7 @@ def setup_for(space, machine_type):
 def update(actor, space, machine_type, data):
     if len(str(data.get("training_notes") or "")) > MAX_NOTES:
         raise ValidationError({"training_notes": gettext("Keep training notes under 10,000 characters.")})
+    space = require_module_locked(space.pk, "machines")
     row, _ = MachineTypeSetup.objects.select_for_update().get_or_create(makerspace=space, machine_type=machine_type)
     changed = sorted(key for key in FIELDS if key in data and getattr(row, key) != data[key])
     before = {key: getattr(row, key) for key in changed}
@@ -60,9 +63,11 @@ def type_spaces(space, machine_type):
         Q(machine_type=machine_type) | Q(machine__machine_type=machine_type)).order_by("id")
 
 
+@transaction.atomic
 def apply_booking_defaults(actor, space, machine_type):
     """Push the type's booking defaults to its existing spaces through the bookings rule service."""
     from apps.bookings.services_rules import update_booking_rules
+    lock_makerspaces((space.pk,), role="write", serialize=True)
     defaults = booking_defaults(space.pk, machine_type.pk)
     if not defaults:
         raise ValidationError({"detail": gettext("This machine type has no booking defaults to apply.")})

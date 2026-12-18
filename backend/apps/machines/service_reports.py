@@ -5,17 +5,17 @@ from decimal import Decimal
 
 from django.db.models import Count, DecimalField, ExpressionWrapper, F, FloatField, IntegerField, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
-
 from apps.machines import role_scope
 from apps.machines.report_actor_scope import actor_machine_scope as _actor_machine_scope
 from apps.machines.models import Machine, MachineServiceRequest, MachineUsageEntry, ServiceRequestConsumption
 from apps.machines.printer_capabilities import resolve_global_printer_type
+from apps.machines.usage_totals import COMPLETED
 from apps.payments.models import Payment
 from apps.operations.report_registry import ReportResult
 from apps.operations.report_scope import scoped_ids
 from apps.payments.money import trim_money
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
-COMPLETED = (MachineServiceRequest.Status.COMPLETED, MachineServiceRequest.Status.COLLECTED)
 FIELDS = (
     "row_kind", "submitted", "accepted", "in_progress", "completed", "collected", "rejected", "failed", "cancelled",
     "machine_id", "machine_name", "machine_type", "request_count", "completed_count", "failed_count",
@@ -97,7 +97,7 @@ def build_printer_service_report(makerspace_id, *, limit=None, date_range=None, 
             continue
         if payment.status == Payment.Status.PENDING:
             payment_totals[key][payment.currency][0] += payment.amount
-        elif payment.status in {Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE}:
+        elif payment.status in set(PAID_PAYMENT_STATUSES):
             payment_totals[key][payment.currency][1] += payment.amount
     values = ["assigned_machine_id", "assigned_machine__name", "run_machine_model"]
     if aggregate:

@@ -8,6 +8,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspace
 from apps.evidence.models import EvidencePhoto, EvidenceUploadFinalization
 
 
@@ -27,13 +28,17 @@ def finalize_upload(evidence, max_bytes):
     reserved = StorageQuotaReservation.objects.filter(object_key=evidence.object_key).first()
     if reserved is not None:
         max_bytes = min(max_bytes, reserved.size_bytes)
-    claim_token, completed = _claim(evidence.pk)
+    try:
+        claim_token, completed = _claim(evidence.pk)
+    except EvidencePhoto.DoesNotExist:
+        return None
     if completed is not None:
         storage.delete_object(storage.staging_key(evidence.object_key))
         return completed
     if claim_token is None:
         recovered = _recover_or_wait(evidence, max_bytes)
-        storage.delete_object(storage.staging_key(evidence.object_key))
+        if recovered is not None:
+            storage.delete_object(storage.staging_key(evidence.object_key))
         return recovered
 
     try:
@@ -64,10 +69,9 @@ def finalize_upload(evidence, max_bytes):
 def charge_storage_once(evidence, size):
     """Charge finalized evidence once for either upload transport at the workflow boundary."""
     from apps.makerspaces.limits import charge_upload
-    from apps.makerspaces.models import Makerspace
 
     with transaction.atomic():
-        Makerspace.objects.select_for_update(no_key=True).get(pk=evidence.makerspace_id)
+        lock_makerspace(evidence.makerspace_id, role="write", no_key=True)
         # Older and POST-backed evidence can reach this boundary with validated
         # bytes but no sidecar. Lock the immutable identity before creating it,
         # matching promotion/retention lock order and serializing first charges.
@@ -120,7 +124,8 @@ def lock_evidence_for_attachment(evidence_id, *, photo_already_locked=False):
     from apps.evidence.models import EvidenceObjectRetentionState
 
     if not photo_already_locked:
-        EvidencePhoto.objects.select_for_update().get(pk=evidence_id)
+        if EvidencePhoto.objects.select_for_update().filter(pk=evidence_id).first() is None:
+            return False
         EvidenceUploadFinalization.objects.select_for_update().filter(
             evidence_id=evidence_id
         ).first()
@@ -135,7 +140,9 @@ def _recover_or_wait(evidence, max_bytes):
 
     deadline = time.monotonic() + FINALIZATION_WAIT_SECONDS
     while True:
-        state = EvidenceUploadFinalization.objects.get(evidence_id=evidence.pk)
+        state = EvidenceUploadFinalization.objects.filter(evidence_id=evidence.pk).first()
+        if state is None:
+            return None
         if state.status == EvidenceUploadFinalization.Status.FINALIZED:
             return _result(state)
         final = _validated_or_none(storage, evidence.object_key, max_bytes)

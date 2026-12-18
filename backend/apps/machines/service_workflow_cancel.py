@@ -92,9 +92,9 @@ def cancel(service_request, actor, *, reason="", by_owner=False, consumed_quanti
         # Re-read everything now that the row lock is held.
         locked.refresh_from_db()
         _assert_authority(locked, actor, by_owner)
+        _require_module(locked.makerspace)
         if locked.status == Status.CANCELLED:
             return locked
-        _require_module(locked.makerspace)
         _require_edge(locked, Status.CANCELLED)
         previous = locked.status
         running = previous == Status.IN_PROGRESS

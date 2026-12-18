@@ -18,6 +18,7 @@ from apps.inventory.public_image_metadata import (
     public_image_key_in_use,
     public_url,
 )
+from apps.inventory.public_image_promotion import is_missing_object
 from apps.inventory.public_image_sniff import sniff_is_valid_image
 from apps.object_storage import delete_all_versions
 
@@ -80,7 +81,7 @@ def delete_object(object_key):
         delete_all_versions(
             _client(), bucket=settings.PUBLIC_IMAGE_BUCKET, key=object_key
         )
-    except (BotoCoreError, ClientError, ResponseParserError):
+    except (BotoCoreError, ClientError, OSError, ResponseParserError):
         logger.warning("public_image_delete_failed", extra={"error_code": "storage_unavailable"})
         return False
     return True
@@ -117,7 +118,7 @@ def release_public_image(makerspace, object_key, storage=None):
     # Strict: only an affirmative True frees the quota. A deleter that reports nothing
     # cannot confirm anything, and treating silence as success is how a counter drifts
     # downward into permanently free storage.
-    if not deleted or size is None:
+    if deleted is not True or size is None:
         return
     try:
         limits.free_storage(makerspace, size)
@@ -147,7 +148,7 @@ def put_bytes(object_key, data, content_type):
             Body=data,
             ContentType=content_type,
         )
-    except (BotoCoreError, ClientError) as exc:
+    except (BotoCoreError, ClientError, OSError, ResponseParserError) as exc:
         raise StorageUnavailable from exc
 
 def copy_object(source_key, dest_key):
@@ -160,7 +161,7 @@ def copy_object(source_key, dest_key):
             },
             Key=dest_key,
         )
-    except (BotoCoreError, ClientError, ResponseParserError) as exc:
+    except (BotoCoreError, ClientError, OSError, ResponseParserError) as exc:
         raise StorageUnavailable from exc
 
 
@@ -171,12 +172,10 @@ def object_exists(object_key):
             Key=object_key,
         )
     except ClientError as exc:
-        status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
-        code = exc.response.get("Error", {}).get("Code")
-        if status == 404 or code in {"404", "NoSuchKey", "NotFound"}:
+        if is_missing_object(exc):
             return False
         raise StorageUnavailable from exc
-    except BotoCoreError as exc:
+    except (BotoCoreError, OSError, ResponseParserError) as exc:
         raise StorageUnavailable from exc
     return True
 
@@ -188,12 +187,10 @@ def object_size(object_key):
             Key=object_key,
         )
     except ClientError as exc:
-        status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
-        code = exc.response.get("Error", {}).get("Code")
-        if status == 404 or code in {"404", "NoSuchKey", "NotFound"}:
+        if is_missing_object(exc):
             return None
         raise StorageUnavailable from exc
-    except BotoCoreError as exc:
+    except (BotoCoreError, OSError, ResponseParserError) as exc:
         raise StorageUnavailable from exc
 
     return int(response["ContentLength"])
@@ -254,10 +251,9 @@ from apps.makerspaces.storage_reservations import reserved_presign
 @reserved_presign("PUBLIC_IMAGE_MAX_BYTES", public=True)
 def presigned_upload(object_key, content_type, *, exact_bytes=None):
     from apps.inventory.public_image_cloud import presign
-    import sys
     try:
         return presign(sys.modules[__name__], object_key, content_type, exact_bytes=exact_bytes)
-    except (BotoCoreError, ClientError) as exc:
+    except (BotoCoreError, ClientError, OSError, ResponseParserError) as exc:
         raise StorageUnavailable from exc
 
 

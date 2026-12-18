@@ -7,8 +7,10 @@ and whether staff confirmed it. Callers that list many sessions prefetch `amendm
 
 from rest_framework.exceptions import APIException
 
-FEATURE = "machines.sessions"
+from apps.makerspaces.constants import MACHINE_SESSIONS_FEATURE
 
+# The device adapter imports this name. Keep it tied to the registered feature.
+FEATURE = MACHINE_SESSIONS_FEATURE
 
 class MachineSessionsOpen(APIException):
     status_code = 409
@@ -20,7 +22,7 @@ class MachineSessionsOpen(APIException):
 
 def sessions_on(makerspace):
     from apps.makerspaces.platform import feature_enabled
-    return feature_enabled(makerspace, FEATURE)
+    return feature_enabled(makerspace, MACHINE_SESSIONS_FEATURE)
 
 
 def require_sessions(makerspace):
@@ -38,10 +40,10 @@ def require_sessions_switch_off_allowed(space_id, new_features):
     from apps.machines.models import Machine, MachineSession
     from apps.makerspaces.models import Makerspace
 
-    if not space_id or FEATURE in (new_features or ()):
+    if not space_id or MACHINE_SESSIONS_FEATURE in (new_features or ()):
         return
     stored = Makerspace.objects.filter(pk=space_id).values_list("enabled_features", flat=True).first()
-    if FEATURE not in (stored or ()):
+    if MACHINE_SESSIONS_FEATURE not in (stored or ()):
         return
     with transaction.atomic():
         # Settings writers hold the makerspace lock. Also take the machine locks

@@ -18,8 +18,9 @@ TTL_SECONDS = 3600
 
 
 def notify_adapter(actor, label, device):
-    binding = next((row for row in AdapterBinding.objects.filter(device=device, enabled=True)
-                    if "label.print" in row.capabilities), None)
+    binding = AdapterBinding.objects.filter(
+        device=device, makerspace_id=device.makerspace_id, enabled=True, capabilities__contains=["label.print"],
+    ).first()
     if binding is None:  # an adapter command always rides a binding; refusing rolls the label command back too
         raise ValidationError(gettext("This adapter has no enabled binding that prints labels."))
     row = AdapterCommand.objects.create(

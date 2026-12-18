@@ -7,10 +7,6 @@ tombstone.
 Mounted at `admin_api`'s own `/api/v1/admin/` prefix with unchanged paths and route
 names, so `origin_scope_routes` (keyed by bare `url_name`), the OpenAPI snapshot and
 every `reverse()` are unaffected. No `app_name`, matching `admin_api`.
-
-Ordering within the file is the original ordering: `spaces/<pk>/image/presign/` and
-`spaces/<pk>/image/finalize/` must stay ahead of `spaces/<pk>/image/`, which would
-otherwise never be the winning match for the more specific paths.
 """
 
 from django.urls import path

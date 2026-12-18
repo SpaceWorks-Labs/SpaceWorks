@@ -27,13 +27,17 @@ class PublicMachineDetailSerializer(PublicMachineSerializer):
         """While out of service: the DATE staff expect it back (downtime ledger). No reason text."""
         if machine.status not in ("maintenance", "offline"):
             return None
-        from .models import MachineDowntime
-        row = MachineDowntime.objects.filter(machine=machine, ended_at__isnull=True,
-                                             expected_back_at__isnull=False).first()
-        if row is None:
+        if hasattr(machine, "open_downtime_expected_back"):
+            expected_back = machine.open_downtime_expected_back
+        else:
+            from .models import MachineDowntime
+            expected_back = MachineDowntime.objects.filter(
+                machine=machine, makerspace_id=machine.makerspace_id, ended_at__isnull=True,
+            ).values_list("expected_back_at", flat=True).first()
+        if expected_back is None:
             return None
         from apps.makerspaces.local_time import to_local
-        return to_local(machine.makerspace, row.expected_back_at).date()
+        return to_local(machine.makerspace, expected_back).date()
     queue = serializers.SerializerMethodField()
 
     @extend_schema_field(serializers.BooleanField(allow_null=True))

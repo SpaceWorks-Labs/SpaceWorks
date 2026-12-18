@@ -36,14 +36,16 @@ class BookingPassTemplateView(APIView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [BookingPassRenderThrottle]
 
-    @extend_schema(tags=["Admin bookings"], responses={200: BookingPassTemplateSerializer, **ERRORS},
+    @extend_schema(summary="Get the booking pass template",
+                   tags=["Admin bookings"], responses={200: BookingPassTemplateSerializer, **ERRORS},
                    description="Requires live resource edit_details and bookings.passes. Answer-free fields only.")
     def get(self, request, pk):
         space = booking_authority.get_space(request.user, pk, "edit_details")
         require_passes(space)
         return private_response(Response(normalize_pass_template(space.pass_template)))
 
-    @extend_schema(tags=["Admin bookings"], request=BookingPassTemplateSerializer,
+    @extend_schema(summary="Save the booking pass template",
+                   tags=["Admin bookings"], request=BookingPassTemplateSerializer,
                    responses={200: BookingPassTemplateSerializer, **ERRORS})
     def put(self, request, pk):
         space = booking_authority.get_space(request.user, pk, "edit_details")
@@ -56,7 +58,8 @@ class BookingPassTemplateView(APIView):
 class BookingPassPreviewView(BookingPassTemplateView):
     http_method_names = ["post", "options"]
 
-    @extend_schema(tags=["Admin bookings"], request=BookingPassTemplateSerializer, responses=PDF_RESPONSES,
+    @extend_schema(summary="Preview a booking pass",
+                   tags=["Admin bookings"], request=BookingPassTemplateSerializer, responses=PDF_RESPONSES,
                    description="Requires edit_details. Fixed sample recipient only; no booking answers, notes, contacts or QR.")
     def post(self, request, pk):
         space = booking_authority.get_space(request.user, pk, "edit_details")
@@ -70,7 +73,8 @@ class BookingStaffPassView(APIView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [BookingPassRenderThrottle]
 
-    @extend_schema(tags=["Admin bookings"], request=EmptyActionSerializer, responses=PDF_RESPONSES,
+    @extend_schema(summary="Print a pass for a booking arrival",
+                   tags=["Admin bookings"], request=EmptyActionSerializer, responses=PDF_RESPONSES,
                    description="Requires resource check_in, bookings.passes/checkin and current active arrival. Answer-free projection, no override or cached PDF.")
     def post(self, request, pk, booking_id):
         space = booking_authority.get_space(request.user, pk, "check_in")
@@ -84,7 +88,8 @@ class BookingStaffPassView(APIView):
 class BookingMemberPassView(PrivateBookingView):
     throttle_classes = [BookingPassRenderThrottle]
 
-    @extend_schema(tags=["Member bookings"], responses=PDF_RESPONSES,
+    @extend_schema(summary="Download my booking pass",
+                   tags=["Member bookings"], responses=PDF_RESPONSES,
                    description="Authenticated booking owner only. Confirmed/completed answer-free pass; bookings.passes required. No membership module needed.")
     def get(self, request, makerspace_slug, public_token):
         booking = owned_confirmation(request, makerspace_slug, public_token)

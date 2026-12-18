@@ -1,22 +1,26 @@
 """Item and room maintenance schedules, runs, a Technician's due list, and room outages."""
 
+from django.db.models import F
 from django.http import Http404
 from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
-from apps.payments.money_fields import MoneyField
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
-from apps.makerspaces.folded_capabilities import MACHINES_MAINTENANCE, require_capability
+from apps.makerspaces.folded_capabilities import require_capability
 from apps.makerspaces.origin_scope_concealment import is_object_addressed, uniform_object_refusal
 from apps.maintenance.serializers_cost import MaintenanceCostFields
+from apps.payments.money_fields import MoneyField
 
 from . import areas, authority, maintenance_subjects as svc
 from .models_service import RoomOutage, SubjectMaintenanceLog, SubjectMaintenanceSchedule
-from .views_common import ERRORS, require_any, space_for
+from .views_common import ERRORS, manageable_or_covered_machines, require_any, space_for
+from apps.makerspaces.constants import MACHINES_MAINTENANCE
 
 TAGS = ["Repairs maintenance"]
 ITEM_ROOM = {areas.INVENTORY: areas.MAINTENANCE[areas.INVENTORY], areas.ROOMS: areas.MAINTENANCE[areas.ROOMS]}
@@ -102,7 +106,7 @@ class SubjectScheduleListView(APIView):
         data = dict(body.validated_data)
         missing = {"subject_type", "subject_id", "description", "interval_days", "next_due"} - set(data)
         if missing:
-            raise serializers.ValidationError({name: "This field is required." for name in sorted(missing)})
+            raise serializers.ValidationError({name: gettext("This field is required.") for name in sorted(missing)})
         subject = get_object_or_404(areas.subject_model(data["subject_type"]).objects.filter(makerspace=space),
                                     pk=data["subject_id"])
         row = svc.create_schedule(request.user, space, subject_type=data["subject_type"], subject=subject,
@@ -122,12 +126,15 @@ class SubjectScheduleDetailView(APIView):
     @extend_schema(tags=TAGS, summary="Change or pause an item or room schedule",
                    request=SubjectScheduleWriteSerializer, responses={200: SubjectScheduleSerializer, **ERRORS})
     def patch(self, request, pk):
+        schedule = _schedule(request.user, pk)
+        svc._require_switch(schedule.makerspace, schedule.subject_type)
+        if not areas.manager_may(request.user, schedule.makerspace_id, schedule.subject_type):
+            raise PermissionDenied()
         body = SubjectScheduleWriteSerializer(data=request.data, partial=True)
         body.is_valid(raise_exception=True)
         data = {key: value for key, value in body.validated_data.items()
                 if key in ("description", "interval_days", "next_due", "is_active")}
-        return Response(SubjectScheduleSerializer(svc.update_schedule(request.user, _schedule(request.user, pk),
-                                                                      **data)).data)
+        return Response(SubjectScheduleSerializer(svc.update_schedule(request.user, schedule, **data)).data)
 
 
 class SubjectScheduleRunView(APIView):
@@ -147,15 +154,16 @@ class SubjectScheduleRunView(APIView):
 def _require_schedule_authority(actor, machine):
     """Decision 230 (d): a schedule outside the actor's machine types does not exist for them (404, not 403)."""
     from apps.machines import access
-    technician_on_machine = authority.technician_on_machine
-    if not (access.can_manage_machine(actor, machine) or access.can_operate_machine(actor, machine)
-            or technician_on_machine(actor, machine)):
-        if not rbac.can(actor, rbac.Action.RUN_MAINTENANCE, machine.makerspace_id):
-            # Staff standing without machine or maintenance authority: 403 after the machines switch (593(1), 744);
-            # a manager or technician whose links/coverage exclude this machine keeps the 404 (230(d)).
-            from apps.admin_api.machine_access import refuse_without_machine_authority
-            refuse_without_machine_authority(actor, machine)
-        raise Http404
+    if access.can_manage_machine(actor, machine) or authority.technician_on_machine(actor, machine):
+        return
+    if access.operator_level(actor, machine) is not None:
+        raise PermissionDenied()
+    if not rbac.can(actor, rbac.Action.RUN_MAINTENANCE, machine.makerspace_id):
+        # Staff standing without machine or maintenance authority: 403 after the machines switch (593(1), 744);
+        # a manager or technician whose links/coverage exclude this machine keeps the 404 (230(d)).
+        from apps.admin_api.machine_access import refuse_without_machine_authority
+        refuse_without_machine_authority(actor, machine)
+    raise Http404
 
 
 class MachineScheduleRunView(APIView):
@@ -196,18 +204,17 @@ class MyMaintenanceView(APIView):
         from apps.maintenance.models import MaintenanceSchedule
         space = space_for(request.user, makerspace_id)
         require_any(space, areas.MAINTENANCE)
-        contact = authority.contact_for(request.user, space.pk)
-        technician = contact is not None and rbac.can(request.user, rbac.Action.RUN_MAINTENANCE, space.pk)
         machine_rows = []
         if areas.on(space, areas.MAINTENANCE[areas.MACHINES]):
-            for row in MaintenanceSchedule.objects.filter(machine__makerspace=space, is_active=True).select_related(
-                    "machine").order_by("next_due", "id")[:500]:
-                # A scoped Machine Manager sees their own types' schedules (open item A14); a covering
-                # Technician still needs RUN_MAINTENANCE plus a coverage row.
-                if areas.manager_may(request.user, space.pk, "machine", row.machine) or (
-                        technician and authority.covers(contact, "machine", row.machine)):
-                    machine_rows.append({"id": row.pk, "machine_id": row.machine_id, "machine_name": row.machine.name,
-                                         "description": row.description, "next_due": row.next_due})
+            machines = manageable_or_covered_machines(request.user, space, rbac.Action.RUN_MAINTENANCE)
+            schedules = MaintenanceSchedule.objects.filter(machine__in=machines, is_active=True).select_related(
+                "machine",
+            ).order_by("next_due", "id")[:500]
+            machine_rows = [
+                {"id": row.pk, "machine_id": row.machine_id, "machine_name": row.machine.name,
+                 "description": row.description, "next_due": row.next_due}
+                for row in schedules
+            ]
         return Response({"machine_schedules": machine_rows, "schedules": SubjectScheduleSerializer(
             svc.visible_schedules(request.user, space), many=True).data})
 
@@ -221,9 +228,12 @@ class RoomOutageListView(APIView):
         space = space_for(request.user, makerspace_id)
         if not (areas.on(space, areas.REPAIRS[areas.ROOMS]) or areas.on(space, areas.MAINTENANCE[areas.ROOMS])):
             areas.refuse(areas.REPAIRS[areas.ROOMS])
-        if not areas.manager_may(request.user, space.pk, "bookable_space") and not rbac.can(
-                request.user, rbac.Action.SET_SERVICE_STATE, space.pk):
-            from rest_framework.exceptions import PermissionDenied
-            raise PermissionDenied()
-        rows = RoomOutage.objects.filter(makerspace=space).select_related("room").order_by("ended_at", "-started_at")
+        rows = RoomOutage.objects.filter(makerspace=space).select_related("room")
+        if not areas.manager_may(request.user, space.pk, "bookable_space"):
+            if not rbac.can(request.user, rbac.Action.SET_SERVICE_STATE, space.pk):
+                raise PermissionDenied()
+            contact = authority.contact_for(request.user, space.pk)
+            room_ids = [row.room_id for row in contact.coverage.all() if row.kind == "room"] if contact else []
+            rows = rows.filter(room_id__in=room_ids)
+        rows = rows.order_by(F("ended_at").asc(nulls_first=True), "-started_at", "-pk")
         return Response(RoomOutageSerializer(rows[:200], many=True).data)

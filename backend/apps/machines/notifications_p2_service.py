@@ -74,7 +74,11 @@ def eligible(envelope):
     if envelope.recipient_id:
         from apps.accounts.models import User
         recipient = User.objects.filter(pk=envelope.recipient_id).first()
-        return recipient is not None and access.can_create_machine(recipient, row.makerspace_id, machine_type(row))
+        if recipient is None:
+            return False
+        if row.assigned_machine_id:
+            return access.can_manage_machine(recipient, row.assigned_machine)
+        return access.can_create_machine(recipient, row.makerspace_id, machine_type(row))
     return True
 
 

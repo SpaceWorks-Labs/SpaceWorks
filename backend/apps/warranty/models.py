@@ -56,6 +56,8 @@ class Warranty(models.Model):
 
         if self.machine_id and self.machine.makerspace_id != self.makerspace_id:
             errors["machine"] = gettext("Machine must belong to the same makerspace.")
+        if self.vendor_id and self.vendor.makerspace_id != self.makerspace_id:
+            errors["vendor"] = gettext("Choose a vendor of this makerspace.")
         if self.purchased_on and self.warranty_expires_on and self.warranty_expires_on < self.purchased_on:
             # Flow audit (MACH): cover that ends before the purchase is a typo, not a warranty.
             errors["warranty_expires_on"] = gettext("Warranty cannot expire before the purchase date.")

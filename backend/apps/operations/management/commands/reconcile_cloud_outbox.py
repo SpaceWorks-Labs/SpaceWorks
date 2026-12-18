@@ -2,7 +2,11 @@
 import re
 import uuid
 
+import logging
+
 from django.core.management.base import BaseCommand, CommandError
+
+logger = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):
@@ -24,7 +28,7 @@ class Command(BaseCommand):
             actor = get_user_model().objects.get(pk=options["operator_id"])
             from apps.operations.cloud_quotas.operator import require_operator
             actor = require_operator(actor)
-            if settings.SPACEWORKS_DEPLOYMENT_PROFILE != "free" or settings.SPACEWORKS_DEPLOYMENT_MODE != "managed":
+            if settings.SPACEWORKS_DEPLOYMENT_MODE != "managed":
                 raise ValueError()
             token = uuid.UUID(options["attempt_token"])
             digest = options["evidence_sha256"]
@@ -32,6 +36,9 @@ class Command(BaseCommand):
                 raise ValueError()
             with deployment_operation_lock() as guard, operation_guard(guard), capture_pause(uuid.uuid4()):
                 reconcile_outbox(actor=actor, token=token, evidence_sha256=digest)
-        except Exception:
+        except Exception as exc:
+            logger.warning("cloud_command_refused", extra={
+                "command": "reconcile_cloud_outbox", "error_type": type(exc).__name__,
+            })
             raise CommandError("Outbox reconciliation refused; settle every provider claim and retain its evidence before recovery.") from None
         self.stdout.write("Specific outbox attempt reconciled; its bounded checkpoint is due again.")

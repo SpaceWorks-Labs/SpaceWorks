@@ -1,5 +1,9 @@
 """Resume a successful handoff only after verifying its installed replacement."""
+import logging
+
 from django.core.management.base import BaseCommand, CommandError
+
+logger = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):
@@ -29,10 +33,14 @@ class Command(BaseCommand):
             contract = configured_contracts()[receipt.role]
             if contract.identity.fingerprint != receipt.destination_identity:
                 raise ValueError()
-            with deployment_operation_lock() as guard, operation_guard(guard), capture_pause(options["pause_owner"]):
-                verify_bindings(check=guard.assert_valid, roles=[receipt.role])
+            with deployment_operation_lock() as guard, operation_guard(guard):
+                with capture_pause(options["pause_owner"]):
+                    verify_bindings(check=guard.assert_valid, roles=[receipt.role])
                 audit.record(actor, "storage.bucket_handoff_resumed", target=receipt,
                              meta={"receipt_id": receipt.pk})
-        except Exception:
+        except Exception as exc:
+            logger.warning("cloud_command_refused", extra={
+                "command": "resume_cloud_storage", "error_type": type(exc).__name__,
+            })
             raise CommandError("Bucket handoff resume refused; retain the pause and verify replacement identity and ownership.") from None
         self.stdout.write("Replacement verified; managed writers may resume with the new generation.")

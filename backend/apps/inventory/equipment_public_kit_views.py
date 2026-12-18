@@ -10,8 +10,7 @@ from apps.inventory.equipment_public_kits import PublicKit, PublicKitPage, kit_d
 from apps.makerspaces.lookup import get_public_makerspace
 from apps.makerspaces.guards import require_module_for_servable
 from apps.makerspaces.platform import module_enabled
-from apps.makerspaces.request_access import require_current_term
-from apps.presence.guard import require_active_account, require_active_member_presence
+from apps.presence.guard import require_active_account
 
 
 def _maker(request, slug):
@@ -35,7 +34,7 @@ class PublicKitListView(APIView):
     throttle_scope = "public_request_submit"
 
     # Explicit IDs: the auto names of the list and detail GETs collide (`_retrieve_2`).
-    @extend_schema(operation_id="api_v1_public_equipment_kits_list",
+    @extend_schema(summary="List published equipment kits", operation_id="api_v1_public_equipment_kits_list",
                    parameters=[OpenApiParameter("page", int, OpenApiParameter.QUERY, description="One-based page number.")],
                    responses={200: PublicKitPage, 401: OpenApiResponse(description="Authentication required."),
                               403: OpenApiResponse(description="Account or membership unavailable."),
@@ -51,7 +50,7 @@ class PublicKitDetailView(APIView):
     throttle_classes = [MemberPrincipalRateThrottle]
     throttle_scope = "public_request_submit"
 
-    @extend_schema(operation_id="api_v1_public_equipment_kit_retrieve",
+    @extend_schema(summary="Get a published equipment kit", operation_id="api_v1_public_equipment_kit_retrieve",
                    responses={200: PublicKit, 401: OpenApiResponse(description="Authentication required."),
                               403: OpenApiResponse(description="Account or membership unavailable."),
                               404: OpenApiResponse(description="Kit unavailable."),

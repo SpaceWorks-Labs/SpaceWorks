@@ -43,33 +43,50 @@ def triaged(report, receipt):
         context={"request_id": report.request_id, "outcome": report.outcome})
 
 
+def current_subject(receipt, event):
+    if event == "return_due_changed":
+        model = HardwareRequest
+        action, audit_action = rbac.Action.ACCEPT_REQUEST, "request.return_due_updated"
+    elif event == "problem_report_triaged":
+        model = PublicProblemReport
+        action, audit_action = rbac.Action.EDIT_INVENTORY, "problem_report.triaged"
+    else:
+        return None
+    if receipt.action != audit_action or receipt.target_type != model._meta.label_lower:
+        return None
+    if not receipt.actor or not rbac.can(receipt.actor, action, receipt.makerspace_id):
+        return None
+    rows = rbac.scope_notification_policy(model.objects.all(), makerspace_id=receipt.makerspace_id)
+    rows = rows.filter(pk=receipt.target_id)
+    if model is HardwareRequest:
+        row = rows.filter(status__in=("accepted", "issued", "partially_returned")).first()
+        if row is None or (row.return_due_at.isoformat() if row.return_due_at else None) != receipt.meta.get("return_due_at"):
+            return None
+        # A later deadline edit invalidates the old notice even if the date returns.
+        newer = rbac.scope_notification_policy(AuditLog.objects.all(), makerspace_id=receipt.makerspace_id).filter(
+            target_type=receipt.target_type, target_id=receipt.target_id, action=receipt.action, pk__gt=receipt.pk,
+        )
+        return None if newer.exists() else row
+    outcome = receipt.meta.get("outcome")
+    if outcome in {"damaged", "missing", "needs_fix"}:
+        return rows.filter(resolved_at__isnull=False, outcome=outcome).first()
+    return None
+
+
 def eligible(envelope):
     receipt = rbac.scope_notification_policy(AuditLog.objects.all(),
         makerspace_id=envelope.makerspace_id).filter(pk=envelope.source_id).first()
     if not receipt or str(receipt.event_uuid) != envelope.revision:
         return False
-    action = rbac.Action.ACCEPT_REQUEST if envelope.event == "return_due_changed" else rbac.Action.EDIT_INVENTORY
-    if not receipt.actor or not rbac.can(receipt.actor, action, envelope.makerspace_id):
+    subject = current_subject(receipt, envelope.event)
+    if subject is None:
         return False
     if envelope.event == "return_due_changed":
-        if receipt.action != "request.return_due_updated" or receipt.target_type != "hardware_requests.hardwarerequest":
-            return False
-        row = rbac.scope_notification_policy(HardwareRequest.objects.all(),
-            makerspace_id=envelope.makerspace_id).filter(pk=receipt.target_id).first()
-        valid = (row and row.status in {"accepted", "issued", "partially_returned"}
-            and (row.return_due_at.isoformat() if row.return_due_at else None) == receipt.meta.get("return_due_at"))
-        # A later deadline edit invalidates the old notice even if the date returns.
-        latest = rbac.scope_notification_policy(AuditLog.objects.all(), makerspace_id=envelope.makerspace_id).filter(target_type=receipt.target_type,
-            target_id=receipt.target_id, action=receipt.action).order_by("-pk").first()
-        return bool(valid and latest.pk == receipt.pk and envelope.audience == "requester"
-                    and row.requester_id == envelope.recipient_id and not row.anonymous_idempotency_key_fingerprint)
-    if envelope.event != "problem_report_triaged" or receipt.action != "problem_report.triaged":
-        return False
-    report = rbac.scope_notification_policy(PublicProblemReport.objects.all(),
-        makerspace_id=envelope.makerspace_id).filter(pk=receipt.target_id, resolved_at__isnull=False,
-        outcome=receipt.meta.get("outcome")).first()
-    return bool(report and report.outcome in {"damaged", "missing", "needs_fix"}
-        and (envelope.audience == "staff" or report.requester_id == envelope.recipient_id))
+        return (envelope.audience == "requester" and subject.requester_id == envelope.recipient_id
+                and not subject.anonymous_idempotency_key_fingerprint)
+    return envelope.audience == "staff" or (
+        envelope.audience == "requester" and subject.requester_id == envelope.recipient_id
+    )
 
 
 def register():

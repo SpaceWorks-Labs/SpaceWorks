@@ -15,14 +15,15 @@ from django.utils import timezone
 from apps.machines import sessions_billing as billing
 from apps.machines.models import Machine, MachineSession
 from apps.machines.sessions_service import stop
+from apps.makerspaces.constants import MACHINE_SESSIONS_FEATURE
 
-FEATURE = "machines.sessions"
 HISTORY = ((6, 45, "member"), (4, 90, "member"), (2, 30, "staff"))
 
 
 def seed_l23(space, manager, members):
-    space.enabled_features = sorted(set(space.enabled_features or []) | {FEATURE})
-    space.save(update_fields=["enabled_features"])
+    from ._showcase_people import enable_features
+
+    enable_features(space, (MACHINE_SESSIONS_FEATURE,), manager)
     laser = Machine.objects.filter(makerspace=space, machine_type__slug="laser_cutter", is_active=True).first()
     people = list(members.values())
     if laser is None or not people:

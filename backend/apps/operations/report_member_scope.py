@@ -12,6 +12,18 @@ from apps.makerspaces import member_unit_scope
 SCOPED_MEMBER_REPORT_KEYS = frozenset({
     "member-activity", "membership-renewals", "membership-bridge", "member-card-issuance",
     "community-engagement", "communications-health", "membership-monthly-summary",
+    "membership-win-back", "membership-breakdown", "membership-expiry-calendar",
+    "membership-applications-funnel", "member-register", "join-funnel", "presence-activity",
+    "presence-activity-hours", "presence-top-visitors", "booking-top-members", "overdue-by-borrower",
+    "overdue-loans", "longest-loans", "qr-scan-actors", "membership-growth", "member-retention",
+})
+
+
+SCOPED_MONEY_REPORT_KEYS = frozenset({
+    "payment-cash-book", "accounting-journal", "subscription-income", "receipts-payments",
+    "cash-in-hand", "membership-revenue-by-plan", "membership-revenue",
+    "payments-ageing", "revenue-over-time", "cash-book",
+    "payment-reconciliation", "refunds",
 })
 
 

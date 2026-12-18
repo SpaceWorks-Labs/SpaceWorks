@@ -17,8 +17,9 @@ FEATURES = ("events.project_gallery", "events.peoples_choice")
 def seed_peoples_choice(space, manager, hackathon):
     from apps.events.judging.models_peoples_choice import PeoplesChoiceConfig
     from apps.events.judging.peoples_choice import update
-    space.enabled_features = sorted(set(space.enabled_features or []) | set(FEATURES))
-    space.save(update_fields=["enabled_features"])
+    from ._showcase_people import enable_features
+
+    enable_features(space, FEATURES, manager)
     current = PeoplesChoiceConfig.objects.filter(event=hackathon).values_list("version", flat=True).first() or 0
     update(hackathon.pk, actor=manager, data={"operation_id": uuid4(), "expected_version": current, "enabled": True,
                                               "audience": "members", "closes_at": timezone.now() + timedelta(days=7)})

@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveStaff
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.warranty.serializers import (
     WarrantyDocumentFinalizeSerializer,
@@ -109,7 +110,7 @@ class WarrantyDocumentUrlView(APIView):
             url = storage.presigned_get_url(document.object_key, filename=document.original_filename or f"warranty-{document.pk}")
         except StorageUnavailable:
             return storage_unavailable_response()
-        return Response({"url": url})
+        return Response({"url": url}, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class WarrantyDocumentDeleteView(APIView):

@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.accounts.bare_lookup import get_or_bare_404
 from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.admin_api.serializers_payment_summary import scoped_payment_context
 from apps.apiclients.throttling import MemberPrincipalRateThrottle
@@ -32,7 +33,8 @@ from .serializers_departure import (
     BookingQueueFilterSerializer, DepartureInputSerializer, IssueResolveSerializer,
 )
 from .serializers_member import MemberBookingSerializer
-from .services_departure import record_departure, resolve_issue
+from .serializers_reservation import with_admin_booking_details
+from .services_departure import record_departure, resolve_issue, staff_may_record
 
 ERRORS = {code: OpenApiResponse(ErrorSerializer, description=label) for code, label in (
     (400, "Invalid filter or body, or bookings disabled."), (401, "Sign in required."),
@@ -47,13 +49,13 @@ class _Page(PageNumberPagination):
 
 
 def _reservation_spaces(actor, makerspace_id):
-    makerspace = get_object_or_404(Makerspace.objects.all(), pk=makerspace_id)
-    require_module(makerspace, "bookings")
+    makerspace = get_or_bare_404(Makerspace.objects.all(), pk=makerspace_id)
     spaces = booking_authority.spaces_for(actor, "manage_reservations").filter(makerspace=makerspace)
     # A Booking Manager of a makerspace with no spaces yet gets an empty queue, not a 403;
     # only an actor with neither tenant booking authority nor a space grant here is refused.
-    if not spaces.exists() and not rbac.can(actor, rbac.Action.MANAGE_BOOKINGS, makerspace.pk):
-        raise PermissionDenied()
+    if not rbac.can(actor, rbac.Action.MANAGE_BOOKINGS, makerspace.pk) and not spaces.exists():
+        deny_local(actor, makerspace.pk, before=lambda _: require_module(makerspace, "bookings"))
+    require_module(makerspace, "bookings")
     return spaces
 
 
@@ -75,7 +77,7 @@ class BookingQueueView(APIView):
         filters = BookingQueueFilterSerializer(data=request.query_params)
         filters.is_valid(raise_exception=True)
         data = filters.validated_data
-        rows = Booking.objects.filter(space__in=spaces).select_related("space__makerspace")
+        rows = Booking.objects.filter(space__in=spaces)
         if data.get("space"):
             rows = rows.filter(space_id=data["space"])
         rows = queue_window(rows, makerspace_id, data.get("window"))
@@ -84,7 +86,7 @@ class BookingQueueView(APIView):
         counts = queue_status_counts(rows)
         if data["status"] != "all":
             rows = rows.filter(status=data["status"])
-        rows = rows.order_by(data["ordering"], "id")
+        rows = with_admin_booking_details(rows.order_by(data["ordering"], "id"))
         return _paged(self, request, rows, BookingAdminSerializer, extra={"status_counts": counts},
                       context=lambda page: scoped_payment_context(
                           request.user, rbac.Action.MANAGE_BOOKINGS, Payment.SubjectType.BOOKING, [row.pk for row in page]))
@@ -142,6 +144,8 @@ class BookingDepartView(APIView):
         from .arrival_projection import arrival_data
         from .confirmation_access import private_response
         space = booking_authority.get_space(request.user, pk, "view")
+        if not staff_may_record(request.user, space):
+            raise PermissionDenied()
         candidate = get_object_or_404(Booking.objects.filter(space=space), pk=booking_id)
         body = DepartureInputSerializer(data=request.data)
         body.is_valid(raise_exception=True)

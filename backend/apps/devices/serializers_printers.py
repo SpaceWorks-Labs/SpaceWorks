@@ -3,18 +3,22 @@ from django.utils.translation import gettext
 from decimal import Decimal
 
 from rest_framework import serializers
+from rest_framework.settings import api_settings
 
 from apps.devices.models import PrinterDeviceBinding, PrinterJob, PrinterJobConsumption
+from apps.devices.serializers_input import StorableSerializer
 
 
-class StrictSerializer(serializers.Serializer):
-    def to_internal_value(self, data):
+class StrictSerializer(StorableSerializer):
+    def check_field_names(self, data):
         if not isinstance(data, dict):
-            raise serializers.ValidationError(gettext("An object is required."))
+            message = gettext("An object is required.")
+            if self.parent is None:
+                raise serializers.ValidationError({api_settings.NON_FIELD_ERRORS_KEY: [message]})
+            raise serializers.ValidationError(message)
         unknown = set(data) - set(self.fields)
         if unknown:
             raise serializers.ValidationError({key: "Unknown field." for key in sorted(unknown)})
-        return super().to_internal_value(data)
 
 
 class BindingCreateSerializer(StrictSerializer):

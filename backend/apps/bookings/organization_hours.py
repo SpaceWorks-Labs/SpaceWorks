@@ -115,7 +115,8 @@ def _row(allowance, organization, key, kind, at, *, held=0, cap=None):
     if pool <= 0 and not held:
         return None
     other = used - held
-    available = max(0, pool - other)
+    # A saved booking may use only the minutes recorded against it.
+    available = held or max(0, pool - other)
     if cap is not None:
         available = min(available, cap)
     return {"kind": kind, "term_id": None, "plan_name": organization.name, "source": SOURCE,

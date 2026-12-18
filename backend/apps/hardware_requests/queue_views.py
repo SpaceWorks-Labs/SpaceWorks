@@ -6,6 +6,7 @@ from django.db.models import Q
 from django.conf import settings
 
 from apps.accounts import rbac
+from apps.accounts.pii_presentation import pii_visible
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.queue_filters import RequestQueueFilter
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action, gate_local_any_action
@@ -20,6 +21,7 @@ from apps.hardware_requests.view_helpers import (
 )
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.guards import require_module
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 # Staff search the queues by who borrowed / what for. Scoped to the queue's own
 # makerspace filter already, so this only narrows within the tenant.
@@ -42,12 +44,14 @@ class ScopedPiiSearchFilter(BaseFilterBackend):
         term = request.query_params.get("search", "").strip()
         if not term:
             return queryset
+        makerspace_id = view.kwargs["makerspace_id"]
+        if not pii_visible(request.user, makerspace_id):
+            return queryset.filter(requested_for__icontains=term)
         if not settings.PII_ENCRYPTION_ENABLED:
             return queryset.filter(Q(requested_for__icontains=term) | Q(requester_name__icontains=term) | Q(requester_contact_email__icontains=term))
         from rest_framework.exceptions import ValidationError
 
         from apps.encryption.search import indexed_candidates, legacy_plaintext_candidates, verified_ids
-        makerspace_id = view.kwargs["makerspace_id"]
         ids = set()
         for field_name, exact in (("requester_name", False), ("requester_contact_email", True)):
             try:
@@ -128,7 +132,7 @@ class ActiveLoansView(generics.ListAPIView):
     filter_backends = [ListIdentityFilter, ScopedPiiSearchFilter, RequestQueueFilter, StableOrderingFilter]
     ordering_fields = ["created_at", "return_due_at", "status"]
     search_fields = REQUEST_SEARCH_FIELDS
-    queue_statuses = ("issued", "partially_returned")
+    queue_statuses = ACTIVE_LOAN_STATUSES
 
     def get_queryset(self):
         makerspace_id = self.kwargs["makerspace_id"]
@@ -146,10 +150,7 @@ class ActiveLoansView(generics.ListAPIView):
             .filter(
                 makerspace_id=makerspace_id,
                 public_tool_loan__isnull=True,
-                status__in=[
-                    HardwareRequest.Status.ISSUED,
-                    HardwareRequest.Status.PARTIALLY_RETURNED,
-                ],
+                status__in=list(ACTIVE_LOAN_STATUSES),
             )
             .order_by("-issued_at", "-created_at")
         )

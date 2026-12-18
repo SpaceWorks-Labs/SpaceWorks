@@ -106,7 +106,7 @@ SEARCH_PARAM = OpenApiParameter(
 
 
 def apply_search_filter(queryset, request):
-    term = (request.query_params.get("q") or "").strip()[:100]
+    term = (request.query_params.get("q") or "").replace("\x00", "").strip()[:100]
     if term:
         return queryset.filter(Q(name__icontains=term) | Q(vendor_name__icontains=term))
     return queryset

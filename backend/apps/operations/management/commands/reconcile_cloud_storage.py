@@ -2,7 +2,11 @@
 import time
 import uuid
 
+import logging
+
 from django.core.management.base import BaseCommand, CommandError
+
+logger = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):
@@ -37,12 +41,15 @@ class Command(BaseCommand):
                 checkpoint = {}
                 for _ in range(options["max_pages"]):
                     context = ChunkContext(time.monotonic() + 30, check, checkpoint, owner, 0, limit=1)
-                    result = sample_storage_chunk(context)
+                    result = sample_storage_chunk(context, actor=actor)
                     if result.complete:
                         break
                     checkpoint = result.checkpoint
                 else:
                     raise ValueError("storage_inventory_page_budget_exhausted")
-        except Exception:
+        except Exception as exc:
+            logger.warning("cloud_command_refused", extra={
+                "command": "reconcile_cloud_storage", "error_type": type(exc).__name__,
+            })
             raise CommandError("Storage reconciliation refused or incomplete; retain the durable pause for supervised recovery.") from None
         self.stdout.write("Drained physical usage and upload reservations reconciled.")

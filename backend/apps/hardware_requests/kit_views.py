@@ -13,6 +13,7 @@ from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.boxes.models import Box, QrCode
 from apps.boxes.access import inventory_qr_codes
 from apps.boxes.qr_lookup import scanned_or_404
+from apps.hardware_requests import guest_lending
 from apps.hardware_requests.direct_loan_serializers import DirectLoanItemSerializer
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.hardware_requests.kit_checklists import issue_expectations, return_expectations
@@ -22,13 +23,13 @@ from apps.hardware_requests.return_helpers import build_resolutions, remaining_q
 from apps.hardware_requests.serializers import IssueRejectSerializer, ReturnItemResolutionSerializer
 from apps.inventory.kit_serializers import KitPreviewSerializer
 from apps.makerspaces.guards import require_feature, require_module
+from apps.makerspaces.member_unit_scope import require_user_in_scope
 from apps.makerspaces.models import Makerspace
 from apps.hardware_requests.serializers_handover import IssueQuantitiesField
 from apps.hardware_requests.kit_contact_preview import ContactKitPreviewInputSerializer, contact_kit_rows
 from apps.hardware_requests.self_checkout_contact import contact_mode
 from apps.hardware_requests.self_checkout_views import _public_tool_makerspace, _require_return_access
 from apps.hardware_requests.throttles import AnonymousRequestIpBurstThrottle, AnonymousRequestIpHourThrottle
-from apps.presence.guest_guard import require_member_or_guest
 from apps.apiclients.throttling import MemberPrincipalRateThrottle
 from apps.openapi import PUBLIC_API_AUTH_PARAMETERS
 
@@ -92,6 +93,7 @@ class StaffKitPreviewView(APIView):
         if data.get("loan_id"):
             loan = get_object_or_404(rbac.scope_by_action(request.user, action, PublicToolLoan.objects.all()),
                                    pk=data["loan_id"], makerspace=space, source=PublicToolLoan.Source.ADMIN_DIRECT)
+            require_user_in_scope(request.user, space.pk, loan.requester_id, action)
             if data["phase"] == "return" and loan.status != PublicToolLoan.Status.CHECKED_OUT:
                 require_module(space, "request_workflow")
                 require_feature(space, "inventory.self_checkout")
@@ -156,7 +158,7 @@ class MemberKitPreviewView(APIView):
             serializer.is_valid(raise_exception=True)
             rows = contact_kit_rows(space, serializer.validated_data)
             return Response(KitPreviewSerializer({"components": rows}).data)
-        require_member_or_guest(request.user, space)  # decision 223: a live guest pass is admitted too
+        guest_lending.admit_self_checkout(space, request.user, taking=taking)
         serializer = MemberKitPreviewInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data

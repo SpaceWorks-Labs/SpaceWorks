@@ -1,51 +1,10 @@
 """Identity-aware organization totals that cannot be derived from public rows."""
 
 from django.contrib.auth import get_user_model
-from django.db.models import Count, Sum
 
-from apps.hardware_requests.display import label_from_candidates
-from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem
-from apps.makerspaces.anonymous_requesters import anonymous_requester_ids
 from apps.makerspaces.models import MakerspaceMembership, MembershipRequest
 from apps.operations.report_scope import ReportScope, scope_queryset
 from apps.operations.reports_common import apply_range
-
-
-def globally_ranked_borrowers(scope: ReportScope, *, date_range, limit):
-    items = scope_queryset(
-        HardwareRequestItem.objects.filter(
-            issued_quantity__gt=0,
-            product__is_archived=False,
-        ),
-        scope,
-        makerspace_field="request__makerspace_id",
-    )
-    items = apply_range(items, "request__issued_at", date_range)
-    # Same reason as the per-space ranking: the shared account-less principal is not a
-    # person and must not occupy a rank. Excluded before the slice so it cannot displace
-    # a real borrower from the top `limit`.
-    items = items.exclude(request__requester_id__in=anonymous_requester_ids())
-    ranked = list(
-        items.values("request__requester_id")
-        .annotate(
-            requests=Count("request_id", distinct=True),
-            items_borrowed=Sum("issued_quantity"),
-        )
-        .order_by("-requests", "-items_borrowed", "request__requester_id")[:limit]
-    )
-    labels = _requester_labels(
-        scope,
-        {row["request__requester_id"] for row in ranked},
-        date_range,
-    )
-    return [
-        {
-            "holder": labels.get(row["request__requester_id"], "Member"),
-            "requests": row["requests"],
-            "items_borrowed": row["items_borrowed"] or 0,
-        }
-        for row in ranked
-    ]
 
 
 def distinct_member_activity(scope: ReportScope, *, date_range):
@@ -73,33 +32,6 @@ def distinct_member_activity(scope: ReportScope, *, date_range):
         ), "decided_at", date_range)),
         "verified_members": _distinct_users(memberships.filter(verified_at__isnull=False)),
     }]
-
-
-def _requester_labels(scope, requester_ids, date_range):
-    if not requester_ids:
-        return {}
-    requests = scope_queryset(
-        HardwareRequest.objects.filter(
-            requester_id__in=requester_ids,
-            items__issued_quantity__gt=0,
-            items__product__is_archived=False,
-        ).select_related("requester"),
-        scope,
-        makerspace_field="makerspace_id",
-    )
-    requests = apply_range(requests, "issued_at", date_range).order_by(
-        "requester_id", "-issued_at", "-id"
-    )
-    labels = {}
-    for request in requests.iterator(chunk_size=200):
-        labels.setdefault(
-            request.requester_id,
-            label_from_candidates(
-                request.requester_username,
-                request.requester.username,
-            ),
-        )
-    return labels
 
 
 def _distinct_users(queryset):

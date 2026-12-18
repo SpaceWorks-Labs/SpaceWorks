@@ -1,16 +1,18 @@
 """Who may reach the Device Adapter API, and on what (decisions 310-312).
 
 Off by default: unless the makerspace has the `machines.integrations` switch (which needs `devices`,
-`machines` and `machine_service`) every adapter route answers 404, for staff and adapters alike, before any
-other check. A capability's child switch (`machines.integrations.access|usage_billing|video`) is checked the
-same way. Cross-tenant ids are always 404, never 403.
+`machines` and `machine_service`) adapter operations are unavailable. Signed routes preserve their contract
+validation order and check the applicable switches before acting. Cross-tenant ids use the same response
+as unknown ids.
 """
 from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound, PermissionDenied
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import gate_local_action
+from apps.core.lock_order import lock_domain_parent
 from apps.devices.adapters.registry import CAPABILITIES
+from apps.devices.adapters.schema import UUID, errors, obj
 from apps.devices.integration_access import FEATURE_KEY, REQUIRED_MODULES, require_integrations
 from apps.devices.models import AdapterBinding, AdapterProfile, Device
 from apps.devices.services_locks import lock_tenant
@@ -29,6 +31,7 @@ DETECTIONS_SWITCH = "machines.integrations.detections"
 HISTORY_SWITCH = "machines.integrations.telemetry_history"
 DIAGNOSTICS_SWITCH = "machines.integrations.diagnostics"
 OFFLINE_SWITCH = "machines.integrations.offline_cache"
+REPORT_IDENTITY = obj({"binding_id": UUID, "operation_id": UUID}, ["binding_id", "operation_id"], extra=True)
 CHILD_SWITCHES = (AUDIO_SWITCH, TALK_SWITCH, AUDIO_RECORDING_SWITCH, ARTIFACTS_SWITCH, DETECTIONS_SWITCH, HISTORY_SWITCH,
                   DIAGNOSTICS_SWITCH, OFFLINE_SWITCH, ACCESS_SWITCH, USAGE_SWITCH, VIDEO_SWITCH, KIOSK_SWITCH, RECORDING_SWITCH)
 
@@ -59,11 +62,12 @@ def switch_for(capability):
     return (cap.switch or None) if cap else None
 
 
-def adapter_device(principal, *, lock=False):
+def adapter_device(principal, *, lock=False, mapped_write=False, child=None, tenant_no_key=True):
     """The active adapter Device (and its tenant) behind a signed principal, else 404/403."""
-    require_adapters(principal.makerspace_id)
+    require_adapters(principal.makerspace_id, child)
     if lock:
-        lock_tenant(principal.makerspace_id)
+        lock_tenant(principal.makerspace_id, mapped_write=mapped_write, no_key=tenant_no_key)
+        require_adapters(principal.makerspace_id, child)
     devices = Device.objects.filter(pk=principal.device_id, makerspace_id=principal.makerspace_id)
     device = (devices.select_for_update() if lock else devices).first()
     if device is None or device.kind != Device.Kind.ADAPTER:
@@ -87,6 +91,67 @@ def binding_for(device, binding_id, capability=None):
                                             enabled=True).first()
     if binding is None or (capability and capability not in binding.capabilities):
         raise NotFound()
+    return binding
+
+
+def locked_report_binding(device, capability=None, *, binding_id=None, machine_id=None, check_feature=True):
+    """Resolve a report binding under the tenant lock, then lock any live machine and the binding."""
+    from apps.machines.models import Machine
+
+    if check_feature:
+        require_adapters(device.makerspace_id, switch_for(capability))
+    rows = AdapterBinding.objects.filter(device=device, makerspace_id=device.makerspace_id, enabled=True)
+    if capability is not None:
+        rows = rows.filter(capabilities__contains=[capability])
+    if machine_id is not None:
+        rows = rows.filter(target_type=AdapterBinding.TargetType.MACHINE, machine_id=machine_id)
+    elif binding_id is not None:
+        rows = rows.filter(pk=binding_id)
+    else:
+        raise NotFound()
+    binding = rows.first()
+    if binding is None:
+        raise NotFound()
+    machine = None
+    if binding.target_type == AdapterBinding.TargetType.MACHINE:
+        machine = lock_domain_parent(
+            (device.makerspace_id,), Machine.objects.filter(pk=binding.machine_id, is_active=True),
+            role="lock_only", strength="key_share", pii_tenants=(),
+        ).first()
+        if machine is None:
+            raise NotFound()
+    binding = rows.select_for_update().filter(pk=binding.pk, machine_id=getattr(machine, "pk", None)).first()
+    if binding is None:
+        raise NotFound()
+    binding.machine = machine
+    return binding
+
+
+def addressed_report_binding(device, capability, body):
+    if isinstance(body, dict) and not errors(UUID, body.get("binding_id")):
+        return locked_report_binding(device, capability, binding_id=body["binding_id"])
+    return None
+
+
+def admit_addressed_binding(device, capability, body, schema, *, label):
+    """Admit a valid selector, using the route contract for malformed input."""
+    from apps.devices.services_adapter_core import check
+
+    binding = addressed_report_binding(device, capability, body)
+    if binding is None:
+        check(schema, body, label=label)
+        raise NotFound()
+    return binding
+
+
+def admit_keyed_report_binding(device, capability, body, schema, *, label, machine_only=False):
+    from apps.devices.services_adapter_core import check
+
+    binding = addressed_report_binding(device, capability, body)
+    if binding is not None and machine_only and binding.machine_id is None:
+        raise NotFound()
+    if errors(REPORT_IDENTITY, body, limit=1, storage=False):
+        check(schema, body, label=label)
     return binding
 
 

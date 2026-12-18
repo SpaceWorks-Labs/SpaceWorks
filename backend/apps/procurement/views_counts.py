@@ -2,8 +2,8 @@
 
 The list is a capped array (no pager envelope), so its status tabs could not say how many rows each
 holds. `ToBuyCountsView` counts the SAME rows the list returns -- same procurement scope, stream and
-machine-type visibility, same `q` search -- per status. Outside procurement authority every count is
-zero, exactly as the list is empty.
+machine-type visibility, same `q` search -- per status. The counts endpoint returns zero without
+procurement authority. The list endpoint instead uses the local staff refusal policy.
 
 This lives beside `views_items` rather than in it on purpose: the D04 time census binds every
 operation's fingerprint to its module's imports, so editing `views_items`' imports would silently

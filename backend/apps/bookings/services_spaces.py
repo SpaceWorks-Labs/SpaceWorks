@@ -1,5 +1,6 @@
 '''Audited mutation boundary for bookable spaces.'''
 
+from django.conf import settings
 from django.utils.translation import gettext
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
@@ -13,7 +14,9 @@ from apps.bookings.exceptions import (
 )
 from apps.bookings.models import BookableSpace
 from apps.forms_schema.validation import validate_form_schema
-from apps.makerspaces.models import Makerspace
+from apps.core.lock_order import lock_domain_parent, lock_makerspace
+from apps.bookings.constants import LIVE_BOOKING_STATUSES
+from apps.makerspaces.constants import MACHINE_TIME_BOOKING_FEATURE
 
 
 SPACE_FIELDS = frozenset(
@@ -58,7 +61,7 @@ def _machine(makerspace, value, current_space_id=None):
     from apps.machines.models import Machine
     from apps.makerspaces.guards import require_feature
 
-    require_feature(makerspace, 'machines.time_booking')
+    require_feature(makerspace, MACHINE_TIME_BOOKING_FEATURE)
     machine = Machine.objects.filter(makerspace=makerspace, is_active=True, pk=value).select_related(
         'machine_type').first()
     if machine is None:
@@ -74,7 +77,7 @@ def require_no_live_bookings(space):
     from django.utils import timezone
     from apps.bookings.models import Booking
     rows = Booking.objects.filter(
-        space=space, status__in=(Booking.Status.PENDING, Booking.Status.CONFIRMED),
+        space=space, status__in=LIVE_BOOKING_STATUSES,
         ends_at__gt=timezone.now(),
     )
     total = rows.count()
@@ -130,7 +133,7 @@ def create_space(
     approval_mode=None, custom_form=None,
     requester_notifications_enabled=None, payment_amount=0, machine_type=None, machine=None,
 ):
-    locked_makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+    locked_makerspace = lock_makerspace(makerspace.pk, role="write", no_key=True)
     from .booking_authority import require_tenant
     require_tenant(actor, locked_makerspace)
     from apps.managed_hosting.extra_quotas import check_extra_quota
@@ -172,11 +175,8 @@ def create_space(
 
 @transaction.atomic
 def update_space(space, *, actor, audit_service, **changes):
-    locked = (
-        BookableSpace.objects.select_for_update()
-        .select_related('makerspace')
-        .get(pk=space.pk)
-    )
+    parents = BookableSpace.objects.select_related("makerspace")
+    locked = lock_domain_parent((space.makerspace_id,), parents, role="write", strength="update").get(pk=space.pk)
     from .booking_authority import require
     require(actor, locked, "edit_details")
     from .booking_permissions import DESCRIPTIVE_FIELDS
@@ -199,6 +199,10 @@ def update_space(space, *, actor, audit_service, **changes):
         changes['machine'] = _machine(locked.makerspace, changes['machine'], locked.pk)
         if changes['machine'] is not None:
             changes['machine_type'] = changes['machine'].machine_type
+    if (getattr(settings, "BOOKING_REQUIRE_LINKED_MACHINE_TYPE", False) and locked.machine_id
+            and 'machine' not in changes and 'machine_type' in changes
+            and getattr(changes['machine_type'], 'pk', None) != locked.machine.machine_type_id):
+        raise serializers.ValidationError({"machine_type": gettext("Use the linked machine's type.")})
     if any(field in changes and getattr(changes[field], 'pk', None) != getattr(locked, f'{field}_id')
            for field in ('machine', 'machine_type')):
         require_no_live_bookings(locked)  # decision 1124: bookings must not silently move machine
@@ -226,11 +230,8 @@ def update_space(space, *, actor, audit_service, **changes):
 
 @transaction.atomic
 def deactivate_space(space, *, actor, audit_service):
-    locked = (
-        BookableSpace.objects.select_for_update()
-        .select_related('makerspace')
-        .get(pk=space.pk)
-    )
+    parents = BookableSpace.objects.select_related("makerspace")
+    locked = lock_domain_parent((space.makerspace_id,), parents, role="write", strength="update").get(pk=space.pk)
     from .booking_authority import require
     require(actor, locked, None)
     if not locked.is_active:

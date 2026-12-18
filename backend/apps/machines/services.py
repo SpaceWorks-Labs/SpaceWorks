@@ -3,6 +3,7 @@ from django.utils.translation import gettext
 from django.db import transaction
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.core.lock_order import lock_audited_rows, lock_makerspace
 from apps.audit.services import record
 from apps.inventory import public_image_storage
 from apps.machines import access, storage
@@ -31,7 +32,7 @@ def set_status(machine, actor, status, *, reason="", expected_back_at=None):
     if status not in Machine.Status.values:
         raise ValidationError({"status": gettext("Invalid machine status.")})
     _retired(machine)
-    machine = Machine.objects.select_for_update().get(pk=machine.pk)
+    machine = lock_audited_rows(Machine.objects.filter(pk=machine.pk, makerspace_id=machine.makerspace_id), role="write").get()
     _retired(machine)
     from .status_tracking import change_status, require_no_running_job
     if status != Machine.Status.RUNNING:
@@ -45,7 +46,7 @@ def log_usage(machine, actor, hours, note="", *, member=None, started_at=None):
     _retired(machine)
     if hours <= 0:
         raise ValidationError({"hours": gettext("Hours must be greater than zero.")})
-    machine = Machine.objects.select_for_update().get(pk=machine.pk)
+    machine = lock_audited_rows(Machine.objects.filter(pk=machine.pk, makerspace_id=machine.makerspace_id), role="write").get()
     _retired(machine)
     from .usage_attribution import validate_attribution
     member = validate_attribution(machine, member, started_at)
@@ -70,11 +71,10 @@ def machine_usage_total(machine):
 
 @transaction.atomic
 def update_image(machine, actor, object_key):
-    # No tenant-wide lock: a `machine/` key is pinned to that prefix by the attach view,
-    # so only another Machine can claim it and this row lock is what serializes that.
-    machine = Machine.objects.select_for_update().select_related("makerspace").get(
-        pk=machine.pk
-    )
+    space = lock_makerspace(machine.makerspace_id, role="write")
+    machine = Machine.objects.select_for_update(of=("self",)).get(pk=machine.pk, makerspace=space)
+    machine.makerspace = space
+    _retired(machine)
     old_key = machine.image_key
     if object_key and object_key != old_key and public_image_storage.public_image_key_in_use(
         machine.makerspace_id,
@@ -83,9 +83,7 @@ def update_image(machine, actor, object_key):
     ):
         raise ValidationError({"object_key": gettext("This image is already in use.")})
     if old_key and old_key != object_key:
-        public_image_storage.release_public_image_on_commit(
-            machine.makerspace, old_key
-        )
+        public_image_storage.release_public_image_on_commit(machine.makerspace, old_key)
     machine.image_key = object_key
     machine.save(update_fields=["image_key", "updated_at"])
     _audit(machine, actor, "machine.image_updated")
@@ -94,9 +92,10 @@ def update_image(machine, actor, object_key):
 
 @transaction.atomic
 def remove_image(machine, actor):
-    machine = Machine.objects.select_for_update().select_related("makerspace").get(
-        pk=machine.pk
-    )
+    space = lock_makerspace(machine.makerspace_id, role="write")
+    machine = Machine.objects.select_for_update(of=("self",)).get(pk=machine.pk, makerspace=space)
+    machine.makerspace = space
+    _retired(machine)
     if machine.image_key:
         public_image_storage.release_public_image_on_commit(
             machine.makerspace, machine.image_key
@@ -112,7 +111,8 @@ def assign_operator(machine, actor, user, access_level):
     _retired(machine)
     if access_level not in MachineOperator.AccessLevel.values:
         raise ValidationError({"access_level": gettext("Invalid operator access level.")})
-    machine = Machine.objects.select_for_update().get(pk=machine.pk)
+    space = lock_makerspace(machine.makerspace_id, role="write", no_key=True)
+    machine = Machine.objects.select_for_update().get(pk=machine.pk, makerspace=space)
     _retired(machine)
     if not access.is_active_member(user, machine.makerspace_id):
         raise ValidationError({"user": gettext("User is not an active makerspace member.")})
@@ -145,7 +145,8 @@ def assign_operator(machine, actor, user, access_level):
 @transaction.atomic
 def remove_operator(machine, actor, user):
     _retired(machine)
-    machine = Machine.objects.select_for_update().get(pk=machine.pk)
+    space = lock_makerspace(machine.makerspace_id, role="write", no_key=True)
+    machine = Machine.objects.select_for_update().get(pk=machine.pk, makerspace=space)
     _retired(machine)
     row = MachineOperator.objects.filter(machine=machine, user=user).first()
     if row is None:
@@ -191,7 +192,7 @@ def _require_no_live_work(machine):
 def retire_machine(machine, actor):
     if not access.can_retire_machine(actor, machine):
         raise PermissionDenied()
-    machine = Machine.objects.select_for_update().get(pk=machine.pk)
+    machine = lock_audited_rows(Machine.objects.filter(pk=machine.pk, makerspace_id=machine.makerspace_id), role="write").get()
     if machine.is_active:
         _require_no_live_work(machine)  # decision 1124
     old_status = machine.status
@@ -206,8 +207,10 @@ def retire_machine(machine, actor):
 def unretire_machine(machine, actor):
     if not access.can_unretire_machine(actor, machine):
         raise PermissionDenied()
-    machine = Machine.objects.select_for_update().get(pk=machine.pk)
-    require_module_locked(machine.makerspace, "machines")
+    space = require_module_locked(machine.makerspace, "machines")
+    machine = Machine.objects.select_for_update().get(pk=machine.pk, makerspace=space)
+    if machine.is_active:
+        return machine
     limits.check_quota(machine.makerspace, "machines", adding=1)
     machine.is_active = True
     machine.save(update_fields=["is_active", "updated_at"])
@@ -220,7 +223,7 @@ def log_error(machine, actor, severity, message):
     _retired(machine)
     if severity not in MachineErrorLog.Severity.values:
         raise ValidationError({"severity": gettext("Invalid error severity.")})
-    machine = Machine.objects.select_for_update().get(pk=machine.pk)
+    machine = lock_audited_rows(Machine.objects.filter(pk=machine.pk, makerspace_id=machine.makerspace_id), role="write").get()
     _retired(machine)
     row = MachineErrorLog.objects.create(
         machine=machine,
@@ -234,13 +237,16 @@ def log_error(machine, actor, severity, message):
 
 @transaction.atomic
 def attach_document(machine, actor, object_key, doc_type, original_filename):
+    from django.conf import settings
+
     if doc_type not in MachineDocument.DocType.values:
         raise ValidationError({"doc_type": gettext("Invalid machine document type.")})
     storage.assert_machine_object_key_for_makerspace(object_key, machine.makerspace_id)
-    if MachineDocument.objects.filter(object_key=object_key).exists():
+    space = require_module_locked(machine.makerspace_id, "machines")
+    machine = Machine.objects.select_for_update(of=("self",)).get(pk=machine.pk, makerspace=space)
+    _retired(machine)
+    if storage.document_key_attached(object_key, space.pk):
         raise ValidationError(gettext("Evidence already used."))
-    from django.conf import settings
-
     storage.finalize_upload(object_key, settings.MACHINE_DOC_MAX_BYTES)
     result = storage.validate_machine_object(object_key)
     limits.charge_upload(machine.makerspace, result.size, object_key=object_key)
@@ -253,17 +259,12 @@ def attach_document(machine, actor, object_key, doc_type, original_filename):
         size_bytes=result.size,
         uploaded_by=actor,
     )
-    _audit(
-        machine,
-        actor,
-        "machine.document_added",
-        {"document_id": doc.pk, "doc_type": doc_type, "object_key": object_key},
-    )
+    _audit(machine, actor, "machine.document_added",
+           {"document_id": doc.pk, "doc_type": doc_type, "object_key": object_key})
     return doc
 
 
 def remove_document(machine, actor, document):
-    from apps.makerspaces.models import Makerspace
     from apps.makerspaces.storage_reservations import object_operation, deletion_claim, claimed_receipt
 
     # Fetch the canonical key before taking the per-object fence.
@@ -272,7 +273,7 @@ def remove_document(machine, actor, document):
         return
     with object_operation(found.object_key):
         with transaction.atomic():
-            space = Makerspace.objects.select_for_update().get(pk=machine.makerspace_id)
+            space = lock_makerspace(machine.makerspace_id, role="write")
             require_module_locked(space, "machines")
             found = MachineDocument.objects.select_for_update().filter(pk=found.pk, machine_id=machine.pk).first()
             if found is None:
@@ -283,7 +284,7 @@ def remove_document(machine, actor, document):
         if storage.delete_object(found.object_key) is not None:
             raise storage.StorageUnavailable
         with transaction.atomic():
-            space = Makerspace.objects.select_for_update().get(pk=machine.makerspace_id)
+            space = lock_makerspace(machine.makerspace_id, role="write")
             require_module_locked(space, "machines")
             fresh = MachineDocument.objects.select_for_update().filter(pk=found.pk, machine_id=machine.pk).first()
             receipt = claimed_receipt(receipt, version)

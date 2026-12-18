@@ -29,7 +29,7 @@ def consented(contact, channel):
         return bool(contact.email or getattr(contact.person, "email", ""))
     if channel == "telegram":
         return bool(contact.telegram_opted_in_at and contact.telegram_chat_id)
-    return bool(getattr(contact, f"{channel}_opted_in_at") and contact.phone)
+    return channel in ("whatsapp", "sms") and bool(getattr(contact, f"{channel}_opted_in_at") and contact.phone)
 
 
 def _email(space, contact, subject, text):
@@ -38,7 +38,9 @@ def _email(space, contact, subject, text):
     log = dispatch_email(to_email=to, subject=subject[:200], text_body=text, makerspace=space, stream="maintenance",
                          event="repair_dispatched", audience="staff", feature="maintenance",
                          recipient_id=contact.person_id)
-    if log.status in (log.Status.SKIPPED, log.Status.FAILED):
+    if log.status in (log.Status.PENDING, log.Status.SENDING):
+        return Outcome(False, "email_pending", f"email:{log.pk}")
+    if log.status != log.Status.SENT:
         return Outcome(False, "email_not_sent", f"email:{log.pk}")
     return Outcome(True, "", f"email:{log.pk}")
 

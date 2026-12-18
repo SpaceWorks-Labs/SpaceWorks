@@ -8,8 +8,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.staff_identity import person_q
+from apps.core.ascii_int import ascii_int
 from apps.accounts import rbac
 from apps.accounts.models import User
+from apps.accounts.pii_presentation import pii_visible
 from apps.hardware_requests import direct_loan_workflow
 from apps.hardware_requests.direct_loan_serializers import (
     DirectLoanIssueSerializer, DirectLoanMemberSerializer, DirectLoanReturnSerializer, DirectLoanSerializer,
@@ -46,11 +48,11 @@ class DirectLoanListCreateView(generics.ListAPIView):
         if self.request.query_params.get("overdue") == "true":  # decision 242: IN4
             queryset = queryset.filter(returned_at__isnull=True, due_at__lt=timezone.now())
         if term := (self.request.query_params.get("search") or "").strip():
-            queryset = queryset.filter(
-                Q(requester__username__icontains=term) | Q(requester__first_name__icontains=term)
-                | Q(requester__last_name__icontains=term) | Q(requester__email__icontains=term)
-            )
-        return queryset.order_by("-checked_out_at")
+            match = Q(requester__username__icontains=term)
+            if pii_visible(self.request.user, makerspace_id):
+                match |= Q(requester__first_name__icontains=term) | Q(requester__last_name__icontains=term) | Q(requester__email__icontains=term)
+            queryset = queryset.filter(match)
+        return queryset.order_by("-checked_out_at", "-pk")
 
     @extend_schema(
         tags=["Admin requests"],
@@ -72,8 +74,8 @@ class DirectLoanListCreateView(generics.ListAPIView):
         loan_id = self.request.query_params.get("id")
         if loan_id is None:
             return queryset
-        valid = loan_id.isascii() and loan_id.isdigit() and int(loan_id) <= 2_147_483_647
-        return queryset.filter(pk=int(loan_id)) if valid else queryset.none()
+        pk = ascii_int(loan_id)
+        return queryset.filter(pk=pk) if pk is not None else queryset.none()
 
     @extend_schema(
         tags=["Admin requests"],
@@ -133,6 +135,8 @@ class DirectLoanReturnView(APIView):
         if allowed is not rbac.ALL:
             queryset = queryset.filter(makerspace_id__in=allowed)
         loan = get_object_or_404(queryset, pk=pk)
+        from apps.makerspaces.member_unit_scope import require_user_in_scope
+        require_user_in_scope(request.user, loan.makerspace_id, loan.requester_id, rbac.Action.RETURN_REQUEST)
         if loan.status != PublicToolLoan.Status.CHECKED_OUT:
             require_feature(loan.makerspace, "inventory.self_checkout")
         _require(request.user, rbac.Action.RETURN_REQUEST, loan.makerspace_id)
@@ -177,11 +181,6 @@ class DirectLoanMemberListView(generics.ListAPIView):
     permission_classes = [CanIssueDirectLoan]
     serializer_class = DirectLoanMemberSerializer
 
-    @extend_schema(
-        tags=["Admin requests"],
-        summary="List eligible direct-loan members",
-        responses={200: DirectLoanMemberSerializer(many=True), **ACTION_ERROR_RESPONSES},
-    )
     def get_queryset(self):
         makerspace_id = self.kwargs["makerspace_id"]
         makerspace = _makerspace_for_action(self.request.user, rbac.Action.ISSUE_DIRECT_LOAN, makerspace_id)
@@ -195,22 +194,21 @@ class DirectLoanMemberListView(generics.ListAPIView):
             user__access_status=User.AccessStatus.ACTIVE,
         )
         params = self.request.query_params
-        # REVIEW-960 F3: the e-mail is searchable only by an actor who may see members' e-mail (FIX-955 #4).
         term = (params.get("q") or params.get("search") or "").strip()[:100]
-        can_email = rbac.can(self.request.user, rbac.Action.MANAGE_MEMBERS, makerspace.id)
+        can_name = pii_visible(self.request.user, makerspace_id)
+        can_email = can_name and rbac.can(self.request.user, rbac.Action.MANAGE_MEMBERS, makerspace.id)
 
         def number(name):
             raw = params.get(name) or ""
-            if not raw:
-                return None
-            return int(raw) if raw.isascii() and raw.isdigit() and len(raw) <= 10 else -1
+            return (ascii_int(raw) or -1) if raw else None
 
         user_id, membership_id = number("user_id"), number("membership_id")
         walk_in = params.get("walk_in") == "true"
         members = base
         if term:
-            match = (Q(user__username__icontains=term) | Q(user__display_name__icontains=term)
-                     | Q(user__first_name__icontains=term) | Q(user__last_name__icontains=term))
+            match = Q(user__username__icontains=term)
+            if can_name:
+                match |= Q(user__display_name__icontains=term) | Q(user__first_name__icontains=term) | Q(user__last_name__icontains=term)
             members = members.filter(match | Q(user__email__icontains=term) if can_email else match)
         if user_id is not None:
             members = members.filter(user_id=user_id)
@@ -218,23 +216,23 @@ class DirectLoanMemberListView(generics.ListAPIView):
             members = members.filter(pk=membership_id)
         if walk_in:
             members = members.filter(user__is_walk_in=True)
-        members = members.order_by("user__display_name", "user__username", "pk")
-        # Decision 963: a unit/grouping-limited desk is offered only members in its scope, and no guest-pass
-        # holder (a guest belongs to no unit or grouping value, so it fails closed like a member with none).
+        ordering = ("user__display_name", "user__username", "pk") if can_name else ("user__username", "pk")
+        members = members.order_by(*ordering)
         from apps.makerspaces.member_unit_scope import allowed_member_ids, narrow_memberships
         if allowed_member_ids(self.request.user, makerspace.id, rbac.Action.ISSUE_DIRECT_LOAN) is not None:
             return narrow_memberships(members, self.request.user, makerspace.id, rbac.Action.ISSUE_DIRECT_LOAN)
         guests = []
         if membership_id is None and not walk_in:
-            # Live guest-pass holders are valid borrowers too (decision 223); see `_borrower_for_makerspace`.
             from apps.hardware_requests.direct_loan_guests import guest_pass_rows
             needle = term.casefold()
             for row in guest_pass_rows(makerspace, exclude_user_ids=base.values("user_id")):
                 user = row.user
-                text = " ".join([user.username, user.display_name, user.first_name, user.last_name]
+                text = " ".join([user.username] + ([user.display_name, user.first_name, user.last_name] if can_name else [])
                                 + ([user.email] if can_email else []))
                 if (not needle or needle in text.casefold()) and (user_id is None or user.pk == user_id):
                     guests.append(row)
+            if not can_name:
+                guests.sort(key=lambda row: (row.user.username, row.user.pk))
         return _MembersThenGuests(members, guests) if guests else members
 
     @extend_schema(
@@ -259,7 +257,7 @@ class DirectLoanMemberListView(generics.ListAPIView):
 
 
 def _borrower_for_makerspace(makerspace, borrower_id, actor=None):
-    from apps.makerspaces.member_unit_scope import narrow_memberships
+    from apps.makerspaces.member_unit_scope import narrow_memberships, narrow_user_queryset
     membership = narrow_memberships(MakerspaceMembership.objects.select_related("user").filter(
         person_q("user__"),
         makerspace=makerspace,
@@ -267,12 +265,14 @@ def _borrower_for_makerspace(makerspace, borrower_id, actor=None):
         status="active",
         user__is_active=True,
         user__access_status=User.AccessStatus.ACTIVE,
-    ), actor, makerspace.pk, rbac.Action.ISSUE_DIRECT_LOAN).first()  # decision 963: scope (actor=None: kiosk, unchanged)
+    ), actor, makerspace.pk, rbac.Action.ISSUE_DIRECT_LOAN).first()
     if membership is None:
         # Decision 223: a person holding a live guest pass here may be handed items too (the
         # workflow then enforces the pass's borrowing mode, waiver and presence).
         from apps.makerspaces.guest_pass_queries import active_pass_for
-        guest = User.objects.filter(person_q(), pk=borrower_id).first()
+        guests = narrow_user_queryset(User.objects.filter(person_q()), actor, makerspace.pk, "pk",
+                                      rbac.Action.ISSUE_DIRECT_LOAN)
+        guest = guests.filter(pk=borrower_id).first()
         if guest is None or active_pass_for(guest, makerspace) is None:
             raise PermissionDenied()
         return guest
@@ -289,9 +289,7 @@ def _makerspace_for_action(user, action, makerspace_id):
 
 
 def _require(user, action, makerspace_id):
-    # rbac.can() only checks membership/action, not account standing. Mirror the
-    # active-status gate the IsStaff/HasMakerspaceAction permissions enforce so a
-    # suspended user with an unexpired JWT can't keep issuing/returning loans.
+    # Check account standing before consulting the action grant.
     if getattr(user, "access_status", None) != User.AccessStatus.ACTIVE:
         raise PermissionDenied()
     if getattr(user, "must_change_password", False):

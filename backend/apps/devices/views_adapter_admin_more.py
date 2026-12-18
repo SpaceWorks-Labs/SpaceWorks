@@ -7,6 +7,7 @@ from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER
 from apps.admin_api.permissions import IsActiveStaff
 from apps.devices.adapter_access import scoped_binding
 from apps.devices.errors import DeviceErrorSerializer
+from apps.devices.input_safety import decimal_query_value
 from apps.devices import services_adapter_credentials as creds
 from apps.devices import services_adapter_locate as locate
 from apps.devices import services_adapter_watch as watch
@@ -100,8 +101,8 @@ class AdapterCredentialListView(APIView):
     @extend_schema(tags=[TAG], summary="List NFC/PIN credentials (never the secret or digest)",
                    responses={200: CredentialSerializer(many=True), **ERRORS})
     def get(self, request, makerspace_id):
-        user_id = request.query_params.get("user_id")
-        rows = creds.list_credentials(request.user, makerspace_id, int(user_id) if user_id and user_id.isdigit() else None)
+        user_id = decimal_query_value(request.query_params.get("user_id"))
+        rows = creds.list_credentials(request.user, makerspace_id, user_id)
         return Response(CredentialSerializer(rows, many=True).data)
 
     @extend_schema(tags=[TAG], summary="Set (or rotate) a member's NFC tag or PIN; the secret is never returned",

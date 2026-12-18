@@ -46,7 +46,7 @@ class Device(models.Model):
     key_version = models.PositiveIntegerField(default=0)
     last_seen_at = models.DateTimeField(null=True, blank=True)
     offline_threshold_seconds = models.PositiveIntegerField(default=300)
-    # Reserved for phase 7d (scheduled offline detection); 7a never writes them.
+    # The offline scan opens the edge and the next signed activity clears it.
     offline_since = models.DateTimeField(null=True, blank=True)
     offline_notified_at = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey(

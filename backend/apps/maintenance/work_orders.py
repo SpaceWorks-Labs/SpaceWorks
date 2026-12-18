@@ -11,11 +11,13 @@ machine work order writes the immutable `MaintenanceLog`. Every step is audited.
 """
 
 from django.utils.translation import gettext
+from django.core.exceptions import ValidationError as ModelValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.core.lock_order import lock_makerspaces, lock_related_makerspaces
 from apps.accounts import rbac
 from apps.audit.services import record
 from apps.makerspaces.folded_capabilities import require_capability
@@ -80,14 +82,14 @@ def _audit_move(actor, order, status):
 def create_work_order(actor, makerspace, *, subject_type, subject, title, description="", priority="normal",
                       due_on=None, assignee=None, takes_machine_down=False, schedule=None,
                       authorized=False):
-    """`authorized=True` is for a caller that already proved a narrower authority (the loan
-    handoff by an `accept_request` reviewer); the capability checks still apply."""
+    """A loan handoff can supply its own reviewer authority. Capability gates always apply."""
     order = WorkOrder(makerspace=makerspace, subject_type=subject_type, title=str(title).strip()[:200],
                       description=str(description or ""), priority=priority, due_on=due_on, assignee=assignee,
                       takes_machine_down=bool(takes_machine_down) and subject_type == WorkOrder.Subject.MACHINE,
                       schedule=schedule, created_by=actor)
     field = {WorkOrder.Subject.MACHINE: "machine", WorkOrder.Subject.PRODUCT: "product",
              WorkOrder.Subject.ASSET: "asset", WorkOrder.Subject.SPACE: "space"}[subject_type]
+    lock_makerspaces((makerspace.pk,), role="write")
     if subject_type == WorkOrder.Subject.ASSET and subject is not None:
         from apps.maintenance.asset_moves import locked_asset_subject
         subject = locked_asset_subject(makerspace.pk, subject.pk)
@@ -97,7 +99,10 @@ def create_work_order(actor, makerspace, *, subject_type, subject, title, descri
     if not order.title:
         raise ValidationError({"title": gettext("Give the work order a title.")})
     _check(actor, order, authorized=authorized)
-    order.full_clean()
+    try:
+        order.full_clean()
+    except ModelValidationError as exc:
+        raise ValidationError(exc.message_dict) from exc
     order.save()
     record(actor, "work_order.created", makerspace=order.makerspace, target=order,
            meta={"work_order_id": order.pk, "subject_type": order.subject_type, "machine_id": order.machine_id,
@@ -121,7 +126,10 @@ def _machine_status(order, actor, status, reason=""):
 @transaction.atomic
 def move(actor, order, status, *, resolution="", log_cost=None, parts_note="", log_cost_method=None,
          log_cost_currency=None):
-    order = WorkOrder.objects.select_for_update().select_related("makerspace").get(pk=order.pk)
+    order = lock_related_makerspaces(
+        WorkOrder.objects.select_related('makerspace')
+        .filter(pk=order.pk), role="write",
+    ).select_for_update(of=('self',)).get()
     _check(actor, order)
     if status not in EDGES.get(order.status, set()):
         raise ValidationError({"status": gettext('A {status} work order cannot become {status2}.').format(status=order.status, status2=status)})
@@ -135,7 +143,7 @@ def move(actor, order, status, *, resolution="", log_cost=None, parts_note="", l
         from .services_workflows import log_maintenance
         order.log = log_maintenance(order.machine, actor=actor, summary=order.resolution or order.title,
                                     cost=log_cost, parts_note=parts_note, cost_method=log_cost_method,
-                                    cost_currency=log_cost_currency)
+                                    cost_currency=log_cost_currency, work_order=order)
     order.save()
     if order.takes_machine_down and status == S.IN_PROGRESS:
         _machine_status(order, actor, "maintenance", order.title)
@@ -149,7 +157,10 @@ def move(actor, order, status, *, resolution="", log_cost=None, parts_note="", l
 
 @transaction.atomic
 def assign(actor, order, assignee):
-    order = WorkOrder.objects.select_for_update().select_related("makerspace").get(pk=order.pk)
+    order = lock_related_makerspaces(
+        WorkOrder.objects.select_related('makerspace')
+        .filter(pk=order.pk), role="write",
+    ).select_for_update(of=('self',)).get()
     _check(actor, order)
     if order.status not in WorkOrder.OPEN_STATUSES:
         raise ValidationError({"status": gettext("Only an open work order can be reassigned.")})

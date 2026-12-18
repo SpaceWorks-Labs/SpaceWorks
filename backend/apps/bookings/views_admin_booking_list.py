@@ -17,6 +17,7 @@ from apps.payments.models import Payment
 
 from .views_admin_booking_actions import _BookingPagination, VALIDATED_ERROR_RESPONSES
 from .views_admin_booking_create import StaffBookingCreateMixin
+from .serializers_reservation import with_admin_booking_details
 
 
 class SpaceBookingListView(StaffBookingCreateMixin, APIView):
@@ -36,15 +37,7 @@ class SpaceBookingListView(StaffBookingCreateMixin, APIView):
         space = manageable_space(request.user, pk, "manage_reservations")
         filters = BookingListFilterSerializer(data=request.query_params)
         filters.is_valid(raise_exception=True)
-        from apps.machines.event_use import with_event  # decision 342: no query per row for the event link
-        from .services_restore import annotate_restore_history
-        from django.db.models import Prefetch
-        from .models_departure import BookingDepartureEvent
-        # Per-row lookups in BookingAdminSerializer (departures, open issue, partner-organization link) are
-        # batched here; tests/levels/test_perf_scaling_queries.py fails if the page cost grows with its rows.
-        queryset = annotate_restore_history(with_event(Booking.objects.filter(space=space).select_related(
-            "space__makerspace", "organization_link").prefetch_related(
-            Prefetch("departure_events", queryset=BookingDepartureEvent.objects.select_related("actor")), "issues")))
+        queryset = with_admin_booking_details(Booking.objects.filter(space=space))
         data = filters.validated_data
         if data.get('booking_id'):
             queryset = queryset.filter(pk=data['booking_id'])

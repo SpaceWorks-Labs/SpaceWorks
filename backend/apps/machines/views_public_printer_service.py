@@ -43,7 +43,8 @@ class PublicPrinterQueuesView(APIView):
     throttle_classes = [ClientTierRateThrottle]
     throttle_scope = "public_read"
 
-    @extend_schema(tags=["Public machine service"], auth=[], responses={200: PublicPrinterQueueSerializer(many=True)})
+    @extend_schema(tags=["Public machine service"], summary="List public 3D print queues",
+                   auth=[], responses={200: PublicPrinterQueueSerializer(many=True)})
     def get(self, request, makerspace_slug):
         makerspace = get_public_makerspace(makerspace_slug)
         _require_printer_module(makerspace)
@@ -56,7 +57,8 @@ class PublicPrinterPoolsView(APIView):
     throttle_classes = [ClientTierRateThrottle]
     throttle_scope = "public_read"
 
-    @extend_schema(tags=["Public machine service"], auth=[], responses={200: PublicPrinterPoolSerializer(many=True)})
+    @extend_schema(tags=["Public machine service"], summary="List public 3D printing materials",
+                   auth=[], responses={200: PublicPrinterPoolSerializer(many=True)})
     def get(self, request, makerspace_slug):
         makerspace = get_public_makerspace(makerspace_slug)
         _require_printer_module(makerspace)
@@ -76,7 +78,8 @@ class PublicPrinterUploadView(APIView):
     throttle_classes = [ClientTierRateThrottle]
     throttle_scope = "print_request_submit"
 
-    @extend_schema(tags=["Public machine service"], request=PublicPrinterUploadSerializer,
+    @extend_schema(tags=["Public machine service"], summary="Prepare a 3D print file upload",
+                   request=PublicPrinterUploadSerializer,
                    responses={201: PublicPrinterSubmitResponseSerializer, 403: OpenApiResponse(ErrorSerializer),
                               404: OpenApiResponse(ErrorSerializer, description="Public machine intake unavailable or module off."), **UPLOAD_ERRORS})
     def post(self, request, makerspace_slug):
@@ -93,7 +96,8 @@ class PublicPrinterRequestView(APIView):
     throttle_classes = [ClientTierRateThrottle]
     throttle_scope = "print_request_submit"
 
-    @extend_schema(tags=["Public machine service"], request=PublicPrinterSubmitSerializer, parameters=[IDEMPOTENCY_HEADER],
+    @extend_schema(tags=["Public machine service"], summary="Submit a 3D print request",
+                   request=PublicPrinterSubmitSerializer, parameters=[IDEMPOTENCY_HEADER],
                    responses={201: PublicPrinterSubmitResponseSerializer, 400: OpenApiResponse(description="Invalid request."),
                               403: OpenApiResponse(ErrorSerializer),
                               404: OpenApiResponse(ErrorSerializer, description="Public machine intake unavailable or module off."),
@@ -120,8 +124,11 @@ class PublicPrinterStatusView(APIView):
     throttle_classes = [ClientTierRateThrottle]
     throttle_scope = "request_status"
 
-    @extend_schema(tags=["Public machine service"], auth=[], responses={200: PublicPrinterStatusSerializer, **STATUS_ERRORS},
+    @extend_schema(tags=["Public machine service"], summary="Get 3D print request status",
+                   auth=[], responses={200: PublicPrinterStatusSerializer, **STATUS_ERRORS},
                    description="PII-free printer job status plus the shared derived `eta` (null once terminal).")
     def get(self, request, public_token):
         row, context = public_status(public_token)
-        return Response(PublicPrinterStatusSerializer(row, context=context).data)
+        response = Response(PublicPrinterStatusSerializer(row, context=context).data)
+        response["Cache-Control"] = "no-store"
+        return response

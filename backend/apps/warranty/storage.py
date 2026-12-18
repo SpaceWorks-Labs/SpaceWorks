@@ -7,6 +7,7 @@ import uuid
 import boto3
 from botocore.client import Config
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 from django.conf import settings
 from rest_framework.exceptions import ValidationError
 
@@ -55,9 +56,10 @@ def _public_client():
     return _s3_client(settings.AWS_S3_PUBLIC_ENDPOINT_URL)
 
 
-def warranty_object_key(makerspace_id, ext):
+def warranty_object_key(makerspace_id, ext, *, warranty_id=None):
     safe_ext = str(ext).lower().lstrip(".")
-    return f"warranty/{makerspace_id}/{uuid.uuid4().hex}.{safe_ext}"
+    folder = f"record/{warranty_id}/" if warranty_id is not None and getattr(settings, "BOUND_DOCUMENT_UPLOAD_KEYS", False) else ""
+    return f"warranty/{makerspace_id}/{folder}{uuid.uuid4().hex}.{safe_ext}"
 
 
 def staging_key(final_key):
@@ -69,6 +71,16 @@ def assert_warranty_object_key_for_makerspace(object_key, makerspace_id):
         raise ValidationError(
             {"object_key": gettext("Warranty document key does not belong to this makerspace.")}
         )
+
+
+def assert_warranty_object_key_for_warranty(warranty, object_key):
+    assert_warranty_object_key_for_makerspace(object_key, warranty.makerspace_id)
+    relative_key = str(object_key).removeprefix(f"warranty/{warranty.makerspace_id}/")
+    if relative_key.startswith("record/") or getattr(settings, "BOUND_DOCUMENT_UPLOAD_KEYS", False):
+        prefix = f"record/{warranty.pk}/"
+        filename = relative_key.removeprefix(prefix)
+        if filename == relative_key or not filename or "/" in filename:
+            raise ValidationError({"object_key": gettext("Document key does not belong to this warranty.")})
 
 
 def canonical_mime(content_type, filename):
@@ -185,8 +197,7 @@ def presigned_get_url(object_key, *, filename):
         raise StorageUnavailable from exc
 
 
-def validate_warranty_object(object_key):
-    size = object_size(object_key)
+def validate_warranty_size(size):
     if size is None:
         raise ValidationError({"object_key": gettext("Warranty document was not found.")})
     if size == 0:
@@ -194,21 +205,34 @@ def validate_warranty_object(object_key):
     if size > settings.WARRANTY_DOC_MAX_BYTES:
         raise ValidationError({"object_key": gettext("Warranty document exceeds the size limit.")})
 
+
+def validate_warranty_object(object_key):
+    size = object_size(object_key)
+    validate_warranty_size(size)
     try:
         response = _client().get_object(
             Bucket=settings.AWS_STORAGE_BUCKET_NAME,
             Key=object_key,
         )
-        data = response["Body"].read(settings.WARRANTY_DOC_MAX_BYTES)
-    except (BotoCoreError, ClientError, OSError) as exc:
+        body = response["Body"]
+        try:
+            data = body.read(settings.WARRANTY_DOC_MAX_BYTES + 1)
+        finally:
+            if close := getattr(body, "close", None):
+                close()
+    except (BotoCoreError, ClientError, OSError, ResponseParserError) as exc:
         raise StorageUnavailable from exc
 
+    validate_warranty_size(len(data))
     content_type = PDF_CONTENT_TYPE if data.startswith(b"%PDF-") else None
     if content_type is None:
         image_type = image_mime_from_bytes(data)
         if image_type and image_type.startswith("image/"):
             content_type = image_type
-    if content_type not in set(settings.WARRANTY_DOC_ALLOWED_MIME):
+    declared = response.get("ContentType")
+    if (content_type not in settings.WARRANTY_DOC_ALLOWED_MIME
+            or extension_from_name(object_key) not in ALLOWED_EXTENSIONS_BY_MIME.get(content_type, ())
+            or (declared and canonical_mime(declared, object_key) != content_type)):
         raise ValidationError(
             {"object_key": gettext("Warranty document is not a valid PDF or image.")},
             code="invalid_document",

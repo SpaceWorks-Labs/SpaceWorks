@@ -44,7 +44,7 @@ def value_error(value):
         return gettext("Scan or enter the QR code value.")
     if len(value) > EXTERNAL_VALUE_MAX_LENGTH:
         return gettext("QR code values can be at most 64 characters.")
-    if any(ord(char) < 32 or ord(char) == 127 for char in value):
+    if not value.isprintable():
         return gettext("QR code values cannot contain control characters.")
     return None
 
@@ -142,8 +142,14 @@ def assign_external_qr(actor, makerspace, value, target_type, target, *, source)
             # Lost a race: report whoever won, never overwrite it.
             holder = value_holder(makerspace.id, value)
             if holder is not None:
-                raise conflict_for(holder, holder_conflict_code(holder, None, None))
-            raise conflict_for(active_qr_for(makerspace.id, target_type, target.id), TARGET_HAS_QR)
+                code = holder_conflict_code(holder, target_type, target.id)
+                if code is None:
+                    return holder, False
+                raise conflict_for(holder, code)
+            existing = active_qr_for(makerspace.id, target_type, target.id)
+            if existing is None:
+                raise
+            raise conflict_for(existing, TARGET_HAS_QR)
         audit.record(
             actor, "qr.external_assigned", makerspace=makerspace, target=target,
             meta={"qr_id": qr.id, "target_type": target_type, "source": source},

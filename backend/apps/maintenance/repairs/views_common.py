@@ -1,6 +1,6 @@
 """Shared lookups for the repairs routes: every row through rbac's makerspace scope first."""
 
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse
 from rest_framework.pagination import PageNumberPagination
@@ -22,6 +22,23 @@ class IssuePagination(PageNumberPagination):
 def space_for(actor, makerspace_id):
     return get_object_or_404(rbac.scope_by_makerspace(actor, Makerspace.objects.all(), makerspace_field="pk"),
                              pk=makerspace_id)
+
+
+def manageable_or_covered_machines(actor, space, action):
+    from apps.machines.access import scope_manageable_machines_for_actor
+    from apps.machines.models import Machine
+
+    rows = rbac.scope_by_makerspace(actor, Machine.objects.filter(makerspace=space))
+    managed = scope_manageable_machines_for_actor(actor, rows)
+    if not rbac.can(actor, action, space.pk):
+        return managed
+    contact = authority.contact_for(actor, space.pk)
+    type_ids, machine_ids = authority.membership_reach(actor, space.pk)
+    if contact is not None:
+        type_ids = type_ids.union(row.machine_type_id for row in contact.coverage.all() if row.kind == "machine_type")
+    return rows.filter(
+        Q(pk__in=managed.values("pk")) | Q(machine_type_id__in=type_ids) | Q(pk__in=machine_ids)
+    )
 
 
 def require_any(space, keys_by_area):

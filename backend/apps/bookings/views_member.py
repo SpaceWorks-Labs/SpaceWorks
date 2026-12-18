@@ -1,5 +1,6 @@
 """Authenticated booking history/cancellation; identity never matches contact text."""
 
+from django.db.models import OuterRef, Subquery
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
@@ -10,7 +11,10 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.apiclients.throttling import MemberPrincipalRateThrottle
+from apps.bookings.constants import LIVE_BOOKING_STATUSES
+from apps.bookings.event_labels import event_labels
 from apps.bookings.models import Booking
+from apps.bookings.models_departure import BookingDepartureEvent
 from apps.bookings.serializers_member import (
     MemberBookingCancelSerializer, MemberBookingFilterSerializer, MemberBookingListSerializer,
     MemberBookingSerializer,
@@ -21,6 +25,7 @@ from apps.bookings.services_reschedule import reschedule_booking
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_module_for_servable
 from apps.makerspaces.lookup import get_public_makerspace
+from apps.makerspaces.platform import feature_enabled
 from apps.presence.guard import require_active_account
 
 
@@ -63,7 +68,8 @@ class MemberBookingListView(APIView):
     throttle_classes = [MemberPrincipalRateThrottle]
     throttle_scope = 'public_read'
 
-    @extend_schema(tags=['Member bookings'], request=None,
+    @extend_schema(summary="List my bookings",
+                   tags=['Member bookings'], request=None,
                    parameters=[MemberBookingFilterSerializer, OpenApiParameter('page', int)],
                    responses={200: MemberBookingListSerializer, **ERRORS})
     def get(self, request, makerspace_slug):
@@ -77,9 +83,17 @@ class MemberBookingListView(APIView):
             bookings = bookings.filter(ends_at__gt=now).order_by('starts_at', 'id')
         paginator = PageNumberPagination()
         paginator.page_size = 24
+        departure = BookingDepartureEvent.objects.filter(booking_id=OuterRef("pk"))
+        bookings = bookings.annotate(departure_outcome=Subquery(departure.values("outcome")[:1]))
         rows = paginator.paginate_queryset(bookings, request, view=self)
+        context = {"now": now}
+        if rows:
+            makerspace = rows[0].space.makerspace
+            live_ids = [row.pk for row in rows if row.status in LIVE_BOOKING_STATUSES]
+            context["event_labels"] = event_labels(request.user, makerspace, live_ids) if live_ids else {}
+            context["confirmation_available"] = feature_enabled(makerspace, "bookings.confirmations")
         return paginator.get_paginated_response(
-            MemberBookingSerializer(rows, many=True, context={'now': now}).data,
+            MemberBookingSerializer(rows, many=True, context=context).data,
         )
 
 
@@ -88,7 +102,8 @@ class MemberBookingCancelView(APIView):
     throttle_classes = [MemberPrincipalRateThrottle]
     throttle_scope = 'booking_submit'
 
-    @extend_schema(tags=['Member bookings'],
+    @extend_schema(summary="Cancel my booking",
+                   tags=['Member bookings'],
                    request=MemberBookingCancelSerializer,
                    responses={200: MemberBookingSerializer, **ERRORS,
                               423: OpenApiResponse(ErrorSerializer, description='Tenant frozen for migration.'),
@@ -110,7 +125,8 @@ class MemberBookingRescheduleView(APIView):
     throttle_classes = [MemberPrincipalRateThrottle]
     throttle_scope = 'booking_submit'
 
-    @extend_schema(tags=['Member bookings'], request=BookingRescheduleSerializer,
+    @extend_schema(summary="Reschedule my booking",
+                   tags=['Member bookings'], request=BookingRescheduleSerializer,
                    responses={200: MemberBookingSerializer, **ERRORS,
                               409: OpenApiResponse(ErrorSerializer, description='`reschedule_cutoff_passed`, `reschedule_before_cutoff`, `arrival_recorded`, `booking_terminal`, `member_revoked`, `reschedule_owner_only` or a slot conflict.'),
                               423: OpenApiResponse(ErrorSerializer, description='Tenant frozen.'),

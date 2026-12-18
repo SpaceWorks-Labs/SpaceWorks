@@ -11,7 +11,9 @@ from django.db.models import Q
 from rest_framework.exceptions import NotFound
 
 from apps.accounts import rbac
+from apps.makerspaces.member_unit_scope import allowed_user_ids
 from apps.makerspaces.platform import feature_enabled, module_enabled
+from apps.makerspaces.constants import MACHINE_SESSIONS_FEATURE
 
 PRESENCE_SOURCE = "presence.PresenceSession"
 MACHINE_SOURCE = "machines.MachineSession"
@@ -53,6 +55,9 @@ def presence_section(actor, space, start, end, *, event=None, person_id=None):
     if not presence_available(actor, space):
         return None
     rows = _presence_overlapping(space, start, end)
+    user_ids = allowed_user_ids(actor, space.pk, rbac.Action.MANAGE_MEMBERS)
+    if user_ids is not None:
+        rows = rows.filter(account_id__in=user_ids)
     section = {
         "source": PRESENCE_SOURCE,
         "window_start": start, "window_end": end,
@@ -63,7 +68,7 @@ def presence_section(actor, space, start, end, *, event=None, person_id=None):
         # The session's own link, written only by the live event-ticket hook.
         section["sessions_linked_to_event"] = rows.filter(event_registration__event=event).count()
     if person_id is not None:
-        if _person_withheld(space, person_id, rows):
+        if (user_ids is not None and person_id not in user_ids) or _person_withheld(space, person_id, rows):
             section["subject_person_presence"] = "withheld"
         else:
             own = rows.filter(account_id=person_id).exists()
@@ -75,7 +80,7 @@ def machine_available(actor, machine):
     """Machines module + sessions feature, MANAGE_MACHINES and per-type role reach."""
     from apps.machines import role_scope
     space = machine.makerspace
-    if not (module_enabled(space, "machines") and feature_enabled(space, "machines.sessions")):
+    if not (module_enabled(space, "machines") and feature_enabled(space, MACHINE_SESSIONS_FEATURE)):
         return False
     if not rbac.can(actor, rbac.Action.MANAGE_MACHINES, space.pk):
         return False
@@ -91,6 +96,10 @@ def machine_sessions_section(actor, machine, start, end, *, person_id=None):
         makerspace_id=machine.makerspace_id, machine=machine, started_at__lt=end,
     ).filter(Q(ended_at__isnull=True) | Q(ended_at__gt=start)).prefetch_related("amendments")
         .order_by("started_at", "pk"))
+    if person_id is not None:
+        user_ids = allowed_user_ids(actor, machine.makerspace_id, rbac.Action.MANAGE_MACHINES)
+        if user_ids is not None and person_id not in user_ids:
+            person_id = None
     sessions = [{
         "session_id": row.pk, "started_at": row.started_at, "ended_at": row.ended_at,
         "source": row.source, "minutes": state.effective_minutes(row),

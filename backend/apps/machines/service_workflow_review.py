@@ -1,7 +1,7 @@
 """Review edges of the job lifecycle (#141, #142 OQ-2/3/4/5/14): needs changes and quotes.
 
-Part of the sole transition authority (`service_workflow`): same write fence, same lock
-order (request -> scope), one audit row and one notice per edge.
+Part of the sole transition authority (`service_workflow`): tenant write fence and lock,
+then request and queue scope, with one audit row and one notice per edge.
 
 * staff ask for changes (pending / quote sent / in queue -> needs changes); the member
   resubmits (-> submitted) with a note and new files;
@@ -23,7 +23,7 @@ from apps.machines.service_errors import ServiceConsumptionInvalid, ServiceInval
 from apps.machines.service_queue_notices import initiator_for, reevaluate_head
 from apps.machines.service_workflow_helpers import (
     _assert_request_write_allowed, _audit_transition, _lock_scope, _locked_request, _require_edge,
-    _require_module,
+    _require_module, _minutes,
 )
 
 Status = MachineServiceRequest.Status
@@ -79,14 +79,16 @@ def request_changes(service_request, actor, *, code, message):
 def _require_intake_gates(row, member):
     """Decision 230 (d): a resubmit re-runs the intake gates (job_requests, guest/minors rule, type open,
     machine access), because the member's standing may have changed since the job was admitted."""
-    from apps.machines.access_grants import require_quiz_pass, require_type_access
+    from apps.machines.access_grants import require_access, require_type_access
     from apps.machines.job_intake import require_member_job_gate
-    machine_type = row.queue.machine_type if row.queue_id else row.bucket.machine.machine_type
+    machine = None if row.queue_id else row.bucket.machine
+    machine_type = row.queue.machine_type if row.queue_id else machine.machine_type
     makerspace = row.makerspace
-    require_member_job_gate(makerspace, member, machine_type)
-    require_type_access(member, makerspace, machine_type)
-    if not row.queue_id:
-        require_quiz_pass(member, row.bucket.machine)
+    require_member_job_gate(makerspace, member, machine_type, machine=machine)
+    if machine is None:
+        require_type_access(member, makerspace, machine_type)
+    else:
+        require_access(member, machine)
 
 
 def resubmit(service_request, member, *, note="", file_ids=()):
@@ -129,14 +131,15 @@ def send_quote(service_request, actor, *, estimated_minutes, quantity=None, pool
             raise ServiceInvalidTransition("Machine charges are switched off here, so jobs are free; accept it "
                                            "instead of quoting.")
         _lock_scope(locked)
+        minutes = _minutes(estimated_minutes, "estimated_minutes")
         if consumable_estimates:
             from apps.machines.consumable_usage import record_estimates
             record_estimates(locked, actor, consumable_estimates, source="staff")
-        priced = quote_preview(locked, minutes=estimated_minutes, quantity=quantity, pool=pool, machine=machine)
+        priced = quote_preview(locked, minutes=minutes, quantity=quantity, pool=pool, machine=machine)
         if priced.total <= 0:
             raise ServiceInvalidTransition("This job is free; accept it instead of quoting.")
         was, now = locked.status, timezone.now()
-        locked.status, locked.handled_by, locked.estimated_minutes = Status.QUOTED, actor, int(estimated_minutes)
+        locked.status, locked.handled_by, locked.estimated_minutes = Status.QUOTED, actor, minutes
         locked.quote_snapshot, locked.quote_digest = priced.to_snapshot(), priced.digest
         locked.quoted_at, locked.quote_expires_at = now, add_local_days(locked.makerspace, now, job_policy.QUOTE_VALID_DAYS)
         locked.quote_reminded_at = locked.quote_approved_at = None
@@ -203,10 +206,12 @@ def promote_prepaid(service_request, *, actor=None):
     from apps.machines import job_charges
     with transaction.atomic():
         locked = _open(service_request)
+        if locked.status != Status.QUOTED or not locked.prepay or locked.quote_approved_at is None:
+            return None
         payment = job_charges.payment_for(locked)
         # #184 G3: a prepaid job with no charge while machine charges are off is free and queues.
         free = payment is None and not job_policy.charges_tracked(locked.makerspace)
-        if locked.status != Status.QUOTED or not locked.prepay or not (free or job_charges.settled(payment)):
+        if not (free or job_charges.settled(payment)):
             return None
         _lock_scope(locked)
         _enter_queue(locked, locked.quoted_at, actor, now=timezone.now())

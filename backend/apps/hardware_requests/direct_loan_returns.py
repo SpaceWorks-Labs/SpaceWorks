@@ -3,9 +3,11 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.translation import gettext
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
+from apps.boxes.access import inventory_qr_codes
 from apps.boxes.models import QrCode, QrScanEvent
-from apps.boxes.qr_lookup import scanned_q
+from apps.boxes.qr_lookup import pick_scanned
 from apps.evidence import storage
 from apps.evidence.consumption import mark_consumed
 from apps.evidence.finalization import charge_storage_once, lock_evidence_for_attachment
@@ -29,8 +31,8 @@ from apps.hardware_requests.workflow_errors import (
 )
 from apps.inventory import availability
 from apps.inventory.models import TrackingMode
-from apps.makerspaces.models import Makerspace
 from apps.hardware_requests import kit_checklists as kits
+from apps.audit.constants import REQUEST_PARTIALLY_RETURNED_ACTION
 
 
 def return_direct_loan(
@@ -70,7 +72,7 @@ def return_direct_loan(
     with transaction.atomic():
         # Renewals, issues and both return paths take the tenant lock first. This
         # serializes changes to the linked request/loan and storage accounting.
-        Makerspace.objects.select_for_update().get(pk=loan.makerspace_id)
+        lock_makerspace(loan.makerspace_id, role="write")
         locked = (
             PublicToolLoan.objects.select_for_update(of=("self",))
             .select_related("container", "makerspace", "request")
@@ -115,7 +117,7 @@ def return_direct_loan(
         record_scan = return_qr is not None and should_record_return_scan(return_qr, validated, resolved_assets)
         request_action = finalize_return_status(locked.request, actor)
 
-        if request_action == "request.partially_returned":
+        if request_action == REQUEST_PARTIALLY_RETURNED_ACTION:
             release_resolved_holds(locked, resolved_assets)
         else:
             _close_loan(locked, evidence, notes)
@@ -194,6 +196,8 @@ def _create_return_event(actor, locked, evidence, notes, checklist, *, operation
 
 def _return_scan_qr(loan, qr_payload):
     expected_ids = [int(qr_id) for qr_id in (loan.qr_ids or [])]
+    if not expected_ids and loan.qr_code_id:
+        expected_ids = [loan.qr_code_id]
     qr_payload = str(qr_payload or "").strip()
     if not expected_ids and loan.container_id:
         container_qr = (
@@ -209,15 +213,12 @@ def _return_scan_qr(loan, qr_payload):
         if container_qr is not None:
             expected_ids = [container_qr.id]
 
+    rows = inventory_qr_codes(QrCode.objects.select_for_update()).filter(makerspace=loan.makerspace)
     if expected_ids:
         if not qr_payload:
             raise RequestValidationError(gettext("Return QR scan is required."), replay_code="qr_mismatch")
-        qr = (
-            QrCode.objects.select_for_update()
-            .filter(scanned_q(qr_payload), pk__in=expected_ids, makerspace=loan.makerspace)
-            .first()
-        )
-        if qr is None:
+        qr = pick_scanned(rows, qr_payload)
+        if qr is None or qr.pk not in expected_ids:
             raise RequestValidationError(gettext("Scanned QR does not match this direct loan."), replay_code="qr_mismatch")
         if qr.status != QrCode.Status.ACTIVE:
             raise RequestValidationError(gettext("QR code is not active for this makerspace."), replay_code="qr_revoked")
@@ -225,15 +226,7 @@ def _return_scan_qr(loan, qr_payload):
 
     if not qr_payload:
         return None
-    qr = (
-        QrCode.objects.select_for_update()
-        .filter(
-            scanned_q(qr_payload),
-            makerspace=loan.makerspace,
-            status=QrCode.Status.ACTIVE,
-        )
-        .first()
-    )
+    qr = pick_scanned(rows.filter(status=QrCode.Status.ACTIVE), qr_payload)
     if qr is None:
         raise RequestValidationError(gettext("QR code is not active for this makerspace."), replay_code="qr_revoked")
     return qr

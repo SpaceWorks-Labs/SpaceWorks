@@ -44,9 +44,8 @@ class BookableSpaceWriteSerializer(serializers.Serializer):
         default=0,
         required=False,
     )
-    # The machine type this space is booked to use; with `machines.certifications` on,
-    # members then need that type's certification to book it. Settable only while
-    # `machines` is installed; null clears it.
+    # The machine type whose access policy applies to bookings of this space.
+    # Settable while machines is enabled. A null value clears the link.
     machine_type = serializers.IntegerField(allow_null=True, min_value=1, required=False)
     # Machine time booking (`machines.time_booking`): this resource is one machine's time.
     machine = serializers.IntegerField(allow_null=True, min_value=1, required=False)

@@ -99,8 +99,7 @@ class InventoryProduct(models.Model):
     kit_components = models.JSONField(default=list, blank=True, validators=[validate_kit_definition])
     description = models.TextField(blank=True)
     image_key = models.CharField(max_length=300, blank=True, default="")
-    # Individual-mode availability still derives from the quantity buckets until the
-    # Unit service layer (Phase 6); tracking_mode is just a classification flag for now.
+    # Individual stock derives from serialized units and the reservations held against them.
     tracking_mode = models.CharField(
         max_length=20,
         choices=TrackingMode.choices,

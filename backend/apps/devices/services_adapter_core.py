@@ -8,9 +8,10 @@ from django.utils.translation import gettext
 from rest_framework.exceptions import APIException
 
 from apps.audit import services as audit
-from apps.devices.adapters.schema import errors as schema_errors
+from apps.devices.adapters.schema import errors as schema_errors, storage_errors
 
 MAX_ITEMS = 50
+MAX_ERRORS = 10
 
 
 class AdapterError(APIException):
@@ -26,13 +27,28 @@ class AdapterError(APIException):
             self.status_code = status_code
 
 
-def check(schema, value, *, label="body"):
+def check(schema, value, *, label="body", path="$"):
     """Validate against the SAME schema dict that is published under docs/device-adapters/schemas."""
-    problems = schema_errors(schema, value)
+    _require_valid(schema_errors(schema, value, path, limit=MAX_ERRORS), label)
+    return value
+
+
+def check_storable(schema, value, *, label="body"):
+    """Reject unsafe text before resolving a stored report or wider key."""
+    if storage_errors(schema, value, limit=1):
+        check(schema, value, label=label)
+
+
+def check_storage_envelope(schema, body, *, label):
+    """Check the shallow batch contract before any item contract."""
+    if schema_errors(schema, body, limit=1, storage=False):
+        check(schema, body, label=label)
+
+
+def _require_valid(problems, label):
     if problems:
         raise AdapterError("invalid_payload", gettext("The %(what)s does not match the contract.") % {"what": label},
-                           errors=problems[:10])
-    return value
+                           errors=problems)
 
 
 def audit_adapter(makerspace, device, action, *, target=None, meta=None):

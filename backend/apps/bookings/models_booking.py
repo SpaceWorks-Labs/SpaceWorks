@@ -12,12 +12,13 @@ from django.utils import timezone
 from .models_spaces import BookableSpace
 from .models_arrival import BookingArrivalFields
 from .models_departure import BookingDepartureFields
+from apps.bookings.constants import BOOKING_CONFIRMED, BOOKING_PENDING
 
 
 class Booking(ScopedPiiModelMixin, BookingArrivalFields, BookingDepartureFields):
     class Status(models.TextChoices):
-        PENDING = "pending", "Pending"
-        CONFIRMED = "confirmed", "Confirmed"
+        PENDING = BOOKING_PENDING, "Pending"
+        CONFIRMED = BOOKING_CONFIRMED, "Confirmed"
         REJECTED = "rejected", "Rejected"
         CANCELLED = "cancelled", "Cancelled"
         COMPLETED = "completed", "Completed"

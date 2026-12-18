@@ -9,6 +9,8 @@ from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiParameter
 from rest_framework.exceptions import ValidationError
 
+from apps.core.ascii_int import ascii_int
+
 from .models import WorkOrder
 
 QUEUE_PARAMETERS = [
@@ -19,20 +21,20 @@ QUEUE_PARAMETERS = [
 
 def narrow_orders(rows, params):
     if raw := params.get("id"):
-        if not (raw.isascii() and raw.isdigit()) or int(raw) > 2_147_483_647:
+        order_id = ascii_int(raw)
+        if order_id is None:
             raise ValidationError({"id": gettext("Must be a whole number.")})
-        rows = rows.filter(pk=int(raw))
+        rows = rows.filter(pk=order_id)
     if term := (params.get("q") or "").strip()[:100]:
         match = Q(title__icontains=term)
-        number = term.lstrip("#")
-        if number.isascii() and number.isdigit() and len(number) <= 9:
-            match |= Q(pk=int(number))
+        if order_id := ascii_int(term.lstrip("#")):
+            match |= Q(pk=order_id)
         rows = rows.filter(match)
     return rows
 
 
 def status_counts(rows):
     counts = dict.fromkeys(WorkOrder.Status.values, 0)
-    for row in rows.order_by().values("status").annotate(n=Count("id")):
+    for row in rows.order_by().values("status").annotate(n=Count("id", distinct=True)):
         counts[row["status"]] = row["n"]
     return counts

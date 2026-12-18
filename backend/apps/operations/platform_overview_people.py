@@ -6,6 +6,7 @@ from apps.makerspaces.platform import feature_enabled
 from apps.operations.platform_overview_blocks import (
     Block, Metric, always_on, count_by_space, in_window,
 )
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 #: Staff roles shown as their own column; anything else (retired kinds) is "other".
 STAFF_ROLES = (
@@ -62,7 +63,7 @@ PEOPLE = Block(
     collect_platform=_people_platform,
 )
 
-ACTIVE_LOAN = ("issued", "partially_returned")
+ACTIVE_LOAN = ACTIVE_LOAN_STATUSES
 CLOSED_LOAN = ("returned", "closed_with_issue")
 
 

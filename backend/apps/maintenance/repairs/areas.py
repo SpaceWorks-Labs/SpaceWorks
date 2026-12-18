@@ -74,7 +74,7 @@ def manager_may(actor, space_id, subject_type, subject=None):
         if subject is None:
             return rbac.can(actor, rbac.Action.MANAGE_MACHINES, space_id)
         from apps.machines import access
-        return access.can_manage_machine(actor, subject)
+        return subject.makerspace_id == space_id and access.can_manage_machine(actor, subject)
     return rbac.can(actor, MANAGER_ACTION[area], space_id)
 
 

@@ -1,6 +1,7 @@
 from django.utils.translation import gettext
 from django.db import IntegrityError, transaction
 from django.http import Http404
+from apps.core.lock_order import lock_makerspace_rows
 from apps.accounts.bare_lookup import get_object_or_404, get_or_bare_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
@@ -10,6 +11,7 @@ from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveStaff
 from apps.audit import services as audit
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
 from apps.makerspaces import limits
@@ -97,7 +99,7 @@ class ToBuyReceiptPresignView(APIView):
         data = serializer.validated_data
         content_type = storage.canonical_mime(data["content_type"], data["filename"])
         ext = storage.ext_for(content_type, data["filename"])
-        object_key = storage.receipt_object_key(item.makerspace_id, ext)
+        object_key = storage.receipt_object_key(item.makerspace_id, ext, item_id=item.pk)
         limits.check_upload_headroom(item.makerspace)
         try:
             upload = storage.presigned_upload(object_key, content_type, **({"exact_bytes": serializer.validated_data.get("size")} if serializer.validated_data.get("size") is not None else {}))
@@ -138,14 +140,17 @@ class ToBuyReceiptListCreateView(APIView):
         serializer = ToBuyReceiptFinalizeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         object_key = serializer.validated_data["object_key"]
-        if ToBuyReceipt.objects.filter(object_key=object_key).exists():
-            raise ValidationError({"object_key": gettext("This receipt is already attached.")})
+        storage.assert_receipt_object_key_for_item(item, object_key)
         try:
             result = storage.finalize_receipt_upload(item, object_key)
         except StorageUnavailable:
             return storage_unavailable_response()
         try:
             with transaction.atomic():
+                get_or_bare_404(lock_makerspace_rows((item.makerspace_id,), role="write", no_key=True))
+                get_or_bare_404(ToBuyItem.objects.select_for_update(), pk=pk, makerspace_id=item.makerspace_id)
+                item = resolve_item(request.user, pk)
+                assert_can_manage(request.user, item)
                 limits.charge_upload(item.makerspace, result.size, object_key=object_key)
                 receipt = ToBuyReceipt.objects.create(
                     to_buy_item=item,
@@ -183,7 +188,7 @@ class ToBuyReceiptUrlView(APIView):
             url = storage.presigned_get_url(receipt.object_key, filename=f"procurement-receipt-{receipt.pk}")
         except StorageUnavailable:
             return storage_unavailable_response()
-        return Response({"url": url})
+        return Response({"url": url}, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 @extend_schema(tags=["Procurement"])
@@ -199,10 +204,9 @@ class ToBuyReceiptDeleteView(APIView):
         from apps.procurement.services_bought import purchase_recorded
         from apps.procurement.views_items import _refuse_if_settled
 
-        from apps.makerspaces.models import Makerspace
 
         receipt = resolve_receipt(request.user, pk)
-        Makerspace.objects.select_for_update(no_key=True).only("pk").get(pk=receipt.to_buy_item.makerspace_id)
+        lock_makerspace_rows((receipt.to_buy_item.makerspace_id,), role="write", no_key=True).only('pk').get()
         item = get_object_or_404(ToBuyItem.objects.select_for_update(), pk=receipt.to_buy_item_id,
                                  makerspace_id=receipt.to_buy_item.makerspace_id)
         resolve_item(request.user, item.pk)

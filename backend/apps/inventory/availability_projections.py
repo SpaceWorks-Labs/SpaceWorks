@@ -78,7 +78,7 @@ def stock_warnings(products, requested):
         if need:
             try:
                 short = need > product.available_quantity
-                assert_individual_assets_available(product, need)
+                assert_individual_assets_available(product, need, available_assets=on_shelf)
             except InsufficientStock:
                 short = True
             if short:

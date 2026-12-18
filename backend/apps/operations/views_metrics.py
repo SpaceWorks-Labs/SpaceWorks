@@ -20,6 +20,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.views import APIView
 
 from apps.openapi_errors import errors
+from apps.constants import PRIVATE_NO_STORE
 
 CONTENT_TYPE ="text/plain; version=0.0.4; charset=utf-8"
 
@@ -179,5 +180,5 @@ class MetricsView(APIView):
             from apps.operations.route_metrics import exposition
             body += exposition()
         response = HttpResponse(body, content_type=CONTENT_TYPE)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response

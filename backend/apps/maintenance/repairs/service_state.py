@@ -21,6 +21,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.accounts import rbac
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspace
 
 from . import areas, authority, errors, history, notify
 from .room_outages import affected_bookings, open_outage
@@ -35,19 +36,18 @@ def _gate(actor, space, subject_type, subject):
 
 
 def _machine(actor, machine, in_service, reason, expected_back_at):
-    from apps.machines.models import Machine
     from apps.machines.status_tracking import change_status
-    machine = Machine.objects.select_for_update(no_key=True).get(pk=machine.pk)
     if in_service:
         if machine.status in ("maintenance", "offline"):
             change_status(machine, "idle", source="service_state", actor=actor)
-        return machine.status
+        return machine.status, []
     if machine.status == "running":
         raise errors.bad_state("The machine is running a job; finish or stop it first.", "machine_running")
-    if machine.status != "maintenance":
-        change_status(machine, "maintenance", source="service_state", actor=actor, reason=reason,
-                      expected_back_at=expected_back_at)
-    return machine.status
+    if machine.status == "maintenance":
+        return machine.status, []
+    change_status(machine, "maintenance", source="service_state", actor=actor, reason=reason,
+                  expected_back_at=expected_back_at)
+    return machine.status, _machine_bookings(machine, expected_back_at)
 
 
 def _machine_bookings(machine, expected_back_at):
@@ -60,11 +60,16 @@ def _machine_bookings(machine, expected_back_at):
 def _asset(asset, in_service):
     from apps.inventory import availability
     from apps.inventory.models import InventoryAsset
-    asset = InventoryAsset.objects.select_for_update().get(pk=asset.pk)
+    from apps.maintenance.asset_moves import locked_asset_subject
+    asset = locked_asset_subject(asset.makerspace_id, asset.pk)
+    if asset is None:
+        raise errors.out_of_scope()
     S = InventoryAsset.Status
     source, target = (S.MAINTENANCE, S.AVAILABLE) if in_service else (S.AVAILABLE, S.MAINTENANCE)
     if asset.status != source:
-        raise errors.bad_state(f"A unit that is {asset.status} cannot change service state.", "asset_state")
+        raise errors.bad_state(
+            gettext("A unit that is {status} cannot change service state.").format(status=asset.status), "asset_state"
+        )
     availability.move_asset_status(asset, target)
     return target
 
@@ -112,12 +117,19 @@ def set_state(actor, space, *, subject_type, subject, in_service, reason="", exp
     if subject.makerspace_id != space.pk or (issue is not None and issue.makerspace_id != space.pk):
         raise ValidationError({"subject_id": gettext("The subject must belong to this makerspace.")})
     _gate(actor, space, subject_type, subject)
+    space = lock_makerspace(space.pk, role="write", no_key=True)
+    if subject_type == "machine":
+        from apps.machines.models import Machine
+
+        subject = Machine.objects.select_for_update(no_key=True).filter(
+            pk=subject.pk, makerspace_id=space.pk,
+        ).first()
+        if subject is None:
+            raise errors.out_of_scope()
+    _gate(actor, space, subject_type, subject)
     outage, bookings = None, []
     if subject_type == "machine":
-        was_down = subject.status == "maintenance"
-        state = _machine(actor, subject, in_service, reason, expected_back_at)
-        if not in_service and not was_down:
-            bookings = _machine_bookings(subject, expected_back_at)
+        state, bookings = _machine(actor, subject, in_service, reason, expected_back_at)
     elif subject_type == "inventory_asset":
         state = _asset(subject, in_service)
     elif subject_type == "inventory_product":

@@ -33,6 +33,10 @@ def create_label_command(actor, batch_id, *, device_id, request_id):
             if previous.device_id != device.pk or previous.batch_id != batch.pk:
                 raise LabelConflict(gettext("Request ID has already been used for another payload."))
             return previous, False
+        if device.kind == Device.Kind.ADAPTER:
+            from apps.devices.adapter_access import require_adapters
+
+            require_adapters(makerspace.pk)
         if batch.status == QrPrintBatch.Status.ARCHIVED:
             raise ValidationError(gettext("Archived QR batches cannot be sent."))
         count = batch.items.count()

@@ -13,9 +13,9 @@ from apps.operations.report_types import ReportDefinition
 from apps.operations.reports_machine_sessions import (
     BUSIEST_FIELDS, FLAGGED_FIELDS, IDLE_FIELDS, SESSION_FIELDS, UTILISATION_FIELDS,
 )
+from apps.makerspaces.constants import MACHINE_SESSIONS_FEATURE
 
 _BUILDERS = "apps.operations.reports_machine_sessions."
-FEATURE = "machines.sessions"
 
 
 def _chart(x, values, series, *, time=False):
@@ -27,7 +27,7 @@ def _chart(x, values, series, *, time=False):
 def _session_report(key, builder, fields, title, *, identity=False, chart=None, hint="table"):
     return ReportDefinition(
         key, _BUILDERS + builder, fields, ("machines",), required_action=rbac.Action.MANAGE_MACHINES, title=title,
-        required_feature=FEATURE, deployment_aggregate=False, identity_bearing=identity, schedulable=not identity,
+        required_feature=MACHINE_SESSIONS_FEATURE, deployment_aggregate=False, identity_bearing=identity, schedulable=not identity,
         chart_hint=hint, chart_spec=chart or table(fields[0]),
     )
 

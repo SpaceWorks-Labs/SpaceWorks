@@ -32,7 +32,7 @@ def submit_locked(makerspace, items, requested_for, *, requester_principal, cont
     entry = None
     if waitlist_entry_id is not None:
         from apps.hardware_requests import waitlist
-        entry = waitlist.claim(waitlist_entry_id, requester_principal, items)
+        entry = waitlist.claim(waitlist_entry_id, makerspace, requester_principal, items)
     request = HardwareRequest.objects.create(
         makerspace=makerspace,
         requester=requester_principal,

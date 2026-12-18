@@ -49,7 +49,9 @@ def record(actor, makerspace_id, scope_label, entries, *, idempotency_key=None):
             if (prior.scope_label, prior.entries) != (scope_label, entries):
                 raise IdempotencyKeyReused()
             return prior
-    known = set(_products(makerspace_id).values_list("storage_location", flat=True).distinct())
+    submitted = {entry["location"] for entry in entries}
+    known = set(_products(makerspace_id).filter(storage_location__in=submitted)
+                .values_list("storage_location", flat=True).distinct())
     seen = set()
     for entry in entries:
         if entry["location"] not in known or entry["location"] in seen:

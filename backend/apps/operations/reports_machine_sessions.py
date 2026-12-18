@@ -83,7 +83,7 @@ def open_hours(space, start, end):
     if not has_hours(space):
         return hours(end - start)
     total, cursor = Decimal(0), start
-    for _ in range(400):
+    while cursor < end:
         interval = next_open_interval(space, cursor)
         if interval is None or interval[0] >= end:
             break
@@ -91,8 +91,6 @@ def open_hours(space, start, end):
         if upper > lower:
             total += hours(upper - lower)
         cursor = interval[1]
-        if cursor >= end:
-            break
     return total
 
 

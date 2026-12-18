@@ -11,6 +11,7 @@ from decimal import Decimal
 from django.db import IntegrityError, transaction
 
 from apps.hardware_requests.models import HardwareRequest
+from apps.hardware_requests.workflow_utils import constraint_name
 from apps.payments.availability import charge_tracking_enabled, online_payments_enabled
 from apps.payments.models import Payment
 from apps.payments.services import create_checkout, create_payment
@@ -84,8 +85,14 @@ def _get_or_create(request, subject_type, priced, actor, label, *, subject_id=No
                              meta={"request_id": request.pk, "payment_id": payment.pk, "guest_id": request.requester_id,
                                    "sponsor_id": billed.pk, "subject": str(subject_type)})
             return payment, True
-    except IntegrityError:
-        return _existing(request, subject_type, subject_id), False
+    except IntegrityError as exc:
+        # create_payment normalizes a model-validation duplicate to the constraint name.
+        if (constraint_name(exc) or str(exc)) != "payment_one_per_subject":
+            raise
+        existing = _existing(request, subject_type, subject_id)
+        if existing is None:
+            raise
+        return existing, False
 
 
 def _schedule_checkout(payment):

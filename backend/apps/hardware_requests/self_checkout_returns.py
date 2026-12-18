@@ -5,6 +5,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.boxes.models import QrScanEvent
 from apps.evidence.finalization import charge_storage_once
@@ -22,6 +23,13 @@ from apps.inventory import availability
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.servability import is_servable
 from apps.notifications.emit import emit_notification
+
+
+def validate_return_remark(remark):
+    remark = str(remark or "").strip()
+    if not remark:
+        raise RequestValidationError(gettext("Return remark is required."))
+    return remark
 
 
 def return_tool(
@@ -42,9 +50,7 @@ def return_tool(
     Account-less loans all share the space's principal, so with ``contact`` the loan
     must also carry the same confirmed-email key it was checked out under.
     """
-    remark = str(remark or "").strip()
-    if not remark:
-        raise RequestValidationError(gettext("Return remark is required."))
+    remark = validate_return_remark(remark)
     # Same ordering rule as checkout_tool: an unservable makerspace must not reach
     # evidence handling. Re-read for the same stale-instance reason; the locked recheck
     # inside the transaction remains the authority.
@@ -55,7 +61,7 @@ def return_tool(
     )
     finalized = validate_evidence_upload(evidence, label="Return")
     with transaction.atomic():
-        makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        makerspace = lock_makerspace(makerspace.pk, role="write", no_key=True)
         if not is_servable(makerspace):
             raise RequestValidationError(gettext("Makerspace is not available."))
         prior = replayed_handover(makerspace, requester.pk, evidence_id, fingerprint, returning=True)
@@ -66,7 +72,7 @@ def return_tool(
         mark_consumed(evidence)
         qr = _locked_qr(makerspace, payload)
         loan = (
-            PublicToolLoan.objects.select_for_update()
+            PublicToolLoan.objects.select_for_update(of=("self", "request"))
             .select_related("request", "requester")
             .filter(
                 makerspace=makerspace, qr_code=qr, status=PublicToolLoan.Status.CHECKED_OUT,

@@ -8,6 +8,7 @@ from apps.integrations.notification_sources import NotificationSource, register_
 from apps.hardware_requests.notifications_p2 import safe_adapter
 from .models import HardwareRequest
 from .notifications_p2 import content, fanout, revision
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 KIND = "hardware.request"
 KEYS = {"submitted": "request_received", "accepted": "request_accepted",
@@ -26,7 +27,7 @@ def eligible(envelope):
     if row is None:
         return False
     if envelope.event == "return_reminder":
-        valid = row.status in {"issued", "partially_returned"} and row.return_due_at is not None
+        valid = row.status in set(ACTIVE_LOAN_STATUSES) and row.return_due_at is not None
         valid = valid and row.return_due_at.isoformat() == envelope.context.get("due_at")
     else:
         valid = request_revision(row) == envelope.revision
@@ -100,7 +101,9 @@ def _charge_request_id(payment):
     """The loan a charge belongs to: its subject, or (damage/lost) its accountability row's loan."""
     if payment.subject_type in ("loan_damage", "loan_lost"):
         from .models import RequesterAccountability
-        return RequesterAccountability.objects.filter(pk=payment.subject_id).values_list("request_id", flat=True).first()
+        return RequesterAccountability.objects.filter(
+            pk=payment.subject_id, makerspace_id=payment.makerspace_id,
+        ).values_list("request_id", flat=True).first()
     return payment.subject_id
 
 

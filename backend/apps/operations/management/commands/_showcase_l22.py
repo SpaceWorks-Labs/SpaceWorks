@@ -29,9 +29,9 @@ def seed_shop(space, manager, member):
     from apps.shop import services_cash, services_catalogue, services_pos
     from apps.shop.checkout import Buyer, place_online_order
 
-    space.enabled_modules = sorted(set(space.enabled_modules or []) | {"shop"})
-    space.enabled_features = sorted(set(space.enabled_features or []) | set(FEATURES))
-    space.save(update_fields=["enabled_modules", "enabled_features"])
+    from ._showcase_people import enable_features
+
+    enable_features(space, FEATURES, manager, module="shop")
     space.refresh_from_db()
     seller = User.objects.filter(username="tinker_shop").first() or manager
     products = [services_catalogue.save_product(space, dict(row), actor=seller) for row in PRODUCTS]

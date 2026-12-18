@@ -6,6 +6,7 @@ from django.db.models import BigIntegerField, Exists, F, OuterRef, Q, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.evidence.abandoned_upload_candidates import (
     InvalidAbandonedPolicy,
@@ -19,7 +20,7 @@ from apps.evidence.models import (
     EvidencePhoto,
     EvidenceRetentionPolicy,
 )
-from apps.makerspaces.models import Makerspace
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 
 POLICY_FIELDS = (
@@ -67,7 +68,7 @@ def _snapshot(policy):
 def update_policy(makerspace, actor, changes):
     """Partial update: only supplied keys change; the row exists only while non-default."""
     with transaction.atomic():
-        locked = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        locked = lock_makerspace(makerspace.pk, role="write")
         policy = EvidenceRetentionPolicy.objects.select_for_update().filter(
             makerspace=locked
         ).first()
@@ -138,7 +139,7 @@ def lock_eligible_object(evidence_id, *, now):
     if makerspace_id is None:
         return None
     # Policy changes take the same tenant lock, even when no override exists yet.
-    Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace_id)
+    lock_makerspace(makerspace_id, role="write", no_key=True)
     photo = EvidencePhoto.objects.select_for_update().filter(pk=evidence_id, makerspace_id=makerspace_id).first()
     days = effective_retention_days(makerspace_id)
     cutoff = now - timedelta(days=days)
@@ -154,7 +155,7 @@ def eligible_objects(makerspace_id, cutoff):
     )
 
     held_requests = HardwareRequest.objects.filter(makerspace_id=makerspace_id).filter(
-        Q(status__in=(HardwareRequest.Status.ISSUED, HardwareRequest.Status.PARTIALLY_RETURNED))
+        Q(status__in=ACTIVE_LOAN_STATUSES)
         | Q(closed_at__gt=cutoff)
     )
     held_loans = PublicToolLoan.objects.filter(makerspace_id=makerspace_id).filter(

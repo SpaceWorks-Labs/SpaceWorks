@@ -8,6 +8,7 @@ the space, or the `review_reimbursements` event permission.
 """
 
 from django.db.models import Q
+from django.db.models.functions import Coalesce
 
 from apps.accounts import rbac
 from apps.makerspaces.platform import module_enabled
@@ -88,15 +89,17 @@ def _reimbursements_on(actor, space):
 def _grant_requests(actor, space, now):
     from apps.event_reimbursements.models import GrantRequest
 
-    return GrantRequest.objects.filter(event__in=_reimbursement_events(actor, space),
-                                       state__in=("requested", "waitlisted")).select_related("event", "member")
+    return GrantRequest.objects.filter(
+        event__in=_reimbursement_events(actor, space), state__in=("requested", "waitlisted"),
+    ).select_related("event", "member").annotate(hub_created_at=Coalesce("submitted_at", "created_at"))
 
 
 def _claims(actor, space, now):
     from apps.event_reimbursements.models import ReimbursementClaim
 
-    return ReimbursementClaim.objects.filter(event__in=_reimbursement_events(actor, space),
-                                             state__in=("submitted", "under_review")).select_related("event", "member")
+    return ReimbursementClaim.objects.filter(
+        event__in=_reimbursement_events(actor, space), state__in=("submitted", "under_review"),
+    ).select_related("event", "member").annotate(hub_created_at=Coalesce("submitted_at", "created_at"))
 
 
 def _travel(source_ref, support):
@@ -105,21 +108,21 @@ def _travel(source_ref, support):
         filters = {"event": row.event_id, "eventTab": "reimbursements", "support": support}
         if support == "claims":
             filters["claim"] = row.pk
-        return hub_row(source_ref(), row, title=row.event.title, status=row.state, created_at=row.submitted_at or
-                       row.created_at, requester=row.member, now=now, tab="events", filters=filters)
+        return hub_row(source_ref(), row, title=row.event.title, status=row.state, created_at=row.hub_created_at,
+                       requester=row.member, now=now, tab="events", filters=filters)
     return project
 
 
 REIMBURSEMENT_REQUEST = Source(
     key="reimbursement_request", area="events", statuses=("requested", "waitlisted"), status_field="state",
     available=_reimbursements_on, queryset=_grant_requests, project=_travel(lambda: REIMBURSEMENT_REQUEST, "requests"),
-    requester="member", search=("event__title",),
+    created="hub_created_at", requester="member", search=("event__title",),
 )
 
 REIMBURSEMENT_CLAIM = Source(
     key="reimbursement_claim", area="events", statuses=("submitted", "under_review"), status_field="state",
     available=_reimbursements_on, queryset=_claims, project=_travel(lambda: REIMBURSEMENT_CLAIM, "claims"),
-    requester="member", search=("event__title",),
+    created="hub_created_at", requester="member", search=("event__title",),
 )
 
 SOURCES = (EVENT_REGISTRATION, EVENT_COLLABORATION, REIMBURSEMENT_REQUEST, REIMBURSEMENT_CLAIM)

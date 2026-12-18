@@ -16,6 +16,7 @@ from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspace_rows
 from apps.evidence import storage
 from apps.evidence.abandoned_upload_candidates import abandoned_queryset
 from apps.evidence.models import (
@@ -87,6 +88,8 @@ def claim(evidence_id, *, makerspace_id, cutoff, now):
 def release(current, exc):
     """Leave a durable, retryable, attachment-blocking ``cleaning`` row."""
     with transaction.atomic():
+        if lock_makerspace_rows((current.makerspace_id,), role="write", no_key=True).only("pk").first() is None:
+            return
         _photo, _finalization, state = _lock(current.evidence_id)
         if state is None or state.status != CLEANING or state.claim_token != current.token:
             return
@@ -133,6 +136,8 @@ def _storage_identity():
 
 def complete(current, *, cutoff, policy_days, sizes, outcomes, run_id):
     with transaction.atomic():
+        if lock_makerspace_rows((current.makerspace_id,), role="write", no_key=True).only("pk").first() is None:
+            return None
         photo, finalization, state = _lock(current.evidence_id)
         if photo is None or state is None:
             return None

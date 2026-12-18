@@ -42,7 +42,10 @@ def _window(request, queryset):
     for param, lookup in (("since", "created_at__gte"), ("until", "created_at__lte")):
         raw = request.query_params.get(param)
         if raw:
-            value = parse_datetime(raw)
+            try:
+                value = parse_datetime(raw)
+            except ValueError:
+                value = None
             if value is None:
                 raise ValidationError({param: gettext("Use an ISO 8601 date-time.")})
             queryset = queryset.filter(**{lookup: value})

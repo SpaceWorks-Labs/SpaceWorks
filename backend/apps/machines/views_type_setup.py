@@ -156,9 +156,11 @@ class TypeDocumentDetailView(APIView):
         space, machine_type = space_and_type(request.user, makerspace_id, type_id)
         row = get_object_or_404(MachineTypeDocument, makerspace=space, machine_type=machine_type, pk=pk)
         try:
-            return Response({"url": type_documents.signed_url(row)})
+            response = Response({"url": type_documents.signed_url(row)})
         except StorageUnavailable:
             return _unavailable()
+        response["Cache-Control"] = "no-store"
+        return response
 
     @extend_schema(tags=TAGS, summary="Remove a machine type document (frees its storage)", request=None,
                    responses={204: None, **ERRORS, 503: UPLOAD_ERRORS[503]})

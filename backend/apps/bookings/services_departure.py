@@ -12,10 +12,12 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 
+from apps.core.lock_order import lock_domain_parent
 from apps.audit import services as audit
 
 from . import booking_authority
 from .exceptions import BookingInvalidTransition
+from .models import BookableSpace, Booking
 from .models_departure import BookingDepartureEvent, BookingIssue, DepartureOutcome, DepartureSource
 from .services_bookings import _locked_booking, _refresh
 
@@ -86,7 +88,12 @@ def record_departure(booking, *, actor, outcome, remark="", source=DepartureSour
 
 @transaction.atomic
 def resolve_issue(issue, *, actor, note=""):
-    locked = BookingIssue.objects.select_for_update().select_related("booking__space__makerspace").get(pk=issue.pk)
+    seed = BookingIssue.objects.select_related("booking").get(pk=issue.pk)
+    space = lock_domain_parent((seed.makerspace_id,), BookableSpace.objects.all(), role="write").get(pk=seed.booking.space_id)
+    booking = Booking.objects.select_for_update().get(pk=seed.booking_id, space=space)
+    locked = BookingIssue.objects.select_for_update(of=("self",)).select_related(
+        "booking__space__makerspace",
+    ).get(pk=issue.pk, booking=booking, makerspace_id=seed.makerspace_id)
     booking_authority.require(actor, locked.booking.space, "manage_reservations")
     note = (note or "").strip()
     if len(note) > 500:

@@ -53,7 +53,7 @@ def _keys(space, tokens, owner):
 def validate(space, tokens, owner):
     """Promote and check every upload BEFORE the issue transaction takes its locks."""
     from apps.maintenance.models import IssuePhoto
-    keys = _keys(space, tokens or [], owner)
+    keys = _keys(space, [] if tokens is None else tokens, owner)
     if keys and IssuePhoto.objects.filter(object_key__in=keys).exists():
         raise ValidationError({"photos": gettext("A photo is already attached.")})
     return [(key, *storage.validated_photo(key)) for key in keys]
@@ -62,10 +62,19 @@ def validate(space, tokens, owner):
 def attach(issue, validated, stage, uploader):
     """Inside the issue transaction: charge managed storage, then one row per photo."""
     from apps.maintenance.models import IssuePhoto
+    from apps.core.lock_order import lock_makerspace
     from apps.makerspaces import limits
+    if not validated:
+        return []
+    space = lock_makerspace(issue.makerspace_id, role="write", no_key=True)
+    keys = [key for key, _, _ in validated]
+    if any(not storage.owns_key(key, space.pk) for key in keys):
+        raise ValidationError({"photos": gettext("A photo upload does not belong to you.")})
+    if IssuePhoto.objects.filter(issue__makerspace=space, object_key__in=keys).exists():
+        raise ValidationError({"photos": gettext("A photo is already attached.")})
     rows = []
     for key, size, content_type in validated:
-        limits.charge_upload(issue.makerspace, size, object_key=key)
+        limits.charge_upload(space, size, object_key=key)
         rows.append(IssuePhoto.objects.create(issue=issue, stage=stage, object_key=key, size_bytes=size,
                                               content_type=content_type, uploaded_by=uploader))
     return rows

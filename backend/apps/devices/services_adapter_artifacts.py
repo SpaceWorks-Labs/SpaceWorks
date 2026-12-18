@@ -6,29 +6,26 @@ from datetime import timedelta
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound
 
 from apps.audit import services as audit
+from apps.core.lock_order import makerspace_write_boundary
 from apps.devices.adapter_access import (ARTIFACTS_SWITCH, AUDIO_RECORDING_SWITCH, DIAGNOSTICS_SWITCH, adapter_device,
-                                         authorize_staff, binding_for, require_adapters)
+                                         admit_keyed_report_binding, locked_report_binding, require_adapters)
 from apps.devices.adapters.caps.artifact_upload import KINDS, LIMITS, REQUEST
-from apps.devices.models import AdapterArtifact, AdapterCommand, AdapterWatch
-from apps.devices.services_adapter_core import AdapterError, audit_adapter, check
+from apps.devices.input_safety import decimal_query_value
+from apps.devices.models import AdapterArtifact
+from apps.devices.report_replay import validation_before_lookup
+from apps.devices.services_adapter_artifact_admission import (
+    _upload_intent, _validate_links, admit_fresh_upload, upload_intent_matches, upload_receipt, validate_upload_format,
+)
+from apps.devices.services_adapter_core import AdapterError, audit_adapter, check, check_storable
 from apps.devices.services_adapter_cleanup import eligible_retries, record_delete_failure
-from apps.devices.services_adapter_recording import check_media_quota
 from apps.devices.services_locks import lock_tenant
-from apps.managed_hosting.extra_quotas import check_extra_quota
 from apps.makerspaces import limits, storage_reservations as reservations
 from apps.makerspaces.storage_reservation_cleanup import purge_artifact as _purge_one
 
-CONTENT_TYPES = {
-    "timelapse": {"video/mp4", "video/webm"},
-    "thumbnail": {"image/jpeg", "image/png", "image/webp"},
-    "preview": {"image/jpeg", "image/png", "image/webp"},
-    "failure_snapshot": {"image/jpeg", "image/png", "image/webp"},
-    "log_bundle": {"application/gzip", "application/zip", "text/plain"},
-    "audio_recording": {"audio/ogg", "audio/webm", "audio/mpeg", "audio/wav"},
-}
 PENDING_HOURS = 2
 OWNER_KINDS = ("thumbnail", "preview", "timelapse", "failure_snapshot")
 logger = logging.getLogger(__name__)
@@ -44,27 +41,6 @@ def _kind_gate(makerspace_id, kind):
     if kind == "log_bundle":
         require_adapters(makerspace_id, DIAGNOSTICS_SWITCH)
 
-def _validate_links(device, binding, body, artifact_id=None):
-    if body["kind"] == "log_bundle":
-        command = AdapterCommand.objects.filter(
-            pk=body.get("command_id"), binding=binding, capability="diagnostics", command="log_bundle",
-            status__in=(AdapterCommand.Status.LEASED, AdapterCommand.Status.SUCCEEDED)).first()
-        if command is None or AdapterArtifact.objects.filter(command_id=command.pk).exclude(pk=artifact_id).exists():
-            raise AdapterError("log_bundle_not_requested", "No open log bundle request matches.", status_code=409)
-    if body["kind"] == "audio_recording":
-        watch = AdapterWatch.objects.filter(binding=binding, status=AdapterWatch.Status.ACTIVE, audio=True, record=True,
-                                            audio_notice_ack=True, expires_at__gt=timezone.now()).exists()
-        if not watch:
-            raise AdapterError("audio_recording_not_consented", "Audio is recorded only during a watch whose notice "
-                               "was acknowledged.", status_code=409)
-    request_id = body.get("service_request_id")
-    if request_id is not None:
-        from apps.machines.models import MachineServiceRequest
-        # The job must run on THIS binding's machine; a door/space binding links no job. One 404 for all misses.
-        if binding.machine_id is None or not MachineServiceRequest.objects.filter(
-                pk=request_id, makerspace_id=device.makerspace_id, assigned_machine_id=binding.machine_id).exists():
-            raise AdapterError("invalid_link", "That job is not assigned to this binding's machine.", status_code=404)
-
 def _upload(row, *, replay=False):
     from apps.evidence.storage import StorageUnavailable
     from apps.machines.service_storage import presigned_upload
@@ -77,27 +53,34 @@ def _upload(row, *, replay=False):
             "expires_at": int(row.expires_at.timestamp())}
 
 def request_upload(principal, body):
-    check(REQUEST, body, label="artifact request")
-    kind = body["kind"]
-    cap, _days = LIMITS[kind]
-    if body["size_bytes"] > cap:
-        raise AdapterError("artifact_too_large", "The artifact is larger than this kind allows.", status_code=413,
-                           max_bytes=cap)
-    if body["content_type"] not in CONTENT_TYPES[kind]:
-        raise AdapterError("content_type_not_allowed", "That content type is not allowed for this kind.")
+    check_storable(REQUEST, body, label="artifact request")
+    kind = body.get("kind") if isinstance(body, dict) else None
+
+    def validate():
+        check(REQUEST, body, label="artifact request")
+        validate_upload_format(body)
+
     now = timezone.now()
-    with transaction.atomic():
-        device = adapter_device(principal, lock=True)
-        binding = binding_for(device, body["binding_id"], "artifact.upload")
+    with transaction.atomic(), validation_before_lookup(validate) as require_valid:
+        device = adapter_device(principal, lock=True, child=ARTIFACTS_SWITCH)
         _kind_gate(device.makerspace_id, kind)
+        binding = admit_keyed_report_binding(device, "artifact.upload", body, REQUEST, label="artifact request")
         existing = AdapterArtifact.objects.select_for_update().filter(
-            binding=binding, operation_id=body["operation_id"]).first()
-        if existing is not None:
-            if existing.status != AdapterArtifact.Status.PENDING:
-                return {"artifact_id": str(existing.pk), "status": existing.status, "duplicate": True}
-            replay = existing
-        else:
-            return _new_upload(device, binding, body, now)
+            makerspace_id=device.makerspace_id, binding=binding, operation_id=body["operation_id"]).first()
+        receipt = upload_receipt(device, binding, existing) if existing is not None else None
+        if receipt is not None:
+            try:
+                _kind_gate(device.makerspace_id, existing.kind)
+            except NotFound:
+                receipt = None
+        if receipt is None:
+            require_valid()
+            return _new_upload(device, binding, body, now, reserved=existing is not None)
+        if not upload_intent_matches(existing, receipt, body):
+            raise AdapterError("operation_conflict", gettext("This operation ID was already used."), status_code=409)
+        if existing.status != AdapterArtifact.Status.PENDING:
+            return {"artifact_id": str(existing.pk), "status": existing.status, "duplicate": True}
+        replay = existing
     # Obtain the object fence BEFORE any tenant lock; a crashed claim is now recoverable.
     from apps.evidence.storage import StorageUnavailable
     try:
@@ -110,12 +93,12 @@ def request_upload(principal, body):
     except StorageUnavailable as exc:
         raise AdapterError("storage_unavailable", "Storage is unavailable; retry.", status_code=503) from exc
 
-def _new_upload(device, binding, body, now):
+def _new_upload(device, binding, body, now, *, reserved=False):
     kind = body["kind"]
-    _validate_links(device, binding, body)
     makerspace = lock_tenant(device.makerspace_id)
-    check_extra_quota(makerspace, "adapter_artifacts")
-    check_media_quota(makerspace, int(body["size_bytes"]))
+    admit_fresh_upload(makerspace, device, binding, body)
+    if reserved:
+        raise NotFound()
     row = AdapterArtifact.objects.create(
         makerspace=makerspace, binding=binding, operation_id=body["operation_id"], kind=kind,
         content_type=body["content_type"], size_bytes=body["size_bytes"],
@@ -124,17 +107,21 @@ def _new_upload(device, binding, body, now):
         command_id=body.get("command_id"), expires_at=now + timedelta(days=retention_days(kind)),
         captured_at=now)
     audit_adapter(makerspace, device, "devices.adapter_artifact_requested", meta={
-        "binding_id": str(binding.pk), "artifact_id": str(row.pk), "kind": kind, "size_bytes": row.size_bytes})
+        "binding_id": str(binding.pk), "artifact_id": str(row.pk), "kind": kind, "size_bytes": row.size_bytes,
+        "key_version": device.key_version, "intent_sha256": _upload_intent(body), "outcome": row.status})
     return _upload(row)
 
-def _completion_row(principal, pk, key):
-    device = adapter_device(principal, lock=True)
-    row = AdapterArtifact.objects.select_for_update().filter(
-        pk=pk, object_key=key, makerspace_id=device.makerspace_id, binding__device=device).first()
+def _completion_row(principal, pk, key=None):
+    device = adapter_device(principal, lock=True, child=ARTIFACTS_SWITCH)
+    rows = AdapterArtifact.objects.select_for_update().filter(
+        pk=pk, makerspace_id=device.makerspace_id, binding__device=device)
+    row = (rows.filter(object_key=key) if key is not None else rows).first()
     if row is None:
         raise NotFound()
+    binding = locked_report_binding(device, "artifact.upload", binding_id=row.binding_id)
+    if upload_receipt(device, binding, row) is None:
+        raise NotFound()
     _kind_gate(device.makerspace_id, row.kind)
-    binding = binding_for(device, row.binding_id, "artifact.upload")
     if row.status != "ready":
         if row.status != "pending" or row.expires_at <= timezone.now():
             raise AdapterError("artifact_expired", "This artifact is no longer available.", status_code=410)
@@ -153,11 +140,9 @@ def _complete(principal, artifact_id):
     from apps.evidence.storage import StorageUnavailable
     from apps.machines import service_storage
     from apps.makerspaces.storage_reservation_cleanup import release_artifact_claim
-    device = adapter_device(principal)
-    row = AdapterArtifact.objects.filter(pk=artifact_id, binding__device=device,
-                                        makerspace_id=device.makerspace_id).first()
-    if row is None:
-        raise NotFound()
+    # Admit the caller before opening the object fence, then recheck while fenced.
+    with transaction.atomic():
+        row, _device = _completion_row(principal, artifact_id)
     with reservations.object_operation(row.object_key):
         with transaction.atomic():
             row, device = _completion_row(principal, row.pk, row.object_key)
@@ -211,8 +196,9 @@ def staff_list(actor, binding, params):
         status=AdapterArtifact.Status.PENDING), binding.makerspace_id)
     if params.get("kind") in KINDS:
         queryset = queryset.filter(kind=params["kind"])
-    if str(params.get("service_request_id", "")).isdigit():
-        queryset = queryset.filter(service_request_id=int(params["service_request_id"]))
+    request_id = decimal_query_value(params.get("service_request_id"))
+    if request_id is not None:
+        queryset = queryset.filter(service_request_id=request_id)
     return queryset
 
 def _signed(row):
@@ -235,8 +221,9 @@ def staff_url(actor, artifact_id):
     if not visible or row.status != AdapterArtifact.Status.READY:
         raise NotFound()
     if row.kind in ("audio_recording", "log_bundle"):
-        audit.record(actor, "devices.adapter_artifact_viewed", makerspace=row.makerspace, target=row.binding.device,
-                     meta={"device_id": str(row.binding.device_id), "artifact_id": str(row.pk), "kind": row.kind})
+        with makerspace_write_boundary((row.makerspace_id,), role="write", pii_tenants=()):
+            audit.record(actor, "devices.adapter_artifact_viewed", makerspace=row.makerspace, target=row.binding.device,
+                         meta={"device_id": str(row.binding.device_id), "artifact_id": str(row.pk), "kind": row.kind})
     return _signed(row)
 
 def _owned_request(actor, request_id):
@@ -283,13 +270,11 @@ def purge_expired(now=None, space_id=None):
         rows = rows.filter(makerspace_id=space_id)
     ready = eligible_retries(rows, "purge_attempted_at", now).order_by("expires_at", "pk")
     done = 0
-    for row in ready.iterator(chunk_size=200):
+    for row in ready[:200].iterator(chunk_size=200):
         try:
             done += _purge_one(row, now)
         except Exception:
             logger.warning("adapter_artifact_purge_failed", extra={"artifact_id": str(row.pk)}, exc_info=True)
             record_delete_failure(rows, row, field="purge_attempted_at",
                                   action="devices.adapter_artifact_purge_failed", id_field="artifact_id", now=now)
-        if done >= 200:
-            break
     return done

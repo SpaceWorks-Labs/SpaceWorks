@@ -4,6 +4,8 @@ Split out of ``views_reports`` (phase 10) so the views stay under the file ceili
 names are re-exported there, where existing callers import them.
 """
 
+from datetime import date, timedelta
+
 from django.utils.translation import gettext
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter
@@ -13,6 +15,31 @@ from rest_framework.exceptions import ValidationError
 from apps.operations.serializers_reports_audit import AuditReportFilterSerializer
 from apps.operations.serializers_reports_payments import PaymentReportFilterSerializer
 from apps.payments.models import Payment
+
+
+HOURLY_REPORTS = {"booking-occupancy", "presence-activity-hours", "audit-activity-hours"}
+
+
+def validate_report_dates(start, end, report_key=None):
+    if start is None or end is None:
+        return
+    days = (end - start).days
+    if report_key in HOURLY_REPORTS:
+        too_wide = days >= 400
+        message = gettext("Choose a report window of at most 400 days.")
+    else:
+        anniversary = (start.replace(year=start.year + 3, day=28 if start.month == 2 and start.day == 29 else start.day)
+                       if start.year <= date.max.year - 3 else date.max)
+        too_wide = end >= anniversary and start.year <= date.max.year - 3
+        message = gettext("Choose a report window of at most three years.")
+    if too_wide:
+        raise ValidationError({"code": "report_window_too_wide", "detail": message})
+
+
+def validate_report_window(window, report_key=None):
+    from .report_date_ranges import range_days
+    start, end = range_days(window)
+    validate_report_dates(start, end - timedelta(days=1) if end else None, report_key)
 
 
 class RetentionFilterSerializer(serializers.Serializer):

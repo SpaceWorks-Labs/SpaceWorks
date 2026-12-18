@@ -18,6 +18,7 @@ def render_pdf(rows, *, provenance, title, output=None):
     def paragraph(value):
         return Paragraph(escape(str(value if value is not None else "")), style)
     buffer = BytesIO() if output is None else output
+    title = gettext(title)
     doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=40, rightMargin=40,
                             topMargin=40, bottomMargin=40, title=title)
     story = [paragraph(title), Spacer(1, 12)]
@@ -35,7 +36,7 @@ def render_pdf(rows, *, provenance, title, output=None):
     rows = iter(rows)
     header = next(rows, ())
     for index, row in enumerate(rows, 1):
-        story.extend([Spacer(1, 14), paragraph(f"Record {index}")])
+        story.extend([Spacer(1, 14), paragraph(gettext("Record {index}").format(index=index))])
         pairs = list(zip(header, row, strict=True))
         # Parity C19: the event report appends `money_*` and `spending_*` columns only when the viewer may see
         # money; they print as their own Money and Spending sections instead of two more rows of the table.
@@ -48,7 +49,7 @@ def render_pdf(rows, *, provenance, title, output=None):
                               table(section, label=lambda key, prefix=prefix: key[len(prefix):].replace("_", " "))])
     def footer(canvas, document):
         canvas.setFont(font, 8)
-        canvas.drawRightString(A4[0] - 40, 22, f"Page {document.page}")
+        canvas.drawRightString(A4[0] - 40, 22, gettext("Page {page}").format(page=document.page))
     doc.build(story, onFirstPage=footer, onLaterPages=footer)
     if output is None:
         return buffer.getvalue()

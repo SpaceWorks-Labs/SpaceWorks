@@ -14,6 +14,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspace, lock_makerspace_rows
 from apps.backup.models import DeploymentRecoveryState
 from apps.evidence import storage
 from apps.evidence.models import (
@@ -155,18 +156,16 @@ def _sweep_makerspace(makerspace, *, now, run_id, batch_size, summary, window):
                     },
                 )
         except Exception as exc:  # per-object isolation keeps the bounded sweep moving
-            _release(claim, exc)
+            extra = {"evidence_id": claim.evidence_id, "makerspace_id": claim.makerspace_id}
+            try:
+                _release(claim, exc)
+            except Exception as release_error:
+                raise_if_fenced(release_error)
+                logger.warning("evidence_object_expiry_release_failed", extra=extra, exc_info=log_traceback())
             raise_if_fenced(exc)
             summary["photos_failed"] += 1
-            logger.warning(
-                "evidence_object_expiry_failed",
-                extra={
-                    "evidence_id": claim.evidence_id,
-                    "makerspace_id": claim.makerspace_id,
-                    "error_type": type(exc).__name__,
-                },
-                exc_info=log_traceback(),
-            )
+            logger.warning("evidence_object_expiry_failed", extra={**extra, "error_type": type(exc).__name__},
+                           exc_info=log_traceback())
     window.finish_page(makerspace.pk, candidate_ids[:batch_size], len(candidate_ids) > batch_size)
 
 
@@ -226,7 +225,8 @@ def _accounting_receipt(evidence_id, part):
 
 def _complete(claim, *, size, outcomes, run_id):
     with transaction.atomic():
-        photo = EvidencePhoto.objects.select_for_update().get(pk=claim.evidence_id)
+        lock_makerspace(claim.makerspace_id, role="write", no_key=True)
+        photo = EvidencePhoto.objects.select_for_update().get(pk=claim.evidence_id, makerspace_id=claim.makerspace_id)
         finalization = EvidenceUploadFinalization.objects.select_for_update().filter(
             evidence_id=claim.evidence_id
         ).first()
@@ -279,10 +279,10 @@ def _complete(claim, *, size, outcomes, run_id):
 
 def _release(claim, exc):
     with transaction.atomic():
+        if not lock_makerspace_rows((claim.makerspace_id,), role="write", no_key=True).exists():
+            return
         EvidencePhoto.objects.select_for_update().filter(pk=claim.evidence_id).first()
-        EvidenceUploadFinalization.objects.select_for_update().filter(
-            evidence_id=claim.evidence_id
-        ).first()
+        EvidenceUploadFinalization.objects.select_for_update().filter(evidence_id=claim.evidence_id).first()
         state = EvidenceObjectRetentionState.objects.select_for_update().filter(
             evidence_id=claim.evidence_id,
             claim_token=claim.token,

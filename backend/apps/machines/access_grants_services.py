@@ -11,7 +11,7 @@ from django.utils.translation import gettext
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.audit.services import record
-from apps.makerspaces.guards import require_module
+from apps.makerspaces.guards import require_module_locked
 from apps.makerspaces.models import MakerspaceMembership
 from . import access
 from .models import MachineAccessGrant
@@ -41,8 +41,7 @@ def manageable_grants(actor, rows):
     return [row for row in rows if ok(row)]
 
 
-def _validated(actor, makerspace, member, machine, machine_type, expires_at):
-    require_module(makerspace, "machines")
+def _validated(actor, makerspace, machine, machine_type):
     if (machine is None) == (machine_type is None):
         raise ValidationError(gettext("Choose either one machine or one machine type."))
     if machine is not None and machine.makerspace_id != makerspace.pk:
@@ -51,19 +50,22 @@ def _validated(actor, makerspace, member, machine, machine_type, expires_at):
         raise ValidationError({"machine_type_id": gettext("Unknown machine type.")})
     if not can_grant(actor, makerspace, machine=machine, machine_type=machine_type):
         raise PermissionDenied()
-    if not MakerspaceMembership.objects.filter(makerspace=makerspace, user=member, status="active").exists():
-        raise ValidationError({"member_id": gettext("An active member of this makerspace is required.")})
-    if expires_at is not None and expires_at <= timezone.now():
-        raise ValidationError({"expires_at": gettext("Expiry must be in the future.")})
 
 
 @transaction.atomic
 def grant_access(actor, makerspace, member, *, machine=None, machine_type=None, expires_at=None, note=""):
     """Grant (or renew the live grant of) `member` on one machine or one machine type."""
-    _validated(actor, makerspace, member, machine, machine_type, expires_at)
+    makerspace = require_module_locked(makerspace, "machines")
+    _validated(actor, makerspace, machine, machine_type)
     # Serialise grants for one member in one space on their membership row, so two concurrent grants
     # renew one live row instead of the loser hitting the unique constraint (a 500).
-    MakerspaceMembership.objects.select_for_update().filter(makerspace=makerspace, user=member).first()
+    membership = MakerspaceMembership.objects.select_for_update().filter(
+        makerspace=makerspace, user=member, status="active",
+    ).first()
+    if membership is None:
+        raise ValidationError({"member_id": gettext("An active member of this makerspace is required.")})
+    if expires_at is not None and expires_at <= timezone.now():
+        raise ValidationError({"expires_at": gettext("Expiry must be in the future.")})
     # Scoped to the space (336k/M8): a built-in machine type is shared, and space B must never renew,
     # re-note or reveal the live grant space A holds for the same member.
     existing = MachineAccessGrant.objects.select_for_update().filter(
@@ -90,6 +92,7 @@ def grant_access(actor, makerspace, member, *, machine=None, machine_type=None, 
 
 @transaction.atomic
 def revoke_access(actor, grant, *, reason=""):
+    require_module_locked(grant.makerspace_id, "machines")
     row = MachineAccessGrant.objects.select_for_update(of=("self",)).select_related(
         "machine", "machine_type", "makerspace").get(pk=grant.pk)
     if not can_grant(actor, row.makerspace, machine=row.machine, machine_type=row.machine_type):

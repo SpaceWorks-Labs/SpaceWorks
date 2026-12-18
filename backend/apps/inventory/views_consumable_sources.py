@@ -76,7 +76,8 @@ class ConsumableSourceListView(APIView):
     authentication_classes = [SpaceWorksJWTAuthentication]
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(parameters=[OpenApiParameter("page", int, OpenApiParameter.QUERY, description="One-based page number.")],
+    @extend_schema(summary="List sources for a consumable",
+                   parameters=[OpenApiParameter("page", int, OpenApiParameter.QUERY, description="One-based page number.")],
                    responses={200: ConsumableSourcePage, 401: OpenApiResponse(description="Authentication required."),
                               403: OpenApiResponse(description="Forbidden."),
                               404: OpenApiResponse(description="Product or feature unavailable.")})
@@ -85,7 +86,7 @@ class ConsumableSourceListView(APIView):
         require_action(request.user, rbac.Action.EDIT_INVENTORY, maker.pk)
         product = get_object_or_404(rbac.scope_by_action(
             request.user, rbac.Action.EDIT_INVENTORY,
-            InventoryProduct.objects.filter(makerspace=maker, is_consumable=True),
+            InventoryProduct.objects.filter(makerspace=maker, is_consumable=True, is_archived=False),
         ), pk=pk)
         try:
             allowed_requests = authorized_request_queryset(request.user, maker).values("pk")

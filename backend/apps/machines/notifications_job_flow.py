@@ -36,13 +36,29 @@ EVENTS = frozenset(COPY)
 
 
 def _version(row, event):
+    if event == "quote_reminder":
+        return revision(event, row.status, row.quoted_at, row.quote_approved_at, row.quote_expires_at)
+    if event == "pickup_reminder":
+        return revision(event, row.status, row.completed_at, row.pickup_reminders_sent)
+    return _legacy_version(row, event)
+
+
+def _legacy_version(row, event):
     return revision(event, row.status, row.updated_at, row.quoted_at, row.pickup_reminders_sent)
 
 
 def eligible(envelope):
     row = rbac.scope_notification_policy(MachineServiceRequest.objects.all(),
                                          makerspace_id=envelope.makerspace_id).filter(pk=envelope.source_id).first()
-    if row is None or _version(row, envelope.event) != envelope.revision:
+    if row is None or envelope.revision not in {
+        _version(row, envelope.event), _legacy_version(row, envelope.event),
+    }:
+        return False
+    if envelope.event == "quote_reminder" and (
+        row.status != MachineServiceRequest.Status.QUOTED or row.quote_approved_at is not None
+    ):
+        return False
+    if envelope.event == "pickup_reminder" and row.status != MachineServiceRequest.Status.COMPLETED:
         return False
     if not module_enabled(envelope.makerspace, "machine_service"):
         return False

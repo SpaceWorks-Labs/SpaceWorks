@@ -23,6 +23,7 @@ from apps.hardware_requests.view_helpers import (
     request_queryset,
 )
 from apps.makerspaces.guards import require_module
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 
 class AssignBoxView(APIView):
@@ -48,7 +49,7 @@ class AssignBoxView(APIView):
             hardware_request,
             serializer.validated_data["box_code"],
         )
-        return Response(AdminRequestSerializer(updated).data)
+        return Response(AdminRequestSerializer(updated, context={"request": request}).data)
 
 
 class IssueRequestView(APIView):
@@ -85,7 +86,7 @@ class IssueRequestView(APIView):
             short_reason=serializer.validated_data.get("short_reason", ""),
             expected_box_id=serializer.validated_data.get("expected_box_id"),
         )
-        return Response(AdminRequestSerializer(updated).data)
+        return Response(AdminRequestSerializer(updated, context={"request": request}).data)
 
 
 class ReturnRequestView(APIView):
@@ -116,7 +117,7 @@ class ReturnRequestView(APIView):
             capture_source=serializer.validated_data["capture_source"],
             kit_checklist=serializer.validated_data["kit_checklist"],
         )
-        return Response(AdminRequestSerializer(updated).data)
+        return Response(AdminRequestSerializer(updated, context={"request": request}).data)
 
 
 class SetReturnDueView(APIView):
@@ -142,10 +143,10 @@ class SetReturnDueView(APIView):
             hardware_request,
             serializer.validated_data["return_due_at"],
         )
-        return Response(AdminRequestSerializer(updated).data)
+        return Response(AdminRequestSerializer(updated, context={"request": request}).data)
 
 
-_ON_LOAN = {HardwareRequest.Status.ISSUED, HardwareRequest.Status.PARTIALLY_RETURNED}
+_ON_LOAN = set(ACTIVE_LOAN_STATUSES)
 
 
 def _require_status(hardware_request, allowed, verb):

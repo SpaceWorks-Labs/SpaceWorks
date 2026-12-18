@@ -74,7 +74,7 @@ def _discard_staging(storage, client, locator):
 
     try:
         delete_all_versions(client, bucket=locator.bucket, key=locator.key)
-    except (BotoCoreError, ClientError, ResponseParserError):
+    except (BotoCoreError, ClientError, OSError, ResponseParserError):
         logger.warning("public_image_staging_delete_failed", extra={"error_code": "storage_unavailable"})
 
 
@@ -85,11 +85,11 @@ def finalize(storage, object_key):
     the bytes we promote. If another finalizer wins, validate and size its final
     object instead. No database lock is held across these object-store calls.
     """
-    client = storage._client()
     candidates = public_image_staging_candidates(
         object_key, private_bucket=settings.AWS_STORAGE_BUCKET_NAME, public_bucket=settings.PUBLIC_IMAGE_BUCKET,
     )
     try:
+        client = storage._client()
         existing, _, _ = _snapshot(client, object_key, storage.FinalizeResult)
         if existing.status != "missing":
             if existing.status == "ok":

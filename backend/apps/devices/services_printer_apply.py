@@ -6,18 +6,26 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.audit.services import record as record_audit
 from apps.devices.errors_printers import PrinterConflict
-from apps.devices.models import Device, PrinterJob
+from apps.devices.models import Device, DeviceCommand, PrinterJob
 from apps.devices.principal import DevicePrincipal
 from apps.devices.printer_access import (
-    auto_applies, authorize_staff, live_target, lock_printer_tenant, locked_device, owned_job, scope_printers,
+    auto_applies, authorize_staff, live_target, lock_printer_tenant, locked_device, owned_job, require_running_request,
+    scope_printers,
 )
+from apps.devices.report_replay import (
+    DIRECT_ACK_PENDING, INTEGRATION_ACK_PENDING, legacy_result, printer_claim_in_binding, target_audits,
+)
+from apps.devices.serializers_printers import JobConsumptionSerializer, JobSerializer
 from apps.devices.services_printer_events import record
 from apps.devices.services_printer_reports import claim_result, fingerprint, validate_measurements
 from apps.machines import service_workflow_actions as workflow
+from apps.machines.models import MachineServiceRequest
 
 
 logger = logging.getLogger(__name__)
+RESULT_ACK_ACTION = "devices.printer_result_acknowledged"
 
 
 class WorkflowApplicationFailed(Exception):
@@ -37,16 +45,21 @@ def _application_device(principal, actor):
 def _apply(principal, job_id, *, actor=None):
     with transaction.atomic():
         makerspace, device = _application_device(principal, actor)
-        job, command = owned_job(device, job_id, staff_review=actor is not None)
+        job, command = owned_job(device, job_id, staff_review=actor is not None, conceal_previous_key=actor is None)
         if actor is not None:
             authorize_staff(actor, makerspace.pk, job.machine)
             if not scope_printers(actor, PrinterJob.objects.all()).filter(pk=job.pk).exists():
                 raise NotFound()
+        else:
+            request, machine, binding = live_target(job, device, require_running=False, conceal=True)
         if job.state == "applied":
             return job
         if command.status != "acknowledged" or job.state not in {"reported", "needs_review"} or job.reported_at is None:
             raise PrinterConflict(gettext("No terminal claim is available for application."))
-        request, machine, binding = live_target(job, device)
+        if actor is not None:
+            request, machine, binding = live_target(job, device)
+        else:
+            require_running_request(request)
         if actor is None and (job.state != "reported" or not auto_applies(binding)):
             return job
         rows = list(job.consumptions.select_related("machine_consumable").all())
@@ -95,11 +108,13 @@ def apply_report(principal, job_id, *, actor=None):
         # This transaction cannot roll back the committed claim; no traceback/report is logged.
         with transaction.atomic():
             makerspace, device = _application_device(principal, actor)
-            job, command = owned_job(device, job_id, staff_review=actor is not None)
+            job, command = owned_job(device, job_id, staff_review=actor is not None, conceal_previous_key=actor is None)
             if actor is not None:
                 authorize_staff(actor, makerspace.pk, job.machine)
                 if not scope_printers(actor, PrinterJob.objects.all()).filter(pk=job.pk).exists():
                     raise NotFound()
+            else:
+                live_target(job, device, require_running=False, conceal=True)
             if job.state == "applied":
                 return job
             job.state = "needs_review"
@@ -112,13 +127,66 @@ def apply_report(principal, job_id, *, actor=None):
 
 
 def report_result(principal, job_id, data, *, hold=False):
-    """``hold`` forces staff review whatever the binding's auto-apply policy (an adapter's failed report)."""
+    """Apply an internal claim, or use ``hold`` to force staff review regardless of binding policy."""
     job, _claimed = claim_result(principal, job_id, data, hold=hold)
-    # A crash after claim may leave REPORTED; matching retry safely resumes that state.
-    # NEEDS_REVIEW is never retried automatically.
+    # Signed reports use report_result_acknowledgement for the legacy replay rule.
     if job.state == "reported":
         return apply_report(principal, job_id)
     return job
+
+
+def report_result_acknowledgement(principal, job_id, data):
+    claim_result(principal, job_id, data, pending_ack=DIRECT_ACK_PENDING)
+    # Keep the durable claim separate. Serialize first acknowledgement creation
+    # with effect application and staff approval under the existing job locks.
+    with transaction.atomic():
+        makerspace, device = locked_device(principal)
+        job, command = owned_job(device, job_id, conceal_previous_key=True)
+        request, _machine, binding = live_target(job, device, require_running=False, conceal=True)
+        if not printer_claim_in_binding(job, binding):
+            raise NotFound()
+        if command.status != DeviceCommand.Status.ACKNOWLEDGED or job.state == PrinterJob.State.CANCELLED:
+            raise PrinterConflict(gettext("Result requires an acknowledged command."))
+        audits = target_audits(job)
+        receipt = audits.filter(action=RESULT_ACK_ACTION).order_by("pk").values_list("meta", flat=True).first()
+        if receipt is not None:
+            return _direct_acknowledgement(job, **receipt)
+
+        if not audits.filter(action__in=(DIRECT_ACK_PENDING, INTEGRATION_ACK_PENDING)).exists():
+            return _legacy_acknowledgement(job, audits)
+
+        can_apply = (job.state == PrinterJob.State.REPORTED and request.status == MachineServiceRequest.Status.IN_PROGRESS
+                     and auto_applies(binding))
+        if can_apply:
+            try:
+                job = apply_report(principal, job_id)
+            except (PrinterConflict, ValidationError):
+                # Staff may have unlinked a measurement target since the claim committed.
+                pass
+        acknowledgement = _direct_acknowledgement(job)
+        if job.processed_by_id is not None:
+            acknowledgement = _legacy_acknowledgement(job, audits)
+        record_audit(None, RESULT_ACK_ACTION, makerspace=makerspace, target=job,
+                     meta={field: acknowledgement[field] for field in ("state", "applied_at", "processed_by")})
+        return acknowledgement
+
+
+def _legacy_acknowledgement(job, audits):
+    state, applied_at = legacy_result(job, audits)
+    timestamp = JobSerializer().fields["applied_at"].to_representation(applied_at) if applied_at else None
+    return _direct_acknowledgement(job, state=state, applied_at=timestamp, processed_by=None)
+
+
+def _direct_acknowledgement(job, **fields):
+    serializer = JobSerializer(job)
+    serializer.fields.pop("consumptions")
+    acknowledgement = serializer.data
+    acknowledgement.update(fields)
+    claims = JobConsumptionSerializer(job.consumptions.order_by("pk"), many=True).data
+    acknowledgement["consumptions"] = [
+        {**claim, "machine_consumable": claim["machine_consumable_id_snapshot"]} for claim in claims
+    ]
+    return acknowledgement
 
 
 def approve_report(actor, job_id):

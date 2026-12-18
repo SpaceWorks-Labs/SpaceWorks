@@ -23,9 +23,9 @@ import logging
 from django.db import transaction
 
 from apps.payments.models import Payment, RefundCase
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 logger = logging.getLogger(__name__)
-SETTLED = (Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE)
 
 
 def _tracking(job):
@@ -52,7 +52,7 @@ def on_cancel_before_start(job, actor, *, by_owner):
                     cancel_pending(makerspace=job.makerspace, subject_type=payment.subject_type,
                                    subject_id=payment.subject_id, actor=actor)
                 return None
-            if payment.status not in SETTLED:
+            if payment.status not in PAID_PAYMENT_STATUSES:
                 return None
             if not by_owner:
                 from apps.payments.services_refund_cases import open_due_case
@@ -76,13 +76,16 @@ def open_difference(job, actor, *, outcome="completed", failure_charge=None):
     try:
         with transaction.atomic():
             payment = prepaid_payment(job)
-            if payment is None or payment.status not in SETTLED or not _tracking(job):
+            if payment is None or payment.status not in PAID_PAYMENT_STATUSES or not _tracking(job):
                 return None
             from apps.machines.service_payments import service_quote
             from apps.payments.price_drop.hook import open_share
             from apps.payments.price_drop.shares import Affected, by_total, frozen_total
             payment = Payment.objects.prefetch_related("refund_cases").get(pk=payment.pk)
-            actual = service_quote(job, outcome=outcome, failure_charge=failure_charge).total
+            quote = service_quote(job, outcome=outcome, failure_charge=failure_charge)
+            if quote.currency != payment.currency:
+                return None
+            actual = quote.total
             result = by_total(payment, _item(payment), before=frozen_total(payment), after=actual)
             if result is None:
                 return None

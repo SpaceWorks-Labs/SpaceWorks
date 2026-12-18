@@ -55,11 +55,13 @@ def membership_reach(actor, space_id):
 
 
 def technician_covers(actor, space_id, action, subject_type, subject):
+    if subject is None or subject.makerspace_id != space_id:
+        return False
     if not rbac.can(actor, action, space_id):
         return False
     if covers(contact_for(actor, space_id), subject_type, subject):
         return True
-    if subject_type != "machine" or subject is None:
+    if subject_type != "machine":
         return False
     type_ids, machine_ids = membership_reach(actor, space_id)
     return subject.machine_type_id in type_ids or subject.pk in machine_ids
@@ -67,6 +69,8 @@ def technician_covers(actor, space_id, action, subject_type, subject):
 
 def may_act_on_subject(actor, space_id, action, subject_type, subject):
     """Maintenance runs and service state: the area manager, or a covering Technician."""
+    if subject is None or subject.makerspace_id != space_id:
+        return False
     return (areas.manager_may(actor, space_id, subject_type, subject)
             or technician_covers(actor, space_id, action, subject_type, subject))
 
@@ -79,7 +83,7 @@ def assigned_q(actor, prefix=""):
 
 def is_assigned(actor, issue):
     from apps.maintenance.models import IssueReport
-    return IssueReport.objects.filter(pk=issue.pk).filter(assigned_q(actor)).exists()
+    return IssueReport.objects.filter(pk=issue.pk, makerspace_id=issue.makerspace_id).filter(assigned_q(actor)).exists()
 
 
 def manages_issue(actor, issue):
@@ -94,13 +98,13 @@ def works_issue(actor, issue):
 
 def visible_issues(actor, space):
     """Issues this actor may read in one space: their areas as a manager, plus own jobs."""
-    from apps.machines.access import scope_machines_for_actor
+    from apps.machines.access import scope_manageable_machines_for_actor
     from apps.machines.models import Machine
     from apps.maintenance.models import IssueReport
     allowed = Q(pk__in=[])
     live = [area for area in areas.AREAS if areas.area_on(space, area)]
-    if areas.MACHINES in live and rbac.can(actor, Action.MANAGE_MACHINES, space.pk):
-        machines = scope_machines_for_actor(actor, Machine.objects.filter(makerspace=space)).values("pk")
+    if areas.MACHINES in live:
+        machines = scope_manageable_machines_for_actor(actor, Machine.objects.filter(makerspace=space)).values("pk")
         allowed |= Q(area=areas.MACHINES, machine_id__in=machines)
     if areas.INVENTORY in live and rbac.can(actor, Action.EDIT_INVENTORY, space.pk):
         allowed |= Q(area=areas.INVENTORY)

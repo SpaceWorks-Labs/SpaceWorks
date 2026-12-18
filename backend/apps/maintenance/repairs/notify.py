@@ -20,6 +20,7 @@ from apps.accounts import rbac
 from apps.hardware_requests.notifications_p2 import fanout, revision, safe_adapter
 from apps.integrations.destinations import NotificationScope
 from apps.integrations.notification_sources import NotificationSource, register_source
+from apps.makerspaces.local_time import to_local
 from config.locale_resolution import override_for
 
 from . import areas
@@ -113,7 +114,8 @@ def _booker_email(space, booking, name, expected_back_at, *, event):
         intro = (gettext("{name} at {space} is out of service for repair.") if event == "machine_repair"
                  else gettext("{name} at {space} is out of service.")).format(name=name, space=space.name)
         if expected_back_at is not None:
-            intro += " " + gettext("It is expected back {time}.").format(time=f"{expected_back_at:%Y-%m-%d %H:%M}")
+            expected_local = to_local(space, expected_back_at)
+            intro += " " + gettext("It is expected back {time}.").format(time=f"{expected_local:%Y-%m-%d %H:%M}")
         booking_text = gettext(
             "Your booking #{id} falls in this time. The space will contact you about it."
         ).format(id=booking.pk)

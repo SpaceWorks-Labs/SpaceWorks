@@ -9,9 +9,9 @@ source row, never the clock.
 
 from django.utils import timezone
 from django.utils.translation import gettext
+from apps.bookings.constants import LIVE_BOOKING_STATUSES
 
 LIMIT = 50
-LIVE = ("pending", "confirmed")
 
 
 def busy_components(bookings):
@@ -21,14 +21,22 @@ def busy_components(bookings):
     from .busy_overlay import CLOSED, feed_blocks
 
     now = timezone.now()
-    rows = bookings.filter(status__in=LIVE, ends_at__gt=now).select_related(
+    rows = bookings.filter(status__in=LIVE_BOOKING_STATUSES, ends_at__gt=now).select_related(
         "space__makerspace").order_by("starts_at", "pk")[:LIMIT]
     components = []
     for booking in rows:
+        merged = {}
         for block in feed_blocks(booking.space, booking.starts_at, booking.ends_at):
+            uid = f"busy-{booking.public_token}-{block['kind']}-{int(block['starts_at'].timestamp())}@spaceworks"
+            if uid in merged:
+                prior = merged[uid]
+                block = {**block, "starts_at": min(prior["starts_at"], block["starts_at"]),
+                         "ends_at": max(prior["ends_at"], block["ends_at"]),
+                         "since": max((value for value in (prior["since"], block["since"]) if value), default=None)}
+            merged[uid] = block
+        for uid, block in merged.items():
             event = Event()
-            event.add("uid", f"busy-{booking.public_token}-{block['kind']}-"
-                             f"{int(block['starts_at'].timestamp())}@spaceworks")
+            event.add("uid", uid)
             # Stable: the later of the source row's start and the booking's last change, never
             # "now", so a calendar client does not see every poll as an update.
             stamp = max(value for value in (block["since"], booking.calendar_updated_at) if value)

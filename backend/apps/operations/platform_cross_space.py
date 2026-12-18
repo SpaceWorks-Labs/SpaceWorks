@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from apps.makerspaces.servability import servable_queryset
 from apps.operations.platform_overview_blocks import count_by_space
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 METRICS = ("pending_requests", "awaiting_issue", "overdue_loans", "pending_bookings", "pending_registrations",
            "refund_cases_open", "paid_claims_open", "open_incidents", "critical_incidents", "open_booking_issues",
@@ -37,7 +38,7 @@ def metric_counts(ids, now=None):
     return {
         "pending_requests": count_by_space(requests.filter(status=HardwareRequest.Status.PENDING_APPROVAL)),
         "awaiting_issue": count_by_space(requests.filter(status=HardwareRequest.Status.ACCEPTED)),
-        "overdue_loans": count_by_space(requests.filter(status__in=("issued", "partially_returned"),
+        "overdue_loans": count_by_space(requests.filter(status__in=ACTIVE_LOAN_STATUSES,
                                                        return_due_at__lt=now)),
         "pending_bookings": count_by_space(Booking.objects.filter(
             space__makerspace_id__in=ids, status=Booking.Status.PENDING), "space__makerspace_id"),
@@ -95,13 +96,17 @@ def unread_by_space(actor):
 def platform_search(term, limit=10):
     """Spaces, people (by account) and receipt numbers. Hits name a space and a kind, never in-space rows."""
     from apps.accounts.models import User
+    from apps.accounts.staff_identity import person_q
     from apps.makerspaces.models import MakerspaceMembership
     from apps.payments.models import PaymentDocument
 
     spaces = servable_queryset()
     hits = [{"kind": "space", "space_id": s.pk, "label": s.name} for s in spaces.filter(
         Q(name__icontains=term) | Q(slug__icontains=term)).order_by("name")[:limit]]
-    people = User.objects.filter(Q(username__icontains=term) | Q(email__iexact=term)).order_by("pk")[:limit]
+    people = User.objects.filter(
+        person_q(), Q(username__icontains=term) | Q(email__iexact=term),
+        is_tenant_dump_stub=False, is_walk_in=False,
+    ).order_by("pk")[:limit]
     for user in people:
         member_of = list(MakerspaceMembership.objects.filter(user=user, makerspace__in=spaces).values_list(
             "makerspace_id", flat=True)[:5])

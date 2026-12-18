@@ -17,9 +17,9 @@ L4_FEATURES = [f"membership.{key}" for key in (
 
 def seed_membership_lifecycle(space, manager, members):
     space.refresh_from_db()
-    space.enabled_modules = sorted(set(space.enabled_modules or []) | {"reports"})
-    space.enabled_features = sorted(set(space.enabled_features or []) | set(L4_FEATURES))
-    space.save(update_fields=["enabled_modules", "enabled_features"])
+    from ._showcase_people import enable_features
+
+    enable_features(space, L4_FEATURES, manager, module="reports")
     MembershipPlan.objects.get_or_create(makerspace=space, name="Annual (financial year)", defaults={
         "interval": "yearly", "amount": Decimal("240.00"), "renewal_amount": Decimal("200.00"), "currency": "usd",
         "plan_type": "financial_year", "slug": "annual", "is_public": True, "sort_order": 1,

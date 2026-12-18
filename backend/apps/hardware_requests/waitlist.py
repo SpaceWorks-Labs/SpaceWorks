@@ -16,6 +16,7 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspaces, lock_related_makerspaces
 from apps.audit import services as audit
 from apps.hardware_requests.models_loans import LoanReservationPolicy, LoanWaitlistEntry as Entry
 from apps.inventory import availability
@@ -26,7 +27,10 @@ FEATURE = "loans.waitlist"
 
 
 def _locked(entry):
-    return Entry.objects.select_for_update().select_related("makerspace").get(pk=entry.pk)
+    return lock_related_makerspaces(
+        Entry.objects.select_related('makerspace')
+        .filter(pk=entry.pk), role="write",
+    ).select_for_update(of=('self',)).get()
 
 
 def _release(entry, status, *, actor=None):
@@ -60,6 +64,7 @@ def join(user, product, quantity):
     require_feature(product.makerspace, "loans.enabled")
     require_feature(product.makerspace, FEATURE)
     require_waitlist_member(user, product.makerspace)
+    lock_makerspaces((product.makerspace_id,), role="write")
     product = type(product).objects.select_for_update().get(pk=product.pk)
     if not product.is_public or product.is_archived or product.is_consumable:
         raise ValidationError({"detail": gettext("This item cannot be waitlisted.")})
@@ -87,7 +92,7 @@ def leave(user, entry):
 
 def position(entry):
     return Entry.objects.filter(product_id=entry.product_id, status__in=Entry.ACTIVE).filter(
-        created_at__lt=entry.created_at).count() + 1
+        Q(created_at__lt=entry.created_at) | Q(created_at=entry.created_at, pk__lt=entry.pk)).count() + 1
 
 
 def schedule_offers(product_id):
@@ -106,7 +111,10 @@ def offer_next(product_id):
     from apps.inventory.models import InventoryProduct
     try:
         with transaction.atomic():
-            product = InventoryProduct.objects.select_for_update().select_related("makerspace").get(pk=product_id)
+            product = lock_related_makerspaces(
+                InventoryProduct.objects.select_related('makerspace')
+                .filter(pk=product_id), role="write",
+            ).select_for_update(of=('self',)).get()
             if not feature_enabled(product.makerspace, FEATURE):
                 return []
             from apps.tenant_migration.gate_runtime import assert_write_allowed
@@ -143,7 +151,7 @@ def lapse_due_offers(*, now=None, limit=200):
     from apps.makerspaces.scheduled_scope import live_space_ids
     # Turning the waitlist off closes unclaimed offers and returns their held stock.
     due = rbac.scope_for_scheduled_work(Entry.objects.filter(status=Entry.Status.OFFERED)).filter(
-        Q(offer_expires_at__lte=now) | ~Q(makerspace_id__in=live_space_ids(FEATURE)),
+        Q(offer_expires_at__lte=now) | Q(offer_expires_at__isnull=True) | ~Q(makerspace_id__in=live_space_ids(FEATURE)),
     ).order_by("offer_expires_at", "pk")
     for entry in bounded.page(due, "loan-waitlist-lapse"):
         if lapsed >= limit:
@@ -157,7 +165,7 @@ def lapse_due_offers(*, now=None, limit=200):
                     if entry.status != Entry.Status.OFFERED:
                         continue
                     if feature_enabled(entry.makerspace, FEATURE) and (
-                            entry.offer_expires_at is None or entry.offer_expires_at > now):
+                            entry.offer_expires_at is not None and entry.offer_expires_at > now):
                         continue
                     _release(entry, Entry.Status.LAPSED)
                     schedule_offers(entry.product_id)
@@ -167,9 +175,14 @@ def lapse_due_offers(*, now=None, limit=200):
     return lapsed
 
 
-def claim(entry_id, user, items):
+def claim(entry_id, makerspace, user, items):
     """Inside submit: bind the member's open offer to the new request's items."""
-    entry = Entry.objects.select_for_update().filter(pk=entry_id, user=user, status=Entry.Status.OFFERED).first()
+    if not feature_enabled(makerspace, FEATURE):
+        raise ValidationError({"waitlist_entry_id": gettext("This waitlist offer is not open.")})
+    entry = Entry.objects.select_for_update().filter(
+        pk=entry_id, makerspace=makerspace, user=user, status=Entry.Status.OFFERED,
+        offer_expires_at__gt=timezone.now(),
+    ).first()
     if entry is None:
         raise ValidationError({"waitlist_entry_id": gettext("This waitlist offer is not open.")})
     wanted = next((item["quantity"] for item in items if item["product"].pk == entry.product_id), 0)

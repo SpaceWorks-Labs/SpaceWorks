@@ -136,11 +136,19 @@ def raise_charge(session, *, minutes, member, actor):
             return payment
     except IntegrityError:
         # A concurrent stop raised the one charge first (payment_one_per_subject).
-        existing = payment_for(session)
-        if existing is not None:
-            return existing
         logger.exception("machine_session_charge_not_recorded", extra={"session_id": session.pk})
+        try:
+            with transaction.atomic():
+                existing = payment_for(session)
+                if existing is not None:
+                    return existing
+        except Exception:
+            logger.exception("machine_session_charge_lookup_failed", extra={"session_id": session.pk})
     except Exception:
         logger.exception("machine_session_charge_not_recorded", extra={"session_id": session.pk})
-    audit.record(actor, CHARGE_FAILED, makerspace=session.makerspace, target=session, meta=failure_facts)
+    try:
+        with transaction.atomic():
+            audit.record(actor, CHARGE_FAILED, makerspace=session.makerspace, target=session, meta=failure_facts)
+    except Exception:
+        logger.exception("machine_session_charge_failure_audit_not_recorded", extra={"session_id": session.pk})
     return None

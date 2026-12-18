@@ -4,7 +4,7 @@ from botocore.config import Config
 from django.conf import settings
 
 
-def verify_bindings(*, check=lambda: None, roles=None):
+def verify_bindings(*, check=lambda: None, roles=None, force_object_lock_probe=False):
     from apps.storage_capabilities.runtime import configured_contracts
     from apps.storage_capabilities.verification import verify_and_save
     results = {}
@@ -31,7 +31,8 @@ def verify_bindings(*, check=lambda: None, roles=None):
             kwargs = {}
             if role == "anchor":
                 kwargs = {"object_lock_mode": settings.AUDIT_ATTESTATION_S3_OBJECT_LOCK_MODE or "COMPLIANCE",
-                          "object_lock_retention_seconds": settings.AUDIT_ATTESTATION_RETENTION_DAYS * 86400}
+                          "object_lock_retention_seconds": settings.AUDIT_ATTESTATION_RETENTION_DAYS * 86400,
+                          "force_object_lock_probe": force_object_lock_probe}
             from apps.storage_clients import qualification
             with qualification():
                 results[role] = verify_and_save(client, contract, **kwargs)

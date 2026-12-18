@@ -3,6 +3,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.accounts.bare_lookup import get_or_bare_404
 from apps.admin_api.permissions import IsActiveStaff, deny_local, require_action
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.warranty.serializers import WarrantySerializer, WarrantyUpsertSerializer
@@ -123,16 +124,15 @@ def _host_warranty(host_kind, host):
     return (
         Warranty.objects.select_related("asset", "machine")
         .prefetch_related("documents")
-        .filter(**{host_kind: host})
+        .filter(makerspace_id=host.makerspace_id, **{host_kind: host})
         .first()
     )
 
 
 def _reload_warranty(warranty):
-    return (
+    return get_or_bare_404(
         Warranty.objects.select_related("asset", "machine")
-        .prefetch_related("documents")
-        .get(pk=warranty.pk)
+        .prefetch_related("documents"), pk=warranty.pk, makerspace_id=warranty.makerspace_id,
     )
 
 

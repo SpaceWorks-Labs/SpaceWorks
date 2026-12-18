@@ -1,12 +1,12 @@
 """Certification coverage report: per machine type, how many active members are trained."""
 from datetime import timedelta
 
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.utils import timezone
 
 from apps.accounts import rbac
 from apps.machines import role_scope
-from apps.machines.models import CertificationGrant, CertificationType
+from apps.machines.models import CertificationType
 from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.operations.report_types import ReportResult
@@ -22,9 +22,8 @@ FIELDS = (
 def _visible_type_ids(actor, space):
     """None = every type. A viewer whose machine role is scoped sees only the types it covers.
 
-    A viewer who reads the report through another action (audit) and holds no machine grant
-    is not a machine-scoped role, so they keep the whole report; a machine grant with no
-    links fails closed to nothing.
+    The report runner admits the viewer. A machine grant with no type links
+    yields an empty report.
     """
     if actor is None or not rbac.can(actor, rbac.Action.MANAGE_MACHINES, space.pk):
         return None
@@ -43,15 +42,23 @@ def build_certification_coverage(makerspace_id, *, limit=None, date_range=None, 
             continue
         gating = feature_enabled(space, "machines.certifications")
         active_members = MakerspaceMembership.objects.filter(makerspace=space, status="active").count()
-        types = CertificationType.objects.filter(makerspace=space, is_active=True).select_related("machine_type").order_by("machine_type__name", "name")
+        live = Q(grants__revoked_at__isnull=True, grants__membership__makerspace=space,
+                 grants__membership__status="active") & (
+            Q(grants__expires_at__isnull=True) | Q(grants__expires_at__gt=now)
+        )
+        types = CertificationType.objects.filter(makerspace=space, is_active=True).select_related(
+            "machine_type",
+        ).annotate(
+            certified=Count("grants__membership_id", distinct=True, filter=live),
+            expiring=Count("grants__membership_id", distinct=True, filter=live & Q(
+                grants__expires_at__lte=now + timedelta(days=30),
+            )),
+            revoked=Count("grants", filter=Q(grants__revoked_at__isnull=False, grants__membership__makerspace=space)),
+        ).order_by("machine_type__name", "name", "id")
         visible = _visible_type_ids(actor, space)
         if visible is not None:
             types = types.filter(machine_type_id__in=visible)
         for row in types:
-            live = CertificationGrant.objects.filter(
-                certification_type=row, revoked_at__isnull=True, membership__status="active"
-            ).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
-            certified = live.values("membership_id").distinct().count()
             record = {
                 "machine_type": row.machine_type.name,
                 "certification_type": row.name,
@@ -59,10 +66,10 @@ def build_certification_coverage(makerspace_id, *, limit=None, date_range=None, 
                 "required_for_service": row.is_required_for_service,
                 "required_for_booking": row.is_required_for_booking,
                 "active_members": active_members,
-                "certified_members": certified,
-                "expiring_30d": live.filter(expires_at__lte=now + timedelta(days=30)).values("membership_id").distinct().count(),
-                "revoked_grants": CertificationGrant.objects.filter(certification_type=row, revoked_at__isnull=False).count(),
-                "coverage_percent": round(100 * certified / active_members, 1) if active_members else 0,
+                "certified_members": row.certified,
+                "expiring_30d": row.expiring,
+                "revoked_grants": row.revoked,
+                "coverage_percent": round(100 * row.certified / active_members, 1) if active_members else 0,
             }
             if aggregate:
                 record["makerspace_id"] = space.id

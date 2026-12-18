@@ -25,7 +25,7 @@ def allowed(envelope):
     if envelope.source_kind == "hardware.request":
         from .notifications_p2_requests import KEYS
         if not mandatory_email(envelope.stream, envelope.event) and is_requester_muted(
-            envelope.makerspace, "hardware", KEYS[envelope.event],
+            envelope.makerspace, "hardware", KEYS.get(envelope.event, envelope.event),
         ):
             return False
         row = rbac.scope_notification_policy(HardwareRequest.objects.all(),
@@ -41,9 +41,13 @@ def proven_address(envelope):
     """An existing contact proof can prove the SAME owner's mailbox, never another."""
     if envelope.source_kind not in {"hardware.request", "hardware.loan_reminder"} or envelope.audience != "requester":
         return False
-    row = rbac.scope_notification_policy(HardwareRequest.objects.all(),
+    rows = rbac.scope_notification_policy(HardwareRequest.objects.all(),
         makerspace_id=envelope.makerspace_id).filter(pk=envelope.source_id,
-        requester_id=envelope.recipient_id, requester_contact_verified=True).first()
+        requester_id=envelope.recipient_id, requester_contact_verified=True)
+    if not envelope.recipient.email_verified_at:
+        # Direct and QR issues copy the account address. The snapshot alone cannot prove it.
+        rows = rows.filter(public_tool_loan__isnull=True)
+    row = rows.first()
     # Scoped PII is ciphertext in SQL; the model accessor decrypts this owned row.
     return bool(row and row.requester_contact_email == envelope.recipient.email)
 

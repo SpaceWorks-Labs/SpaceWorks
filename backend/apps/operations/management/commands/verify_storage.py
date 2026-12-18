@@ -6,13 +6,16 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--browser-probes", action="store_true")
+        parser.add_argument("--force-object-lock-probe", action="store_true",
+                            help="Create a fresh Object Lock probe that stays locked for the full retention period.")
 
     def handle(self, *args, **options):
         from apps.operations.cloud_runtime import writer
         from apps.operations.storage_qualification import verify_bindings
         try:
             with writer("presign") as check:
-                results = verify_bindings(check=check)
+                kwargs = {"force_object_lock_probe": True} if options.get("force_object_lock_probe") else {}
+                results = verify_bindings(check=check, **kwargs)
                 if options.get("browser_probes"):
                     import os
                     from cloud_setup.storage_probe import verify_delivery

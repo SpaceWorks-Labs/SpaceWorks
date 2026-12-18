@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, gate_local_any_action
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.makerspaces.member_unit_scope import narrow_memberships
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
 from apps.makerspaces.servability import servable_queryset
 
@@ -53,12 +54,17 @@ class MemberIncludedHoursView(APIView):
                    403: OpenApiResponse(ErrorSerializer), 404: OpenApiResponse(ErrorSerializer)},
     )
     def get(self, request, makerspace_id, user_id):
+        actions = (rbac.Action.MANAGE_MEMBERS, rbac.Action.MANAGE_BOOKINGS)
         space = gate_local_any_action(
-            request.user, (rbac.Action.MANAGE_MEMBERS, rbac.Action.MANAGE_BOOKINGS),
+            request.user, actions,
             servable_queryset(Makerspace.objects.all()), field="pk", pk=makerspace_id,
         )
-        membership = MakerspaceMembership.objects.filter(
-            makerspace=space, user_id=user_id).select_related("user").first()
+        rows = MakerspaceMembership.objects.filter(makerspace=space, user_id=user_id)
+        visible = rows.none()
+        for action in actions:
+            if rbac.can(request.user, action, space.pk):
+                visible |= narrow_memberships(rows, request.user, space.pk, action)
+        membership = visible.select_related("user").first()
         if membership is None:
             raise NotFound()
         enabled = applies(space)

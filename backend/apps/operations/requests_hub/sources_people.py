@@ -96,7 +96,8 @@ VOLUNTEER_HOURS = Source(
 
 def _card_designs(actor, space, now):
     """Decision 945: designs waiting for APPROVE_CARD_DESIGNS, only in domains whose switch is on (`domain_on`)."""
-    from django.db.models import Prefetch
+    from django.db.models import OuterRef, Prefetch, Subquery
+    from django.db.models.functions import Coalesce
 
     from apps.card_designs.models import CardDesign, CardDesignApproval
     from apps.card_designs.switches import domain_on
@@ -104,8 +105,10 @@ def _card_designs(actor, space, now):
     domains = [value for value in CardDesign.Domain.values if domain_on(space, value)]
     rows = rbac.scope_by_action(actor, A.APPROVE_CARD_DESIGNS, CardDesign.objects.filter(
         makerspace=space, status=CardDesign.Status.PENDING_APPROVAL, domain__in=domains, archived_at__isnull=True))
-    asks = CardDesignApproval.objects.filter(decision="pending").select_related("requested_by").order_by("-created_at")
-    return rows.prefetch_related(Prefetch("approvals", queryset=asks, to_attr="pending_asks"))
+    asks = CardDesignApproval.objects.filter(decision="pending").order_by("-created_at", "-pk")
+    requested_at = Subquery(asks.filter(design_id=OuterRef("pk")).values("created_at")[:1])
+    return rows.annotate(hub_created_at=Coalesce(requested_at, "updated_at")).prefetch_related(
+        Prefetch("approvals", queryset=asks.select_related("requested_by"), to_attr="pending_asks"))
 
 
 def _design_link(design):
@@ -118,11 +121,11 @@ def _design_row(design, now):
     ask = design.pending_asks[0] if design.pending_asks else None
     tab, filters = _design_link(design)
     return hub_row(CARD_DESIGN, design, title=design.name, status=design.status, now=now, tab=tab, filters=filters,
-                   created_at=ask.created_at if ask else design.updated_at, requester=ask.requested_by if ask else None)
+                   created_at=design.hub_created_at, requester=ask.requested_by if ask else None)
 
 
 CARD_DESIGN = Source(
-    key="card_design", area="people", statuses=("pending_approval",), created="updated_at",
+    key="card_design", area="people", statuses=("pending_approval",), created="hub_created_at",
     available=lambda actor, space: rbac.can(actor, A.APPROVE_CARD_DESIGNS, space.pk),
     queryset=_card_designs, project=_design_row, search=("name",),
 )

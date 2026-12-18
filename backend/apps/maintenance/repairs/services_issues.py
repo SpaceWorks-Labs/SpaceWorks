@@ -16,6 +16,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.core.lock_order import lock_makerspace
 from apps.maintenance import work_orders
 
 from . import areas, authority, errors, history, notify, photos
@@ -41,7 +42,7 @@ def _require_worker(actor, issue):
 
 def _expect(issue, *states):
     if issue.state not in states:
-        raise errors.bad_state(f"A {issue.state} issue cannot do that.")
+        raise errors.bad_state(gettext("A {state} issue cannot do that.").format(state=issue.state))
 
 
 def _subject_fields(subject_type, subject):
@@ -70,9 +71,15 @@ def replayed_report(space, reporter, operation, fingerprint):
     return IssueReport.objects.get(makerspace=space, reporter=reporter, pk=receipt.target_id)
 
 
-def file_report(space, *, reporter, source, origin, subject_type, subject, title, description, validated,
-                reporter_name="", reporter_email="", operation="", fingerprint=""):
+def file_report(space, **report):
     """A member's or an account-less borrower's report (eligibility already proven)."""
+    issue, _ = file_report_with_status(space, **report)
+    return issue
+
+
+def file_report_with_status(space, *, reporter, source, origin, subject_type, subject, title, description, validated,
+                            reporter_name="", reporter_email="", operation="", fingerprint=""):
+    """Return the report and whether this call created it."""
     from apps.maintenance.models import IssueReport
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     area = areas.SUBJECT_AREA[subject_type]
@@ -81,14 +88,12 @@ def file_report(space, *, reporter, source, origin, subject_type, subject, title
         raise errors.not_eligible()
     with transaction.atomic():
         assert_write_allowed(space.pk)
+        space = lock_makerspace(space.pk, role="write", no_key=True)
+        areas.require(space, areas.REPORTING[area])
         if operation:
-            from apps.makerspaces.models import Makerspace
-
-            space = Makerspace.objects.select_for_update(no_key=True).get(pk=space.pk)
-            areas.require(space, areas.REPORTING[area])
             prior = replayed_report(space, reporter, operation, fingerprint)
             if prior is not None:
-                return prior
+                return prior, False
         if subject_type == "inventory_asset":
             from apps.maintenance.asset_moves import locked_asset_subject
             subject = locked_asset_subject(space.pk, subject.pk)
@@ -104,7 +109,7 @@ def file_report(space, *, reporter, source, origin, subject_type, subject, title
                      meta={"source": source, "subject_type": subject_type, "photos": len(validated),
                            **({"report_operation": operation, "report_fingerprint": fingerprint} if operation else {})})
         notify.staff(issue, "issue_reported")
-    return issue
+    return issue, True
 
 
 @transaction.atomic
@@ -112,6 +117,7 @@ def open_issue(actor, space, *, subject_type, subject, title, description="", pr
     """Staff open a repair job themselves (no reporter); it starts triaged."""
     from apps.maintenance.models import IssueReport
     area = areas.SUBJECT_AREA[subject_type]
+    space = lock_makerspace(space.pk, role="write", no_key=True)
     areas.require(space, areas.REPAIRS[area])
     if subject_type == "inventory_asset":
         from apps.maintenance.asset_moves import locked_asset_subject
@@ -226,6 +232,7 @@ def unassign(actor, issue, assignment_id):
     from apps.maintenance.models import IssueAssignment
     issue = history.lock(issue)
     _require_manager(actor, issue)
+    areas.require(issue.makerspace, areas.REPAIRS[issue.area])
     row = IssueAssignment.objects.filter(issue=issue, pk=assignment_id).first()
     if row is None:
         raise ValidationError({"assignment_id": gettext("That assignment is not on this issue.")})
@@ -240,6 +247,7 @@ def unassign(actor, issue, assignment_id):
 def start(actor, issue):
     issue = history.lock(issue)
     _require_worker(actor, issue)
+    areas.require(issue.makerspace, areas.REPAIRS[issue.area])
     S = _states()
     _expect(issue, S.TRIAGED, S.ASSIGNED)
     _move_order(actor, issue, "in_progress")

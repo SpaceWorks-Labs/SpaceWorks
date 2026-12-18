@@ -40,6 +40,7 @@ class ReportDefinition:
     deployment_aggregate: bool = True
     subject_kind: str = ""
     required_feature: str = ""
+    aggregate_feature_by_space: bool = False
     pdf_renderer_path: str = ""
     platform_only: bool = False
     identity_bearing: bool = False
@@ -49,6 +50,9 @@ class ReportDefinition:
     # Technicians plus the Machine, Inventory and Booking Managers); its builder then
     # narrows the rows to what that viewer may see. Keep it empty for an ordinary report.
     alternate_actions: tuple[str, ...] = ()
+    passes_actor: bool = False
+    passes_viewer: bool = False
+    scope_kind: str = "none"
 
     def builder(self) -> Callable:
         builder = import_string(self.builder_path)

@@ -4,6 +4,7 @@ Same durable fan-out as every hardware notice; bodies are built here because the
 carry no editable template yet. Bearer links are never content: the member link
 opens the authenticated member page.
 """
+from django.utils import timezone
 from django.utils.translation import gettext, gettext_noop
 
 from apps.accounts import rbac
@@ -12,6 +13,7 @@ from apps.integrations.notification_sources import NotificationSource, register_
 from apps.makerspaces.local_time import to_local
 
 from .notifications_p2 import fanout, revision, safe_adapter
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 WAITLIST_KIND = "hardware.waitlist"
 _CLOSED = {
@@ -58,12 +60,14 @@ def eligible_waitlist(envelope):
     from .models_loans import LoanWaitlistEntry
     entry = rbac.scope_notification_policy(LoanWaitlistEntry.objects.all(),
                                            makerspace_id=envelope.makerspace_id).filter(pk=envelope.source_id).first()
-    return bool(entry and entry.status == "offered" and envelope.audience == "requester"
-                and entry.user_id == envelope.recipient_id and _entry_revision(entry) == envelope.revision)
+    return bool(entry and entry.status == LoanWaitlistEntry.Status.OFFERED
+                and entry.offer_expires_at and entry.offer_expires_at > timezone.now()
+                and envelope.audience == "requester" and entry.user_id == envelope.recipient_id
+                and _entry_revision(entry) == envelope.revision)
 
 
 RENEWAL_KIND = "hardware.renewal"
-ACTIVE_LOANS = ("issued", "partially_returned")
+ACTIVE_LOANS = ACTIVE_LOAN_STATUSES
 
 
 def _renewal_revision(row):

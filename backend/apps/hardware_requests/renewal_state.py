@@ -12,7 +12,8 @@ from apps.makerspaces.loan_policy import renewal_cap
 from apps.makerspaces.models_loan_policy import MakerspaceLoanPolicy
 from apps.makerspaces.platform import feature_enabled
 
-from .renewal_workflow import ACTIVE_LOAN_STATUSES, check_renewal
+from .renewal_workflow import check_renewal
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 
 class RenewalStateResolver:

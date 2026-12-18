@@ -40,7 +40,7 @@ def clean_currency(space, value):
         value = MakerspacePaymentSettings.objects.filter(makerspace=space).values_list(
             "default_currency", flat=True).first() or "usd"
     value = str(value).strip().lower()
-    if len(value) != 3 or not value.isalpha():
+    if len(value) != 3 or not value.isascii() or not value.isalpha():
         raise ValidationError({"cost_currency": gettext("Use a three-letter currency code.")})
     return value
 

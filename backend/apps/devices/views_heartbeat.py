@@ -5,8 +5,10 @@ printer's bounded status (``services_integration_status``). An empty body behave
 exactly as before; the snapshot never fails the heartbeat it rides on.
 """
 
+from django.db import transaction
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiResponse, extend_schema
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -42,14 +44,21 @@ class DeviceHeartbeatView(APIView):
         },
     )
     def post(self, request):
-        snapshot = None
-        if request.body:
-            serializer = HeartbeatSerializer(data=request.data)
-            serializer.is_valid(raise_exception=True)
-            snapshot = serializer.validated_data.get("status_snapshot")
+        serializer = HeartbeatSerializer(data=request.data) if request.body else None
+        if serializer is not None:
+            serializer.validate_storable(serializer.initial_data)
         now = timezone.now()
-        device = record_heartbeat(request.user, now=now)
-        data = DeviceIdentitySerializer(device).data
-        if snapshot is not None:
-            data["status_snapshot"] = store_snapshot(request.user, snapshot, now=now)
+        snapshot_error = None
+        with transaction.atomic():
+            device = record_heartbeat(request.user, now=now, serializer=serializer)
+            snapshot = serializer.validated_data.get("status_snapshot") if serializer is not None else None
+            data = DeviceIdentitySerializer(device).data
+            if snapshot is not None:
+                try:
+                    data["status_snapshot"] = store_snapshot(request.user, snapshot, now=now)
+                except ValidationError as exc:
+                    snapshot_error = exc
+        if snapshot_error is not None:
+            # A well-formed heartbeat still records contact when the observation is refused.
+            raise snapshot_error
         return Response(data)

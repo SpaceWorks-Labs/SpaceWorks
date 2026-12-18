@@ -15,6 +15,7 @@ from django.db import transaction
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.accounts import rbac
+from apps.accounts.bare_lookup import get_or_bare_404
 from apps.audit import services as audit
 from apps.inventory.models import InventoryAsset
 from apps.machines import access as machine_access
@@ -45,9 +46,9 @@ def _locked_host(actor, kind, host):
     # Machine authority is object-level (role scope, type manager or operator row), and
     # operator assignments lock the machine, so it is evaluated after that lock.
     require_under_lock(actor, makerspace_id, lambda: True)
-    locked = (
+    locked = get_or_bare_404(
         Machine.objects.select_for_update(no_key=True, of=("self",))
-        .select_related("machine_type").get(pk=host.pk)
+        .select_related("machine_type"), pk=host.pk, makerspace_id=makerspace_id,
     )
     if not machine_access.can_manage_machine(actor, locked):
         raise PermissionDenied(ACCESS_CHANGED)
@@ -55,15 +56,18 @@ def _locked_host(actor, kind, host):
     return locked
 
 
-def _locked_warranty(actor, warranty_pk):
-    warranty = Warranty.objects.select_related("asset", "machine").get(pk=warranty_pk)
+def _locked_warranty(actor, warranty):
     if warranty.asset_id:
-        _locked_host(actor, "asset", warranty.asset)
+        kind, host = "asset", warranty.asset
     else:
-        _locked_host(actor, "machine", warranty.machine)
-    return (
+        kind, host = "machine", warranty.machine
+    if host.makerspace_id != warranty.makerspace_id:
+        raise NotFound()
+    locked_host = _locked_host(actor, kind, host)
+    return get_or_bare_404(
         Warranty.objects.select_for_update(no_key=True, of=("self",))
-        .select_related("makerspace").get(pk=warranty_pk)
+        .select_related("makerspace"),
+        pk=warranty.pk, makerspace_id=warranty.makerspace_id, **{kind: locked_host},
     )
 
 
@@ -127,22 +131,24 @@ def upsert_warranty(actor, *, data, asset=None, machine=None):
 @transaction.atomic
 def presign_document(actor, warranty, data):
     """Issue a staging upload URL only while the actor still manages the warranty."""
-    locked = _locked_warranty(actor, warranty.pk)
+    locked = _locked_warranty(actor, warranty)
     content_type = storage.canonical_mime(data["content_type"], data["filename"])
     ext = storage.ext_for(content_type, data["filename"])
-    object_key = storage.warranty_object_key(locked.makerspace_id, ext)
+    object_key = storage.warranty_object_key(locked.makerspace_id, ext, warranty_id=locked.pk)
     upload = storage.presigned_upload(object_key, content_type, **({"exact_bytes": data.get("size")} if data.get("size") is not None else {}))
     return {"object_key": object_key, "upload": upload}
 
 
 @transaction.atomic
 def finalize_document(actor, warranty, data):
-    locked = _locked_warranty(actor, warranty.pk)
+    locked = _locked_warranty(actor, warranty)
     object_key = data["object_key"]
-    storage.assert_warranty_object_key_for_makerspace(object_key, locked.makerspace_id)
+    storage.assert_warranty_object_key_for_warranty(locked, object_key)
     if WarrantyDocument.objects.filter(object_key=object_key).exists():
         raise ValidationError({"object_key": gettext("This warranty document is already attached.")})
-    storage.finalize_upload(object_key, settings.WARRANTY_DOC_MAX_BYTES)
+    size = storage.finalize_upload(object_key, settings.WARRANTY_DOC_MAX_BYTES)
+    if size is not None:
+        storage.validate_warranty_size(size)
     result = storage.validate_warranty_object(object_key)
     from apps.makerspaces.limits import charge_upload
     charge_upload(locked.makerspace, result.size, object_key=object_key)
@@ -161,7 +167,7 @@ def finalize_document(actor, warranty, data):
 
 @transaction.atomic
 def delete_document(actor, document):
-    locked_warranty = _locked_warranty(actor, document.warranty_id)
+    locked_warranty = _locked_warranty(actor, document.warranty)
     locked = WarrantyDocument.objects.select_for_update().filter(
         pk=document.pk, warranty=locked_warranty,
     ).first()

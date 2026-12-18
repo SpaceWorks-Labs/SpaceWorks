@@ -7,14 +7,16 @@ recorded, exactly release 1's behaviour.
 """
 
 from django.utils import timezone
-
-DOWN = ("maintenance", "offline")
-FEATURE = "machines.maintenance"
+from django.db.models import Avg, Count, F, Q, Sum, Value
+from django.db.models.functions import Coalesce, Greatest, Least
+from apps.core.lock_order import lock_makerspaces
+from apps.machines.constants import MACHINE_DOWNTIME_STATES
+from apps.makerspaces.constants import MACHINES_MAINTENANCE
 
 
 def _on(machine):
     from apps.makerspaces.platform import feature_enabled
-    return feature_enabled(machine.makerspace, FEATURE)
+    return feature_enabled(machine.makerspace, MACHINES_MAINTENANCE)
 
 
 def track(machine, previous, status, *, actor=None, reason="", expected_back_at=None):
@@ -26,13 +28,13 @@ def track(machine, previous, status, *, actor=None, reason="", expected_back_at=
     open_row = MachineDowntime.objects.select_for_update().filter(machine=machine, ended_at__isnull=True).first()
     if open_row is not None and open_row.kind == "tagout":
         return open_row  # a safety tag-out is released only by `tagout.release`, never by a status change
-    if open_row is not None and (status not in DOWN or open_row.kind != status):
+    if open_row is not None and (status not in MACHINE_DOWNTIME_STATES or open_row.kind != status):
         open_row.ended_at, open_row.ended_by = timezone.now(), actor
         open_row.save(update_fields=["ended_at", "ended_by"])
         record(actor, "machine_downtime.ended", makerspace=machine.makerspace, target=machine,
                meta={"downtime_id": open_row.pk, "kind": open_row.kind})
         open_row = None
-    if status in DOWN and open_row is None:
+    if status in MACHINE_DOWNTIME_STATES and open_row is None:
         row = MachineDowntime.objects.create(
             makerspace_id=machine.makerspace_id, machine=machine, kind=status, reason=str(reason or "")[:300],
             expected_back_at=expected_back_at, started_by=actor)
@@ -47,6 +49,7 @@ def update_open(machine, actor, *, reason=None, expected_back_at=None):
     from apps.audit.services import record
 
     from .models import MachineDowntime
+    lock_makerspaces((machine.makerspace_id,), role="write")
     row = MachineDowntime.objects.select_for_update().filter(machine=machine, ended_at__isnull=True).first()
     if row is None:
         return None
@@ -61,16 +64,25 @@ def update_open(machine, actor, *, reason=None, expected_back_at=None):
 
 
 def summary(machine, *, days=30, now=None):
-    """Uptime share and mean time to repair over the last `days` (closed and open periods)."""
+    """Uptime over the window and mean duration of repairs closed by its end."""
     from datetime import timedelta
 
     from .models import MachineDowntime
+    if days <= 0:
+        raise ValueError("days must be positive")
     now = now or timezone.now()
     since = now - timedelta(days=days)
-    rows = list(MachineDowntime.objects.filter(machine=machine).exclude(ended_at__lt=since))
-    down = sum(((row.ended_at or now) - max(row.started_at, since)).total_seconds() for row in rows)
-    closed = [row for row in rows if row.ended_at]
-    repair = (sum((row.ended_at - row.started_at).total_seconds() for row in closed) / len(closed)) if closed else None
-    window = days * 86400
+    rows = MachineDowntime.objects.filter(
+        machine=machine, makerspace_id=machine.makerspace_id, started_at__lt=now,
+    ).filter(Q(ended_at__isnull=True) | Q(ended_at__gt=since))
+    totals = rows.aggregate(
+        periods=Count("pk"),
+        down=Sum(Least(Coalesce("ended_at", Value(now)), Value(now)) - Greatest("started_at", Value(since))),
+        repair=Avg(F("ended_at") - F("started_at"), filter=Q(ended_at__lte=now)),
+    )
+    down = (totals["down"] or timedelta()).total_seconds()
+    repair = totals["repair"]
+    window = (now - since).total_seconds()
     return {"days": days, "uptime_percent": round(100 * max(window - down, 0) / window, 1),
-            "periods": len(rows), "mean_hours_to_repair": round(repair / 3600, 1) if repair is not None else None}
+            "periods": totals["periods"],
+            "mean_hours_to_repair": round(repair.total_seconds() / 3600, 1) if repair is not None else None}

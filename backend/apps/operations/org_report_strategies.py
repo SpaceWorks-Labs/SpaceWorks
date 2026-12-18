@@ -35,10 +35,7 @@ class OrganizationAggregationStrategy:
     non_numeric_treatment: tuple[tuple[str, str], ...] = ()
 
 
-SUMMARY_FIELDS = (
-    "products", "assets", "active_loans", "available_quantity",
-    "issued_quantity", "damaged_quantity", "missing_quantity",
-)
+
 
 
 def _strategy(kind, groups, totals, *, breakdown=(), ordering=(), limit=None, text=()):
@@ -114,7 +111,6 @@ STRATEGIES = {
         ("currency", "method", "collected_amount", "refunded_amount", "net_amount"),
         ordering=("currency", "method"), text=(("currency", "group and carry"), ("method", "group and carry")),
     ),
-    "summary": _strategy(AggregationKind.SUM, (), SUMMARY_FIELDS),
     "taken-items": _strategy(
         AggregationKind.GROUP_SUM, ("product_id",), ("product", "issued_quantity"),
         ordering=("-issued_quantity", "product"), text=(("product", "carry display label; distinct products are never merged by name"),),
@@ -122,14 +118,6 @@ STRATEGIES = {
     "damaged-missing": _strategy(
         AggregationKind.GROUP_SUM, ("product_id",), ("product", "damaged_quantity", "missing_quantity"),
         ordering=("product",), text=(("product", "carry; distinct products are never merged by name"),),
-    ),
-    "damaged-lost": _strategy(
-        AggregationKind.GROUP_SUM, ("product_id",), ("product_name", "damaged_quantity", "lost_quantity"),
-        ordering=("product_name",), text=(("product_name", "carry; distinct products are never merged by name"),),
-    ),
-    "qr-scans": _strategy(
-        AggregationKind.GROUP_SUM, ("context",), ("context", "count"),
-        ordering=("context",), text=(("context", "group and carry"),),
     ),
     "recently-added": _strategy(
         AggregationKind.GROUP_SUM, ("product_id",), ("product_name", "created_at", "total_quantity"),
@@ -159,13 +147,6 @@ STRATEGIES = {
             ("settlement_method", "group and carry"),
         ),
     ),
-    "most-lent": _strategy(
-        AggregationKind.ROW_UNION, ("product_id",),
-        ("product_name", "times_lent", "total_quantity_lent"),
-        ordering=("-times_lent", "-total_quantity_lent", "product_name"),
-        limit=LimitSemantics.PER_SPACE_THEN_GLOBAL,
-        text=(("product_name", "carry; products remain distinct even when labels match"),),
-    ),
     "member-activity": _strategy(
         AggregationKind.DISTINCT_PERSON, ("user_id",),
         ("new_members", "active_members", "revoked_members", "pending_requests", "open_invites", "referred_joins", "verified_members"),
@@ -185,18 +166,6 @@ STRATEGIES = {
             # across makerspaces would be meaningless.
             ("series_title", "breakdown-only"), ("series_occurrence_key", "breakdown-only"),
         ),
-    ),
-    "booking-utilization": _strategy(
-        AggregationKind.WEIGHTED_RATE, (),
-        ("booked", "completed", "no_show", "cancelled", "upcoming", "reserved_hours", "completed_hours", "window_hours", "reservation_utilization_percent", "no_show_rate_percent"),
-        breakdown=("space_id", "space_name", "kind", "is_active"), ordering=(),
-        text=(("space_name", "breakdown-only"), ("kind", "breakdown-only"), ("is_active", "breakdown-only")),
-    ),
-    "maintenance-activity": _strategy(
-        AggregationKind.WEIGHTED_RATE, (),
-        ("log_count", "costed_log_count", "total_cost", "average_cost", "last_performed_at", "average_interval_days", "active_schedules", "overdue_schedules"),
-        breakdown=("machine_id", "machine_name", "machine_type", "is_active"), ordering=(),
-        text=(("machine_name", "breakdown-only"), ("machine_type", "breakdown-only"), ("is_active", "breakdown-only"), ("last_performed_at", "latest value survives")),
     ),
     "fablab-health": _strategy(
         AggregationKind.WEIGHTED_RATE, (),

@@ -7,10 +7,11 @@ from itertools import islice
 
 from apps.accounts import rbac
 from apps.hardware_requests.models import HardwareRequest
-from apps.hardware_requests.renewal_workflow import ACTIVE_LOAN_STATUSES
+from apps.integrations.notify import NotificationResult
 from apps.makerspaces.models_loan_policy import MakerspaceLoanPolicy
 from apps.operations.models_reminders import ReminderSchedule
 from apps.operations.reminder_types import ReminderMessage, ReminderSource, ReminderSubject
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 
 def _rows(model, makerspace):
@@ -29,6 +30,8 @@ def _offsets(policy, kind):
 
 
 def _discover(makerspace, now, limit, local_tz, *, kind, source):
+    if limit <= 0:
+        return
     policy = _rows(MakerspaceLoanPolicy, makerspace).first()
     if policy is None:
         return
@@ -109,7 +112,7 @@ def dispatch_reminder(makerspace, reminder, message, now, local_tz):
     # Revalidate after the shared source gate too, just before outbound delivery.
     loan = _current(makerspace, reminder)
     if loan is None:
-        return
+        return NotificationResult(scheduled=False)
     result = deliver_loan_reminder(makerspace, loan, reminder, message, local_tz)
     # Escalations already reserve staff-only envelopes. A legacy feed mirror
     # would create a second staff alert outside that source-backed identity.
@@ -117,12 +120,12 @@ def dispatch_reminder(makerspace, reminder, message, now, local_tz):
         _rows(HardwareRequest, makerspace).filter(pk=loan.pk, return_due_at=reminder.due_at).update(
             return_reminder_sent_at=now,
         )
-    if result is None or result.failed_counts:
+    if result is None:
         # The claim remains permanent even when delivery fails. Preserve that
         # at-most-once rule, but expose the failure to F1 instead of recording success.
-        # None means the adapter itself failed (its savepoint rolled back); nobody
-        # reachable is NOT a failure, exactly as before.
+        # None means the adapter itself failed and rolled back its savepoint.
         raise RuntimeError("Loan reminder delivery failed.")
+    return result
 
 
 LOAN_REMINDER_SOURCES = (

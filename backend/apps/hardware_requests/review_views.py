@@ -37,7 +37,7 @@ class AcceptRequestView(APIView):
         hardware_request = _scoped_request(request.user, pk, rbac.Action.ACCEPT_REQUEST)
         serializer = AcceptRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        # Distinguish "field omitted" (accept all — the Telegram/Django-admin default)
+        # Distinguish "field omitted" (accept all, as in Django admin)
         # from an explicitly-provided map. A provided map is authoritative: items not
         # listed default to 0 in accept_request, so an explicit [] declines everything
         # and hits the all-zero 400 rather than silently accepting the whole request.
@@ -53,7 +53,7 @@ class AcceptRequestView(APIView):
             hardware_request,
             accepted=accepted,
         )
-        return Response(AdminRequestSerializer(updated).data)
+        return Response(AdminRequestSerializer(updated, context={"request": request}).data)
 
 
 class RejectRequestView(APIView):
@@ -74,7 +74,7 @@ class RejectRequestView(APIView):
             hardware_request,
             serializer.validated_data["reason"],
         )
-        return Response(AdminRequestSerializer(updated).data)
+        return Response(AdminRequestSerializer(updated, context={"request": request}).data)
 
 
 def _scoped_request(user, pk, action):

@@ -9,7 +9,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveStaff
-from apps.devices.errors import DeviceErrorSerializer
+from apps.devices.errors import DeviceErrorSerializer, DeviceReportErrorSerializer
+from apps.devices.report_replay import report_acknowledgement
 from apps.devices.serializers_integrations import (
     IntegrationStatusSerializer, JobReportSerializer, QueueSerializer, TypeIntegrationCreateSerializer,
     TypeIntegrationSerializer, TypeIntegrationUpdateSerializer,
@@ -21,15 +22,16 @@ from apps.devices.services_integration_bindings import (
 )
 from apps.devices.integration_access import require_integrations
 from apps.devices.services_integration_reports import job_queue, report_job
-from apps.devices.views_printer_common import SignedDeviceView
+from apps.devices.views_printer_common import REPORT_ERRORS, REPORT_VALIDATION, SignedDeviceView, check_optional_body
 
 OFF = "Not found: the `machines.integrations` capability is off (the default), or the target is outside scope."
 DEVICE_ERRORS = {code: OpenApiResponse(DeviceErrorSerializer, description=text) for code, text in (
     (400, "Invalid payload."), (401, "Authentication/signature/replay refused."),
     (403, "Device revoked or tenant unavailable."), (404, OFF + " Also: the device is not an active printer "
                                                       "bound to a machine whose type has an enabled printer agent."),
-    (409, "Report conflicts with the job: job_unknown, job_conflict, job_not_started, job_not_reported_started, "
-          "or an immutable terminal report changed."),
+    (409, "Report conflicts with the job: job_unknown, job_not_reported_started, job_conflict, job_not_started, "
+          "or printer_conflict for extra fields on a start replay, reuse of the run's terminal key on a start, "
+          "or a changed terminal payload."),
     (423, "Tenant frozen for migration."))}
 STAFF_ERRORS = {code: OpenApiResponse(DeviceErrorSerializer, description=text) for code, text in (
     (400, "Invalid payload or integration_kind_unsupported."), (401, "Not signed in."),
@@ -41,17 +43,23 @@ class DeviceIntegrationQueueView(SignedDeviceView):
     @extend_schema(tags=["Device protocol"], summary="Pull approved jobs for the device's machine type (signed)",
                    request=None, responses={200: QueueSerializer, **DEVICE_ERRORS})
     def get(self, request):
+        require_integrations(request.user.makerspace_id)
+        check_optional_body(request)
         return Response(QueueSerializer(job_queue(request.user)).data)
 
 
 class DeviceIntegrationJobReportView(SignedDeviceView):
     @extend_schema(tags=["Device protocol"], summary="Report a job started, completed or failed (signed)",
-                   request=JobReportSerializer, responses={200: JobSerializer, **DEVICE_ERRORS})
+                   description="A matching retry returns the acknowledgement recorded for that report "
+                               "while the request and printer remain in the current binding's scope.",
+                   request=JobReportSerializer,
+                   responses={200: JobSerializer, **REPORT_ERRORS, 400: REPORT_VALIDATION,
+                              409: OpenApiResponse(DeviceReportErrorSerializer, description=DEVICE_ERRORS[409].description)})
     def post(self, request, pk):
         require_integrations(request.user.makerspace_id)
         serializer = JobReportSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        return Response(JobSerializer(report_job(request.user, pk, serializer)).data)
+        job = report_job(request.user, pk, serializer)
+        return Response(report_acknowledgement(job, serializer.initial_data["event"]))
 
 
 class TypeIntegrationListView(APIView):
@@ -85,6 +93,7 @@ class TypeIntegrationDetailView(APIView):
     @extend_schema(tags=["Devices"], summary="Enable, disable or re-version an integration binding",
                    request=TypeIntegrationUpdateSerializer, responses={200: TypeIntegrationSerializer, **STAFF_ERRORS})
     def patch(self, request, pk):
+        scoped_integration(request.user, pk)
         serializer = TypeIntegrationUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         return Response(TypeIntegrationSerializer(update_integration(request.user, pk, serializer.validated_data)).data)

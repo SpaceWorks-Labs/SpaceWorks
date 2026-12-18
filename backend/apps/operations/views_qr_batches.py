@@ -62,15 +62,17 @@ class QrPrintBatchListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         makerspace_id = self.kwargs["makerspace_id"]
+        gate_local_action(self.request.user, rbac.Action.MANAGE_QR, Makerspace.objects.all(), field="id",
+                          pk=makerspace_id, before=lambda sid: require_module(sid, "qr_print_batches"))
         require_module(makerspace_id, "qr_print_batches")
-        require_action(self.request.user, rbac.Action.MANAGE_QR, makerspace_id)
         return QrPrintBatch.objects.filter(makerspace_id=makerspace_id).order_by("-created_at")
 
     @transaction.atomic
     def create(self, request, *args, **kwargs):
-        makerspace = get_object_or_404(Makerspace, pk=self.kwargs["makerspace_id"])
+        makerspace = gate_local_action(request.user, rbac.Action.MANAGE_QR, Makerspace.objects.all(), field="id",
+                                      pk=self.kwargs["makerspace_id"],
+                                      before=lambda sid: require_module(sid, "qr_print_batches"))
         require_module(makerspace, "qr_print_batches")
-        require_action(request.user, rbac.Action.MANAGE_QR, makerspace.id)
         serializer = QrPrintBatchCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         makerspace = require_module_locked(makerspace, "qr_print_batches")

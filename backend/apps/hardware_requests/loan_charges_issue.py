@@ -17,6 +17,7 @@ from contextlib import contextmanager
 from django.db import transaction
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspace, lock_makerspaces
 from apps.hardware_requests import notifications
 from apps.hardware_requests.loan_charges_common import (
     _get_or_create,
@@ -28,6 +29,7 @@ from apps.hardware_requests.loan_charges_common import (
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.workflow_errors import DepositRequired
 from apps.payments.models import MakerspacePaymentSettings, Payment
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 
 def deposit_quote(request):
@@ -74,7 +76,7 @@ def on_request_issued(request_id, actor):
 def raise_deposit(request_id, actor):
     """Post-commit: raise (or find) the deposit for a loan that was just issued."""
     request = HardwareRequest.objects.select_related("makerspace").filter(pk=request_id).first()
-    if request is None or request.status not in (HardwareRequest.Status.ISSUED, HardwareRequest.Status.PARTIALLY_RETURNED):
+    if request is None or request.status not in ACTIVE_LOAN_STATUSES:
         return None
     with charge_stage(request, actor, "issue", Payment.SubjectType.LOAN_DEPOSIT):
         if loans_enabled(request.makerspace) and not fee_exempt(request):
@@ -86,6 +88,7 @@ def raise_deposit(request_id, actor):
 
 @transaction.atomic
 def _deposit(request, actor, priced):
+    lock_makerspace(request.makerspace_id, role="write", no_key=True)
     # The issue gate runs before evidence IO, so its request snapshot can race a pickup close.
     status = HardwareRequest.objects.select_for_update(no_key=True).filter(
         pk=request.pk, makerspace_id=request.makerspace_id,
@@ -114,7 +117,7 @@ def raise_rental_at_checkout(request_id, actor):
     from apps.hardware_requests.loan_charges_rental import raise_rental
 
     request = HardwareRequest.objects.select_related("makerspace").filter(pk=request_id).first()
-    if request is None or request.status not in (HardwareRequest.Status.ISSUED, HardwareRequest.Status.PARTIALLY_RETURNED):
+    if request is None or request.status not in ACTIVE_LOAN_STATUSES:
         return None
     with charge_stage(request, actor, "issue", Payment.SubjectType.LOAN_RENTAL):
         return raise_rental(request, actor, at="checkout")
@@ -123,7 +126,9 @@ def raise_rental_at_checkout(request_id, actor):
 
 @contextmanager
 def charge_stage(request, actor, stage, subject_type):
+    from rest_framework.exceptions import NotFound
     from apps.audit.models import AuditLog
+    from apps.tenant_migration.gate_errors import SourceMigrationGateError
 
     facts = {"request_id": request.pk, "stage": stage, "subject_type": subject_type}
     marker = dict(makerspace_id=request.makerspace_id, target_type=request._meta.label_lower,
@@ -133,10 +138,17 @@ def charge_stage(request, actor, stage, subject_type):
             yield
             if (loans_enabled(request.makerspace) and not fee_exempt(request)
                     and not AuditLog.objects.filter(action="loan.charge_checked", **marker).exists()):
+                lock_makerspaces((request.makerspace_id,), role="write")
                 audit.record(actor, "loan.charge_checked", makerspace=request.makerspace, target=request, meta=facts)
     except Exception:
         logger.exception("loan_charge_failed", extra=facts)
-        audit.record(actor, "loan.charge_failed", makerspace=request.makerspace, target=request, meta=facts)
-        if stage in ("return", "pickup_close"):
-            audit.record(actor, "loan.close_charges_failed", makerspace=request.makerspace,
-                         target=request, meta=facts)
+        try:
+            with transaction.atomic():
+                lock_makerspaces((request.makerspace_id,), role="write")
+                audit.record(actor, "loan.charge_failed", makerspace=request.makerspace, target=request, meta=facts)
+                if stage in ("return", "pickup_close"):
+                    audit.record(actor, "loan.close_charges_failed", makerspace=request.makerspace,
+                                 target=request, meta=facts)
+        except (NotFound, SourceMigrationGateError):
+            # The unchanged charge state is picked up after the source can admit writes.
+            return

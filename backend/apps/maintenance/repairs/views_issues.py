@@ -15,6 +15,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveStaff
+from apps.core.ascii_int import ascii_int
 
 from . import areas, authority, dispatch as dispatching, photos, services_issues as svc, services_work as work
 from .serializers_actions import (
@@ -50,8 +51,8 @@ class IssueListView(APIView):
         if (value := request.query_params.get("area")) in areas.AREAS:
             rows = rows.filter(area=value)
         for name in ("machine", "product", "asset"):
-            if str(request.query_params.get(name, "")).isdigit():
-                rows = rows.filter(**{f"{name}_id": int(request.query_params[name])})
+            if subject_id := ascii_int(request.query_params.get(name)):
+                rows = rows.filter(**{f"{name}_id": subject_id})
         if request.query_params.get("assigned") == "me":
             rows = rows.filter(authority.assigned_q(request.user))
         # DEEP-UX-4: every state's size under the other filters, for the queue tabs' counts.

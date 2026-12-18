@@ -49,7 +49,9 @@ def due_queryset(queryset, today):
                                             service_request__isnull=True)
     hours = rows.order_by().values("machine_id").annotate(total=Sum("hours")).values("total")
     jobs = rows.filter(source=MachineUsageEntry.Source.TYPED_MANUAL).order_by().values("machine_id").annotate(total=Count("pk")).values("total")
-    service = runs(OuterRef("machine_id"), OuterRef("meter_started_at")).order_by().values("assigned_machine_id")
+    service = runs(OuterRef("machine_id"), OuterRef("meter_started_at")).filter(
+        makerspace_id=OuterRef("machine__makerspace_id"),
+    ).order_by().values("assigned_machine_id")
     minutes = service.annotate(total=Sum("actual_minutes")).values("total")
     service_jobs = service.annotate(total=Count("pk")).values("total")
     queryset = queryset.annotate(

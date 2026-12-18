@@ -75,6 +75,7 @@ class KitTemplateListView(APIView):
     # Explicit IDs: the auto names of this list and the detail GET collide (`_retrieve_2`),
     # which breaks generated native clients.
     @extend_schema(
+        summary="List equipment kits",
         operation_id="api_v1_admin_makerspace_equipment_kits_list",
         parameters=[
             OpenApiParameter("page", int, OpenApiParameter.QUERY, description="One-based page number."),
@@ -94,7 +95,7 @@ class KitTemplateListView(APIView):
         page = KitPage()
         return page.get_paginated_response(KitSummary(page.paginate_queryset(rows, request), many=True).data)
 
-    @extend_schema(request=KitCreateInput, responses={201: KitDetail, **ERRORS})
+    @extend_schema(summary="Create an equipment kit", request=KitCreateInput, responses={201: KitDetail, **ERRORS})
     def post(self, request, makerspace_id):
         maker = _maker(request, makerspace_id, rbac.Action.EDIT_INVENTORY)
         data = KitCreateInput(data=request.data)
@@ -107,7 +108,7 @@ class KitTemplateDetailView(APIView):
     authentication_classes = [SpaceWorksJWTAuthentication]
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(operation_id="api_v1_admin_makerspace_equipment_kit_retrieve",
+    @extend_schema(summary="Get an equipment kit", operation_id="api_v1_admin_makerspace_equipment_kit_retrieve",
                    responses={200: KitDetail, **ERRORS})
     def get(self, request, makerspace_id, kit_id):
         maker = _maker(request, makerspace_id, rbac.Action.VIEW_INVENTORY)
@@ -121,7 +122,7 @@ class KitVersionCreateView(APIView):
     authentication_classes = [SpaceWorksJWTAuthentication]
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(request=KitVersionInput, responses={201: KitDetail, **ERRORS})
+    @extend_schema(summary="Add an equipment kit version", request=KitVersionInput, responses={201: KitDetail, **ERRORS})
     def post(self, request, makerspace_id, kit_id):
         maker = _maker(request, makerspace_id, rbac.Action.EDIT_INVENTORY)
         data = KitVersionInput(data=request.data)
@@ -151,7 +152,7 @@ class KitPublicationView(KitFlagView):
     field = "published_for_contexts"
     serializer_class = KitPublicationInput
 
-    @extend_schema(request=KitPublicationInput, responses={200: KitSummary, **ERRORS})
+    @extend_schema(summary="Set equipment kit publication", request=KitPublicationInput, responses={200: KitSummary, **ERRORS})
     def post(self, request, makerspace_id, kit_id):
         return super().post(request, makerspace_id, kit_id)
 
@@ -160,6 +161,6 @@ class KitArchiveView(KitFlagView):
     field = "archived"
     serializer_class = KitArchiveInput
 
-    @extend_schema(request=KitArchiveInput, responses={200: KitSummary, **ERRORS})
+    @extend_schema(summary="Set equipment kit archive status", request=KitArchiveInput, responses={200: KitSummary, **ERRORS})
     def post(self, request, makerspace_id, kit_id):
         return super().post(request, makerspace_id, kit_id)

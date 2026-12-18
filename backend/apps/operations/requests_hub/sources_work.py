@@ -74,14 +74,15 @@ def _job_row(source_ref):
 MACHINE_JOB = Source(
     key="machine_job", area="machines", statuses=("pending", "accepted"),
     available=lambda actor, space: _jobs_on(space) and rbac.can(actor, A.MANAGE_MACHINES, space.pk),
-    queryset=_manage_jobs, requester="member", due="needed_by", due_is_date=True, search=("title",),
+    queryset=_manage_jobs, requester="member", requester_fallback="requester",
+    due="needed_by", due_is_date=True, search=("title",),
     project=_job_row(lambda: MACHINE_JOB),
 )
 
 JOB_COLLECTION = Source(
     key="job_collection", area="machines", statuses=("completed",),
     available=lambda actor, space: _jobs_on(space) and rbac.can(actor, A.COLLECT_SERVICE_REQUEST, space.pk),
-    queryset=_collect_jobs, requester="member", search=("title",),
+    queryset=_collect_jobs, requester="member", requester_fallback="requester", search=("title",),
     project=_job_row(lambda: JOB_COLLECTION),
 )
 
@@ -124,26 +125,17 @@ REPAIR = Source(
 )
 
 
-def _is_superadmin(actor):
-    from apps.accounts.models import User
-
-    return actor.is_superuser or actor.role == User.Role.SUPERADMIN
-
-
 def _stocktakes(actor, space, now):
-    from apps.operations.models import StocktakeSession
+    from apps.operations.stocktake_discipline import approvable_stocktakes
 
-    rows = rbac.scope_by_action(actor, A.EDIT_INVENTORY, StocktakeSession.objects.filter(
-        makerspace=space, status=StocktakeSession.Status.COMPLETED)).select_related("started_by")
-    # Mirrors `_require_stocktake_approver`: no threshold -> superadmin only; a threshold -> the Space Manager.
-    return rows if _is_superadmin(actor) else rows.filter(variance_threshold__isnull=False)
+    return approvable_stocktakes(actor, space).select_related("started_by")
 
 
 STOCKTAKE = Source(
     key="stocktake", area="lending", statuses=("completed",), created="started_at",
     available=lambda actor, space: (module_enabled(space, "stocktake") and feature_enabled(space, "loans.enabled")
                                     and rbac.can(actor, A.EDIT_INVENTORY, space.pk)
-                                    and (rbac.can(actor, A.MANAGE_MAKERSPACE, space.pk) or _is_superadmin(actor))),
+                                    and rbac.can(actor, A.MANAGE_MAKERSPACE, space.pk)),
     queryset=_stocktakes, requester="started_by",
     project=lambda row, now: hub_row(STOCKTAKE, row, title="", status=row.status, created_at=row.started_at,
                                      requester=row.started_by, now=now, tab="stocktake", filters={"stocktake": row.pk}),

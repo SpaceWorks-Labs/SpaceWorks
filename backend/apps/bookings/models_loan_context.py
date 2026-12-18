@@ -1,8 +1,8 @@
 """Booking-owned association to the core request."""
 from django.db import models
 from django.db.models import Q
+from apps.constants import MAX_SAFE_JSON_INTEGER
 
-MAX_REVISION = 9007199254740991
 
 class BookingLoanContext(models.Model):
     makerspace = models.ForeignKey("makerspaces.Makerspace", on_delete=models.PROTECT)
@@ -16,5 +16,5 @@ class BookingLoanContext(models.Model):
     class Meta:
         constraints = [
             models.CheckConstraint(condition=(Q(active=True, booking__isnull=False) | Q(active=False, booking__isnull=True)), name="booking_loan_context_active_ck"),
-            models.CheckConstraint(condition=Q(revision__gte=1, revision__lte=MAX_REVISION), name="booking_loan_context_revision_ck"),
+            models.CheckConstraint(condition=Q(revision__gte=1, revision__lte=MAX_SAFE_JSON_INTEGER), name="booking_loan_context_revision_ck"),
         ]

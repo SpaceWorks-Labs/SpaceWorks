@@ -101,7 +101,11 @@ def cancel(actor, evidence):
             maker_id = model.objects.values_list("makerspace_id", flat=True).get(pk=evidence["id"])
             assert_write_allowed(maker_id)
             assert_mapped_write_allowed(maker_id)
-            row = model.objects.select_for_update().get(pk=evidence["id"], makerspace_id=maker_id)
+            rows = model.objects.filter(pk=evidence["id"], makerspace_id=maker_id)
+            if kind == "personal":
+                from apps.integrations.reminder_routing import lock_delivery_envelopes
+                lock_delivery_envelopes(rows)
+            row = rows.select_for_update().get()
             expected = _bindings(kind, row)
             if any(evidence[key] != value for key, value in expected.items()):
                 raise ValueError("cancellation_attempt_or_binding_changed")

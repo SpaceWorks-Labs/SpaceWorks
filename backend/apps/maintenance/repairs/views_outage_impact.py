@@ -19,6 +19,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, deny_local
+from apps.machines.serializers_actions import validate_expected_back_at
 
 from . import areas, authority
 from .room_outages import affected_bookings, open_outage
@@ -32,6 +33,9 @@ MAX_ROWS = 200
 class OutageImpactQuery(serializers.Serializer):
     room_id = serializers.IntegerField(min_value=1)
     expected_back_at = serializers.DateTimeField(required=False, allow_null=True, default=None)
+
+    class Meta:
+        validators = [validate_expected_back_at]
 
 
 class AffectedEventSerializer(serializers.Serializer):
@@ -78,7 +82,9 @@ class RoomOutageImpactView(APIView):
         from apps.maintenance.models import RoomOutage
         probe = RoomOutage(makerspace=space, room=room, started_at=timezone.now(),
                            expected_back_at=query.validated_data["expected_back_at"])
-        rows = list(affected_bookings(probe)[:MAX_ROWS])
+        bookings = affected_bookings(probe)
+        rows = list(bookings[:MAX_ROWS])
+        booking_count = len(rows) if len(rows) < MAX_ROWS else bookings.count()
         from apps.bookings.event_labels import event_labels
         labels = event_labels(request.user, space, [row.pk for row in rows])
         events, hidden = {}, 0
@@ -89,7 +95,7 @@ class RoomOutageImpactView(APIView):
                 hidden += 1
         detail = rbac.can(request.user, rbac.Action.MANAGE_BOOKINGS, space.pk)
         return Response(OutageImpactSerializer({
-            "already_out_of_service": open_outage(room) is not None, "booking_count": len(rows),
+            "already_out_of_service": open_outage(room) is not None, "booking_count": booking_count,
             "bookings": [{"id": row.pk, "starts_at": row.starts_at, "ends_at": row.ends_at, "status": row.status}
                          for row in rows] if detail else [],
             "events": list(events.values()), "other_event_bookings": hidden,

@@ -8,10 +8,12 @@ is read through the actor's makerspace scope first.
 
 from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
+from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.fields import DateTimeField
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -43,14 +45,17 @@ def _to_buy(actor, space, issues):
             .prefetch_related("receipts__uploaded_by")}
 
 
-def _payload(lines, issues, *, detail):
+def _payload(lines, issues, *, detail, opening_labels=None):
     out = []
     for line in lines:
         asset = loan_handoff.damaged_asset(line)
-        product = line.request_item.product if line.request_item_id else None
+        labels = opening_labels
+        if labels is None:
+            product = line.request_item.product if line.request_item_id else None
+            labels = {"product_name": getattr(product, "name", ""), "asset_tag": getattr(asset, "asset_tag", "")}
         out.append({"accountability_id": line.pk, "request_item_id": line.request_item_id,
-                    "product_name": getattr(product, "name", ""), "quantity": line.quantity,
-                    "asset_id": getattr(asset, "pk", None), "asset_tag": getattr(asset, "asset_tag", ""),
+                    "product_name": labels["product_name"], "quantity": line.quantity,
+                    "asset_id": getattr(asset, "pk", None), "asset_tag": labels["asset_tag"],
                     "remark": loan_handoff.return_remark(line), "evidence_id": line.evidence_photo_id,
                     "handed_off": line.pk in issues, "issue": issues.get(line.pk) if detail else None})
     return out
@@ -63,14 +68,27 @@ def _context(request, space, lines):
     return _payload(lines, issues, detail=detail), context
 
 
-def _loans(actor, space):
-    """The item manager reads every loan of the space; a request reviewer only the loans
-    whose source they act on (a direct or self-checkout loan needs that source's action)."""
-    from apps.hardware_requests.models import HardwareRequest
-    if loan_handoff.is_manager(actor, space):
-        return HardwareRequest.objects.filter(makerspace=space)
-    from apps.hardware_requests.loan_context_access import authorized_request_queryset
-    return authorized_request_queryset(actor, space)
+def _handoff_issue(issue, receipt):
+    """Project the issue and order as opened by the handoff."""
+    from apps.maintenance.models import IssueReport, WorkOrder
+    from apps.maintenance.views_work_orders import WorkOrderSerializer
+
+    order = None
+    if issue.work_order_id:
+        work = issue.work_order
+        initial = receipt.get("work_order_initial_updated_at")
+        updated_at = parse_datetime(initial) if initial else work.created_at
+        opened = WorkOrder(pk=work.pk, subject_type=work.subject_type, product_id=work.product_id, asset_id=work.asset_id,
+                           title=issue.title.strip(), description=issue.description, created_at=work.created_at,
+                           updated_at=updated_at)
+        serializer = WorkOrderSerializer(opened)
+        serializer.fields.pop("subject_label")
+        order = {**serializer.data, "subject_label": receipt["subject_label"]}
+    return {"id": issue.pk, "state": IssueReport.State.TRIAGED, "title": issue.title,
+            "priority": WorkOrder.Priority.NORMAL, "quote_state": IssueReport.QuoteState.NONE,
+            "quote_amount": None, "quote_currency": "", "payout_entry_id": None, "payout_amount": None,
+            "payout_currency": "", "parts": [], "to_buy_items": [], "work_order": order,
+            "created_at": DateTimeField().to_representation(issue.created_at), "fixed_at": None, "closed_at": None}
 
 
 class LoanRepairsView(APIView):
@@ -79,16 +97,17 @@ class LoanRepairsView(APIView):
     @extend_schema(tags=TAGS, summary="A loan's damaged return lines and their repairs (parts, To-Buy, cost)",
                    responses={200: LoanRepairsSerializer, **ERRORS})
     def get(self, request, makerspace_id, request_id):
-        from apps.hardware_requests.models import HardwareRequest
         space = space_for(request.user, makerspace_id)
         loan_handoff.require_manager(request.user, space)
-        loan = get_object_or_404(_loans(request.user, space), pk=request_id)
+        loan = get_object_or_404(loan_handoff.loans(request.user, space), pk=request_id)
         lines, context = _context(request, space, list(loan_handoff.damaged_lines(space, loan.pk)))
         return Response(LoanRepairsSerializer({"request_id": loan.pk, "lines": lines}, context=context).data)
 
     @extend_schema(tags=TAGS, summary="Hand a damaged return line off to repairs (idempotent per line)",
                    description="A linked loan-to-repair write: requires a staff session, never a bearer token "
-                               "or API client.",
+                               "or API client. For the note's author or a caller allowed to read it, a different "
+                               "note for the same return line returns 409 operation_conflict. An authorized retry "
+                               "returns the original handoff details allowed by current permissions.",
                    request=LoanRepairHandoffSerializer, auth=[{"jwtAuth": []}],
                    responses={201: LoanRepairHandoffResultSerializer, 200: LoanRepairHandoffResultSerializer,
                               **ERRORS})
@@ -101,10 +120,11 @@ class LoanRepairsView(APIView):
         body = LoanRepairHandoffSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         line_id = body.validated_data["accountability_id"]
-        get_object_or_404(_loans(request.user, space), pk=request_id)
-        line = get_object_or_404(loan_handoff.damaged_lines(space, request_id), pk=line_id)
-        issue, created = loan_handoff.hand_off(request.user, space, line.pk, note=body.validated_data["note"])
-        lines, context = _context(request, space, [line])
+        line, issue, created, receipt, detail = loan_handoff.hand_off(
+            request.user, space, request_id, line_id, note=body.validated_data["note"])
+        lines = _payload([line], {line.pk: issue}, detail=False, opening_labels=receipt)
         data = LoanRepairHandoffResultSerializer(
-            {"created": created, "issue_id": issue.pk, "line": lines[0]}, context=context).data
+            {"created": created, "issue_id": issue.pk, "line": lines[0]}).data
+        if detail:
+            data["line"]["issue"] = _handoff_issue(issue, receipt)
         return Response(data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)

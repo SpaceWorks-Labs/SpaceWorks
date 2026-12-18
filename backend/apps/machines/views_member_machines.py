@@ -17,6 +17,7 @@ from apps.openapi_errors import errors
 
 from .models import Machine
 from .serializers_public_machines import PublicMachineSerializer
+from .usage_totals import annotate_machine_usage
 
 
 class MemberMachineSerializer(PublicMachineSerializer):
@@ -54,7 +55,7 @@ class MemberMachineListView(APIView):
             makerspace=membership.makerspace, is_public=True, is_active=True).order_by("name", "pk")
         paginator = PageNumberPagination()
         paginator.page_size = 24
-        page = paginator.paginate_queryset(rows, request, view=self)
+        page = paginator.paginate_queryset(annotate_machine_usage(rows), request, view=self)
         from .tagout import open_map
         context = {"tagouts": open_map(membership.makerspace, [row.pk for row in page])}
         return paginator.get_paginated_response(MemberMachineSerializer(page, many=True, context=context).data)

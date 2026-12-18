@@ -21,8 +21,9 @@ def _command(version=0, **values):
 def seed_l21b(space, manager, hackathon):
     from apps.events.judging.definitions_workflow import save_definition
     from apps.events.judging.options import update
-    space.enabled_features = sorted(set(space.enabled_features or []) | set(FEATURES))
-    space.save(update_fields=["enabled_features"])
+    from ._showcase_people import enable_features
+
+    enable_features(space, FEATURES, manager)
     save_definition(hackathon.pk, actor=manager, kind="prizes", data=_command(
         name="Best build", description="The build the judges would most like to take home.", amount_per_winner="5000.00"))
     from apps.events.judging.models_options import HackathonProgrammeOptions

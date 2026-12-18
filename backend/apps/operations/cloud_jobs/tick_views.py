@@ -1,6 +1,7 @@
 """Internal cron transport. Never mount this URLconf under the full profile."""
 from django.utils.translation import gettext
 import json
+import logging
 
 from django.conf import settings
 from django.http import Http404
@@ -12,8 +13,12 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.admin_api.request_parsing import request_media_type
+
 from .tick_policy import TickRateExceeded, consume_rate, free_profile
 from .tick_service import run_tick
+
+logger = logging.getLogger(__name__)
 
 MAX_TICK_BODY_BYTES = 1024
 
@@ -34,7 +39,7 @@ def empty_tick_body(request):
             return False
         if not body:
             return True
-        return request.content_type == "application/json" and json.loads(body) == {}
+        return request_media_type(request) == "application/json" and json.loads(body) == {}
     except (ValueError, UnicodeError, OSError):
         return False
 
@@ -96,6 +101,7 @@ class FreeTickView(APIView):
         from rest_framework.exceptions import MethodNotAllowed
         if isinstance(exc, MethodNotAllowed):
             return Response({"code": "method_not_allowed", "detail": gettext("Method not allowed.")}, status=405, headers={"Allow": "POST"})
+        logger.error("free_tick_failed", extra={"error_type": type(exc).__name__})
         # Do not disclose SQL, driver messages, DSNs, credentials or adapter text.
         return Response({"code": "tick_unavailable", "detail": gettext("The scheduled tick is unavailable.")}, status=503)
 

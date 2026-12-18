@@ -66,6 +66,7 @@ def _context(actor, **extra):
     return {"request": SimpleNamespace(user=actor), **extra}
 
 
+@transaction.atomic
 def _category(makerspace, actor, name, icon, order):
     serializer = CategoryAdminSerializer(
         data={"name": name, "icon": icon, "display_order": order},

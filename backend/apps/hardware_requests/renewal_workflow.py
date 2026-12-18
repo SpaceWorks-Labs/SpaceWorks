@@ -20,8 +20,8 @@ from apps.makerspaces.local_time import add_local_days
 from apps.makerspaces.models import MakerspaceMembership, MembershipTerm
 from apps.makerspaces.models_loan_policy import MakerspaceLoanPolicy
 from apps.makerspaces.platform import module_enabled
-
-ACTIVE_LOAN_STATUSES = (HardwareRequest.Status.ISSUED, HardwareRequest.Status.PARTIALLY_RETURNED)
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
+from apps.makerspaces.constants import MEMBER_ACCOUNTS_MODULE
 
 
 def _refuse(code, detail):
@@ -32,7 +32,7 @@ def self_renewal_allowed(makerspace, policy):
     """Members self-renew under the membership module, or, for account-only borrowers
     (member accounts on, membership off), only when the Space Manager enabled it (dec 221a)."""
     return module_enabled(makerspace, "membership") or (
-        module_enabled(makerspace, "member_accounts") and policy.account_self_renewal)
+        module_enabled(makerspace, MEMBER_ACCOUNTS_MODULE) and policy.account_self_renewal)
 
 
 def require_self_renewal_allowed(makerspace, policy):

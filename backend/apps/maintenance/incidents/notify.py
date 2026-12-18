@@ -23,13 +23,17 @@ def _version(incident):
 def eligible(envelope):
     from apps.maintenance.models import Incident
 
-    from .scope import incidents_on
+    from .scope import can_read, incidents_on
     from apps.accounts import rbac
     row = rbac.scope_notification_policy(Incident.objects.all(), makerspace_id=envelope.makerspace_id).filter(
         pk=envelope.source_id).first()
-    return bool(row is not None and envelope.audience == "staff" and envelope.event == EVENT
-                and _version(row) == envelope.revision and incidents_on(envelope.makerspace)
-                and row.status in row.OPEN_STATUSES)
+    if (row is None or envelope.audience != "staff" or envelope.event != EVENT
+            or _version(row) != envelope.revision or not incidents_on(envelope.makerspace)
+            or row.status not in row.OPEN_STATUSES):
+        return False
+    # Shared room routing has no account. Personal deliveries use the same area
+    # and machine authority as the incident register.
+    return envelope.recipient_id is None or can_read(envelope.recipient, row)
 
 
 # The area owner's notification feature (the same action matrix staff alerts already use).

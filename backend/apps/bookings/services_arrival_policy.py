@@ -11,6 +11,7 @@ from uuid import uuid4
 from django.utils import timezone
 
 from .exceptions import BookingInvalidTransition
+from apps.bookings.constants import LIVE_BOOKING_STATUSES
 
 
 def arrival_eligible(booking, *, now):
@@ -48,9 +49,9 @@ def prepare_booking_save(booking, kwargs):
     if changed_status and booking.status in ("cancelled", "no_show"):
         require_no_arrival(old)
     if (changed_status and old.status in ("completed", "rejected", "no_show")
-            and booking.status in ("pending", "confirmed")):
+            and booking.status in LIVE_BOOKING_STATUSES):
         raise BookingInvalidTransition(gettext("Terminal bookings cannot be reopened."), code="booking_terminal")
-    # A future BK-B exact restore must not resurrect source credentials/arrival.
+    # Cancellation and exact restore both replace the previous arrival credential.
     rotate = moved or (changed_status and (booking.status == "cancelled" or old.status == "cancelled"))
     if rotate:
         booking.checkin_token = uuid4()

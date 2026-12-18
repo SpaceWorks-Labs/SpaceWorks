@@ -4,7 +4,8 @@ from dataclasses import dataclass
 import logging
 import uuid
 
-import boto3
+from contextlib import closing
+
 from botocore.client import Config
 from botocore.exceptions import BotoCoreError, ClientError
 from django.conf import settings
@@ -178,7 +179,8 @@ def validate_log_document_object(object_key):
             Bucket=settings.AWS_STORAGE_BUCKET_NAME,
             Key=object_key,
         )
-        data = response["Body"].read(settings.MACHINE_DOC_MAX_BYTES)
+        with closing(response["Body"]) as body:
+            data = body.read(settings.MACHINE_DOC_MAX_BYTES)
         stored_content_type = str(response.get("ContentType", "")).lower()
     except (BotoCoreError, ClientError, OSError) as exc:
         raise StorageUnavailable from exc

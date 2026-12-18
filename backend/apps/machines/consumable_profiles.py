@@ -80,15 +80,16 @@ def validate_attributes(value):
     """`{"material": ["PLA", "PETG"], "colour": []}`: an empty list means free text."""
     if not isinstance(value, dict) or set(value) - set(ATTRIBUTES):
         raise ValidationError({"attributes": gettext("Attributes may be material, colour, thickness or size.")})
-    for name, choices in value.items():
+    for choices in value.values():
         if (not isinstance(choices, list) or len(choices) > MAX_CHOICES
                 or any(not isinstance(item, str) or not item.strip() or len(item) > 100 for item in choices)
-                or len({item.casefold() for item in choices}) != len(choices)):
+                or len({item.strip().casefold() for item in choices}) != len(choices)):
             raise ValidationError({"attributes": gettext("Each attribute needs unique choices (up to 100).")})
 
 
 def validate_record_by(value):
-    if not isinstance(value, list) or not value or set(value) - set(RECORDERS) or len(set(value)) != len(value):
+    if (not isinstance(value, list) or not value
+            or any(item not in RECORDERS for item in value) or len(set(value)) != len(value)):
         raise ValidationError({"record_by": gettext("Choose who records the actual: staff, member or adapter.")})
 
 
@@ -101,17 +102,19 @@ def validate_stock_link(unit, pool_unit=None, has_product=False):
 
 def selected_attributes(definition_attributes, given):
     """Check a job's chosen attributes against the definition; returns the cleaned dict."""
-    given = given or {}
+    if given is None:
+        given = {}
     if not isinstance(given, dict) or set(given) - set(definition_attributes or {}):
         raise ValidationError({"attributes": gettext("This consumable does not take those attributes.")})
     cleaned = {}
     for name, value in given.items():
         if not isinstance(value, str) or not value.strip() or len(value) > 100:
             raise ValidationError({"attributes": gettext("Attribute values must be short text.")})
+        value = value.strip()
         choices = definition_attributes[name]
-        if choices and value.casefold() not in {item.casefold() for item in choices}:
+        if choices and value.casefold() not in {item.strip().casefold() for item in choices}:
             raise ValidationError({"attributes": gettext("{name} is not one of the offered choices.").format(name=name)})
-        cleaned[name] = value.strip()
+        cleaned[name] = value
     return cleaned
 
 
@@ -123,9 +126,9 @@ def parse_quantity(value, unit):
         raise ValidationError({"quantity": gettext("Enter a number.")}) from exc
     if isinstance(value, bool) or not quantity.is_finite() or quantity <= 0 or quantity > MAX_QUANTITY:
         raise ValidationError({"quantity": gettext("Enter a positive amount.")})
+    if unit in WHOLE_UNITS and quantity != quantity.to_integral_value():
+        raise ValidationError({"quantity": gettext("Sheets, pieces and uses are whole numbers.")})
     quantity = quantity.quantize(Decimal("0.001"))
     if quantity <= 0:
         raise ValidationError({"quantity": gettext("Enter a positive amount.")})
-    if unit in WHOLE_UNITS and quantity != quantity.to_integral_value():
-        raise ValidationError({"quantity": gettext("Sheets, pieces and uses are whole numbers.")})
     return quantity

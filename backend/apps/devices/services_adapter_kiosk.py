@@ -1,35 +1,26 @@
-"""checkout.kiosk: a device is only a terminal for the EXISTING self-checkout workflow; it bypasses nothing.
-
-A member authenticates at the device (NFC tag, member number + PIN, or member-card QR + PIN: the same resolver,
-lockout and attempt budgets as ``access.authorize``; a card QR alone, or a public card check link, opens nothing).
-That opens a short-lived member session bound to THAT device, binding and
-device key (a cache entry with a hard five-minute expiry: if the cache is lost the session simply ends and the
-member authenticates again, so it fails closed). Every step then delegates to ``hardware_requests``:
-
-* ``scan``     -> the same eligibility rules as the public scanner (`_qr_checkout_eligible`, active-loan check);
-* ``evidence`` -> the normal presigned STAGING upload (the final object key is never client-writable);
-* ``issue``    -> ``self_checkout_workflow.checkout_tool`` (authenticated member, eligible tool, issue evidence,
-                  borrow limits, the lapsed-term and guest-pass rules, audit, charges);
-* ``return``   -> ``self_checkout_workflow.return_tool`` (return photo AND remark, same-requester rule, audit).
-
-This module adds no rule of its own and never touches ``Loan``/``Request`` rows; it cannot issue or return a tool
-without the evidence the workflow demands.
+"""Adapter terminal for the existing self-checkout workflow.
+The member session binds the device, key and binding. Issue and return key on single-use evidence IDs.
 """
 import secrets
+from contextlib import contextmanager
 
 from django.conf import settings
 from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound
 
-from apps.devices.adapter_access import adapter_device, binding_for, require_adapters
+from apps.devices.adapter_access import adapter_device, admit_addressed_binding, locked_report_binding, require_adapters
 from apps.devices.adapters.caps.checkout_kiosk import EVIDENCE, ISSUE, RETURN, SCAN, SESSION_START
+from apps.devices.adapters.schema import errors
+from apps.devices.report_replay import binding_generation, intent_sha256, validation_before_lookup
 from apps.devices.services_adapter_access import log_decision, resolve_member
-from apps.devices.services_adapter_core import AdapterError, audit_adapter, check
+from apps.devices.services_adapter_core import AdapterError, audit_adapter, check, check_storable
 
 KIOSK_SWITCH = "machines.integrations.kiosk"
+CHECKOUT_SWITCH = "inventory.self_checkout"
 SESSION_SECONDS = 300
 KEY = "adapter-kiosk:{}"
 
@@ -48,7 +39,7 @@ def _refusal(exc):
 
 def _space(makerspace_id):
     from apps.makerspaces.guards import require_feature
-    return require_feature(makerspace_id, "inventory.self_checkout")
+    return require_feature(makerspace_id, CHECKOUT_SWITCH)
 
 
 def _denial_code(exc):
@@ -87,8 +78,8 @@ def start(principal, body):
     now = timezone.now()
     refused = None
     with transaction.atomic():
-        device = adapter_device(principal, lock=True)
-        binding = binding_for(device, body["binding_id"], "checkout.kiosk")
+        device = adapter_device(principal, lock=True, child=KIOSK_SWITCH)
+        binding = admit_addressed_binding(device, "checkout.kiosk", body, SESSION_START, label="kiosk session")
         makerspace = _space(device.makerspace_id)
         member, reason = resolve_member(device.makerspace, body["credential"], now, binding=binding)
         if member is not None:
@@ -101,6 +92,7 @@ def start(principal, body):
             sid = secrets.token_hex(16)
             cache.set(KEY.format(sid), {
                 "device_id": str(device.pk), "key_version": device.key_version, "binding_id": str(binding.pk),
+                "binding_generation": binding_generation(binding, device.key_version),
                 "makerspace_id": device.makerspace_id, "user_id": member.pk}, SESSION_SECONDS)
             audit_adapter(device.makerspace, device, "devices.adapter_kiosk_started",
                           meta={"binding_id": str(binding.pk), "member_id": member.pk})
@@ -110,27 +102,36 @@ def start(principal, body):
             "member": {"display_name": member.display_name}}
 
 
-def _session(principal, sid):
+@contextmanager
+def _session(principal, sid, *, handover=False):
     """(device, member, makerspace) of a live session bound to THIS device and key, else 404 (expired or foreign)."""
     require_adapters(principal.makerspace_id, KIOSK_SWITCH)
-    device = adapter_device(principal)
-    data = cache.get(KEY.format(sid))
-    if (not data or data["device_id"] != str(device.pk) or data["key_version"] != device.key_version
-            or data["makerspace_id"] != device.makerspace_id):
-        raise NotFound()
+    check_storable({}, {"sid": sid}, label="path")
     from apps.accounts.models import User
-    member = User.objects.filter(pk=data["user_id"], is_active=True, access_status="active").first()
-    if member is None:
-        cache.delete(KEY.format(sid))
-        raise NotFound()
-    return device, member, _space(device.makerspace_id)
+    with transaction.atomic():
+        # Issue and return acquire FOR UPDATE on the tenant in the core workflow.
+        device = adapter_device(principal, lock=True, mapped_write=True, child=KIOSK_SWITCH, tenant_no_key=not handover)
+        data = cache.get(KEY.format(sid)) if len(sid) <= 32 else None
+        if (not data or data["device_id"] != str(device.pk) or data["key_version"] != device.key_version
+                or data["makerspace_id"] != device.makerspace_id):
+            raise NotFound()
+        binding = locked_report_binding(device, "checkout.kiosk", binding_id=data["binding_id"])
+        generation = data.get("binding_generation")
+        if generation is not None and generation != binding_generation(binding, device.key_version):
+            raise NotFound()
+        member = User.objects.select_for_update(no_key=True).filter(
+            pk=data["user_id"], is_active=True, access_status="active").first()
+        if member is None:
+            cache.delete(KEY.format(sid))
+            raise NotFound()
+        yield device, member, _space(device.makerspace_id)
 
 
 def end(principal, sid):
-    device, member, _space_row = _session(principal, sid)
-    cache.delete(KEY.format(sid))
-    audit_adapter(device.makerspace, device, "devices.adapter_kiosk_ended", meta={"member_id": member.pk})
-    return {"ended": True}
+    with _session(principal, sid) as (device, member, _space_row):
+        cache.delete(KEY.format(sid))
+        audit_adapter(device.makerspace, device, "devices.adapter_kiosk_ended", meta={"member_id": member.pk})
+        return {"ended": True}
 
 
 def scan(principal, sid, body):
@@ -141,18 +142,18 @@ def scan(principal, sid, body):
     from apps.boxes.models import QrCode
     from apps.boxes.qr_lookup import scanned_q
     from apps.hardware_requests.models import PublicToolLoan
-    device, member, makerspace = _session(principal, sid)
-    qr = inventory_qr_codes(QrCode.objects.all()).filter(
-        scanned_q(body["qr_payload"]), makerspace=makerspace, status=QrCode.Status.ACTIVE).first()
-    if qr is None:
-        return {"action": "unknown"}
-    loan = PublicToolLoan.objects.filter(makerspace=makerspace, status=PublicToolLoan.Status.CHECKED_OUT).filter(
-        Q(qr_code=qr) | Q(qr_ids__contains=[qr.id])).first()
-    if loan is not None:
-        mine = loan.requester_id == member.pk
-        return {"action": "return" if mine else "checked_out_by_other", "indicated": mine and _indicate(makerspace, qr)}
-    eligible = _qr_checkout_eligible(qr, require_public=True)
-    return {"action": "checkout" if eligible else "ineligible", "indicated": eligible and _indicate(makerspace, qr)}
+    with _session(principal, sid) as (device, member, makerspace):
+        qr = inventory_qr_codes(QrCode.objects.all()).filter(
+            scanned_q(body["qr_payload"]), makerspace=makerspace, status=QrCode.Status.ACTIVE).first()
+        if qr is None:
+            return {"action": "unknown"}
+        loan = PublicToolLoan.objects.filter(makerspace=makerspace, status=PublicToolLoan.Status.CHECKED_OUT).filter(
+            Q(qr_code=qr) | Q(qr_ids__contains=[qr.id])).first()
+        if loan is not None:
+            mine = loan.requester_id == member.pk
+            return {"action": "return" if mine else "checked_out_by_other", "indicated": mine and _indicate(makerspace, qr)}
+        eligible = _qr_checkout_eligible(qr, require_public=True)
+        return {"action": "checkout" if eligible else "ineligible", "indicated": eligible and _indicate(makerspace, qr)}
 
 
 def _indicate(makerspace, qr):
@@ -195,53 +196,102 @@ def evidence(principal, sid, body):
     check(EVIDENCE, body, label="kiosk evidence")
     from apps.hardware_requests import guest_lending
     from apps.hardware_requests import self_checkout_contact as contact_flow
-    device, member, makerspace = _session(principal, sid)
-    from apps.maker_formats import normalise_declared_mime
-    content_type = normalise_declared_mime(body["content_type"])
-    if content_type not in settings.EVIDENCE_ALLOWED_MIME:  # a typed 400, like artifacts (errors.md)
-        raise AdapterError("content_type_not_allowed", "That content type is not allowed for evidence photos.")
-    cap = settings.EVIDENCE_MAX_BYTES  # the presign's own content-length range; refuse early, not at the PUT
-    if body.get("size_bytes", 0) > cap:
-        raise AdapterError("artifact_too_large", "The photo is larger than this deployment allows.", status_code=413,
-                           max_bytes=cap)
-    guest_lending.admit_self_checkout(makerspace, member, taking=body["evidence_type"] == "issue")
-    response = contact_flow.issue_upload(makerspace, {**body, "content_type": content_type}, uploader=member, actor=member)
-    if response.status_code != 201:
-        raise AdapterError("storage_unavailable", "Evidence storage is unavailable; retry.", status_code=503)
-    return dict(response.data)
-
-
-def _loan_view(loan):
-    return {"status": loan.status, "public_token": str(loan.request.public_token)}
+    with _session(principal, sid) as (device, member, makerspace):
+        from apps.maker_formats import normalise_declared_mime
+        content_type = normalise_declared_mime(body["content_type"])
+        if content_type not in settings.EVIDENCE_ALLOWED_MIME:  # a typed 400, like artifacts (errors.md)
+            raise AdapterError("content_type_not_allowed", "That content type is not allowed for evidence photos.")
+        cap = settings.EVIDENCE_MAX_BYTES  # the presign's own content-length range; refuse early, not at the PUT
+        if body.get("size_bytes", 0) > cap:
+            raise AdapterError("artifact_too_large", "The photo is larger than this deployment allows.", status_code=413,
+                               max_bytes=cap)
+        guest_lending.admit_self_checkout(makerspace, member, taking=body["evidence_type"] == "issue")
+        response = contact_flow.issue_upload(makerspace, {**body, "content_type": content_type}, uploader=member, actor=member)
+        if response.status_code != 201:
+            raise AdapterError("storage_unavailable", "Evidence storage is unavailable; retry.", status_code=503)
+        return dict(response.data)
 
 
 def issue(principal, sid, body):
-    check(ISSUE, body, label="kiosk issue")
-    from apps.hardware_requests import guest_lending, self_checkout_workflow
-    device, member, makerspace = _session(principal, sid)
-    guest_lending.admit_self_checkout(makerspace, member, taking=True)
-    try:
-        loan = self_checkout_workflow.checkout_tool(
-            makerspace, member, body["qr_payload"], evidence_id=body["evidence_id"], remark="", kit_checklist=[])
-    except Exception as exc:  # noqa: BLE001 - typed below; anything else keeps its own handler
-        typed = _refusal(exc)
-        if typed is None:
-            raise
-        raise typed from exc
-    return _loan_view(loan)
+    from apps.hardware_requests import self_checkout_workflow
+    return _handover(
+        principal, sid, body, taking=True,
+        apply=lambda space, member: self_checkout_workflow.checkout_tool(
+            space, member, body["qr_payload"], evidence_id=body["evidence_id"], remark="", kit_checklist=[]),
+    )
 
 
 def return_(principal, sid, body):
-    check(RETURN, body, label="kiosk return")
     from apps.hardware_requests import self_checkout_workflow
-    device, member, makerspace = _session(principal, sid)
+    return _handover(
+        principal, sid, body, taking=False,
+        apply=lambda space, member: self_checkout_workflow.return_tool(
+            space, member, body["qr_payload"], evidence_id=body["evidence_id"], remark=body["remark"],
+            kit_checklist=[]),
+    )
+
+
+def _handover(principal, sid, body, *, taking, apply):
+    schema, label = (ISSUE, "kiosk issue") if taking else (RETURN, "kiosk return")
+    check_storable(schema, body, label=label)
+    from apps.evidence.models import EvidencePhoto
+    from apps.hardware_requests.direct_loan_returns import validate_evidence_upload
+    from apps.hardware_requests.guest_lending import admit_kiosk_issue
+    from apps.hardware_requests.self_checkout_evidence import _public_evidence
+    from apps.hardware_requests.self_checkout_returns import validate_return_remark
     try:
-        loan = self_checkout_workflow.return_tool(
-            makerspace, member, body["qr_payload"], evidence_id=body["evidence_id"], remark=body["remark"],
-            report_problem=False, problem_note="", kit_checklist=[])
+        with validation_before_lookup(lambda: check(schema, body, label=label),
+                                      validate_on_surface_off=True) as require_valid, \
+                _session(principal, sid, handover=True) as (device, member, makerspace):
+            if errors(schema["properties"]["evidence_id"], body.get("evidence_id") if isinstance(body, dict) else None):
+                require_valid()
+            scope = {"session_sha256": intent_sha256(sid), "evidence_id": body["evidence_id"]}
+            intent = intent_sha256([sid, label, body])
+            replay = _handover_receipt(device, member, makerspace, scope, intent)
+            if replay is not None:
+                return replay
+            require_valid()
+            if taking:
+                admit_kiosk_issue(makerspace, member)
+            else:
+                validate_return_remark(body["remark"])
+            kind = EvidencePhoto.EvidenceType.ISSUE if taking else EvidencePhoto.EvidenceType.RETURN
+            photo = _public_evidence(makerspace, member, body["evidence_id"], kind)
+        # Promote outside the tenant lock. Recheck admission and the receipt before attaching.
+        validate_evidence_upload(photo, label="Issue" if taking else "Return")
+        with _session(principal, sid) as (device, member, makerspace):
+            replay = _handover_receipt(device, member, makerspace, scope, intent)
+            if replay is not None:
+                return replay
+            if taking:
+                admit_kiosk_issue(makerspace, member)
+            loan = apply(makerspace, member)
+            audit_adapter(makerspace, device, "devices.adapter_kiosk_handover", target=loan.request, meta={
+                **scope, "intent_sha256": intent, "status": loan.status})
+            return {"status": loan.status, "public_token": str(loan.request.public_token)}
     except Exception as exc:  # noqa: BLE001
         typed = _refusal(exc)
         if typed is None:
             raise
         raise typed from exc
-    return _loan_view(loan)
+
+
+def _handover_receipt(device, member, makerspace, scope, intent):
+    from apps.audit.models import AuditLog
+    from apps.hardware_requests.guest_lending import admit_kiosk_issue
+    from apps.hardware_requests.models import HardwareRequest, PublicToolLoan
+    receipt = AuditLog.objects.filter(
+        makerspace_id=device.makerspace_id, target_type=HardwareRequest._meta.label_lower,
+        actor__isnull=True, action="devices.adapter_kiosk_handover", meta__device_id=str(device.pk),
+        meta__session_sha256=scope["session_sha256"], meta__evidence_id=scope["evidence_id"],
+    ).first()
+    if receipt is None:
+        return None
+    request = HardwareRequest.objects.filter(pk=receipt.target_id, makerspace=makerspace, requester=member).first()
+    if request is None:
+        raise NotFound()
+    if receipt.meta["status"] == PublicToolLoan.Status.CHECKED_OUT:
+        admit_kiosk_issue(makerspace, member, request=request)
+    if receipt.meta["intent_sha256"] != intent:
+        raise AdapterError("operation_conflict", gettext("This operation ID was already used."), status_code=409)
+    return {"status": receipt.meta["status"], "public_token": str(request.public_token)}

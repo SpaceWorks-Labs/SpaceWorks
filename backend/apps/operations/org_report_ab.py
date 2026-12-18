@@ -1,6 +1,11 @@
 """Additive inventory metrics with rate recomputation and explicit dimensions."""
 
 from functools import lru_cache
+from decimal import Decimal
+import logging
+from math import isfinite
+
+logger = logging.getLogger(__name__)
 
 
 # Tenant-owned product/asset IDs remain dimensions: matching labels are not identities.
@@ -36,6 +41,14 @@ RATES = {
 }
 
 
+def _is_number(value):
+    if isinstance(value, Decimal):
+        return value.is_finite()
+    if isinstance(value, float):
+        return isfinite(value)
+    return isinstance(value, int)
+
+
 @lru_cache(maxsize=None)
 def combine_for(key):
     def combine(rows_by_space, *, limit):
@@ -51,11 +64,21 @@ def combine_for(key):
                 row = groups.setdefault(group, {field: source.get(field) for field in dimensions})
                 for field in numeric:
                     value = source.get(field)
-                    if value is not None:
-                        row[field] = row.get(field, 0) + value
+                    if value is None:
+                        continue
+                    if _is_number(value):
+                        current = row.get(field, 0)
+                        row[field] = (Decimal(str(current)) + Decimal(str(value))
+                                      if isinstance(current, Decimal) or isinstance(value, Decimal)
+                                      else current + value)
+                    else:
+                        logger.warning("invalid_org_report_measure", extra={"report_key": key, "field": field})
                 if key == "consumable-pools":
-                    row["_depleted_quantity"] = row.get("_depleted_quantity", 0) + (
-                        source["initial_quantity"] - source["remaining_quantity"])
+                    initial, remaining = source.get("initial_quantity"), source.get("remaining_quantity")
+                    if _is_number(initial) and _is_number(remaining):
+                        row["_depleted_quantity"] = row.get("_depleted_quantity", 0) + Decimal(str(initial)) - Decimal(str(remaining))
+                    else:
+                        logger.warning("invalid_org_report_measure", extra={"report_key": key, "field": "_depleted_quantity"})
                 if source.get("last_activity_at") is not None:
                     row["last_activity_at"] = max(row.get("last_activity_at") or source["last_activity_at"], source["last_activity_at"])
         for row in groups.values():

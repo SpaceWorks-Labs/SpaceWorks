@@ -13,6 +13,7 @@ from apps.inventory.availability_projections import item_outstanding
 from apps.makerspaces.platform import feature_enabled, module_enabled
 
 from .registry import Source, hub_row
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 A = rbac.Action
 
@@ -89,9 +90,9 @@ LOAN_HANDOUT = Source(
 )
 
 LOAN_RETURN = Source(
-    key="loan_return", area="lending", statuses=("issued", "partially_returned"),
+    key="loan_return", area="lending", statuses=ACTIVE_LOAN_STATUSES,
     available=lambda actor, space: _loans_on(space) and rbac.can(actor, A.RETURN_REQUEST, space.pk),
-    queryset=lambda actor, space, now: _requests(actor, A.RETURN_REQUEST, space, ("issued", "partially_returned")),
+    queryset=lambda actor, space, now: _requests(actor, A.RETURN_REQUEST, space, ACTIVE_LOAN_STATUSES),
     project=_project(lambda: LOAN_RETURN, "active", due=True), requester="requester", due="return_due_at",
     search=("items__product__name",),
 )

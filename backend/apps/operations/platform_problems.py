@@ -5,6 +5,7 @@ from apps.operations.cloud_jobs import bounded
 import logging
 
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.makerspaces.servability import servable_queryset
 from apps.operations.platform_checks import PROBLEM_CHECKS, result
@@ -39,7 +40,7 @@ def run_problem_checks():
                 logger.warning("platform_problem_check_unavailable", extra={
                     "check_key": check.key, "error_type": type(exc).__name__,
                 })
-                results.append(result(check.key, "warn", "This check could not be completed.",
+                results.append(result(check.key, "warn", gettext("This check could not be completed."),
                                       f"/m/{space.slug}/admin/settings/health" if space else "/admin/platform",
                                       space.pk if space else None))
     severity = "error" if any(r["status"] == "error" for r in results) else (

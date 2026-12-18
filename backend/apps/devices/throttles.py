@@ -14,8 +14,6 @@ The deployment-wide baseline (``config.throttles``) still counts every request; 
 Rates: ``REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"][scope]`` when the deployment sets one, else the default below;
 a superadmin ``PlatformThrottleRate`` override is honoured from the cached map, as for the baseline.
 """
-from django.core.cache import cache as default_cache
-
 from config.throttles import DeploymentDeviceRateThrottle, DeploymentUserRateThrottle, FixedWindowRateThrottle
 
 
@@ -23,10 +21,10 @@ class _ScopedRateThrottle(FixedWindowRateThrottle):
     default_rate = None
 
     def get_rate(self):
-        from apps.managed_hosting.throttle_rates import CACHE_KEY
+        from apps.managed_hosting.throttle_rates import overrides
 
         try:
-            override = (default_cache.get(CACHE_KEY) or {}).get(self.scope)
+            override = overrides().get(self.scope)
         except Exception:  # noqa: BLE001 - a broken cache must never break request handling
             override = None
         return override or self.THROTTLE_RATES.get(self.scope) or self.default_rate

@@ -22,6 +22,7 @@ from django.db import transaction
 
 from apps.integrations.notification_links import local_link
 from apps.accounts import rbac
+from apps.core.lock_order import lock_makerspaces
 from apps.bookings.models import Booking
 from apps.integrations.destinations import NotificationScope
 from apps.integrations.email_templates import render
@@ -116,8 +117,10 @@ def _emit(row, event, recipient_id, audience, source_kind, rendered):
     from apps.accounts.models import User
     from apps.hardware_requests.notification_projection import addressed_context
     from apps.integrations.notification_outbox import emit
+    from apps.integrations.reminder_routing import lock_delivery_envelopes
     try:
         with transaction.atomic():
+            lock_makerspaces((row.space.makerspace_id,), role="write", serialize=True)
             envelope = emit(makerspace=row.space.makerspace, recipient=User.objects.get(pk=recipient_id), feature="bookings",
                  stream="bookings", event=event, audience=audience,
                  dedup_key=f"bookings:{row.pk}:{event}:{row.calendar_sequence}:{audience}:{recipient_id}",
@@ -128,7 +131,9 @@ def _emit(row, event, recipient_id, audience, source_kind, rendered):
                           "booking_id": row.pk, "space_id": row.space_id, "status": row.status},
                  rendered=rendered)
             if audience == "staff":
-                from apps.integrations.models_contract import NotificationDelivery
+                from apps.integrations.models_contract import NotificationDelivery, NotificationEnvelope
+                lock_delivery_envelopes(envelopes=NotificationEnvelope.objects.filter(
+                    pk=envelope.pk, makerspace_id=envelope.makerspace_id))
                 for channel in ("in_app", "native_push"):
                     NotificationDelivery.objects.get_or_create(envelope=envelope, channel=channel, defaults={
                         "makerspace": row.space.makerspace, "target_key": channel, "provider": "builtin",

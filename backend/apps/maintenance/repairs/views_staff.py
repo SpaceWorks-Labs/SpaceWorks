@@ -17,7 +17,9 @@ from apps.evidence.storage import StorageUnavailable
 from . import areas, authority, photos, service_state
 from .serializers_actions import IssuePhotoUploadResponseSerializer, IssuePhotoUploadSerializer, ServiceStateChangeSerializer
 from .serializers_issues import IssueReportListSerializer
-from .views_common import ERRORS, TAGS, IssuePagination, issue_rows, require_issues, space_for
+from .views_common import (
+    ERRORS, TAGS, IssuePagination, issue_rows, manageable_or_covered_machines, require_issues, space_for,
+)
 
 
 def works_here(actor, space):
@@ -96,21 +98,20 @@ class ServiceStateView(APIView):
                                "with no `issue_id` to change one.",
                    responses={200: ServiceSubjectSerializer(many=True), **ERRORS})
     def get(self, request, makerspace_id):
-        from apps.machines.models import Machine
         space = space_for(request.user, makerspace_id)
         if not (rbac.can(request.user, rbac.Action.SET_SERVICE_STATE, space.pk)
                 or areas.manager_may(request.user, space.pk, "machine")):
             raise PermissionDenied()
         if not (areas.on(space, areas.REPAIRS[areas.MACHINES]) or areas.on(space, areas.MAINTENANCE[areas.MACHINES])):
             areas.refuse(areas.REPAIRS[areas.MACHINES])
-        rows = []
-        for machine in Machine.objects.filter(makerspace=space, is_active=True).select_related("machine_type").order_by("name", "pk"):
-            if len(rows) >= 200:
-                break
-            if authority.may_act_on_subject(request.user, space.pk, rbac.Action.SET_SERVICE_STATE, "machine", machine):
-                rows.append({"subject_type": "machine", "subject_id": machine.pk, "name": machine.name,
-                             "machine_type": machine.machine_type.name, "status": machine.status,
-                             "in_service": machine.status not in ("maintenance", "offline")})
+        machines = manageable_or_covered_machines(request.user, space, rbac.Action.SET_SERVICE_STATE)
+        machines = machines.filter(is_active=True).select_related("machine_type").order_by("name", "pk")[:200]
+        rows = [
+            {"subject_type": "machine", "subject_id": machine.pk, "name": machine.name,
+             "machine_type": machine.machine_type.name, "status": machine.status,
+             "in_service": machine.status not in ("maintenance", "offline")}
+            for machine in machines
+        ]
         return Response(ServiceSubjectSerializer(rows, many=True).data)
 
     @extend_schema(tags=TAGS, summary="Take a machine, item, unit or room in or out of service",
@@ -128,8 +129,8 @@ class ServiceStateView(APIView):
             # a history step injected into another team's (or another type's) issue.
             from .views_common import issue_for
             issue = issue_for(request.user, issue_id)
-            if issue.makerspace_id != space.pk or getattr(
-                    issue, f"{areas.SUBJECT_FIELD[data['subject_type']]}_id", None) != subject.pk:
+            if (issue.makerspace_id != space.pk or issue.subject_type != data["subject_type"] or getattr(
+                    issue, f"{areas.SUBJECT_FIELD[data['subject_type']]}_id", None) != subject.pk):
                 from django.http import Http404
                 raise Http404
         result = service_state.set_state(request.user, space, subject=subject, issue=issue, **data)

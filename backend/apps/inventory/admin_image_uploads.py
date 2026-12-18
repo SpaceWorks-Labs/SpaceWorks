@@ -6,8 +6,10 @@ from django.utils.html import format_html
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
 from apps.audit import services as audit
+from apps.evidence.image_validation import image_mime_from_bytes
 from apps.evidence.storage import StorageUnavailable
 from apps.inventory import public_image_storage
+from apps.maker_formats import normalise_declared_mime
 from apps.makerspaces.admin_upload_limits import validate_admin_uploads
 from apps.makerspaces.limits_uploads import charge_upload
 from django.utils.translation import gettext_lazy
@@ -40,6 +42,16 @@ class PublicImageAdminForm(forms.ModelForm):
                 )
             except DRFValidationError as exc:
                 raise forms.ValidationError(str(exc.detail)) from exc
+            try:
+                detected = image_mime_from_bytes(upload.read())
+            finally:
+                upload.seek(0)
+            if detected != normalise_declared_mime(upload.content_type, cleaned["_image_ext"]):
+                raise forms.ValidationError(
+                    gettext("Uploaded file is not a valid image or its content type does not match."),
+                    code="invalid_image",
+                )
+            cleaned["_image_mime"] = detected
             validate_admin_uploads(cleaned.get("makerspace") or self.instance.makerspace, [upload])
         return cleaned
 
@@ -81,7 +93,7 @@ class PublicImageAdminMixin:
             try:
                 with transaction.atomic():
                     charge_upload(obj.makerspace, len(data))
-                    public_image_storage.put_bytes(key, data, upload.content_type)
+                    public_image_storage.put_bytes(key, data, form.cleaned_data["_image_mime"])
             except StorageUnavailable:
                 # Django admin does not convert save_model() exceptions into form
                 # errors, so raising here would 500. Persist the object's other

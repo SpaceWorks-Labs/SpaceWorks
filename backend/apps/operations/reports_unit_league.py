@@ -15,6 +15,8 @@ computed over those units alone. Members with no unit are in neither league. Arc
 
 from collections import Counter
 
+from django.db.models import Count
+
 from apps.operations.report_types import ReportResult
 from apps.operations.reports_finance_sources import finance_window
 
@@ -37,6 +39,11 @@ def _rollup(paths):
     return totals
 
 
+def _path_counts(rows, path):
+    grouped = rows.order_by().values(path).annotate(total=Count("pk"))
+    return Counter(dict(grouped.values_list(path, "total")))
+
+
 def _tallies(space, actor, date_range):
     """`(units, direct, joined, pending)` -- the visible units and per-unit-path counters."""
     from apps.makerspaces.member_unit_scope import narrow_by_unit_lookup
@@ -49,16 +56,16 @@ def _tallies(space, actor, date_range):
     start, end = finance_window(space, date_range)
     placed = MembershipUnit.objects.filter(makerspace=space, membership__status="active",
                                            membership__track="community")
-    direct = Counter(placed.values_list("unit__path", flat=True))
+    direct = _path_counts(placed, "unit__path")
     joined_rows = placed
     if start is not None:
         joined_rows = joined_rows.filter(membership__created_at__gte=start)
     if end is not None:
         joined_rows = joined_rows.filter(membership__created_at__lt=end)
-    joined = Counter(joined_rows.values_list("unit__path", flat=True))
+    joined = _path_counts(joined_rows, "unit__path")
     waiting = MembershipRequest.objects.filter(makerspace=space, kind="request", state__in=PENDING_STATES,
                                                unit_choice__isnull=False)
-    pending = Counter(waiting.values_list("unit_choice__unit__path", flat=True))
+    pending = _path_counts(waiting, "unit_choice__unit__path")
     return units, direct, joined, pending
 
 

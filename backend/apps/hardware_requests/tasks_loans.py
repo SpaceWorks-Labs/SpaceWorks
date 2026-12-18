@@ -6,6 +6,7 @@ from celery import shared_task
 from django.db.models import CharField, Exists, OuterRef, Q
 from django.db.models.functions import Cast
 from django.utils import timezone
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 
 @shared_task(name="apps.hardware_requests.tasks_loans.sweep_loan_pickups_task")
@@ -29,7 +30,6 @@ def sweep_missing_loan_charges(*, now=None, limit=100, makerspace_id=None):
     from apps.makerspaces.scheduled_scope import live_space_ids
     from apps.operations.cloud_jobs import bounded
     from apps.payments.models import Payment
-    from apps.payments.services_refund_cases import SETTLED
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
     now = now or timezone.now()
@@ -64,7 +64,7 @@ def sweep_missing_loan_charges(*, now=None, limit=100, makerspace_id=None):
                 unsettled = Q(Exists(payment.filter(status=Payment.Status.PENDING)))
                 if stage == "pickup_close":
                     assessed = Exists(logs.filter(action="loan.charge_checked", meta__deposit_release_assessed=True))
-                    unsettled |= Q(Exists(payment.filter(status__in=SETTLED))) & ~assessed
+                    unsettled |= Q(Exists(payment.filter(status__in=PAID_PAYMENT_STATUSES))) & ~assessed
                 missing = ~backoff & unsettled
             else:
                 missing &= ~Exists(payment)

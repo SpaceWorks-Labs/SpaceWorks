@@ -49,6 +49,7 @@ def set_profile(actor, makerspace_id, machine_type_id, config):
         raise PermissionDenied(gettext("Machine type is outside your management scope."))
     with transaction.atomic():
         makerspace = lock_tenant(makerspace_id)
+        authorize_staff(actor, makerspace.pk)
         machine_type = _type(makerspace_id, machine_type_id)
         if not _covers(actor, makerspace_id, machine_type):
             raise PermissionDenied(gettext("Machine type is outside your management scope."))

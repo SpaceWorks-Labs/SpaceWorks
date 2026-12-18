@@ -1,5 +1,7 @@
 """Staff consumables screen API (MI-40): the merged list and the take-and-go use log."""
 
+from collections.abc import Mapping
+
 from django.utils.translation import gettext
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, PolymorphicProxySerializer, extend_schema
@@ -13,10 +15,11 @@ from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.inventory import availability
-from apps.inventory.consumables import consumable_rows
+from apps.inventory.consumables import consumable_item_row, consumable_rows
 from apps.inventory.models import InventoryProduct
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.models import Makerspace
+from apps.constants import MAX_SAFE_JSON_INTEGER
 
 ERRORS = {code: ErrorSerializer for code in (400, 401, 403, 404)}
 
@@ -39,8 +42,8 @@ class ConsumableUseSerializer(serializers.Serializer):
     quantity = serializers.IntegerField(min_value=1, max_value=100000)
     note = serializers.CharField(required=False, allow_blank=True, max_length=200, default="")
     operation_id = serializers.UUIDField(required=False)
-    allocation_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9007199254740991)
-    plan_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9007199254740991)
+    allocation_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=MAX_SAFE_JSON_INTEGER)
+    plan_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=MAX_SAFE_JSON_INTEGER)
 
     def validate(self, attrs):
         linked = any(key in self.initial_data for key in ("operation_id", "allocation_id", "plan_id"))
@@ -103,7 +106,8 @@ class ConsumableUseView(APIView):
     def post(self, request, makerspace_id, pk):
         # A linked operation is a full-session feature, even for malformed inputs.
         # Check authenticated middleware context rather than client-supplied headers.
-        if (any(key in request.data for key in ("operation_id", "allocation_id", "plan_id"))
+        if (isinstance(request.data, Mapping)
+                and any(key in request.data for key in ("operation_id", "allocation_id", "plan_id"))
                 and (getattr(request, "api_client", None) is not None
                      or getattr(request, "person_credential", None) is not None)):
             raise PermissionDenied(gettext("Linked consumable use requires an account session."))
@@ -140,6 +144,5 @@ class ConsumableUseView(APIView):
                 reason=f"Consumable used{': ' + note if note else ''}", actor=request.user)
         except availability.InsufficientStock as exc:
             raise ValidationError({"quantity": str(exc)}) from exc
-        row = next((row for row in consumable_rows(request.user, space)
-                    if row["source"] == "item" and row["id"] == product.pk), None)
+        row = consumable_item_row(request.user, space, product)
         return Response(ConsumableRowSerializer(row).data)

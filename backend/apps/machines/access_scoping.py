@@ -18,7 +18,7 @@ def scope_machines_for_actor(actor, queryset):
     Starts from membership + archived scope (via rbac helpers)."""
     from django.db.models import Q
 
-    if actor is None or not getattr(actor, "is_authenticated", False):
+    if rbac._actor_refused(actor) or not actor.is_active or actor.access_status == User.AccessStatus.SUSPENDED:
         return queryset.none()
 
     manage_scope = rbac.makerspaces_for_action(actor, Action.MANAGE_MACHINES)
@@ -43,12 +43,15 @@ def scope_machines_for_actor(actor, queryset):
         elif tscope:
             q |= Q(machine_type__managing_action=action, makerspace_id__in=tscope)
 
-    member_ms = _active_membership_makerspace_ids(actor)
-    if member_ms:
+    if (
+        getattr(actor, "is_active", False)
+        and getattr(actor, "access_status", None) == User.AccessStatus.ACTIVE
+    ):
+        member_ms = _active_membership_makerspace_ids(actor)
         op_ids = MachineOperator.objects.filter(
             user=actor, machine__makerspace_id__in=member_ms
         ).values_list("machine_id", flat=True)
-        q |= Q(pk__in=list(op_ids))
+        q |= Q(pk__in=op_ids)
 
     return queryset.filter(q).distinct()
 
@@ -61,7 +64,7 @@ def scope_manageable_machines_for_actor(actor, queryset):
     """
     from django.db.models import Q
 
-    if actor is None or not getattr(actor, "is_authenticated", False):
+    if rbac._actor_refused(actor) or not actor.is_active or actor.access_status == User.AccessStatus.SUSPENDED:
         return queryset.none()
 
     queryset = rbac.scope_by_makerspace(actor, queryset)

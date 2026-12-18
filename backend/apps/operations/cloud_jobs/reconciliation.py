@@ -15,9 +15,8 @@ KEY = "notification-contract-outbox"
 def reconcile_outbox(actor, token, evidence_sha256):
     from apps.operations.cloud_quotas.operator import require_operator
     actor = require_operator(actor)
-    if (settings.SPACEWORKS_DEPLOYMENT_MODE != "managed" or
-            settings.SPACEWORKS_DEPLOYMENT_PROFILE != "free"):
-        raise ValueError("free_managed_profile_required")
+    if settings.SPACEWORKS_DEPLOYMENT_MODE != "managed":
+        raise ValueError("managed_profile_required")
     if not isinstance(evidence_sha256, str) or re.fullmatch("[0-9a-f]{64}", evidence_sha256) is None:
         raise ValueError("reconciliation_evidence_digest_invalid")
     attempt = UUID(str(token))

@@ -14,11 +14,14 @@ from django.utils.translation import gettext
 from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.core.lock_order import lock_related_makerspaces
 from apps.accounts import rbac
 from apps.audit import services as audit
+from apps.makerspaces.folded_capabilities import require_capability_locked
 from apps.makerspaces.local_time import to_local
 
 from . import areas, authority
@@ -49,8 +52,8 @@ def create_schedule(actor, space, *, subject_type, subject, description, interva
     from apps.maintenance.models import SubjectMaintenanceSchedule
     if subject_type not in FIELDS:
         raise ValidationError({"subject_type": gettext("Items, units and rooms only; machines keep their own schedules.")})
-    _require_switch(space, subject_type)
-    if subject_type == "inventory_asset":
+    space = require_capability_locked(space.pk, areas.MAINTENANCE[areas.SUBJECT_AREA[subject_type]])
+    if subject_type == "inventory_asset" and subject is not None:
         from apps.maintenance.asset_moves import locked_asset_subject
         subject = locked_asset_subject(space.pk, subject.pk)
     if subject is None or subject.makerspace_id != space.pk:
@@ -70,7 +73,10 @@ def create_schedule(actor, space, *, subject_type, subject, description, interva
 
 @transaction.atomic
 def update_schedule(actor, schedule, *, description=None, interval_days=None, next_due=None, is_active=None):
-    schedule = type(schedule).objects.select_for_update().select_related("makerspace").get(pk=schedule.pk)
+    schedule = lock_related_makerspaces(
+        type(schedule).objects.select_related('makerspace')
+        .filter(pk=schedule.pk), role="write",
+    ).select_for_update(of=('self',)).get()
     _require_switch(schedule.makerspace, schedule.subject_type)
     if not areas.manager_may(actor, schedule.makerspace_id, schedule.subject_type, _subject(schedule)):
         raise PermissionDenied()
@@ -81,9 +87,14 @@ def update_schedule(actor, schedule, *, description=None, interval_days=None, ne
     changed = []
     for name, value in (("description", description), ("next_due", next_due), ("is_active", is_active)):
         if value is not None:
-            setattr(schedule, name, str(value).strip()[:2000] if name == "description" else value)
-            changed.append(name)
-    if interval_days is not None:
+            if name == "description":
+                value = str(value).strip()[:2000]
+                if not value:
+                    raise ValidationError({"description": gettext("Describe the maintenance.")})
+            if getattr(schedule, name) != value:
+                setattr(schedule, name, value)
+                changed.append(name)
+    if interval_days is not None and schedule.interval_days != interval_days:
         schedule.interval_days = _clean_interval(interval_days)
         changed.append("interval_days")
     if changed:
@@ -118,7 +129,10 @@ def run(actor, schedule, *, summary, parts_note="", performed_at=None, cost=None
     from apps.maintenance.models import SubjectMaintenanceLog
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(schedule.makerspace_id)
-    schedule = type(schedule).objects.select_for_update().select_related("makerspace").get(pk=schedule.pk)
+    schedule = lock_related_makerspaces(
+        type(schedule).objects.select_related('makerspace')
+        .filter(pk=schedule.pk), role="write",
+    ).select_for_update(of=('self',)).get()
     _require_switch(schedule.makerspace, schedule.subject_type)
     subject = _subject(schedule)
     if not _may_run(actor, schedule.makerspace_id, schedule.subject_type, subject):
@@ -129,13 +143,17 @@ def run(actor, schedule, *, summary, parts_note="", performed_at=None, cost=None
     if not summary:
         raise ValidationError({"summary": gettext("Say what was done.")})
     performed_at = performed_at or timezone.now()
+    try:
+        next_due = to_local(schedule.makerspace, performed_at).date() + timedelta(days=schedule.interval_days)
+    except OverflowError as exc:
+        raise ValidationError({"interval_days": gettext("The next due date is outside the supported range.")}) from exc
     log = SubjectMaintenanceLog.objects.create(
         makerspace=schedule.makerspace, schedule=schedule, subject_type=schedule.subject_type,
         performed_by=actor, performed_at=performed_at, summary=summary[:4000], parts_note=str(parts_note)[:2000],
         cost=cost, **{FIELDS[schedule.subject_type]: subject})
     from apps.maintenance.ledger import post_subject_log
     post_subject_log(actor, log, _name(subject), method=cost_method, currency=cost_currency)
-    schedule.next_due = to_local(schedule.makerspace, performed_at).date() + timedelta(days=schedule.interval_days)
+    schedule.next_due = next_due
     schedule.save(update_fields=["next_due", "updated_at"])
     audit.record(actor, "maintenance.subject_logged", makerspace=schedule.makerspace, target=log,
                  meta={"log_id": log.pk, "schedule_id": schedule.pk, "subject_type": schedule.subject_type})
@@ -153,10 +171,12 @@ def visible_schedules(actor, space):
     """Item and room schedules this actor manages or covers, while their switch is on."""
     from apps.maintenance.models import SubjectMaintenanceSchedule
     live = {kind for kind in FIELDS if areas.on(space, areas.MAINTENANCE[areas.SUBJECT_AREA[kind]])}
-    manages = {area: rbac.can(actor, areas.MANAGER_ACTION[area], space.pk) for area in (areas.INVENTORY, areas.ROOMS)}
+    managed_kinds = [kind for kind in live if rbac.can(actor, areas.MANAGER_ACTION[areas.SUBJECT_AREA[kind]], space.pk)]
     contact = (authority.contact_for(actor, space.pk)
                if rbac.can(actor, rbac.Action.RUN_MAINTENANCE, space.pk) else None)
-    rows = SubjectMaintenanceSchedule.objects.filter(makerspace=space, subject_type__in=live).select_related(
+    coverage = list(contact.coverage.all()) if contact is not None else []
+    allowed = Q(subject_type__in=managed_kinds) | Q(room_id__in=[row.room_id for row in coverage if row.kind == "room"])
+    if any(row.kind == "inventory" for row in coverage):
+        allowed |= Q(product__makerspace=space) | Q(asset__makerspace=space)
+    return SubjectMaintenanceSchedule.objects.filter(makerspace=space, subject_type__in=live).filter(allowed).select_related(
         "product", "asset", "room").order_by("next_due", "id")[:500]
-    return [row for row in rows if manages[areas.SUBJECT_AREA[row.subject_type]]
-            or authority.covers(contact, row.subject_type, _subject(row))]

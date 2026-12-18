@@ -2,6 +2,8 @@ from django.utils.translation import gettext
 from django.apps import apps
 from django.db import IntegrityError, transaction
 from django.db.models import Q
+from django.http import Http404
+from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.accounts import rbac
@@ -35,7 +37,7 @@ def move_asset_across_makerspaces(
         raise ValidationError(gettext("Destination makerspace must be different."))
 
     dest_makerspace = require_module_locked(dest_makerspace_id, "qr_management")
-    asset = InventoryAsset.objects.select_for_update().get(pk=qr.target_id, makerspace_id=source_makerspace_id)
+    asset = get_object_or_404(InventoryAsset.objects.select_for_update(), pk=qr.target_id, makerspace_id=source_makerspace_id)
     _guard_asset_is_movable(asset, qr)
     schedule_ids = []
     if apps.is_installed("apps.maintenance"):
@@ -52,10 +54,13 @@ def move_asset_across_makerspaces(
     locked_products = {
         product.id: product
         for product in InventoryProduct.objects.select_for_update()
-        .filter(pk__in={source_product_id, *candidate_ids})
+        .filter(Q(pk=source_product_id, makerspace_id=source_makerspace_id)
+                | Q(pk__in=candidate_ids, makerspace_id=dest_makerspace.id))
         .order_by("pk")
     }
-    source_product = locked_products[source_product_id]
+    source_product = locked_products.get(source_product_id)
+    if source_product is None:
+        raise Http404
     dest_product = _resolve_destination_product(
         locked_products,
         dest_makerspace,

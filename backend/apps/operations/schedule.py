@@ -9,11 +9,14 @@ layer; the client groups by `area`. Read-only and window-bounded (at most 62 day
 
 from datetime import date, timedelta
 
+from django.db.models import Q
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.accounts import rbac
 from apps.makerspaces.local_time import local_day_bounds, to_local
 from apps.makerspaces.platform import feature_enabled, module_enabled
+from apps.makerspaces.constants import MACHINES_MAINTENANCE
 
 A = rbac.Action
 MAX_DAYS, MAX_ENTRIES = 62, 500
@@ -72,13 +75,10 @@ def _machine_jobs(actor, space, low, high):
     jobs = role_scope.scoped_service_requests(
         actor, rbac.scope_by_makerspace(actor, MachineServiceRequest.objects.filter(
             makerspace=space, started_at__isnull=False, started_at__lt=high)), [space.pk])
-    out = []
-    for job in jobs.order_by("started_at")[:MAX_ENTRIES]:
-        end = job.completed_at or job.started_at
-        if end >= low:
-            out.append(entry("machine_jobs", "machines", job.pk, f"Job #{job.pk}", job.started_at, end, job.status,
-                             "machines", job=job.pk))
-    return out
+    jobs = jobs.filter(Q(completed_at__gte=low) | Q(completed_at__isnull=True, started_at__gte=low))
+    return [entry("machine_jobs", "machines", job.pk, gettext("Job #{id}").format(id=job.pk),
+                  job.started_at, job.completed_at or job.started_at, job.status, "machines", job=job.pk)
+            for job in jobs.order_by("started_at", "pk")[:MAX_ENTRIES]]
 
 
 def _at_noon(space, day):
@@ -94,11 +94,11 @@ def _maintenance(actor, space, low, high):
     # `high` is the EXCLUSIVE local midnight after the last day, so the last day inside the window is the one holding `high - 1us`.
     first, last = to_local(space, low).date(), to_local(space, high - timedelta(microseconds=1)).date()
     out = []
-    if feature_enabled(space, "machines.maintenance") and rbac.can(actor, A.MANAGE_MACHINES, space.pk):
+    if feature_enabled(space, MACHINES_MAINTENANCE) and rbac.can(actor, A.MANAGE_MACHINES, space.pk):
         fleet = scope_machines_for_actor(actor, Machine.objects.filter(makerspace=space))
         for row in MaintenanceSchedule.objects.filter(machine__in=fleet, is_active=True, next_due__gte=first,
                                                       next_due__lte=last).select_related("machine"):
-            out.append(entry("maintenance", "machines", row.pk, f"Maintenance: {row.machine.name}",
+            out.append(entry("maintenance", "machines", row.pk, gettext("Maintenance: {name}").format(name=row.machine.name),
                              _at_noon(space, row.next_due), _at_noon(space, row.next_due), "due", "machines",
                              machine=row.machine_id))
     for order in visible(actor, space).filter(status__in=("open", "in_progress", "on_hold"), due_on__gte=first,
@@ -107,7 +107,7 @@ def _maintenance(actor, space, low, high):
                          _at_noon(space, order.due_on), order.status, "repairs"))
     if feature_enabled(space, "bookings.room_maintenance") and rbac.can(actor, A.MANAGE_BOOKINGS, space.pk):
         for outage in RoomOutage.objects.filter(makerspace=space, ended_at__isnull=True, started_at__lt=high).select_related("room"):
-            out.append(entry("maintenance", "bookings", outage.pk, f"Outage: {outage.room.name}", outage.started_at,
+            out.append(entry("maintenance", "bookings", outage.pk, gettext("Outage: {name}").format(name=outage.room.name), outage.started_at,
                              outage.expected_back_at or high, "outage", "bookings", space=outage.room_id))
     return out
 

@@ -12,6 +12,7 @@ from django.db import transaction
 from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.evidence.models import EvidencePhoto
 from apps.evidence.storage import evidence_object_key, presigned_upload
@@ -35,13 +36,14 @@ def upload_maximum(makerspace, size_bytes):
         check_upload_size(makerspace, 1)
         maximum = min(maximum, cap)
     if size_bytes is None:
-        for key, used in (("storage", _storage(makerspace)),
-                          ("storage_evidence_bytes", extra_used(makerspace, "storage_evidence_bytes"))):
-            budget = resource_limit(makerspace, key)
-            if budget is not None:
-                # Admit at least one byte through reserve so an exhausted budget
-                # retains its normal combined/class error, without signing.
-                maximum = min(maximum, max(1, budget - used))
+        combined_budget = resource_limit(makerspace, "storage")
+        evidence_budget = resource_limit(makerspace, "storage_evidence_bytes")
+        # A one-byte minimum leaves exhaustion reporting to the reservation service.
+        if combined_budget is not None:
+            maximum = min(maximum, max(1, combined_budget - _storage(makerspace)))
+        if evidence_budget is not None:
+            used = extra_used(makerspace, "storage_evidence_bytes")
+            maximum = min(maximum, max(1, evidence_budget - used))
     return maximum
 
 
@@ -59,7 +61,6 @@ def issue_upload(
     caller is a production presign view that opts its rows into abandoned-upload cleanup.
     """
     from django.conf import settings
-    from apps.makerspaces.models import Makerspace
     from apps.makerspaces.storage_reservations import reserve, cover_authorization
     from apps.evidence.storage import staging_key
 
@@ -70,7 +71,7 @@ def issue_upload(
             "Upload size must be between 1 and {maximum} bytes.").format(maximum=settings.EVIDENCE_MAX_BYTES)})
     object_key = evidence_object_key(makerspace.pk, evidence_type)
     with transaction.atomic():
-        locked = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
+        locked = lock_makerspace(makerspace.pk, role="write", no_key=True)
         maximum = upload_maximum(locked, size_bytes)
         reserve(makerspace.pk, object_key, maximum, bucket=settings.AWS_STORAGE_BUCKET_NAME,
                 staging_key=staging_key(object_key), ttl=settings.EVIDENCE_URL_TTL_SECONDS, kind="evidence")

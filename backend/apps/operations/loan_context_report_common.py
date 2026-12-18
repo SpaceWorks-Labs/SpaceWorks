@@ -5,8 +5,9 @@ from apps.hardware_requests.models import HardwareRequest
 from apps.inventory.availability_projections import outstanding_units, reserved_units
 from .reports_ab_common import calendar_range
 from .reports_common import apply_range
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
-OUTSTANDING = (HardwareRequest.Status.ISSUED, HardwareRequest.Status.PARTIALLY_RETURNED)
+OUTSTANDING = ACTIVE_LOAN_STATUSES
 CLOSED = (HardwareRequest.Status.RETURNED, HardwareRequest.Status.CLOSED_WITH_ISSUE)
 METRIC_FIELDS = (
     "issued_units", "returned_units", "damaged_units", "missing_units",

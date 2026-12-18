@@ -42,8 +42,8 @@ def service_quote(service_request, *, outcome="completed", failure_charge=None, 
                  params={"outcome": outcome, "failure_charge": failure_charge})
 
 
-def create_for_completed_request(service_request, actor):
-    return _raise(service_request, actor, outcome="completed")
+def create_for_completed_request(service_request, actor, *, priced=None):
+    return _raise(service_request, actor, outcome="completed", priced=priced)
 
 
 def create_for_failed_request(service_request, actor, *, failure_charge=None):
@@ -72,10 +72,9 @@ def record_charge_failure(job, actor, stage, *, quote=None, failure_charge=None)
         logger.exception("machine_service_charge_failure_audit_not_recorded", extra={"service_request_id": job.pk})
 
 
-def _raise(service_request, actor, *, outcome, failure_charge=None):
+def _raise(service_request, actor, *, outcome, failure_charge=None, priced=None):
     from apps.payments.pricing.charging import raise_priced
 
-    priced = None
     try:
         with transaction.atomic():
             if service_request.assigned_machine_id is None:
@@ -87,7 +86,8 @@ def _raise(service_request, actor, *, outcome, failure_charge=None):
                 subject_id=service_request.pk).first()
             if existing is not None:
                 return existing
-            priced = service_quote(service_request, outcome=outcome, failure_charge=failure_charge)
+            if priced is None:
+                priced = service_quote(service_request, outcome=outcome, failure_charge=failure_charge)
             payment = raise_priced(
                 priced, makerspace=service_request.makerspace,
                 subject_type=Payment.SubjectType.MACHINE_SERVICE_REQUEST, subject_id=service_request.pk,

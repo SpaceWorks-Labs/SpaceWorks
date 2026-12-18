@@ -1,12 +1,26 @@
 """Staff-only booking projection; scanner projections live on their own surface."""
 
+from django.db.models import Prefetch
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from apps.admin_api.serializers_payment_summary import PaymentSummaryMixin
 from .event_labels import LINKED_EVENT_FIELD
 from apps.machines.serializers_sessions import MachineEventSummarySerializer
 from .models import Booking
+from .models_departure import BookingDepartureEvent
 from .serializers_departure import BookingDepartureSerializer
+
+
+def with_admin_booking_details(rows):
+    """Load the related data used by the staff booking serializer in batches."""
+    from apps.machines.event_use import with_event
+    from .services_restore import annotate_restore_history
+
+    rows = rows.select_related("space__makerspace", "organization_link").prefetch_related(
+        Prefetch("departure_events", queryset=BookingDepartureEvent.objects.select_related("actor")),
+        "issues",
+    )
+    return annotate_restore_history(with_event(rows))
 
 
 class BookingAdminSerializer(PaymentSummaryMixin, serializers.ModelSerializer):

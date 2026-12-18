@@ -14,6 +14,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.devices.adapter_access import HISTORY_SWITCH, adapters_enabled, scoped_binding
+from apps.devices.input_safety import decimal_query_value
 from apps.devices.models import AdapterTelemetryPoint
 
 logger = logging.getLogger(__name__)
@@ -47,7 +48,8 @@ def record_status(binding, payload, observed):
             return
         block = payload.get("telemetry") or {}
         series = {**_numbers("temp", block.get("temperatures")), **_numbers("metric", block.get("metrics"))}
-        _store(binding, series, observed)
+        with transaction.atomic():
+            _store(binding, series, observed)
     except Exception:  # noqa: BLE001 - history must never fail a status report
         logger.warning("adapter telemetry history failed", exc_info=True)
 
@@ -57,7 +59,8 @@ def record_sensor(binding, data, observed):
         if binding is None or "telemetry.history" not in binding.capabilities \
                 or not adapters_enabled(binding.makerspace_id, HISTORY_SWITCH):
             return
-        _store(binding, {f"sensor.{data['sensor']}"[:80]: float(data["value"])}, observed)
+        with transaction.atomic():
+            _store(binding, {f"sensor.{data['sensor']}"[:80]: float(data["value"])}, observed)
     except Exception:  # noqa: BLE001
         logger.warning("adapter sensor history failed", exc_info=True)
 
@@ -84,14 +87,19 @@ def _bucket(ts, seconds):
 def _roll(source, target, cutoff, space_id=None):
     """Fold up to BATCH source rows older than ``cutoff`` into ``target`` buckets (merging), then delete them."""
     scope = AdapterTelemetryPoint.objects.filter(makerspace_id=space_id) if space_id else AdapterTelemetryPoint.objects
-    rows = list(scope.filter(resolution=source, ts__lt=cutoff).order_by("ts")[:BATCH])
-    groups = {}
-    for row in rows:
-        key = (row.binding_id, row.makerspace_id, row.series, _bucket(row.ts, target))
-        sums = groups.setdefault(key, [0.0, row.min, row.max, 0])
-        sums[0] += row.avg * row.n
-        sums[1], sums[2], sums[3] = min(sums[1], row.min), max(sums[2], row.max), sums[3] + row.n
+    candidates = scope.filter(resolution=source, ts__lt=cutoff)
+    batch = list(candidates.order_by("ts", "pk").values_list("pk", "makerspace_id")[:BATCH])
     with transaction.atomic():
+        from apps.core.lock_order import lock_makerspaces
+        lock_makerspaces((tenant_id for _, tenant_id in batch), role="write", serialize=True)
+        # Another sweep might have folded these rows while this one waited for the tenant lock.
+        rows = list(candidates.filter(pk__in=[pk for pk, _ in batch]))
+        groups = {}
+        for row in rows:
+            key = (row.binding_id, row.makerspace_id, row.series, _bucket(row.ts, target))
+            sums = groups.setdefault(key, [0.0, row.min, row.max, 0])
+            sums[0] += row.avg * row.n
+            sums[1], sums[2], sums[3] = min(sums[1], row.min), max(sums[2], row.max), sums[3] + row.n
         for (binding_id, space_id, series, ts), (total, low, high, n) in groups.items():
             current = AdapterTelemetryPoint.objects.select_for_update().filter(
                 binding_id=binding_id, series=series, resolution=target, ts=ts).first()
@@ -138,8 +146,9 @@ def read(actor, binding_id, params):
     since = _when(params.get("since"), "since") or now - timedelta(hours=6)
     until = _when(params.get("until"), "until") or now
     series = params.get("series", "")[:80]
-    resolution = int(params["resolution"]) if str(params.get("resolution", "")).isdigit() \
-        and int(params["resolution"]) in (RAW, MINUTE, QUARTER) else _resolution(since, now, win)
+    resolution = decimal_query_value(params.get("resolution"))
+    if resolution not in (RAW, MINUTE, QUARTER):
+        resolution = _resolution(since, now, win)
     base = AdapterTelemetryPoint.objects.filter(binding=binding)
     names = sorted(base.filter(ts__gte=now - win["quarter"]).values_list("series", flat=True).distinct()[:100])
     points = []
@@ -155,7 +164,10 @@ def _when(raw, name):
     if not raw:
         return None
     from django.utils.dateparse import parse_datetime
-    value = parse_datetime(raw)
+    try:
+        value = parse_datetime(raw)
+    except ValueError:
+        value = None
     if value is None:
         raise ValidationError({name: gettext("Use an ISO 8601 date-time.")})
     return value

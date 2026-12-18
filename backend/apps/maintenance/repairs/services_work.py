@@ -12,7 +12,7 @@
 """
 
 from django.utils.translation import gettext
-from decimal import Decimal, InvalidOperation
+from apps.payments.money_fields import MoneyField
 
 from django.db import transaction
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -116,14 +116,11 @@ def record_part(actor, issue, *, kind, quantity, product_id=None, name=""):
     return part
 
 
-def _amount(value, field="amount"):
+def _amount(value):
     try:
-        amount = Decimal(str(value))
-    except (InvalidOperation, TypeError):
-        raise ValidationError({field: gettext("Enter an amount.")})
-    if not amount.is_finite() or amount < 0 or amount.as_tuple().exponent < -2:
-        raise ValidationError({field: gettext("Enter a positive amount with at most two decimals.")})
-    return amount
+        return MoneyField(min_value=0).run_validation(value)
+    except ValidationError as exc:
+        raise ValidationError({"amount": exc.detail}) from exc
 
 
 @transaction.atomic
@@ -150,6 +147,7 @@ def quote(actor, issue, *, amount, currency, contact_id=None, note=""):
 def decide_quote(actor, issue, *, approve, note=""):
     issue = history.lock(issue)
     _require_manager(actor, issue)  # C-5: the area manager or the Space Manager
+    areas.require(issue.makerspace, areas.REPAIRS[issue.area])
     if issue.quote_state != issue.QuoteState.PENDING:
         raise errors.bad_state("There is no quote waiting for a decision.", "quote_not_pending")
     issue.quote_state = issue.QuoteState.APPROVED if approve else issue.QuoteState.DECLINED
@@ -169,6 +167,7 @@ def record_payout(actor, issue, *, amount, currency, method, reference="", recei
         machine_type_id = areas.machine_type_id(issue)
         if not finance_view(actor, issue.makerspace_id).may_record(domain, machine_type_id):
             raise PermissionDenied(gettext("You cannot record spending in this area."))
+        areas.require(issue.makerspace, areas.REPAIRS[issue.area])
         if issue.quote_state != issue.QuoteState.APPROVED:
             raise errors.quote_not_approved()
         if issue.payout_entry_id:

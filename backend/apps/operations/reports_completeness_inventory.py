@@ -17,6 +17,7 @@ from apps.inventory.models import InventoryProduct
 from apps.makerspaces.anonymous_requesters import anonymous_requester_ids
 from apps.operations.report_types import ReportResult
 from apps.operations.report_money import quantize_report_money
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 VALUATION_FIELDS = ("category", "product", "currency", "total_quantity", "unit_cost", "stock_value")
 UTILISATION_FIELDS = ("category", "products", "total_quantity", "issued_quantity", "reserved_quantity",
@@ -84,15 +85,19 @@ def build_overdue_by_borrower(makerspace_id, *, limit=None, date_range=None, act
         row["max_days_overdue"] = max(row["max_days_overdue"], (now - due_at).days)
 
     requests = HardwareRequest.objects.filter(
-        makerspace_id=makerspace_id, status__in=("issued", "partially_returned"), return_due_at__lt=now,
+        makerspace_id=makerspace_id, status__in=ACTIVE_LOAN_STATUSES, return_due_at__lt=now,
         public_tool_loan__isnull=True).select_related("requester").prefetch_related("items")
+    from apps.makerspaces.member_unit_scope import narrow_user_queryset
+    requests = narrow_user_queryset(requests, actor, makerspace_id, "requester_id", "view_inventory")
     for request in requests.iterator(chunk_size=500):
         if request.requester_id in principals:
             continue
         add(("u", request.requester_id), requester_label(request), request.return_due_at,
             sum(item.issued_quantity or 0 for item in request.items.all()))
-    for loan in PublicToolLoan.objects.filter(makerspace_id=makerspace_id, status=PublicToolLoan.Status.CHECKED_OUT,
-                                              due_at__lt=now).select_related("requester").iterator():
+    loans = PublicToolLoan.objects.filter(makerspace_id=makerspace_id, status=PublicToolLoan.Status.CHECKED_OUT,
+                                         due_at__lt=now).select_related("requester")
+    loans = narrow_user_queryset(loans, actor, makerspace_id, "requester_id", "view_inventory")
+    for loan in loans.iterator():
         if loan.requester_id not in principals:
             add(("u", loan.requester_id), loan.requester.username, loan.due_at, 1)
     rows = sorted(borrowers.values(), key=lambda row: (-row["max_days_overdue"], row["borrower"]))

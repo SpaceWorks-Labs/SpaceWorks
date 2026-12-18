@@ -9,7 +9,7 @@ import logging
 from django.db import transaction
 from django.utils import timezone
 
-from apps.devices.adapter_access import adapter_device, binding_for
+from apps.devices.adapter_access import ACCESS_SWITCH, adapter_device, admit_addressed_binding
 from apps.devices.adapters.caps.access_authorize import REASONS, REQUEST
 from apps.devices.models import AdapterAccessLog, AdapterStatus
 from apps.devices.services_adapter_core import audit_adapter, check
@@ -107,8 +107,8 @@ def authorize(principal, body):
     check(REQUEST, body, label="access request")
     now = timezone.now()
     with transaction.atomic():
-        device = adapter_device(principal, lock=True)
-        binding = binding_for(device, body["binding_id"], "access.authorize")
+        device = adapter_device(principal, lock=True, child=ACCESS_SWITCH)
+        binding = admit_addressed_binding(device, "access.authorize", body, REQUEST, label="access request")
         member, machine, reason = decide(device, binding, body["credential"], now)
         log_decision(device, binding, body["credential"]["type"], member, reason, now)
     allowed = reason == "ok"

@@ -4,10 +4,11 @@ Read-only, no audit, no new availability math: opening hours come from
 `published_open_intervals`, busy time from `confirmed_occupancy` + `occupied_window` (the same
 reads the public availability view uses), and the requested window's verdict from the same
 seams admission calls (`enforce_booking_rules`, `confirmed_overlap`, `admission_status`).
-Pending bookings are listed but hold nothing, exactly as admission treats them. Room outages,
-machine repair and closures are SHOWN as `unavailable` (`busy_overlay`); the readiness preview
-still runs those admission seams.
+Pending event holds appear as tentative busy time. Other pending bookings are listed
+separately. The busy overlay supplies outages, repair windows and closures.
 """
+
+from datetime import timedelta, timezone as dt_timezone
 
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
@@ -25,7 +26,8 @@ from .services_schedule import confirmed_occupancy, confirmed_overlap, occupied_
 def display_range(makerspace, starts_at, ends_at):
     """The whole local day(s) the requested window touches, in the space's timezone."""
     first = local_day_bounds(makerspace, to_local(makerspace, starts_at).date())[0]
-    last = local_day_bounds(makerspace, to_local(makerspace, ends_at).date())[1]
+    last_included = ends_at.astimezone(dt_timezone.utc) - timedelta(microseconds=1)
+    last = local_day_bounds(makerspace, to_local(makerspace, last_included).date())[1]
     return first, max(last, ends_at)
 
 

@@ -78,7 +78,7 @@ def delete_object(object_key):
             _client(), bucket=settings.AWS_STORAGE_BUCKET_NAME, key=object_key
         )
         return True
-    except (BotoCoreError, ClientError, CapabilityError):
+    except (BotoCoreError, ClientError, OSError, ResponseParserError):
         logger.warning("evidence_object_delete_failed")
         return False
 
@@ -113,12 +113,11 @@ def copy_object(source_key, dest_key):
             destination_key=dest_key, max_bytes=settings.EVIDENCE_MAX_BYTES,
             validate=validate,
         )
-    except (BotoCoreError, ClientError, CapabilityError, OSError) as exc:
+    except (BotoCoreError, ClientError, OSError, ResponseParserError, KeyError, TypeError) as exc:
         raise StorageUnavailable from exc
 
 
 def finalize_upload(evidence, max_bytes):
-    from django.db import transaction
     from apps.evidence.finalization_completed import completed_result
 
     if transaction.get_connection().in_atomic_block:
@@ -163,7 +162,7 @@ def presigned_upload(object_key, content_type, max_bytes=None, *, exact_bytes=No
             if not object_key.startswith("evidence/"):
                 cover_authorization(object_key, settings.EVIDENCE_URL_TTL_SECONDS)
             return upload
-        except (BotoCoreError, ClientError, CapabilityError) as exc:
+        except (BotoCoreError, ClientError, OSError, ResponseParserError) as exc:
             raise StorageUnavailable from exc
 
 
@@ -179,18 +178,13 @@ def uses_put_uploads():
 
 
 def validate_evidence_object(object_key):
-    s3 = _client()
-    checkpoint()
     try:
-        head = s3.head_object(Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=object_key)
-        if not isinstance(head, Mapping) or type(head.get("ContentLength")) is not int or head["ContentLength"] < 0:
-            raise StorageUnavailable
-    except ClientError as exc:
-        if exc.response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound"}:
-            raise EvidenceObjectValidationError("missing", "Evidence object was not found.") from None
+        s3 = _client()
+    except (BotoCoreError, ClientError, OSError, ResponseParserError) as exc:
         raise StorageUnavailable from exc
-    except (BotoCoreError, ResponseParserError, KeyError, TypeError, ValueError) as exc:
-        raise StorageUnavailable from exc
+    head = _object_head(object_key, client=s3)
+    if head is None:
+        raise EvidenceObjectValidationError("missing", "Evidence object was not found.")
     size = head["ContentLength"]
     if size == 0:
         raise EvidenceObjectValidationError("empty", "Evidence object is empty.")
@@ -254,42 +248,35 @@ def presigned_get_url(object_key, *, filename=None, content_type=None):
             Params=params,
             ExpiresIn=settings.EVIDENCE_URL_TTL_SECONDS,
         )
-    except (BotoCoreError, ClientError) as exc:
+    except (BotoCoreError, ClientError, OSError, ResponseParserError) as exc:
         raise StorageUnavailable from exc
 
 
 def object_exists(object_key):
-    try:
-        checkpoint()
-        _client().head_object(
-            Bucket=settings.AWS_STORAGE_BUCKET_NAME,
-            Key=object_key,
-        )
-    except ClientError as exc:
-        status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
-        code = exc.response.get("Error", {}).get("Code")
-        if status == 404 or code in {"404", "NoSuchKey", "NotFound"}:
-            return False
-        raise StorageUnavailable from exc
-    except BotoCoreError as exc:
-        raise StorageUnavailable from exc
-    return True
+    return _object_head(object_key) is not None
 
 
 def object_size(object_key):
+    head = _object_head(object_key)
+    return head["ContentLength"] if head is not None else None
+
+
+def _object_head(object_key, *, client=None):
     try:
         checkpoint()
-        response = _client().head_object(
+        response = (client if client is not None else _client()).head_object(
             Bucket=settings.AWS_STORAGE_BUCKET_NAME,
             Key=object_key,
         )
     except ClientError as exc:
         status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
         code = exc.response.get("Error", {}).get("Code")
-        if status == 404 or code in {"404", "NoSuchKey", "NotFound"}:
+        if code in {"404", "NoSuchKey", "NotFound"} or (not code and status == 404):
             return None
         raise StorageUnavailable from exc
-    except BotoCoreError as exc:
+    except (BotoCoreError, OSError, ResponseParserError) as exc:
         raise StorageUnavailable from exc
-
-    return int(response["ContentLength"])
+    size = response.get("ContentLength") if isinstance(response, Mapping) else None
+    if type(size) is not int or size < 0:
+        raise StorageUnavailable("Evidence object size is invalid.")
+    return response

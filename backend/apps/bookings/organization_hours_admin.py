@@ -7,6 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from apps.encryption.write_fence import assert_mapped_write_allowed
 
@@ -44,6 +45,7 @@ def update_allowance(makerspace, organization, actor, *, allowance_minutes=None,
     """Create or change the base allowance. Takes effect for bookings made from now on; held hours stay held."""
     with transaction.atomic():
         assert_mapped_write_allowed(makerspace.pk)
+        lock_makerspaces((makerspace.pk,), role="write")
         row = OrganizationHoursAllowance.objects.select_for_update().filter(
             makerspace=makerspace, organization=organization).first()
         previous = (row.allowance_minutes, row.period) if row else (0, OrganizationHoursAllowance.Period.NONE)
@@ -93,6 +95,7 @@ def adjust(makerspace, organization, actor, *, entry, minutes, reason):
         raise ValidationError({"minutes": gettext("Enter a non-zero number of minutes.")})
     with transaction.atomic():
         assert_mapped_write_allowed(makerspace.pk)
+        lock_makerspaces((makerspace.pk,), role="write")
         allowance = OrganizationHoursAllowance.objects.select_for_update().filter(
             makerspace=makerspace, organization=organization).first()
         if allowance is None:

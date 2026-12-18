@@ -178,6 +178,13 @@ class ReportScheduleSerializer(serializers.ModelSerializer):
         filters = attrs.get("filters", getattr(current, "filters", {}))
         from .report_subjects import reject_aggregate
         reject_aggregate(filters)
+        from datetime import date
+        from .report_request_contract import validate_report_dates
+        validate_report_dates(
+            date.fromisoformat(filters["start"]) if filters.get("start") else None,
+            date.fromisoformat(filters["end"]) if filters.get("end") else None,
+            report_key,
+        )
         if set(filters) - (allowed_report_filters(report_key) | {"window_days"}):
             raise serializers.ValidationError({"filters": gettext("Unsupported filters for this report.")})
         condition = attrs.get("condition", getattr(current, "condition", {}))

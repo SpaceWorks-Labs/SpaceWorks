@@ -20,6 +20,7 @@ class ExternalQrAssignSerializer(serializers.Serializer):
     asset_id = serializers.IntegerField(required=False, min_value=1, max_value=9223372036854775807)
     create_product = serializers.DictField(
         required=False,
+        allow_empty=False,
         help_text=(
             "Create a quantity-tracked product (same fields as the admin inventory create "
             "route) and link the code to it in one transaction."

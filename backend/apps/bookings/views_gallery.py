@@ -13,6 +13,7 @@ from apps.evidence.storage import StorageUnavailable
 
 from . import booking_authority, services_gallery, storage
 from .serializers_admin import SpaceImagePresignRequestSerializer, SpaceImagePresignResponseSerializer
+from .services_images import cleanup_unattached_space_image
 from .views_admin_space_detail import IMAGE_ERROR_RESPONSES
 
 
@@ -79,10 +80,10 @@ class SpacePhotoListView(APIView):
         try:
             result = storage.finalize_upload(key)
             if result.status != "ok":
-                services_gallery.cleanup_unattached(key)
+                cleanup_unattached_space_image(space, object_key=key, storage=storage)
                 raise ValidationError({"object_key": storage.finalize_error_message(result)})
             if not storage.sniff_is_valid_image(key):
-                services_gallery.cleanup_unattached(key)
+                cleanup_unattached_space_image(space, object_key=key, storage=storage)
                 raise ValidationError({"object_key": gettext("Uploaded file is not a valid image.")})
         except StorageUnavailable:
             return storage_unavailable_response()
@@ -90,7 +91,7 @@ class SpacePhotoListView(APIView):
             photo = services_gallery.attach_photo(space, actor=request.user, object_key=key, size_bytes=result.size,
                                                   caption=body.validated_data["caption"])
         except Exception:
-            services_gallery.cleanup_unattached(key)
+            cleanup_unattached_space_image(space, object_key=key, storage=storage)
             raise
         return Response(SpacePhotoSerializer(photo).data, status=status.HTTP_201_CREATED)
 

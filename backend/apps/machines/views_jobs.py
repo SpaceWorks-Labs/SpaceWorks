@@ -1,5 +1,6 @@
 """The uniform "Request a job" routes (#140/#141): types, uploads, submit, and my jobs."""
 
+from django.db import transaction
 from django.db.models import Q
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import serializers, status
@@ -17,7 +18,7 @@ from apps.machines.serializers_jobs import (
     JobSubmitSerializer, JobTypeSerializer, JobUploadSerializer, MemberJobSerializer,
 )
 from apps.machines.views_service_cancel import _owned, _require_owner_session
-from apps.makerspaces.guards import require_module_for_servable
+from apps.makerspaces.guards import require_module_for_servable, require_module_locked
 from apps.makerspaces.lookup import get_public_makerspace
 from apps.makerspaces.servability import servable_queryset
 
@@ -96,10 +97,14 @@ class PublicJobUploadView(APIView):
         payload = JobUploadSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
-        queue = job_intake.resolve_queue(space, data["queue_id"])
-        job_intake.require_member_job_gate(space, request.user, queue.machine_type)
-        upload, presigned, accepts = stage_job_file(queue, request.user, filename=data["filename"],
-                                                    content_type=data["content_type"], kind=data["kind"], **({"size": data.get("size")} if data.get("size") is not None else {}))
+        with transaction.atomic():
+            space = require_module_locked(space.pk, "machine_service")
+            queue = job_intake.resolve_queue(space, data["queue_id"])
+            job_intake.require_member_job_gate(space, request.user, queue.machine_type)
+            upload, presigned, accepts = stage_job_file(
+                queue, request.user, filename=data["filename"], content_type=data["content_type"],
+                kind=data["kind"], size=data.get("size"),
+            )
         return Response({"file_id": upload.pk, "upload": presigned, **accepts}, status=status.HTTP_201_CREATED)
 
 
@@ -149,9 +154,13 @@ class MemberJobListView(APIView):
     def get(self, request):
         user = _require_owner_session(request)
         rows = _member_rows(user)
-        if (space := request.query_params.get("makerspace")) and str(space).isdigit():
-            rows = rows.filter(makerspace_id=int(space))
-        return Response(_render(rows.order_by("-created_at")[:100], user, many=True))
+        space = request.query_params.get("makerspace", "")
+        if space.isdecimal():
+            digits = space.lstrip("0") or "0"
+            rows = rows.none() if len(digits) > 19 else rows.filter(makerspace_id=int(digits))
+        response = Response(_render(rows.order_by("-created_at", "-pk")[:100], user, many=True))
+        response["Cache-Control"] = "no-store"
+        return response
 
 
 class MemberJobDetailView(APIView):

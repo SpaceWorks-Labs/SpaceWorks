@@ -10,6 +10,7 @@ from apps.inventory.models_equipment_proposals import (
 )
 from apps.makerspaces.guards import require_feature
 from django.utils.translation import gettext
+from apps.constants import MAX_SAFE_JSON_INTEGER
 
 
 def create_plan_locked(*, makerspace, borrower, actor, kit_id, version_number):
@@ -27,9 +28,9 @@ def create_plan_locked(*, makerspace, borrower, actor, kit_id, version_number):
     ).first()
     if version is None:
         raise ValidationError(gettext("Kit is unavailable."))
-    if not isinstance(version.lines, list) or any(
+    if not isinstance(version.lines, list) or not 1 <= len(version.lines) <= 50 or any(
         not isinstance(line, dict) or type(line.get("product_id")) is not int
-        or not 0 < line["product_id"] <= 9007199254740991 for line in version.lines
+        or not 0 < line["product_id"] <= MAX_SAFE_JSON_INTEGER for line in version.lines
     ):
         raise ValidationError(gettext("Kit is unavailable."))
     ids = [line["product_id"] for line in version.lines]

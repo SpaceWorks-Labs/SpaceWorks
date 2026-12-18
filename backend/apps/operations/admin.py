@@ -1,5 +1,7 @@
 from django.contrib import admin
 from django.contrib import messages
+from django.contrib.admin.utils import unquote
+from django.core.exceptions import PermissionDenied
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.shortcuts import redirect
 from rest_framework.exceptions import ValidationError as DRFValidationError
@@ -87,6 +89,8 @@ class StockTransferAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
         return False
 
     def add_transfer_view(self, request):
+        if not self.has_add_permission(request):
+            raise PermissionDenied
         form = StockTransferAdminForm(request.POST or None)
         if request.method == "POST" and form.is_valid():
             makerspace = form.cleaned_data["source_makerspace"]
@@ -208,10 +212,12 @@ class StocktakeSessionAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
             self.message_user(request, f"{success_label} {success_count} stocktake(s).", level=messages.SUCCESS)
 
     def count_line_view(self, request, object_id):
-        stocktake = self.get_queryset(request).filter(pk=object_id).first()
+        stocktake = self.get_object(request, unquote(object_id))
         if stocktake is None:
-            self.message_user(request, "Stocktake was not found.", level=messages.ERROR)
+            self.message_user(request, gettext_lazy("Stocktake was not found."), level=messages.ERROR)
             return redirect(reverse("admin:operations_stocktakesession_changelist"))
+        if not self.has_change_permission(request):
+            raise PermissionDenied
         try:
             require_module(stocktake.makerspace, "stocktake")
         except SurfaceOff as exc:

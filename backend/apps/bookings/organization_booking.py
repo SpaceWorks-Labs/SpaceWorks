@@ -28,11 +28,13 @@ def organization_bookings_on(makerspace):
     return feature_enabled(makerspace, FEATURE)
 
 
-def _validated(space, organization, contact):
+def validate_organization_contact(space, organization, contact):
     from apps.organizations.derived_membership import is_org_member
     from apps.organizations.models import OrganizationMakerspace
-    if not organization.is_active or not OrganizationMakerspace.objects.filter(
-            organization=organization, makerspace_id=space.makerspace_id).exists():
+    if not organization_bookings_on(space.makerspace):
+        raise feature_off(FEATURE)
+    if not OrganizationMakerspace.objects.filter(
+            organization=organization, organization__is_active=True, makerspace_id=space.makerspace_id).exists():
         raise ValidationError({"organization_id": gettext("This organization is not linked to this space.")})
     # Decision 293/295: an organization workspace's own members are members of the organization.
     if not is_org_member(contact, organization):
@@ -62,7 +64,7 @@ def book_for_organization(actor, space, organization, contact, **booking_values)
     if actor is None:
         raise PermissionDenied()
     locked = BookableSpace.objects.select_related("makerspace").get(pk=space.pk)
-    _validated(locked, organization, contact)
+    validate_organization_contact(locked, organization, contact)
     with transaction.atomic():
         return services.create_booking(
             locked, member=contact, actor=actor, organization=organization, **booking_values)

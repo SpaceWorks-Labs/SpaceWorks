@@ -3,7 +3,11 @@ import json
 from pathlib import Path
 import uuid
 
+import logging
+
 from django.core.management.base import BaseCommand, CommandError
+
+logger = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):
@@ -40,6 +44,9 @@ class Command(BaseCommand):
             from apps.backup.managed.capture import capture_pause
             with deployment_operation_lock() as guard, operation_guard(guard), capture_pause(uuid.uuid4()):
                 cancel(actor, evidence)
-        except Exception:
+        except Exception as exc:
+            logger.warning("cloud_command_refused", extra={
+                "command": "cancel_cloud_delivery", "error_type": type(exc).__name__,
+            })
             raise CommandError("Cancellation refused; review the exact intent, attempt and binding hashes, then prove writer drain.") from None
         self.stdout.write("Unknown attempt cancelled for future replay; provider acceptance remains unknown and allowances stay charged.")

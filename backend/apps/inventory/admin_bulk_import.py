@@ -82,7 +82,7 @@ def bulk_import_view(model_admin, request):
             except SurfaceOff as exc:
                 form.add_error(None, exc.message)
             else:
-                preview = bulk_import.preview_import(makerspace, rows, {})
+                preview = bulk_import.preview_import(makerspace, rows, {}, actor=request.user)
                 request.session[SESSION_KEY] = {
                     "makerspace_id": makerspace.id,
                     "rows": rows,

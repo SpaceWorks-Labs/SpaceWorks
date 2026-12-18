@@ -26,7 +26,7 @@ class StrictFieldsSerializer(serializers.Serializer):
         unexpected = set(data) - set(self.fields)
         if unexpected:
             raise serializers.ValidationError(
-                {field: "Unexpected field." for field in sorted(unexpected)}
+                {field: gettext("Unexpected field.") for field in sorted(unexpected)}
             )
         return super().to_internal_value(data)
 
@@ -134,7 +134,7 @@ class EmptyActionSerializer(serializers.Serializer):
         value = super().to_internal_value(data)
         if data:
             raise serializers.ValidationError(
-                {field: "Unexpected field." for field in data}
+                {field: gettext("Unexpected field.") for field in sorted(data)}
             )
         return value
 

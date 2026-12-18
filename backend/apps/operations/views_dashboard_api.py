@@ -102,10 +102,11 @@ class DashboardView(APIView):
             )
         )
         if rbac.can(request.user, rbac.Action.RECORD_PAYMENT, makerspace.id):
+            from apps.payments.area_queue import area_payments
             from apps.payments.models import Payment
 
-            counts["payments_to_record"] = rbac.scope_by_makerspace(
-                request.user, Payment.objects.filter(makerspace=makerspace, status=Payment.Status.PENDING),
+            counts["payments_to_record"] = area_payments(
+                request.user, makerspace.pk, status=Payment.Status.PENDING,
             ).count()
         from .dashboard_attention import build_attention
         counts["attention"] = build_attention(request.user, makerspace)

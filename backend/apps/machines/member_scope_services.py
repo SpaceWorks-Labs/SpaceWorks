@@ -8,7 +8,8 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from apps.accounts import rbac
 from apps.accounts.rbac_roles import additional_roles_prefetch, membership_roles
 from apps.audit import services as audit
-from apps.makerspaces.models import Makerspace, MakerspaceMembership
+from apps.core.lock_order import enter_pii_fence, lock_makerspace
+from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.role_authority import _locked_actor_actions
 
 from .member_scope_errors import MemberMachineScopeConflict
@@ -79,7 +80,9 @@ def set_member_machine_scope(*, makerspace, membership, actor, machine_type_ids=
     Replace-only for each list given; a list left as ``None`` is kept as it is. The reach
     is the union of the types and the machines; nothing listed reaches nothing.
     """
-    makerspace = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
+    if notify:
+        enter_pii_fence((makerspace.pk,))
+    makerspace = lock_makerspace(makerspace.pk, role="write", no_key=True)
     membership = (
         MakerspaceMembership.staff_tracks.select_for_update(of=("self",))
         .select_related("assigned_role").prefetch_related(additional_roles_prefetch())

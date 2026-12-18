@@ -2,10 +2,11 @@
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 from apps.accounts.account_kind_guards import require_member_account
 from apps.accounts.account_obligations import lock_obligation_owner
 from apps.makerspaces import limits
-from apps.machines.access_grants import require_quiz_pass, require_type_access
+from apps.machines.access_grants import require_access, require_type_access
 from apps.machines.metering import MeteringUnit
 from apps.machines.models import MachineServiceRequest, ServiceQueue, get_or_create_default_bucket
 from apps.machines.models_service_requests import accepts_queued_requests, prior_reprint
@@ -42,30 +43,28 @@ def _check_printer_capacity(makerspace, machine_type):
 
 
 def submit(bucket_or_machine, requester, *, requester_name, contact_email, contact_phone, title, description="", source_link="", actor=None, member=None, capability_payload=None, certification_override_reason=""):
-    """Create a pending legacy bucket request or unassigned pooled request."""
     require_member_account(requester)
     if member is not None:
         require_member_account(member)
     with transaction.atomic():
         _assert_submission_write_allowed(bucket_or_machine)
-        # Makerspace fence FIRST, then the queue / bucket machine: the same order as the
-        # device printer adapter (makerspace -> ... -> request -> machine), so submit can
-        # never close a submit/device/request->queue lock cycle.
+        # Hold tenant and owner authority before the queue or bucket machine.
         _require_module(_submission_makerspace_id(bucket_or_machine), locked=True)
-        target = _locked_submission_target(bucket_or_machine) if isinstance(bucket_or_machine, ServiceQueue) else _locked_submission_machine(bucket_or_machine)
-        makerspace = target.makerspace
-        machine_type = target.machine_type if isinstance(target, ServiceQueue) else target.machine_type
-        _validate_capability_payload(machine_type, capability_payload or {}, makerspace)
-        # Member-attributed submissions need machine access. Staff can still submit jobs they will operate.
-        if member is not None:
-            require_type_access(member, makerspace, machine_type)
-            if not isinstance(target, ServiceQueue):
-                require_quiz_pass(member, target)
         owner = lock_obligation_owner(member if member is not None else requester)
         if member is not None:
             member = owner
         else:
             requester = owner
+        target = _locked_submission_target(bucket_or_machine) if isinstance(bucket_or_machine, ServiceQueue) else _locked_submission_machine(bucket_or_machine)
+        makerspace = target.makerspace
+        machine_type = target.machine_type
+        _validate_capability_payload(machine_type, capability_payload or {}, makerspace)
+        # Member-attributed submissions need machine access. Staff can still submit jobs they will operate.
+        if member is not None:
+            if isinstance(target, ServiceQueue):
+                require_type_access(member, makerspace, machine_type)
+            else:
+                require_access(member, target)
         limits.check_quota(makerspace, "machine_service_open", adding=1)
         limits.check_quota(makerspace, "machine_service_submit", adding=1)
         _check_printer_capacity(makerspace, machine_type)
@@ -228,7 +227,7 @@ def fail(service_request, actor, *, reason, percent_complete, actual_minutes, co
             else:
                 expected = locked.planned_grams * locked.fail_percent_complete / 100
                 reconcile_request(locked, actor, actual_grams=expected if actual_grams is None else actual_grams,
-                                  reason=locked.reason)
+                                  actual_quantity=actual_quantity, reason=locked.reason)
             locked.refresh_from_db()
             locked.actual_minutes = _minutes(actual_minutes, "actual_minutes")
             locked.fail_percent_complete = _percent(percent_complete)
@@ -256,14 +255,19 @@ def create_reprint(service_request, actor, *, key=None):
         _assert_request_write_allowed(service_request)
         assert_write_allowed(service_request.makerspace_id)
         _require_module(service_request.makerspace_id, locked=True)
+        candidate = MachineServiceRequest.objects.select_related("member", "requester").get(pk=service_request.pk)
+        owner = lock_obligation_owner(candidate.member or candidate.requester)
         original = _locked_request(service_request)
-        lock_obligation_owner(original.member if original.member_id else original.requester)
+        if (original.member_id or original.requester_id) != getattr(owner, "pk", None):
+            raise ServiceInvalidTransition(gettext("Write scope changed. Retry the whole command."))
         if original.status not in {MachineServiceRequest.Status.FAILED, MachineServiceRequest.Status.COMPLETED, MachineServiceRequest.Status.COLLECTED}:
             raise ServiceInvalidTransition("Only terminal service requests can be reprinted.")
         root = original.reprint_of or original
         if key is not None and (prior := prior_reprint(original, root, key)) is not None:
             return prior
         target = _lock_scope(original)
+        if key is None and (prior := prior_reprint(original, root, None)) is not None:
+            return prior
         if not (target.is_active if original.queue_id else accepts_queued_requests(target)):
             raise ServiceMachineUnavailable("The reprint queue or machine is no longer available.")
         limits.check_quota(original.makerspace, "machine_service_open", adding=1)
@@ -271,8 +275,6 @@ def create_reprint(service_request, actor, *, key=None):
         from apps.managed_hosting.extra_quotas import check_extra_quota
         check_extra_quota(original.makerspace, "machine_jobs_monthly")
         _check_printer_capacity(original.makerspace, target.machine_type)
-        if key is None and (prior := prior_reprint(original, root, None)) is not None:
-            return prior
         child = MachineServiceRequest.objects.create(
             bucket=original.bucket, queue=original.queue, makerspace=original.makerspace, requester=original.requester, member=original.member,
             requester_name=original.requester_name, contact_email=original.contact_email, contact_phone=original.contact_phone,
@@ -291,7 +293,6 @@ def create_reprint(service_request, actor, *, key=None):
         reevaluate_head(child, initiator=initiator_for(actor))
         _notify_after_commit(child, "reprinted")
         return child
-
 
 # Re-exported so `service_workflow_actions.start` keeps resolving for existing callers.
 from apps.machines.service_workflow_start import start  # noqa: E402

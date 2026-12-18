@@ -1,3 +1,4 @@
+from apps.core.lock_order import lock_makerspace
 from apps.accounts.account_kind_guards import require_member_account
 
 from collections import Counter
@@ -38,7 +39,6 @@ from apps.inventory.models import InventoryAsset, InventoryProduct, TrackingMode
 from apps.inventory import availability
 from apps.inventory.availability_stock import stock_changes
 from apps.inventory.event_only import refuse_event_only
-from apps.makerspaces.models import Makerspace
 from apps.hardware_requests import kit_checklists as kits
 from apps.hardware_requests.loan_eligibility import require_loan_eligible
 
@@ -71,7 +71,7 @@ def issue_direct_loan(
             return prior.public_tool_loan
     # Decision 223: a member, or a non-member on a live guest pass whose borrowing mode allows it.
     # The desk is where presence and the waiver are enforced (planning is not).
-    admitted = guest_lending.admit_borrower(makerspace, borrower)
+    guest_lending.admit_borrower(makerspace, borrower)
     evidence = EvidencePhoto.objects.filter(
         pk=evidence_id,
         makerspace=makerspace,
@@ -85,12 +85,13 @@ def issue_direct_loan(
     with transaction.atomic():
         from apps.tenant_migration.gate_runtime import assert_write_allowed
         assert_write_allowed(makerspace.pk)
-        makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        makerspace = lock_makerspace(makerspace.pk, role="write")
         if submission_key is not None:
             prior = submission_key.replay(makerspace)
             if prior is not None:
                 return prior.public_tool_loan
         borrower = lock_active_borrower(makerspace, borrower)
+        admitted = guest_lending.admit_borrower(makerspace, borrower)
         if not lock_evidence_for_attachment(evidence.pk):
             raise RequestValidationError(gettext("Evidence has expired under the retention policy."),
                                          replay_code="evidence_invalid")
@@ -179,6 +180,7 @@ def issue_direct_loan(
             product_quantities[product] += quantity
             labels.append(product.name)
 
+        require_loan_eligible(requester, makerspace, product_quantities)
         availability.enforce_product_borrow_limits(makerspace, requester, product_quantities)
         due_at = effective_due(makerspace, add_local_days(makerspace, timezone.now(), loan_days(makerspace, product_quantities)))
         due_at = guest_lending.cap_due(makerspace, requester, due_at)  # an on-site guest pass ends the loan

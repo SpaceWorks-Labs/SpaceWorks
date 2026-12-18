@@ -2,15 +2,14 @@ from django.utils.translation import gettext
 from django.db import transaction
 from rest_framework import serializers
 
+from apps.core.lock_order import lock_domain_parent
 from apps.bookings.models import BookableSpace
 
 
 def _locked_space(space_id):
-    return (
-        BookableSpace.objects.select_for_update()
-        .select_related('makerspace')
-        .get(pk=space_id)
-    )
+    seed = BookableSpace.objects.only("makerspace_id").get(pk=space_id)
+    parents = BookableSpace.objects.select_related("makerspace")
+    return lock_domain_parent((seed.makerspace_id,), parents, role="write", strength="update").get(pk=space_id)
 
 
 def validate_space_image_key(space, object_key, storage):

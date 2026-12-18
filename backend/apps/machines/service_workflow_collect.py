@@ -89,7 +89,7 @@ def mark_uncollected(service_request, actor, *, now=None):
         _require_module(locked.makerspace)
         _require_edge(locked, MachineServiceRequest.Status.UNCOLLECTED)
         now = now or timezone.now()
-        if locked.completed_at and now - locked.completed_at < timedelta(days=job_policy.UNCOLLECTED_AFTER_DAYS):
+        if locked.completed_at is None or now - locked.completed_at < timedelta(days=job_policy.UNCOLLECTED_AFTER_DAYS):
             raise ServiceInvalidTransition(
                 f"A job can be marked not collected {job_policy.UNCOLLECTED_AFTER_DAYS} days after it was ready.")
         locked.status, locked.handled_by, locked.uncollected_at = MachineServiceRequest.Status.UNCOLLECTED, actor, now

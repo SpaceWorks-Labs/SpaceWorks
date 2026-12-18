@@ -1,4 +1,5 @@
 from django.utils.translation import gettext
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
 from apps.machines.models import MachineType
@@ -33,8 +34,8 @@ class _CustomMachineTypeConfigSerializer(serializers.ModelSerializer):
         from apps.machines.metering import validate_type_config
         try:
             validate_type_config(value, is_custom=True)
-        except Exception as exc:
-            raise serializers.ValidationError(getattr(exc, "messages", [str(exc)])) from exc
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
         return value
 
 

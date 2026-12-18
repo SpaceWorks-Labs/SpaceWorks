@@ -23,7 +23,7 @@ EVENT_REPORT_DEFINITIONS = (
     ReportDefinition("event-registrations", "apps.operations.reports_event_exports.build_registrations",
                      REGISTRATION_FIELDS, ("events",), required_action=rbac.Action.MANAGE_EVENTS, title=gettext_noop("Event registration export"), subject_kind="event",
                      required_feature="reports.event_exports", schedulable=False, deployment_aggregate=False,
-                     chart_spec=REGISTRATIONS_CHART),
+                     chart_spec=REGISTRATIONS_CHART, identity_bearing=True),
     ReportDefinition("event-feedback", "apps.operations.reports_event_exports.build_feedback",
                      FEEDBACK_FIELDS, ("events",), required_action=rbac.Action.MANAGE_EVENTS, title=gettext_noop("Event feedback export"), subject_kind="event",
                      required_feature="reports.event_exports", schedulable=False, deployment_aggregate=False,
@@ -32,7 +32,7 @@ EVENT_REPORT_DEFINITIONS = (
     ReportDefinition("event-orders", "apps.operations.reports_event_orders.build_event_orders",
                      ORDER_FIELDS, ("events",), required_action=rbac.Action.MANAGE_EVENTS, title=gettext_noop("Event orders export"), subject_kind="event",
                      required_feature="reports.event_exports", allowed_formats=("csv",), schedulable=False,
-                     deployment_aggregate=False, chart_hint="table", chart_spec=table("order_id")),
+                     deployment_aggregate=False, chart_hint="table", chart_spec=table("order_id"), identity_bearing=True),
     # Parity C19: the PDF adds Money and Spending sections when payments or charges are on and the viewer sees them.
     ReportDefinition("event-attendance-pdf", "apps.operations.reports_events_money.build_event_report_pdf",
                      EVENT_PDF_FIELDS, ("events",), required_action=rbac.Action.MANAGE_EVENTS, title=gettext_noop("Post-event analytics"), subject_kind="event",

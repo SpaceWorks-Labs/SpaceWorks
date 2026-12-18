@@ -6,10 +6,12 @@ first name only; nobody else sees anyone. Contractors' contact details never app
 an issue -- dispatch rows name the technician and the channel only.
 """
 
+from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.accounts.pii_presentation import PiiMaskingSerializerMixin
+from apps.core.ascii_int import MAX_BIGINT
 
 from .models_issues import IssueReport
 from .models_records import IssueEvent, IssuePhoto, RepairPart, TechnicianDispatch
@@ -37,7 +39,7 @@ class IssueEventSerializer(serializers.ModelSerializer):
 
     def get_actor_name(self, row) -> str:
         actor = row.actor
-        return (actor.display_name or actor.first_name or "Staff") if actor else ""
+        return (actor.display_name or actor.first_name or gettext("Staff")) if actor else ""
 
     def get_contact_name(self, row) -> str:
         return row.contact.name if row.contact_id else ""
@@ -75,7 +77,7 @@ class RepairPartSerializer(serializers.ModelSerializer):
 
 class IssueAssignmentSerializer(serializers.Serializer):
     id = serializers.IntegerField()
-    contact_id = serializers.IntegerField(allow_null=True, min_value=1, max_value=9223372036854775807)
+    contact_id = serializers.IntegerField(allow_null=True, min_value=1, max_value=MAX_BIGINT)
     person_id = serializers.IntegerField(allow_null=True)
     name = serializers.CharField()
 
@@ -102,7 +104,8 @@ class IssueReportListSerializer(PiiMaskingSerializerMixin, serializers.ModelSeri
         name = row.reporter_name or ""
         if _manager(self.context, row):
             return name
-        return name.split()[0] if name.split() else ""  # Q-T2: the first name only
+        parts = name.split(maxsplit=1)
+        return parts[0] if parts else ""  # Q-T2: the first name only
 
     @extend_schema_field(IssueAssignmentSerializer(many=True))
     def get_assignees(self, row):

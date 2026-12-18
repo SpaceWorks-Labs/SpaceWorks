@@ -6,11 +6,15 @@
   (`override_length`), and is audited as an override.
 """
 
+import logging
+
 from django.utils.translation import gettext
 from rest_framework import status
 from rest_framework.exceptions import APIException
 
 from apps.machines import job_policy
+
+logger = logging.getLogger(__name__)
 
 
 class JobRuleRefused(APIException):
@@ -34,13 +38,18 @@ def require_acceptable(row, *, planned_grams=None, override_length=False):
     from apps.makerspaces.platform import feature_enabled
     if not feature_enabled(row.makerspace, job_policy.JOB_QUOTES) or not job_policy.charges_tracked(row.makerspace):
         return
+    if policy.quote_mode == job_policy.Policy.QuoteMode.OFF:
+        return
     from apps.machines.service_workflow_review import quote_preview
     quantity = planned_grams if planned_grams is not None else row.planned_grams
     try:
         total = quote_preview(row, minutes=row.estimated_minutes, quantity=quantity).total
     except Exception:
-        total = 0
-    if job_policy.quote_required(row.makerspace, machine_type, total):
+        logger.exception("machine_job_accept_quote_failed", extra={"service_request_id": row.pk})
+        needs_quote = True
+    else:
+        needs_quote = job_policy.quote_required(row.makerspace, machine_type, total)
+    if needs_quote:
         raise JobRuleRefused("quote_required", gettext("This machine type needs a quote the member approves before "
                              "the job joins the queue. Send a quote instead."))
 

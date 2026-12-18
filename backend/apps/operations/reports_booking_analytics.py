@@ -52,7 +52,7 @@ def build_booking_occupancy(makerspace_id, *, limit=None, date_range=None, grain
     for space in report_spaces(makerspace_id, "bookings"):
         bounds = booking_window(space, date_range)
         bookings = list(overlapping(space, bounds).filter(status__in=RESERVED).values("space_id", "starts_at", "ends_at"))
-        periods = resource_periods(space, bounds, grain, bookings)
+        periods = resource_periods(space, bounds, grain, bookings, report_key="booking-occupancy")
         if not periods:
             continue
         start, end = periods[0][1], periods[-1][2]
@@ -104,12 +104,15 @@ def build_booking_lead_time(makerspace_id, *, limit=None, date_range=None, grain
 def build_booking_top_members(makerspace_id, *, limit=None, date_range=None, actor=None):
     if makerspace_id is None:
         raise PermissionDenied(gettext("Member rankings require a single makerspace."))
+    from apps.makerspaces.member_unit_scope import narrow_user_queryset
+
     # Decision 242(h): the booking manager's own action opens the named rows; view_audit is not required.
     require_action(actor, rbac.Action.MANAGE_BOOKINGS, makerspace_id)
     records = []
     for space in report_spaces(makerspace_id, "bookings"):
         qs = apply_range(Booking.objects.filter(space__makerspace=space, member__isnull=False,
                                                status__in=RESERVED), "starts_at", booking_window(space, date_range))
+        qs = narrow_user_queryset(qs, actor, space.pk, "member_id", rbac.Action.MANAGE_BOOKINGS)
         rows = qs.values("member_id", "member__first_name", "member__last_name", "member__username").annotate(
             booking_count=Count("pk"), duration=Sum(ExpressionWrapper(F("ends_at") - F("starts_at"), output_field=DurationField())))
         for row in rows:

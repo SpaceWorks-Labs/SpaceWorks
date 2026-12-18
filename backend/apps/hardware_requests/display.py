@@ -28,7 +28,7 @@ def is_internal_checkin_username(value):
     return local_part.startswith("checkin_") and len(local_part) > 32
 
 
-def requester_label(request, *, fallback="Member", allow_internal_fallback=False):
+def requester_label(request, *, fallback="Member", allow_internal_fallback=False, viewer=None):
     """Readable label for a HardwareRequest/PrintRequest-like row.
 
     Prefers the captured requester name, then a real email (contact email → account
@@ -38,6 +38,11 @@ def requester_label(request, *, fallback="Member", allow_internal_fallback=False
     pass repeated the first one exactly and could not return anything new).
     """
     requester = getattr(request, "requester", None)
+    if viewer is not None:
+        from apps.accounts.pii_presentation import MASK, pii_visible
+
+        if not pii_visible(viewer, request.makerspace_id, subject=requester):
+            return MASK
 
     name = clean_label(getattr(request, "requester_name", ""))
     if name:

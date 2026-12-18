@@ -46,6 +46,7 @@ def create_integration(actor, makerspace_id, machine_type, *, kind, enabled, con
     try:
         with transaction.atomic():
             makerspace = lock_tenant(makerspace_id)
+            authorize_type_staff(actor, makerspace.pk, machine_type)
             row = MachineTypeIntegration.objects.create(
                 makerspace=makerspace, machine_type=machine_type, kind=kind, enabled=enabled,
                 config_schema_version=config_schema_version, created_by=actor)
@@ -90,7 +91,7 @@ def delete_integration(actor, pk):
 
 
 def integration_status(makerspace_id, machine_type):
-    """Read-only: every enabled printer binding on a machine of this type, with its snapshot."""
+    """Read enabled bindings with the snapshots kept current by their binding mutations."""
     bindings = PrinterDeviceBinding.objects.filter(
         makerspace_id=makerspace_id, enabled=True, machine__machine_type=machine_type,
     ).select_related("device", "device__status_snapshot", "machine").order_by("machine__name", "device_id")

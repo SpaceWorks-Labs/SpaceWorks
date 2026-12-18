@@ -15,6 +15,7 @@ from .exceptions import BookingInvalidTransition
 from .services_bookings import _audit, _locked_booking, _refresh
 from .services_schedule import member_can_cancel
 from .services_arrival_policy import require_no_arrival
+from apps.bookings.constants import LIVE_BOOKING_STATUSES
 
 
 @transaction.atomic
@@ -22,7 +23,7 @@ def edit_booking_details(booking, *, actor, **changes):
     space, locked = _locked_booking(booking)
     booking_authority.require(actor, space, "manage_reservations")
     require_feature(space, "bookings.staff_tools")
-    if locked.status not in ("pending", "confirmed"):
+    if locked.status not in LIVE_BOOKING_STATUSES:
         raise BookingInvalidTransition(gettext("Only pending or confirmed bookings can be edited."), code="booking_not_editable")
     require_no_arrival(locked)
     unknown = set(changes) - {"note", "custom_answers"}

@@ -16,6 +16,7 @@ from .staff_price_confirmation import preview
 from .views_admin_booking_create import ERRORS, _members
 from .views_admin_spaces import manageable_space
 from django.utils.translation import gettext
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 
 
 class StaffBookingQuoteView(APIView):
@@ -49,7 +50,7 @@ class StaffBookingQuoteView(APIView):
         exempt = event_venue_exempt(space, membership.user, request.user, original)
         organization = None
         if values.get('organization_id') is not None:
-            from .organization_booking import organization_bookings_on
+            from .organization_booking import organization_bookings_on, validate_organization_contact
             if not organization_bookings_on(space.makerspace):
                 raise feature_off('bookings.organization_bookings')
             exempt = True  # 223(k): an organization's booking draws no plan hours, as create does
@@ -61,6 +62,7 @@ class StaffBookingQuoteView(APIView):
             ).first()
             if organization is None:
                 raise ValidationError({'organization_id': gettext('This organization is not linked to this space.')})
+            validate_organization_contact(space, organization, membership.user)
         data = preview(space, membership.user, values['starts_at'], values['ends_at'], exempt, organization)
         return Response(StaffBookingQuoteSerializer(data).data,
-                        headers={'Cache-Control': 'private, no-store'})
+                        headers=PRIVATE_NO_STORE_HEADERS)

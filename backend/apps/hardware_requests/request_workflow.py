@@ -1,3 +1,4 @@
+from apps.core.lock_order import lock_makerspace
 from apps.accounts.account_kind_guards import require_member_account
 
 from dataclasses import dataclass
@@ -17,7 +18,6 @@ from apps.hardware_requests.workflow_errors import (
 from apps.hardware_requests.workflow_utils import lock_active_borrower, locked_request
 from apps.inventory import availability
 from apps.inventory.availability_stock import product_stock, stock_changes
-from apps.makerspaces.models import Makerspace
 
 
 @dataclass(frozen=True)
@@ -59,7 +59,7 @@ def submit_request(
 
         assert_write_allowed(makerspace.id)
         assert_mapped_write_allowed(makerspace.id)
-        makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        makerspace = lock_makerspace(makerspace.pk, role="write")
         if submission_key is not None:
             prior = submission_key.replay(makerspace)
             if prior is not None:
@@ -81,7 +81,7 @@ def submit_request(
 
 def accept_request(actor, request, accepted=None):
     with transaction.atomic():
-        Makerspace.objects.select_for_update().get(pk=request.makerspace_id)
+        lock_makerspace(request.makerspace_id, role="write")
         locked = locked_request(request)
         if locked.status != HardwareRequest.Status.PENDING_APPROVAL:
             raise InvalidTransition(

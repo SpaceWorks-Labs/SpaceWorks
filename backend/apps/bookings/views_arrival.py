@@ -38,7 +38,8 @@ class BookingScannerView(PrivateBookingView):
 
 
 class BookingArrivalResolveView(BookingScannerView):
-    @extend_schema(tags=["Admin bookings"], request=BookingCredentialSerializer,
+    @extend_schema(summary="Look up a booking check-in code",
+                   tags=["Admin bookings"], request=BookingCredentialSerializer,
                    responses={200: BookingArrivalSerializer, **ERRORS})
     @sensitive_variables()
     def post(self, request, pk):
@@ -48,7 +49,8 @@ class BookingArrivalResolveView(BookingScannerView):
 
 
 class BookingArrivalConfirmView(BookingScannerView):
-    @extend_schema(tags=["Admin bookings"], request=BookingCredentialSerializer,
+    @extend_schema(summary="Confirm a booking arrival",
+                   tags=["Admin bookings"], request=BookingCredentialSerializer,
                    responses={200: BookingArrivalSerializer, **ERRORS})
     @sensitive_variables()
     def post(self, request, pk):
@@ -58,7 +60,8 @@ class BookingArrivalConfirmView(BookingScannerView):
 
 
 class BookingArrivalReverseView(BookingScannerView):
-    @extend_schema(tags=["Admin bookings"], request=EmptyActionSerializer,
+    @extend_schema(summary="Reverse a booking arrival",
+                   tags=["Admin bookings"], request=EmptyActionSerializer,
                    description="Reverses an arrival and records a private optional owner and scoped booking-staff confirmation. Normal arrival/departure scans remain audit-only (decision 605).",
                    responses={200: BookingArrivalSerializer, **ERRORS})
     def post(self, request, pk, booking_id):

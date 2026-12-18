@@ -13,6 +13,7 @@ from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
 from apps.boxes.models import Box
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action, require_action
 from apps.audit.services import record
+from apps.core.lock_order import lock_makerspaces
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.models import Makerspace
@@ -51,7 +52,7 @@ class PolicySerializer(StrictModelSerializer):
 
 
 class ScheduleSerializer(StrictModelSerializer):
-    interval_days = serializers.IntegerField(min_value=1, max_value=2147483647)
+    interval_days = serializers.IntegerField(min_value=1, max_value=3650)
     container = ConcealedPrimaryKeyRelatedField(queryset=Box.objects.all(), required=False, allow_null=True)
 
     def __init__(self, *args, **kwargs):
@@ -162,6 +163,7 @@ class StocktakeScheduleDetailView(generics.RetrieveUpdateDestroyAPIView):
     @transaction.atomic
     def perform_update(self, serializer):
         # fix839: apply the validated changes to a locked, fresh row (no stale full-row overwrite).
+        lock_makerspaces((serializer.instance.makerspace_id,), role="write")
         serializer.instance = type(serializer.instance).objects.select_for_update().get(pk=serializer.instance.pk)
         row = serializer.save()
         record(self.request.user, "stocktake.schedule_updated", makerspace=row.makerspace, target=row)

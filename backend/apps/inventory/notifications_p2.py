@@ -1,6 +1,7 @@
 """Inventory threshold and one-shot watch envelope sources."""
 from apps.integrations.notification_links import local_link
 from apps.accounts import rbac
+from apps.groupings import eligibility
 from apps.hardware_requests.notifications_p2 import content, fanout, revision
 from apps.integrations.destinations import NotificationScope
 from apps.integrations.email_templates import render
@@ -17,8 +18,13 @@ WATCH = "inventory.watch"
 
 
 def public_availability(product):
-    return (product.is_public and not product.is_archived
+    return (product.is_public and not product.is_archived and not product.event_only and not product.is_consumable
             and product.public_availability_mode != "hidden")
+
+
+def watch_audience_allowed(user, space, product_id):
+    return bool(eligibility.check(user, space, "public_inventory")
+                and eligibility.check(user, space, "public_inventory", f"product:{product_id}"))
 
 
 def eligible_stock(envelope):
@@ -50,12 +56,14 @@ def eligible_watch(envelope):
         return False
     if revision(row.created_at, row.ready_at) != envelope.revision:
         return False
-    if not public_availability(row.product) or row.product.available_quantity <= 0:
+    if (row.product.makerspace_id != envelope.makerspace_id or not public_availability(row.product)
+            or row.product.available_quantity <= 0):
         return False
     if not envelope.makerspace.public_inventory_enabled or not feature_enabled(envelope.makerspace, "inventory.notify_when_back"):
         return False
     try:
-        return require_active_member(row.user, envelope.makerspace).membership.receives_notifications
+        membership = require_active_member(row.user, envelope.makerspace).membership
+        return membership.receives_notifications and watch_audience_allowed(row.user, envelope.makerspace, row.product_id)
     except (MemberPresenceRequired, WaiverAcceptanceRequired):
         return False
 

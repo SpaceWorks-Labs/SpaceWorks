@@ -18,6 +18,7 @@ from .serializers_broadcasts import (
 )
 from .services_broadcasts import change, compose
 from .views_grant_pagination import PAGE_PARAMETERS, paginated
+from apps.constants import PRIVATE_NO_STORE
 
 ERRORS = {code: ErrorSerializer for code in (400, 401, 403, 404, 409, 423, 429, 503)}
 DESCRIPTION = ("Requires live resource manage_reservations authority, bookings.broadcasts, notifications and email. "
@@ -26,7 +27,7 @@ DESCRIPTION = ("Requires live resource manage_reservations authority, bookings.b
 
 def private_response(campaign, status=200):
     response = Response(BookingBroadcastSerializer(campaign).data, status=status)
-    response["Cache-Control"] = "private, no-store"
+    response["Cache-Control"] = PRIVATE_NO_STORE
     return response
 
 
@@ -44,14 +45,16 @@ class BookingBroadcastListView(APIView):
         authorize(BookingBroadcast(space=space, makerspace=space.makerspace), actor)
         return space
 
-    @extend_schema(tags=["Admin bookings"], description=DESCRIPTION, parameters=PAGE_PARAMETERS,
+    @extend_schema(summary="List booking broadcasts",
+                   tags=["Admin bookings"], description=DESCRIPTION, parameters=PAGE_PARAMETERS,
                    responses={200: BookingBroadcastListSerializer, **ERRORS})
     def get(self, request, pk):
         space = self.space(request.user, pk)
         return paginated(request, space.broadcasts.filter(makerspace=space.makerspace).order_by("-created_at", "-pk"),
                          BookingBroadcastSerializer)
 
-    @extend_schema(tags=["Admin bookings"], description=DESCRIPTION + " Compose a draft for a future start window of at most 366 days.",
+    @extend_schema(summary="Draft a booking broadcast",
+                   tags=["Admin bookings"], description=DESCRIPTION + " Compose a draft for a future start window of at most 366 days.",
                    request=BookingBroadcastInputSerializer, responses={201: BookingBroadcastSerializer, **ERRORS})
     def post(self, request, pk):
         space = self.space(request.user, pk)
@@ -65,7 +68,8 @@ class BookingBroadcastActionView(APIView):
     throttle_classes = [BookingBroadcastThrottle]
     action = "queue"
 
-    @extend_schema(tags=["Admin bookings"], description=DESCRIPTION + " Queue limit: ten per hour per tenant; cancel stops unclaimed sends.",
+    @extend_schema(summary="Queue or cancel a booking broadcast",
+                   tags=["Admin bookings"], description=DESCRIPTION + " Queue limit: ten per hour per tenant; cancel stops unclaimed sends.",
                    request=BookingBroadcastActionSerializer, responses={200: BookingBroadcastSerializer, **ERRORS})
     def post(self, request, pk, campaign_id):
         space = booking_authority.get_space(request.user, pk, MANAGE_RESERVATIONS)

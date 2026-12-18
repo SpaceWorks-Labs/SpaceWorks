@@ -17,12 +17,12 @@ from apps.payments.models import Payment, Refund
 from apps.payments.money import money_text
 from apps.payments.test_mode import payment_is_test
 from .report_types import ReportResult
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 ORDER_FIELDS = ("order_id", "placed_at", "status", "kind", "buyer_name", "buyer_email", "event_date", "tickets",
                 "items", "currency", "subtotal", "discount", "promo", "booking_fees", "extras", "total",
                 "paid", "payment_method", "paid_at", "refunded", "refund_pending", "chargeback", "test_paid")
 BATCH = 500
-SETTLED = (Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE)
 
 
 def _buyer_name(user):
@@ -41,8 +41,8 @@ def _method(payment):
 
 
 def _row(order, payment):
-    live = payment if payment is not None and payment.status in SETTLED and not payment_is_test(payment) else None
-    test = payment if payment is not None and payment.status in SETTLED and payment_is_test(payment) else None
+    live = payment if payment is not None and payment.status in PAID_PAYMENT_STATUSES and not payment_is_test(payment) else None
+    test = payment if payment is not None and payment.status in PAID_PAYMENT_STATUSES and payment_is_test(payment) else None
     lines = list(order.lines.all())
     refunds = list(payment.refunds.all()) if live is not None else []
     dispute = next(iter(payment.disputes.all()), None) if payment is not None else None

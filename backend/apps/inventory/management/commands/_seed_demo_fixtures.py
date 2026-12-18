@@ -10,13 +10,15 @@ from apps.machines.models import Machine, MachineConsumablePool, MachineServiceR
 from apps.machines.service_workflow import submit as submit_service_request
 
 
-def seed_user(username, email, password, role, **flags):
+def seed_user(username, email, password, role, *, fresh_only=False, **flags):
     platform = role == User.Role.SUPERADMIN
     kind = PLATFORM_KIND if platform else PERSON_KIND
     user, created = User.objects.get_or_create(username=username, defaults={
         "email": email, "account_kind": kind, "role": role,
         "is_superuser": platform, "is_staff": platform,
     })
+    if fresh_only and not created:
+        raise CommandError(f"Demo seed refused because account {username!r} already exists.")
     if context_label(user) != kind or user.is_walk_in:
         raise CommandError(f"Existing demo identity {username!r} requires a dev data rebuild.")
     user.email, user.role = email, role
@@ -27,10 +29,12 @@ def seed_user(username, email, password, role, **flags):
 
 
 @transaction.atomic
-def seed_staff(makerspace, actor, username, password):
+def seed_staff(makerspace, actor, username, password, *, fresh_only=False):
     """One account per person: the documented dev login is a person holding the Space
     Manager staff role in the demo space (granted by the superadmin, #110)."""
     user = User.objects.filter(username=username).first()
+    if fresh_only and user is not None:
+        raise CommandError(f"Demo seed refused because account {username!r} already exists.")
     if user is None:
         user = User.objects.create_user(username, email=f"{username}@makerspace.local",
                                         display_name=username, role=User.Role.SPACE_MANAGER)

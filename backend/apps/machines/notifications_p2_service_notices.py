@@ -35,7 +35,7 @@ _COPY = {
     "completed": ("Your {label} request #{id} is ready to collect",
                   "Your job finished and is ready to collect ({label} request #{id})."),
     "cancelled": ("Your {label} request #{id} was cancelled",
-                  "Your {label} request #{id} was cancelled. Nothing was charged for it."),
+                  "Your {label} request #{id} was cancelled."),
 }
 
 

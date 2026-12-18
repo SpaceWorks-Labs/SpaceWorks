@@ -1,5 +1,6 @@
 """WP4 detail surface, independent of WP2's original public machine list."""
 
+from django.db.models import OuterRef, Subquery
 from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics
@@ -14,7 +15,7 @@ from apps.makerspaces.guards import require_module_for_servable
 from apps.makerspaces.lookup import get_public_makerspace
 from apps.makerspaces.platform import feature_enabled
 from apps.openapi import PUBLIC_API_AUTH_PARAMETERS
-from .models import Machine
+from .models import Machine, MachineDowntime
 from .serializers_public_detail import PublicMachineDetailSerializer
 from .usage_totals import annotate_machine_usage
 
@@ -40,7 +41,12 @@ class PublicMachineDetailMixin:
         machines = rbac.scope_public_catalogue(
             Machine.objects.select_related("machine_type", "makerspace"), space,
         ).filter(is_public=True, is_active=True).order_by("name", "pk")
-        return annotate_machine_usage(machines)
+        open_downtime = MachineDowntime.objects.filter(
+            makerspace=space, machine_id=OuterRef("pk"), ended_at__isnull=True,
+        ).values("expected_back_at")
+        return annotate_machine_usage(machines).annotate(
+            open_downtime_expected_back=Subquery(open_downtime[:1]),
+        )
 
     def get_serializer(self, *args, **kwargs):
         from .public_detail import queue_summaries
@@ -53,12 +59,14 @@ class PublicMachineDetailMixin:
 
 
 class PublicMachineDetailView(PublicMachineDetailMixin, generics.RetrieveAPIView):
-    @extend_schema(request=None, auth=[], parameters=PUBLIC_API_AUTH_PARAMETERS, responses={200: PublicMachineDetailSerializer, **ERRORS})
+    @extend_schema(summary="Get public machine details", request=None, auth=[],
+                   parameters=PUBLIC_API_AUTH_PARAMETERS, responses={200: PublicMachineDetailSerializer, **ERRORS})
     def get(self, request, *args, **kwargs):
         return super().get(request, *args, **kwargs)
 
 
 class PublicMachineDetailListView(PublicMachineDetailMixin, generics.ListAPIView):
-    @extend_schema(request=None, auth=[], parameters=PUBLIC_API_AUTH_PARAMETERS, responses={200: PublicMachineDetailSerializer(many=True), **ERRORS})
+    @extend_schema(summary="List public machine details", request=None, auth=[],
+                   parameters=PUBLIC_API_AUTH_PARAMETERS, responses={200: PublicMachineDetailSerializer(many=True), **ERRORS})
     def get(self, request, *args, **kwargs):
         return super().get(request, *args, **kwargs)

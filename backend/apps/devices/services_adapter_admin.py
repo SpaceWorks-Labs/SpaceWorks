@@ -7,9 +7,10 @@ machine-scoped, tenant-locked and audited with the staff actor.
 from django.db import IntegrityError, transaction
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_domain_parent
 from apps.devices.adapter_access import authorize_staff
 from apps.devices.adapters.registry import CAPABILITIES
-from apps.devices.models import AdapterBinding, AdapterCommand, AdapterEvent, AdapterProfile, AdapterStatus, Device
+from apps.devices.models import AdapterBinding, AdapterCommand, AdapterEvent, AdapterProfile, Device
 from apps.devices.services_adapter_core import AdapterError
 from apps.devices.services_adapter_hello import binding_payload, bump_config
 from apps.devices.services_adapter_safety import config_view
@@ -42,14 +43,15 @@ def bind(actor, device, *, target_type, machine_id=None, target_id="", external_
     try:
         with transaction.atomic():
             makerspace = lock_tenant(device.makerspace_id)
+            locked = Device.objects.select_for_update().get(pk=device.pk, makerspace=makerspace)
             if machine is not None:
-                machine = Machine.objects.select_for_update(no_key=True).filter(
-                    pk=machine_id, makerspace=makerspace, is_active=True,
+                machine = lock_domain_parent(
+                    (makerspace.pk,), Machine.objects.filter(pk=machine_id, is_active=True),
+                    role="lock_only", strength="no_key", pii_tenants=(),
                 ).first()
                 if machine is None:
                     raise NotFound()
-                authorize_staff(actor, makerspace.pk, machine)
-            locked = Device.objects.select_for_update().get(pk=device.pk)
+            authorize_staff(actor, makerspace.pk, machine)
             if locked.status == Device.Status.REVOKED:
                 raise AdapterError("adapter_revoked", "This adapter is revoked.", status_code=409)
             row = AdapterBinding.objects.create(
@@ -68,8 +70,9 @@ def bind(actor, device, *, target_type, machine_id=None, target_id="", external_
 def unbind(actor, binding):
     with transaction.atomic():
         makerspace = lock_tenant(binding.makerspace_id)
-        locked = AdapterBinding.objects.select_for_update().select_related("device").get(pk=binding.pk)
-        device = locked.device
+        device = Device.objects.select_for_update().get(pk=binding.device_id, makerspace=makerspace)
+        locked = AdapterBinding.objects.select_for_update().get(pk=binding.pk, makerspace=makerspace, device=device)
+        authorize_staff(actor, makerspace.pk, locked.machine)
         audit.record(actor, "devices.adapter_unbound", makerspace=makerspace, target=device, meta={
             "device_id": str(device.pk), "binding_id": str(locked.pk), "target_type": locked.target_type})
         locked.delete()
@@ -107,7 +110,7 @@ def _cache(binding):
 
 
 def binding_status(binding):
-    row = AdapterStatus.objects.filter(binding=binding).first()
+    row = getattr(binding, "status", None)
     return None if row is None else {"state": row.state, "observed_at": row.observed_at, **row.payload}
 
 
@@ -125,15 +128,17 @@ def set_config(actor, binding_id, config):
     binding = scoped_binding(actor, binding_id)
     with transaction.atomic():
         makerspace = lock_tenant(binding.makerspace_id)
-        locked = AdapterBinding.objects.select_for_update().select_related("device").get(pk=binding.pk)
+        device = Device.objects.select_for_update().get(pk=binding.device_id, makerspace=makerspace)
+        locked = AdapterBinding.objects.select_for_update().get(pk=binding.pk, makerspace=makerspace, device=device)
+        authorize_staff(actor, makerspace.pk, locked.machine)
         before = bool((locked.config or {}).get("auto_apply_terminal"))
         locked.config = config
         locked.save(update_fields=["config"])
         if before != bool(config.get("auto_apply_terminal")):
-            audit.record(actor, "devices.adapter_auto_apply_set", makerspace=makerspace, target=locked.device, meta={
+            audit.record(actor, "devices.adapter_auto_apply_set", makerspace=makerspace, target=device, meta={
                 "device_id": str(locked.device_id), "binding_id": str(locked.pk),
                 "auto_apply_terminal": bool(config.get("auto_apply_terminal"))})
-        bump_config(locked.device)
-        audit.record(actor, "devices.adapter_config_set", makerspace=makerspace, target=locked.device, meta={
+        bump_config(device)
+        audit.record(actor, "devices.adapter_config_set", makerspace=makerspace, target=device, meta={
             "device_id": str(locked.device_id), "binding_id": str(locked.pk), "config": config})
     return locked

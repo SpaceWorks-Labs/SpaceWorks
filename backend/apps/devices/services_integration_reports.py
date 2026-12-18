@@ -1,173 +1,300 @@
-"""Queue pull and job reports for an integrated printer (release 2 L10, #76).
+"""Integrated printer queue and reports for staff-started runs (decision order in ``report_replay``)."""
+from contextlib import suppress
 
-SpaceWorks stays the system of record. The queue is read-only. A report changes a
-machine-service request only through the existing printer adapter, which calls the
-machine-service workflow (``service_workflow_actions.complete``/``fail``) and its cost
-seam (``record_service_cost``):
-
-* ``started`` attaches this device to a request a staff member already STARTED on the
-  device's bound machine (starting picks the material pool, a staff decision). It
-  creates the acknowledged printer job the terminal report needs. Repeating it is a no-op.
-* ``completed``/``failed`` are the existing immutable terminal report. Repeating the same
-  operation is a no-op; a changed one conflicts. A failure is always held for staff
-  review (``needs_review``) whatever the binding's auto-apply policy; a completion
-  follows the binding's ``auto_apply_terminal`` (off by default, so staff apply it).
-"""
 from django.utils.translation import gettext
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.audit import services as audit
+from apps.core.lock_order import makerspace_write_boundary
 from apps.devices.errors_integrations import IntegrationConflict
+from apps.devices.errors_printers import PrinterConflict, PrinterReportReplayConflict
 from apps.devices.integration_access import device_binding, require_integrations
-from apps.devices.models import Device, DeviceCommand, PrinterJob
-from apps.devices.printer_access import locked_device, owned_job
+from apps.devices.models import DeviceCommand, PrinterJob
+from apps.devices.printer_access import current_job_in_binding, jobs_in_command_scope, locked_device, owned_job
+from apps.devices.report_replay import (
+    DIRECT_ACK_PENDING, INTEGRATION_ACK_PENDING, binding_generation, binding_scope, close_locked_session,
+    integration_ack_fields, legacy_result, normalize_run_id, printer_claim_in_binding, require_job_generation,
+    resolve_report_replay, scoped_receipt, target_audits, terminal_key_matches, validation_before_lookup)
+from apps.devices.serializers_printers import JobSerializer
+from apps.devices.services_integration_queue import LIVE_STATES, job_queue as job_queue  # noqa: F401
 from apps.devices.services_printer_apply import apply_report
 from apps.devices.services_printer_events import record
-from apps.devices.services_printer_reports import claim_result
+from apps.devices.services_printer_reports import claim_result, report_operation_id
 from apps.machines.models import MachineServiceRequest
+from apps.tenant_migration.gate_errors import SourceMigrationGateError
 
-QUEUE_LIMIT = 50
-LIVE_STATES = ("awaiting", "reported", "needs_review")
 Status = MachineServiceRequest.Status
 
 
-def job_queue(principal):
-    device = Device.objects.get(pk=principal.device_id, makerspace_id=principal.makerspace_id)
-    binding, machine, integration = device_binding(device)
-    same_type = Q(queue__machine_type_id=machine.machine_type_id) | Q(bucket__machine_id=machine.pk)
-    rows = MachineServiceRequest.objects.filter(makerspace_id=device.makerspace_id).filter(
-        Q(status=Status.ACCEPTED) & same_type | Q(status=Status.IN_PROGRESS, assigned_machine_id=machine.pk),
-    ).order_by("accepted_at", "pk")[:QUEUE_LIMIT]
-    jobs = {row.service_request_id: row.pk for row in PrinterJob.objects.filter(
-        device=device, state__in=LIVE_STATES, service_request_id__in=[row.pk for row in rows])}
-    return {
-        "machine_id": machine.pk, "machine_type_id": machine.machine_type_id,
-        "integration_kind": integration.kind, "config_schema_version": integration.config_schema_version,
-        "jobs": [{
-            "service_request_id": row.pk, "status": row.status,
-            "on_this_machine": row.assigned_machine_id == machine.pk,
-            "estimated_minutes": row.estimated_minutes, "planned_grams": row.planned_grams,
-            "accepted_at": row.accepted_at, "started_at": row.started_at,
-            "printer_job_id": jobs.get(row.pk),
-        } for row in rows],
-    }
+class UnresolvedRun(IntegrationConflict):
+    """The current request or command is not ready for a report."""
 
 
 def report_job(principal, request_id, serializer):
-    require_integrations(principal.makerspace_id)
-    data = serializer.validated_data
+    serializer.validate_storable(serializer.initial_data)
+    data = serializer.initial_data if isinstance(serializer.initial_data, dict) else {}
+    starting = (event := data.get("event")) == "started"
+    admitted_signer = False
     try:
-        if data["event"] == "started":
-            with transaction.atomic():
-                job, _attached = _attach(principal, request_id, data["external_job_id"])
-                _space, device = locked_device(principal)
-                job, _command = owned_job(device, job.pk)
-                _finish_effects(principal, request_id, data["event"], job)
-        else:
-            job = _terminal(principal, request_id, serializer)
-    except Exception as exc:
-        _audit_refused(principal, request_id, data["event"], getattr(exc, "default_code", "refused"))
+        with transaction.atomic(), validation_before_lookup(
+            lambda: serializer.is_valid(raise_exception=True), admission_errors=(PermissionDenied,),
+        ) as require_valid:
+            _space, device = locked_device(principal, gate=require_integrations)
+            admitted_signer = True
+            binding, machine, _integration = device_binding(device)
+            jobs = jobs_in_command_scope(device, machine).filter(
+                service_request_id=request_id, created_at__gte=binding.created_at).exclude(state=PrinterJob.State.CANCELLED)
+            external = normalize_run_id(data.get("external_job_id"))
+            try:
+                target, request, binding = _admit_report(device, request_id, jobs, external, starting=starting)
+            except NotFound as exc:
+                require_valid()
+                if starting:
+                    raise UnresolvedRun(gettext("This job is not in the device's queue."), code="job_unknown") from exc
+                raise UnresolvedRun(gettext("Report the start of this job first."), code="job_not_reported_started") from exc
+            except IntegrationConflict:
+                require_valid()
+                raise
+            if starting:
+                if target and terminal_key_matches(target, binding, report_operation_id(data)):
+                    raise PrinterReportReplayConflict(gettext("Terminal report is immutable."))
+                job = target or _attach_admitted(device, binding, request, external, serializer)
+                return _finish_effects(principal, event, job, request.status, binding, start_serializer=serializer)
+            job = _claim_terminal(principal, target, event, serializer)
+        return _finish_terminal(principal, request_id, event, job)
+    except (NotFound, PermissionDenied, UnresolvedRun, ValidationError) as exc:
+        if admitted_signer and serializer.is_valid():
+            _audit_refused(principal, request_id, event, exc.default_code)
         raise
+    except Exception as exc:
+        if not isinstance(exc, PrinterConflict) and (code := getattr(exc, "default_code", "refused")) != "job_conflict":
+            _audit_refused(principal, request_id, event, code)
+        raise
+
+
+def _finish_effects(principal, event, job, request_status, binding, *, start_serializer=None):
+    audits = target_audits(job)
+    receipts = audits.filter(action="machine_service.agent_report_applied")
+    scope = binding_scope(binding)
+    current_receipts = receipts.filter(Q(meta__binding_scope=scope) | ~Q(meta__has_key="binding_scope"))
+    acknowledgements = {meta["event"]: {**meta, "recorded_at": created_at}
+                        for meta, created_at in current_receipts.order_by("-pk").values_list("meta", "created_at")}
+    starting = event == "started"
+    in_progress = request_status == Status.IN_PROGRESS
+    same_run = (start_serializer is None or
+                normalize_run_id(start_serializer.initial_data.get("external_job_id")) == job.external_job_id)
+
+    def replay(receipt):
+        if start_serializer is not None and start_serializer.initial_data.keys() - {"event", "external_job_id"}:
+            raise PrinterConflict(gettext("A started report carries only event and external_job_id."))
+        job.integration_acknowledgement = receipt.get("acknowledgement")
+        if job.integration_acknowledgement is None:
+            job.integration_acknowledgement = integration_ack_fields(
+                job, event, state=receipt["job_state"], recorded_at=receipt["recorded_at"])
+        return job
+
+    repeated, result = resolve_report_replay(
+        current=lambda _rechecking: acknowledgements.get(event) if same_run else None, replay=replay,
+        reserved=lambda: same_run and receipts.filter(meta__event=event).exists(),
+        validate=lambda: _validate_start(start_serializer, request_status, late=bool(acknowledgements))
+        if starting else None)
+    if repeated:
+        return result
+    terminal_recorded = bool(acknowledgements.keys() & {"completed", "failed"})
+
+    from apps.machines.sessions_device import _open
+    from apps.machines.sessions_state import sessions_on
+    sessions_enabled = sessions_on(job.makerspace)
+    request_id = job.service_request_id
+    if not starting:
+        if not audits.filter(action__in=(DIRECT_ACK_PENDING, INTEGRATION_ACK_PENDING)).exists():
+            state, applied_at = legacy_result(job, audits)
+            acknowledgement = integration_ack_fields(job, event, state=state)
+            if applied_at is not None:
+                acknowledgement["applied_at"] = JobSerializer().fields["applied_at"].to_representation(applied_at)
+            if sessions_enabled and "started" in acknowledgements:
+                close_locked_session(job)
+            _audit_applied(principal, request_id, event, job, acknowledgement, scope)
+            job.integration_acknowledgement = acknowledgement
+            return job
+        if in_progress and job.state == PrinterJob.State.REPORTED:
+            with suppress(PrinterConflict, ValidationError):
+                job = apply_report(principal, job.pk)
+
+    if (in_progress or starting) and "started" not in acknowledgements:
+        if sessions_enabled:
+            _open(job)
+        acknowledgements["started"] = _audit_applied(
+            principal, request_id, "started", job, integration_ack_fields(job, "started"), scope)
+        if terminal_recorded and sessions_enabled:
+            close_locked_session(job)
+    if not starting:
+        if sessions_enabled:
+            close_locked_session(job)
+        state = legacy_result(job, audits)[0] if job.processed_by_id is not None else None
+        acknowledgements[event] = _audit_applied(
+            principal, request_id, event, job, integration_ack_fields(job, event, state=state), scope)
+    job.integration_acknowledgement = acknowledgements[event]["acknowledgement"]
     return job
 
 
-def _finish_effects(principal, request_id, event, job):
-    """Caller holds the device/command/job locks through application and completion.
-
-    The append-only integration audit is the durable completion receipt. A claim
-    or attachment without it remains recoverable; concurrent retries serialize.
-    """
-    from apps.audit.models import AuditLog
-    from apps.machines.sessions_device import _close, _open
-    from apps.machines.sessions_state import sessions_on
-
-    receipts = AuditLog.objects.filter(action="machine_service.agent_report_applied", makerspace_id=job.makerspace_id,
-        target_type=job._meta.label_lower, target_id=str(job.pk))
-    completed = set(receipts.values_list("meta__event", flat=True))
-    # Use the existing session services inside this durable boundary. The usual
-    # on_agent_report wrapper swallows failures, which cannot acknowledge pending
-    # work here: a failure must roll back application and leave the claim retryable.
-    sessions_enabled = job.service_request_id is not None and sessions_on(job.makerspace)
-    # A retained attachment may receive its terminal report before start recovery.
-    # Resolve the missing start history first, then close it in this transaction.
-    if "started" not in completed:
-        if sessions_enabled:
-            _open(job)
-        _audit_applied(principal, request_id, "started", job)
-        if completed & {"completed", "failed"} and sessions_enabled:
-            _close(job)
-    if event in completed or event == "started":
-        return
-    if sessions_enabled:
-        _close(job)
-    _audit_applied(principal, request_id, event, job)
+def _attach(principal, request_id, external_job_id, *, serializer=None):
+    """Attach a run without opening a session or recording a report acknowledgement."""
+    with transaction.atomic():
+        _space, device = locked_device(principal, gate=require_integrations)
+        request, binding = _require_report_target(device, request_id, starting=True)
+        return _attach_admitted(device, binding, request, external_job_id, serializer)
 
 
-def _attach(principal, request_id, external_job_id):
+def _validate_start(serializer, status, *, late=False):
+    if serializer is not None:
+        type(serializer)(data=serializer.initial_data, context=serializer.context).is_valid(raise_exception=True)
+    if status != Status.IN_PROGRESS and not late:
+        error = IntegrationConflict if status == Status.ACCEPTED else UnresolvedRun
+        raise error(gettext("Staff must start this job on the device's machine first."), code="job_not_started")
+
+
+def _attach_admitted(device, binding, request, external_job_id, serializer):
+    request_id, machine = request.pk, binding.machine
+    jobs = PrinterJob.objects.filter(makerspace_id=device.makerspace_id)
+    runs = jobs.filter(device=device, external_job_id=external_job_id)
+    current_runs = jobs_in_command_scope(device, machine).filter(
+        service_request_id=request_id, external_job_id=external_job_id, created_at__gte=binding.created_at,
+        command__status=DeviceCommand.Status.ACKNOWLEDGED,
+    ).exclude(state=PrinterJob.State.CANCELLED)
+
+    def current(rechecking):
+        job = scoped_receipt(current_runs, rechecking)
+        if job is not None:
+            require_job_generation(job, device, binding)
+        return job
+
+    def reserved():
+        if runs.exists():
+            if current_job_in_binding(device, binding, runs):
+                raise IntegrationConflict(gettext("This run identity is already used."), code="job_conflict")
+            return True
+        return jobs.filter(service_request_id=request_id, state__in=LIVE_STATES).exists()
+
+    def resolve(*, recovering=False):
+        if recovering and serializer is not None:
+            serializer.validate_storable(serializer.initial_data)
+        return resolve_report_replay(
+            current=current, replay=lambda job: job,
+            validate=lambda: _validate_start(serializer, request.status), reserved=reserved, recovering=recovering)
+
+    repeated, job = resolve()
+    if repeated:
+        return job
+    makerspace = device.makerspace
     try:
         with transaction.atomic():
-            makerspace, device = locked_device(principal)
-            device_binding(device)  # 404 before any request lock when not integrated
-            # Lock order of the printer adapter and the workflow: request -> machine -> binding.
-            request = MachineServiceRequest.objects.select_for_update(no_key=True).filter(
-                pk=request_id, makerspace=makerspace).first()
-            if request is None:
-                raise IntegrationConflict(gettext("This job is not in the device's queue."), code="job_unknown")
-            _binding, machine, _integration = device_binding(device, lock=True)
-            live = PrinterJob.objects.filter(service_request=request, state__in=LIVE_STATES).first()
-            if live is not None:
-                if live.device_id == device.pk and live.external_job_id == external_job_id:
-                    return live, False
-                raise IntegrationConflict(gettext("This job already has a different printer run."), code="job_conflict")
-            if request.status != Status.IN_PROGRESS or request.assigned_machine_id != machine.pk:
-                raise IntegrationConflict(gettext("Staff must start this job on the device's machine first."),
-                                          code="job_not_started")
             now = timezone.now()
             command = DeviceCommand.objects.create(
                 makerspace=makerspace, device=device, device_key_version=device.key_version,
                 status=DeviceCommand.Status.ACKNOWLEDGED, acknowledged_at=now)
             job = PrinterJob.objects.create(
-                command=command, makerspace=makerspace, device=device, machine=machine, service_request=request,
+                command=command, makerspace=makerspace, device=device, machine=machine, service_request_id=request_id,
                 machine_id_snapshot=machine.pk, machine_name=machine.name, service_request_id_snapshot=request.pk,
                 service_request_name=f"Request {request.pk}", external_job_id=external_job_id)
-            record(makerspace, device, "printer_job_created", job=job, command=command, outcome="agent_started")
-            return job, True
+            record(makerspace, device, "printer_job_created", job=job, command=command, outcome="agent_started",
+                   binding_scope=binding_generation(binding, device.key_version))
+            return job
     except IntegrityError as exc:
+        constraint = getattr(getattr(exc.__cause__, "diag", None), "constraint_name", None)
+        if constraint in ("printer_external_job_once", "printer_live_request_once"):
+            return resolve(recovering=True)[1]
         raise IntegrationConflict(gettext("This run identity is already used."), code="job_conflict") from exc
 
 
-def _terminal(principal, request_id, serializer):
-    device = Device.objects.get(pk=principal.device_id, makerspace_id=principal.makerspace_id)
-    device_binding(device)
-    data = serializer.validated_data
-    job = PrinterJob.objects.filter(device=device, service_request_id=request_id,
-                                    external_job_id=data["external_job_id"]).first()
-    if job is None:
-        raise IntegrationConflict(gettext("Report the start of this job first."), code="job_not_reported_started")
-    job, _claimed = claim_result(principal, job.pk, serializer.result_payload(), hold=data["event"] == "failed")
-    # The immutable claim intentionally commits first. Application, session work
-    # and its completion receipt then share a separate recoverable transaction.
+def _admit_report(device, request_id, jobs, external, *, starting):
+    candidate = jobs.filter(external_job_id=external).first() if external is not None else None
+    if candidate is None and (external is None or starting):
+        candidate = jobs.order_by("-created_at", "pk").first()
+    if candidate is None and not starting:
+        raise NotFound()
+    request, binding = _require_report_target(device, request_id, job=candidate, starting=starting)
+    job, command = owned_job(device, candidate.pk, conceal_previous_key=True) if candidate else (None, None)
+    if job is not None and job.state == PrinterJob.State.CANCELLED:
+        raise NotFound()
+    if job is None and PrinterJob.objects.filter(makerspace_id=device.makerspace_id, service_request=request,
+                                                 state__in=LIVE_STATES).exists():
+        raise NotFound()
+    if command and command.status != DeviceCommand.Status.ACKNOWLEDGED:
+        raise UnresolvedRun(gettext("Staff must start this job on the device's machine first."), code="job_not_started")
+    if job is not None and external is not None and external != job.external_job_id:
+        raise IntegrationConflict(gettext("This job already has a different printer run."), code="job_conflict")
+    return job, request, binding
+
+
+def _claim_terminal(principal, target, event, serializer):
+    def prepare(replaying):
+        if not replaying:
+            type(serializer)(data=serializer.initial_data, context=serializer.context).is_valid(raise_exception=True)
+        elif event not in ("completed", "failed") or serializer.initial_data.keys() - serializer.fields.keys():
+            raise PrinterReportReplayConflict(gettext("Terminal report is immutable."))
+        return serializer.result_payload()
+
+    return claim_result(principal, target.pk, serializer.initial_data, hold=event == "failed",
+                        pending_ack=INTEGRATION_ACK_PENDING, prepare=prepare,
+                        validate_storable=lambda: serializer.validate_storable(serializer.initial_data))[0]
+
+
+def _finish_terminal(principal, request_id, event, job):
     with transaction.atomic():
-        _space, device = locked_device(principal)
-        job, _command = owned_job(device, job.pk)
-        if job.state == "reported":
-            job = apply_report(principal, job.pk)
-        _finish_effects(principal, request_id, data["event"], job)
-        return job
+        _space, device = locked_device(principal, gate=require_integrations)
+        request, binding = _require_report_target(device, request_id, job=job)
+        job, command = owned_job(device, job.pk, conceal_previous_key=True)
+        if not printer_claim_in_binding(job, binding):
+            raise NotFound()
+        if command.status != DeviceCommand.Status.ACKNOWLEDGED or job.state == PrinterJob.State.CANCELLED:
+            raise PrinterConflict(gettext("Result requires an acknowledged command."))
+        return _finish_effects(principal, event, job, request.status, binding)
 
 
-def _audit_applied(principal, request_id, event, job):
-    audit.record(None, "machine_service.agent_report_applied", makerspace=job.makerspace, target=job, meta={
-        "device_id": str(principal.device_id), "service_request_id": int(request_id), "event": event,
-        "printer_job_id": str(job.pk), "job_state": job.state})
+def _require_report_target(device, request_id, *, job=None, starting=False):
+    binding, machine, _integration = device_binding(device)
+    scope = Q(assigned_machine=machine)
+    if starting and job is None:
+        scope |= Q(status=Status.ACCEPTED) & (Q(queue__machine_type_id=machine.machine_type_id) | Q(bucket__machine=machine))
+    if job is not None:
+        if (job.machine_id, job.service_request_id) != (machine.pk, request_id):
+            raise NotFound()
+        require_job_generation(job, device, binding)
+    request = MachineServiceRequest.objects.select_for_update(of=("self",)).filter(
+        scope, pk=request_id, makerspace_id=device.makerspace_id).first()
+    if request is None:
+        raise NotFound()
+    locked_binding, locked_machine, _integration = device_binding(device, lock=True)
+    expected = binding.pk, machine.pk, machine.machine_type_id
+    if (locked_binding.pk, locked_machine.pk, locked_machine.machine_type_id) != expected:
+        raise NotFound()
+    return request, locked_binding
+
+
+def _audit_applied(principal, request_id, event, job, acknowledgement, scope):
+    meta = {"device_id": str(principal.device_id), "service_request_id": int(request_id), "event": event,
+            "printer_job_id": str(job.pk), "job_state": acknowledgement["state"],
+            "acknowledgement": acknowledgement, "binding_scope": scope}
+    audit.record(None, "machine_service.agent_report_applied", makerspace=job.makerspace, target=job, meta=meta)
+    return meta
 
 
 def _audit_refused(principal, request_id, event, code):
     from apps.makerspaces.models import Makerspace
-    makerspace = Makerspace.objects.filter(pk=principal.makerspace_id).first()
-    if makerspace is not None:
-        audit.record(None, "machine_service.agent_report_refused", makerspace=makerspace, meta={
-            "device_id": str(principal.device_id), "service_request_id": int(request_id), "event": event,
-            "code": str(code)[:48]})
+    if (space := Makerspace.objects.filter(pk=principal.makerspace_id).first()) is None:
+        return
+    meta = {"device_id": str(principal.device_id), "service_request_id": int(request_id),
+            "event": event, "code": str(code)[:48]}
+    try:
+        with makerspace_write_boundary((space.pk,), role="write", pii_tenants=()):
+            audit.record(None, "machine_service.agent_report_refused", makerspace=space, meta=meta)
+    except (NotFound, SourceMigrationGateError):
+        _record_gated_refusal(space, meta)
+
+
+def _record_gated_refusal(space, meta):
+    audit.record(None, "machine_service.agent_report_refused", makerspace=space, meta=meta)

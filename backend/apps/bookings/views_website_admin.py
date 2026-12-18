@@ -21,6 +21,7 @@ from .serializers_website import (
 from .services_website import save_content, set_release
 from .services_website_assets import upload_asset, delete_asset, image_response
 from .website_projection import project
+from apps.constants import PRIVATE_NO_STORE
 
 ERRORS = {code: OpenApiResponse(ErrorSerializer, description=label) for code, label in (
     (400, "Invalid content or stale revision."), (401, "Sign in required."),
@@ -46,14 +47,15 @@ class StaffWebsiteBase(APIView):
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         from django.utils.cache import patch_vary_headers
         patch_vary_headers(response, ("Authorization", "Cookie"))
         return response
 
 
 class BookingWebsiteView(StaffWebsiteBase):
-    @extend_schema(tags=["Booking website"], responses={200: BookingWebsiteSerializer, **ERRORS})
+    @extend_schema(summary="Get the booking website draft",
+                   tags=["Booking website"], responses={200: BookingWebsiteSerializer, **ERRORS})
     def get(self, request, pk):
         # A scanner/roster grant does not confer access to unreleased editorial data.
         space = target_for(request, pk)
@@ -63,7 +65,8 @@ class BookingWebsiteView(StaffWebsiteBase):
             raise PermissionDenied()
         return Response(payload(space))
 
-    @extend_schema(tags=["Booking website"], request=BookingWebsiteContentInput,
+    @extend_schema(summary="Save the booking website draft",
+                   tags=["Booking website"], request=BookingWebsiteContentInput,
                    responses={200: BookingWebsiteSerializer, **ERRORS})
     def put(self, request, pk):
         space = save_content(target_for(request, pk, "edit_details"), actor=request.user, data=request.data)
@@ -71,7 +74,8 @@ class BookingWebsiteView(StaffWebsiteBase):
 
 
 class BookingWebsiteReleaseView(StaffWebsiteBase):
-    @extend_schema(tags=["Booking website"], request=BookingWebsiteReleaseInput,
+    @extend_schema(summary="Publish or unpublish the booking website",
+                   tags=["Booking website"], request=BookingWebsiteReleaseInput,
                    responses={200: BookingWebsiteSerializer, **ERRORS})
     def post(self, request, pk):
         space = set_release(target_for(request, pk, "publish_page"), actor=request.user, data=request.data)
@@ -86,7 +90,8 @@ class BookingWebsiteAssetView(StaffWebsiteBase):
         request.upload_handlers.insert(0, WebsiteUploadLimit(request))
         return super().initialize_request(request, *args, **kwargs)
 
-    @extend_schema(tags=["Booking website"], request=BookingWebsiteAssetInput,
+    @extend_schema(summary="Upload a booking website image",
+                   tags=["Booking website"], request=BookingWebsiteAssetInput,
                    responses={201: BookingWebsiteAssetSerializer, **ERRORS})
     def post(self, request, pk):
         space = target_for(request, pk, "edit_details")
@@ -100,14 +105,16 @@ class BookingWebsiteAssetView(StaffWebsiteBase):
 
 
 class BookingWebsiteAssetDetailView(StaffWebsiteBase):
-    @extend_schema(tags=["Booking website"], responses={(200, "image/webp"): OpenApiResponse(bytes, description="Private no-store WebP preview."), **ERRORS})
+    @extend_schema(summary="Preview a booking website image",
+                   tags=["Booking website"], responses={(200, "image/webp"): OpenApiResponse(bytes, description="Private no-store WebP preview."), **ERRORS})
     def get(self, request, pk, asset_id):
         space = target_for(request, pk, "edit_details")
         asset = get_object_or_404(BookingResourcePageAsset.objects.select_related("page__space__makerspace"),
                                   page__space=space, pk=asset_id)
         return image_response(asset)
 
-    @extend_schema(request=None, tags=["Booking website"], responses={204: None, **ERRORS})
+    @extend_schema(summary="Delete a booking website image",
+                   request=None, tags=["Booking website"], responses={204: None, **ERRORS})
     def delete(self, request, pk, asset_id):
         delete_asset(target_for(request, pk, "edit_details"), asset_id, actor=request.user)
         return Response(status=204)

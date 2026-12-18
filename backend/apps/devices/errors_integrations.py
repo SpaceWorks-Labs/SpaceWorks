@@ -3,7 +3,7 @@ from rest_framework.exceptions import APIException
 
 
 class IntegrationConflict(APIException):
-    """409 with a stable code: job_unknown, job_conflict, job_not_started, job_not_reported_started."""
+    """409 with a stable code describing the integration conflict."""
 
     status_code = 409
     default_detail = "The job report conflicts with the job's state."

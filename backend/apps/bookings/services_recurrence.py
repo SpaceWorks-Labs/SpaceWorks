@@ -1,7 +1,7 @@
 """Bounded weekly staff bookings; each occurrence uses the ordinary locked workflow."""
 
 from django.utils.translation import gettext
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone as dt_timezone
 from zoneinfo import ZoneInfo
 
 from django.db import transaction
@@ -45,7 +45,7 @@ def create_recurring_bookings(space, *, actor, starts_at, ends_at, count, interv
         raise ValidationError({'ends_at': gettext('Series exceeds the supported calendar range.')})
     local = to_local(locked.makerspace, starts_at)
     zone = ZoneInfo(locked.makerspace.timezone)
-    duration = ends_at - starts_at
+    duration = ends_at.astimezone(dt_timezone.utc) - starts_at.astimezone(dt_timezone.utc)
     if duration <= timedelta(0):
         raise ValidationError({'ends_at': gettext('End must follow start.')})
     result = []

@@ -8,6 +8,7 @@ from django.utils.translation import gettext
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.accounts import rbac
 from apps.admin_api.permissions import require_action
 from apps.audit import services as audit
@@ -117,7 +118,7 @@ def generate_assets_with_qr(actor, product, data):
         # Quota checks also lock the tenant. Take that lock before product/batch
         # so generation and first-send cannot acquire these rows in reverse order.
         spaces = rbac.scope_by_action(actor, rbac.Action.MANAGE_QR, Makerspace.objects.all(), field="id")
-        space = get_object_or_404(spaces.select_for_update(no_key=True), pk=product.makerspace_id)
+        space = get_object_or_404(lock_makerspace_rows((product.makerspace_id,), role="write", rows=spaces, no_key=True))
         require_module(space, "asset_units")
         wants_batch = bool(data.get("print_batch_id") or data.get("create_print_batch"))
         if wants_batch:

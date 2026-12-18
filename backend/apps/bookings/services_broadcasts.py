@@ -8,6 +8,7 @@ from django.utils import timezone
 from rest_framework.exceptions import Throttled, ValidationError
 
 from apps.audit.services import record
+from apps.core.lock_order import lock_domain_parent
 from apps.encryption.write_fence import assert_mapped_write_allowed
 from apps.integrations.broadcasts_templates import validate_strings
 from apps.integrations.broadcasts_worker import enqueue
@@ -16,14 +17,13 @@ from apps.tenant_migration.gate_runtime import assert_write_allowed
 from .broadcasts import PLACEHOLDERS, authorize
 from .models import BookableSpace
 from .models_broadcasts import BookingBroadcast
+from apps.bookings.constants import LIVE_BOOKING_STATUSES
 
 
 def locked_space(space):
     assert_write_allowed(space.makerspace_id)
     assert_mapped_write_allowed(space.makerspace_id)
-    # Ordinary booking workflows lock resource -> tenant; the shared worker
-    # locks tenant -> campaign and never takes a resource lock.
-    space = BookableSpace.objects.select_for_update().get(pk=space.pk)
+    space = lock_domain_parent((space.makerspace_id,), BookableSpace.objects.all(), role="write").get(pk=space.pk)
     makerspace = require_module_locked(space.makerspace_id, "bookings")
     space.makerspace = makerspace
     return space
@@ -40,7 +40,7 @@ def compose(space, actor, *, subject, body, window_start, window_end, statuses=N
             or window_end > now + timedelta(days=366)):
         raise ValidationError(gettext("Choose a future window ending within 366 days."))
     if (not isinstance(statuses, list) or not statuses
-            or any(not isinstance(status, str) or status not in {"pending", "confirmed"} for status in statuses)):
+            or any(not isinstance(status, str) or status not in set(LIVE_BOOKING_STATUSES) for status in statuses)):
         raise ValidationError({"statuses": gettext("Choose pending and/or confirmed reservations.")})
     validate_strings(subject, body, PLACEHOLDERS)
     campaign = BookingBroadcast(space=space, makerspace=space.makerspace, created_by=actor,

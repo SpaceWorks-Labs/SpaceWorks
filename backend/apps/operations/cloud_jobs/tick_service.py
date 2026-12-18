@@ -35,6 +35,8 @@ def fair_order(tasks, states):
 
 
 def _attempt(task, deadline):
+    if task.free_policy == "disabled_in_free_profile":
+        return "deferred", task.free_policy
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         return "deferred", "budget_exhausted"
@@ -44,14 +46,14 @@ def _attempt(task, deadline):
         row, code = journal.claim(task, guard)
         if row is None:
             return ("failed" if code == "operator_reconciliation_required" else "deferred"), code
-        if task.free_policy == "disabled_in_free_profile":
-            journal.finish(row, task, status="disabled", code=task.free_policy, guard=guard)
-            return "deferred", task.free_policy
         callback = chunk_for(task.key)
         if callback is None:
             journal.finish(row, task, status="deferred", code="bounded_adapter_unavailable", guard=guard)
             return "failed", "bounded_adapter_unavailable"
-        context = ChunkContext(deadline, lambda: _fence(row, guard), row.checkpoint, row.token, row.generation)
+        context = ChunkContext(
+            deadline, lambda: _fence(row, guard), row.checkpoint, row.token, row.generation,
+            persist_checkpoint=lambda checkpoint: journal.save_checkpoint(row, checkpoint, guard),
+        )
         try:
             from .deadline import total_deadline
             with total_deadline(deadline):
@@ -69,13 +71,19 @@ def _attempt(task, deadline):
             # Domain checkpoints must already be committed. No blanket success.
             journal.finish(row, task, status="deferred", code="budget_exhausted", guard=guard)
             return "deferred", "budget_exhausted"
-        except TaskReportedFailure:
-            journal.finish(row, task, status="failed", code="domain_job_failed", guard=guard)
-            return "failed", "domain_job_failed"
-        except Exception:
-            # The callback may have reached a provider: retain the uncertain fence.
-            journal.finish(row, task, status="uncertain", code="chunk_failed_reconciliation_required")
-            return "failed", "chunk_failed_reconciliation_required"
+        except Exception as exc:
+            if not task.idempotent:
+                code = "chunk_failed_reconciliation_required"
+                journal.finish(row, task, status="uncertain", code=code)
+            else:
+                code = "domain_job_failed" if isinstance(exc, TaskReportedFailure) else "chunk_failed"
+                journal.finish(row, task, status="failed", code=code, guard=guard)
+            return "failed", code
+        if result.failed:
+            status = "failed" if task.idempotent else "uncertain"
+            code = "domain_job_failed" if task.idempotent else "chunk_failed_reconciliation_required"
+            journal.finish(row, task, status=status, code=code, checkpoint=result.checkpoint, guard=guard)
+            return "failed", code
         status = "completed" if result.complete else "deferred"
         journal.finish(row, task, status=status, checkpoint=result.checkpoint, guard=guard)
         return status, "" if result.complete else "checkpoint_pending"
@@ -96,7 +104,7 @@ def run_tick():
     with database_deadline(started + budget):
         run = journal.start_tick()
         payload["run_id"] = str(run.pk)
-        tasks = periodic_catalog()
+        tasks = tuple(task for task in periodic_catalog() if task.free_policy != "disabled_in_free_profile")
         states = journal.prepare(tasks)
         deadline = started + budget - 2  # DB checkpoint/audit/response headroom
         heavy_started = False

@@ -1,13 +1,13 @@
 from django.utils.translation import gettext
-from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import ValidationError
 from rest_framework.views import APIView
 
 from apps.admin_api.exports import csv_response, xlsx_response
-from apps.admin_api.permissions import IsActiveStaff
-from apps.makerspaces.models import Makerspace
+from apps.admin_api.permissions import IsActiveStaff, gate_local_any_action
+from apps.accounts.rbac import Action
+from apps.makerspaces.servability import servable_queryset
 from apps.procurement import access
 from apps.procurement.models import ToBuyItem
 from apps.procurement.serializers import ToBuyItemSerializer
@@ -39,9 +39,11 @@ class ToBuyExportView(APIView):
         },
     )
     def get(self, request, makerspace_id, *args, **kwargs):
-        require_tobuy(get_object_or_404(Makerspace, pk=makerspace_id))
-        if not access.viewable_kinds(request.user, makerspace_id):
-            raise PermissionDenied()
+        space = gate_local_any_action(
+            request.user, (Action.EDIT_INVENTORY, Action.MANAGE_PRINTING, Action.MANAGE_MAKERSPACE),
+            servable_queryset(), field="pk", pk=makerspace_id, before=require_tobuy,
+        )
+        require_tobuy(space)
         fmt = request.query_params.get("format", "csv")
         if fmt not in {"csv", "xlsx"}:
             raise ValidationError({"format": gettext("Use csv or xlsx.")})

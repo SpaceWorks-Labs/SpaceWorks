@@ -9,15 +9,19 @@ import re
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound
 
 from apps.audit import services as audit
-from apps.devices.adapter_access import adapter_device, authorize_staff, scoped_adapter
+from apps.devices.adapter_access import adapter_device, require_adapters, scoped_adapter
 from apps.devices.adapters.caps.config_push import ACK
+from apps.devices.adapters.schema import storage_errors
 from apps.devices.models import AdapterConfigVersion
+from apps.devices.report_replay import receipt_key_matches, target_audits, validation_before_lookup
 from apps.devices.services_adapter_core import (TIME_DOMAIN, TIME_NONCE, AdapterError, audit_adapter, check,
                                                 current_kid as kid_now, framed, sign)
 from apps.devices.services_adapter_hello import bump_config
+from apps.devices.services_locks import lock_tenant, signed_read_admission
 
 MAX_BYTES = 16 * 1024
 SECRETISH = re.compile(r"pass(word|wd)?|secret|token|api[_-]?key|private|credential", re.IGNORECASE)
@@ -44,7 +48,8 @@ def push(actor, device_id, config):
         raise AdapterError("config_too_large", "The config is larger than 16 KiB.", status_code=413)
     _screen(config)
     with transaction.atomic():
-        makerspace = device.makerspace
+        makerspace = lock_tenant(device.makerspace_id)
+        device = scoped_adapter(actor, device_id, whole=True)
         last = AdapterConfigVersion.objects.select_for_update().filter(device=device).order_by("-version").first()
         row = AdapterConfigVersion.objects.create(makerspace=makerspace, device=device, config=config,
                                                   version=(last.version + 1) if last else 1, created_by=actor)
@@ -61,23 +66,38 @@ def history(actor, device_id):
 
 def fetch(principal):
     """Adapter: the latest pushed version (or version 0 with an empty config)."""
-    device = adapter_device(principal)
-    row = AdapterConfigVersion.objects.filter(device=device).first()
-    return {"version": row.version if row else 0, "config": row.config if row else {}}
+    with signed_read_admission(principal, gate=require_adapters, conceal_revoked=True) as device:
+        row = AdapterConfigVersion.objects.filter(device=device).first()
+        return {"version": row.version if row else 0, "config": row.config if row else {}}
 
 
 def acknowledge(principal, body):
-    check(ACK, body, label="config ack")
-    with transaction.atomic():
+    from apps.devices.adapters.schema import errors
+    from apps.devices.services_adapter_core import check_storable
+
+    check_storable(ACK, body, label="config ack")
+    with transaction.atomic(), validation_before_lookup(lambda: check(ACK, body, label="config ack")) as require_valid:
         device = adapter_device(principal, lock=True)
-        row = AdapterConfigVersion.objects.select_for_update().filter(device=device, version=body["version"]).first()
-        if row is None:
+        version = body.get("version") if isinstance(body, dict) else None
+        if errors(ACK["properties"]["version"], version):
+            require_valid()
+        row = AdapterConfigVersion.objects.select_for_update().filter(device=device, version=version).first()
+        if row is not None and row.acked_at is not None:
+            key_version = target_audits(device).filter(
+                action="devices.adapter_config_acked", actor__isnull=True, meta__version=row.version,
+            ).values_list("meta__key_version", flat=True).first()
+            if receipt_key_matches(device, key_version, recorded_at=row.acked_at):
+                recorded = {"version": row.version, "outcome": row.ack_outcome, "detail": row.ack_detail}
+                if {"detail": "", **body} != recorded:
+                    raise AdapterError("operation_conflict", gettext("This operation ID was already used."), status_code=409)
+                return {"version": row.version, "outcome": row.ack_outcome}
+        require_valid()
+        if row is None or row.acked_at is not None:
             raise NotFound()
-        if row.acked_at is None:
-            row.ack_outcome, row.ack_detail, row.acked_at = body["outcome"], body.get("detail", ""), timezone.now()
-            row.save(update_fields=["ack_outcome", "ack_detail", "acked_at"])
-            audit_adapter(device.makerspace, device, "devices.adapter_config_acked", meta={
-                "version": row.version, "outcome": row.ack_outcome})
+        row.ack_outcome, row.ack_detail, row.acked_at = body["outcome"], body.get("detail", ""), timezone.now()
+        row.save(update_fields=["ack_outcome", "ack_detail", "acked_at"])
+        audit_adapter(device.makerspace, device, "devices.adapter_config_acked", meta={
+            "version": row.version, "outcome": row.ack_outcome, "key_version": device.key_version})
     return {"version": row.version, "outcome": row.ack_outcome}
 
 
@@ -87,9 +107,13 @@ def server_time(principal, nonce):
     The adapter MUST choose a fresh nonce (16 to 64 of ``A-Z a-z 0-9 _ -``) so a reply cannot be replayed to it; the
     server never invents one (lead 10).
     """
-    adapter_device(principal)
-    if not TIME_NONCE.match(nonce or ""):
-        raise AdapterError("invalid_nonce", "Send a fresh nonce of 16 to 64 letters, digits, '_' or '-'.")
-    now = int(timezone.now().timestamp())
-    kid, signature = sign(framed(TIME_DOMAIN, nonce, kid_now(), now))
-    return {"server_time": now, "nonce": nonce, "kid": kid, "signature": signature}
+    require_adapters(principal.makerspace_id)
+    if problems := storage_errors({}, {"nonce": nonce or ""}):
+        raise AdapterError("invalid_nonce", "Send a fresh nonce of 16 to 64 letters, digits, '_' or '-'.",
+                           errors=problems)
+    with signed_read_admission(principal, gate=require_adapters, conceal_revoked=True):
+        if not TIME_NONCE.fullmatch(nonce or ""):
+            raise AdapterError("invalid_nonce", "Send a fresh nonce of 16 to 64 letters, digits, '_' or '-'.")
+        now = int(timezone.now().timestamp())
+        kid, signature = sign(framed(TIME_DOMAIN, nonce, kid_now(), now))
+        return {"server_time": now, "nonce": nonce, "kid": kid, "signature": signature}

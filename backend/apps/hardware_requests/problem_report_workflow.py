@@ -2,6 +2,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.evidence.models import EvidencePhoto
 from apps.evidence.consumption import mark_consumed
@@ -12,7 +13,6 @@ from apps.hardware_requests.workflow_errors import InvalidTransition, RequestVal
 from apps.hardware_requests.workflow_utils import locked_request
 from apps.inventory import availability
 from apps.inventory.models import InventoryAsset, TrackingMode
-from apps.makerspaces.models import Makerspace
 
 
 ACCOUNTABILITY_OUTCOMES = {
@@ -38,7 +38,7 @@ def triage_problem_report(report, actor, *, outcome, resolutions, note, evidence
         validate_evidence_upload(evidence, label="Triage") if evidence is not None else None
     )
     with transaction.atomic():
-        Makerspace.objects.select_for_update().get(pk=report.makerspace_id)
+        lock_makerspace(report.makerspace_id, role="write")
         locked = (
             PublicProblemReport.objects.select_for_update(of=("self",))
             .select_related("loan", "request", "requester", "makerspace")

@@ -2,7 +2,10 @@
 
 from decimal import Decimal, InvalidOperation
 
+from django.utils.translation import gettext
+
 from apps.audit import services as audit
+from apps.core.ascii_int import MAX_BIGINT, ascii_int
 from apps.inventory import availability
 from apps.inventory.availability import InsufficientStock
 from apps.machines.models import MachineConsumable, ServiceRequestConsumption
@@ -11,6 +14,8 @@ from apps.machines.service_errors import (
     ServiceInsufficientStock,
 )
 from apps.machines.services_consumables import lock_count_product
+
+MAX_CONSUMPTION = Decimal("9999999999.99")
 
 
 def debit_consumptions(service_request, actor, consumptions, *, outcome):
@@ -100,13 +105,9 @@ def _parse(value):
     if not isinstance(value, dict):
         raise ServiceConsumptionInvalid("Each consumption must be an object.")
     consumable_id = value.get("machine_consumable_id")
-    if isinstance(consumable_id, bool):
-        raise ServiceConsumptionInvalid("machine_consumable_id is required.")
-    try:
-        consumable_id = int(consumable_id)
-    except (TypeError, ValueError) as exc:
-        raise ServiceConsumptionInvalid("machine_consumable_id is required.") from exc
-    if consumable_id <= 0:
+    if isinstance(consumable_id, str):
+        consumable_id = ascii_int(consumable_id)
+    if type(consumable_id) is not int or not 0 < consumable_id <= MAX_BIGINT:
         raise ServiceConsumptionInvalid("machine_consumable_id is required.")
     try:
         quantity = Decimal(str(value.get("quantity")))
@@ -114,6 +115,8 @@ def _parse(value):
         raise ServiceConsumptionInvalid("Consumption quantity must be numeric.") from exc
     if not quantity.is_finite() or quantity <= 0:
         raise ServiceConsumptionInvalid("Consumption quantity must be positive.")
+    if quantity > MAX_CONSUMPTION:
+        raise ServiceConsumptionInvalid(gettext("Enter a valid quantity."))
     quantity = quantity.quantize(Decimal("0.01"))
     if quantity <= 0:
         raise ServiceConsumptionInvalid("Consumption quantity must be at least 0.01.")

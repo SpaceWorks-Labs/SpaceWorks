@@ -2,6 +2,7 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils.translation import gettext
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.boxes.models import Box, BoxScan
 from apps.evidence import storage
@@ -10,7 +11,6 @@ from apps.evidence.finalization import charge_storage_once, lock_evidence_for_at
 from apps.evidence.models import EvidencePhoto
 from apps.hardware_requests import notifications
 from apps.hardware_requests.models import (
-    HardwareRequest,
     PublicToolLoan,
     ReturnEvent,
 )
@@ -28,8 +28,8 @@ from apps.hardware_requests.workflow_errors import (
 from apps.hardware_requests.workflow_utils import locked_request
 from apps.inventory import availability
 from apps.inventory.availability_stock import product_stock, stock_changes
-from apps.makerspaces.models import Makerspace
 from apps.hardware_requests import kit_checklists as kits
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 
 def return_items(actor, request, evidence_id, remark, box_code, resolutions, kit_checklist=None, *, capture_source=""):
@@ -51,7 +51,7 @@ def return_items(actor, request, evidence_id, remark, box_code, resolutions, kit
         raise EvidenceNotUploaded(gettext("Return evidence has not been uploaded."))
 
     with transaction.atomic():
-        Makerspace.objects.select_for_update().get(pk=request.makerspace_id)
+        lock_makerspace(request.makerspace_id, role="write")
         locked = locked_request(request)
         _require_returnable(locked)
         # Lock the evidence row + reject a photo already consumed by a direct-loan
@@ -97,10 +97,7 @@ def _return_evidence(request, evidence_id):
 
 
 def _require_returnable(locked):
-    if locked.status not in {
-        HardwareRequest.Status.ISSUED,
-        HardwareRequest.Status.PARTIALLY_RETURNED,
-    }:
+    if locked.status not in set(ACTIVE_LOAN_STATUSES):
         raise InvalidTransition(
             gettext("Cannot return hardware request with status {status}.").format(
                 status=gettext(locked.get_status_display()).lower()), replay_code="request_state_changed",

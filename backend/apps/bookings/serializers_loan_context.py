@@ -2,22 +2,22 @@
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
 from django.utils.translation import gettext
+from apps.constants import MAX_SAFE_JSON_INTEGER
 
-MAX_SAFE_INTEGER = 9007199254740991
 
 class SafeInteger(serializers.Field):
     def __init__(self, *, minimum=0, **kwargs):
         self.minimum = minimum
         super().__init__(**kwargs)
-        extend_schema_field({"type": "integer", "minimum": minimum, "maximum": MAX_SAFE_INTEGER})(self)
+        extend_schema_field({"type": "integer", "minimum": minimum, "maximum": MAX_SAFE_JSON_INTEGER})(self)
 
     def to_internal_value(self, value):
-        if type(value) is not int or not self.minimum <= value <= MAX_SAFE_INTEGER:
+        if type(value) is not int or not self.minimum <= value <= MAX_SAFE_JSON_INTEGER:
             raise serializers.ValidationError(gettext("Expected a safe integer in the allowed range."))
         return value
 
     def to_representation(self, value):
-        if type(value) is not int or not self.minimum <= value <= MAX_SAFE_INTEGER:
+        if type(value) is not int or not self.minimum <= value <= MAX_SAFE_JSON_INTEGER:
             raise serializers.ValidationError(gettext("Stored identifier exceeds the safe integer range."))
         return value
 

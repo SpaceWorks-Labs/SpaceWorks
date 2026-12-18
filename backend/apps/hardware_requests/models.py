@@ -4,6 +4,8 @@ import uuid
 from django.conf import settings
 from django.db import models
 from apps.encryption.mappers import ScopedPiiModelMixin
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
+from apps.hardware_requests.constants import REQUEST_ISSUED, REQUEST_PARTIALLY_RETURNED
 
 
 class HardwareRequest(ScopedPiiModelMixin, models.Model):
@@ -12,8 +14,8 @@ class HardwareRequest(ScopedPiiModelMixin, models.Model):
         PENDING_APPROVAL = "pending_approval", gettext_noop("Pending Approval")
         REJECTED = "rejected", gettext_noop("Rejected")
         ACCEPTED = "accepted", gettext_noop("Accepted")
-        ISSUED = "issued", gettext_noop("Issued")
-        PARTIALLY_RETURNED = "partially_returned", gettext_noop("Partially Returned")
+        ISSUED = REQUEST_ISSUED, gettext_noop("Issued")
+        PARTIALLY_RETURNED = REQUEST_PARTIALLY_RETURNED, gettext_noop("Partially Returned")
         RETURNED = "returned", gettext_noop("Returned")
         CLOSED_WITH_ISSUE = "closed_with_issue", gettext_noop("Closed with Issue")
         # Terminal exits from pending/accepted (inventory D1, #77): the borrower or staff
@@ -128,7 +130,7 @@ class HardwareRequest(ScopedPiiModelMixin, models.Model):
                 name="hwreq_return_reminder_due_idx",
                 condition=models.Q(
                     return_reminder_sent_at__isnull=True,
-                    status__in=["issued", "partially_returned"],
+                    status__in=list(ACTIVE_LOAN_STATUSES),
                 ),
             ),
             models.Index(
@@ -154,10 +156,7 @@ class HardwareRequest(ScopedPiiModelMixin, models.Model):
             models.UniqueConstraint(
                 fields=["assigned_box"],
                 condition=models.Q(
-                    status__in=[
-                        "issued",
-                        "partially_returned",
-                    ]
+                    status__in=list(ACTIVE_LOAN_STATUSES)
                 ),
                 name="uniq_active_loan_per_box",
             ),

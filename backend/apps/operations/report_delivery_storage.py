@@ -15,6 +15,7 @@ from django.conf import settings
 from apps.evidence import storage
 from apps.evidence.storage import StorageUnavailable
 from apps.operations.report_exports import XLSX_CONTENT_TYPE
+from apps.constants import PRIVATE_NO_STORE
 
 CONTENT_TYPES = {"csv": "text/csv", "xlsx": XLSX_CONTENT_TYPE, "pdf": "application/pdf"}
 
@@ -66,7 +67,7 @@ def signed_download_url(object_key, report_date):
             "get_object",
             Params={"Bucket": settings.AWS_STORAGE_BUCKET_NAME, "Key": object_key,
                     "ResponseContentDisposition": content_disposition_header(True, filename),
-                    "ResponseCacheControl": "private, no-store",
+                    "ResponseCacheControl": PRIVATE_NO_STORE,
                     "ResponseContentType": content_type},
             ExpiresIn=settings.REPORT_DELIVERY_URL_TTL_SECONDS,
         )

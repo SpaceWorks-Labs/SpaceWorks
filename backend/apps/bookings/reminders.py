@@ -45,6 +45,8 @@ def _upgrade_pending_legacy(makerspace, row, *, schedule_id=None):
     # Replace only unclaimed steps, atomically with creating their new identity.
     # A worker claiming first keeps its legacy duplicate/uncertain-send fence.
     with _reminder_write(makerspace.pk):
+        from apps.core.lock_order import lock_makerspaces
+        lock_makerspaces((makerspace.pk,), role="write")
         schedules = rbac.scope_for_scheduled_work(
             ReminderSchedule.objects.all(), makerspace_id=makerspace.pk,
         )

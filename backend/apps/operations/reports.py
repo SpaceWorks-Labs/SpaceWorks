@@ -17,13 +17,7 @@ from apps.operations.reports_inventory import (
 )
 from apps.operations.reports_typed import typed_report_rows, typed_result_rows
 from apps.operations.report_output import iter_export_rows, project_report_output
-from apps.operations.report_definitions_finance_l5 import L5_ACTOR_REPORT_KEYS
-from apps.operations.report_definitions_repairs import REPAIRS_ACTOR_REPORT_KEYS
-from apps.operations.report_definitions_loan_context import LOAN_CONTEXT_REPORT_KEYS
-from apps.operations.report_definitions_audit import AUDIT_VIEWER_REPORT_KEYS
-from apps.operations.report_definitions_completeness import COMPLETENESS_ACTOR_REPORT_KEYS
-from apps.operations.report_definitions_org_parity import ORG_PARITY_REPORT_KEYS
-from apps.operations.report_member_scope import SCOPED_MEMBER_REPORT_KEYS
+from apps.operations.report_request_contract import validate_report_window
 from apps.payments.money import money_text
 
 
@@ -43,21 +37,11 @@ def report_data(
         # Export-only: the generic JSON analytics path must never become a second list.
         raise ReportNotFound()
     kwargs = dict(limit=_normalized_limit(limit), date_range=date_range, **(report_filters or {}))
-    if report_key in {"presence-top-visitors", "audit-top-actors"}:
+    validate_report_window(date_range, report_key)
+    if definition.passes_actor:
         kwargs["actor"] = actor
-    if report_key in AUDIT_VIEWER_REPORT_KEYS:
+    if definition.passes_viewer:
         kwargs["viewer"] = actor
-    if report_key == "booking-top-members":
-        kwargs["actor"] = actor
-    if report_key in {"member-retention", "membership-revenue", "membership-growth", "payments-ageing", "revenue-over-time", "cash-book", "payment-reconciliation", "refunds"}:
-        kwargs["actor"] = actor
-    if report_key in ORG_PARITY_REPORT_KEYS:
-        kwargs["actor"] = actor  # O-B3: unit-scoped actors read their own subtree / own in-scope cash only
-    if report_key in L5_ACTOR_REPORT_KEYS or report_key in REPAIRS_ACTOR_REPORT_KEYS or report_key in LOAN_CONTEXT_REPORT_KEYS or report_key in COMPLETENESS_ACTOR_REPORT_KEYS or report_key in SCOPED_MEMBER_REPORT_KEYS:
-        kwargs["actor"] = actor
-    from .report_definitions_machines import MACHINE_REPORT_KEYS
-    if report_key in MACHINE_REPORT_KEYS or report_key in {"consumable-usage", "consumable-pools", "procurement-performance", "overdue-loans", "longest-loans", "qr-scan-actors", "certification-coverage", "printer-service", "fablab-health", "machine-service", "machine-access-grants", "device-adapter-activity"}:
-        kwargs["actor"] = actor
     if definition.summary and makerspace_id is None:
         kwargs["limit"] = None  # Totals must include every eligible tenant.
     if definition.grains:
@@ -69,12 +53,14 @@ def report_data(
     result = project_report_output(definition, definition.builder()(makerspace_id, **kwargs))
     if subject is not None:
         from apps.audit.services import record
+        from apps.core.lock_order import lock_makerspaces
         # Previews are GETs, but their disclosure audit is a tenant write.
         from apps.makerspaces.models import Makerspace
         # Subject adapters already enforce this route's tenant. Some subjects
         # (Booking) derive tenancy through a space rather than a direct field.
         space = Makerspace.objects.get(pk=makerspace_id)
         with tenant_write(space.pk):
+            lock_makerspaces((space.pk,), role="write")
             record(actor, "report.previewed", makerspace=space, target=subject,
                    meta={"report_key": definition.key})
     if definition.summary and isinstance(result, dict):
@@ -106,23 +92,13 @@ def report_rows(
         raise ReportNotFound()
     _authorize_subject(actor, makerspace_id, definition, report_filters)
     kwargs = dict(limit=limit, date_range=date_range, **(report_filters or {}))
-    if report_key in {"presence-top-visitors", "audit-top-actors"}:
+    validate_report_window(date_range, report_key)
+    if definition.passes_actor:
         kwargs["actor"] = actor
-    if report_key in AUDIT_VIEWER_REPORT_KEYS:
+    if definition.passes_viewer:
         kwargs["viewer"] = actor
     if report_key == "audit-trail" and stream:
         kwargs["stream"] = True
-    if report_key == "booking-top-members":
-        kwargs["actor"] = actor
-    if report_key == "event-attendance-pdf":
-        kwargs["actor"] = actor  # parity C19: the Money and Spending sections follow the viewer's finance view
-    if report_key in {"member-retention", "membership-revenue", "membership-growth", "payments-ageing", "revenue-over-time", "cash-book", "payment-reconciliation", "refunds"}:
-        kwargs["actor"] = actor
-    if report_key in L5_ACTOR_REPORT_KEYS or report_key in REPAIRS_ACTOR_REPORT_KEYS or report_key in LOAN_CONTEXT_REPORT_KEYS or report_key in COMPLETENESS_ACTOR_REPORT_KEYS or report_key in SCOPED_MEMBER_REPORT_KEYS:
-        kwargs["actor"] = actor
-    from .report_definitions_machines import MACHINE_REPORT_KEYS
-    if report_key in MACHINE_REPORT_KEYS or report_key in {"consumable-usage", "consumable-pools", "procurement-performance", "overdue-loans", "longest-loans", "qr-scan-actors", "certification-coverage", "printer-service", "fablab-health", "machine-service", "machine-access-grants", "device-adapter-activity"}:
-        kwargs["actor"] = actor
     if definition.grains:
         kwargs["grain"] = grain
     if definition.platform_only:
@@ -151,7 +127,10 @@ def _authorize_subject(actor, makerspace_id, definition, filters):
             and not {"subject_kind", "subject_id"}.intersection(filters)):
         return
     if makerspace_id is None:
-        raise PermissionDenied(gettext("Subject reports are tenant-local."))
+        if (definition.subject_kind or {"subject_kind", "subject_id"}.intersection(filters)
+                or (definition.required_feature and not definition.aggregate_feature_by_space)):
+            raise PermissionDenied(gettext("Subject reports are tenant-local."))
+        return None
     space = Makerspace.objects.get(pk=makerspace_id)
     return authorize(actor, space, definition, filters)
 

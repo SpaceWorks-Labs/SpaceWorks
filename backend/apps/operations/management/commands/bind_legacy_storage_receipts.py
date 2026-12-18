@@ -1,4 +1,8 @@
+import logging
+
 from django.core.management.base import BaseCommand, CommandError
+
+logger = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):
@@ -17,6 +21,9 @@ class Command(BaseCommand):
             actor = require_operator(actor)
             with writer("cron"):
                 count = bind_legacy_receipts(actor=actor)
-        except Exception:
+        except Exception as exc:
+            logger.warning("cloud_command_refused", extra={
+                "command": "bind_legacy_storage_receipts", "error_type": type(exc).__name__,
+            })
             raise CommandError("Receipt binding refused; qualify the existing bucket before changing its configuration.") from None
         self.stdout.write(f"Bound {count} legacy receipts.")

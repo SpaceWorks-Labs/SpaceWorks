@@ -7,6 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspace_rows, lock_makerspaces
 from apps.evidence import storage
 from apps.hardware_requests.models_replay import ReplayCommand
 from apps.hardware_requests.workflow_errors import DepositRequired
@@ -37,12 +38,17 @@ def keep_raised_deposit(exc, user):
         logger.exception("kiosk_replay_deposit_keep_failed", extra={"payment_id": getattr(exc.payment, "pk", None)})
 
 
-def _owned(identity, envelope):
-    queryset = ReplayCommand.objects.select_for_update()
-    command = queryset.filter(
+def _owned(identity, envelope, *, dispatching=False):
+    queryset = ReplayCommand.objects.filter(
         station_id=identity.station_id, station_session_id=identity.session_id,
         client_command_id=envelope["client_command_id"],
-    ).first()
+    )
+    tenant_ids = list(queryset.values_list("makerspace_id", flat=True))
+    if dispatching:
+        list(lock_makerspace_rows(tenant_ids, role="write"))
+    else:
+        lock_makerspaces(tenant_ids, role="write")
+    command = queryset.filter(makerspace_id__in=tenant_ids).select_for_update().first()
     if command is None:
         raise ReplayFailure("target_missing")
     ownership(command, identity, envelope)
@@ -63,8 +69,7 @@ def _live_command(command, identity, envelope):
 
 def execute(identity, envelope):
     failure = None
-    # Only coordination is locked here. Workflows own their request/evidence/quota
-    # lock order; holding makerspace/credential locks first would invert that order.
+    # The tenant and command locks are released before evidence promotion.
     with transaction.atomic():
         command = _owned(identity, envelope)
         try:
@@ -92,7 +97,7 @@ def execute(identity, envelope):
             if finalized is None:
                 raise ReplayFailure("evidence_missing")
         with transaction.atomic():
-            command = _owned(identity, envelope)
+            command = _owned(identity, envelope, dispatching=True)
             if command.state != ReplayCommand.State.CLAIMED or command.claim_token != token:
                 raise ReplayFailure("claim_in_progress")
             station, lease, user = _live_command(command, identity, envelope)

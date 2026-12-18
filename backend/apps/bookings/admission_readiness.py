@@ -16,11 +16,14 @@ exact machine (`machines.access.can_manage_machine`, which narrows by per-type r
 
 from types import SimpleNamespace
 
+from django.conf import settings
+
 from rest_framework.exceptions import PermissionDenied
 
 from apps.separability.registry import runtime_active
 
-from .exceptions import BookingConflict, MachineUnderRepair
+from .exceptions import BookingConflict, BookingInvalidTransition, MachineUnderRepair
+from apps.makerspaces.constants import MACHINES_MAINTENANCE
 
 OK, BLOCKED, WARNING = "ok", "blocked", "warning"
 
@@ -66,6 +69,10 @@ def _machine_repair(space, window):
         _refuse_machine_under_repair(space, window)
     except MachineUnderRepair as refused:
         return _check("machine_repair", BLOCKED, str(refused))
+    except BookingInvalidTransition as refused:
+        if refused.code != "machine_retired":
+            raise
+        return _check("machine_repair", BLOCKED, str(refused))
     return _check("machine_repair", OK, "The machine is not under repair at that time.")
 
 
@@ -92,12 +99,23 @@ def _machine_access(space, member):
     return _check("machine_access", OK, "The member has access to this machine.")
 
 
+def _machine_tagout(space):
+    from apps.machines.tagout import MachineTaggedOut
+    from .admission import _refuse_machine_tagged_out
+
+    try:
+        _refuse_machine_tagged_out(space)
+    except MachineTaggedOut as refused:
+        return _check("machine_tagged_out", BLOCKED, str(refused.detail["detail"]))
+    return None
+
+
 def _maintenance_link(actor, machine, checks):
     from apps.makerspaces.platform import feature_enabled
     flagged = {row["code"] for row in checks if row["state"] != OK}
-    if machine is None or not flagged & {"machine_repair", "machine_lockout"}:
+    if machine is None or not machine.is_active or not flagged & {"machine_repair", "machine_lockout"}:
         return None
-    if not runtime_active("maintenance") or not feature_enabled(machine.makerspace, "machines.maintenance"):
+    if not runtime_active("maintenance") or not feature_enabled(machine.makerspace, MACHINES_MAINTENANCE):
         return None
     from apps.machines.access import can_manage_machine
     return {"machine_id": machine.pk} if can_manage_machine(actor, machine) else None
@@ -110,6 +128,8 @@ def readiness(space, *, member, starts_at, ends_at, actor):
     checks = [_time_booking(space), _room_outage(space, window)]
     if machine is not None:
         checks += [_machine_repair(space, window), _machine_lockout(machine)]
+    if getattr(settings, "BOOKING_READINESS_TAGOUT_CHECK", False) and space.machine_id:
+        checks.append(_machine_tagout(space))
     checks.append(_machine_access(space, member))
     checks = [row for row in checks if row is not None]
     return {

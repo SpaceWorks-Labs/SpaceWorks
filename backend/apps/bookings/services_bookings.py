@@ -2,7 +2,6 @@
 
 from django.utils.translation import gettext
 from apps.accounts.account_kind_guards import require_member_account
-
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -13,6 +12,7 @@ from apps.accounts.account_obligations import lock_obligation_owner
 from apps.bookings import notifications
 from apps.bookings.exceptions import BookingInvalidTransition
 from apps.bookings.models import BookableSpace, Booking
+from apps.core.lock_order import lock_domain_parent
 from apps.forms_schema.validation import validate_answers
 from apps.makerspaces import limits
 from apps.makerspaces.guards import require_module_locked
@@ -23,7 +23,7 @@ def _locked_space(space_id):
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     candidate = BookableSpace.objects.only("makerspace_id").get(pk=space_id)
     assert_write_allowed(candidate.makerspace_id)
-    locked = BookableSpace.objects.select_for_update().get(pk=space_id)
+    locked = lock_domain_parent((candidate.makerspace_id,), BookableSpace.objects.all(), role="write").get(pk=space_id)
     locked.makerspace = require_module_locked(locked.makerspace_id, "bookings")
     return locked
 
@@ -105,9 +105,10 @@ def create_booking(
     if house:
         from .booking_authority import require
         require(actor, locked_space, "manage_reservations")
-    elif actor is not None and getattr(member, "pk", None) != actor.pk:
+    elif organization is not None or (actor is not None and getattr(member, "pk", None) != actor.pk):
         from .booking_authority import require
         from apps.presence.guard import require_active_member
+        from apps.makerspaces.member_unit_scope import require_user_in_scope
         from apps.makerspaces.models import MakerspaceMembership
         require(actor, locked_space, "manage_reservations")
         if member is None or not MakerspaceMembership.objects.filter(
@@ -115,7 +116,11 @@ def create_booking(
         ).exists():
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied(gettext("Staff booking requires an active local member."))
+        require_user_in_scope(actor, locked_space.makerspace_id, member.pk, "manage_bookings")
         require_active_member(member, locked_space.makerspace)
+        if organization is not None:
+            from .organization_booking import validate_organization_contact
+            validate_organization_contact(locked_space, organization, member)
     if prior := replay_booking(locked_space, submission, member):
         return prior
     now = timezone.now()
@@ -193,18 +198,23 @@ def create_booking(
     consume(booking, actor=actor, exempt=exempt)  # pending holds its hours too; reject/cancel give them back
     if status == Booking.Status.CONFIRMED:
         from apps.bookings.service_payments import create_for_confirmed_booking
-
         create_for_confirmed_booking(booking, actor, priced=verified)
     save_result(locked_space, submission, {"booking_id": booking.pk})
     return _refresh(booking)
-
-def _locked_booking(booking):
+def _locked_booking(booking, *, lock_owner=False):
     from apps.encryption.write_fence import assert_mapped_write_allowed
     assert_mapped_write_allowed(booking.space.makerspace_id)
     space = _locked_space(booking.space_id)
+    if lock_owner:
+        candidate = Booking.objects.select_related("member").get(pk=booking.pk, space=space)
+        owner = lock_obligation_owner(candidate.member)
     locked = Booking.objects.select_for_update().get(pk=booking.pk)
     if locked.space_id != space.pk:
         raise BookingInvalidTransition(gettext("Booking no longer belongs to this space."), code="booking_space_mismatch")
+    if lock_owner:
+        if locked.member_id != getattr(owner, "pk", None):
+            raise BookingInvalidTransition(gettext("Write scope changed. Retry the whole command."))
+        locked.member = owner
     return space, locked
 
 
@@ -219,7 +229,6 @@ def approve_booking(booking, *, actor):
             code="booking_status_conflict",
         )
     from apps.bookings.admission import validate_admission
-
     now = timezone.now()
     if locked.ends_at <= now:
         raise BookingInvalidTransition(gettext("Ended bookings cannot be approved."), code="booking_ended")

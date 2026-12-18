@@ -17,6 +17,7 @@ from apps.apiclients.throttling import MemberPrincipalRateThrottle, ClientTierRa
 from apps.hardware_requests.exceptions import ErrorSerializer
 from .calendar_feed import feed_space, issue, revoke, resolve, render
 from .models_feed import MaintenanceCalendarFeed
+from apps.constants import PRIVATE_NO_STORE
 
 ERRORS = {code: ErrorSerializer for code in (401, 403, 404, 423, 429, 503)}
 ERRORS[400] = {"type": "object", "additionalProperties": True}
@@ -44,13 +45,15 @@ class MaintenanceFeedView(APIView):
     throttle_classes = [MemberPrincipalRateThrottle]
     throttle_scope = "public_read"
 
-    @extend_schema(request=None, responses={200: FeedStateSerializer, **ERRORS})
+    @extend_schema(summary="Get the maintenance calendar feed status", request=None,
+                   responses={200: FeedStateSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         space = feed_space(request.user, makerspace_id)
         row = rbac.scope_verified_tenant(MaintenanceCalendarFeed.objects.all(), space).filter(user=request.user, revoked_at__isnull=True).first()
         return Response({"enabled": bool(row), "token_hint": row.token_hint if row else None})
 
-    @extend_schema(request=EmptySerializer, responses={200: FeedIssuedSerializer, **ERRORS})
+    @extend_schema(summary="Create or rotate the maintenance calendar feed link", request=EmptySerializer,
+                   responses={200: FeedIssuedSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         serializer = EmptySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -58,7 +61,7 @@ class MaintenanceFeedView(APIView):
         path = reverse("maintenance-feed-calendar", kwargs={"makerspace_id": makerspace_id, "raw_token": token})
         return Response({"feed_url": request.build_absolute_uri(path), "token_hint": row.token_hint})
 
-    @extend_schema(request=None, responses={204: None, **ERRORS})
+    @extend_schema(summary="Revoke the maintenance calendar feed link", request=None, responses={204: None, **ERRORS})
     def delete(self, request, makerspace_id):
         revoke(request.user, feed_space(request.user, makerspace_id))
         return Response(status=204)
@@ -70,7 +73,8 @@ class MaintenanceFeedCalendarView(APIView):
     throttle_classes = [ClientTierRateThrottle]
     throttle_scope = "public_read"
 
-    @extend_schema(auth=[], request=None, responses={(200, "text/calendar"): OpenApiTypes.BINARY, 304: None, **ERRORS})
+    @extend_schema(summary="Download the maintenance calendar", auth=[], request=None,
+                   responses={(200, "text/calendar"): OpenApiTypes.BINARY, 304: None, **ERRORS})
     def get(self, request, makerspace_id, raw_token):
         row = resolve(makerspace_id, raw_token)
         if row is None:
@@ -83,7 +87,7 @@ class MaintenanceFeedCalendarView(APIView):
         etag = '"'+hashlib.sha256(payload).hexdigest()+'"'
         response = HttpResponse(status=304) if request.headers.get("If-None-Match") == etag else HttpResponse(payload, content_type="text/calendar; charset=utf-8")
         response["ETag"] = etag
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         response["Referrer-Policy"] = "no-referrer"
         response["X-Robots-Tag"] = "noindex"
         return response

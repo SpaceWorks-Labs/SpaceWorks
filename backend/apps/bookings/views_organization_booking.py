@@ -17,10 +17,9 @@ from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_payment_summary import scoped_payment_context
 from apps.bookings.organization_booking import book_for_organization, organization_bookings_on
 from apps.bookings.serializers_admin import BookingAdminSerializer
-from apps.bookings.views_admin_booking_create import ERRORS
+from apps.bookings.views_admin_booking_create import ERRORS, _members
 from apps.bookings.views_admin_spaces import manageable_space
 from apps.makerspaces.guards import feature_off
-from apps.makerspaces.models import MakerspaceMembership
 from apps.payments.models import Payment
 from django.utils.translation import gettext
 from apps.core.input_bounds import MaxItemsValidator
@@ -65,15 +64,16 @@ class OrganizationBookingChoicesView(APIView):
     def get(self, request, pk):
         from apps.organizations.models import OrganizationMakerspace, OrganizationMembership
         space = _space(request, pk)
-        space_members = set(MakerspaceMembership.objects.filter(
-            makerspace_id=space.makerspace_id, status="active").values_list("user_id", flat=True))
-        links = (OrganizationMakerspace.objects.filter(makerspace_id=space.makerspace_id, organization__is_active=True)
-                 .select_related("organization").order_by("organization__name"))
+        space_members = _members(request.user, space).values("user_id")
+        links = OrganizationMakerspace.objects.filter(
+            makerspace_id=space.makerspace_id, organization__is_active=True, organization__review_status="approved",
+        ).select_related("organization").order_by("organization__name", "organization_id")
         result = []
         for link in links[:100]:
             org = link.organization
             people = OrganizationMembership.objects.filter(
-                organization=org, status="active", user_id__in=space_members).select_related("user")
+                organization=org, status="active", user_id__in=space_members,
+            ).select_related("user").order_by("user__display_name", "user_id")
             result.append({"organization_id": org.pk, "name": org.name, "contacts": [
                 {"member_id": m.user_id, "name": m.user.display_name or m.user.get_full_name() or m.user.username}
                 for m in people[:100]]})

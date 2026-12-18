@@ -2,9 +2,12 @@
 from django.utils.translation import gettext
 from decimal import Decimal, InvalidOperation
 
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import DecimalValidator
 from django.db import IntegrityError, transaction
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
+from apps.core.lock_order import lock_related_makerspaces
 from apps.audit.services import record
 from apps.inventory import availability
 from apps.inventory.models import InventoryProduct, TrackingMode
@@ -50,6 +53,11 @@ def _decimal(value, field):
         raise ValidationError({field: gettext("Enter a valid quantity.")}) from None
     if not value.is_finite():
         raise ValidationError({field: gettext("Enter a finite quantity.")})
+    storage_field = MachineConsumable._meta.get_field("remaining")
+    try:
+        DecimalValidator(storage_field.max_digits, storage_field.decimal_places)(value)
+    except DjangoValidationError as exc:
+        raise ValidationError({field: exc.messages}, code=exc.code) from exc
     return value
 
 
@@ -67,9 +75,10 @@ def link_consumable(
 ):
     if not access.can_manage_machine(actor, machine):
         raise PermissionDenied()
-    machine = Machine.objects.select_for_update().select_related("makerspace").get(
-        pk=machine.pk
-    )
+    machine = lock_related_makerspaces(
+        Machine.objects.select_related('makerspace')
+        .filter(pk=machine.pk), role="write",
+    ).select_for_update(of=('self',)).get()
     _active(machine)
     if measurement not in MachineConsumable.Measurement.values:
         raise ValidationError({"measurement": gettext("Invalid measurement.")})
@@ -131,9 +140,10 @@ def link_consumable(
 def unlink_consumable(machine, actor, consumable):
     if not access.can_manage_machine(actor, machine):
         raise PermissionDenied()
-    machine = Machine.objects.select_for_update().select_related("makerspace").get(
-        pk=machine.pk
-    )
+    machine = lock_related_makerspaces(
+        Machine.objects.select_related('makerspace')
+        .filter(pk=machine.pk), role="write",
+    ).select_for_update(of=('self',)).get()
     row = MachineConsumable.objects.select_for_update(of=("self",)).filter(
         pk=consumable.pk, machine=machine
     ).first()
@@ -158,9 +168,10 @@ def unlink_consumable(machine, actor, consumable):
 def log_consumption(machine, actor, consumable, quantity):
     if not access.can_operate_machine(actor, machine):
         raise PermissionDenied()
-    machine = Machine.objects.select_for_update().select_related("makerspace").get(
-        pk=machine.pk
-    )
+    machine = lock_related_makerspaces(
+        Machine.objects.select_related('makerspace')
+        .filter(pk=machine.pk), role="write",
+    ).select_for_update(of=('self',)).get()
     _active(machine)
     row = (
         MachineConsumable.objects.select_for_update(of=("self",))

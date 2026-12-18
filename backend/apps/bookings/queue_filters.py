@@ -4,8 +4,6 @@ The queue view stays thin: it scopes rows to the spaces the actor manages reserv
 these narrow them. Counts are taken BEFORE the status filter so every queue tab shows its size.
 """
 
-from datetime import timedelta
-
 from django.db.models import Count, Q
 from django.utils import timezone
 
@@ -27,9 +25,8 @@ def queue_window(rows, makerspace_id, window):
         return rows.filter(ends_at__lt=now)
     space = Makerspace.objects.get(pk=makerspace_id)
     day = to_local(space, now).date()
-    start = local_day_bounds(space, day)[0]
-    end = local_day_bounds(space, day + timedelta(days=1))[0]  # next LOCAL midnight (DST-safe)
-    return rows.filter(starts_at__lt=end, ends_at__gte=start)
+    start, end = local_day_bounds(space, day)
+    return rows.filter(starts_at__lt=end, ends_at__gt=start)
 
 
 def queue_search(rows, term, *, include_email=False):

@@ -18,6 +18,7 @@ from decimal import Decimal, InvalidOperation
 from django.db import transaction
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.core.lock_order import lock_related_makerspaces
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.hardware_requests import notifications
@@ -113,7 +114,10 @@ def charge_accountability(row, actor, *, amount, note=""):
     from apps.tenant_migration.gate_runtime import assert_write_allowed
 
     assert_write_allowed(row.makerspace_id)
-    request = HardwareRequest.objects.select_for_update().select_related("makerspace").get(pk=row.request_id)
+    request = lock_related_makerspaces(
+        HardwareRequest.objects.select_related('makerspace')
+        .filter(pk=row.request_id), role="write",
+    ).select_for_update(of=('self',)).get()
     if not rbac.can(actor, rbac.Action.RETURN_REQUEST, request.makerspace_id):
         raise PermissionDenied(gettext("Charging for damage or loss needs the return permission in this space."))
     if not feature_enabled(request.makerspace, PRICING_FEATURE):

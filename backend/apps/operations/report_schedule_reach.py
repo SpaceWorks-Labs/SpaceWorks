@@ -72,9 +72,19 @@ def _coverage_covers(user, creator, makerspace_id):
 def recipient_reaches(user, schedule, definition):
     """Whether a local staff recipient may receive this schedule's file."""
     strict, narrowed = _key_sets()
+    creator, space_id = schedule.created_by, schedule.makerspace_id
+    if definition.scope_kind != "none":
+        from apps.makerspaces.member_unit_scope import allowed_user_ids
+
+        if creator is None:
+            return False
+        own = allowed_user_ids(user, space_id, definition.required_action)
+        if own is not None:
+            source = allowed_user_ids(creator, space_id, definition.required_action)
+            if source is None or not source <= own:
+                return False
     if definition.key not in strict | narrowed:
         return True
-    creator, space_id = schedule.created_by, schedule.makerspace_id
     if (creator is not None and user.pk == creator.pk) or rbac.can(user, rbac.Action.MANAGE_MAKERSPACE, space_id):
         return True
     if creator is None or definition.key in strict:

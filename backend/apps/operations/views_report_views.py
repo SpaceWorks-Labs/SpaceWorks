@@ -20,7 +20,7 @@ from apps.operations.report_registry import REPORT_REGISTRY
 from apps.operations.serializers_report_views import SavedReportViewListSerializer, SavedReportViewSerializer
 from apps.operations.serializers_reports import ReportErrorSerializer
 from apps.operations.views_report_helpers import _makerspace_for_catalog
-from apps.operations.views_saved_views import validate_share
+from apps.operations.views_saved_views import check_owner_view_limit, validate_share
 
 ERRORS = {code: ReportErrorSerializer for code in (400, 401, 403, 404, 423, 503)}
 
@@ -104,6 +104,7 @@ class SavedReportViewListCreateView(APIView):
         payload.is_valid(raise_exception=True)
         authorize_view(request.user, space, payload.validated_data["state"])
         validate_share(request.user, space, payload.validated_data.get("shared", False))
+        check_owner_view_limit(request.user, space)
         row = payload.save(makerspace=space, owner=request.user, entity="report")
         audit.record(request.user, "saved_view.created", makerspace=space, target=row)
         if row.shared:

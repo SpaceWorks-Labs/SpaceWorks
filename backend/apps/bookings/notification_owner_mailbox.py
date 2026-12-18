@@ -8,6 +8,7 @@ from apps.integrations.delivery_sources import DeliverySource, register
 from apps.integrations.models import EmailLog
 from apps.integrations.models_contract import NotificationEnvelope
 from apps.integrations.models_endpoints import ChannelConfiguration
+from apps.integrations.reminder_routing import lock_delivery_envelopes
 from .models import Booking
 
 KIND = "bookings.owner_mailbox"
@@ -73,8 +74,11 @@ def notify_owner(envelope):
     # Emission holds the envelope lock until the unique compatibility leg exists.
     # This makes repeated lifecycle/reminder emission return the same EmailLog.
     with transaction.atomic():
-        rbac.scope_notification_policy(NotificationEnvelope.objects.select_for_update(),
-            makerspace_id=envelope.makerspace_id).get(pk=envelope.pk, recipient_id=envelope.recipient_id)
+        rows = rbac.scope_notification_policy(NotificationEnvelope.objects.all(),
+            makerspace_id=envelope.makerspace_id).filter(pk=envelope.pk, recipient_id=envelope.recipient_id)
+        if not lock_delivery_envelopes(envelopes=rows, makerspace_ids=(envelope.makerspace_id,),
+                                     serialize_makerspace=True):
+            raise NotificationEnvelope.DoesNotExist
         existing = logs(envelope).first()
         if existing:
             return existing
@@ -119,6 +123,7 @@ def finished(log):
         pk=log.source_id, recipient_id=log.recipient_id, audience="requester", source_kind__in=SOURCES,
     )
     with transaction.atomic():
+        lock_delivery_envelopes(envelopes=rows, makerspace_ids=(log.makerspace_id,))
         if not rows.update(processed_at=None):
             return
         from django.utils import timezone

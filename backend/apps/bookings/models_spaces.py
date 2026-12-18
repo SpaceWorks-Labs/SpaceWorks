@@ -101,7 +101,7 @@ class BookableSpace(models.Model):
     )
     is_active = models.BooleanField(default=True)
     # Optional link to the kind of machine this space is booked to use, which is what
-    # lets certification gating apply to a booking. Deliberately nullable and only
+    # lets machine-access policy apply to a booking. Deliberately nullable and only
     # consulted when set: `bookings` must keep working with the `machines` module
     # uninstalled, so this can never become a hard dependency. `related_name="+"` keeps
     # `machines` free of a reverse accessor into an app it does not require.

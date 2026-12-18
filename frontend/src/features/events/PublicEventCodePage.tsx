@@ -6,7 +6,7 @@ import { CenteredCardLayout } from "../../components/layouts";
 import { publicV1Request, StructuredApiError } from "../../lib/api";
 import { NotFoundPage } from "../NotFoundPage";
 import { PublicEventDetailPage } from "../inventory/PublicEventDetailPage";
-import { hostScope, pageApiPath, publicOrMissing, publicPagePolicy } from "../publicPages/pageApi";
+import { hostScope, pageApiPath, publicContentSlug, publicOrMissing, publicPagePolicy } from "../publicPages/pageApi";
 import { isRetryable } from "../../lib/api/errors";
 
 
@@ -36,5 +36,7 @@ export function PublicEventCodePage() {
   try { match = /^\/public\/([^/]+)\/events\/([^/]+)\/$/.exec(pageApiPath(query.data.content_url)); } catch { return <NotFoundPage />; }
   // A UUID address must name the event it resolved to; a short code resolves server-side.
   if (!match || !UUID.test(match[2]) || isUuid && match[2].toLowerCase() !== code.toLowerCase()) return <NotFoundPage />;
-  return <PublicEventDetailPage resolvedSlug={decodeURIComponent(match[1])} resolvedToken={match[2]} canonicalUrl={query.data.canonical_url} />;
+  const slug = publicContentSlug(match[1]);
+  if (!slug) return <NotFoundPage />;
+  return <PublicEventDetailPage resolvedSlug={slug} resolvedToken={match[2]} canonicalUrl={query.data.canonical_url} />;
 }

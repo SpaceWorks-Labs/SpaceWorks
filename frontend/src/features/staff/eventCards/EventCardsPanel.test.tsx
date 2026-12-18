@@ -15,6 +15,7 @@ vi.mock('../../../components/card-designer/CardDesigner', async () => {
 })
 
 import { EventCardsPanel } from './EventCardsPanel'
+import { StructuredApiError } from '../../../lib/api/errors'
 
 beforeEach(() => { vi.clearAllMocks() })
 
@@ -51,6 +52,22 @@ const stubEventApi = () => request.mockImplementation(async (path: string) => {
 })
 const showPanel = (props: { makerspaceId?: number; eventStatus?: string }) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
   <EventCardsPanel eventId={7} eventStatus="published" features={['events.id_cards']} {...props} /></QueryClientProvider>)
+
+it('reports a failed ID card list and recovers without an empty-state message', async () => {
+  const fallback = stubEventApi().getMockImplementation()!
+  const outage = new StructuredApiError(503, { detail: 'Card service unavailable', code: 'storage_unavailable' })
+  let unavailable = true
+  request.mockImplementation(async (path: string) => {
+    if (path === '/admin/events/7/id-cards' && unavailable) throw outage
+    return fallback(path)
+  })
+  showPanel({})
+  expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load event cards. Try again.")
+  expect(screen.queryByText('No cards yet.')).toBeNull()
+  unavailable = false
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(await screen.findByText('Asha')).toBeVisible()
+})
 
 it('offers the bulk photo upload for this event once cards exist and the space is known', async () => {
   stubEventApi()

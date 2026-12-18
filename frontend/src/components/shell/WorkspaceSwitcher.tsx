@@ -8,7 +8,7 @@ import { SearchField } from "../ui/SearchField";
 
 export function WorkspaceSwitcher({ workspace }: { workspace?: ShellWorkspace }) {
   const [search, setSearch] = useState("");
-  const label = <>{workspace ? <IdentityChip identity={workspace.avatar} label={workspace.name} /> : null}
+  const label = <>{workspace ? <IdentityChip decorative identity={workspace.avatar} label={workspace.name} /> : null}
     <span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold">{workspace?.name ?? t`Choose a makerspace`}</span>{" "}
       {workspace?.subtitle ? <span className="block break-words text-xs text-muted">{workspace.subtitle}</span> : null}</span></>;
   if (!workspace?.menu?.length || workspace.locked) return <div className="flex min-h-14 items-center gap-2 rounded-xl border border-line bg-panel p-2">{label}</div>;

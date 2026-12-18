@@ -6,7 +6,7 @@ import { memberRequest, memberRequestBlob } from '../../../lib/api'
 import type { AssetResponse, ResumePage, UploadResponse, AssetCommandResponse } from '../../../generated/api'
 import type { EventScope } from '../contributions/types'
 import { ResumeSharing } from '../hackathonGallery/ResumeSharing'
-import { uploadOrigins } from './uploadPolicy'
+import { uploadToPresigned } from './uploadPolicy'
 import { ownSavedDetails } from '../../accountSavedDetails/api'
 import { savedDetailsKey } from '../../accountSavedDetails/types'
 import { LogoLoader } from '../../../components/LogoLoader'
@@ -27,6 +27,7 @@ export function resumeStateLabel(state: string) {
 
 export function EventResumePanel({ scope }: { scope: EventScope }) {
   const [page, setPage] = useState(1), [file, setFile] = useState<File | null>(null), [copy, setCopy] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
   const client = useQueryClient()
   const key = ['event-resumes', scope.accountId, scope.makerspaceId, scope.eventId] as const
   const base = `/member/makerspaces/${scope.makerspaceId}/events/${scope.eventId}/participant-resumes/`
@@ -46,16 +47,21 @@ export function EventResumePanel({ scope }: { scope: EventScope }) {
     uploadRow.current = row
     const descriptor = row.upload
     if (descriptor?.method !== 'POST' || !descriptor.url || !descriptor.fields) throw new Error(t`The résumé upload is unavailable. Refresh and retry.`)
-    const target = new URL(descriptor.url)
-    if (!uploadOrigins().includes(target.origin) || target.username || target.password) throw new Error(t`The configured upload destination is unavailable.`)
     const body = new FormData()
     for (const [name, value] of Object.entries(descriptor.fields)) body.append(name, value)
     body.append('file', file)
-    const response = await fetch(target.href, { method: 'POST', body, credentials: 'omit', cache: 'no-store', redirect: 'error' })
+    const response = await uploadToPresigned(descriptor.url, { method: 'POST', body })
     if (!response.ok) throw new Error(t`Upload interrupted. Retry with the same file.`)
     return memberRequest<AssetCommandResponse>(`${base}${row.asset_id}/complete/`, { method: 'POST', headers: { 'Idempotency-Key': completion.current },
       body: JSON.stringify({ expected_version: row.version, generation: row.generation, operation_id: completion.current }) })
-  }, onSuccess: async () => { setFile(null); uploadRow.current = null; operation.current = crypto.randomUUID(); completion.current = crypto.randomUUID(); await refresh() } })
+  }, onSuccess: async () => { setFile(null); if (input.current) input.current.value = ""; uploadRow.current = null; operation.current = crypto.randomUUID(); completion.current = crypto.randomUUID(); await refresh() } })
+  const download = useMutation({ mutationFn: async (id: number) => {
+    const blob = await memberRequestBlob(`${base}${id}/download/`);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = "event-resume.pdf"; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } });
   const mutate = useMutation({ mutationFn: async (row?: AssetResponse) => {
     const id = crypto.randomUUID()
     return row ? memberRequest(`${base}${row.asset_id}/`, { method: 'DELETE', headers: { 'Idempotency-Key': id },
@@ -65,21 +71,18 @@ export function EventResumePanel({ scope }: { scope: EventScope }) {
   }, onSuccess: refresh })
   return <section aria-label={t`Event résumé and sponsor sharing`} className="grid gap-5">
     <h2 className="title-panel">{t`Your event résumé`}</h2><p className="text-sm text-muted">{t`Files stay private. Copying a saved résumé creates a separate event copy. Sponsor recruiting access needs a separate choice below.`}</p>
-    <Field label={t`PDF résumé`} hint={t`At most 10 MiB`}><input type="file" accept="application/pdf,.pdf" className="desk-input" disabled={upload.isPending}
+    <Field label={t`PDF résumé`} hint={t`At most 10 MiB`}><input ref={input} type="file" accept="application/pdf,.pdf" className="desk-input" disabled={upload.isPending}
       onChange={event => { setFile(event.target.files?.[0] ?? null); uploadRow.current = null; operation.current = crypto.randomUUID(); completion.current = crypto.randomUUID() }} /></Field>
     <button className="desk-button-primary" disabled={!file || upload.isPending} onClick={() => upload.mutate()}>{upload.isPending ? t`Uploading résumé…` : t`Upload event résumé`}</button>
     <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={copy} onChange={event => setCopy(event.target.checked)} />{t`Choose a copy from my Saved details`}</label>
     {copy ? <button className="desk-button" disabled={!source || mutate.isPending} onClick={() => mutate.mutate(undefined)}>{t`Copy saved résumé to this event`}</button> : null}
     {copy && saved.isSuccess && !source ? <p>{t`No ready résumé is saved in your account.`}</p> : null}
     <ErrorBlock error={rows.error || upload.error || mutate.error || saved.error} onRetry={isRetryable(rows.error) ? () => void rows.refetch() : undefined} />
+    {download.error ? <p role="alert" className="text-sm text-danger">{t`The résumé could not be downloaded.`}</p> : null}
     {rows.isPending ? <LogoLoader label={t`Loading event résumés…`} size={48} className="min-h-16 py-3" /> : null}
     {rows.data?.results.map(row => <article key={row.asset_id} className="grid gap-3 rounded-xl border border-line bg-panel p-4">
       <p>{row.filename || t`Résumé ${row.asset_id}`} · <span role="status">{resumeStateLabel(row.state)}</span></p>
-      <div className="flex flex-wrap gap-3"><button className="desk-button" disabled={row.state !== 'ready'} onClick={() => {
-        void memberRequestBlob(`${base}${row.asset_id}/download/`).then(blob => {
-          const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = 'event-resume.pdf'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
-        }).catch(() => void rows.refetch())
-      }}>{t`Download my résumé`}</button><ActionControl action={{ label: t`Delete event copy`, tone: 'danger', disabled: mutate.isPending || !row.allowed_actions.includes('delete'),
+      <div className="flex flex-wrap gap-3"><button className="desk-button" disabled={row.state !== 'ready' || download.isPending} onClick={() => download.mutate(row.asset_id)}>{t`Download my résumé`}</button><ActionControl action={{ label: t`Delete event copy`, tone: 'danger', disabled: mutate.isPending || !row.allowed_actions.includes('delete'),
         confirm: { title: t`Delete this event's copy of your résumé?`, message: t`Organisers and sponsors of this event can no longer see it. Your saved résumé is not affected. This cannot be undone.`, confirmLabel: t`Delete event copy` },
         onClick: () => mutate.mutate(row) }} /></div>
     </article>)}

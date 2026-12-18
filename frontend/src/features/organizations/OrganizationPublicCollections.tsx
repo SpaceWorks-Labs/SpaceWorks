@@ -20,7 +20,7 @@ export function OrganizationPublicEventPeriod({ slug, token, period }: { slug: s
   const query = usePublicOrganizationEvents(slug, page, period, true, token);
   return <section className="grid gap-4" aria-label={period === "past" ? t`Past event archive` : t`Upcoming organization events`}>
     <h3 className="title-section">{period === "past" ? t`Past event archive` : t`Upcoming events`}</h3>
-    {query.isLoading ? <LogoLoader label={t`Loading ${period} events…`} size={48} className="min-h-16 py-3" /> : query.error ? <ErrorBlock error={query.error} onRetry={isRetryable(query.error) ? () => { void query.refetch(); } : undefined} /> : query.data ? <>
+    {query.isLoading ? <LogoLoader label={period === "past" ? t`Loading past events…` : t`Loading upcoming events…`} size={48} className="min-h-16 py-3" /> : query.error ? <ErrorBlock error={query.error} onRetry={isRetryable(query.error) ? () => { void query.refetch(); } : undefined} /> : query.data ? <>
       <PublicEventCards rows={query.data.results} past={period === "past"} />
       <Pagination page={page} pageSize={24} count={query.data.count} totalPages={Math.ceil(query.data.count / 24)} onChange={setPage} />
     </> : null}

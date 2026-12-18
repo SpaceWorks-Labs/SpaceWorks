@@ -1,12 +1,12 @@
 import { t } from "@lingui/core/macro";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { CenteredCardLayout } from "../../components/layouts";
 import { Field } from "../../components/ui/Field";
 import { authErrorMessage } from "../../lib/api/authErrorCopy";
 import { isRetryable } from "../../lib/api/errors";
 import { ErrorText } from "../../components/ui";
-import { publicV1Request } from "../../lib/api";
+import { useSignInConfigQuery } from "./usePublicSignInConfig";
 import { completeSocialRestore, startSocialRestore } from "./phoneAuthApi";
 import type { SocialConfig } from "./socialSdk";
 
@@ -45,7 +45,7 @@ export function providerOptions(config: SocialConfig | undefined) {
 export function AccountRestoreSocial({ footer, returned }: { footer: ReactNode; returned: SocialRestoreReturn }) {
   const [username, setUsername] = useState("");
   const [provider, setProvider] = useState("");
-  const config = useQuery({ queryKey: ["restore-social-providers"], queryFn: () => publicV1Request<{ social_auth?: SocialConfig }>("/config"), retry: false });
+  const config = useSignInConfigQuery();
   const options = providerOptions(config.data?.social_auth);
   const chosen = provider || options[0]?.value || "";
   const start = useMutation({

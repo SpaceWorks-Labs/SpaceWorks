@@ -2,7 +2,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 
-import { ConfirmDialog } from "../../components/ui";
+import { ConfirmDialog, ErrorBlock } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api";
 import { useEventCategories, useEventCategoryChanges, type EventCategory } from "./eventCategoriesApi";
 import { eventErrorText } from "./eventUi";
@@ -50,6 +50,7 @@ function CategoryRow({ row, makerspaceId, disabled, onDeleted }: { row: EventCat
 export function EventCategoryManager({ makerspaceId, disabled = false, onDeleted }: { makerspaceId: number; disabled?: boolean; onDeleted: (id: number) => void }) {
   const categories = useEventCategories(makerspaceId);
   if (categories.isLoading) return <LogoLoader label={t`Loading categories…`} />;
+  if (categories.isError) return <ErrorBlock error={categories.error} resource={t`event categories`} onRetry={() => { void categories.refetch(); }} />;
   if (!categories.data?.length) return <p className="text-sm text-muted">{t`No categories yet.`}</p>;
   return <ul className="grid gap-2" aria-label={t`Event categories`}>
     {categories.data.map((row) => <CategoryRow key={row.id} row={row} makerspaceId={makerspaceId} disabled={disabled} onDeleted={onDeleted} />)}

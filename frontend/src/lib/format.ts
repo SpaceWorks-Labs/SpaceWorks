@@ -15,9 +15,12 @@ export function formatLocale(): string {
 
 type DateInput = Date | string | number;
 const asDate = (value: DateInput) => (value instanceof Date ? value : new Date(value));
+const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function formatDate(value: DateInput, options: Intl.DateTimeFormatOptions = { dateStyle: "medium" }): string {
-  return asDate(value).toLocaleDateString(formatLocale(), options);
+  // Date-only strings carry a calendar day. Parse and format them in the same zone.
+  const calendarDate = typeof value === "string" && CALENDAR_DATE.test(value);
+  return asDate(value).toLocaleDateString(formatLocale(), calendarDate ? { ...options, timeZone: "UTC" } : options);
 }
 
 export function formatTime(value: DateInput, options: Intl.DateTimeFormatOptions = { timeStyle: "short" }): string {
@@ -39,15 +42,8 @@ export function formatPercent(value: number, options?: Intl.NumberFormatOptions)
   return new Intl.NumberFormat(formatLocale(), { style: "percent", ...options }).format(value);
 }
 
-/**
- * A date-only value ("2026-12-01") as that calendar day. `new Date("2026-12-01")` is UTC midnight, which shows
- * as the previous day anywhere west of UTC; this reads it at local midnight instead. Any other input is
- * formatted as given.
- */
-export function formatCalendarDate(value: string, options: Intl.DateTimeFormatOptions = { dateStyle: "medium" }): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  return formatDate(match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : value, options);
-}
+/** Use this name at call sites that render a calendar day. */
+export const formatCalendarDate = formatDate;
 
 /** Today as YYYY-MM-DD on the clock of `timeZone` (the space's zone), not the browser's or UTC. */
 export function localDateIn(timeZone?: string, now: Date = new Date()): string {

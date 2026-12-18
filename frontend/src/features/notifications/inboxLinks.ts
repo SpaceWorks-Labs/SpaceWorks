@@ -7,7 +7,7 @@ export function isInboxLink(value: string): boolean {
 /** Saved notices can outlive a domain change or be opened on either frontend. */
 export function inboxRoute(value: string, mode: "central" | "single", slug: string): string {
   if (!isInboxLink(value)) return "";
-  const scoped = value.match(/^\/m\/([^/]+)(\/.*)?$/);
+  const scoped = value.match(/^\/m\/([^/?#]+)([/?#].*)?$/);
   if (scoped) {
     if (mode === "central") return value;
     // Never reinterpret another tenant's notice as a link into this tenant.

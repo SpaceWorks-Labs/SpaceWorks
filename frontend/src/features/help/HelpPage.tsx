@@ -3,7 +3,10 @@ import { useLocation, useParams } from "react-router-dom";
 import { PublicLayout } from "../../components/layouts";
 import { PageMetadata } from "../../components/PageMetadata";
 import { ThemeToggle } from "../../components/ThemeToggle";
+import { isRetryable } from "../../lib/api/errors";
+import { i18n } from "../../lib/i18n";
 import { useTenant } from "../../lib/tenant";
+import { publicErrorState } from "../inventory/publicErrorState";
 import { useTenantBootstrap } from "../inventory/usePublicInventory";
 import { NotFoundPage } from "../NotFoundPage";
 import { visibleArticles } from "./helpAudience";
@@ -44,7 +47,11 @@ export function HelpPage() {
     footer: { credit: t`Space Works help centre`, links: [{ label: t`About Space Works`, href: "/about" }] },
   };
 
-  if (routeSlug && bootstrapQuery.isError) return <NotFoundPage />;
+  if (routeSlug && bootstrapQuery.isError) {
+    if (!isRetryable(bootstrapQuery.error)) return <NotFoundPage />;
+    const state = publicErrorState(bootstrapQuery.error, { surface: "makerspace" }, () => { void bootstrapQuery.refetch(); });
+    return <PublicLayout {...chrome} header={{ title: t`Help` }} state={state}><span /></PublicLayout>;
+  }
   if (spaceLoading) {
     return <PublicLayout {...chrome} header={{ title: t`Help` }} state={{ status: "loading" }}><span /></PublicLayout>;
   }
@@ -52,16 +59,19 @@ export function HelpPage() {
   if (bootstrap && !bootstrap.features.includes(HELP_FEATURE)) return <NotFoundPage />;
 
   const space: HelpSpace | null = bootstrap ? { slug: bootstrap.makerspace.slug, modules: bootstrap.modules, features: bootstrap.features } : null;
-  const articles = visibleArticles(helpArticles(), reader, space);
+  // Check audience and capabilities on the canonical article before choosing its localized copy.
+  const articles = visibleArticles(helpArticles(), reader, space)
+    .map(article => helpArticle(article.id, i18n.locale) ?? article);
   const hrefFor = (target: string) => helpHref(target, where);
 
   if (articleSlug) {
     const id = `${sectionId}/${articleSlug}`;
-    const article = helpArticle(id);
+    const visibleArticle = articles.find(item => item.id === id);
+    const article = visibleArticle ?? helpArticle(id);
     const section = SECTION_BY_ID.get(sectionId);
     return <>
       <PageMetadata title={article?.title ? t`${article.title} · ${spaceName} help` : t`Help · ${spaceName} help`} description={article?.summary ?? ""} path={hrefFor(id)} />
-      <HelpArticleView chrome={chrome} article={article} section={section} visible={articles.some(item => item.id === id)}
+      <HelpArticleView chrome={chrome} article={article} section={section} visible={Boolean(visibleArticle)}
         loading={readerLoading} signedIn={reader.signedIn} memberHref={memberHref}
         siblings={articles.filter(item => item.section === sectionId && item.id !== id)} hrefFor={hrefFor} />
     </>;

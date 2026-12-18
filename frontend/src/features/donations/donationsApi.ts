@@ -104,7 +104,7 @@ export const donationsApi = {
 
 /** Plain-language errors for the giving forms; field errors join into one line. */
 export function giveError(error: unknown) {
-  if (!(error instanceof StructuredApiError)) return error instanceof Error ? error.message : t`Something went wrong. Try again.`;
+  if (!(error instanceof StructuredApiError)) return t`Something went wrong. Try again.`;
   const messages: Record<string, string> = {
     idempotency_key_invalid: t`This submission couldn't be identified. Reload the page and try again.`,
     idempotency_key_reused: t`This submission belongs to another pledge. Review your pledges before submitting again.`,
@@ -118,7 +118,7 @@ export function giveError(error: unknown) {
   };
   if (error.status === 429) return t`Too many tries. Wait a minute and try again.`;
   const code = errorCode(error);
-  return (code && messages[code]) || error.message;
+  return (code && messages[code]) || t`Something went wrong. Try again.`;
 }
 
 /** DRF wraps a field-error dict's `code` in a list; a plain APIException carries it as a string. */

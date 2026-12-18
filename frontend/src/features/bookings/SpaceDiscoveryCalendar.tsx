@@ -41,10 +41,25 @@ export function SpaceDiscoveryCalendar({ slug, space, month, timeZone = "UTC" }:
   if (!future) return <p className="mt-4 text-sm text-muted">{t`Choose the current month or a later month to check upcoming availability.`}</p>;
   if (availability.isLoading || (split && remainder.isLoading)) return <LogoLoader label={t`Loading published bookings...`} />;
   const error = availability.error ?? (split ? remainder.error : null);
-  if (error) return <div role="alert" className="mt-4"><p className="text-sm text-danger">{isRetryable(error) ? t`Availability could not be checked. This does not mean the space is free.` : error.message}</p>{[availability.error, split ? remainder.error : null].filter(Boolean).some(isRetryable) ? <button type="button" className="desk-button" onClick={() => { void availability.refetch(); if (split) void remainder.refetch(); }}>{t`Retry availability`}</button> : null}</div>;
+  if (error) return <div role="alert" className="mt-4"><p className="text-sm text-danger">{t`Availability could not be checked. This does not mean the space is free.`}</p>{[availability.error, split ? remainder.error : null].filter(Boolean).some(isRetryable) ? <button type="button" className="desk-button" onClick={() => { void availability.refetch(); if (split) void remainder.refetch(); }}>{t`Retry availability`}</button> : null}</div>;
   if (!availability.data || (split && !remainder.data)) return null;
-  const combined = [...(availability.data.availability ?? []), ...(split ? remainder.data?.availability ?? [] : [])];
-  const intervals = [...new Map(combined.map((interval) => [`${interval.starts_at}-${interval.ends_at}`, interval])).values()];
+  const intervals = [...(availability.data.availability ?? [])];
+  if (split && remainder.data?.availability) {
+    const identity = (interval: (typeof intervals)[number]) =>
+      JSON.stringify([interval.starts_at, interval.ends_at, interval.booker_name, Boolean(interval.tentative)]);
+    const overlap = new Map<string, number>();
+    for (const interval of intervals) {
+      if (Date.parse(interval.ends_at) <= midpoint.getTime()) continue;
+      const key = identity(interval);
+      overlap.set(key, (overlap.get(key) ?? 0) + 1);
+    }
+    for (const interval of remainder.data.availability) {
+      const key = identity(interval);
+      const count = Date.parse(interval.starts_at) < midpoint.getTime() ? (overlap.get(key) ?? 0) : 0;
+      if (count) overlap.set(key, count - 1);
+      else intervals.push(interval);
+    }
+  }
   const name = space.name;
   const label = t`${name} published bookings`;
   const time = (at: string) => new Date(at).toLocaleTimeString(formatLocale(), { hour: "2-digit", minute: "2-digit", timeZone });

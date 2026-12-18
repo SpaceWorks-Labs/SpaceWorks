@@ -14,7 +14,12 @@ const savedDetails = () => [["", t`Nothing (typed by hand)`], ["name", t`Name`],
   ["shirt_size", t`T-shirt size`], ["github_url", t`GitHub link`], ["linkedin_url", t`LinkedIn link`], ["portfolio_url", t`Portfolio link`]];
 
 export function ProgrammeSettings({ programme }: { programme: Programme }) {
+  return <ProgrammeSettingsForm key={`${programme.makerspace}/${programme.id}/${programme.archived_at ?? ""}`} programme={programme} />;
+}
+
+function ProgrammeSettingsForm({ programme }: { programme: Programme }) {
   const update = useUpdateProgramme(programme.id);
+  const [baseline, setBaseline] = useState(programme);
   const [draft, setDraft] = useState<Programme>(programme);
   const [optionDrafts, setOptionDrafts] = useState<Record<string, string>>({});
   const set = <K extends keyof Programme>(key: K, value: Programme[K]) => setDraft((current) => ({ ...current, [key]: value }));
@@ -32,9 +37,13 @@ export function ProgrammeSettings({ programme }: { programme: Programme }) {
     if (!validDays || update.isPending) return;
     const { counts: _c, can_manage: _m, id: _i, organization: _o, organization_slug: _s, makerspace: _k, slug: _g,
       next_sequence: _n, created_at: _a, updated_at: _u, ...patch } = draft;
-    update.mutate({ ...patch, ...(usesDays ? { validity_days: days } : {}), form_schema: patch.form_schema.map(question => question.type === "choice"
+    const candidate = { ...patch, ...(usesDays ? { validity_days: days } : {}), form_schema: patch.form_schema.map(question => question.type === "choice"
       && optionDrafts[question.key] !== undefined ? { ...question,
-        options: optionDrafts[question.key].split("\n").map(item => item.trim()).filter(Boolean) } : question) });
+        options: optionDrafts[question.key].split("\n").map(item => item.trim()).filter(Boolean) } : question) };
+    const changes = Object.fromEntries(Object.entries(candidate).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(baseline[key as keyof Programme])));
+    if (Object.keys(changes).length) update.mutate(changes, { onSuccess: saved => {
+      setBaseline(saved); setDraft(saved); setOptionDrafts({});
+    } });
   }}>
     <label className={label}><span>{t`Name`}</span><input className={input} value={draft.name} maxLength={80} onChange={(e) => set("name", e.target.value)} /></label>
     <label className={label}><span>{t`Description (shown on the join page)`}</span>

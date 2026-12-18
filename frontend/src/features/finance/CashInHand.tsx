@@ -20,15 +20,15 @@ const money = (row: Record<string, unknown>, field: string) => formatMoney(Strin
  * Parity O-B3 `cash-in-hand` report: cash each collector recorded, less cash refunds they paid out and cash
  * they handed over. A hand-over (`billing.collection_sheet` + record payment) is recorded from the row.
  */
-export function CashInHand({ makerspaceId, canHandover, self }: {
-  makerspaceId: number; canHandover: boolean;
+export function CashInHand({ makerspaceId, canHandover, self, timeZone }: {
+  makerspaceId: number; canHandover: boolean; timeZone?: string;
   /** Decision 1115: a cash desk without finance access cannot read the per-collector report (VIEW_FINANCE), but may
    *  still record its own hand-over (RECORD_PAYMENT); `self` names that collector. */
   self?: { id: number; name: string };
 }) {
   const [ownCurrency, setOwnCurrency] = useState("");
   const client = useQueryClient();
-  const today = localToday();
+  const today = localToday(undefined, timeZone);
   const [asOf, setAsOf] = useState(today);
   const [holder, setHolder] = useState<Holder | null>(null);
   const [message, setMessage] = useState("");
@@ -96,7 +96,7 @@ export function CashInHand({ makerspaceId, canHandover, self }: {
       </table>
     </div> : null}
     {rows.length > 1 && report?.chart_spec ? <CatalogChartPanel title={report.title} spec={report.chart_spec} hint={report.chart_hint} rows={rows} /> : null}
-    {holder && (!failed || holder.collector_id === self?.id) ? <CashHandoverDialog makerspaceId={makerspaceId} holder={holder} onClose={() => setHolder(null)} onDone={() => {
+    {holder && (!failed || holder.collector_id === self?.id) ? <CashHandoverDialog makerspaceId={makerspaceId} timeZone={timeZone} holder={holder} onClose={() => setHolder(null)} onDone={() => {
       setMessage(t`Hand-over from ${holder.collector} recorded.`); setHolder(null);
       void client.invalidateQueries({ queryKey: ["operations-report"] }); invalidateFinance(client, makerspaceId);
     }} /> : null}

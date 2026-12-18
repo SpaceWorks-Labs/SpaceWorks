@@ -1,9 +1,18 @@
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import { Check, Circle } from "lucide-react";
+import { formatLocale } from "../../lib/format";
+import { useOptionalTenant } from "../../lib/tenant";
 import { useDelight } from "./DelightProvider";
 
-export function StaffGreeting({ name, now = new Date() }: { name: string; now?: Date }) {
-  const hour = now.getHours();
+export function localHour(now: Date, timeZone?: string) {
+  const parts = new Intl.DateTimeFormat(formatLocale(), { hour: "numeric", hourCycle: "h23", timeZone, numberingSystem: "latn" }).formatToParts(now);
+  return Number(parts.find(part => part.type === "hour")?.value);
+}
+
+export function StaffGreeting({ name, now = new Date(), timeZone }: { name: string; now?: Date; timeZone?: string }) {
+  const tenant = useOptionalTenant();
+  const { timeZone: showingZone } = useDelight();
+  const hour = localHour(now, timeZone ?? showingZone ?? tenant?.bootstrap?.makerspace.timezone);
   return <p className="text-ink">{hour < 12 ? t`Good morning, ${name}. What will you make possible today?`
     : hour < 18 ? t`Good afternoon, ${name}. What will you make possible today?` : t`Good evening, ${name}. What will you make possible today?`}</p>;
 }
@@ -18,13 +27,13 @@ export function SetupChecklist({ steps }: { steps: SetupStep[] }) {
   return <section aria-label={t`Set up your space`} className="rounded-2xl border border-line bg-panel p-5">
     <h2 className="title-section">{t`Set up your space`}</h2><ol className="mt-3 grid gap-2">{visible.map(step => <li key={step.key}>
       <a href={step.href} className="flex min-h-11 items-center gap-3 rounded-control text-accent-ink underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-        {step.done ? <Check size={20} aria-hidden="true" /> : <Circle size={20} aria-hidden="true" />}<span>{step.label}{step.done ? t` — complete` : ""}</span>
+        {step.done ? <Check size={20} aria-hidden="true" /> : <Circle size={20} aria-hidden="true" />}<span>{step.done ? t`${step.label} — complete` : step.label}</span>
       </a></li>)}</ol>
   </section>;
 }
 
 export type CountProjection = { mode: "exact_count"; count: number; total: number } | { mode: "status_only"; label: string } | { mode: "hidden" };
-export function DotMeter({ value, noun = "available" }: { value: CountProjection; noun?: string }) {
+export function DotMeter({ value, noun }: { value: CountProjection; noun?: string }) {
   const { enabled } = useDelight();
   if (value.mode === "hidden") return null;
   if (value.mode === "status_only") return <p className="text-muted">{value.label}</p>;
@@ -32,7 +41,7 @@ export function DotMeter({ value, noun = "available" }: { value: CountProjection
   const count = Number.isFinite(value.count) ? Math.max(0, Math.min(total, Math.trunc(value.count))) : 0;
   const dots = Math.min(20, total);
   const filled = total ? Math.round(count / total * dots) : 0;
-  return <div className="grid gap-2"><p className="text-ink">{`${count} of ${total} ${noun}`}</p>
+  return <div className="grid gap-2"><p className="text-ink">{noun ? t`${count} of ${total} ${noun}` : t`${count} of ${total} available`}</p>
     {enabled ? <div aria-hidden="true" className="flex flex-wrap gap-1">{Array.from({ length: dots }, (_, i) => <span key={i} className={`h-2 w-2 rounded-full ${i < filled ? "bg-accent" : "bg-line"}`} />)}</div> : null}</div>;
 }
 
@@ -40,6 +49,6 @@ export function EventTimeChip({ startsAt, endsAt, now }: { startsAt: string; end
   const start = Date.parse(startsAt), end = Date.parse(endsAt), time = now.getTime();
   if (![start, end, time].every(Number.isFinite) || end < start) return null;
   const hours = Math.ceil((start - time) / 3600000);
-  const label = time >= end ? t`Ended` : time >= start ? t`Happening now` : t`Doors open in ${hours} h`;
+  const label = time >= end ? t`Ended` : time >= start ? t`Happening now` : plural(hours, { one: "Doors open in # hour", other: "Doors open in # hours" });
   return <span className="inline-flex rounded-full border border-line bg-panel px-3 py-1 text-sm text-ink">{label}</span>;
 }

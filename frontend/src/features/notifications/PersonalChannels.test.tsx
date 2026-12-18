@@ -133,6 +133,8 @@ describe("personal channel connections", () => {
     endpoints = [endpoint("telegram")];
     mount(false);
     fireEvent.click(await screen.findByRole("button", { name: "Disconnect" }));
+    expect(staffRequest.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Disconnect" }));
     await waitFor(() => expect(staffRequest.mock.calls.some(([path, init]) => path === "/integrations/makerspace/8/personal/endpoints/31" && init?.method === "DELETE")).toBe(true));
     expect(memberRequest).not.toHaveBeenCalled();
   });

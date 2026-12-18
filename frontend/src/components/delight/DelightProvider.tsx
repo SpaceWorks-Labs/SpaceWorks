@@ -2,8 +2,8 @@ import { runtimeTenantConfig } from "../../lib/runtimeConfig";
 import { spaceAllows } from "./spaceDelight";
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
 
-export type DelightArtwork = Partial<Record<"loader" | "welcome" | "success" | "waiting" | "empty" | "error" | "tag" | "companionWalk" | "companionFollow" | "companionNap" | "companionPrint" | "demo", { light: string; dark: string }>>;
-export type DelightPolicy = { enabled: boolean; eggsEnabled: boolean; artwork: DelightArtwork };
+export type DelightArtwork = Partial<Record<"loader" | "welcome" | "success" | "waiting" | "empty" | "error" | "tag" | "companionWalk" | "companionFollow" | "companionNap" | "companionPrint" | "demo", { light: string; dark: string; width?: number; height?: number }>>;
+export type DelightPolicy = { enabled: boolean; eggsEnabled: boolean; artwork: DelightArtwork; timeZone?: string };
 const Policy = createContext<DelightPolicy | null>(null);
 function runtimePolicy() {
   const runtime = runtimeTenantConfig();
@@ -13,12 +13,12 @@ function runtimePolicy() {
 /** G passes runtime flags and ARTWORK's manifest here when mounting the shell.
  *  `spaceFeatures` is the showing makerspace's feature list: a space that turned
  *  `ui.delight` / `ui.easter_eggs` off overrides the deployment default. */
-export function DelightProvider({ children, enabled, eggsEnabled, artwork = {}, spaceFeatures }: Partial<DelightPolicy> & { children: ReactNode; spaceFeatures?: readonly string[] | null }) {
+export function DelightProvider({ children, enabled, eggsEnabled, artwork = {}, timeZone, spaceFeatures }: Partial<DelightPolicy> & { children: ReactNode; spaceFeatures?: readonly string[] | null }) {
   const runtime = runtimePolicy();
   return <Policy.Provider value={{
     enabled: enabled ?? (runtime.enabled && spaceAllows(spaceFeatures, "ui.delight")),
     eggsEnabled: eggsEnabled ?? (runtime.eggsEnabled && spaceAllows(spaceFeatures, "ui.easter_eggs")),
-    artwork,
+    artwork, timeZone,
   }}>{children}</Policy.Provider>;
 }
 
@@ -39,5 +39,5 @@ export function useReducedMotion() {
 
 export function eggsAllowed(path: string) {
   const segments = path.toLowerCase().split(/[/?#_=&-]+/);
-  return !segments.some(part => ["kiosk", "scanner", "scan", "checkin", "check", "checkout", "payment", "payments", "pay"].includes(part));
+  return !segments.some(part => ["kiosk", "display", "tv", "presence", "staff", "admin", "control", "scanner", "scan", "checkin", "check", "checkout", "payment", "payments", "pay"].includes(part));
 }

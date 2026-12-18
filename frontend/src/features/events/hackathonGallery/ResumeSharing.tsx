@@ -19,7 +19,8 @@ function ResumeSharingForm({ scope, readyResumes }: { scope: MemberScope; readyR
     <p className="text-sm text-muted">{t`Sharing is optional and limited to recruiting by the sponsor you choose. Only that sponsor’s active track representatives can read it when your frozen project belongs to their track. A volunteer or mentor role alone does not qualify.`}</p>
     {consents.isLoading ? <LogoLoader label={t`Loading your sharing choices…`} size={48} className="min-h-16 py-3" /> : null}
     <form className="grid gap-3" onSubmit={e => {
-      e.preventDefault(); if (!sponsor || !consent) return;
+      e.preventDefault(); if (!sponsor || !consent || consents.isPlaceholderData || mutate.isPending) return;
+      setMessage('');
       const previous = consents.data?.results.find(row => row.sponsor_id === sponsor.id && row.asset_id === Number(assetId));
       mutate.mutate({ suffix: 'resume-consents/', version: previous?.version ?? 0, fields: {
         sponsor_id: sponsor.id, asset_id: Number(assetId), purpose: 'recruiting', consent: true, disclosure_revision: sponsor.disclosure_revision,
@@ -32,12 +33,12 @@ function ResumeSharingForm({ scope, readyResumes }: { scope: MemberScope; readyR
       {!readyResumes.length ? <p className="text-sm text-muted">{t`Upload an event résumé and wait for it to be ready before sharing it.`}</p> : null}
       <label className="flex min-h-11 items-start gap-3"><input className="mt-1" type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />
         <span>{t`I explicitly allow `}{sponsor?.name ?? t`the selected sponsor`} {t` to read this résumé for recruiting. I can revoke access at any time.`}</span></label>
-      <button type="submit" className="desk-button-primary min-h-11" disabled={mutate.isPending || !consent || !sponsor || !assetId}>{t`Grant recruiting access`}</button>
+      <button type="submit" className="desk-button-primary min-h-11" disabled={mutate.isPending || consents.isPlaceholderData || !consent || !sponsor || !assetId}>{t`Grant recruiting access`}</button>
     </form>
     <ul className="grid gap-3">{consents.data?.results.map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-3">
       <div><p className="font-semibold">{row.sponsor_name}</p><p className="break-all text-sm text-muted">{row.filename ||
         readyResumes.find(resume => resume.id === row.asset_id)?.label || t`Résumé`}</p><StatusPill label={row.state === 'granted' ? t`Access granted` : t`Access revoked`} tone={row.state === 'granted' ? 'success' : 'neutral'} /></div>
-      {row.state === 'granted' ? <button type="button" className="desk-button min-h-11" disabled={mutate.isPending} onClick={() => mutate.mutate({ suffix: `resume-consents/${row.id}/revoke/`, version: row.version }, { onSuccess: () => setMessage(t`Sponsor access was revoked.`) })}>{t`Revoke ${row.sponsor_name} access`}</button> : null}
+      {row.state === 'granted' ? <button type="button" className="desk-button min-h-11" disabled={mutate.isPending || consents.isPlaceholderData} onClick={() => { setMessage(''); mutate.mutate({ suffix: `resume-consents/${row.id}/revoke/`, version: row.version }, { onSuccess: () => setMessage(t`Sponsor access was revoked.`) }); }}>{t`Revoke ${row.sponsor_name} access`}</button> : null}
     </li>)}</ul>
     <Pagination page={page} count={consents.data?.count ?? 0} pageSize={24} totalPages={Math.ceil((consents.data?.count ?? 0) / 24)} onChange={setPage} disabled={mutate.isPending} />
     <ErrorBlock error={mutate.error} /><p role="status" className="text-sm text-muted">{message}</p>

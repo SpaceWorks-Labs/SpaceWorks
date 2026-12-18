@@ -25,12 +25,14 @@ const lastPatch = () => patches[patches.length - 1];
 beforeEach(() => {
   saveError = undefined; patches = [];
   request.mockReset();
+  let saved = programme();
   request.mockImplementation(async (path: string, init?: RequestInit) => {
     patches.push(JSON.parse(String(init?.body)));
     expect(path).toBe("/admin/id-programmes/9");
     expect(init?.method).toBe("PATCH");
     if (saveError) throw saveError;
-    return programme();
+    saved = { ...saved, ...lastPatch() };
+    return saved;
   });
 });
 
@@ -71,6 +73,7 @@ describe("basic fields", () => {
     let release: (value: unknown) => void = () => undefined;
     request.mockImplementation(() => new Promise((resolve) => { release = resolve; }));
     mount();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Volunteer ID" } });
     save();
     expect(await screen.findByRole("button", { name: "Saving…" })).toBeDisabled();
     release(programme());
@@ -162,4 +165,16 @@ describe("join-form questions", () => {
     mount(programme({ form_schema: [question({ type: "choice" })] }));
     expect(screen.getByLabelText("Options, one per line")).toHaveValue("");
   });
+});
+
+it("rebases a stale local settings draft after the programme is archived", () => {
+  const client = new QueryClient();
+  const show = (row: Programme) => <QueryClientProvider client={client}><ProgrammeSettings programme={row} /></QueryClientProvider>;
+  const active = programme({ status: "active", registration_open: true });
+  const { rerender } = render(show(active));
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Unsaved draft" } });
+  rerender(show({ ...active, archived_at: "2026-11-02T00:00:00Z", status: "closed", registration_open: false }));
+  expect(screen.getByLabelText("Name")).toHaveValue("Student ID");
+  expect(screen.getByLabelText("Status")).toHaveValue("closed");
+  expect(screen.getByLabelText("Joining is open (needs the Open status)")).not.toBeChecked();
 });

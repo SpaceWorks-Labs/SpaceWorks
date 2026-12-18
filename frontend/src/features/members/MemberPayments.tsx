@@ -84,6 +84,7 @@ export function MemberPaymentRows({
   checkoutPaymentId,
   onCheckout,
   makerspaceId,
+  timeZone,
   refunds = false,
   offlineClaims = refunds,
 }: {
@@ -91,6 +92,7 @@ export function MemberPaymentRows({
   checkoutPaymentId?: number;
   onCheckout: (paymentId: number) => void;
   makerspaceId?: number;
+  timeZone?: string;
   /** Offer "Request refund" on paid charges. Off for archived spaces' read-only history. */
   refunds?: boolean;
   /** Show the UPI / "I paid" block. Archived spaces keep it: the server still takes claims there. */
@@ -159,7 +161,7 @@ export function MemberPaymentRows({
             </span>
           ) : null}
           {offlineClaims && makerspaceId !== undefined && payment.offline_collection
-            ? <MemberPaymentOffline makerspaceId={makerspaceId} paymentId={payment.id} offline={payment.offline_collection} /> : null}
+            ? <MemberPaymentOffline timeZone={timeZone} makerspaceId={makerspaceId} paymentId={payment.id} offline={payment.offline_collection} /> : null}
           {refunds && makerspaceId !== undefined ? <MemberRefundControl makerspaceId={makerspaceId} payment={payment} /> : null}
         </>} /></li>
       ))}

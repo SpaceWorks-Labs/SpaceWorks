@@ -48,7 +48,7 @@ export function CardDesigner({ designId, canEdit, title, makerspaceId, initialPe
   const query = useCardDesignQuery(designId);
   if (query.isLoading) return <LogoLoader size={48} className="min-h-96 py-3" />;
   if (query.isError || !query.data) return <ErrorBlock error={query.error} resource={t`card design`} onRetry={isRetryable(query.error) ? () => void query.refetch() : undefined} />;
-  return <DesignerBody design={query.data} canEdit={canEdit} title={title} makerspaceId={makerspaceId ?? query.data.makerspace_id} initialPerson={initialPerson} />;
+  return <DesignerBody key={query.data.id} design={query.data} canEdit={canEdit} title={title} makerspaceId={makerspaceId ?? query.data.makerspace_id} initialPerson={initialPerson} />;
 }
 
 function DesignerBody({ design, canEdit, title, makerspaceId, initialPerson }: { design: CardDesign; canEdit: boolean; title?: string; makerspaceId?: number; initialPerson?: PreviewPerson }) {
@@ -119,7 +119,7 @@ function DesignerBody({ design, canEdit, title, makerspaceId, initialPerson }: {
     if (!await working.flush()) throw new Error(t`Save your draft before continuing.`);
   };
   const templates = canEdit ? <StudioTemplates design={design} makerspaceId={makerspaceId} values={values} flush={flushForTools}
-    revision={working.currentRevision} kind={document.kind} onAdopt={adopt}
+    revision={working.currentRevision} dirty={working.status !== "saved"} kind={document.kind} onAdopt={adopt}
     open={advanced ? templatesOpen : undefined} onClose={() => setTemplatesOpen(false)} /> : null;
   const flagged = issues.filter((issue) => issue.severity !== "info").length;
   const panelBox = "min-h-0 min-w-0 overflow-y-auto overscroll-contain rounded-card border border-line bg-panel p-3 [&_.grid>*]:min-w-0 [&_input]:min-w-0";
@@ -160,7 +160,7 @@ function DesignerBody({ design, canEdit, title, makerspaceId, initialPerson }: {
         {advanced ? <DesignerSidePanel panel={panel} design={design} document={document} sideName={view.side}
           selection={selection} editing={editing} onPick={pick} onAssetColour={rememberColour} update={update}
           issues={issues} onIssue={showIssue} values={values} assetColours={assetColours}
-          history={{ prepare: async () => {
+          history={{ currentRevision: design.revision, prepare: async () => {
             if (working.status === "pending" || working.status === "saving") await working.flush();
             return working.currentRevision();
           }, onRestored: adopt, onReload: () => void working.reload() }} />

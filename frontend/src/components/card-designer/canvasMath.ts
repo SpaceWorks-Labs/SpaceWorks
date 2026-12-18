@@ -1,5 +1,6 @@
 // Canvas maths kept out of the component so it can be tested: zoom sizing, pointer deltas in
 // millimetres, snapping a moved box (grid, guides, equal spacing) and proportional resizing.
+import { formatPercent } from "../../lib/format";
 import { isQrKind } from "./qrKinds";
 import { t } from "@lingui/core/macro";
 import type { Guides, Layer, Side } from "./cardTypes";
@@ -11,7 +12,7 @@ export type Zoom = "fit" | number;
 export const ZOOM_RANGE = [0.5, 8] as const;
 /** The zoom presets (a function so the "Fit" label follows the language switch). */
 export const zoomPresets = (): { value: Zoom; label: string }[] => [
-  { value: "fit", label: t`Fit` }, { value: 1, label: "100 %" }, { value: 1.5, label: "150 %" }, { value: 2, label: "200 %" },
+  { value: "fit", label: t`Fit` }, { value: 1, label: formatPercent(1) }, { value: 1.5, label: formatPercent(1.5) }, { value: 2, label: formatPercent(2) },
 ];
 
 /** One keyboard zoom step (Ctrl/Cmd + plus or minus): 25 % at a time inside ZOOM_RANGE; "fit" counts as 100 %. */

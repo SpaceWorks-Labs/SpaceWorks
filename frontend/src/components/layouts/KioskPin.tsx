@@ -1,11 +1,13 @@
 import { t } from "@lingui/core/macro";
 import { useId, useState } from "react";
+import { useStatusAnnouncement } from "../ui/EmptyState";
 import { ErrorBlock } from "../ui";
 
 export type KioskPinProps = { title: string; helper: string; length?: number; pinLength?: number; onSubmit: (pin: string) => void;
   pending: boolean; error?: string; disabledReason?: string; submitLabel?: string; pendingLabel?: string };
 export function KioskPin({ title, helper, length, pinLength, onSubmit, pending, error, disabledReason,
   submitLabel = t`Open station`, pendingLabel = t`Unlocking…` }: KioskPinProps) {
+  const status = useStatusAnnouncement(disabledReason);
   const [pin, setPin] = useState("");
   const hintId = useId();
   const digits = length ?? pinLength ?? 8;
@@ -26,7 +28,7 @@ export function KioskPin({ title, helper, length, pinLength, onSubmit, pending, 
         <span id={hintId} className="text-xs text-muted">{t`${digits} digits. This unlocks this device only.`}</span>
       </label>
       {error ? <ErrorBlock error={new Error(error)} /> : null}
-      {disabledReason ? <p role="status">{disabledReason}</p> : null}
+      <p role={status} className="empty:sr-only">{disabledReason}</p>
     </div>
     <div className="grid gap-4"><div className="sw-kiosk-pin" role="group" aria-label={t`PIN keypad`}>
       {["1", "2", "3", "4", "5", "6", "7", "8", "9", "Clear", "0", "Delete"].map(key => <button key={key}

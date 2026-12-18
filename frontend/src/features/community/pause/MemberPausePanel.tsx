@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ErrorText } from "../../../components/ui";
 import { QueryErrors } from "../../../components/ui/QueryErrors";
+import { useOptionalTenant } from "../../../lib/tenant";
 import { isRetryable } from "../../../lib/api/errors";
 import { formatDate } from "../../../lib/format";
 import { guestErrorText } from "../../guestPasses/api";
@@ -14,6 +15,8 @@ import { PauseForm } from "./PauseForm";
  * space lets members pause themselves. Renders nothing when the feature is off (404) or there is nothing to do.
  */
 export function MemberPausePanel({ makerspaceId }: { makerspaceId: number }) {
+  const bootstrap = useOptionalTenant()?.bootstrap;
+  const timeZone = bootstrap?.makerspace.id === makerspaceId ? bootstrap.makerspace.timezone : undefined;
   const client = useQueryClient();
   const state = useQuery({ queryKey: pauseKeys.mine(makerspaceId), queryFn: () => pauseMemberApi.mine(makerspaceId), retry: false });
   const refresh = () => client.invalidateQueries({ queryKey: pauseKeys.mine(makerspaceId) });
@@ -32,9 +35,7 @@ export function MemberPausePanel({ makerspaceId }: { makerspaceId: number }) {
         onRetry={isRetryable(resume.error) ? () => resume.mutate() : undefined} /> : null}
     </> : <>
       <p className="text-sm text-muted">{t`Going away? Pause your membership and pick the day it starts again.`}</p>
-      <PauseForm busy={start.isPending} error={null} submitLabel={t`Pause my membership`} onSubmit={(input) => { if (!start.isPending) start.mutate(input); }} />
-      {start.error ? <ErrorText message={guestErrorText(start.error)}
-        onRetry={isRetryable(start.error) && start.variables ? () => start.mutate(start.variables!) : undefined} /> : null}
+      <PauseForm timeZone={timeZone} busy={start.isPending} error={start.error} onRetry={start.variables ? () => start.mutate(start.variables!) : undefined} submitLabel={t`Pause my membership`} onSubmit={(input) => { if (!start.isPending) start.mutate(input); }} />
     </>}
   </section>;
 }

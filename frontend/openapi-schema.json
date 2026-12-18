@@ -137644,6 +137644,7 @@
         "/api/v1/admin/makerspace/{makerspace_id}/messaging-settings": {
             "get": {
                 "operationId": "api_v1_admin_makerspace_messaging_settings_retrieve",
+                "summary": "Read messaging settings",
                 "parameters": [
                     {
                         "in": "path",
@@ -137705,6 +137706,7 @@
             },
             "patch": {
                 "operationId": "api_v1_admin_makerspace_messaging_settings_partial_update",
+                "summary": "Update messaging settings",
                 "parameters": [
                     {
                         "in": "path",
@@ -137790,6 +137792,7 @@
             "post": {
                 "operationId": "api_v1_admin_makerspace_messaging_settings_test_create",
                 "description": "Diagnostic to your own verified, consented phone. The chosen event must pass feature/matrix, channel, consent, suppression, template and quota gates.",
+                "summary": "Send a test message to myself",
                 "parameters": [
                     {
                         "in": "path",
@@ -161053,6 +161056,7 @@
         "/api/v1/admin/makerspace/{makerspace_id}/whatsapp-templates": {
             "get": {
                 "operationId": "api_v1_admin_makerspace_whatsapp_templates_retrieve",
+                "summary": "List WhatsApp template bindings",
                 "parameters": [
                     {
                         "in": "path",
@@ -161111,6 +161115,8 @@
             },
             "post": {
                 "operationId": "api_v1_admin_makerspace_whatsapp_templates_create",
+                "description": "Template writes are retired after reconciliation. Use notification channel settings.",
+                "summary": "Check legacy WhatsApp template write availability",
                 "parameters": [
                     {
                         "in": "path",
@@ -161156,16 +161162,6 @@
                     }
                 ],
                 "responses": {
-                    "201": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/WhatsAppBinding"
-                                }
-                            }
-                        },
-                        "description": ""
-                    },
                     "400": {
                         "description": "Validation failed."
                     },
@@ -161177,9 +161173,6 @@
                     },
                     "404": {
                         "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
-                    },
-                    "409": {
-                        "description": "Conflicts with the current state."
                     },
                     "410": {
                         "description": "Gone: the resource was retired or migrated and is no longer served here."
@@ -161196,6 +161189,7 @@
         "/api/v1/admin/makerspace/{makerspace_id}/whatsapp-templates/catalog": {
             "get": {
                 "operationId": "api_v1_admin_makerspace_whatsapp_templates_catalog_list",
+                "summary": "List reviewable messaging template events",
                 "parameters": [
                     {
                         "in": "path",
@@ -204447,6 +204441,7 @@
                         "required": true
                     }
                 ],
+                "summary": "Read allowed website origins",
                 "tags": [
                     "Public websites"
                 ],
@@ -204526,6 +204521,7 @@
                         "required": true
                     }
                 ],
+                "summary": "Set allowed website origins",
                 "tags": [
                     "Public websites"
                 ],
@@ -213799,6 +213795,7 @@
                         "required": true
                     }
                 ],
+                "summary": "List linked makerspaces",
                 "tags": [
                     "Admin organizations"
                 ],
@@ -213904,6 +213901,7 @@
                         "required": true
                     }
                 ],
+                "summary": "Link a makerspace",
                 "tags": [
                     "Admin organizations"
                 ],
@@ -214127,6 +214125,7 @@
                         "required": true
                     }
                 ],
+                "summary": "Unlink a makerspace",
                 "tags": [
                     "Admin organizations"
                 ],
@@ -214504,6 +214503,7 @@
                         "required": true
                     }
                 ],
+                "summary": "Update an organization membership",
                 "tags": [
                     "Admin organizations"
                 ],
@@ -221015,7 +221015,7 @@
             },
             "patch": {
                 "operationId": "api_v1_admin_platform_hosting_plans_partial_update",
-                "description": "Never refused for being below current usage. `over_limit` lists the spaces on this plan already above the new limits or holding a module the plan no longer includes; new writes over a limit are refused as before (`plan_limit_reached`).",
+                "description": "Lists affected spaces among the first 50 checked by ID. When `HOSTING_PLAN_FULL_OVER_LIMIT_PREVIEW` is enabled, it checks all assignments and returns totals and the first 50 affected spaces. New writes over a limit are refused with `plan_limit_reached`.",
                 "summary": "Change a hosting plan",
                 "parameters": [
                     {
@@ -225097,6 +225097,9 @@
                             }
                         },
                         "description": ""
+                    },
+                    "400": {
+                        "description": "Validation failed."
                     },
                     "401": {
                         "description": "Not signed in."
@@ -250338,6 +250341,7 @@
         "/api/v1/auth/organizations/self-service/": {
             "get": {
                 "operationId": "api_v1_auth_organizations_self_service_retrieve",
+                "summary": "Read organization creation policy",
                 "tags": [
                     "Auth"
                 ],
@@ -250400,33 +250404,12 @@
                             }
                         },
                         "description": "Signed in, but this action or makerspace is not permitted (or the secret is wrong)."
-                    },
-                    "429": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "additionalProperties": true,
-                                    "properties": {
-                                        "detail": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string"
-                                        },
-                                        "purpose": {
-                                            "type": "string"
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                        "description": "Rate limit exceeded; retry after the interval in Retry-After."
                     }
                 }
             },
             "post": {
                 "operationId": "api_v1_auth_organizations_self_service_create",
+                "summary": "Create an organization",
                 "tags": [
                     "Auth"
                 ],
@@ -262347,6 +262330,7 @@
                         }
                     }
                 ],
+                "summary": "Browse public website listings",
                 "tags": [
                     "Public websites"
                 ],
@@ -264990,6 +264974,7 @@
         "/api/v1/integrations/makerspace/{makerspace_id}/channels": {
             "get": {
                 "operationId": "api_v1_integrations_makerspace_channels_list",
+                "summary": "List notification channels",
                 "parameters": [
                     {
                         "in": "path",
@@ -265155,6 +265140,7 @@
         "/api/v1/integrations/makerspace/{makerspace_id}/channels-test": {
             "post": {
                 "operationId": "api_v1_integrations_makerspace_channels_test_create",
+                "summary": "Send a channel test",
                 "parameters": [
                     {
                         "in": "path",
@@ -265386,6 +265372,7 @@
         "/api/v1/integrations/makerspace/{makerspace_id}/channels/{channel}": {
             "get": {
                 "operationId": "api_v1_integrations_makerspace_channels_retrieve",
+                "summary": "Read a notification channel",
                 "parameters": [
                     {
                         "in": "path",
@@ -265550,7 +265537,8 @@
             },
             "patch": {
                 "operationId": "api_v1_integrations_makerspace_channels_partial_update",
-                "description": "Space Manager configuration. Credential writes require recent session reauthentication. WhatsApp variables must use the reviewed event/audience projection, including feature-less legacy bindings; invalid keys return 400 unreviewed_projection on templates.variables. Approval is provider-owned; generation advances on credential, provider or identity replacement.",
+                "description": "Space Manager configuration. Credentials, provider, integration identity and addressed platform sender writes require recent session reauthentication. WhatsApp variables must use the reviewed event/audience projection, including feature-less legacy bindings; invalid keys return 400 unreviewed_projection on templates.variables. Approval is provider-owned; generation advances on credential, provider or identity replacement.",
+                "summary": "Update a notification channel",
                 "parameters": [
                     {
                         "in": "path",
@@ -266068,6 +266056,7 @@
             "post": {
                 "operationId": "api_v1_integrations_makerspace_discord_inbound_create",
                 "description": "Acknowledge-only callback. Slack v0 HMAC, Mattermost shared token, or Discord Ed25519 required.",
+                "summary": "Receive a chat provider callback",
                 "parameters": [
                     {
                         "in": "header",
@@ -266272,6 +266261,7 @@
         "/api/v1/integrations/makerspace/{makerspace_id}/discord/installation": {
             "post": {
                 "operationId": "api_v1_integrations_makerspace_discord_installation_create",
+                "summary": "Save Discord installation credentials",
                 "parameters": [
                     {
                         "in": "path",
@@ -266504,6 +266494,7 @@
             "get": {
                 "operationId": "api_v1_integrations_makerspace_discord_oauth_callback_retrieve",
                 "description": "The provider's browser return. Decision 1129(a): it authenticates through the signed, single-use ``state`` (bound to the\ninstalling actor, makerspace and configuration generation), never through an account session, and the surface is\nPROVIDER_ONLY (`accounts/route_exemptions.py`). A tampered, expired, consumed or other-space state is refused identically.",
+                "summary": "Complete chat installation from the browser",
                 "parameters": [
                     {
                         "in": "query",
@@ -266690,6 +266681,7 @@
             "post": {
                 "operationId": "api_v1_integrations_makerspace_discord_oauth_callback_create",
                 "description": "Slack installation completion, authenticated by the signed state only. Personal OAuth uses the personal challenge verify route.",
+                "summary": "Complete chat installation",
                 "parameters": [
                     {
                         "in": "path",
@@ -267076,6 +267068,7 @@
             "post": {
                 "operationId": "api_v1_integrations_makerspace_mattermost_inbound_create",
                 "description": "Acknowledge-only callback. Slack v0 HMAC, Mattermost shared token, or Discord Ed25519 required.",
+                "summary": "Receive a chat provider callback",
                 "parameters": [
                     {
                         "in": "header",
@@ -267280,6 +267273,7 @@
         "/api/v1/integrations/makerspace/{makerspace_id}/mattermost/installation": {
             "post": {
                 "operationId": "api_v1_integrations_makerspace_mattermost_installation_create",
+                "summary": "Save Mattermost installation credentials",
                 "parameters": [
                     {
                         "in": "path",
@@ -267512,6 +267506,7 @@
             "get": {
                 "operationId": "api_v1_integrations_makerspace_mattermost_oauth_callback_retrieve",
                 "description": "The provider's browser return. Decision 1129(a): it authenticates through the signed, single-use ``state`` (bound to the\ninstalling actor, makerspace and configuration generation), never through an account session, and the surface is\nPROVIDER_ONLY (`accounts/route_exemptions.py`). A tampered, expired, consumed or other-space state is refused identically.",
+                "summary": "Complete chat installation from the browser",
                 "parameters": [
                     {
                         "in": "query",
@@ -267698,6 +267693,7 @@
             "post": {
                 "operationId": "api_v1_integrations_makerspace_mattermost_oauth_callback_create",
                 "description": "Slack installation completion, authenticated by the signed state only. Personal OAuth uses the personal challenge verify route.",
+                "summary": "Complete chat installation",
                 "parameters": [
                     {
                         "in": "path",
@@ -267890,6 +267886,7 @@
             "post": {
                 "operationId": "api_v1_integrations_makerspace_personal_challenges_verify_create",
                 "description": "OAuth providers require code and state from the frontend redirect, bound to this signed-in account and challenge. OAuth completion is single-use; destination IDs are never accepted.",
+                "summary": "Finish connecting an endpoint",
                 "parameters": [
                     {
                         "in": "path",
@@ -268129,6 +268126,7 @@
             "get": {
                 "operationId": "api_v1_integrations_makerspace_personal_deliveries_retrieve",
                 "description": "Shows retry/held/dead reasons and attempt metadata. Terminal external failures queue redacted manager attention. Platform cadence defaults to a six-hour integration/kind cooldown and 24-hour escalation. Unknown provider outcomes remain held for manual reconciliation; listing never resends work.",
+                "summary": "List notification deliveries",
                 "parameters": [
                     {
                         "in": "path",
@@ -268294,6 +268292,7 @@
         "/api/v1/integrations/makerspace/{makerspace_id}/personal/endpoints": {
             "get": {
                 "operationId": "api_v1_integrations_makerspace_personal_endpoints_retrieve",
+                "summary": "List my connected endpoints",
                 "parameters": [
                     {
                         "in": "path",
@@ -268467,6 +268466,7 @@
         "/api/v1/integrations/makerspace/{makerspace_id}/personal/endpoints/{id}": {
             "delete": {
                 "operationId": "api_v1_integrations_makerspace_personal_endpoints_destroy",
+                "summary": "Disconnect an endpoint",
                 "parameters": [
                     {
                         "in": "path",
@@ -268665,6 +268665,7 @@
         "/api/v1/integrations/makerspace/{makerspace_id}/personal/endpoints/start": {
             "post": {
                 "operationId": "api_v1_integrations_makerspace_personal_endpoints_start_create",
+                "summary": "Start connecting an endpoint",
                 "parameters": [
                     {
                         "in": "path",
@@ -268896,6 +268897,7 @@
         "/api/v1/integrations/makerspace/{makerspace_id}/personal/preferences": {
             "get": {
                 "operationId": "api_v1_integrations_makerspace_personal_preferences_retrieve",
+                "summary": "Read my notification choices",
                 "parameters": [
                     {
                         "in": "path",
@@ -269053,6 +269055,7 @@
             "put": {
                 "operationId": "api_v1_integrations_makerspace_personal_preferences_update",
                 "description": "Replace selections for supplied categories only. Optional event_overrides are category-bound booleans; required email cannot be disabled. Omitted overrides remain saved. Versioned support readback declares reviewed media and unavailable-channel reasons, without promising source or endpoint eligibility. platform_preferences changes only optional authority events; security, governance and hosting routes are read-only. Choices never enable a disabled channel or remove consent/suppression checks.",
+                "summary": "Save my notification choices",
                 "parameters": [
                     {
                         "in": "path",
@@ -269264,6 +269267,7 @@
             "post": {
                 "operationId": "api_v1_integrations_makerspace_slack_inbound_create",
                 "description": "Acknowledge-only callback. Slack v0 HMAC, Mattermost shared token, or Discord Ed25519 required.",
+                "summary": "Receive a chat provider callback",
                 "parameters": [
                     {
                         "in": "header",
@@ -269468,6 +269472,7 @@
         "/api/v1/integrations/makerspace/{makerspace_id}/slack/install/start": {
             "post": {
                 "operationId": "api_v1_integrations_makerspace_slack_install_start_create",
+                "summary": "Start Slack installation",
                 "parameters": [
                     {
                         "in": "path",
@@ -269681,6 +269686,7 @@
             "get": {
                 "operationId": "api_v1_integrations_makerspace_slack_oauth_callback_retrieve",
                 "description": "The provider's browser return. Decision 1129(a): it authenticates through the signed, single-use ``state`` (bound to the\ninstalling actor, makerspace and configuration generation), never through an account session, and the surface is\nPROVIDER_ONLY (`accounts/route_exemptions.py`). A tampered, expired, consumed or other-space state is refused identically.",
+                "summary": "Complete chat installation from the browser",
                 "parameters": [
                     {
                         "in": "query",
@@ -269867,6 +269873,7 @@
             "post": {
                 "operationId": "api_v1_integrations_makerspace_slack_oauth_callback_create",
                 "description": "Slack installation completion, authenticated by the signed state only. Personal OAuth uses the personal challenge verify route.",
+                "summary": "Complete chat installation",
                 "parameters": [
                     {
                         "in": "path",
@@ -273123,6 +273130,7 @@
             "get": {
                 "operationId": "api_v1_me_messaging_retrieve",
                 "description": "Own sender-bound consent for a member with a tenant tie or active staff in their fixed tenant; platform accounts are refused.",
+                "summary": "Read my messaging consent",
                 "parameters": [
                     {
                         "in": "query",
@@ -273184,6 +273192,7 @@
             "post": {
                 "operationId": "api_v1_me_messaging_consent_create",
                 "description": "Record this account's consent only. SMS requires its own currently verified phone; staff consent is restricted to the fixed staff tenant. WhatsApp requires a signed endpoint proof.",
+                "summary": "Record my messaging consent",
                 "tags": [
                     "Messaging"
                 ],
@@ -281330,6 +281339,7 @@
                         "required": true
                     }
                 ],
+                "summary": "Cancel my membership renewal",
                 "tags": [
                     "Member account"
                 ],
@@ -282000,6 +282010,7 @@
                         "required": true
                     }
                 ],
+                "summary": "Leave a makerspace",
                 "tags": [
                     "Member account"
                 ],
@@ -282144,6 +282155,7 @@
                         "required": true
                     }
                 ],
+                "summary": "Read my membership details",
                 "tags": [
                     "Member account"
                 ],
@@ -283279,6 +283291,7 @@
                         "required": true
                     }
                 ],
+                "summary": "Read my membership application",
                 "tags": [
                     "Memberships"
                 ],
@@ -283398,6 +283411,7 @@
                         "required": true
                     }
                 ],
+                "summary": "Cancel my membership application",
                 "tags": [
                     "Memberships"
                 ],
@@ -283518,6 +283532,7 @@
                         "required": true
                     }
                 ],
+                "summary": "Vouch for a membership applicant",
                 "tags": [
                     "Memberships"
                 ],
@@ -283630,6 +283645,7 @@
                         "required": true
                     }
                 ],
+                "summary": "Export my membership applications",
                 "tags": [
                     "Memberships"
                 ],
@@ -322103,6 +322119,7 @@
                         "required": true
                     }
                 ],
+                "summary": "Create a membership referral",
                 "tags": [
                     "Memberships"
                 ],
@@ -323927,6 +323944,7 @@
                         "required": true
                     }
                 ],
+                "summary": "Read the current member waiver",
                 "tags": [
                     "Memberships"
                 ],
@@ -324048,6 +324066,7 @@
                         "required": true
                     }
                 ],
+                "summary": "Accept the current member waiver",
                 "tags": [
                     "Memberships"
                 ],
@@ -324160,6 +324179,7 @@
         "/api/v1/member/organizations/": {
             "get": {
                 "operationId": "api_v1_member_organizations_retrieve",
+                "summary": "List my organizations",
                 "tags": [
                     "Member organizations"
                 ],
@@ -324231,6 +324251,7 @@
                         "required": true
                     }
                 ],
+                "summary": "Read my organization leave options",
                 "tags": [
                     "Member organizations"
                 ],
@@ -324300,6 +324321,7 @@
                         "required": true
                     }
                 ],
+                "summary": "Leave an organization",
                 "tags": [
                     "Member organizations"
                 ],
@@ -330875,6 +330897,7 @@
                         "required": true
                     }
                 ],
+                "summary": "Claim a membership invitation",
                 "tags": [
                     "Memberships"
                 ],
@@ -330995,6 +331018,7 @@
         "/api/v1/memberships/invitations": {
             "get": {
                 "operationId": "api_v1_memberships_invitations_retrieve",
+                "summary": "Find my membership invitations",
                 "tags": [
                     "Memberships"
                 ],
@@ -331106,6 +331130,7 @@
                         "required": true
                     }
                 ],
+                "summary": "Claim a membership invitation",
                 "tags": [
                     "Memberships"
                 ],
@@ -331226,6 +331251,7 @@
         "/api/v1/memberships/me": {
             "get": {
                 "operationId": "api_v1_memberships_me_retrieve",
+                "summary": "List my memberships",
                 "tags": [
                     "Memberships"
                 ],
@@ -342282,6 +342308,7 @@
                         "required": true
                     }
                 ],
+                "summary": "Read public admission policy",
                 "tags": [
                     "Memberships"
                 ],
@@ -342582,6 +342609,7 @@
                         "required": true
                     }
                 ],
+                "summary": "Request membership",
                 "tags": [
                     "Memberships"
                 ],
@@ -352719,6 +352747,7 @@
                         "required": true
                     }
                 ],
+                "summary": "List an organization's public spaces",
                 "tags": [
                     "Public organizations"
                 ],
@@ -354980,6 +355009,7 @@
                         "required": true
                     }
                 ],
+                "summary": "Read an embeddable public page",
                 "tags": [
                     "Public websites"
                 ],
@@ -355125,6 +355155,7 @@
         "/robots.txt": {
             "get": {
                 "operationId": "robots.txt_retrieve",
+                "summary": "Read the website crawler policy",
                 "tags": [
                     "Public websites"
                 ],
@@ -355197,6 +355228,7 @@
                         "required": true
                     }
                 ],
+                "summary": "Read a public sharing preview",
                 "tags": [
                     "Public websites"
                 ],
@@ -355653,6 +355685,7 @@
         "/sitemap.xml": {
             "get": {
                 "operationId": "sitemap.xml_retrieve",
+                "summary": "Read the website sitemap",
                 "tags": [
                     "Public websites"
                 ],
@@ -390485,7 +390518,8 @@
                 "type": "object",
                 "properties": {
                     "item_key": {
-                        "type": "string"
+                        "type": "string",
+                        "maxLength": 64
                     },
                     "rule": {
                         "allOf": [
@@ -409565,7 +409599,17 @@
                         "items": {
                             "$ref": "#/components/schemas/OverLimitSpace"
                         },
-                        "description": "Spaces on this plan above its new limits (max 50)."
+                        "description": "Up to 50 affected spaces, ordered by makerspace ID."
+                    },
+                    "over_limit_total": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Total affected spaces when the full preview runs."
+                    },
+                    "checked": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Assignments checked when the full preview runs."
                     },
                     "dry_run": {
                         "type": "boolean",

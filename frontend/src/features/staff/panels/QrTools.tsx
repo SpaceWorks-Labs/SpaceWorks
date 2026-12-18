@@ -33,10 +33,10 @@ export function QrTools({ makerspace }: { makerspace: Makerspace }) {
         {createBatch.isError ? <ErrorText message={createBatch.error.message} /> : null}
       </Modal>
   </>;
-  if (!batchId) return <><QueryErrors queries={[products]} /><ListLayout header={{ title: t`QR labels`, subtitle: t`Print labels for items, units and boxes.`, primary: { label: t`New batch`, onClick: () => setBatchModalOpen(true) } }}
+  if (!batchId) return <ListLayout header={{ title: t`QR labels`, subtitle: t`Print labels for items, units and boxes.`, primary: { label: t`New batch`, onClick: () => setBatchModalOpen(true) } }}
     state={inventoryQueryState(batches, "label batches")} isEmpty={!batches.data?.results.length}
     empty={{ message: t`No label batches yet. Start one to print QR labels.`, action: { label: t`New batch`, onClick: () => setBatchModalOpen(true) } }}
-    body={{ kind: "rows", rows: batches.data?.results.map(item => <ListRow key={item.id} title={item.title} identity={{ kind: "date", date: item.created_at }} meta={<RelativeTime date={item.created_at} />} onClick={() => setBatchId(String(item.id))} />) }} detail={createDialog} /></>;
+    body={{ kind: "rows", rows: batches.data?.results.map(item => <ListRow key={item.id} title={item.title} identity={{ kind: "date", date: item.created_at }} meta={<RelativeTime date={item.created_at} />} onClick={() => setBatchId(String(item.id))} />) }} detail={createDialog} />;
   return <DetailLayout title={batch.data?.title ?? t`QR labels`} back={{ label: t`All batches`, onClick: () => setBatchId("") }} state={inventoryQueryState(batch, "this label batch")} meta={[t`${batchItems.length} labels`]}
     actions={{ primary: { label: t`Download all (ZIP)`, pending: downloadZip.isPending, pendingLabel: t`Preparing…`, disabled: !batchItems.length, disabledReason: t`Add a label to this batch first.`, onClick: () => downloadZip.mutate() },
       secondary: { label: t`New batch`, icon: "Plus", onClick: () => setBatchModalOpen(true) } }}
@@ -48,7 +48,8 @@ export function QrTools({ makerspace }: { makerspace: Makerspace }) {
               { value: "add-units", label: t`Add units` },
               { value: "reprint", label: t`Reprint a unit` },
             ] : [])]} onChange={value => { setLabelMode(value); setProductId(""); setAssetId(""); }} />
-          <Field label={t`Inventory item`}><select className="desk-input w-full" value={productId} disabled={!hasBatch || products.isLoading} onChange={(event) => selectProduct(event.target.value)}>
+          <QueryErrors queries={[products]} />
+          <Field label={t`Inventory item`}><select className="desk-input w-full" value={productId} disabled={!hasBatch || !products.isSuccess} onChange={(event) => selectProduct(event.target.value)}>
             <option value="">{t`Inventory item`}</option>
             {productOptions.filter(product => labelMode === "item" ? product.tracking_mode !== "individual" : product.tracking_mode === "individual").map((product) => (
               <option key={product.id} value={product.id}>
@@ -68,7 +69,7 @@ export function QrTools({ makerspace }: { makerspace: Makerspace }) {
                 </button>
               </div> : null}
               {labelMode === "reprint" ? <div className="grid gap-2 border-t border-line pt-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-                <Field label={t`Existing unit to reprint`}><select className="desk-input w-full" value={assetId} disabled={!hasBatch || assets.isLoading} onChange={(event) => setAssetId(event.target.value)}>
+                <Field label={t`Existing unit to reprint`}><select className="desk-input w-full" value={assetId} disabled={!hasBatch || !assets.isSuccess} onChange={(event) => setAssetId(event.target.value)}>
                   <option value="">{t`Existing unit to reprint`}</option>
                   {assetOptions.map((asset) => (
                     <option key={asset.id} value={asset.id}>
@@ -76,13 +77,13 @@ export function QrTools({ makerspace }: { makerspace: Makerspace }) {
                     </option>
                   ))}
                 </select></Field>
-                <button className="desk-button" type="button" disabled={!canReprintAsset || reprintAsset.isPending} onClick={() => reprintAsset.mutate()}>
+                <button className="desk-button" type="button" disabled={!canReprintAsset || !assets.isSuccess || reprintAsset.isPending} onClick={() => reprintAsset.mutate()}>
                   {reprintAsset.isPending ? <><BoxArt size={16} mono />{t`Adding…`}</> : t`Reprint unit QR`}
                 </button>
               </div> : null}
               {assets.isLoading ? <LogoLoader label={t`Loading units…`} size={48} className="min-h-16 py-3" /> : null}
-              {assets.isError ? <ErrorText message={assets.error.message} /> : null}
-              {!assets.isLoading && selectedProduct && !assetOptions.length ? <p className="text-sm text-muted">{t`No individual units yet.`}</p> : null}
+              <QueryErrors queries={[assets]} />
+              {assets.isSuccess && !assetOptions.length ? <p className="text-sm text-muted">{t`No individual units yet.`}</p> : null}
             </div>
           ) : null}
           {labelMode === "item" ? (

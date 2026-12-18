@@ -36,11 +36,12 @@ export function useCardJobs(listPath: string) {
   });
 }
 
-export function useStartCardJob(listPath: string) {
+export function useStartCardJob(listPath: string, keyFor?: (path: string, body: unknown) => string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: Record<string, unknown>) =>
-      staffRequest<CardJob>(listPath, { method: "POST", body: JSON.stringify(body) }),
+      staffRequest<CardJob>(listPath, { method: "POST", body: JSON.stringify(body),
+        ...(keyFor ? { headers: { "Idempotency-Key": keyFor(listPath, body) } } : {}) }),
     onSuccess: () => client.invalidateQueries({ queryKey: ["card-jobs", listPath] }),
   });
 }

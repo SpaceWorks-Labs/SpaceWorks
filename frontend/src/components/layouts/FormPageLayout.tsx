@@ -15,20 +15,26 @@ export type FormPageLayoutProps = Omit<LayoutProps, "width"> & {
   width?: "default" | "narrow" | "wide";
 };
 export function FormPageLayout({ back, header, form, preview, submit, cancel, width = "default", standalone, ...query }: FormPageLayoutProps) {
-  const formRef = useRef<HTMLFormElement>(null);
+  const submitting = useRef(false);
+  const runSubmit = async () => {
+    if (submitting.current || submit.disabled || submit.pending || !submit.onClick) return;
+    submitting.current = true;
+    try { await submit.onClick(); }
+    finally { submitting.current = false; }
+  };
   const [previewOpen, setPreviewOpen] = useState(false);
   const tablet = useLayoutMedia("(min-width: 768px)");
   return <LayoutFrame standalone={standalone} width={width}>
     <PageHeader {...header} back={back} />
     <QueryContent {...query}>
       <div className={preview && width !== "narrow" ? "sw-form-columns" : "min-w-0"}>
-        <form ref={formRef} className="grid min-w-0 content-start gap-6" onSubmit={event => {
+        <form className="grid min-w-0 content-start gap-6" onSubmit={event => {
           event.preventDefault();
-          if (!submit.disabled && !submit.pending) submit.onClick?.();
+          if (!submit.confirm) void runSubmit();
         }}>
           <Card>{form}</Card>
           <div className="sw-sticky-footer sw-sticky-footer-mobile flex flex-wrap gap-3 border-t border-line bg-panel pt-4 md:border-0 md:bg-transparent">
-            <ActionControl primary action={{ ...submit, onClick: () => formRef.current?.requestSubmit() }} />
+            <ActionControl primary submit action={{ ...submit, onClick: () => void runSubmit() }} />
             {cancel ? <ActionControl action={cancel} /> : null}
           </div>
         </form>

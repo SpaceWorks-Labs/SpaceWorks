@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import type { SocialConfig } from "./socialSdk";
 import type { PublicConfig } from "../../generated/api";
 import { publicV1Request } from "../../lib/api";
 
@@ -13,6 +14,13 @@ export type PublicSignInConfig = {
   turnstileSiteKey?: string;
 };
 
+type SignInResponse = Omit<Partial<PublicConfig>, "social_auth"> & { social_auth?: SocialConfig };
+
+export function useSignInConfigQuery() {
+  return useQuery({ queryKey: ["public-sign-in-config"], queryFn: () => publicV1Request<SignInResponse>("/config"),
+    staleTime: 60_000, retry: false });
+}
+
 const OPEN: PublicSignInConfig = { selfServeAccounts: true, passwordLogin: true, passkeysEnabled: false, phoneLogin: false };
 
 /**
@@ -21,21 +29,14 @@ const OPEN: PublicSignInConfig = { selfServeAccounts: true, passwordLogin: true,
  * config says so (S-A's platform switch); a failed request shows no passkey control.
  */
 export function usePublicSignInConfig() {
-  const [config, setConfig] = useState<PublicSignInConfig>(OPEN);
-  useEffect(() => {
-    let active = true;
-    publicV1Request<Partial<PublicConfig>>("/config").then(result => {
-      if (!active) return;
-      const off = (value: unknown) => (value as Switch | undefined)?.enabled === false;
-      setConfig({
-        selfServeAccounts: !off(result.member_accounts) && !off(result.self_registration),
-        passwordLogin: !off(result.password_login),
-        passkeysEnabled: result.passkeys_enabled === true,
-        phoneLogin: (result.phone_login as Switch | undefined)?.enabled === true,
-        turnstileSiteKey: result.turnstile_site_key || undefined,
-      });
-    }).catch(() => { if (active) setConfig(OPEN); });
-    return () => { active = false; };
-  }, []);
-  return config;
+  const { data } = useSignInConfigQuery();
+  if (!data) return OPEN;
+  const off = (value: unknown) => (value as Switch | undefined)?.enabled === false;
+  return {
+    selfServeAccounts: !off(data.member_accounts) && !off(data.self_registration),
+    passwordLogin: !off(data.password_login),
+    passkeysEnabled: data.passkeys_enabled === true,
+    phoneLogin: (data.phone_login as Switch | undefined)?.enabled === true,
+    turnstileSiteKey: data.turnstile_site_key || undefined,
+  };
 }

@@ -39,7 +39,8 @@ function stripes(angleDeg: number, scale: number, w: number, h: number) {
 
 /** The primitives of `pattern` over a w x h mm box. Mirror of `rendering_pattern.primitives`. */
 export function patternPrimitives(pattern: Pattern, w: number, h: number): PatternPrimitive[] {
-  const scale = pattern.scale_mm, angle = pattern.angle_deg ?? 0;
+  const scale = Number.isFinite(pattern.scale_mm) ? Math.max(MIN_SCALE_MM, Math.min(MAX_SCALE_MM, pattern.scale_mm)) : DEFAULT_PATTERN.scale_mm;
+  const angle = pattern.angle_deg ?? 0;
   switch (pattern.kind) {
     case "dots": {
       const radius = r(scale * thickness(pattern) / 100);

@@ -12,17 +12,21 @@ import { useShopCart } from "./useShopCart";
 import { publicShopOn } from "../inventory/PublicPageChrome";
 import { useShopSpace } from "./useShopSpace";
 import { isRetryable } from "../../lib/api/errors";
+import { useUrlListState } from "../../lib/useUrlListState";
 
 const PAGE_SIZE = 24;
 
 /** `/m/:slug/shop`: the space's products for pickup, filtered by category, with a basket kept in this browser. */
 export function PublicShopPage() {
   const space = useShopSpace();
+  return <ShopCatalogue key={space.slug} space={space} />;
+}
+
+function ShopCatalogue({ space }: { space: ReturnType<typeof useShopSpace> }) {
   const cart = useShopCart(space.slug);
   const shopOff = space.bootstrap?.modules !== undefined && !publicShopOn(space.bootstrap);
   const selling = space.bootstrap?.charges_tracked?.shop !== false;
-  const [category, setCategory] = useState("");
-  const [page, setPage] = useState(1);
+  const { values: { category }, page, setPage, setFilter } = useUrlListState({ category: "", page: "1" });
   const [open, setOpen] = useState(false);
   const [categories, setCategories] = useState<string[]>([]);
   const shop = useQuery({ queryKey: shopKeys.summary(space.slug), queryFn: () => fetchShop(space.slug), enabled: !shopOff && Boolean(space.slug), retry: false });
@@ -41,11 +45,12 @@ export function PublicShopPage() {
     : shop.isPending || products.isPending ? { status: "loading" } : { status: "ready" };
   const rows = products.data?.results ?? [];
   const currency = shop.data?.currency ?? "inr";
-  const choose = (next: string) => { setCategory(next); setPage(1); };
+  const choose = (next: string) => setFilter("category", next);
   return <div style={space.brandStyle}>
     <PageMetadata title={t`Shop · ${space.name}`} description={t`Things to buy from ${space.name}, for pickup at the space.`} path={space.path("shop")} />
     <PublicLayout {...space.chrome} state={state} isEmpty={!rows.length}
-      empty={{ message: category ? t`Nothing in this category right now.` : t`Nothing is on sale right now. Check back soon.` }}
+      empty={{ message: category ? t`Nothing in this category right now.` : t`Nothing is on sale right now. Check back soon.`,
+        action: category ? { label: t`Show all products`, onClick: () => choose("") } : undefined }}
       breadcrumb={[{ label: space.name, href: space.path() }, { label: t`Shop` }]}
       header={{ title: t`Shop`, subtitle: t`Order online and collect at ${space.name}.`,
         primary: selling ? { label: cart.count ? t`Basket (${cart.count})` : t`Basket`, onClick: () => setOpen(true) } : undefined }}>

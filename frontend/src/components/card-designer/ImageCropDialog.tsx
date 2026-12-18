@@ -4,6 +4,7 @@
 import { t } from "@lingui/core/macro";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
+import { formatNumber } from "../../lib/format";
 import { Modal } from "../ui/Modal";
 import { bakeBox, clampZoom, dragFocal, frameSize, KEY_STEP_PCT, placement, ZOOM_MAX, ZOOM_MIN, type Size } from "./cropMath";
 import { CROP_ASPECTS, type CropAspect, type ImageCropDialogProps } from "./cropTypes";
@@ -11,12 +12,12 @@ import { clamp } from "./studioMath";
 
 const label = (aspect: CropAspect, text: string) => (aspect === null ? t`Free` : text);
 
-export function ImageCropDialog({ source, mode, aspect: initialAspect, shape, onCirclePreviewChange, onApply, onCancel }: ImageCropDialogProps) {
+export function ImageCropDialog({ source, mode, aspect: initialAspect, initial, shape, onCirclePreviewChange, onApply, onCancel }: ImageCropDialogProps) {
   const [url, setUrl] = useState<string | null>(typeof source === "string" ? source : null);
   const [natural, setNatural] = useState<Size | null>(null);
   const [aspect, setAspect] = useState<CropAspect>(initialAspect);
-  const [zoom, setZoom] = useState(1);
-  const [focal, setFocal] = useState({ x: 50, y: 50 });
+  const [zoom, setZoom] = useState(() => clampZoom(initial?.zoom ?? 1));
+  const [focal, setFocal] = useState(() => ({ x: initial?.focal_x_pct ?? 50, y: initial?.focal_y_pct ?? 50 }));
   const [failure, setFailure] = useState<string | null>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   const [baking, setBaking] = useState(false);
@@ -89,11 +90,11 @@ export function ImageCropDialog({ source, mode, aspect: initialAspect, shape, on
       <button type="button" className="desk-button-primary w-full sm:w-auto" disabled={!natural || baking} onClick={() => void apply()}>{t`Apply crop`}</button>
     </div>}>
     <div className="grid gap-3">
-      <div role="group" aria-label={t`Frame shape`} className="flex flex-wrap gap-1">
+      {mode === "zoomFocal" ? <p className="text-xs text-muted">{t`Layer frame`}</p> : <div role="group" aria-label={t`Frame shape`} className="flex flex-wrap gap-1">
         {CROP_ASPECTS.map((item) => <button key={item.label} type="button" aria-pressed={item.aspect === aspect}
           className={`min-h-11 rounded-control border px-3 text-sm focus-visible:outline-2 focus-visible:outline-focus ${item.aspect === aspect ? "border-accent-ink bg-accent-soft" : "border-line"}`}
           onClick={() => setAspect(item.aspect)}>{label(item.aspect, item.label)}</button>)}
-      </div>
+      </div>}
       <div className="grid place-items-center">
         <div role="application" tabIndex={0} data-testid="crop-frame"
           aria-label={t`Crop frame. Arrow keys move the picture, plus and minus zoom, Enter applies.`}
@@ -107,7 +108,7 @@ export function ImageCropDialog({ source, mode, aspect: initialAspect, shape, on
         </div>
       </div>
       <label className="grid gap-1 text-xs font-semibold text-muted">
-        <span>{t`Zoom`}: {zoom.toFixed(1)}×</span>
+        <span>{t`Zoom`}: {formatNumber(zoom, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}×</span>
         <input type="range" min={ZOOM_MIN} max={ZOOM_MAX} step={0.1} value={zoom} onChange={(event) => setZoom(clampZoom(Number(event.target.value)))} />
       </label>
       <div className="grid grid-cols-2 gap-2">

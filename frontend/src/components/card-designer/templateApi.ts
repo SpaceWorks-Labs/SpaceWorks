@@ -2,16 +2,14 @@
 // design, imported from a file, duplicated, exported and applied (keeping the design's data-field bindings).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import type { TemplateApplied, TemplateRow } from "../../generated/api";
 import { staffRequest } from "../../lib/api";
 import { StructuredApiError } from "../../lib/api/errors";
 import type { CardDesign, CardDocument } from "./cardTypes";
 import { designKey } from "./designerApi";
 
-export type StudioTemplate = {
-  id: number | string; source: "builtin" | "space"; key: string | null; name?: string; label?: string; description?: string;
-  kind: "card" | "certificate"; domain_hint?: string; stock?: string; orientation?: string; theme?: "light" | "dark";
-  back_enabled?: boolean; document?: CardDocument; updated_at?: string;
-};
+export type StudioTemplate = Pick<TemplateRow, "source" | "key" | "kind"> &
+  Partial<Omit<TemplateRow, "id" | "source" | "key" | "kind">> & { id: number | string; label?: string; document?: CardDocument };
 export type TemplateFilter = { kind?: "card" | "certificate"; stock?: string };
 
 const root = (makerspaceId: number) => `/admin/makerspaces/${makerspaceId}/card-templates`;
@@ -23,12 +21,6 @@ export function useStudioTemplates(makerspaceId: number | undefined, filter: Tem
   return useQuery({ queryKey: [...listKey(makerspaceId ?? 0), filter], enabled: enabled && makerspaceId !== undefined,
     queryFn: () => staffRequest<StudioTemplate[] | { results: StudioTemplate[] }>(`${root(makerspaceId!)}${query ? `?${query}` : ""}`)
       .then((body) => (Array.isArray(body) ? body : body.results)) });
-}
-
-/** One space template with its document (list rows carry none), for thumbnails. */
-export function useTemplateDocument(pk: number | string, enabled: boolean) {
-  return useQuery({ queryKey: ["card-template", pk], enabled, staleTime: 60_000,
-    queryFn: () => staffRequest<StudioTemplate>(`/admin/card-templates/${pk}`) });
 }
 
 function useTemplateMutation<T, V>(makerspaceId: number, run: (variables: V) => Promise<T>) {
@@ -63,7 +55,7 @@ export function useApplyTemplate(designId: number) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (body: { template: number | string; expected_revision: number; keep_fields: boolean }): Promise<AppliedTemplate> => {
-      const { design, unplaced_fields } = await staffRequest<{ design: CardDesign; unplaced_fields: string[] }>(
+      const { design, unplaced_fields } = await staffRequest<Omit<TemplateApplied, "design"> & { design: CardDesign }>(
         `/admin/card-designs/${designId}/apply-template`, { method: "POST", body: JSON.stringify(body) });
       return { ...design, unplaced_fields };
     },

@@ -31,7 +31,11 @@ export function MonthCalendar({ month, entries, label, timeZone = "UTC" }: { mon
         if (day < 1 || day > days) return <td key={index} className="border border-line bg-surface" />;
         const date = dayStart(year, number, day, timeZone);
         const next = dayStart(year, number, day + 1, timeZone);
-        const items = entries.filter((entry) => new Date(entry.startsAt) < next && new Date(entry.endsAt) > date);
+        const items = entries.filter((entry) => {
+          const startAt = new Date(entry.startsAt);
+          const endAt = new Date(entry.endsAt);
+          return startAt < next && (endAt <= startAt ? startAt >= date : endAt > date);
+        });
         return <td className="h-24 border border-line p-2 align-top" key={index}>
           <span aria-hidden="true" className="tabular-nums text-muted">{day}</span>
           <span className="sr-only">{formatDate(date, { dateStyle: "full", timeZone })}</span>

@@ -53,11 +53,15 @@ export function CardCanvas({ side, designId, values, mono, stock, selection, gri
   const backgroundUrl = useAssetUrl(designId, side.background.kind === "image" ? side.background.asset_id : null);
   useLayoutEffect(() => {
     const node = viewport.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) =>
-      setRoom({ width: entry.contentRect.width, height: Math.max(240, window.innerHeight * 0.65) }));
-    observer.observe(node);
-    return () => observer.disconnect();
+    if (!node) return;
+    const height = () => Math.max(240, window.innerHeight * 0.65);
+    const resize = () => setRoom((previous) => ({ ...previous, height: height() }));
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(([entry]) =>
+      setRoom({ width: entry.contentRect.width, height: height() }));
+    observer?.observe(node);
+    window.addEventListener("resize", resize);
+    resize();
+    return () => { observer?.disconnect(); window.removeEventListener("resize", resize); };
   }, []);
   // The frame (rulers, bleed band) takes room outside the card, so the card is sized for what is left.
   const bleedMm = readOnly ? 0 : guides?.bleed_mm ?? 0;
@@ -112,11 +116,18 @@ export function CardCanvas({ side, designId, values, mono, stock, selection, gri
 
   const currentZoom = () => (zoom === "fit" ? width / room.width : zoom);
   const clampZoom = (value: number) => Math.round(Math.min(ZOOM_RANGE[1], Math.max(ZOOM_RANGE[0], value)) * 100) / 100;
-  function onWheel(event: React.WheelEvent) {
-    if (!onZoom || !(event.ctrlKey || event.metaKey)) return;
-    pan.rememberAnchor(event.clientX, event.clientY);
-    onZoom(clampZoom(currentZoom() * (event.deltaY < 0 ? 1.1 : 1 / 1.1)));
-  }
+  useLayoutEffect(() => {
+    const node = viewport.current;
+    if (!node || !onZoom) return;
+    const onWheel = (event: WheelEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || !event.deltaY) return;
+      event.preventDefault();
+      pan.rememberAnchor(event.clientX, event.clientY);
+      onZoom(clampZoom(currentZoom() * (event.deltaY < 0 ? 1.1 : 1 / 1.1)));
+    };
+    node.addEventListener("wheel", onWheel, { passive: false });
+    return () => node.removeEventListener("wheel", onWheel);
+  });
   const toMm = (event: ReactPointerEvent) => {
     const rect = surface.current!.getBoundingClientRect();
     return { x: (event.clientX - rect.left) / px, y: (event.clientY - rect.top) / px };
@@ -213,14 +224,14 @@ export function CardCanvas({ side, designId, values, mono, stock, selection, gri
       className="relative select-none overflow-hidden outline outline-1 outline-line"
       style={{ width, height: side.page_height_mm * px }}
       onPointerMove={onSurfaceMove} onPointerUp={onSurfaceUp} onPointerCancel={onSurfaceUp}
-      onWheel={onWheel} onPointerDown={onSurfaceDown}>
+      onPointerDown={onSurfaceDown}>
       <SideBackground side={side} mono={mono} imageUrl={backgroundUrl} px={px} />
       {showGrid ? <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{
         backgroundImage: "linear-gradient(to right, rgb(0 110 99 / 12%) 1px, transparent 1px), linear-gradient(to bottom, rgb(0 110 99 / 12%) 1px, transparent 1px)",
         backgroundSize: `${gridMm * px}px ${gridMm * px}px` }} /> : null}
       <WatermarkView watermark={watermark} widthMm={side.page_width_mm} heightMm={side.page_height_mm} px={px} mono={mono}
         designId={designId} />
-      {!readOnly ? <GuidesOverlay guides={guides} px={px} side={sideName} handlers={onGuides ? {
+      {!readOnly ? <GuidesOverlay guides={guides} px={px} side={sideName} width={side.page_width_mm} height={side.page_height_mm} handlers={onGuides ? {
         onStartMove: guideDrag.startMove, onNudge: guideDrag.nudge, onRemove: guideDrag.remove,
         preview: guideDrag.preview, locked: guideLock.current } : undefined} /> : null}
       {marquee ? <span aria-hidden="true" className="pointer-events-none absolute border border-accent-ink bg-accent-ink/10"

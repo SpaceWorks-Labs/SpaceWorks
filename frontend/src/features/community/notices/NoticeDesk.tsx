@@ -38,7 +38,7 @@ export function NoticeDesk({ makerspaceId, publicHref }: { makerspaceId: number;
     onSuccess: () => { setRemoving(null); return done(); } });
   const rows = list.isError ? [] : list.data?.results ?? [];
   return <div className="grid gap-5">
-    {list.isSuccess ? <NoticeForm key={editing?.id ?? `new-${formVersion}`} editing={editing} busy={save.isPending} error={save.error && !isRetryable(save.error) ? guestErrorText(save.error) : null}
+    {list.isSuccess ? <NoticeForm key={editing?.id ?? `new-${formVersion}`} editing={editing} busy={save.isPending} error={isRetryable(save.error) ? null : save.error}
       onSubmit={(input) => { if (!save.isPending) save.mutate(input); }} onCancel={() => { if (!save.isPending) { setEditing(null); save.reset(); } }} /> : null}
     {list.isSuccess && save.error && save.variables && isRetryable(save.error) ? <ErrorText message={guestErrorText(save.error)}
       onRetry={() => save.mutate(save.variables!)} /> : null}

@@ -1,11 +1,12 @@
 import { t } from "@lingui/core/macro";
-import type { ReactElement, ReactNode } from "react";
+import { useContext, type ReactElement, type ReactNode } from "react";
+import { SkipLink } from "../SkipLink";
 import { AnimatedLogoMark } from "../brand/AnimatedLogoMark";
 import { RouteLink } from "../ui/RouteLink";
 import { ActionControl, PageHeader } from "../ui";
 import { PublicHeader } from "./PublicHeader";
 import type { Action, PageHeaderProps } from "../ui";
-import { LayoutFrame, PublicQueryState, QueryContent } from "./LayoutFrame";
+import { ContentTarget, LayoutFrame, PublicQueryState, QueryContent } from "./LayoutFrame";
 import { PublicActionCard, type PublicActionCardProps } from "./PublicActionCard";
 import type { PublicDetailLayoutProps } from "./PublicDetailLayout";
 import type { LayoutProps } from "./types";
@@ -28,13 +29,15 @@ export type PublicLayoutProps = Omit<LayoutProps, "width"> & PublicBody & {
 };
 export function PublicLayout({ makerspace, nav, headerAction, liveStatus, width = "default", breadcrumb, aside, children,
   footer, header, hero, chrome, standalone = true, state, isEmpty, empty }: PublicLayoutProps) {
+  const nested = useContext(ContentTarget);
   const content = <div className={aside ? "sw-public-columns" : "min-w-0"}>
     <div className="min-w-0">{children}</div>{aside ? <PublicActionCard {...aside} /> : null}
   </div>;
   return <div className={`min-h-dvh bg-bg text-ink ${aside ? "pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-0" : ""}`}>
+    {standalone && !nested ? <SkipLink /> : null}
     <PublicHeader makerspace={makerspace} nav={nav} liveStatus={liveStatus} chrome={chrome}
       account={headerAction ?? { label: t`Sign in`, href: `/m/${makerspace.slug}/member` }} />
-    <LayoutFrame standalone={standalone} width={width} className={width === "narrow" ? "sw-public-narrow" : ""}>
+    <LayoutFrame standalone={standalone} skipLink={false} width={width} className={width === "narrow" ? "sw-public-narrow" : ""}>
       {breadcrumb?.length ? <nav aria-label={t`Breadcrumb`} className="mb-6 flex flex-wrap items-center gap-2 text-sm">
         {breadcrumb.map((crumb, index) => <span key={`${crumb.label}-${index}`} className="flex items-center gap-2">
           {index ? <span aria-hidden="true">/</span> : null}{crumb.href ? <ActionControl action={{ label: crumb.label, href: crumb.href }} />

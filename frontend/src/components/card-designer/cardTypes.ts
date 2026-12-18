@@ -2,6 +2,8 @@
 // normalises every save). Millimetres, top-left origin, z-order = layer list order.
 // Every v3 property is optional with a default that reproduces the v2 output, so an old document renders unchanged.
 
+import type { CardDesign as WireCardDesign, CardTemplate as WireCardTemplate, CardFont as WireCardFont } from "../../generated/api";
+
 export type GradientStop = { colour: string; at: number; alpha_pct?: number };
 export type GradientSpec = { type: "linear" | "radial"; angle_deg: number; cx_pct?: number; cy_pct?: number;
   radius_pct?: number; stops: GradientStop[] };
@@ -56,7 +58,7 @@ export type Layer = {
   /** Canva text: case, one line on an arc (-270..270, + arches up), hollow (outlined) letters. */
   text_case?: TextCase; curve_deg?: number; hollow?: boolean;
   /** Image and photo adjustments; alt text (image, logo, photo, icon; at most 120; never printed). */
-  adjust?: ImageAdjust | null; alt?: string;
+  adjust?: ImageAdjust | null; alt?: string; decorative?: boolean;
   /** Lines: arrowheads and dashes. Shapes and bands: a vector pattern. */
   arrow?: "start" | "end" | "both"; dash?: "dashed" | "dotted"; pattern?: Pattern | null;
   /** v3 rich text. `text` stays the concatenation of the spans. */
@@ -109,19 +111,15 @@ export type CardDocument = {
 
 export type SideName = "front" | "back";
 
-export type CardDomain = "member_cards" | "id_programme" | "event_card" | "event_ticket" | "staff_cards";
+export type CardDomain = WireCardDesign["domain"];
 /** What the side panels need from a design: a real card design, or a certificate draft that has no design row. */
 export type StudioSubject = Pick<CardDesign, "id" | "answer_fields"> & { domain: CardDomain | "certificate";
   /** Certificate mode (id 0): the space whose brand kit the panels read. */ makerspace_id?: number;
   /** Certificate mode: the merge fields this document may print (the Fields panel lists exactly these). */ fields?: { key: string; label: string }[] };
 
-export type CardDesign = {
-  id: number; makerspace_id?: number; domain: CardDomain; name: string; plan_id: number | null; title_id: number | null;
-  programme_id: number | null; organization_id: number | null; event_id: number | null; ticket_type_id: number | null;
-  target_label: string; status: "draft" | "pending_approval" | "published"; document: CardDocument; revision: number;
-  published_revision: number | null; published_at: string | null; archived_at?: string | null; has_unpublished_changes: boolean;
+export type CardDesign = Omit<WireCardDesign, "document" | "archived_at" | "pending_approval" | "last_review" | "answer_fields" | "card_role" | "badge_format"> & {
+  makerspace_id?: number; document: CardDocument; archived_at?: WireCardDesign["archived_at"];
   pending_approval: CardReview | null; last_review: CardReview | null;
-  needs_approval: boolean; can_approve: boolean; can_edit: boolean; updated_at: string;
   /** A programme's printed questions, placeable as {{field:<key>}}. */
   answer_fields?: { key: string; label: string }[];
 };
@@ -129,7 +127,7 @@ export type CardDesign = {
 export type CardReview = { id: number; revision: number; decision: "pending" | "approved" | "rejected" | "withdrawn";
   note: string; created_at: string };
 
-export type CardTemplate = { key: string; label: string; theme: "light" | "dark"; document: CardDocument };
+export type CardTemplate = Omit<WireCardTemplate, "document"> & { document: CardDocument };
 
-export type CardFont = { family: string; category: string; weights: number[]; scripts: string[]; bundled: boolean;
+export type CardFont = Omit<WireCardFont, "state"> & {
   state: "bundled" | "ready" | "preparing" | "unavailable" | "not_fetched" };

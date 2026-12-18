@@ -161,3 +161,14 @@ describe("MyNotificationSettings states", () => {
       "Connected.", "Slack app installed. You can now enable personal messages in channel settings."]);
   });
 });
+
+it("renders notification settings when session storage cannot be read", () => {
+  const storage = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+    throw new DOMException("Blocked", "SecurityError");
+  });
+  try {
+    show("/?state=unreadable");
+    expect(screen.getByRole("region", { name: "Notification choices" })).toBeVisible();
+    expect(h.install.mutate).not.toHaveBeenCalled();
+  } finally { storage.mockRestore(); }
+});

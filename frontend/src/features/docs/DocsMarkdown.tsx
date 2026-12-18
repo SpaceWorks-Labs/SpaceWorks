@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { CircleAlert, Info, Lightbulb, OctagonAlert, TriangleAlert, ExternalLink, Link2 } from "lucide-react";
-import { useEffect, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { useEffect, useMemo, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import Markdown, { type Components, type ExtraProps } from "react-markdown";
 import { Link } from "react-router-dom";
 import remarkGfm from "remark-gfm";
@@ -91,8 +91,9 @@ function components(source: string, index: readonly DocEntry[]): Components {
 /** Repository Markdown as React elements, omitting raw HTML from the displayed body. */
 export function DocsMarkdown({ body, source, index, onRendered }: { body: string; source: string; index: readonly DocEntry[]; onRendered?: () => void }) {
   // Tell the page once the headings exist, so it can scroll to #anchor and start the TOC scroll-spy.
+  const mapped = useMemo(() => components(source, index), [source, index]);
   useEffect(() => { onRendered?.(); }, [body, onRendered]);
   return <div className="sw-doc-prose">
-    <Markdown skipHtml remarkPlugins={[remarkGfm, remarkDocs]} components={components(source, index)}>{body}</Markdown>
+    <Markdown skipHtml remarkPlugins={[remarkGfm, remarkDocs]} components={mapped}>{body}</Markdown>
   </div>;
 }

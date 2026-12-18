@@ -38,7 +38,7 @@ export function ChannelTestSend({ makerspaceId, channel }: { makerspaceId: numbe
       onClick={() => test.mutate({ channel: channel.channel, ...(kind === "sms" ? {} : kind === "room" ? { room_id: Number(id) } : { endpoint_id: Number(id) }) })}>
       {test.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send test`}</button></div>
     {test.data ? <p role="status" className={`text-sm ${test.data.accepted ? "text-muted" : "text-danger"}`}>
-      {test.data.accepted ? t`Test accepted by the provider.` : t`Test failed: ${test.data.sanitized_error || test.data.error_code || "unknown error"}.`}</p> : null}
+      {test.data.accepted ? t`Test accepted by the provider.` : test.data.sanitized_error ? t`Test failed: ${test.data.sanitized_error}.` : t`The provider did not accept the test.`}</p> : null}
     {test.error ? <p role="alert" className="text-sm text-danger">{test.error.message}</p> : null}
   </div>;
 }

@@ -15,7 +15,7 @@ export type HandleCheck = { handle?: string; available: boolean | null; reason: 
 
 /** Offline fallback when the check fails: a display-name slug that fits the grammar. */
 export function slugifyUsername(source: string) {
-  const slug = source.toLowerCase().normalize("NFKD").replace(/[^a-z0-9._-]+/g, "-").replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, "").slice(0, 30);
+  const slug = source.toLowerCase().normalize("NFKD").replace(/[^a-z0-9._-]+/g, "-").replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, "").slice(0, 30).replace(/[^a-z0-9]+$/, "");
   return slug.length >= 3 ? slug : "";
 }
 

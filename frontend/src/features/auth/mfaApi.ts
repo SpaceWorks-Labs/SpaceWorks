@@ -13,7 +13,7 @@ export type MfaFactor = FactorsEnum;
 // was emailed (factor `email_code`, two resends). `mfa_required` is narrowed for the type guard.
 export type MfaChallenge = Omit<MFAChallengeResponse, "mfa_required"> & { mfa_required: true };
 export type MfaCompleted = PasswordLoginResponse<StaffAuthUser> & { recovery_codes?: string[] };
-export type Enrollment = { secret: string; provisioning_uri: string; qr_data_url: string };
+export type Enrollment = import("../../generated/api").MFAEnrollment;
 export function isMfaChallenge(value: unknown): value is MfaChallenge {
   return typeof value === "object" && value !== null && "mfa_required" in value && value.mfa_required === true;
 }

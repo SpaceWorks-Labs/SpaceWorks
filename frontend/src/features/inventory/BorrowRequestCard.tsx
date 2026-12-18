@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import type { ReactNode } from "react";
 import type { RequestCartItem } from "../../types/inventory";
 import { ContactFields, type ContactDetails } from "./ContactFields";
+import { useStatusAnnouncement } from "../../components/ui/EmptyState";
 import { BoxArt } from "../../components/BoxSpinner";
 
 type BorrowRequestCardProps = {
@@ -43,6 +44,9 @@ export function BorrowRequestCard({
   contact,
   extraFields,
 }: BorrowRequestCardProps) {
+  const success = t`Request submitted`;
+  const errorRole = useStatusAnnouncement(submitError);
+  const successRole = useStatusAnnouncement(submitted ? success : undefined);
   return (
     <div className="min-w-0">
       <div className="flex items-center justify-between gap-3">
@@ -98,6 +102,7 @@ export function BorrowRequestCard({
           <textarea
             className="desk-input min-h-24 w-full resize-y"
             placeholder={t`What do you need these items for?`}
+            maxLength={500}
             value={requestedFor}
             onChange={(event) => onRequestedForChange(event.target.value)}
           />
@@ -110,11 +115,11 @@ export function BorrowRequestCard({
         >
           {submitPending ? <><BoxArt size={16} mono />{t`Submitting...`}</> : t`Submit request`}
         </button>
-        {submitError ? <Notice tone="danger" text={submitError} /> : null}
+        {submitError ? <p role={errorRole ? "alert" : undefined} className="rounded-lg border border-danger-line bg-panel px-3 py-2 text-sm text-danger">{submitError}</p> : null}
         {submitted ? (
-          <div className="rounded-xl border border-success bg-success px-3 py-2 text-on-success dark:bg-success-soft dark:text-success-ink">
+          <div role={successRole} className="rounded-xl border border-success bg-success px-3 py-2 text-on-success dark:bg-success-soft dark:text-success-ink">
             {historyHref ? <a href={historyHref} className="desk-button">{t`My requests`}</a> : null}
-            <h3 className="title-section text-on-success dark:text-success-ink">{t`Request submitted`}</h3>
+            <h3 className="title-section text-on-success dark:text-success-ink">{success}</h3>
             <p className="mt-1 text-sm">
               {contact
                 ? t`Staff will contact you by email or phone about the request.`
@@ -125,12 +130,4 @@ export function BorrowRequestCard({
       </div>
     </div>
   );
-}
-
-function Notice({ text, tone }: { text: string; tone: "danger" | "success" }) {
-  const colors =
-    tone === "success"
-      ? "border-success bg-success text-on-success"
-      : "border-danger-line bg-panel text-danger";
-  return <p className={`rounded-lg border px-3 py-2 text-sm ${colors}`}>{text}</p>;
 }

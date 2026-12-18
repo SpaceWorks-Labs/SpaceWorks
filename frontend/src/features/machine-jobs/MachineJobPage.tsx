@@ -89,5 +89,5 @@ function JobDetail({ id, context }: { id: number; context: MemberJobsContext }) 
 export function MachineJobPage() {
   const { jobId = "" } = useParams();
   const id = /^\d+$/.test(jobId) ? Number(jobId) : 0;
-  return <MemberJobsShell>{context => <JobDetail id={id} context={context} />}</MemberJobsShell>;
+  return <MemberJobsShell>{context => <JobDetail key={id} id={id} context={context} />}</MemberJobsShell>;
 }

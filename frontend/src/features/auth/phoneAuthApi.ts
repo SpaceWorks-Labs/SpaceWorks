@@ -22,7 +22,7 @@ export function confirmPhoneLogin(phone: string, code: string, captchaToken?: st
   });
 }
 
-export type RestoreResult = { restored: boolean; detail: string };
+export type RestoreResult = import("../../generated/api").AccountRestoreResult;
 
 export function restoreByPhone(phone: string, code: string, newPassword: string) {
   return publicV1Request<RestoreResult>("/auth/account/restore/phone", {

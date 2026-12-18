@@ -42,7 +42,7 @@ export async function toolChecklistRequest(slug: string, body: object, returning
     return await preview();
   } catch (error) {
     if (!returning || accountStatusRefusal(error) !== "restricted") throw error;
-    return tenantPublicRequest<KitPreview>(slug, `/public/${slug}/tools/return?checklist=true`, {
+    return tenantPublicRequest<KitPreview>(slug, `/public/${encodeURIComponent(slug)}/tools/return?checklist=true`, {
       method: "POST", body: JSON.stringify(body),
     });
   }

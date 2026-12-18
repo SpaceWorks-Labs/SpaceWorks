@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ErrorText } from "../../../components/ui";
 import { QueryErrors } from "../../../components/ui/QueryErrors";
+import { useOptionalTenant } from "../../../lib/tenant";
 import { isRetryable } from "../../../lib/api/errors";
 import { formatDate } from "../../../lib/format";
 import { guestErrorText } from "../../guestPasses/api";
@@ -16,6 +17,8 @@ import { PauseForm } from "./PauseForm";
  */
 export function StaffMemberPause({ makerspaceId, membershipId, features }: { makerspaceId: number; membershipId: number; features: readonly string[] }) {
   const on = features.includes("membership.freeze");
+  const bootstrap = useOptionalTenant()?.bootstrap;
+  const timeZone = bootstrap?.makerspace.id === makerspaceId ? bootstrap.makerspace.timezone : undefined;
   const client = useQueryClient();
   const list = useQuery({ queryKey: pauseKeys.activeFor(makerspaceId, membershipId), queryFn: () => pauseStaffApi.activeFor(makerspaceId, membershipId), enabled: on });
   const refresh = () => {
@@ -36,9 +39,7 @@ export function StaffMemberPause({ makerspaceId, membershipId, features }: { mak
       {resume.error ? <ErrorText message={guestErrorText(resume.error)}
         onRetry={isRetryable(resume.error) ? () => resume.mutate() : undefined} /> : null}
     </> : <>
-      <PauseForm busy={start.isPending} error={null} submitLabel={t`Pause membership`} onSubmit={(input) => { if (!start.isPending) start.mutate(input); }} />
-      {start.error ? <ErrorText message={guestErrorText(start.error)}
-        onRetry={isRetryable(start.error) && start.variables ? () => start.mutate(start.variables!) : undefined} /> : null}
+      <PauseForm timeZone={timeZone} busy={start.isPending} error={start.error} onRetry={start.variables ? () => start.mutate(start.variables!) : undefined} submitLabel={t`Pause membership`} onSubmit={(input) => { if (!start.isPending) start.mutate(input); }} />
     </>}
   </section>;
 }

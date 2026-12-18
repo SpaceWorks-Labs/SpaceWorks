@@ -113,10 +113,14 @@ export function loadScript(src: string) {
     script.async = true;
     script.defer = true;
     script.onload = () => resolve();
-    script.onerror = () => reject(new Error(t`Unable to load the identity provider.`));
+    script.onerror = () => {
+      script.remove();
+      reject(new Error(t`Unable to load the identity provider.`));
+    };
     document.head.appendChild(script);
   });
   scripts.set(src, pending);
+  void pending.catch(() => scripts.delete(src));
   return pending;
 }
 

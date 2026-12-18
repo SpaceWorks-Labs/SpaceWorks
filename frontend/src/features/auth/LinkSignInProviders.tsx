@@ -1,16 +1,14 @@
 import { t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 
 import { ErrorText } from "../../components/ui";
-import { publicV1Request } from "../../lib/api";
+import { useSignInConfigQuery } from "./usePublicSignInConfig";
 import { authErrorMessage } from "../../lib/api/authErrorCopy";
 import type { SocialIdentity } from "./LinkedSignInList";
 import {
   beginRedirectLink, completeRedirectLink, linkableProviders, linkApple, mountGoogleLink,
   type LinkableProvider, type RedirectProvider,
 } from "./socialLink";
-import type { SocialConfig } from "./socialSdk";
 import { BoxArt } from "../../components/BoxSpinner";
 import { HostedLinkButtons } from "./HostedIdpButtons";
 import { hostedProviders } from "./hostedIdp";
@@ -23,16 +21,15 @@ type IdTokenChoice = Extract<LinkableProvider, { clientId: string }>;
  * GitHub and OIDC leave for the provider and return here, where the link is finished on mount.
  */
 export function LinkSignInProviders({ linked, onLinked }: { linked: readonly string[]; onLinked: (row: SocialIdentity) => void }) {
-  const config = useQuery({ queryKey: ["public-config", "social-auth"], retry: false, staleTime: 300_000,
-    queryFn: async () => (await publicV1Request<{ social_auth?: SocialConfig }>("/config")).social_auth ?? {} });
+  const config = useSignInConfigQuery().data?.social_auth;
   const [error, setError] = useState<unknown>();
   const returned = useRef(onLinked); returned.current = onLinked;
   useEffect(() => {
     completeRedirectLink().then(row => { if (row) returned.current(row); }, reason => setError(reason));
   }, []);
-  const choices = linkableProviders(config.data, linked);
-  const hosted = hostedProviders(config.data).filter(provider => !linked.includes(provider.key));
-  const message = error ? <ErrorText message={authErrorMessage(error, "Couldn't link that account. Try again.")} /> : null;
+  const choices = linkableProviders(config, linked);
+  const hosted = hostedProviders(config).filter(provider => !linked.includes(provider.key));
+  const message = error ? <ErrorText message={authErrorMessage(error, t`Couldn't link that account. Try again.`)} /> : null;
   if (!choices.length && !hosted.length) return message;
   const fail = (reason: unknown) => setError(reason);
   const done = (row: SocialIdentity) => { setError(undefined); onLinked(row); };
@@ -44,7 +41,7 @@ export function LinkSignInProviders({ linked, onLinked }: { linked: readonly str
         : choice.provider === "google"
           ? <GoogleLink key="google" choice={choice} onLinked={done} onError={fail} />
           : <AppleLink key="apple" choice={choice} onLinked={done} onError={fail} />)}
-      {hosted.length ? <HostedLinkButtons providers={hosted} config={config.data} onLinked={done} onError={fail} /> : null}
+      {hosted.length ? <HostedLinkButtons providers={hosted} config={config} onLinked={done} onError={fail} /> : null}
     </div>
     {message}
   </section>;
@@ -66,8 +63,8 @@ function GoogleLink({ choice, onLinked, onError }: { choice: IdTokenChoice; onLi
   useEffect(() => {
     if (!open || !host.current) return;
     // Each opening asks for a fresh one-time nonce; the provider button links on press.
-    mountGoogleLink(host.current, choice.clientId, row => done.current(row), error => failed.current(error))
-      .catch(error => { setOpen(false); failed.current(error); });
+    const failure = (error: unknown) => { setOpen(false); failed.current(error); };
+    mountGoogleLink(host.current, choice.clientId, row => done.current(row), failure).catch(failure);
   }, [open, choice.clientId]);
   return open ? <div ref={host} aria-label={t`Google account chooser`} />
     : <button type="button" className="desk-button min-h-11" onClick={() => setOpen(true)}>{t`Link Google`}</button>;

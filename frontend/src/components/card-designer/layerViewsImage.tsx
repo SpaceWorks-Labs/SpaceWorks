@@ -7,6 +7,7 @@ import { useId, type ReactNode } from "react";
 import type { Layer } from "./cardTypes";
 import { usePhotoFilter } from "./layerExtras";
 import { pickPhoto, SAMPLE_PHOTO, type PhotoState } from "./photoVariant";
+import { initialsOf } from "./logoCanvas";
 import { adjustFilter } from "./imageAdjust";
 import { imageFrameStyle, maskCss } from "./studioMath";
 import { OutlineFilter, shadowStyle } from "./studioSvg";
@@ -39,7 +40,7 @@ export function PhotoLayerView({ layer, px, values, mono, photo, state = SAMPLE_
   const frame = imageFrameStyle("cover", layer.zoom, layer.focal_x_pct, layer.focal_y_pct);
   const flip = `${layer.flip_x ? "scaleX(-1) " : ""}${layer.flip_y ? "scaleY(-1)" : ""}`.trim();
   const transform = `${frame.transform ?? ""} ${flip}`.trim() || undefined;
-  const initials = (values.name ?? "").split(/\s+/).slice(0, 2).map((word) => word[0] ?? "").join("").toUpperCase();
+  const initials = initialsOf(values.name ?? "", 2);
   let body;
   if (pick === "cutout") {
     // Same framing as the server: cover, zoom and focal point inside the box, then the flips.

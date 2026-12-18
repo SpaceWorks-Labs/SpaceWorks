@@ -9,7 +9,12 @@ const statusLabel = (status: BatchItem["status"]) => status === "matched" ? t`Ma
   : status === "has_photo" ? t`Has a photo` : t`No match`;
 const tone = (status: BatchItem["status"]) => status === "matched" ? "success" : status === "unmatched" ? "danger" : "warn";
 const problem = (code: string) => code === "duplicate_file" ? t`Another photo already goes to this person.`
-  : code === "unreadable_image" ? t`This file isn't a readable photo.` : code ? eraserErrorText(code) : "";
+  : code === "unreadable_image" ? t`This file isn't a readable photo.`
+  : code === "not_authorised" ? t`You no longer have permission to attach this photo.`
+  : code === "expired" ? t`This upload batch expired before the photo was attached.`
+  : code === "holder_gone" ? t`The card holder is no longer available.`
+  : code === "photo_missing" || code.startsWith("eraser_") || code.startsWith("provider_") ? eraserErrorText(code)
+  : code ? t`This photo could not be attached.` : "";
 
 /** The review table: each file, who it matched, and what will happen. Nothing is applied until staff confirm. */
 export function PhotoBatchReview({ batch, disabled, onChoose }: { batch: Batch; disabled: boolean; onChoose: Choose }) {

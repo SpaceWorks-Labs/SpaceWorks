@@ -19,6 +19,7 @@ import { X } from "lucide-react";
 export type ModalProps = {
   open: boolean;
   onClose: () => void;
+  onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
   title: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
@@ -35,6 +36,7 @@ export type ModalProps = {
 export function Modal({
   open,
   onClose,
+  onKeyDown,
   title,
   children,
   footer,
@@ -135,6 +137,7 @@ export function Modal({
         aria-modal={amTop ? "true" : undefined}
         aria-labelledby={titleId}
         aria-describedby={describedBy}
+        onKeyDown={amTop ? onKeyDown : undefined}
         tabIndex={-1}
         data-state={presence.state}
         className={`sw-fx-pop desk-panel shadow-overlay relative flex max-h-full w-full ${maxWidthClass} flex-col overflow-hidden rounded-b-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:max-h-[calc(100dvh-2rem)] sm:rounded-b-xl`}

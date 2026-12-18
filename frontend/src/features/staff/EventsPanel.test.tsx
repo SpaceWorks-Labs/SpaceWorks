@@ -6,7 +6,7 @@ import { EventsPanel } from "./EventsPanel";
 import { staffRequest } from "../../lib/api";
 vi.mock("../../lib/api", async (original) => ({ ...(await original<typeof import("../../lib/api")>()),
   staffRequest: vi.fn().mockResolvedValue({ count: 0, results: [], next: null, previous: null }) }));
-const row = { id: 12, title: "Repair night", status: "draft", starts_at: "2099-10-16T12:00:00Z", ends_at: "2099-10-16T14:00:00Z", location: "Workshop", capacity: 20, registration_counts: { registered: 0, attended: 0, pending_approval: 0 } };
+const row = { id: 12, title: "Repair night", status: "draft", starts_at: "2099-10-16T12:00:00Z", ends_at: "2099-10-16T14:00:00Z", timezone_name: "Pacific/Auckland", location: "Workshop", capacity: 20, registration_counts: { registered: 0, attended: 0, pending_approval: 0 } };
 const none = vi.hoisted(() => ({ value: false }));
 vi.mock("./eventsApi", () => ({
   useEvents: () => ({ data: none.value ? { count: 0, previous: null, next: null, results: [] } : { count: 1, previous: null, next: null, results: [row] }, isLoading: false, error: null, refetch: vi.fn() }),
@@ -42,6 +42,13 @@ describe("event layout composition", () => {
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/organizations/?page=1&search=&active=true"));
     fireEvent.click(screen.getByRole("button", { name: "All events" }));
     expect(screen.getByRole("heading", { name: "Events", level: 1 })).toBeVisible();
+  });
+  it("shows an event's local date in both the date chip and schedule", () => {
+    show();
+    const dateLabel = new Intl.DateTimeFormat(navigator.language, { dateStyle: "long", timeZone: "Pacific/Auckland" }).format(new Date(row.starts_at));
+    const localTime = new Intl.DateTimeFormat(navigator.language, { dateStyle: "medium", timeStyle: "short", timeZone: "Pacific/Auckland" }).format(new Date(row.starts_at));
+    expect(screen.getByLabelText(dateLabel)).toHaveTextContent("17");
+    expect(screen.getByRole("button", { name: /Repair night/ })).toHaveTextContent(localTime);
   });
   it("keeps existing event deep links and preserves other URL filters when closing", () => {
     show("/admin/events?event=12&q=laser&eventTab=settings");

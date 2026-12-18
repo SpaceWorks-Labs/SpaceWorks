@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useRef, useState } from "react";
+import { useObjectUrl } from "../../lib/useObjectUrl";
 import { useQuery } from "@tanstack/react-query";
 import { API_V1_URL, staffRequestBlob, tenantPublicRequestBlob } from "../../lib/api";
 import { publicHeaders } from "../../lib/api/client";
@@ -44,18 +44,7 @@ export function PageImage({ url, alt, slug, token, privatePreview = false }: {
       return response.blob();
     },
   });
-  // The shown object URL outlives a key change: it is revoked only once its replacement has rendered.
-  const [src, setSrc] = useState<string | null>(null);
-  const shown = useRef<string | null>(null);
-  useEffect(() => {
-    if (!query.data) return;
-    const value = URL.createObjectURL(query.data); setSrc(value);
-    return () => { if (shown.current !== value) URL.revokeObjectURL(value); };
-  }, [query.data]);
-  useEffect(() => {
-    shown.current = src;
-    return () => { if (src) URL.revokeObjectURL(src); };
-  }, [src]);
+  const src = useObjectUrl(artwork ? undefined : query.data);
   if (artwork) return <img src={url} alt={alt} className="max-h-96 w-full rounded-xl object-contain" />;
   if (query.error) return <p className="text-sm text-muted">{t`Image unavailable: ${alt}`}</p>;
   return src ? <img src={src} alt={alt} className="max-h-96 w-full rounded-xl object-contain" /> : <LogoLoader label={t`Loading image…`} size={48} className="min-h-16 py-3" />;

@@ -32,7 +32,7 @@ export function PreviewAsControl({ design, document, person, onPerson }: {
     <button type="button" className="desk-button min-h-11 max-w-[13rem]" onClick={() => setPicking(true)}>
       <UserSearch size={16} aria-hidden="true" /><span className="truncate">{t`Preview as: ${previewLabel(person)}`}</span></button>
     <button type="button" className="desk-button-ghost min-h-11" onClick={() => setExact(true)}>
-      <Eye size={16} aria-hidden="true" /> {t` Exact preview`}</button>
+      <Eye size={16} aria-hidden="true" /> {t`Exact preview`}</button>
     <Modal open={picking} onClose={() => setPicking(false)} title={t`Preview as`}>
       <div className="grid gap-4">
         <div role="group" aria-labelledby="preview-as-samples" className="grid gap-1">

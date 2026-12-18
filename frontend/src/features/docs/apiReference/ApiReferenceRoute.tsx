@@ -1,3 +1,4 @@
+import { safeDecodeURIComponent } from "../../../lib/urlSafety";
 import { plural, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -56,7 +57,7 @@ function ApiTagPage({ summary }: { summary: ApiTagSummary }) {
   }, [summary.slug, attempt]);
   const payload = state.slug === summary.slug ? state.payload : undefined;
   useEffect(() => {
-    if (payload && hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
+    if (payload && hash) document.getElementById(safeDecodeURIComponent(hash.slice(1)))?.scrollIntoView();
   }, [payload, hash]);
   const origin = configuredApiUrl().replace(/\/api$/, "");
   return <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_16rem] xl:gap-12">

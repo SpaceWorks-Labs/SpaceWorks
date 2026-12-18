@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { safeExternalUrl } from "../../../lib/urlSafety";
 import type { GalleryConsent, GalleryConsentItem, GalleryEntry, GalleryFieldFilter, Page, PublicResults, SponsorConsent } from './types';
 
 function object(value: unknown): Record<string, unknown> {
@@ -29,6 +30,25 @@ export function galleryFilters(value: unknown): GalleryFieldFilter[] {
     return { key: filter.key, label: filter.label, choices: filter.choices as string[] };
   });
 }
+const HANDLE_ROUTE = /^\/[a-z0-9][a-z0-9._-]{1,28}[a-z0-9]$/;
+const MEMBER_PHOTO_ROUTE = /^\/api\/v1\/public\/event-programmes\/[a-f0-9-]{36}\/member-cards\/[a-f0-9-]{36}\/photo\/$/;
+
+export function publicMemberCard(value: Record<string, unknown>, origin?: string) {
+  if (typeof value.display_name !== "string" || typeof value.profile_url !== "string") return null;
+  const raw = value.profile_url;
+  let profile = HANDLE_ROUTE.test(raw) ? raw : null;
+  if (!profile && origin) {
+    const url = safeExternalUrl(raw);
+    if (url) {
+      const parsed = new URL(url);
+      if (parsed.origin === origin && HANDLE_ROUTE.test(parsed.pathname) && !parsed.search && !parsed.hash) profile = parsed.pathname;
+    }
+  }
+  if (!profile) return null;
+  const photo = typeof value.photo_url === "string" && MEMBER_PHOTO_ROUTE.test(value.photo_url) ? value.photo_url : undefined;
+  return { display_name: value.display_name, profile_url: profile, ...(photo ? { photo_url: photo } : {}) };
+}
+
 export function galleryEntry(value: unknown): GalleryEntry {
   const row = object(value);
   for (const key of ['public_id', 'title', 'description', 'content_sha256']) text(row[key]);
@@ -45,18 +65,15 @@ export function galleryEntry(value: unknown): GalleryEntry {
     return { public_id: String(asset.public_id), mime: String(asset.mime), bytes: Number(asset.bytes),
       sha256: String(asset.sha256), kind: String(asset.kind), download_url: String(asset.download_url) };
   });
-  const links = row.links.map(value => {
+  const links = row.links.flatMap(value => {
     const link = object(value); text(link.kind); text(link.url);
-    const url = new URL(link.url);
-    if (url.protocol !== 'https:' || url.username || url.password) throw new Error(t`Invalid project link.`);
-    return { kind: link.kind, url: link.url };
+    const url = safeExternalUrl(link.url);
+    return url ? [{ kind: link.kind, url }] : [];
   });
   const members = row.members.map(value => {
-    const card = object(value); text(card.display_name); text(card.profile_url);
-    if (!/^\/[a-z0-9][a-z0-9._-]{1,28}[a-z0-9]$/.test(card.profile_url)) throw new Error(t`Invalid public profile.`);
-    const photo = typeof card.photo_url === 'string' && /^\/api\/v1\/public\/event-programmes\/[a-f0-9-]{36}\/member-cards\/[a-f0-9-]{36}\/photo\/$/.test(card.photo_url)
-      ? card.photo_url : undefined;
-    return { display_name: card.display_name, profile_url: card.profile_url, ...(photo ? { photo_url: photo } : {}) };
+    const card = publicMemberCard(object(value));
+    if (!card) throw new Error(t`Invalid public profile.`);
+    return card;
   });
   // L21b: award badges arrive only after results are published (and only with gallery search on).
   const awards = Array.isArray(row.awards) ? row.awards.map(value => { const award = object(value); text(award.prize); integer(award.rank);

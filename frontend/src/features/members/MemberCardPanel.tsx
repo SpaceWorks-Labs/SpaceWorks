@@ -1,4 +1,5 @@
 import { formatDate } from "../../lib/format";
+import { RouteLink } from "../../components/ui/RouteLink";
 import { plural, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 
@@ -71,7 +72,7 @@ export function MemberCardPanel({ makerspaceId, spaceName: givenSpaceName, compa
         caption={row.is_active ? t`Your member card · ask the front desk to scan your printed card.` : t`This card is no longer valid.`} /></div>
       {scannable || compact ? <div className="mt-4 flex flex-wrap gap-3">
         {scannable ? <ScanQrView src={scannable} name={row.printed_name} /> : null}
-        {compact ? <a className="desk-button w-full sm:w-auto" href={cardHref}>{t`View your member card`}</a> : null}
+        {compact ? <RouteLink className="desk-button w-full sm:w-auto" href={cardHref}>{t`View your member card`}</RouteLink> : null}
       </div> : null}
       {!row.is_active ? <div className="mt-4"><Callout size="panel" tone="danger" lead={t`This card was revoked.`} body={t`Ask staff for a new one.`} /></div> : null}
       {!compact ? <>
@@ -101,7 +102,11 @@ export function MemberCardPanel({ makerspaceId, spaceName: givenSpaceName, compa
           className="desk-button-ghost"
           type="button"
           disabled={preview.isPending}
-          onClick={() => preview.mutate()}
+          onClick={() => {
+            const tab = window.open("about:blank", "_blank");
+            if (tab) tab.opener = null;
+            preview.mutate(tab);
+          }}
         >
           {preview.isPending ? <><BoxArt size={16} mono />{t`Preparing…`}</> : t`Preview card (PDF)`}
         </button>

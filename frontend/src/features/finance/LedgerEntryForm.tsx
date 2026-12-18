@@ -12,14 +12,14 @@ import {
 import { BoxArt } from "../../components/BoxSpinner";
 
 /** Record an expense or another receipt in an area the caller may record in. Append-only. */
-export function LedgerEntryForm({ makerspaceId, access, onClose }: {
-  makerspaceId: number; access: FinanceAccess; onClose: () => void;
+export function LedgerEntryForm({ makerspaceId, access, onClose, timeZone }: {
+  makerspaceId: number; access: FinanceAccess; timeZone?: string; onClose: () => void;
 }) {
   const client = useQueryClient();
   const domains = access.record_everything ? Object.keys(DOMAIN_LABELS) : access.record_domains;
   const [kind, setKind] = useState<"expense" | "receipt">("expense");
   const [form, setForm] = useState({ domain: domains[0] ?? "general", category: "to_buy", method: "cash", amount: "",
-    currency: access.default_currency ?? "usd", entry_date: localDateIn(), description: "", counterparty: "", reference: "" });
+    currency: access.default_currency ?? "usd", entry_date: localDateIn(timeZone), description: "", counterparty: "", reference: "" });
   const [file, setFile] = useState<File | null>(null);
   const categories = kind === "expense" ? EXPENSE_CATEGORIES : RECEIPT_CATEGORIES;
   const exponent = currencyExponent(form.currency);
@@ -32,8 +32,8 @@ export function LedgerEntryForm({ makerspaceId, access, onClose }: {
     onSuccess: () => { invalidateFinance(client, makerspaceId); onClose(); },
   });
   const set = (name: keyof typeof form) => (event: { target: { value: string } }) => setForm({ ...form, [name]: event.target.value });
-  return <Modal open onClose={onClose} title={kind === "expense" ? t`Record an expense` : t`Record other income`}>
-    <form className="grid gap-3" onSubmit={event => { event.preventDefault(); save.mutate(); }}>
+  return <Modal open busy={save.isPending} onClose={onClose} title={kind === "expense" ? t`Record an expense` : t`Record other income`}>
+    <form className="grid gap-3" onSubmit={event => { event.preventDefault(); if (!save.isPending) save.mutate(); }}>
       <fieldset className="flex gap-4"><legend className="text-sm font-semibold">{t`Money`}</legend>
         {(["expense", "receipt"] as const).map(value => <label key={value} className="flex min-h-11 items-center gap-2">
           <input type="radio" name="kind" checked={kind === value} onChange={() => {
@@ -59,7 +59,7 @@ export function LedgerEntryForm({ makerspaceId, access, onClose }: {
         onChange={event => setFile(event.target.files?.[0] ?? null)} /></Field>
       {save.error ? <p role="alert" className="text-sm text-danger">{financeError(save.error)}</p> : null}
       <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" className="desk-button-ghost" onClick={onClose}>{t`Cancel`}</button>
+        <button type="button" className="desk-button-ghost" disabled={save.isPending} onClick={onClose}>{t`Cancel`}</button>
         <button type="submit" className="desk-button" disabled={save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Record`}</button>
       </div>
     </form>

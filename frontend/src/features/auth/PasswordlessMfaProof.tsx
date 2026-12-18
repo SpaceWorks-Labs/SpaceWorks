@@ -22,7 +22,7 @@ export function PasswordlessMfaProof() {
       <button type="button" className="desk-button w-full" disabled={busy} onClick={() => email.mutate()}>{t`Email enrollment confirmation`}</button>
     </div>
     {social.data?.verified ? <p role="status" className="text-sm text-success-ink">{t`Identity verified. You can enroll an authenticator now.`}</p> : null}
-    {email.isSuccess ? <p role="status" className="text-sm text-ink">{t`Open the confirmation link in this browser within 15 minutes, then return here to enroll.`}</p> : null}
+    {email.isSuccess ? <p role="status" className="text-sm text-ink">{t`Open the confirmation link in this browser, then return here to enroll.`}</p> : null}
     {error ? <ErrorText message={authErrorMessage(error)} onRetry={status.error && isRetryable(status.error) ? () => void status.refetch() : undefined} /> : null}
   </section>;
 }

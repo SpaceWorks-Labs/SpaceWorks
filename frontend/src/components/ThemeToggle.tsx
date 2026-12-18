@@ -28,6 +28,7 @@ export function ThemeToggle({ variant = "text" }: { variant?: "text" | "icon" })
     <button
       className="desk-button"
       type="button"
+      aria-label={theme === "dark" ? t`Switch to light mode` : t`Switch to dark mode`}
       onClick={event => toggle(event.currentTarget)}
     >
       {theme === "dark" ? t`Light` : t`Dark`}

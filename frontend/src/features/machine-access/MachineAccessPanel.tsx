@@ -14,10 +14,17 @@ const statusLabel = (status: AccessStatus) => status === "live" ? t`Has access` 
 const targetName = (row: MachineAccessGrant) => row.machine_name ?? everyMachineOf(row.machine_type_name);
 
 /** Who may use which machine (decision 319). Staff-only; a Machine Manager sees only their own machine scope. */
-export function MachineAccessPanel({ makerspaceId, targets, machineId, machineTypeId, memberId, preselected, showForm = true }: {
+type PanelProps = {
   makerspaceId: number; targets: AccessTarget; machineId?: number; machineTypeId?: number; memberId?: number;
   preselected?: { user_id: number; name: string }[]; showForm?: boolean;
-}) {
+};
+
+export function MachineAccessPanel(props: PanelProps) {
+  const { makerspaceId, machineId, machineTypeId, memberId } = props;
+  return <ScopedMachineAccessPanel key={`${makerspaceId}/${machineId}/${machineTypeId}/${memberId}`} {...props} />;
+}
+
+function ScopedMachineAccessPanel({ makerspaceId, targets, machineId, machineTypeId, memberId, preselected, showForm = true }: PanelProps) {
   const client = useQueryClient();
   const [status, setStatus] = useState<AccessStatus | "all">("live");
   const [page, setPage] = useState(1);
@@ -27,6 +34,10 @@ export function MachineAccessPanel({ makerspaceId, targets, machineId, machineTy
   const rows = useQuery({ queryKey: accessKeys.list(makerspaceId, filters), queryFn: () => listAccess(makerspaceId, filters) });
   const revoke = useMutation({ mutationFn: (row: MachineAccessGrant) => revokeAccess(row.id),
     onSuccess: async () => { setRevoking(null); await client.invalidateQueries({ queryKey: accessKeys.all(makerspaceId) }); } });
+  const emptyMessage = convertedOnly ? t`No carried-over access matches these filters.`
+    : status === "expired" ? t`No expired access.`
+    : status === "revoked" ? t`No access has been revoked.`
+    : showForm ? t`No access grants here. Give access to a member below.` : t`No access grants here.`;
   const fixed = machineId ? `machine:${machineId}` : machineTypeId ? `type:${machineTypeId}` : undefined;
   return <section className="grid gap-3" aria-label={t`Machine access`}>
     <div className="flex flex-wrap items-end justify-between gap-2">
@@ -38,7 +49,7 @@ export function MachineAccessPanel({ makerspaceId, targets, machineId, machineTy
         {t`Only access carried over at the upgrade (review these)`}</label>
     </div>
     {rows.isLoading ? <LogoLoader label={t`Loading machine access…`} size={48} className="min-h-16 py-3" /> : null}
-    {rows.isSuccess && !rows.data?.count ? <EmptyState message={t`No one has machine access here yet. Give access to a member below.`} /> : null}
+    {rows.isSuccess && !rows.data?.count ? <EmptyState message={emptyMessage} /> : null}
     <ul className="grid gap-2">{(rows.data?.results ?? []).map(row => <li key={row.id} className="grid gap-1 rounded-lg border border-line p-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2"><strong>{row.member_name}</strong>
         <span className="flex flex-wrap gap-1">{row.source === "migration" ? <StatusPill label={t`Carried over`} tone="info" /> : null}

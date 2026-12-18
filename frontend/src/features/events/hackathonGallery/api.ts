@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useStableKey } from '../../../lib/useStableKey';
 import { useEffect } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { hashKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { memberRequest, tenantPublicRequest } from '../../../lib/api';
 import { onSessionCleared } from '../../../lib/api/sessionContext';
 import { galleryConsent, galleryEntry, galleryFilters, page, publicResults, sponsorConsent } from './parsers';
@@ -15,7 +15,9 @@ export function useSharing(scope: MemberScope, loadConsents = true, pageNumber =
   useEffect(() => onSessionCleared(() => client.removeQueries({ queryKey: key })), [client, key]);
   useEffect(() => () => { void client.cancelQueries({ queryKey: key }); client.removeQueries({ queryKey: key }); }, [client, key]);
   const base = `/member/makerspaces/${scope.makerspaceId}/events/${scope.eventId}/`;
-  const consents = useQuery({ queryKey: [...key, 'resume-consents', pageNumber], retry: false, enabled: loadConsents,
+  const consentCollection = [...key, 'resume-consents'];
+  const consents = useQuery({ queryKey: [...consentCollection, pageNumber], retry: false, enabled: loadConsents,
+    placeholderData: (previous, query) => loadConsents && query && hashKey(query.queryKey.slice(0, -1)) === hashKey(consentCollection) ? previous : undefined,
     queryFn: async () => {
       const value = await memberRequest<Page<SponsorConsent> & { sponsors: SponsorOption[] }>(`${base}resume-consents/?page=${pageNumber}`);
       if (!Array.isArray(value.sponsors) || value.sponsors.some(s => !Number.isSafeInteger(s.id) || typeof s.name !== 'string' || !Number.isSafeInteger(s.disclosure_revision))) throw new Error(t`Invalid sponsor options.`);
@@ -67,8 +69,9 @@ export function usePublicGallery(slug: string, token: string, pageNumber: number
 /** D13: `q` narrows the awards to a project title or prize name on the server (at most 100 characters). */
 export function usePublicResults(slug: string, token: string, q = '') {
   const search = q.trim().slice(0, 100);
-  return useQuery({ queryKey: ['public-hackathon-results', slug, token, search], staleTime: 0, gcTime: 0, retry: false,
-    placeholderData: previous => previous,
+  const collection = ['public-hackathon-results', slug, token];
+  return useQuery({ queryKey: [...collection, search], staleTime: 0, gcTime: 0, retry: false,
+    placeholderData: (previous, query) => query && hashKey(query.queryKey.slice(0, -1)) === hashKey(collection) ? previous : undefined,
     queryFn: async () => publicResults(await tenantPublicRequest(slug,
       `/public/event-programmes/${encodeURIComponent(token)}/results/${search ? `?q=${encodeURIComponent(search)}` : ''}`, { cache: 'no-store' })) });
 }

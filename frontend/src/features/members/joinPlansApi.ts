@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { tenantPublicRequest } from "../../lib/api";
+import { isSurfaceOff } from "../../lib/api/errors";
+import { StructuredApiError, tenantPublicRequest } from "../../lib/api";
 import type { JoinFieldModes, JoinFieldsInput, PublicAdmission } from "./membershipAdmissionApi";
 
 // Mirrors `makerspaces/serializers_membership_l4.PublicPlanSerializer` and the invite check.
@@ -25,12 +26,20 @@ export type JoinExtras = { plan_id?: number; /** Decision 960: {dimension id: va
 /** Listed plans (X5/X8); a 404 means `membership.public_plans` is off, so there is no choice. */
 export function usePublicPlans(slug: string) {
   return useQuery({ queryKey: ["public", slug, "membership-plans"], enabled: Boolean(slug), retry: false,
-    queryFn: () => tenantPublicRequest<PublicPlan[]>(slug, `/public/${slug}/membership-plans`).catch(() => [] as PublicPlan[]) });
+    queryFn: () => tenantPublicRequest<PublicPlan[]>(slug, `/public/${encodeURIComponent(slug)}/membership-plans`).catch(error => {
+      if (error instanceof StructuredApiError && error.status === 404
+        && (error.code === "not_found" || !error.code || isSurfaceOff(error))) return [];
+      throw error;
+    }) });
 }
 
 /** X11: whether a shared invite code still works. Checking never uses it up. */
 export function useInviteLink(slug: string, code: string) {
   return useQuery({ queryKey: ["public", slug, "membership-invite", code], enabled: Boolean(slug && code), retry: false,
-    queryFn: () => tenantPublicRequest<InviteCheck>(slug, `/public/${slug}/membership-invites/${encodeURIComponent(code)}`)
-      .catch(() => ({ valid: false, plan_id: null, plan_name: "", label: "" })) });
+    queryFn: () => tenantPublicRequest<InviteCheck>(slug, `/public/${encodeURIComponent(slug)}/membership-invites/${encodeURIComponent(code)}`)
+      .catch(error => {
+        if (error instanceof StructuredApiError && error.status === 404
+        && (error.code === "not_found" || !error.code || isSurfaceOff(error))) return { valid: false, plan_id: null, plan_name: "", label: "" };
+        throw error;
+      }) });
 }

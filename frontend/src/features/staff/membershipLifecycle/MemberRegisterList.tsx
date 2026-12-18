@@ -90,7 +90,9 @@ export function MemberRegisterList({ makerspaceId, initialStanding = "", feature
       memberName={id => { const row = rows.find(item => item.membership_id === id); return row?.name || row?.email; }} /> : null}
     {results ? <RegisterBulkResults results={results} rows={rows} onDismiss={() => setResults(null)} /> : null}
     {register.isError ? null : <DataTable caption={t`Members`} columns={columns} data={rows} loading={register.isLoading} skeletonCols={6}
-      getRowId={(row) => row.membership_id} {...(bulkOn ? { selectedIds: selected, onSelectionChange: setSelected } : {})}
+      getRowId={(row) => row.membership_id}
+      getRowLabel={row => (!row.pii_masked && (row.name || row.email)) || (row.member_number ? t`member ${row.member_number}` : "")}
+      {...(bulkOn ? { selectedIds: selected, onSelectionChange: setSelected } : {})}
       emptyTitle={values.chip || query ? t`Nobody matches these filters.` : t`No members yet.`}
       emptyDescription={values.chip || query ? t`Try another standing, or clear a filter.` : undefined} />}
   </section>;

@@ -10,6 +10,7 @@ export function rovingItems(container: HTMLElement, selector: string): HTMLEleme
 }
 /** Shared arrow/Home/End traversal for single-choice controls. */
 export function rove(event: KeyboardEvent<HTMLElement>, selector: string, activate = false) {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   const keys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"];
   if (!keys.includes(event.key)) return;
   const items = rovingItems(event.currentTarget, selector);

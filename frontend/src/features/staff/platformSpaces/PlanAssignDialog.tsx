@@ -1,7 +1,8 @@
 import { formatDate } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
-import { Field } from "../../../components/ui";
+import { ErrorBlock, Field } from "../../../components/ui";
+import { LogoLoader } from "../../../components/LogoLoader";
 import { toast } from "../../../components/ui/toastStore";
 import { ActionDialog } from "./ActionDialog";
 import { useAssignPlan, usePlans, useSpacePlan } from "./plansApi";
@@ -17,27 +18,31 @@ export function PlanAssignDialog({ card, onClose }: { card: HealthCard; onClose:
   const [removing, setRemoving] = useState(false);
   const chosen = planId || (current.data ? String(current.data.plan.id) : "");
   const trialDays = trial.trim() === "" ? null : Number(trial);
-  const canSubmit = removing || (Boolean(chosen) && (trialDays === null || (Number.isInteger(trialDays) && trialDays >= 0)));
+  const canSubmit = current.isSuccess && (removing ? Boolean(current.data)
+    : plans.isSuccess && Boolean(chosen) && (trialDays === null || (Number.isInteger(trialDays) && trialDays >= 0)));
   const done = (message: string) => { toast(message); onClose(); };
-  const plan = current.data;
+  const plan = current.isSuccess ? current.data : null;
   return <ActionDialog title={t`Plan for ${card.name}`} confirmLabel={removing ? t`Remove plan` : t`Save plan`} tone={removing ? "danger" : "default"}
     pending={assign.isPending} error={assign.error} canSubmit={canSubmit} onCancel={onClose}
     message={plan ? (plan.trial_ends_at ? t`Current plan: ${plan.plan.name}, trial until ${formatDate(plan.trial_ends_at)}.` : t`Current plan: ${plan.plan.name}.`)
-      : current.isLoading ? t`Loading the current plan…` : t`No plan assigned: the fair-use defaults apply.`}
+      : current.isSuccess ? t`No plan assigned: the fair-use defaults apply.` : current.isLoading ? t`Loading the current plan…` : null}
     onSubmit={() => removing ? assign.mutate(null, { onSuccess: () => done(t`Plan removed.`) })
       : assign.mutate({ plan_id: Number(chosen), trial_days: trialDays }, { onSuccess: () => done(t`Plan saved.`) })}>
+    <ErrorBlock error={current.error} resource={t`the current plan`} onRetry={() => { void current.refetch(); }} />
     {!removing ? <>
       <Field label={t`Plan`}>
-        <select className="desk-input" value={chosen} onChange={event => setPlanId(event.target.value)}>
+        <select className="desk-input" value={chosen} disabled={!plans.isSuccess || !current.isSuccess} onChange={event => setPlanId(event.target.value)}>
           <option value="">{t`Choose a plan`}</option>
           {(plans.data ?? []).filter(plan => plan.is_active || String(plan.id) === chosen).map(plan => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
         </select>
       </Field>
+      {plans.isLoading ? <LogoLoader label={t`Loading plans…`} size={48} className="min-h-16 py-3" /> : null}
+      <ErrorBlock error={plans.error} resource={t`hosting plans`} onRetry={() => { void plans.refetch(); }} />
       <Field label={t`Trial days (optional)`} hint={t`Leave empty to use the plan's own trial length. 0 means no trial.`}>
         <input className="desk-input" type="number" min={0} inputMode="numeric" value={trial} onChange={event => setTrial(event.target.value)} />
       </Field>
     </> : <p className="text-sm text-ink">{t`The space falls back to the fair-use defaults.`}</p>}
-    {current.data ? <label className="flex min-h-11 items-center gap-3 text-sm text-ink">
+    {plan ? <label className="flex min-h-11 items-center gap-3 text-sm text-ink">
       <input type="checkbox" checked={removing} onChange={event => setRemoving(event.target.checked)} />{t`Remove the plan instead`}</label> : null}
   </ActionDialog>;
 }

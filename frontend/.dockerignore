@@ -1,5 +1,6 @@
-.env
-.env.*
+**/.env
+**/.env.*
+**/.git
 node_modules
 dist
 # tsc -b composite output (see tsconfig.node.json) — a vite.config.js beside

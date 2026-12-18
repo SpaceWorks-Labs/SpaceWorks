@@ -124,3 +124,15 @@ it("confirms before clearing a space override and keeps the public page on the p
   expect(writes()).toEqual([[path, { method: "PUT", body: '{"markdown":""}' }]]);
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["legal-page", "privacy"] });
 });
+
+it("clears an unsaved draft when switching between spaces with identical saved text", async () => {
+  staffRequest.mockResolvedValue(page("Shared policy", "space"));
+  const view = (makerspaceId: number) => <MemoryRouter><LegalPagesEditor scope={{ kind: "space", makerspaceId }} /></MemoryRouter>;
+  const { client, rerender } = mount(view(4));
+  await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue("Shared policy"));
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Draft for space four" } });
+  rerender(<QueryClientProvider client={client}>{view(5)}</QueryClientProvider>);
+  await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue("Shared policy"));
+  expect(screen.getByRole("button", { name: "Save page" })).toBeDisabled();
+  expect(writes()).toEqual([]);
+});

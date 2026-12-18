@@ -17,7 +17,7 @@ const sourceNote = (effective: "space" | "platform" | null | undefined) => effec
  * Background eraser service (decision 314 c): any HTTPS service that implements the image adapter contract.
  * Per space (Space Manager) or for the whole platform (superadmin). The shared secret is write-only.
  */
-export function EraserProviderCard({ scope }: { scope: ProviderScope }) {
+export function EraserProviderCard({ scope, embedded = false }: { scope: ProviderScope; embedded?: boolean }) {
   const client = useQueryClient();
   const key = providerKeys.scope(scope);
   const query = useQuery({ queryKey: key, queryFn: () => providerApi.read(scope), retry: false });
@@ -27,12 +27,14 @@ export function EraserProviderCard({ scope }: { scope: ProviderScope }) {
   const confirmingRemoval = useRef(false);
   const save = useMutation({
     mutationFn: (input: ProviderInput) => providerApi.save(scope, input),
-    onSuccess: (data) => {
+    onSuccess: (data, input) => {
       client.setQueryData(key, data);
       test.reset();
       setRemoving(false);
-      setEditing(false);
-      setForm({ url: "", secret: "" });
+      if ("provider_url" in input || "secret" in input || input.clear) {
+        setEditing(false);
+        setForm({ url: "", secret: "" });
+      }
       void client.invalidateQueries({ queryKey: ["audit"] });
     },
     onSettled: () => { confirmingRemoval.current = false; },
@@ -46,9 +48,7 @@ export function EraserProviderCard({ scope }: { scope: ProviderScope }) {
   const saveErrors = placeFieldErrors(save.error, editing ? ["provider_url", "secret"] : [], save.error ? guestErrorText(save.error) : "");
   const removalRefused = save.error && !isRetryable(save.error);
   const ready = form.url.trim() !== "" && (form.secret.length >= 16 || (data?.configured && form.secret === ""));
-  return <SettingsSection title={t`Background eraser`} description={space
-    ? t`Connect your own background-removal service for card photos. Photos are sent to it only when staff or a member asks. The secret is never shown again after saving.`
-    : t`The background-removal service every space uses unless it sets its own. Photos are sent to it only when someone asks. The secret is never shown again after saving.`}>
+  const content = <>
     {query.isLoading ? <LogoLoader label={t`Loading eraser settings…`} size={48} className="min-h-16 py-3" /> : null}
     {query.isError ? <ErrorText message={guestErrorText(query.error)}
       onRetry={isRetryable(query.error) ? () => { void query.refetch(); } : undefined} /> : null}
@@ -85,7 +85,7 @@ export function EraserProviderCard({ scope }: { scope: ProviderScope }) {
         <div><button type="submit" className="desk-button-primary min-h-11" disabled={!ready || save.isPending}>{save.isPending ? t`Saving…` : t`Save service`}</button></div>
       </form> : null}
       {space && data.platform_available ? <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
-        <input type="checkbox" className="h-5 w-5" checked={data.use_platform_provider ?? true} disabled={save.isPending}
+        <input type="checkbox" className="h-5 w-5" checked={data.use_platform_provider ?? true} disabled={editing || save.isPending}
           onChange={(event) => save.mutate({ use_platform_provider: event.target.checked })} />
         {t`Use the platform's service when this space has none of its own`}</label> : null}
       {!removing && saveErrors.general ? <ErrorText message={saveErrors.general} /> : null}
@@ -102,5 +102,9 @@ export function EraserProviderCard({ scope }: { scope: ProviderScope }) {
         confirmingRemoval.current = true;
         save.mutate({ clear: true });
       }} />
-  </SettingsSection>;
+  </>;
+  if (embedded) return content;
+  const description = space ? t`Connect your own background-removal service for card photos. Photos are sent to it only when staff or a member asks. The secret is never shown again after saving.`
+    : t`The background-removal service every space uses unless it sets its own. Photos are sent to it only when someone asks. The secret is never shown again after saving.`;
+  return <SettingsSection title={t`Background eraser`} description={description}>{content}</SettingsSection>;
 }

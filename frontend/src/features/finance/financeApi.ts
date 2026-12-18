@@ -65,6 +65,13 @@ const CATEGORY_LABELS = (): Record<string, string> => ({
 });
 
 /** Translated wording for a ledger category or a payment method code. */
+function listSearch(page: number, status = "") {
+  const query = new URLSearchParams();
+  if (status) query.set("status", status);
+  if (page > 1) query.set("page", String(page));
+  return query.size ? `?${query}` : "";
+}
+
 export function words(value: string) {
   return CATEGORY_LABELS()[value] ?? paymentMethodLabel(value);
 }
@@ -95,16 +102,16 @@ export const financeApi = {
   receiptUpload: (id: number, contentType: string, size: number) =>
     staffRequest<{ evidence_id: number; upload_url: string; fields: Record<string, string>; method?: string;
       headers?: Record<string, string> }>(`${space(id)}/finance/receipt-upload`, post({ content_type: contentType, size_bytes: size })),
-  claims: (id: number, status: string) => staffRequest<Page<Claim>>(`${space(id)}/paid-claims${status ? `?status=${status}` : ""}`),
+  claims: (id: number, status: string, page = 1) => staffRequest<Page<Claim>>(`${space(id)}/paid-claims${listSearch(page, status)}`),
   decideClaim: (id: number, claim: number, decision: "confirm" | "reject", note = "") =>
     staffRequest<Claim>(`${space(id)}/paid-claims/${claim}/${decision}`, post(decision === "reject" ? { note } : undefined)),
-  confirmations: (id: number) => staffRequest<Page<Confirmation>>(`${space(id)}/settlements`),
+  confirmations: (id: number, page = 1) => staffRequest<Page<Confirmation>>(`${space(id)}/settlements${listSearch(page)}`),
   decideConfirmation: (id: number, row: number, decision: "confirm" | "reject", note = "") =>
     staffRequest<Confirmation>(`${space(id)}/settlements/${row}/${decision}`, post(decision === "reject" ? { note } : undefined)),
-  flags: (id: number) => staffRequest<Page<CaptureFlag>>(`${space(id)}/capture-flags`),
+  flags: (id: number, page = 1) => staffRequest<Page<CaptureFlag>>(`${space(id)}/capture-flags${listSearch(page)}`),
   resolveFlag: (id: number, flag: number, body: { resolution: string; note?: string }) =>
     staffRequest<CaptureFlag>(`${space(id)}/capture-flags/${flag}/resolve`, post(body)),
-  disputes: (id: number) => staffRequest<Page<Dispute>>(`${space(id)}/disputes`),
+  disputes: (id: number, page = 1, status = "") => staffRequest<Page<Dispute>>(`${space(id)}/disputes${listSearch(page, status)}`),
   eventMoney: (id: number, event: number) => staffRequest<EventMoney[]>(`${space(id)}/finance/events/${event}`),
   setBudget: (id: number, event: number, currency: string, amount: string) =>
     staffRequest(`${space(id)}/finance/events/${event}/budget`, { method: "PUT", body: JSON.stringify({ currency, amount }) }),

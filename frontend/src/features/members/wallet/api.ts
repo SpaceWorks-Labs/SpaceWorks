@@ -37,10 +37,19 @@ export function useMyCards(enabled: boolean) {
 }
 
 export function useCardImage(card: MyCard, side: "front" | "back", enabled: boolean) {
-  return useQuery({
+  const query = useQuery({
     queryKey: ["member", "card-image", card.kind, card.id, side], enabled, staleTime: 5 * 60_000,
-    queryFn: async () => URL.createObjectURL(await memberRequestBlob(`${cardPath(card)}/download?format=png&side=${side}`)),
+    queryFn: () => memberRequestBlob(`${cardPath(card)}/download?format=png&side=${side}`),
   });
+  const blob = enabled ? query.data : undefined;
+  const [image, setImage] = useState<{ blob: Blob; url: string } | null>(null);
+  useEffect(() => {
+    if (!blob) { setImage(null); return; }
+    const url = URL.createObjectURL(blob);
+    setImage({ blob, url });
+    return () => URL.revokeObjectURL(url);
+  }, [blob]);
+  return { ...query, data: image && image.blob === blob ? image.url : undefined };
 }
 
 export async function downloadMyCard(card: MyCard, format: "pdf" | "png") {

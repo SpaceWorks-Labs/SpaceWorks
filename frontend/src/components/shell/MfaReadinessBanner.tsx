@@ -15,6 +15,7 @@ function lockDate(endsAt: string) {
 export function MfaReadinessBanner({ endsAt, href }: { endsAt: string; href: string }) {
   const when = lockDate(endsAt);
   return <Callout size="banner" tone="warn" lead={t`Set up two-step sign-in`}
-    body={t`${when ? `Staff screens lock on ${when}.` : "Staff screens lock soon."} Use an authenticator app or a passkey. Your member area keeps working.`}
+    body={when ? t`Staff screens lock on ${when}. Use an authenticator app or a passkey. Your member area keeps working.`
+      : t`Staff screens lock soon. Use an authenticator app or a passkey. Your member area keeps working.`}
     action={{ label: t`Set it up now`, href }} />;
 }

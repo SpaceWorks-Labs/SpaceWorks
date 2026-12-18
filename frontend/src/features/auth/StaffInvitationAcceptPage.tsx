@@ -7,7 +7,7 @@ import { StructuredApiError } from "../../lib/api/errors";
 import { useOptionalTenant } from "../../lib/tenant";
 import { MemberAuthPanel } from "../members/MemberAuthPanel";
 
-type AcceptResult = { detail: string; challenge_required: boolean; makerspace?: { id: number; slug: string; name: string } };
+type AcceptResult = import("../../generated/api").StaffInvitationAccepted;
 
 const copy = (): Record<string, string> => ({
   invite_email_mismatch: t`This invitation was sent to a different email address. Sign out and sign in with that account.`,
@@ -52,7 +52,7 @@ export function StaffInvitationAcceptPage() {
   return <CenteredCardLayout width={480} state={{ status: signedIn === undefined ? "loading" : "ready" }}
     media={{ avatars: [{ kind: "icon", icon: "Building2", tone: "accent" }, { kind: "icon", icon: "ShieldCheck", tone: "info" }] }}
     title={done ? t`You're on the team` : t`Accept your staff invitation`}
-    body={done ? <p role="status">{t`${confirm.data!.detail} Staff screens need two-step sign-in within three days.`}</p>
+    body={done ? <p role="status">{t`Your staff role is ready. Set up two-step sign-in for staff screens.`}</p>
       : send.data ? t`We emailed a 6-digit code to the invitation address. Enter it to accept.`
       : t`The staff role is added to the account you're signed in to. We'll email a code to the invited address to confirm it's yours.`}
     primary={done ? { label: t`Open the staff console`, href: consoleHref }

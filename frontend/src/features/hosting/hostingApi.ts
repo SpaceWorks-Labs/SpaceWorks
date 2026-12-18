@@ -6,18 +6,12 @@ import type * as Api from "../../generated/api";
 
 // Wire types come from the generated OpenAPI client; these aliases keep the feature's names.
 export type HostingAck = Api.HostingAck;
-export type HostingRequestStatus = "invited" | "pending_verification" | "submitted" | "changes_requested" | "accepted" | "rejected" | "withdrawn";
-/** `expected_members` (1..100000) is hand-added until the OpenAPI snapshot is regenerated. */
-/** `location` is optional for an organization workspace (decision 295); typed locally until the snapshot is regenerated. */
-export type HostingRequestBody = Omit<Api.HostingRequestSubmit, "location"> & { location?: string; expected_members?: number; requested_kind?: HostingKind };
-/** Decision 295: a request asks for a makerspace (default) or an organization workspace. */
-export type HostingKind = "makerspace" | "organization";
-export type HostingInvitationSubmitBody = Omit<Api.HostingInvitationSubmit, "location"> & { location?: string; requested_kind?: HostingKind };
-export type HostingRevision = { kind: "changes_requested" | "resubmitted"; note: string; changed_fields: string[]; created_at: string };
-/** X31 adds the review note, history and the editable fields to the applicant's status read. */
-export type HostingRequestDetails = Omit<Api.HostingRequestStatus, "status"> & { status: HostingRequestStatus; requested_kind?: HostingKind;
-  changes_note?: string; revisions?: HostingRevision[]; editable?: boolean; location?: string;
-  space_website_url?: string; description?: string };
+export type HostingRequestStatus = Api.HostingRequestStatusEnum;
+export type HostingRequestBody = Api.HostingRequestSubmit;
+export type HostingKind = Api.HostingRequestKindEnum;
+export type HostingInvitationSubmitBody = Api.HostingInvitationSubmit;
+export type HostingRevision = Api.HostingRevision;
+export type HostingRequestDetails = Api.HostingRequestStatus;
 export type HostingRequestView = HostingRequestDetails;
 export type HostingResubmitBody = Omit<Api.HostingResubmit, "token">;
 export type HostingInvitationPreview = Api.HostingInvitationPreview;
@@ -25,7 +19,7 @@ export type HostingInvitation = Api.HostingInvitation;
 export type HostingInvitationCreated = Api.HostingInvitationCreated;
 export type HostingInvitationCreateBody = Api.HostingInvitationCreate;
 
-type HostingConfig = { hosting_requests?: { enabled?: boolean; applications_open?: boolean; kinds?: string[] } };
+type HostingConfig = Pick<Api.PublicConfig, "hosting_requests">;
 const hostingConfigQuery = (enabled: boolean) => ({
   queryKey: ["public-config", "hosting"],
   queryFn: () => publicV1Request<HostingConfig>("/config"),
@@ -36,7 +30,7 @@ const hostingConfigQuery = (enabled: boolean) => ({
 
 /** `hosting_requests` is present in the public config only while the feature is available. */
 export function useHostingStatus(enabled = true) {
-  return useQuery({ ...hostingConfigQuery(enabled), select: (config: HostingConfig) => config.hosting_requests ?? {} });
+  return useQuery({ ...hostingConfigQuery(enabled), select: (config: HostingConfig): Partial<Api.HostingConfig> => config.hosting_requests ?? {} });
 }
 
 export function useHostingConfig(enabled = true) {

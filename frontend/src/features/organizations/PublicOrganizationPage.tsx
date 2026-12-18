@@ -55,7 +55,7 @@ export function PublicOrganizationPage({ profileSlug, profileOnly = false }: { p
     state={error ? { status: "error", error: error instanceof Error ? error.message : t`Couldn't load organization.`, onRetry: [projection.error, organization.error].filter(Boolean).some(isRetryable) ? () => { for (const query of [projection, organization]) if (query.error && isRetryable(query.error)) void query.refetch(); } : undefined } : ready ? { status: "ready" } : { status: "loading" }}
     footer={{ credit: "Powered by Space Works", links: [{ label: t`About`, href: "/about" }, { label: t`License`, href: LICENSE_URL, external: true }, { label: t`Staff sign-in`, href: "/admin" }] }}>
     <div className="grid gap-8">
-      {ready ? <PageMetadata title={name} description={page?.description ?? legacy?.description ?? ""} path={page?.canonical_url ?? legacy?.canonical_url ?? `/o/${slug}`} image={page ? page.cover?.url : legacy?.logo_url} imageAlt={page?.cover?.alt} /> : null}
+      {ready ? <PageMetadata title={name} description={page?.description ?? legacy?.description ?? ""} path={page?.canonical_url ?? legacy?.canonical_url ?? `/o/${encodeURIComponent(slug)}`} image={page ? page.cover?.url : legacy?.logo_url} imageAlt={page?.cover?.alt} /> : null}
       {page ? <PublicPageSections sections={page.sections} token={page.publication_token} linkedMakerspaces={<OrganizationPublicSpaces slug={slug} token={page.publication_token} />}
         organizationCollections={<OrganizationPublicEvents slug={slug} token={page.publication_token} />}
         image={(url, alt) => <PageImage url={url} alt={alt} token={page.publication_token} />} />

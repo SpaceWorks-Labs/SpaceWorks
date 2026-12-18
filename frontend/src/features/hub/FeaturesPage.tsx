@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { ArrowRight, Download, Search } from "lucide-react";
+import { ArrowRight, Download } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { PageMetadata } from "../../components/PageMetadata";
@@ -35,6 +35,7 @@ export function FeaturesPage() {
     return { modules: keys.length, features: keys.reduce((sum, key) => sum + moduleSummary(key).features, 0),
       reports: keys.reduce((sum, key) => sum + moduleSummary(key).reports, 0) };
   }, [groups]);
+  const { modules, features, reports } = total;
   const needle = query.trim().toLowerCase();
   const visible = useMemo(() => {
     const catalogue = featureCatalogue();
@@ -53,10 +54,9 @@ export function FeaturesPage() {
       <section aria-labelledby="features-title" className="sw-hub-wrap sw-features-hero">
         <h1 id="features-title" className="sw-features-title">{t`Everything Space Works does, module by module.`}</h1>
         <p className="sw-hub-lede">{t`Each makerspace turns on the modules it runs. Open one to see its features, reports, limits and integrations. Turn one off and it leaves every screen; its history stays.`}</p>
-        <p className="text-sm font-medium text-muted">{t`${total.modules} modules · ${total.features} features · ${total.reports} reports`}</p>
+        <p className="text-sm font-medium text-muted">{t`${modules} modules · ${features} features · ${reports} reports`}</p>
         <div className="sw-features-search">
           <label htmlFor={searchId} className="sr-only">{t`Search modules and features`}</label>
-          <Search size={18} aria-hidden="true" />
           <SearchField id={searchId} value={query} onChange={event => setQuery(event.target.value)}
             placeholder={t`Search modules, features and reports`} autoComplete="off" />
         </div>

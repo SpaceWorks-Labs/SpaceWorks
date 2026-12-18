@@ -15,7 +15,7 @@ export function requestStatusLabel(status: string): string {
     case "closed_with_issue": return t`Closed with issue`;
     case "cancelled": return t`Cancelled`;
     case "expired": return t`Expired`;
-    default: return status.replace(/_/g, " ");
+    default: return t`Unknown status`;
   }
 }
 
@@ -38,7 +38,7 @@ function statusStageIndex(status: string): number {
 }
 
 export function statusStageLabel(status: string): string {
-  if (status === "rejected") return t`Rejected`;
+  if (status === "rejected" || status === "cancelled" || status === "expired") return requestStatusLabel(status);
   const stages = stageLabels();
   return stages[statusStageIndex(status)] ?? stages[0];
 }

@@ -20,18 +20,10 @@ Space Works regularly restores a space's backup into a throwaway database to pro
 
 ## A full restore
 
-On the server, use the root-owned launcher with the full, resolved path to the install directory.
-For a restore the superadmin requested in the console, use its restore ID:
-
-```bash
-sudo python3 -I /usr/local/lib/spaceworks/recovery/run.py restore "<install-dir>" <restore-uuid>
-```
-
-For a downloaded archive, import it and start the restore with:
-
-```bash
-sudo python3 -I /usr/local/lib/spaceworks/recovery/run.py import-backup "<install-dir>" <archive.tar.age> <superadmin-username> [expected-sha256]
-```
+1. The superadmin requests the restore in the console.
+2. On the server, run the root-owned launcher with the full, resolved path to the install directory and the restore's ID: `sudo python3 -I /usr/local/lib/spaceworks/recovery/run.py restore "<install-dir>" <restore-uuid>`.
+3. For an archive you downloaded, import it and start its restore instead: `sudo python3 -I /usr/local/lib/spaceworks/recovery/run.py import-backup "<install-dir>" <archive.tar.age> <superadmin-username> [expected-sha256]`.
+4. The launcher restores the database first, then stored files.
 
 To pull one space out of a whole-platform archive, decrypt it away from the server and extract that space's restore point.
 

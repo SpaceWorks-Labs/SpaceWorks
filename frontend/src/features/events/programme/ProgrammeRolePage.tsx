@@ -61,6 +61,10 @@ export function ProgrammeRolePage({ scope, context, postingId, applicationId, ba
   }), [scope.accountId, scope.eventId, scope.makerspaceId, context, application.data?.form, posting.data])
   const error = application.error || posting.error
   if (error) return <QueryErrors queries={[application, posting]} />
+  if (application.isSuccess && application.data?.posting_id == null && !postingId) return <div className="grid gap-3">
+    <p>{t`The organizer assigned this role to you directly. There is no application to complete.`}</p>
+    <a className="desk-button justify-self-start" href={`${base}/contribute`}>{t`Back to Contribute`}</a>
+  </div>;
   if (!posting.data || (applicationId && !application.data)) return <LogoLoader label={t`Loading your role application…`} />
   return <RoleApplicationForm scope={scope} posting={posting.data} application={application.data ?? posting.data.application ?? null}
     bridge={bridge} completionReady onSaved={savedId => navigate(`${base}/role-applications/${savedId}`)} />

@@ -39,8 +39,11 @@ describe("machine access (decision 319)", () => {
   it("shows an honest empty state and no certification wording", async () => {
     vi.mocked(staffRequest).mockResolvedValue({ count: 0, next: null, previous: null, results: [] });
     show();
-    expect(await screen.findByText(/No one has machine access here yet/)).toBeVisible();
+    expect(await screen.findByText(/No access grants here/)).toBeVisible();
     expect(screen.queryByText(/certif/i)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Show"), { target: { value: "expired" } });
+    expect(await screen.findByText("No expired access.")).toBeVisible();
+    expect(screen.queryByText(/No access grants here/)).toBeNull();
   });
 
   it("revokes after confirmation and refreshes the list", async () => {
@@ -59,7 +62,7 @@ describe("machine access (decision 319)", () => {
       return { count: 0, next: null, previous: null, results: [] };
     });
     show();
-    await screen.findByText(/No one has machine access here yet/);
+    await screen.findByText(/No access grants here/);
     fireEvent.change(screen.getByLabelText("Machine or machine type"), { target: { value: "type:3" } });
     fireEvent.change(screen.getByLabelText("Find members"), { target: { value: "ash" } });
     fireEvent.click(await screen.findByRole("button", { name: "Add Asha" }));

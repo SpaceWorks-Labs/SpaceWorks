@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { PublicShopProductPage } from "./PublicShopProductPage";
@@ -38,7 +38,7 @@ afterEach(() => vi.unstubAllGlobals());
 function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/m/lab/shop/pen"]}>
-    <Routes><Route path="/m/:slug/shop/:productSlug" element={<PublicShopProductPage />} /></Routes>
+    <Link to="/m/lab/shop/brush">Brush page</Link><Routes><Route path="/m/:slug/shop/:productSlug" element={<PublicShopProductPage />} /></Routes>
   </MemoryRouter></QueryClientProvider>);
 }
 
@@ -58,6 +58,31 @@ it.each([true, false])("keeps catalogue details and hides sale actions with char
   expect(await screen.findByText("This shop is not taking orders right now.")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Add to basket" })).not.toBeInTheDocument();
   expect(window.localStorage.getItem("spaceworks.shop.cart:lab")).not.toBeNull();
+});
+
+it("starts a new product with a fresh quantity and the space's saved basket", async () => {
+  const fallback = mocks.tenant.getMockImplementation()!;
+  mocks.tenant.mockImplementation(async (slug: string, path: string) => {
+    const data = await fallback(slug, path);
+    return path.includes("/brush") ? { ...data, name: "Brush", slug: "brush" } : data;
+  });
+  const storage = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("Storage unavailable"); });
+  try {
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Add to basket" }));
+    expect(await screen.findByRole("list", { name: "Basket" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+  } finally {
+    storage.mockRestore();
+  }
+  expect(window.localStorage.getItem("spaceworks.shop.cart:lab")).toBeNull();
+  const before = await screen.findByRole("spinbutton", { name: "Quantity" });
+  fireEvent.change(before, { target: { value: 7 } });
+  expect(before).toHaveValue(7);
+  fireEvent.click(screen.getByRole("link", { name: "Brush page" }));
+  expect(await screen.findByRole("heading", { name: "Brush" })).toBeVisible();
+  expect(screen.getByRole("spinbutton", { name: "Quantity" })).toHaveValue(1);
+  expect(screen.getByRole("button", { name: "View basket (1)" })).toBeVisible();
 });
 
 it("allows a purchase when charges are on without requiring an online rail", async () => {

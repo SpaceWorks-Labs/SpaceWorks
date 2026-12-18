@@ -1,13 +1,14 @@
 // Card fonts for the canvas, loaded from THIS app (never from Google): the bytes come
 // through the authenticated design route and are registered with the FontFace API.
+import type { FontSubset, FontSubsetManifest } from "../../generated/api";
 import { staffRequestBlob } from "../../lib/api";
 import { loadStudioFont, studioFont } from "./studioFonts";
 
 const loaded = new Map<string, Promise<boolean>>();
 export const CARD_FONT_LOADED = "spaceworks-card-font-loaded";
 type CodeRange = [number, number];
-type Subset = { id: string; ranges: CodeRange[] };
-type FontManifest = { regular: Subset[]; bold: Subset[] };
+type Subset = Omit<FontSubset, "ranges"> & { ranges: CodeRange[] };
+type FontManifest = Record<keyof FontSubsetManifest, Subset[]>;
 type FontResource = (familySlug: string, weight: number, query?: URLSearchParams) => Promise<Blob>;
 let manifest: Promise<FontManifest> | undefined;
 const coverage = new Map<string, Promise<CodeRange[]>>();

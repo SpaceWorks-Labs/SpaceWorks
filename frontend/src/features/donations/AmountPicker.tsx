@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
-import { formatMoney } from "../../lib/money";
+import { normalizeDecimalAmount } from "../../lib/decimalAmount";
+import { currencyExponent, formatMoney } from "../../lib/money";
 import { Card, Field, ProgressBar } from "../../components/ui";
 import { type Campaign, type DonationPage } from "./donationsApi";
 
@@ -7,6 +8,9 @@ import { type Campaign, type DonationPage } from "./donationsApi";
 export function AmountPicker({ page, amount, onAmount }: {
   page: DonationPage; amount: string; onAmount: (value: string) => void;
 }) {
+  const currency = page.currency.toUpperCase();
+  const minimum = formatMoney(page.minimum_amount, page.currency);
+  const invalid = Boolean(amount && normalizeDecimalAmount(amount, currencyExponent(page.currency)) === null);
   return <fieldset className="grid gap-3">
     <legend className="text-sm font-semibold text-ink">{t`How much`}</legend>
     {page.suggested_amounts.length ? <div className="flex flex-wrap gap-2" role="group" aria-label={t`Suggested amounts`}>
@@ -14,8 +18,9 @@ export function AmountPicker({ page, amount, onAmount }: {
         className={amount === value ? "desk-button-primary tabular-nums" : "desk-button tabular-nums"}
         onClick={() => onAmount(value)}>{formatMoney(value, page.currency)}</button>)}
     </div> : null}
-    <Field label={t`Amount (${page.currency.toUpperCase()})`} hint={t`The smallest gift here is ${formatMoney(page.minimum_amount, page.currency)}.`}>
-      <input className="desk-input tabular-nums" inputMode="decimal" required pattern="[0-9]+(\.[0-9]{1,3})?"
+    <Field label={t`Amount (${currency})`} hint={t`The smallest gift here is ${minimum}.`}
+      error={invalid ? t`Enter a valid amount for this currency.` : undefined}>
+      <input className="desk-input tabular-nums" inputMode="decimal" required
         value={amount} onChange={event => onAmount(event.target.value)} />
     </Field>
   </fieldset>;

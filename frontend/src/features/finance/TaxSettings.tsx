@@ -5,6 +5,7 @@ import { Receipt } from "lucide-react";
 
 import { ErrorBlock, Field, SettingsRow } from "../../components/ui";
 import { downloadStaffFile, staffRequest } from "../../lib/api";
+import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { localDateIn } from "../../lib/format";
 import { formatMoney } from "../staff/paymentsApi";
 import { financeError } from "./financeApi";
@@ -34,11 +35,15 @@ export function TaxSettings({ makerspaceId }: { makerspaceId: number }) {
   const validRate = /^\d{1,3}(?:[.,]\d{1,2})?$/.test(rate.trim()) && Number(rate.trim().replace(",", ".")) <= 100;
   const settings = draft?.mode === "none" ? draft
     : draft && validRate ? { ...draft, rate_bps: Math.round(Number(rate.trim().replace(",", ".")) * 100) } : null;
+  const previewBody = settings ? JSON.stringify({ amount: "1000", settings }) : "";
+  const debouncedPreview = useDebouncedValue(previewBody, 400);
   const preview = useQuery({
-    queryKey: ["billing-tax-preview", makerspaceId, JSON.stringify(settings)], enabled: Boolean(settings && policy.data?.enabled),
-    queryFn: () => staffRequest<Preview>(`${path}/preview`, { method: "POST", body: JSON.stringify({ amount: "1000", settings }) }),
+    queryKey: ["billing-tax-preview", makerspaceId, debouncedPreview], enabled: Boolean(debouncedPreview && previewBody === debouncedPreview && policy.data?.enabled),
+    queryFn: ({ signal }) => staffRequest<Preview>(`${path}/preview`, { method: "POST", body: debouncedPreview, signal }),
     retry: false,
   });
+  const download = useMutation({ mutationFn: (value: string) => downloadStaffFile(`${path}/gstr1.json?month=${encodeURIComponent(value)}`, `GSTR1-${value}.json`) });
+  const validMonth = /^\d{4}-(?:0[1-9]|1[0-2])$/.test(month);
   const save = useMutation({
     mutationFn: () => staffRequest<Tax>(path, { method: "PUT", body: JSON.stringify(settings) }),
     onSuccess: data => client.setQueryData(["billing-tax", makerspaceId], data),
@@ -94,8 +99,9 @@ export function TaxSettings({ makerspaceId }: { makerspaceId: number }) {
     </form>
     {gst ? <div className="mt-4 flex flex-wrap items-end gap-2">
       <Field label={t`GSTR-1 month`}><input type="month" className="desk-input" value={month} onChange={event => setMonth(event.target.value)} /></Field>
-      <button type="button" className="desk-button-ghost" onClick={() => void downloadStaffFile(`${path}/gstr1.json?month=${month}`, `GSTR1-${month}.json`)}>
+      <button type="button" className="desk-button-ghost" disabled={!validMonth || download.isPending} onClick={() => download.mutate(month)}>
         {t`Download GSTR-1 JSON`}</button>
+      {download.error ? <p role="alert" className="text-sm text-danger">{t`The GSTR-1 file could not be downloaded.`}</p> : null}
     </div> : null}
   </SettingsRow>;
 }

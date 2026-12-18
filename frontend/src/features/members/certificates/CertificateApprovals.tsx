@@ -1,6 +1,8 @@
 import { t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { CheckCircle2, Eye, PenLine } from "lucide-react";
+import { ErrorText } from "../../../components/ui";
+import { isRetryable } from "../../../lib/api/errors";
 import { memberRequestBlob } from "../../../lib/api";
 import { approvalPreviewPath, usePendingApprovals, type PendingApproval } from "../../staff/eventCredentials/signatoryApi";
 import { CERTIFICATE_KINDS } from "../../staff/eventCredentials/designer/samples";
@@ -8,6 +10,7 @@ import { CERTIFICATE_KINDS } from "../../staff/eventCredentials/designer/samples
 /** Designs that print this member's signature: review the PDF, then approve. Hidden when there are none. */
 export function CertificateApprovals({ makerspaceId }: { makerspaceId: number }) {
   const { query, approve } = usePendingApprovals(makerspaceId);
+  const [failure, setFailure] = useState<{ row: PendingApproval; error: unknown } | null>(null);
   const [preview, setPreview] = useState<{ row: PendingApproval; url: string } | null>(null);
   const [loading, setLoading] = useState(false);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
@@ -15,7 +18,9 @@ export function CertificateApprovals({ makerspaceId }: { makerspaceId: number })
   const kindLabel = (kind: string) => kind ? CERTIFICATE_KINDS.find((row) => row.value === kind)?.label ?? kind : t`Default`;
   async function open(row: PendingApproval) {
     setLoading(true);
+    setFailure(null);
     try { setPreview({ row, url: URL.createObjectURL(await memberRequestBlob(approvalPreviewPath(makerspaceId, row))) }); }
+    catch (error) { setFailure({ row, error }); }
     finally { setLoading(false); }
   }
   return <section className="grid gap-3 rounded-control border border-line p-4" aria-labelledby="certificate-approvals">
@@ -31,6 +36,8 @@ export function CertificateApprovals({ makerspaceId }: { makerspaceId: number })
       </div></li>)}</ul>
     {preview ? <div className="grid gap-2"><iframe className="h-[28rem] w-full rounded-control border border-line" src={preview.url} title={t`Certificate design for ${preview.row.event_title}`} />
       <button type="button" className="desk-button justify-self-start" onClick={() => setPreview(null)}>{t`Close the design`}</button></div> : null}
+    {failure ? <ErrorText message={t`Could not load the certificate design.`}
+      onRetry={isRetryable(failure.error) ? () => { void open(failure.row); } : undefined} /> : null}
     {approve.error ? <p role="alert" className="text-sm text-danger">{approve.error.message}</p> : null}
   </section>;
 }

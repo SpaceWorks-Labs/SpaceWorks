@@ -17,6 +17,8 @@ function ReceiptContent({ scope, receipt }: { scope: FinanceScope; receipt: Rece
   const [url, setUrl] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
+  const [warn, setWarn] = useState(false);
+  const [extensionCount, extend] = useState(0);
   const liveUrl = useRef<string | null>(null);
   const inflight = useRef<AbortController | null>(null);
   const allowed = receipt.allowed_actions?.includes("download") === true;
@@ -25,17 +27,26 @@ function ReceiptContent({ scope, receipt }: { scope: FinanceScope; receipt: Rece
     const clear = () => {
       inflight.current?.abort();
       if (liveUrl.current) URL.revokeObjectURL(liveUrl.current);
-      liveUrl.current = null; setUrl(null); setPending(false);
+      liveUrl.current = null; setUrl(null); setPending(false); setWarn(false);
     };
     const hidden = () => { if (document.visibilityState !== "visible") clear(); };
-    const timer = window.setInterval(clear, 60_000);
-    window.addEventListener("blur", clear); document.addEventListener("visibilitychange", hidden);
-    return () => { clear(); window.clearInterval(timer); window.removeEventListener("blur", clear); document.removeEventListener("visibilitychange", hidden); };
+    document.addEventListener("visibilitychange", hidden);
+    return () => { clear(); document.removeEventListener("visibilitychange", hidden); };
   }, []);
+  useEffect(() => {
+    if (!url) return;
+    const warning = window.setTimeout(() => setWarn(true), 50_000);
+    const close = window.setTimeout(() => {
+      if (liveUrl.current === url) {
+        URL.revokeObjectURL(url); liveUrl.current = null; setUrl(null); setWarn(false);
+      }
+    }, 60_000);
+    return () => { window.clearTimeout(warning); window.clearTimeout(close); };
+  }, [url, extensionCount]);
   const open = async () => {
     inflight.current?.abort();
     const controller = new AbortController(); inflight.current = controller;
-    setPending(true); setError(false);
+    setPending(true); setError(false); setWarn(false);
     try {
       const blob = await staffRequestBlob(`${payoutPath(scope)}/attachments/${encodeURIComponent(receipt.id)}/download/`, {
         cache: "no-store", signal: controller.signal });
@@ -53,13 +64,15 @@ function ReceiptContent({ scope, receipt }: { scope: FinanceScope; receipt: Rece
     {allowed ? <button type="button" className="desk-button min-h-11" disabled={pending} onClick={() => { void open(); }}>{pending ? <><BoxArt size={16} mono />{t`Opening receipt…`}</> : t`Open finance receipt`}</button>
       : <p className="text-sm text-muted">{t`Receipt bytes are unavailable. Retained metadata remains part of the financial record.`}</p>}
     {error ? <p role="alert">{t`The receipt could not be opened. Access may have changed or its bytes may have expired. Reload to check.`}</p> : null}
+    <p role="status" className={url && warn ? "text-sm text-warn-ink" : "sr-only"}>{url && warn ? t`The preview closes in 10 seconds.` : ""}</p>
+    {url && warn ? <button type="button" className="desk-button min-h-11" onClick={() => { setWarn(false); extend(count => count + 1); }}>{t`Keep showing`}</button> : null}
     {url ? <><p className="text-sm text-muted">{t`Private preview closes when you leave this view. Only download to an approved finance location.`}</p>
       {receipt.mime === "application/pdf" ? <iframe className="h-96 w-full rounded-xl border border-line" title={t`Receipt ${receipt.id} preview`} sandbox="" src={url} />
         : ["image/jpeg", "image/png"].includes(receipt.mime) ? <img className="max-h-96 max-w-full object-contain" src={url} alt={t`Receipt ${receipt.id}`} />
           : <p>{t`HEIC previews are not supported by every browser. Download to inspect this receipt.`}</p>}
       <a className="desk-button min-h-11" href={url} download={`finance-receipt-${receipt.id}.${extension}`}>{t`Download private receipt`}</a>
       <button type="button" className="desk-button min-h-11" onClick={() => {
-        if (liveUrl.current) URL.revokeObjectURL(liveUrl.current); liveUrl.current = null; setUrl(null);
+        if (liveUrl.current) URL.revokeObjectURL(liveUrl.current); liveUrl.current = null; setUrl(null); setWarn(false);
       }}>{t`Close receipt`}</button></> : null}
   </article>;
 }

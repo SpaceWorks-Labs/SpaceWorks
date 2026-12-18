@@ -10,23 +10,24 @@ import { BoxArt } from "../BoxSpinner";
 
 const PREVIEW_WIDTH = 280;
 
-type Loaded = { source: CanvasImageSource; width: number; height: number; url: string };
+type Loaded = { file: Blob; source: CanvasImageSource; width: number; height: number; url: string };
 
 function useLoadedImage(file: Blob | null) {
   const [image, setImage] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    if (!file) { setImage(null); return; }
+    setImage(null);
+    setError(null);
+    if (!file) return;
     const url = URL.createObjectURL(file);
     const element = new Image();
     let live = true;
-    element.onload = () => { if (live) setImage({ source: element, width: element.naturalWidth, height: element.naturalHeight, url }); };
+    element.onload = () => { if (live) setImage({ file, source: element, width: element.naturalWidth, height: element.naturalHeight, url }); };
     element.onerror = () => { if (live) setError(t`That file couldn't be opened as a picture. Try a JPEG or PNG.`); };
     element.src = url;
-    setError(null);
     return () => { live = false; URL.revokeObjectURL(url); };
   }, [file]);
-  return { image, error };
+  return { image: image?.file === file ? image : null, error };
 }
 
 export type { CropBox };
@@ -37,6 +38,9 @@ export function PhotoCropDialog({ file, aspect, onCancel, onDone, title = t`Crop
   const { image, error } = useLoadedImage(file);
   const [view, setView] = useState<CropView>({ zoom: 1, cx: 0, cy: 0 });
   const [busy, setBusy] = useState(false);
+  const [cropFailed, setCropFailed] = useState<Loaded | null>(null);
+  const currentImage = useRef(image);
+  useEffect(() => { currentImage.current = image; }, [image]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
   const height = Math.round(PREVIEW_WIDTH / aspect);
@@ -44,9 +48,10 @@ export function PhotoCropDialog({ file, aspect, onCancel, onDone, title = t`Crop
   useEffect(() => { if (image) setView(initialView(image.width, image.height)); }, [image]);
   useEffect(() => {
     const context = canvas.current?.getContext?.("2d");
-    if (!image || !context) return;
-    const rect = cropRect(view, image.width, image.height, aspect);
+    if (!context) return;
     context.clearRect(0, 0, PREVIEW_WIDTH, height);
+    if (!image) return;
+    const rect = cropRect(view, image.width, image.height, aspect);
     context.drawImage(image.source, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, PREVIEW_WIDTH, height);
   }, [image, view, aspect, height]);
 
@@ -62,19 +67,27 @@ export function PhotoCropDialog({ file, aspect, onCancel, onDone, title = t`Crop
   }
 
   async function finish() {
-    if (!image) return;
+    if (!image || busy) return;
     setBusy(true);
-    const rect = cropRect(clampView(view, image.width, image.height, aspect), image.width, image.height, aspect);
-    const size = outputSize(rect);
-    const output = document.createElement("canvas");
-    output.width = size.width; output.height = size.height;
-    const context = output.getContext("2d");
-    if (!context) { setBusy(false); onDone(file!); return; }
-    context.fillStyle = "#FFFFFF";
-    context.fillRect(0, 0, size.width, size.height);
-    context.drawImage(image.source, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, size.width, size.height);
-    const box = cropBox(rect, image.width, image.height);
-    output.toBlob((blob) => { setBusy(false); if (blob) onDone(blob, box); }, "image/jpeg", 0.9);
+    setCropFailed(null);
+    try {
+      const rect = cropRect(clampView(view, image.width, image.height, aspect), image.width, image.height, aspect);
+      const size = outputSize(rect);
+      const output = document.createElement("canvas");
+      output.width = size.width; output.height = size.height;
+      const context = output.getContext("2d");
+      if (!context) throw new Error();
+      context.fillStyle = "#FFFFFF";
+      context.fillRect(0, 0, size.width, size.height);
+      context.drawImage(image.source, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, size.width, size.height);
+      const blob = await new Promise<Blob | null>(resolve => output.toBlob(resolve, "image/jpeg", 0.9));
+      if (!blob) throw new Error();
+      if (currentImage.current === image) onDone(blob, cropBox(rect, image.width, image.height));
+    } catch {
+      setCropFailed(image);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return <Modal open={Boolean(file)} onClose={onCancel} title={title}
@@ -84,6 +97,7 @@ export function PhotoCropDialog({ file, aspect, onCancel, onDone, title = t`Crop
         {busy ? <><BoxArt size={16} mono />{t`Preparing…`}</> : t`Use this photo`}</button>
     </div>}>
     <div className="grid justify-items-center gap-3">
+      {cropFailed && cropFailed === image ? <p role="alert" className="text-sm text-danger">{t`That photo couldn't be cropped. Try again or choose another photo.`}</p> : null}
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
       <canvas ref={canvas} width={PREVIEW_WIDTH} height={height} tabIndex={0} role="application" aria-roledescription={t`photo crop`}
         aria-label={t`Photo crop. Drag or use the arrow keys to move the picture; plus and minus zoom.`}

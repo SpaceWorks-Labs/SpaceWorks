@@ -5,6 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import { plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 
+import type { CardCsvMergeReport } from "../../generated/api";
 import { staffRequest, staffRequestBlob } from "../../lib/api";
 import { BoxArt } from "../BoxSpinner";
 import { ErrorText } from "../ui/ErrorText";
@@ -13,8 +14,7 @@ import type { CardDesign } from "./cardTypes";
 import { saveBlob } from "./designerHistoryApi";
 import { SelectInput, Toggle } from "./inspectorFields";
 
-export type CsvReport = { columns: string[]; unknown_columns: string[]; rows: number; preview: Record<string, string>[]; published: boolean;
-  /** The first cards rendered by the server from the PUBLISHED version (decision 345(e)). */ images: string[] };
+export type CsvReport = CardCsvMergeReport;
 type Paper = "a4" | "letter" | "per_card";
 const MAX_BYTES = 256 * 1024;
 

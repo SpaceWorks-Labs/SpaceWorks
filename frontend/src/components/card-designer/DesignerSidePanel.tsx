@@ -35,7 +35,7 @@ export function DesignerSidePanel({ panel, design, document, sideName, selection
   update: (change: (current: CardDocument) => CardDocument) => void; issues: Issue[];
   onIssue: (side: SideName, layerId: string | null) => void; values: Record<string, string>;
   /** Absent for a certificate draft, which keeps no revision history here (its revisions are the template revisions). */
-  history?: { prepare: () => Promise<number>; onRestored: (design: CardDesign) => void; onReload: () => void };
+  history?: { currentRevision: number; prepare: () => Promise<number>; onRestored: (design: CardDesign) => void; onReload: () => void };
 }) {
   const side = document[sideName];
   const readOnly = !editing.canEdit;
@@ -52,11 +52,17 @@ export function DesignerSidePanel({ panel, design, document, sideName, selection
       onDuplicate={(id) => editing.duplicate([id])} /> : null}
     {panel === "background" ? <div className="grid gap-4">
       <BackgroundPicker designId={design.id} background={side.background} readOnly={readOnly} onAssetColour={onAssetColour}
-        onChange={(background) => update((current) => withSide(current, sideName, (value) => ({ ...value, background })))} />
+        onChange={(change) => update((current) => withSide(current, sideName, (value) => {
+          const background = typeof change === "function" ? change(value.background) : change;
+          return background === value.background ? value : { ...value, background };
+        }))} />
       <OverlayPicker overlay={side.overlay} readOnly={readOnly}
         onChange={(overlay) => update((current) => withSide(current, sideName, (value) => ({ ...value, overlay })))} />
       <WatermarkPicker designId={design.id} watermark={document.watermark} readOnly={readOnly} onAssetColour={onAssetColour}
-        onChange={(watermark) => update((current) => ({ ...current, watermark }))} />
+        onChange={(change) => update((current) => {
+          const watermark = typeof change === "function" ? change(current.watermark) : change;
+          return watermark === current.watermark ? current : { ...current, watermark };
+        })} />
     </div> : null}
     {panel === "library" && design.id > 0 ? <AssetLibrary designId={design.id} side={side} stock={document.stock} readOnly={readOnly}
       onAssetColour={onAssetColour} onAdd={editing.add}
@@ -64,7 +70,7 @@ export function DesignerSidePanel({ panel, design, document, sideName, selection
     {panel === "guides" ? <GuidesPanel document={document} sideName={sideName} update={update} readOnly={readOnly} /> : null}
     {panel === "checks" ? <PreflightPanel issues={allIssues} onPick={onIssue} /> : null}
     {panel === "history" && !history ? historyPanel : null}
-    {panel === "history" && history ? <HistoryPanel designId={design.id} canEdit={editing.canEdit} values={values}
+    {panel === "history" && history ? <HistoryPanel key={design.id} designId={design.id} currentRevision={history.currentRevision} canEdit={editing.canEdit} values={values}
       prepare={history.prepare} onRestored={history.onRestored} onReload={history.onReload} /> : null}
     {extra ? <extra.Component design={design} document={document} sideName={sideName} selection={selection} editing={editing}
       update={update} values={values} readOnly={readOnly} onAssetColour={onAssetColour} /> : null}

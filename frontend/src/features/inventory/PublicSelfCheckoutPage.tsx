@@ -42,8 +42,8 @@ export function PublicSelfCheckoutPage() {
   const tenantPath = useTenantPath(makerspaceSlug);
   const [search] = useSearchParams();
   const [chosenMode, setMode] = useState<Mode>(() => search.get("mode") === "return" ? "return" : "checkout");
-  const [issueEvidenceId, setIssueEvidenceId] = useState<number | null>(null);
-  const [returnEvidenceId, setReturnEvidenceId] = useState<number | null>(null);
+  const [issueUploadId, setIssueEvidenceId] = useState<number | null>(null);
+  const [returnUploadId, setReturnEvidenceId] = useState<number | null>(null);
   const [returnRemark, setReturnRemark] = useState("");
   const [reportProblem, setReportProblem] = useState(false);
   const [problemNote, setProblemNote] = useState("");
@@ -84,7 +84,9 @@ export function PublicSelfCheckoutPage() {
   const lookupOutstanding = !enabled && accountAccess && session === "in";
   const outstanding = useOutstandingSelfCheckout(bootstrap?.makerspace.id, getSessionOwner("person"), lookupOutstanding);
   const noOutstanding = lookupOutstanding && outstanding.isSuccess && outstanding.data === false;
-  const kits = useKitChecklist(`/public/${makerspaceSlug}/tools/checklist`,
+  const issueEvidenceId = contact.usableEvidence(issueUploadId);
+  const returnEvidenceId = contact.usableEvidence(returnUploadId);
+  const kits = useKitChecklist(`/public/${encodeURIComponent(makerspaceSlug)}/tools/checklist`,
     { payload: scannedPayload, phase: mode === "checkout" ? "issue" : "return",
       ...(contact.enabled ? { contact_email: contact.uploadEmail, email_code: contact.code } : {}) },
     Boolean(scannedPayload) && contact.ready,
@@ -184,8 +186,9 @@ export function PublicSelfCheckoutPage() {
           : <div className="[&>[role=radiogroup]]:flex [&>[role=radiogroup]]:w-full [&_[role=radio]]:flex-1"><SegmentedControl label={t`Checkout mode`} value={mode} options={[{ value: "checkout", label: t`Borrow` }, { value: "return", label: t`Return` }]} onChange={value => { setMode(value as Mode); setScannedPayload(""); }} /></div>}
         {contact.details ? <ContactFields contact={contact.details} /> : null}
         <p className="text-sm text-muted">{mode === "checkout" ? t`Take a photo of the tool, then scan its QR label.` : t`Take a return photo and describe its condition, then scan its QR label.`}</p>
-        {mode === "checkout" ? <PublicEvidenceUpload key={`issue-${uploadKey}`} slug={makerspaceSlug} evidenceType="issue" disabled={loanMutation.isPending} contactEmail={contact.uploadEmail} onUploaded={(id, grant) => { contact.remember(id, grant); setIssueEvidenceId(id); }} />
-          : <><PublicEvidenceUpload key={`return-${uploadKey}`} slug={makerspaceSlug} evidenceType="return" disabled={loanMutation.isPending} contactEmail={contact.uploadEmail} onUploaded={(id, grant) => { contact.remember(id, grant); setReturnEvidenceId(id); }} />
+        {contact.photoNeeded && !(mode === "checkout" ? issueEvidenceId : returnEvidenceId) ? <p className="text-sm text-muted">{t`Your email changed. Add the photo again.`}</p> : null}
+        {mode === "checkout" ? <PublicEvidenceUpload key={`issue-${uploadKey}-${contact.uploadEmail ?? "account"}`} slug={makerspaceSlug} evidenceType="issue" disabled={loanMutation.isPending} contactEmail={contact.uploadEmail} onUploaded={(id, grant) => { contact.remember(id, grant); setIssueEvidenceId(id); }} />
+          : <><PublicEvidenceUpload key={`return-${uploadKey}-${contact.uploadEmail ?? "account"}`} slug={makerspaceSlug} evidenceType="return" disabled={loanMutation.isPending} contactEmail={contact.uploadEmail} onUploaded={(id, grant) => { contact.remember(id, grant); setReturnEvidenceId(id); }} />
             <label className="grid gap-2 text-sm font-semibold">{t`Return condition notes`}<textarea className="desk-input min-h-24 w-full resize-y font-normal" required value={returnRemark} onChange={event => setReturnRemark(event.target.value)} /></label>
             <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
               <input type="checkbox" className="h-5 w-5 shrink-0 accent-brand" checked={reportProblem}

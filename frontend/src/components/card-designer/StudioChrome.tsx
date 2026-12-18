@@ -1,5 +1,6 @@
 // The studio's frame: the left icon rail (one panel at a time) and the compact canvas bar (side, two-sided,
 // black and white, grid, snap) that sits above the card.
+import { SegmentedControl } from "../ui/SegmentedControl";
 import { t } from "@lingui/core/macro";
 import { History, Images, LayoutTemplate, Layers, ListChecks, PaintBucket, Plus, Ruler, type LucideIcon } from "lucide-react";
 
@@ -44,7 +45,6 @@ export function StudioRail({ panel, onPanel, onTemplates, flagged, noHistory, ce
   </nav>;
 }
 
-const chip = (on: boolean) => `min-h-11 rounded-control border border-transparent px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${on ? "border-line bg-panel text-ink" : "text-muted hover:text-ink"} disabled:border-line disabled:bg-surface disabled:text-muted`;
 const check = "flex min-h-11 items-center gap-2 text-sm text-ink";
 
 export function CanvasBar({ document, view, onView, onDocument, canEdit, frontOnly = false }: {
@@ -54,11 +54,9 @@ export function CanvasBar({ document, view, onView, onDocument, canEdit, frontOn
 }) {
   const certificate = document.kind === "certificate" || frontOnly;
   return <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-    {certificate ? null : <div role="radiogroup" aria-label={t`Side`} className="inline-flex gap-1 rounded-control border border-line bg-surface p-1">
-      {(["front", "back"] as const).map((side) => <button key={side} type="button" role="radio" aria-checked={view.side === side}
-        disabled={side === "back" && !document.back_enabled} className={chip(view.side === side)}
-        onClick={() => onView({ ...view, side })}>{side === "front" ? t`Front` : t`Back`}</button>)}
-    </div>}
+    {certificate ? null : <SegmentedControl label={t`Side`} value={view.side}
+      options={[{ value: "front", label: t`Front` }, { value: "back", label: t`Back`, disabled: !document.back_enabled }]}
+      onChange={(side) => onView({ ...view, side: side === "back" ? "back" : "front" })} />}
     {certificate ? null : <label className={check}>
       <input type="checkbox" className="h-5 w-5 accent-[rgb(var(--color-accent-ink))]" checked={document.back_enabled} disabled={!canEdit}
         onChange={(event) => { const back_enabled = event.target.checked; onDocument((current) => ({ ...current, back_enabled })); if (!back_enabled) onView({ ...view, side: "front" }); }} />
@@ -77,7 +75,7 @@ export function CanvasBar({ document, view, onView, onDocument, canEdit, frontOn
       {t`Rulers`}</label>
     <label className="flex min-h-11 items-center gap-2 text-sm text-ink">{t`Snap`}
       <select className="desk-input min-h-11" value={view.gridMm} onChange={(event) => onView({ ...view, gridMm: Number(event.target.value) })}>
-        {GRID_SIZES_MM.map((size) => <option key={size} value={size}>{`${size} mm`}</option>)}
+        {GRID_SIZES_MM.map((size) => <option key={size} value={size}>{t`${size} mm`}</option>)}
       </select></label>
   </div>;
 }

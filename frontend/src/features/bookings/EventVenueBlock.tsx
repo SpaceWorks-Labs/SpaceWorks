@@ -2,20 +2,13 @@ import { t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { MapPin } from "lucide-react";
 
-import { Gallery, type GalleryPhoto } from "../../components/ui/Gallery";
+import { Gallery } from "../../components/ui/Gallery";
 import { RouteLink } from "../../components/ui/RouteLink";
 import { StructuredApiError, tenantPublicRequest } from "../../lib/api";
 
-/** Hand-typed until the integrator regenerates the OpenAPI client. */
-export type EventVenue = {
-  host: { name: string; slug: string; location: string; map_url: string; logo_url: string };
-  space: {
-    public_token: string; name: string; kind: string; location: string; capacity: number;
-    /** True when the room is out of service during part of the event; nothing more is disclosed (decision 219c). */
-    venue_update_pending?: boolean;
-  } | null;
-  photos: GalleryPhoto[];
-};
+type WireVenue = import("../../generated/api").PublicEventVenue;
+type VenueSpace = NonNullable<WireVenue["space"]>;
+export type EventVenue = Omit<WireVenue, "space"> & { space: (Omit<VenueSpace, "venue_update_pending"> & Partial<Pick<VenueSpace, "venue_update_pending">>) | null };
 
 export function useEventVenue(slug: string, eventToken: string | undefined) {
   return useQuery({

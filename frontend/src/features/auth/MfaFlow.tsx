@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import { useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Fingerprint, KeyRound, MailCheck, Smartphone, type LucideIcon } from "lucide-react";
@@ -69,7 +69,9 @@ export function MfaFlow({ challenge, onComplete, onCancel, embedded = false, eye
         onClick: () => (document.getElementById("mfa-verify-form") as HTMLFormElement)?.requestSubmit() }
       : { label: t`Show enrollment QR and key`, pending: enroll.isPending, onClick: () => enroll.mutate() }}
     escape={{ label: t`Back to sign-in`, onClick: onCancel }}
-    footer={<><p>{t`This sign-in expires in ${Math.ceil(challenge.expires_in / 60)} minutes. Restart sign-in if it expires.`}</p>{extra ? <div className="mt-4">{extra}</div> : null}</>}
+    footer={<><p>{plural(Math.ceil(challenge.expires_in / 60), {
+      one: "This sign-in expires in # minute. Restart sign-in if it expires.", other: "This sign-in expires in # minutes. Restart sign-in if it expires.",
+    })}</p>{extra ? <div className="mt-4">{extra}</div> : null}</>}
     content={<div className="grid gap-4">
       {enrollment ? <>
         <img src={enrollment.qr_data_url} alt={t`Scan to add SpaceWorks to your authenticator`} className="mx-auto w-56 rounded-xl bg-panel p-3" />
@@ -94,6 +96,6 @@ export function MfaFlow({ challenge, onComplete, onCancel, embedded = false, eye
         })}
       </div> : null}
       <p role="status" className="text-sm text-muted empty:hidden">{copyNotice}</p>
-      {failure ? <p id="mfa-proof-error" role="alert" className="text-danger">{authErrorMessage(failure, "Unable to verify. Try again.")}</p> : null}
+      {failure ? <p id="mfa-proof-error" role="alert" className="text-danger">{authErrorMessage(failure, t`Unable to verify. Try again.`)}</p> : null}
     </div>} />;
 }

@@ -25,8 +25,10 @@ export function checkPreviewZip(buffer: ArrayBuffer) {
     const local = view.getUint32(position + 42, true);
     if (next > end || flags & 0x2041 || ![0, 8].includes(method) || size > Math.max(1, packed) * 100
       || local + 30 > offset || view.getUint32(local, true) !== 0x04034b50) throw new Error("Unsafe preview archive.");
-    const name = new TextDecoder("utf-8", { fatal: true }).decode(bytes.slice(position + 46, position + 46 + nameLength)).normalize("NFKC");
-    if (!name || /[\\:\x00-\x1f\x7f]/.test(name) || name.startsWith("/") || name.split("/").includes("..")
+    const rawName = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes.slice(position + 46, position + 46 + nameLength));
+    const name = rawName.normalize("NFKC");
+    const parts = name.replace(/\/$/, "").split("/");
+    if ([rawName, name].some(form => /[\\:\p{C}]/u.test(form)) || parts.some(part => !part.replace(/[. ]/g, ""))
       || names.has(name.toLowerCase()) || /\.(png|jpg|jpeg|webp|gif|svg)$/i.test(name)) throw new Error("Textures are excluded from this preview.");
     names.add(name.toLowerCase()); total += size; packedTotal += packed;
     if (total > MAX_EXPANDED) throw new Error("Preview archive expands beyond its limit.");

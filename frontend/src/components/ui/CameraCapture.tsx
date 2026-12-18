@@ -24,16 +24,18 @@ type CameraCaptureProps = {
 const CAPTURE_BUDGET_BYTES = 4 * 1024 * 1024;
 const LONG_EDGE_STEPS = [2048, 1600, 1280] as const;
 const QUALITY_STEPS = [0.9, 0.75, 0.6] as const;
-const SECURE_CONTEXT_ERROR =
-  "Camera needs a secure connection (https:// or localhost). Open this site over HTTPS or on the same machine to scan.";
+export class InsecureCameraContext extends Error {}
 
-function cameraErrorMessage(error: unknown) {
-  if (error instanceof Error && error.message === SECURE_CONTEXT_ERROR) return error.message;
+export function cameraErrorMessage(error: unknown) {
+  if (error instanceof InsecureCameraContext) {
+    return t`Camera needs a secure connection (https:// or localhost). Open this site over HTTPS or on the same machine to scan.`;
+  }
   if (error instanceof DOMException) {
     if (error.name === "NotAllowedError") {
       return t`Camera permission was denied. Allow camera access in your browser and try again.`;
     }
     if (error.name === "NotFoundError") return t`No camera was found on this device.`;
+    if (error.name === "NotReadableError") return t`The camera is unavailable. Close other apps using it and try again.`;
   }
   return t`The camera could not start. Close this window and try again.`;
 }
@@ -130,7 +132,7 @@ function OpenCameraCapture({ onClose, onCapture, label }: Omit<CameraCaptureProp
 
     const getStream = async () => {
       if (!navigator.mediaDevices?.getUserMedia) {
-        throw new Error(SECURE_CONTEXT_ERROR);
+        throw new InsecureCameraContext();
       }
       try {
         return await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });

@@ -1,3 +1,4 @@
+import { safeDecodeURIComponent } from "../urlSafety";
 import { useLayoutEffect, useRef } from "react";
 import { useLocation, useNavigationType } from "react-router-dom";
 
@@ -25,7 +26,7 @@ function savePosition(key: string, y: number) {
 }
 
 function scrollToHash(hash: string) {
-  const id = decodeURIComponent(hash.slice(1));
+  const id = safeDecodeURIComponent(hash.slice(1));
   const target = id ? document.getElementById(id) : null;
   if (target) target.scrollIntoView({ block: "start" });
   else window.scrollTo({ top: 0, left: 0, behavior: "instant" });

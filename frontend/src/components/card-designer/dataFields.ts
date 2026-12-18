@@ -82,5 +82,5 @@ export function nameParts(name: string | undefined) {
 export function merge(text: string, values: Record<string, string>) {
   return text.replace(/{{\s*([^{}]*?)\s*}}/g, (_match, tag: string) => values[tag]
     ?? (tag === "first_name" || tag === "last_name" ? nameParts(values.name)[tag]
-      : tag.startsWith("field:") ? "Sample answer" : ""));
+      : tag.startsWith("field:") ? t`Sample answer` : ""));
 }

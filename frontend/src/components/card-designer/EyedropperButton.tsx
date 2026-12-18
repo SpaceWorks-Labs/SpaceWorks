@@ -1,7 +1,8 @@
 // Colour tools shared by every colour field: the document-colour swatch row (K2) and the eyedropper button (K1). The studio
 // mounts `ColourToolsProvider` once (value: the document's colours and, optionally, a way to fetch the exact-proof PNG); a
 // colour field outside it simply shows neither.
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
+import { Modal } from "../ui/Modal";
 import { Pipette } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -24,11 +25,11 @@ export function DocumentColourRow({ label, value, onPick, disabled }: {
   const tools = useColourTools();
   if (!tools?.colours.length) return null;
   return <div role="group" aria-label={t`${label}: colours in this design`} className="flex flex-wrap gap-1">
-    {tools.colours.slice(0, 12).map((colour) => <button key={colour.hex} type="button" disabled={disabled}
-      title={t`Used ${colour.count} times in this design`} aria-label={`${colour.hex} (${colour.count})`}
-      aria-pressed={value?.toUpperCase() === colour.hex} onClick={() => onPick(colour.hex)}
-      className={`h-7 w-7 rounded-control border focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:opacity-40 ${value?.toUpperCase() === colour.hex ? "border-accent-ink ring-2 ring-accent-ink" : "border-line"}`}
-      style={{ background: rgbCss(colour.hex) }} />)}
+    {tools.colours.slice(0, 12).map(({ hex, count }) => <button key={hex} type="button" disabled={disabled}
+      aria-label={plural(count, { one: `# use of ${hex}`, other: `# uses of ${hex}` })}
+      aria-pressed={value?.toUpperCase() === hex} onClick={() => onPick(hex)}
+      className={`h-7 w-7 rounded-control border focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:opacity-40 ${value?.toUpperCase() === hex ? "border-accent-ink ring-2 ring-accent-ink" : "border-line"}`}
+      style={{ background: rgbCss(hex) }} />)}
   </div>;
 }
 
@@ -42,14 +43,18 @@ export function CardSampler({ proof, onPick, onClose }: { proof: () => Promise<B
     let alive = true;
     proof().then(async (blob) => {
       const bitmap = await createImageBitmap(blob);
-      const element = canvas.current;
-      const context = element?.getContext("2d", { willReadFrequently: true });
-      if (!alive || !element || !context) return;
-      element.width = bitmap.width; element.height = bitmap.height;
-      context.drawImage(bitmap, 0, 0);
-      setSize({ width: bitmap.width, height: bitmap.height });
-      setPoint({ x: Math.floor(bitmap.width / 2), y: Math.floor(bitmap.height / 2) });
-      element.focus();
+      try {
+        if (!alive) return;
+        const element = canvas.current;
+        const context = element?.getContext("2d", { willReadFrequently: true });
+        if (!element || !context) throw new Error();
+        element.width = bitmap.width; element.height = bitmap.height;
+        context.drawImage(bitmap, 0, 0);
+        setSize({ width: bitmap.width, height: bitmap.height });
+        setPoint({ x: Math.floor(bitmap.width / 2), y: Math.floor(bitmap.height / 2) });
+      } finally {
+        bitmap.close();
+      }
     }).catch(() => alive && setFailed(true));
     return () => { alive = false; };
   }, [proof]);
@@ -58,7 +63,8 @@ export function CardSampler({ proof, onPick, onClose }: { proof: () => Promise<B
     const hex = context ? sampleImage(context, x, y) : null;
     if (hex) onPick(hex);
   };
-  return <div role="dialog" aria-label={t`Pick a colour from the card`} className="grid w-full basis-full gap-2 rounded-control border border-line bg-panel p-2">
+  return <Modal open title={t`Pick a colour from the card`} onClose={onClose}
+    footer={<button type="button" className="desk-button-ghost min-h-11" onClick={onClose}>{t`Close`}</button>}>
     <p className="text-xs text-muted">{t`Click the card, or use the arrow keys and press Enter. Escape closes.`}</p>
     {failed ? <p role="alert" className="text-sm text-warn-ink">{t`The card preview could not be loaded.`}</p> : null}
     <div className="relative max-h-72 overflow-auto">
@@ -68,15 +74,13 @@ export function CardSampler({ proof, onPick, onClose }: { proof: () => Promise<B
           take(((event.clientX - box.left) / box.width) * size.width, ((event.clientY - box.top) / box.height) * size.height);
         }}
         onKeyDown={(event) => {
-          if (event.key === "Escape") onClose();
-          else if (event.key === "Enter") take(point.x, point.y);
+          if (event.key === "Enter") take(point.x, point.y);
           else if (event.key.startsWith("Arrow")) { event.preventDefault(); setPoint(moveCrosshair(point, event.key, event.shiftKey, size.width, size.height)); }
         }} />
       {size.width ? <span aria-hidden="true" className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white outline outline-1 outline-black"
         style={{ left: `${(point.x / size.width) * 100}%`, top: `${(point.y / size.height) * 100}%` }} /> : null}
     </div>
-    <button type="button" className="desk-button-ghost min-h-11" onClick={onClose}>{t`Close`}</button>
-  </div>;
+  </Modal>;
 }
 
 /** The eyedropper next to a colour field: the browser's own when it has one, else the card sampler (needs `proof`). */

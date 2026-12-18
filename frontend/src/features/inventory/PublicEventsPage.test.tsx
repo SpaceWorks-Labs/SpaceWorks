@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PublicEventsPage } from "./PublicEventsPage";
@@ -21,9 +21,14 @@ function event(title: string, amount: string, approval = false) {
   };
 }
 
-function show() {
+function PreviousLocation() {
+  const navigate = useNavigate();
+  return <button type="button" onClick={() => navigate(-1)}>Previous URL</button>;
+}
+
+function show(url = "/m/lab/events") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/m/lab/events"]}><TenantProvider><Routes><Route path="/m/:slug/events" element={<PublicEventsPage />} /></Routes></TenantProvider></MemoryRouter></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[url]}><TenantProvider><PreviousLocation /><Routes><Route path="/m/:slug/events" element={<PublicEventsPage />} /></Routes></TenantProvider></MemoryRouter></QueryClientProvider>);
 }
 
 beforeEach(() => { tenantPublicRequest.mockReset(); });
@@ -69,6 +74,37 @@ describe("public event prices", () => {
     fireEvent.change(screen.getByLabelText("Tag"), { target: { value: "community" } });
     expect(screen.queryByText("Wood", { selector: ".title-section" })).toBeNull();
     expect(screen.getByText("Social", { selector: ".title-section" })).toBeVisible();
+  });
+
+  it("restores category and tag from the URL and on Back", async () => {
+    tenantPublicRequest.mockResolvedValue([
+      { ...event("Wood", "0"), category: { id: 1, name: "Workshops", slug: "workshops" }, tags: ["wood"] },
+      { ...event("Social", "0"), category: { id: 2, name: "Meetups", slug: "meetups" }, tags: ["community"] },
+    ]);
+    show("/m/lab/events?category=workshops&tag=wood");
+    await screen.findByRole("heading", { name: "Wood" });
+    expect(screen.getByLabelText("Category")).toHaveValue("workshops");
+    expect(screen.getByLabelText("Tag")).toHaveValue("wood");
+    expect(screen.getByText("1 matching event")).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Tag"), { target: { value: "community" } });
+    expect(screen.getByText("0 matching events")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Previous URL" }));
+    expect(screen.getByLabelText("Tag")).toHaveValue("wood");
+    expect(screen.getByRole("heading", { name: "Wood" })).toBeVisible();
+  });
+
+  it("uses the event zone for its date chip, times, and registration cutoff", async () => {
+    const starts = "2026-11-01T01:30:00Z", ends = "2026-11-01T03:30:00Z", cutoff = "2026-10-31T02:30:00Z";
+    const zone = "America/Los_Angeles";
+    const local = new Intl.DateTimeFormat(navigator.language, { dateStyle: "medium", timeStyle: "short", timeZone: zone });
+    const date = new Intl.DateTimeFormat(navigator.language, { dateStyle: "long", timeZone: zone });
+    tenantPublicRequest.mockResolvedValue([{ ...event("Evening workshop", "0"), timezone_name: zone, capacity: 25000,
+      starts_at: starts, ends_at: ends, registration_open: false, effective_registration_cutoff_at: cutoff }]);
+    show();
+    expect(await screen.findByLabelText(date.format(new Date(starts)))).toHaveTextContent("31");
+    expect(screen.getByText(`${local.format(new Date(starts))} – ${local.format(new Date(ends))}`)).toBeVisible();
+    expect(screen.getByText(`Registration closed · ${local.format(new Date(cutoff))}`)).toBeVisible();
+    expect(screen.getByText(new Intl.NumberFormat(navigator.language).format(25000))).toBeVisible();
   });
 
   it("shows each event's cover, description, status, capacity and closing time", async () => {

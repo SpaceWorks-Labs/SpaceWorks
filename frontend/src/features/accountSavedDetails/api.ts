@@ -1,4 +1,6 @@
+import { guardNetwork } from "../../lib/api/errors";
 import { t } from "@lingui/core/macro";
+import { uploadToPresigned } from "../events/programme/uploadPolicy";
 import { memberRequest, memberRequestBlob } from "../../lib/api";
 import type { ExportJob, FieldKey, Prefill, PrefillSelector, ResumeAsset, SavedCommand, SavedDetails, SavedValue, SaveIntent } from "./types";
 import { parseDetail, parseExport, parseIntent, parsePrefill, parseResume, parseSavedDetails } from "./parsers";
@@ -24,12 +26,10 @@ export const downloadExport = (id: string) => memberRequestBlob(base + `export/$
 
 export async function uploadResume(file: File, asset: ResumeAsset, signal?: AbortSignal) {
   if (!asset.upload) throw new Error(t`Restart this upload.`);
-  const target = new URL(asset.upload.url);
-  if (!["https:", "http:"].includes(target.protocol) || target.username || target.password) throw new Error(t`The upload address is unavailable.`);
   const data = new FormData();
   Object.entries(asset.upload.fields).forEach(([key, value]) => data.append(key, value));
   data.append("file", file);
-  const response = await fetch(target, { method: "POST", body: data, credentials: "omit", signal });
+  const response = await guardNetwork(uploadToPresigned(asset.upload.url, { method: "POST", body: data, signal }));
   if (!response.ok) throw new Error(t`The PDF upload failed. Try again.`);
 }
 

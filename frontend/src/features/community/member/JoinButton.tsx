@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useMutation } from "@tanstack/react-query";
 
+import { RouteLink } from "../../../components/ui/RouteLink";
 import { ErrorText } from "../../../components/ui";
 import { isRetryable } from "../../../lib/api/errors";
 import { guestErrorText } from "../../guestPasses/api";
@@ -25,13 +26,17 @@ export function JoinButton({ makerspaceId, source, memberHref }: {
       if (form) form.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
     },
   });
+  const name = prefill.data?.name || prefill.data?.email || "";
+  const email = prefill.data?.name ? prefill.data.email : "";
+  const sourceLabel = prefill.data?.source_label ?? "";
   const onPage = typeof document !== "undefined" && Boolean(document.getElementById(JOIN_ANCHOR));
   return <div className="grid gap-2">
     {!prefill.data ? <div><button type="button" className="desk-button-brand min-h-11" disabled={prefill.isPending} onClick={() => prefill.mutate()}>
       {prefill.isPending ? t`Checking…` : t`Join as a member`}</button></div> : <div role="status" className="grid gap-2 text-sm">
-      <p className="text-ink">{t`You'll apply as ${prefill.data.name || prefill.data.email}${prefill.data.email && prefill.data.name ? ` (${prefill.data.email})` : ""}, after your ${prefill.data.source_label.toLowerCase()}.`}</p>
+      <p className="text-ink">{email ? t`You'll apply as ${name} (${email}). Your application uses these details from ${sourceLabel}.`
+        : t`You'll apply as ${name}. Your application uses these details from ${sourceLabel}.`}</p>
       {onPage ? <p className="text-muted">{t`Fill in the membership request on this page to finish.`}</p>
-        : <div><a className="desk-button-brand inline-flex min-h-11 items-center" href={`${memberHref}#${JOIN_ANCHOR}`}>{t`Continue to the membership request`}</a></div>}
+        : <div><RouteLink className="desk-button-brand inline-flex min-h-11 items-center" href={`${memberHref}#${JOIN_ANCHOR}`}>{t`Continue to the membership request`}</RouteLink></div>}
     </div>}
     {prefill.error ? <ErrorText message={guestErrorText(prefill.error)}
       onRetry={isRetryable(prefill.error) ? () => prefill.mutate() : undefined} /> : null}

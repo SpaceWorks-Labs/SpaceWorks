@@ -65,7 +65,7 @@ export function GalleryEditor({ photos, maxPhotos, canEdit, readOnlyMessage, onU
           {photos.map((photo, index) => (
             <li key={photo.id} className="grid gap-2 rounded-xl border border-line bg-panel p-3">
               <img src={photo.url} alt={photo.caption ?? ""} className="aspect-[4/3] w-full rounded-lg bg-surface object-cover" />
-              <CaptionField photo={photo} index={index} disabled={!canEdit || busy} onSave={caption => run(() => onCaption(photo.id, caption))} />
+              <CaptionField key={photo.caption ?? ""} photo={photo} index={index} disabled={!canEdit || busy} onSave={caption => run(() => onCaption(photo.id, caption))} />
               {canEdit ? (
                 <div className="flex flex-wrap items-center justify-end gap-2">
                   <button type="button" className="desk-button min-h-11 min-w-11 justify-center px-2" aria-label={t`Move photo ${index + 1} earlier`}
@@ -73,7 +73,7 @@ export function GalleryEditor({ photos, maxPhotos, canEdit, readOnlyMessage, onU
                   <button type="button" className="desk-button min-h-11 min-w-11 justify-center px-2" aria-label={t`Move photo ${index + 1} later`}
                     disabled={busy || index === photos.length - 1} onClick={() => void move(index, 1)}><ArrowDown aria-hidden="true" size={18} /></button>
                   <button type="button" className="desk-button min-h-11" disabled={busy} onClick={() => setRemoving(photo)}>
-                    <Trash2 aria-hidden="true" size={18} /> {t` Remove`}</button>
+                    <Trash2 aria-hidden="true" size={18} /> {t`Remove`}</button>
                 </div>
               ) : null}
             </li>
@@ -81,7 +81,7 @@ export function GalleryEditor({ photos, maxPhotos, canEdit, readOnlyMessage, onU
         </ol>
       ) : (
         <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">
-          {t`No photos yet.`}{canEdit ? t` Add a few so people can see the place before they book.` : ""}
+          {t`No photos yet.`}{canEdit ? t`Add a few so people can see the place before they book.` : ""}
         </p>
       )}
       <ConfirmDialog open={removing !== null} title={t`Remove photo`} tone="danger" confirmLabel={t`Remove photo`} pending={busy}

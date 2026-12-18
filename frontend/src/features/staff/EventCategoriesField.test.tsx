@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StructuredApiError } from "../../lib/api";
@@ -8,6 +8,7 @@ const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../lib/api", async () => ({ ...await vi.importActual<typeof import("../../lib/api")>("../../lib/api"), staffRequest: request }));
 
 import { EventCategoriesField } from "./EventCategoriesField";
+import { EventCategoryManager } from "./EventCategoryManager";
 
 const path = "/admin/makerspaces/3/event-categories/";
 let deleteResult: () => Promise<unknown>;
@@ -29,6 +30,37 @@ beforeEach(() => {
 });
 
 describe("event categories", () => {
+  it.each([
+    [503, "storage_unavailable", true],
+    [403, "permission_denied", false],
+  ])("shows a read failure with status %s and code %s separately from an empty category list", async (status, code, retryable) => {
+    const error = new StructuredApiError(status, { detail: "Categories unavailable", code });
+    request.mockRejectedValueOnce(error);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><EventCategoryManager makerspaceId={3} onDeleted={vi.fn()} /></QueryClientProvider>);
+    const alert = await screen.findByRole("alert");
+    expect(screen.queryByText("No categories yet.")).toBeNull();
+    expect(client.getQueryState(["event-categories", 3])?.error).toMatchObject({ status, code });
+    if (retryable) {
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      expect(await screen.findByRole("button", { name: "Rename Workshops" })).toBeVisible();
+    } else {
+      expect(within(alert).getByText("Categories unavailable", { exact: false })).toBeVisible();
+      expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    }
+  });
+
+  it("keeps the category selector unavailable while the list request fails", async () => {
+    request.mockRejectedValueOnce(new StructuredApiError(503, { code: "storage_unavailable" }));
+    setup();
+    const picker = screen.getByRole("combobox", { name: "Event category" });
+    expect(picker).toBeDisabled();
+    await screen.findByRole("alert");
+    expect(picker).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(picker).toBeEnabled());
+    expect(picker).toHaveValue("8");
+  });
   it("renames a category with only the changed fields", async () => {
     setup();
     fireEvent.click(screen.getByText("Manage categories"));

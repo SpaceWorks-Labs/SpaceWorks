@@ -28,3 +28,10 @@ it("disposes a handle that arrives after the setup page unmounts", async () => {
     fireEvent.click(await screen.findByText("Enable notifications")); await waitFor(() => expect(mocks.begin).toHaveBeenCalled()); view.unmount(); complete({ dispose: mocks.dispose }); await waitFor(() => expect(mocks.dispose).toHaveBeenCalledOnce());
   } finally { vi.unstubAllGlobals(); }
 });
+
+it("renders the standalone setup actions with the design-system controls", async () => {
+  mount();
+  expect(await screen.findByRole("button", { name: "Enable notifications" })).toHaveClass("desk-button-primary", "min-h-11");
+  expect(screen.getByRole("button", { name: "Disable notifications for this space" })).toHaveClass("desk-button", "min-h-11");
+  expect(screen.getByRole("main")).toContainElement(screen.getByRole("link", { name: "Return to your account" }));
+});

@@ -76,7 +76,7 @@ export function IncidentDetail({ id, onBack }: { id: number; onBack: () => void 
         { label: t`Recorded`, value: formatDateTime(incident.created_at) },
         ...(incident.closed_at ? [{ label: t`Closed`, value: formatDateTime(incident.closed_at) }] : []),
       ]} />
-      <IncidentTriage key={incident.updated_at} incident={incident} mutation={change.triage} />
+      <IncidentTriage key={incident.id} incident={incident} mutation={change.triage} />
       <IncidentFollowUps incidentId={incident.id} actions={incident.actions} add={change.addAction} toggle={change.toggleAction} />
     </div> : null} />;
 }

@@ -15,9 +15,10 @@ export function IncidentTriage({ incident, mutation }: {
   incident: Incident; mutation: ReturnType<typeof useIncidentChange>["triage"];
 }) {
   const initial: Triage = { status: incident.status, severity: incident.severity, area: incident.area, resolution_note: incident.resolution_note };
-  const [draft, setDraft] = useState(initial);
-  const changes = (Object.keys(draft) as (keyof Triage)[]).filter(key => draft[key] !== initial[key]);
-  const set = <K extends keyof Triage>(key: K, value: Triage[K]) => setDraft(current => ({ ...current, [key]: value }));
+  const [edits, setEdits] = useState<Partial<Triage>>({});
+  const draft = { ...initial, ...edits };
+  const changes = (Object.keys(edits) as (keyof Triage)[]).filter(key => draft[key] !== initial[key]);
+  const set = <K extends keyof Triage>(key: K, value: Triage[K]) => setEdits(current => ({ ...current, [key]: value }));
   const finishing = draft.status === "resolved" || draft.status === "closed";
   return <section aria-labelledby="incident-triage-title" className="grid gap-4 rounded-xl border border-line bg-panel p-4">
     <h2 id="incident-triage-title" className="title-panel">{t`Triage`}</h2>
@@ -25,7 +26,11 @@ export function IncidentTriage({ incident, mutation }: {
       event.preventDefault();
       if (!changes.length || mutation.isPending) return;
       const body = Object.fromEntries(changes.map(key => [key, draft[key]])) as IncidentPatch;
-      mutation.mutate(body);
+      mutation.mutate(body, { onSuccess: () => setEdits(current => {
+        const remaining = { ...current };
+        for (const key of changes) if (remaining[key] === body[key]) delete remaining[key];
+        return remaining;
+      }) });
     }}>
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label={t`Status`}>
@@ -50,7 +55,7 @@ export function IncidentTriage({ incident, mutation }: {
       </Field>
       {mutation.error ? <p role="alert" className="text-sm text-danger">{incidentErrorMessage(mutation.error)}</p> : null}
       <div className="flex flex-wrap justify-end gap-2">
-        {changes.length ? <button type="button" className="desk-button-ghost" onClick={() => setDraft(initial)}>{t`Discard changes`}</button> : null}
+        {changes.length ? <button type="button" className="desk-button-ghost" onClick={() => setEdits({})}>{t`Discard changes`}</button> : null}
         <button type="submit" className="desk-button-primary" disabled={!changes.length || mutation.isPending}>
           {mutation.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save triage`}</button>
       </div>

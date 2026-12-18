@@ -65,8 +65,8 @@ export function PublicToolScanPanel({ makerspaceSlug, requestAccess, borrowOff =
   const mode: Mode = borrowOff ? "return" : chosenMode;
   const [scannedToken, setScannedToken] = useState("");
   const [scannerOpen, setScannerOpen] = useState(false);
-  const [issueEvidenceId, setIssueEvidenceId] = useState<number | null>(null);
-  const [returnEvidenceId, setReturnEvidenceId] = useState<number | null>(null);
+  const [issueUploadId, setIssueEvidenceId] = useState<number | null>(null);
+  const [returnUploadId, setReturnEvidenceId] = useState<number | null>(null);
   const [returnRemark, setReturnRemark] = useState("");
   const [reportProblem, setReportProblem] = useState(false);
   const [problemNote, setProblemNote] = useState("");
@@ -74,7 +74,9 @@ export function PublicToolScanPanel({ makerspaceSlug, requestAccess, borrowOff =
   const effectivePayload = scannedToken.trim();
   // UIUX-AUDIT-1.0.0 (UX-A, P0): a kit tool needs its component counts, as on /checkout. Without them the
   // server refused every kit checkout or return with a 400 the member could not fix.
-  const kits = useKitChecklist(`/public/${makerspaceSlug}/tools/checklist`,
+  const issueEvidenceId = contact.usableEvidence(issueUploadId);
+  const returnEvidenceId = contact.usableEvidence(returnUploadId);
+  const kits = useKitChecklist(`/public/${encodeURIComponent(makerspaceSlug)}/tools/checklist`,
     { payload: effectivePayload, phase: mode === "checkout" ? "issue" : "return",
       ...(contact.enabled ? { contact_email: contact.uploadEmail, email_code: contact.code } : {}) },
     Boolean(effectivePayload) && contact.ready,
@@ -154,7 +156,7 @@ export function PublicToolScanPanel({ makerspaceSlug, requestAccess, borrowOff =
       <div>
         <h2 className="title-panel">{borrowOff ? t`Return a tool` : t`Check out or return a tool`}</h2>
         <p className="mt-1 text-sm leading-6 text-muted">
-          {borrowOff ? t`Scan the tool?s QR label, add a return photo and notes, then confirm.`
+          {borrowOff ? t`Scan the tool's QR label, add a return photo and notes, then confirm.`
             : t`Scan the tool's QR label, add a photo, then confirm.`}</p>
       </div>
       {borrowOff ? null : <div className="[&>[role=radiogroup]]:flex [&>[role=radiogroup]]:w-full [&_[role=radio]]:flex-1">
@@ -185,9 +187,10 @@ export function PublicToolScanPanel({ makerspaceSlug, requestAccess, borrowOff =
       </Step>
 
       <Step n={contact.details ? 3 : 2} title={returning ? t`Return photo and notes` : t`Photo of the tool`}>
+        {contact.photoNeeded && !(returning ? returnEvidenceId : issueEvidenceId) ? <p className="text-sm text-muted">{t`Your email changed. Add the photo again.`}</p> : null}
         <div hidden={returning}>
           <PublicEvidenceUpload
-            key={`issue-${uploadKey}`}
+            key={`issue-${uploadKey}-${contact.uploadEmail ?? "account"}`}
             slug={makerspaceSlug}
             evidenceType="issue"
             disabled={checkout.isPending}
@@ -197,7 +200,7 @@ export function PublicToolScanPanel({ makerspaceSlug, requestAccess, borrowOff =
         </div>
         <div hidden={!returning} className="grid gap-4">
           <PublicEvidenceUpload
-            key={`return-${uploadKey}`}
+            key={`return-${uploadKey}-${contact.uploadEmail ?? "account"}`}
             slug={makerspaceSlug}
             evidenceType="return"
             disabled={returnTool.isPending}

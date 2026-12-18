@@ -197,3 +197,14 @@ describe("Member account", () => {
   });
 
 });
+
+it("opens saved details within the router", async () => {
+  vi.mocked(bootstrapTenant).mockResolvedValue({ makerspace: { id: 7 }, modules: [], features: [] } as never);
+  vi.mocked(memberRequest).mockImplementation(async path => path === "/auth/account/deletion" ? deletion : page([]));
+  show(<Routes>
+    <Route path="/m/:slug/member/account" element={<MemberAccountPage />} />
+    <Route path="/m/:slug/member/account/saved-details" element={<p>Saved details route</p>} />
+  </Routes>, "/m/lab/member/account");
+  fireEvent.click(await screen.findByRole("link", { name: "Saved details" }));
+  expect(await screen.findByText("Saved details route")).toBeVisible();
+});

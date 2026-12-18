@@ -1,8 +1,10 @@
 import { t } from "@lingui/core/macro";
 import { createContext, useContext, type ReactNode } from "react";
-import { EmptyState, ErrorBlock } from "../ui";
+import { EmptyState, LiveAnnouncer } from "../ui/EmptyState";
+import { ErrorBlock } from "../ui/ErrorBlock";
 import type { LayoutStateProps } from "./types";
 import "./layouts.css";
+import { SkipLink } from "../SkipLink";
 import { LogoLoader } from "../LogoLoader";
 
 export const ContentTarget = createContext(false);
@@ -10,8 +12,9 @@ export const PublicQueryState = createContext<LayoutStateProps | undefined>(unde
 
 /** Nested public layouts share one landmark and one skip destination. Inside the shell, a narrow
  * layout keeps its reading width; the shell itself caps everything else for wide monitors. */
-export function LayoutFrame({ standalone = false, width = "default", children, className = "" }: {
+export function LayoutFrame({ standalone = false, skipLink = true, width = "default", children, className = "" }: {
   standalone?: boolean;
+  skipLink?: boolean;
   width?: "default" | "wide" | "narrow";
   children: ReactNode;
   className?: string;
@@ -20,10 +23,10 @@ export function LayoutFrame({ standalone = false, width = "default", children, c
   const ownsTarget = standalone && !nested;
   const Root = ownsTarget ? "main" : "div";
   return <ContentTarget.Provider value={true}>
-    {standalone && !nested ? <a href="#main-content" className="skip-link">{t`Skip to main content`}</a> : null}
+    {ownsTarget && skipLink ? <SkipLink /> : null}
     <Root id={ownsTarget ? "main-content" : undefined} tabIndex={ownsTarget ? -1 : undefined}
       className={`${nested ? `min-w-0 ${width === "narrow" ? "mx-auto w-full max-w-[792px]" : ""}` : `sw-layout sw-layout-${width}`} ${className}`}>
-      {children}
+      <LiveAnnouncer>{children}</LiveAnnouncer>
     </Root>
   </ContentTarget.Provider>;
 }

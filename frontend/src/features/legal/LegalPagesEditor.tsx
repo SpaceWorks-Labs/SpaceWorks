@@ -19,7 +19,7 @@ export function LegalPagesEditor({ scope }: { scope: { kind: "platform" } | { ki
   return <div className="grid gap-4 py-4">
     <SegmentedControl label={t`Page`} value={slug} onChange={value => setSlug(value as LegalSlug)}
       options={LEGAL_SLUGS.map(value => ({ value, label: legalTitle(value) }))} />
-    <LegalPageForm key={slug} slug={slug} scope={scope} />
+    <LegalPageForm key={`${scope.kind}/${scope.kind === "space" ? scope.makerspaceId : ""}/${slug}`} slug={slug} scope={scope} />
   </div>;
 }
 

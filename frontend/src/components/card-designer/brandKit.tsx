@@ -8,13 +8,13 @@ import { createContext, useContext, type ReactNode } from "react";
 import { staffRequest } from "../../lib/api";
 import { brandKitKey, type SpaceBrandKit } from "./brandApi";
 import type { BrandKit } from "./brandKitTypes";
+import { HEX } from "./documentColours";
 import { brandSwatches } from "./quickEdits";
 import { rgbCss } from "./studioMath";
 
 export type { BrandKit };
 export type Swatch = { label: string; hex: string };
 
-const HEX = /^#[0-9A-F]{6}$/i;
 const BrandContext = createContext<Swatch[] | null>(null);
 
 /** A card design reads its kit through the design route; a certificate (id 0) reads the space's own kit route. */
@@ -49,8 +49,8 @@ export function BrandSwatchRow({ label, value, onPick, disabled }: {
   const swatches = useContext(BrandContext);
   if (!swatches?.length) return null;
   return <div role="group" aria-label={t`${label}: brand colours`} className="flex flex-wrap gap-1">
-    {swatches.map((swatch) => <button key={swatch.hex} type="button" disabled={disabled} title={`${swatch.label} ${swatch.hex}`}
-      aria-label={`${swatch.label} ${swatch.hex}`} aria-pressed={value?.toUpperCase() === swatch.hex}
+    {swatches.map((swatch) => <button key={swatch.hex} type="button" disabled={disabled} title={t`${swatch.label} (${swatch.hex})`}
+      aria-label={t`${swatch.label} (${swatch.hex})`} aria-pressed={value?.toUpperCase() === swatch.hex}
       onClick={() => onPick(swatch.hex)}
       className={`h-7 w-7 rounded-control border focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:opacity-40 ${value?.toUpperCase() === swatch.hex ? "border-ink ring-2 ring-accent-ink" : "border-line"}`}
       style={{ background: rgbCss(swatch.hex) }} />)}

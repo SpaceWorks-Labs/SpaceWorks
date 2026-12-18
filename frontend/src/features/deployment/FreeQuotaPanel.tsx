@@ -33,9 +33,10 @@ export function FreeQuotaPanel({ usage }: { usage: FreeUsage }) {
   const seconds = Number.isFinite(completed) && serverAge !== null && Number.isFinite(serverAge) && serverAge >= 0
     ? serverAge + Math.max(0, now - receivedAt) / 1000 : null;
   const age = seconds === null ? null : Math.floor(seconds / 60);
-  const stale = usage.tick.state === "unknown" || usage.tick.state === "never" || seconds === null
+  const stale = usage.tick.state === "late" || usage.tick.state === "failed" || usage.tick.state === "unknown" || usage.tick.state === "never" || seconds === null
     || !Number.isFinite(interval) || interval <= 0 || seconds > interval * 3;
-  const tickLabel = usage.tick.state === "never" && !usage.tick.last_completed_at ? t`Never run`
+  const tickLabel = usage.tick.state === "failed" ? t`Task failure` : usage.tick.state === "late" ? t`Overdue`
+    : usage.tick.state === "never" && !usage.tick.last_completed_at ? t`Never run`
     : age === null || usage.tick.state === "unknown" ? t`Unknown completion` : stale ? t`Overdue` : t`Recent completion`;
   const unknown = t`Unknown`;
   const intervalMinutes = Math.round(interval / 60);

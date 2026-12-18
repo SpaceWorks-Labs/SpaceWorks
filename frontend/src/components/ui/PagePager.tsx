@@ -8,10 +8,10 @@ const PAGE_SIZE = 24;
  * (member, public and staff) pages the same way. Hidden when everything fits on one page. Without a
  * `count` it still knows whether another page exists from `next`.
  */
-export function PagePager({ page, setPage, count, next, disabled }: {
-  page: number; setPage: (page: number) => void; count?: number; next?: string | null; disabled?: boolean;
+export function PagePager({ page, setPage, count, next, disabled, pageSize = PAGE_SIZE }: {
+  page: number; setPage: (page: number) => void; count?: number; pageSize?: number; next?: string | null; disabled?: boolean;
 }) {
-  const totalPages = count != null ? Math.ceil(count / PAGE_SIZE) : page + (next ? 1 : 0);
+  const totalPages = count != null ? Math.ceil(count / pageSize) : page + (next ? 1 : 0);
   return <Pagination page={page} totalPages={totalPages} onChange={setPage} disabled={disabled}
-    {...(count != null ? { count, pageSize: PAGE_SIZE } : {})} />;
+    {...(count != null ? { count, pageSize } : {})} />;
 }

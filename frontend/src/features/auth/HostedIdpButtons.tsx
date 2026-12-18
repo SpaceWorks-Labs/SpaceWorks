@@ -14,13 +14,23 @@ import type { SocialConfig } from "./socialSdk";
  * shape and states as the other provider buttons. One button per upstream choice; a provider with a
  * single choice is labelled by its own name.
  */
+function useNavigationPending() {
+  const [pending, setPending] = useState("");
+  useEffect(() => {
+    const restore = (event: PageTransitionEvent) => { if (event.persisted) setPending(""); };
+    window.addEventListener("pageshow", restore);
+    return () => window.removeEventListener("pageshow", restore);
+  }, []);
+  return [pending, setPending] as const;
+}
+
 export function HostedIdpButtons({ providers, config, onResult, onError }: {
   providers: HostedProvider[];
   config: SocialConfig | undefined;
   onResult: (result: HostedResult) => void;
   onError: (message: string) => void;
 }) {
-  const [pending, setPending] = useState("");
+  const [pending, setPending] = useNavigationPending();
   const handlers = useRef({ onResult, onError });
   handlers.current = { onResult, onError };
   const finished = useRef(false);
@@ -34,7 +44,7 @@ export function HostedIdpButtons({ providers, config, onResult, onError }: {
         if (!returned) return;
         handlers.current.onResult(await exchangeHostedToken(returned.pending.slug, returned.token, returned.pending.nonce));
       })
-      .catch((failure: unknown) => handlers.current.onError(failure instanceof Error ? failure.message : t`Identity-provider sign-in failed.`));
+      .catch(() => handlers.current.onError(t`Identity-provider sign-in failed.`));
   }, [config]);
 
   const start = async (provider: HostedProvider, upstream: string, key: string) => {
@@ -50,9 +60,9 @@ export function HostedIdpButtons({ providers, config, onResult, onError }: {
       const outcome = await exchangeHostedToken(provider.slug, result.token, result.nonce);
       setPending("");
       onResult(outcome);
-    } catch (failure) {
+    } catch {
       setPending("");
-      onError(failure instanceof Error ? failure.message : t`Identity-provider sign-in failed.`);
+      onError(t`Identity-provider sign-in failed.`);
     }
   };
 
@@ -77,7 +87,7 @@ export function HostedLinkButtons({ providers, config, onLinked, onError }: {
   onLinked: (row: SocialIdentity) => void;
   onError: (error: unknown) => void;
 }) {
-  const [pending, setPending] = useState("");
+  const [pending, setPending] = useNavigationPending();
   const handlers = useRef({ onLinked, onError });
   handlers.current = { onLinked, onError };
   const finished = useRef(false);

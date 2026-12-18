@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import { AnimatedLogoMark } from "./brand/AnimatedLogoMark";
 import { Avatar } from "./ui/Avatar";
 
@@ -49,7 +50,7 @@ export function MakerspaceBrand({
       {logoUrl ? (
         <img
           src={logoUrl}
-          alt={`${name} logo`}
+          alt={t`${name} logo`}
           className={`${LOGO_SIZE[size]} shrink-0 rounded-lg border border-line object-contain bg-panel`}
         />
       ) : fallback === "logo" ? <AnimatedLogoMark variant="symbol" size={48} decorative className="-m-3" />

@@ -15,7 +15,7 @@ export type Stat = { label: string; value: number | string; of?: number; progres
   tone?: "neutral" | "attention" | "danger" | "success"; href?: string };               // tone colours the number only
 export type CalloutProps = { size: "banner" | "panel" | "card" | "inline"; tone: "warn" | "danger" | "success";
   lead: string; body?: string; action?: Action };                                       // ≤1 per screen
-export type Identity = { kind: "date"; date: string } | { kind: "image"; src: string } |
+export type Identity = { kind: "date"; date: string; timeZone?: string } | { kind: "image"; src: string } |
   { kind: "icon"; icon: IconName; tone: Tone } | { kind: "avatar"; name: string; seed: string } |
   { kind: "code"; code: string };
 export type QueryState = { status: "loading" | "error" | "ready"; error?: string; onRetry?: () => void };

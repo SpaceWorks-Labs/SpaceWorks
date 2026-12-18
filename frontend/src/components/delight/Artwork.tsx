@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+import { currentTheme, subscribeTheme } from "../../lib/theme";
 import { t } from "@lingui/core/macro";
 import { LogoLoader } from "../LogoLoader";
 import { useDelight, type DelightArtwork } from "./DelightProvider";
@@ -7,10 +9,10 @@ import "./delight.css";
 export function DelightArt({ name, className = "" }: { name: keyof DelightArtwork; className?: string }) {
   const { enabled, artwork } = useDelight();
   const source = artwork[name];
+  const theme = useSyncExternalStore(subscribeTheme, currentTheme, () => "light" as const);
   if (!enabled || !source) return null;
   return <span aria-hidden="true" className={`pointer-events-none inline-block ${className}`}>
-    <img alt="" src={source.light} className="h-full w-full object-contain dark:hidden" draggable={false} />
-    <img alt="" src={source.dark} className="hidden h-full w-full object-contain dark:block" draggable={false} />
+    <img alt="" src={source[theme]} width={source.width} height={source.height} className="h-full w-full object-contain" draggable={false} />
   </span>;
 }
 

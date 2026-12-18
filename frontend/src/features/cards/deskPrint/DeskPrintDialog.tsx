@@ -23,11 +23,25 @@ const isOffline = () => !navigator.onLine;
 /** One card (`facePath`) or several (`facePaths`, one card per page). Each path is a `.../print-face` route. */
 export type DeskPrintTarget = { id: string; label: string; facePath?: string; facePaths?: string[] };
 
-export function DeskPrintDialog({ target, queue, onClose, onPrinted }: {
+type PrintDialogProps = {
   target: DeskPrintTarget | null; queue: ReturnType<typeof useDeskPrintQueue>; onClose: () => void;
   /** Runs once the faces are fetched (so the server has counted the print); the list refreshes there. */
   onPrinted?: () => void;
-}) {
+};
+
+export function DeskPrintDialog(props: PrintDialogProps) {
+  return <DeskPrintBody key={props.target?.id ?? "closed"} {...props} />;
+}
+
+function stockLabel(key: string) {
+  for (const family of stockFamilies()) {
+    if (deskStock(family.value, "portrait").key === key) return t`${family.label}, portrait`;
+    if (deskStock(family.value, "landscape").key === key) return t`${family.label}, landscape`;
+  }
+  return t`Card stock`;
+}
+
+function DeskPrintBody({ target, queue, onClose, onPrinted }: PrintDialogProps) {
   const [family, setFamily] = useState<StockFamily>("cr80");
   const [orientation, setOrientation] = useState<Orientation>("landscape");
   const [withBack, setWithBack] = useState(false);
@@ -114,7 +128,7 @@ export function DeskPrintDialog({ target, queue, onClose, onPrinted }: {
       {queue.queue.length ? <section aria-label={t`Print again`} className="grid gap-2 border-t border-line pt-3">
         <h3 className="text-sm font-semibold text-ink">{t`Print again`}</h3>
         <ul className="grid gap-2">{queue.queue.map((entry) => <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span className="min-w-0 break-words">{entry.label} <span className="text-xs text-muted">{entry.stockKey}</span></span>
+          <span className="min-w-0 break-words">{entry.label} <span className="text-xs text-muted">{stockLabel(entry.stockKey)}</span></span>
           <button type="button" className="desk-button-ghost min-h-11" disabled={busy} onClick={() => void reprint(entry)}>{t`Print again`}</button>
         </li>)}</ul>
       </section> : null}

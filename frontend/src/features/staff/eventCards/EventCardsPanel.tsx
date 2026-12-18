@@ -30,7 +30,7 @@ export function EventCardsPanel({ eventId, eventStatus, features, makerspaceId }
   const cardsOn = features.includes("events.id_cards");
   const [view, setView] = useState<"cards" | "design" | "ticket">(cardsOn ? "cards" : "ticket");
   if (designs.isLoading) return <LogoLoader size={48} className="min-h-40 py-3" />;
-  if (designs.isError || !designs.data) return <ErrorBlock error={designs.error} resource={t`event card designs`} />;
+  if (designs.isError || !designs.data) return <ErrorBlock error={designs.error} resource={t`event card designs`} onRetry={() => { void designs.refetch(); }} />;
   const options = [...(designs.data.event_card ? [{ value: "cards", label: t`ID cards` }, { value: "design", label: t`Card design` }] : []),
     ...(designs.data.event_ticket ? [{ value: "ticket", label: t`Ticket design` }] : [])];
   if (!options.length) return null;
@@ -107,7 +107,8 @@ function EventCardList({ eventId, eventStatus, designId, makerspaceId }: { event
       {makerspaceId && rows.length ? <BulkPhotoUploadButton makerspaceId={makerspaceId} kind="event_card" eventId={eventId} onDone={() => void refresh()} /> : null}
     </div>
     {issue.data ? <p role="status" className="text-sm text-muted">{t`${issue.data.issued} issued, ${issue.data.revoked} withdrawn.`}</p> : null}
-    {[issue.error, revoke.error, role.error, startJob.error, cards.error].find(Boolean) ? <ErrorBlock error={[issue.error, revoke.error, role.error, startJob.error, cards.error].find(Boolean)} /> : null}
+    <ErrorBlock error={issue.error ?? revoke.error ?? role.error ?? startJob.error} />
+    <ErrorBlock error={cards.error} resource={t`event cards`} onRetry={() => { void cards.refetch(); }} />
     <CardJobList listPath={jobsPath} />
     <SheetPreviewDialog open={canIssueOrPrint && previewing} onClose={() => setPreviewing(false)} filter={printFilter} jobsPath={jobsPath}
       previewPath={`${jobsPath}/preview`} title={printRole || printCheckIn ? t`Print sheet: the chosen event cards` : t`Print sheet: all active event cards`} />
@@ -121,7 +122,8 @@ function EventCardList({ eventId, eventStatus, designId, makerspaceId }: { event
       <button type="button" className="desk-button min-h-11" onClick={() => setRevoking(null)}>{t`Cancel`}</button>
     </form> : null}
     <ul className="grid gap-2">
-      {!rows.length && !cards.isLoading ? <li className="text-sm text-muted">{t`No cards yet.`}</li> : null}
+      {cards.isLoading ? <li><LogoLoader label={t`Loading event cards…`} size={48} className="min-h-16 py-3" /></li> : null}
+      {cards.isSuccess && !rows.length ? <li className="text-sm text-muted">{t`No cards yet.`}</li> : null}
       {rows.map((row) => <li key={row.id} className="flex flex-wrap items-center gap-3 rounded-control border border-line bg-panel p-3">
         <span className="min-w-0 flex-1 text-sm text-ink">{row.printed_name}</span>
         <select className="desk-input min-h-11" aria-label={t`Role for ${row.printed_name}`} value={row.role} disabled={row.status !== "active"}

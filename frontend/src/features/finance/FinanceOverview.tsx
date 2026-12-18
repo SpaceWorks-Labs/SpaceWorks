@@ -48,18 +48,23 @@ function totals(rows: SummaryRow[]) {
 }
 
 /** Income versus spending, month by month and per area, for the areas the caller sees. */
-export function FinanceOverview({ makerspaceId }: { makerspaceId: number }) {
-  const today = new Date();
-  const [from, setFrom] = useState(() => localDateIn(undefined, new Date(today.getFullYear(), today.getMonth() - 11, 1)));
-  const [to, setTo] = useState(() => localDateIn(undefined, today));
+export function FinanceOverview({ makerspaceId, timeZone }: { makerspaceId: number; timeZone?: string }) {
+  const today = localDateIn(timeZone);
+  const [from, setFrom] = useState(() => {
+    const [year, month] = today.split("-").map(Number);
+    return new Date(Date.UTC(year, month - 12, 1)).toISOString().slice(0, 10);
+  });
+  const [to, setTo] = useState(today);
+  const validRange = Boolean(from && to && from <= to);
   const summary = useQuery({ queryKey: financeKeys.summary(makerspaceId, from, to),
-    queryFn: () => financeApi.summary(makerspaceId, from, to) });
+    enabled: validRange, queryFn: () => financeApi.summary(makerspaceId, from, to) });
   const rows = useMemo(() => summary.data?.rows ?? [], [summary.data]);
   return <div className="grid min-w-0 gap-4">
     <div className="flex flex-wrap items-end gap-3">
       <Field label={t`From`}><input type="date" className="desk-input" value={from} max={to} onChange={event => setFrom(event.target.value)} /></Field>
       <Field label={t`To`}><input type="date" className="desk-input" value={to} min={from} onChange={event => setTo(event.target.value)} /></Field>
     </div>
+    {!validRange ? <p className="text-sm text-muted">{t`Choose a start date and an end date on or after it.`}</p> : null}
     {summary.isLoading ? <p role="status" className="text-sm text-muted">{t`Adding up the money…`}</p> : null}
     {summary.error ? <p role="alert" className="text-sm text-danger">{financeError(summary.error)}</p> : null}
     <div className="grid gap-3 sm:grid-cols-2">

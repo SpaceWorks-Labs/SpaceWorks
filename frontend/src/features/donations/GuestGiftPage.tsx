@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 
 import { Card } from "../../components/ui";
+import { safeExternalUrl } from "../../lib/urlSafety";
 import { StructuredApiError } from "../../lib/api";
 import { DonationShell } from "./DonationShell";
 import { claimIsOpen, donationKeys, donationsApi, giveError } from "./donationsApi";
@@ -20,9 +21,14 @@ export function GuestGiftPage() {
   const gift = useQuery({ queryKey: donationKeys.gift(token), queryFn: () => donationsApi.gift(token), retry: false,
     enabled: Boolean(token) });
   const pay = useMutation({
-    mutationFn: () => donationsApi.checkout(token),
+    mutationFn: async () => {
+      const result = await donationsApi.checkout(token);
+      if (result.checkout_url && !safeExternalUrl(result.checkout_url)) throw new Error(t`The checkout address is invalid.`);
+      return result;
+    },
     onSuccess: result => {
-      if (result.checkout_url) window.location.assign(result.checkout_url);
+      const url = safeExternalUrl(result.checkout_url);
+      if (url) window.location.assign(url);
       else client.setQueryData(donationKeys.gift(token), result);
     },
   });
@@ -35,7 +41,7 @@ export function GuestGiftPage() {
   const ownClaim = gift.data?.offline?.claim ?? null;
   const claimOpen = claimed || claimIsOpen(ownClaim);
   const state = gift.isLoading ? { status: "loading" as const } : gift.error ? { status: "error" as const,
-    error: isRetryable(gift.error) ? (t`Couldn't load your gift.`) : (gift.error instanceof Error ? gift.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(gift.error) ? () => { void gift.refetch(); } : undefined } : { status: "ready" as const };
+    error: isRetryable(gift.error) ? (t`Couldn't load your gift.`) : t`This content is no longer available for your access.`, onRetry: isRetryable(gift.error) ? () => { void gift.refetch(); } : undefined } : { status: "ready" as const };
   return <DonationShell title={t`Your gift`} state={state}>
     {gift.data ? <div className="grid gap-3">
       {/* UIUX-AUDIT-1.0.0 (UX-A): once the giver says they paid offline, Pay online goes away so nobody pays twice. */}

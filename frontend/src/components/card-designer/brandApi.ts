@@ -6,11 +6,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../lib/api";
 import { uploadPublicImage } from "../../features/staff/ImageUploader";
+import type { CardBrandKit, CardBrandKitUpdate } from "../../generated/api";
 import type { BrandKit } from "./brandKitTypes";
 
 /** What the brand-kit route returns once lane L4's server work is in: the base kit plus the editable part. */
-export type SpaceBrandKit = BrandKit & { makerspace_id: number; makerspace_name: string; logo_url: string | null; revision: number };
-export type BrandKitChange = { heading_font?: string; body_font?: string; saved_colours?: string[] };
+export type SpaceBrandKit = BrandKit & Pick<CardBrandKit, "makerspace_id" | "makerspace_name" | "logo_url" | "revision">;
+export type BrandKitChange = Omit<CardBrandKitUpdate, "expected_revision">;
 
 export const MAX_SAVED_COLOURS = 12;
 export const brandKitKey = (designId: number, makerspaceId?: number) => ["card-design-brand-kit", designId, makerspaceId ?? null] as const;

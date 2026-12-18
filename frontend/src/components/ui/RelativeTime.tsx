@@ -12,8 +12,8 @@ export function formatRelativeTime(date: Date, now: Date): string {
   const minutes = Math.round(Math.abs(delta) / 60000);
   const dayStart = (value: Date) => Date.UTC(value.getFullYear(), value.getMonth(), value.getDate());
   const days = Math.round((dayStart(date) - dayStart(now)) / 86400000);
-  if (days === -1) return t`Yesterday`;
-  if (days === 1) return t`Tomorrow`;
+  if (days === -1 && Math.abs(delta) >= 12 * 3600000) return t`Yesterday`;
+  if (days === 1 && Math.abs(delta) >= 12 * 3600000) return t`Tomorrow`;
   if (Math.abs(days) >= 2) return days > 0 ? t`In ${days} days` : t`${-days} days ago`;
   if (minutes < 1) return t`Just now`;
   if (minutes < 60) return delta > 0 ? t`In ${minutes} min` : t`${minutes} min ago`;

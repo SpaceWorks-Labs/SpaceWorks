@@ -102,6 +102,11 @@ export function useSubmitPublicBooking(slug: string, token: string) {
       pathFor(BOOK_PATH, slug, token),
       { method: "POST", headers: { "Idempotency-Key": operationId({ slug, token, payload }) }, body: JSON.stringify(payload) },
     ),
+    onError: (error) => {
+      if (error instanceof StructuredApiError && error.status === 409 && error.code === "booking_conflict") {
+        return queryClient.invalidateQueries({ queryKey: publicBookingKeys.availabilityPrefix(slug, token) });
+      }
+    },
     onSuccess: async (result) => {
       operationId(null);
       await queryClient.invalidateQueries({ queryKey: ["member", slug] });

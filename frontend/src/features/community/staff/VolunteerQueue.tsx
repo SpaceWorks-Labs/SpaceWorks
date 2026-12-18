@@ -1,10 +1,11 @@
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ConfirmDialog, EmptyState, ErrorText, Field, StatusPill } from "../../../components/ui";
-import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
+import { StructuredApiError, isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { formatDate } from "../../../lib/format";
+import { useOperationId } from "../../staff/eventProgramme/useOperationId";
 import { guestErrorText } from "../../guestPasses/api";
 import { MembershipPagination } from "../../staff/MembershipPagination";
 import { communityKeys, communityStaffApi } from "../api";
@@ -25,13 +26,27 @@ export function VolunteerQueue({ makerspaceId }: { makerspaceId: number }) {
   const decide = useMutation({ mutationFn: ({ id, approve }: { id: number; approve: boolean }) => communityStaffApi.decide(makerspaceId, id, approve),
     onSuccess: () => { setRejecting(null); return refresh(); } });
   const importShifts = useMutation({ mutationFn: () => communityStaffApi.importShifts(makerspaceId), onSuccess: refresh });
+  const operationId = useOperationId();
+  const adding = useRef(false);
   const add = useMutation({
-    mutationFn: () => communityStaffApi.logHours(makerspaceId, { member_id: Number(log.member), minutes: Number(log.minutes), worked_on: log.day, description: log.description.trim() }),
-    onSuccess: () => { setLog({ member: "", minutes: "", day: "", description: "" }); void refresh(); },
+    mutationFn: () => {
+      const input = { member_id: Number(log.member), minutes: Number(log.minutes), worked_on: log.day, description: log.description.trim() };
+      return communityStaffApi.logHours(makerspaceId, input, operationId({ makerspaceId, input }));
+    },
+    onSettled: () => { adding.current = false; },
+    onSuccess: () => { operationId(null); setLog({ member: "", minutes: "", day: "", description: "" }); void refresh(); },
   });
   const rows = hours.isError ? [] : hours.data?.results ?? [];
   const errors = placeFieldErrors(add.error, ["member_id", "minutes", "worked_on", "description"], add.error ? guestErrorText(add.error) : "");
   const ready = Boolean(log.member && Number(log.minutes) && log.day && !add.isPending);
+  const invalidPage = page > 1 && ((hours.isSuccess && !rows.length) ||
+    (hours.error instanceof StructuredApiError && hours.error.status === 404 && hours.error.code === "not_found"));
+  useEffect(() => { if (invalidPage) setPage(current => Math.max(1, current - 1)); }, [invalidPage, page]);
+  const submit = () => {
+    if (!ready || adding.current) return;
+    adding.current = true;
+    add.mutate();
+  };
   return <div className="grid gap-5">
     <section aria-label={t`Volunteer hours`} className="grid gap-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -43,7 +58,7 @@ export function VolunteerQueue({ makerspaceId }: { makerspaceId: number }) {
       </div>
       {importShifts.data ? <p role="status" className="text-sm text-muted">{t`${importShifts.data.created} shift entries added for approval.`}</p> : null}
       {hours.isLoading ? <LogoLoader label={t`Loading volunteer hours…`} size={48} className="min-h-16 py-3" /> : null}
-      {hours.isError ? <ErrorText message={guestErrorText(hours.error)}
+      {hours.isError && !invalidPage ? <ErrorText message={guestErrorText(hours.error)}
         onRetry={isRetryable(hours.error) ? () => void hours.refetch() : undefined} /> : null}
       {hours.isSuccess && !rows.length ? <EmptyState message={status === "pending" ? t`Nothing waiting for approval.` : t`No volunteer hours here.`} /> : null}
       <ul className="grid gap-3">
@@ -64,7 +79,7 @@ export function VolunteerQueue({ makerspaceId }: { makerspaceId: number }) {
       </ul>
       <MembershipPagination label={t`volunteer hours`} page={page} next={hours.data?.next} previous={hours.data?.previous} fetching={hours.isFetching} onPage={setPage} />
     </section>
-    {hours.isSuccess ? <form aria-label={t`Log hours for a member`} className="grid gap-3 rounded-2xl border border-line p-4" onSubmit={(event) => { event.preventDefault(); if (ready) add.mutate(); }}>
+    {hours.isSuccess ? <form aria-label={t`Log hours for a member`} className="grid gap-3 rounded-2xl border border-line p-4" onSubmit={(event) => { event.preventDefault(); submit(); }}>
       <h3 className="title-section">{t`Log hours for a member`}</h3>
       <p className="text-sm text-muted">{t`Hours you log are approved at once and may convert into a credit.`}</p>
       <div className="grid gap-3 sm:grid-cols-3">
@@ -75,7 +90,7 @@ export function VolunteerQueue({ makerspaceId }: { makerspaceId: number }) {
       <Field label={t`What they did (optional)`} error={errors.on("description")}><input className="desk-input" maxLength={200} value={log.description} onChange={(event) => setLog({ ...log, description: event.target.value })} /></Field>
       <div><button type="submit" className="desk-button min-h-11" disabled={!ready}>{add.isPending ? t`Saving…` : t`Log hours`}</button></div>
       {errors.general ? <ErrorText message={errors.general}
-        onRetry={add.error && isRetryable(add.error) && ready ? () => add.mutate() : undefined} /> : null}
+        onRetry={add.error && isRetryable(add.error) && ready ? submit : undefined} /> : null}
     </form> : null}
     {rejecting !== null && hours.isSuccess ? <ConfirmDialog open tone="danger" title={t`Reject`} confirmLabel={decide.error && isRetryable(decide.error) ? t`Retry` : t`Reject`}
       message={t`Rejected hours stay in the history and do not earn credit.`} error={decide.error} pending={decide.isPending}

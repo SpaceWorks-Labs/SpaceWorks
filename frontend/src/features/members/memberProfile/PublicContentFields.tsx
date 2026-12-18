@@ -33,9 +33,10 @@ export function SkillsField({ skills, onChange }: { skills: ProfileSkill[]; onCh
   </Field>;
 }
 
-const LINK_KINDS = ["Website", "GitHub", "X", "LinkedIn", "Instagram", "Other"];
+const linkKinds = () => ({ Website: t`Website`, GitHub: t`GitHub`, X: t`X`, LinkedIn: t`LinkedIn`, Instagram: t`Instagram`, Other: t`Other` });
 
 export function LinksField({ links, onChange }: { links: ProfileLink[]; onChange: (next: ProfileLink[]) => void }) {
+  const labels = linkKinds();
   const update = (index: number, changes: Partial<ProfileLink>) => onChange(links.map((row, position) => position === index ? { ...row, ...changes } : row));
   return <Field id="profile-link-0" label={t`Links`} hint={t`Shown as buttons on your public page. HTTPS links only.`}>
     <div className="grid gap-2">
@@ -43,9 +44,9 @@ export function LinksField({ links, onChange }: { links: ProfileLink[]; onChange
         const bad = link.url.trim() !== "" && !isPublicLink(link.url.trim());
         return <div key={index} className="grid gap-1">
           <div className="flex flex-wrap gap-2">
-            <select aria-label={t`Link ${index + 1} type`} className="desk-input w-auto" value={LINK_KINDS.includes(link.kind) ? link.kind : "Other"}
+            <select aria-label={t`Link ${index + 1} type`} className="desk-input w-auto" value={Object.prototype.hasOwnProperty.call(labels, link.kind) ? link.kind : "Other"}
               onChange={event => update(index, { kind: event.target.value })}>
-              {LINK_KINDS.map(kind => <option key={kind}>{kind}</option>)}
+              {Object.entries(labels).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
             </select>
             <input id={`profile-link-${index}`} aria-label={t`Link ${index + 1} URL`} type="url" inputMode="url" className="desk-input min-w-0 grow basis-48"
               placeholder="https://…" maxLength={500} value={link.url} aria-invalid={bad || undefined}

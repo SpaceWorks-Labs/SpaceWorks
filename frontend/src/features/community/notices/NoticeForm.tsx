@@ -1,6 +1,8 @@
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 
+import { placeFieldErrors } from "../../../lib/api/errors";
+import { guestErrorText } from "../../guestPasses/api";
 import { Field } from "../../../components/ui";
 import type { NoticeAudience, NoticeInput, StaffNotice } from "./api";
 
@@ -13,24 +15,25 @@ const fromNotice = (notice: StaffNotice): Draft => ({ title: notice.title, body:
 
 /** Post a notice, or edit one: a blank start means "now", a blank end means "until removed". Mount with `key`. */
 export function NoticeForm({ editing, busy, error, onSubmit, onCancel }: {
-  editing: StaffNotice | null; busy: boolean; error: string | null; onSubmit: (input: NoticeInput) => void; onCancel: () => void;
+  editing: StaffNotice | null; busy: boolean; error: unknown; onSubmit: (input: NoticeInput) => void; onCancel: () => void;
 }) {
   const [draft, setDraft] = useState<Draft>(editing ? fromNotice(editing) : blank);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => ({ ...current, [key]: value }));
+  const errors = placeFieldErrors(error, ["title", "body", "link_url", "link_label", "starts_local", "starts_at", "ends_local", "ends_at"], error ? guestErrorText(error) : "");
   const submit = () => onSubmit({
     title: draft.title.trim(), body: draft.body.trim(), link_url: draft.link_url.trim(), link_label: draft.link_label.trim(),
     pinned: draft.pinned, audience: draft.audience,
     // The server reads these as the space's own wall clock (decision 627), so they never depend on the browser's zone.
-    ...(draft.starts ? { starts_local: draft.starts } : {}),
+    ...(draft.starts ? { starts_local: draft.starts } : editing ? { starts_at: new Date().toISOString() } : {}),
     ...(draft.ends ? { ends_local: draft.ends } : { ends_at: null }),
   });
   return <form className="grid gap-3 rounded-2xl border border-line bg-panel p-4" aria-label={editing ? t`Edit notice` : t`Post a notice`}
     onSubmit={(event) => { event.preventDefault(); submit(); }}>
-    <Field label={t`Title`}><input className="desk-input" maxLength={120} required value={draft.title} onChange={(event) => set("title", event.target.value)} /></Field>
-    <Field label={t`Text`} optional><textarea className="desk-input min-h-24" maxLength={2000} value={draft.body} onChange={(event) => set("body", event.target.value)} /></Field>
+    <Field label={t`Title`} error={errors.on("title")}><input className="desk-input" maxLength={120} required value={draft.title} onChange={(event) => set("title", event.target.value)} /></Field>
+    <Field label={t`Text`} optional error={errors.on("body")}><textarea className="desk-input min-h-24" maxLength={2000} value={draft.body} onChange={(event) => set("body", event.target.value)} /></Field>
     <div className="grid gap-3 sm:grid-cols-2">
-      <Field label={t`Link`} optional hint={t`Starts with https://`}><input className="desk-input" type="url" maxLength={500} value={draft.link_url} onChange={(event) => set("link_url", event.target.value)} /></Field>
-      <Field label={t`Link label`} optional><input className="desk-input" maxLength={60} value={draft.link_label} onChange={(event) => set("link_label", event.target.value)} /></Field>
+      <Field label={t`Link`} optional hint={t`Starts with https://`} error={errors.on("link_url")}><input className="desk-input" type="url" maxLength={500} value={draft.link_url} onChange={(event) => set("link_url", event.target.value)} /></Field>
+      <Field label={t`Link label`} optional error={errors.on("link_label")}><input className="desk-input" maxLength={60} value={draft.link_label} onChange={(event) => set("link_label", event.target.value)} /></Field>
     </div>
     <div className="grid gap-3 sm:grid-cols-2">
       <Field label={t`Who sees it`}>
@@ -43,10 +46,10 @@ export function NoticeForm({ editing, busy, error, onSubmit, onCancel }: {
       </label>
     </div>
     <div className="grid gap-3 sm:grid-cols-2">
-      <Field label={t`Shows from`} optional hint={t`Blank means now.`}><input className="desk-input" type="datetime-local" value={draft.starts} onChange={(event) => set("starts", event.target.value)} /></Field>
-      <Field label={t`Shows until`} optional hint={t`Blank means until you remove it.`}><input className="desk-input" type="datetime-local" value={draft.ends} onChange={(event) => set("ends", event.target.value)} /></Field>
+      <Field label={t`Shows from`} optional hint={t`Blank means now.`} error={errors.on("starts_local") ?? errors.on("starts_at")}><input className="desk-input" type="datetime-local" value={draft.starts} onChange={(event) => set("starts", event.target.value)} /></Field>
+      <Field label={t`Shows until`} optional hint={t`Blank means until you remove it.`} error={errors.on("ends_local") ?? errors.on("ends_at")}><input className="desk-input" type="datetime-local" value={draft.ends} onChange={(event) => set("ends", event.target.value)} /></Field>
     </div>
-    {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
+    {errors.general ? <p role="alert" className="text-sm text-danger">{errors.general}</p> : null}
     <div className="flex flex-wrap gap-2">
       <button type="submit" className="desk-button-primary min-h-11" disabled={busy || !draft.title.trim()}>{busy ? t`Saving…` : editing ? t`Save changes` : t`Post notice`}</button>
       {editing ? <button type="button" className="desk-button-ghost min-h-11" onClick={onCancel}>{t`Cancel`}</button> : null}

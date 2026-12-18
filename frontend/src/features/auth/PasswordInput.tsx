@@ -7,6 +7,6 @@ export function PasswordInput(props: Omit<ComponentProps<"input">, "type">) {
   return <div className="flex min-w-0 items-center gap-2">
     <input {...props} type={visible ? "text" : "password"} className={`desk-input min-w-0 flex-1 ${props.className ?? ""}`} />
     <button type="button" className="desk-button min-h-11 min-w-11" aria-label={visible ? t`Hide password` : t`Show password`}
-      aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? t`Hide` : t`Show`}</button>
+      onClick={() => setVisible(!visible)}>{visible ? t`Hide` : t`Show`}</button>
   </div>;
 }

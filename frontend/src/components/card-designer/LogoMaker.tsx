@@ -1,5 +1,6 @@
 // The simple logo maker (CARD-STUDIO-CANVA B4): initials on a shape, with an optional icon, drawn live and saved as the
 // space logo through the existing logo route. No artwork leaves the browser until "Save as the space logo".
+import { formatNumber } from "../../lib/format";
 import { t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 
@@ -65,7 +66,7 @@ export function LogoMaker({ designId, kit, disabled, onSaved }: { designId: numb
     <ColourInput label={t`Shape colour`} value={spec.background} disabled={disabled} onChange={(value) => value && patch({ background: value })} />
     <ColourInput label={t`Letter colour`} value={spec.foreground} disabled={disabled} onChange={(value) => value && patch({ foreground: value })} />
     <p role="status" className={`text-xs ${ratio >= MINIMUM_RATIO ? "text-success-ink" : "text-warn-ink"}`}>
-      {ratio >= MINIMUM_RATIO ? t`Readable: contrast ${ratio.toFixed(1)}:1 (AA).` : t`Hard to read: contrast ${ratio.toFixed(1)}:1; aim for ${MINIMUM_RATIO}:1 or more.`}</p>
+      {ratio >= MINIMUM_RATIO ? t`Readable: contrast ${formatNumber(ratio, { maximumFractionDigits: 1, minimumFractionDigits: 1 })}:1 (AA).` : t`Hard to read: contrast ${formatNumber(ratio, { maximumFractionDigits: 1, minimumFractionDigits: 1 })}:1; aim for ${MINIMUM_RATIO}:1 or more.`}</p>
     <StudioFontPicker family={spec.font} weight={logoWeight(spec.font)} disabled={disabled} onChange={(font) => patch({ font })} />
     <IconPicker label={t`Icon (optional)`} value={spec.icon ?? ""} disabled={disabled} onPick={(icon) => patch({ icon })} />
     {spec.icon ? <button type="button" className="desk-button-ghost min-h-11" disabled={disabled} onClick={() => patch({ icon: undefined })}>{t`Remove the icon`}</button> : null}

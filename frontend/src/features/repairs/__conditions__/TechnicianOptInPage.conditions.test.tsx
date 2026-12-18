@@ -48,6 +48,24 @@ it("offers only Telegram and email if the technician has no phone", async () => 
   expect(request).toHaveBeenCalledExactlyOnceWith(path);
 });
 
+it("shows a fresh Telegram command when consent already exists on an older chat", async () => {
+  request.mockResolvedValueOnce({ ...data, consent: { ...data.consent, telegram: true } });
+  show();
+  expect(await screen.findByText("/start abc")).toBeVisible();
+  expect(screen.getByText("You agreed to receive repair requests on Telegram.")).toBeVisible();
+  expect(screen.queryByText("Ask the space for a fresh link to opt in to Telegram.")).not.toBeInTheDocument();
+  expect(request).toHaveBeenCalledExactlyOnceWith(path);
+});
+
+it("shows Telegram consent when the link has already been used", async () => {
+  request.mockResolvedValueOnce({ ...data, telegram_start: null, consent: { ...data.consent, telegram: true } });
+  show();
+  expect(await screen.findByText("You agreed to receive repair requests on Telegram.")).toBeVisible();
+  expect(screen.queryByText(/\/start/)).not.toBeInTheDocument();
+  expect(screen.queryByText("Ask the space for a fresh link to opt in to Telegram.")).not.toBeInTheDocument();
+  expect(request).toHaveBeenCalledExactlyOnceWith(path);
+});
+
 it("places a 400 invalid channels error on the choices and keeps the selection", async () => {
   const client = show();
   const agree = await screen.findByRole("button", { name: "I agree" });

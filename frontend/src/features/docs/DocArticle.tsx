@@ -1,3 +1,4 @@
+import { safeDecodeURIComponent } from "../../lib/urlSafety";
 import { t } from "@lingui/core/macro";
 import { LogoLoader } from "../../components/LogoLoader";
 import { ArrowLeft, ArrowRight, Pencil } from "lucide-react";
@@ -48,7 +49,7 @@ export function DocArticle({ entry }: { entry: DocEntry }) {
   const { previous, next } = neighbours(entry.id);
   useEffect(() => {
     if (!ready) return;
-    const target = hash ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
+    const target = hash ? document.getElementById(safeDecodeURIComponent(hash.slice(1))) : null;
     if (target) target.scrollIntoView({ block: "start" });
     else window.scrollTo({ top: 0 });
   }, [ready, hash, entry.id]);

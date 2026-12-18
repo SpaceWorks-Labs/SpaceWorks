@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { safeReturnPath } from "../inventory/publicInventory/cartHandoff";
 import { currentSessionContext } from "../../lib/api/sessionContext";
 import { useOptionalTenant } from "../../lib/tenant";
 import { reauthenticationSessionKey } from "./reauthenticationApi";
@@ -35,7 +36,7 @@ export function MfaAccountPage() {
   // One account per person (U-B): a staff console may send people here with ?return= to
   // come back after enrolling; otherwise a person returns to their account.
   const back = new URLSearchParams(window.location.search).get("return");
-  const returnHref = back && back.startsWith("/") && !back.startsWith("//") ? back : null;
+  const returnHref = safeReturnPath(back) ?? null;
   const signInHref = context === "platform" ? "/admin?context=platform"
     : returnHref ?? (tenant?.mode === "single" ? "/member/account" : "/member");
   const [ready, setReady] = useState(false);

@@ -22,16 +22,17 @@ export function BrowserAlertsToggle({ makerspaceId }: { makerspaceId: number }) 
   const path = `/notifications/browser-alerts/${makerspaceId}`;
   useEffect(() => {
     if (!supported) return;
+    setSubscribed(null);
     let live = true;
     // Ask for the per-space state only when the deployment has a push key: without one the
     // state endpoint can only answer 404, which would surface as a console error on every visit.
     void staffRequest<Key>("/notifications/browser-alerts/key")
       .then(async (value) => {
         if (!value.configured) { if (live) setKey(value); return; }
-        await staffRequest<{ subscribed_browsers: number }>(path);
+        const state = await staffRequest<{ subscribed_browsers: number }>(path);
         const registration = await navigator.serviceWorker.getRegistration(SCOPE);
         const existing = await registration?.pushManager.getSubscription();
-        if (live) { setKey(value); setSubscribed(Boolean(existing)); }
+        if (live) { setKey(value); setSubscribed(Boolean(existing && state.subscribed_browsers > 0)); }
       }).catch(() => { if (live) setKey(null); });
     return () => { live = false; };
   }, [path, supported]);
@@ -44,7 +45,6 @@ export function BrowserAlertsToggle({ makerspaceId }: { makerspaceId: number }) 
       const existing = await registration.pushManager.getSubscription();
       if (subscribed && existing) {
         await staffRequest(path, { method: "DELETE", body: JSON.stringify({ endpoint: existing.endpoint }) });
-        await existing.unsubscribe();
         setSubscribed(false); setMessage(t`Browser notifications are off for this space.`);
       } else {
         if (await Notification.requestPermission() !== "granted") { setMessage(t`Your browser blocked notifications. Allow them in its site settings to turn this on.`); return; }

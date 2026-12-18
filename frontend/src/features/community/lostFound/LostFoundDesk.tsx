@@ -80,9 +80,9 @@ export function LostFoundDesk({ makerspaceId }: { makerspaceId: number }) {
           </div>
           {item.status === "found" ? <div className="flex flex-wrap items-center gap-2">
             {item.claim_requested_by ? <button type="button" className="desk-button-primary min-h-11" disabled={resolve.isPending || handOver.isPending}
-              aria-label={t`Hand ${item.description} to ${item.claim_requested_by_name}`} onClick={() => begin({ action: "handOver", item })}>{t`Hand over to ${item.claim_requested_by_name}`}</button> : null}
+              aria-label={t`Hand over to ${item.claim_requested_by_name}: ${item.description}`} onClick={() => begin({ action: "handOver", item })}>{t`Hand over to ${item.claim_requested_by_name}`}</button> : null}
             {item.claim_requested_by ? <button type="button" className="desk-button min-h-11" disabled={resolve.isPending || handOver.isPending}
-              aria-label={t`Decline the claim for ${item.description}`} onClick={() => begin({ action: "decline", item })}>{t`Decline claim`}</button> : null}
+              aria-label={t`Decline claim: ${item.description}`} onClick={() => begin({ action: "decline", item })}>{t`Decline claim`}</button> : null}
             <button type="button" className="desk-button min-h-11" aria-label={t`Hand over to someone else: ${item.description}`}
               disabled={resolve.isPending || handOver.isPending} onClick={() => { handOver.reset(); setVisitor({ id: item.id, name: "" }); }}>{t`Hand over to someone else`}</button>
             <button type="button" className="desk-button-ghost min-h-11" disabled={resolve.isPending || handOver.isPending}

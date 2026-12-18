@@ -17,7 +17,7 @@ export type StaffNotice = Omit<SpaceNotice, "label"> & {
 export type NoticeInput = {
   title: string; body: string; link_url: string; link_label: string; pinned: boolean; audience: NoticeAudience;
   /** Space wall clock, `YYYY-MM-DDTHH:MM` (no offset); the server reads it in the space's timezone. */
-  starts_local?: string; ends_local?: string; ends_at?: null;
+  starts_local?: string; starts_at?: string; ends_local?: string; ends_at?: null;
 };
 
 const json = (method: string, body?: unknown): RequestInit => ({ method, body: body === undefined ? undefined : JSON.stringify(body) });

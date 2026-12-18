@@ -34,7 +34,7 @@ export function FlowLayout({ title, subject, steps, current, onStepSelect, work,
     if (previous.current !== current) { workRef.current?.focus(); previous.current = current; }
   }, [current]);
   const busy = Boolean(pending || footer.next.pending || footer.back?.pending);
-  const cancel = () => { if (!busy) { if (leaveGuard) setConfirmLeave(true); else onCancel(); } };
+  const cancel = () => { if (!busy) { if (leaveGuard && !result) setConfirmLeave(true); else onCancel(); } };
   const blocked = query.state.status !== "ready" || query.isEmpty;
   const next = { ...footer.next, disabled: footer.next.disabled || blocked,
     disabledReason: blocked ? t`Wait until this step is ready.` : footer.next.disabledReason ?? (footer.next.disabled ? t`Complete this step before continuing.` : undefined) };
@@ -45,13 +45,13 @@ export function FlowLayout({ title, subject, steps, current, onStepSelect, work,
       : <PageHeader headingLevel={presentation === "dialog" ? 2 : 1} title={title} subtitle={subject} accentTitle={accentTitle} />}
     <div className={steps.length > 1 && !compact && !result ? "sw-flow-columns" : "grid min-w-0 gap-6"}>
       {!result ? <FlowSteps steps={steps} current={current} onStepSelect={onStepSelect} /> : null}
-      <div ref={workRef} tabIndex={-1} aria-label={steps.find(step => step.key === current)?.label ?? t`Work panel`}
+      <div ref={workRef} role="group" tabIndex={-1} aria-label={steps.find(step => step.key === current)?.label ?? t`Work panel`}
         className="min-w-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
         <QueryContent {...query}><Card>{result ? <ResultPanel {...result} /> : work}</Card></QueryContent>
         {error ? <div className="mt-4" role="alert"><Callout {...error} /></div> : null}
         {next.disabled && next.disabledReason && !result ? <p className="mt-4 text-sm text-muted">{next.disabledReason}</p> : null}
         <div className="sw-sticky-footer mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-panel pt-4">
-          <ActionControl action={{ label: t`Cancel`, onClick: cancel, disabled: busy }} />
+          <ActionControl action={{ label: result ? t`Done` : t`Cancel`, onClick: cancel, disabled: busy }} />
           {!result ? <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
             {footer.back ? <ActionControl action={footer.back} /> : null}<ActionControl primary action={next} />
           </div> : null}

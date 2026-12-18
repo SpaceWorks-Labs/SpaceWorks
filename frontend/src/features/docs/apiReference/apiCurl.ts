@@ -15,8 +15,8 @@ export function buildCurl(operation: ApiOperation, schemas: Schemas, origin: str
   const url = `${origin.replace(/\/+$/, "")}${path}${query.length ? `?${query.join("&")}` : ""}`;
   const lines = [`curl -X ${operation.method} ${quote(url)}`];
   if (!operation.anonymous) {
-    if (operation.security.some(name => BEARER.includes(name))) lines.push(`-H ${quote("Authorization: Bearer $SPACEWORKS_TOKEN")}`);
-    else if (operation.security.includes("PublishableKey")) lines.push(`-H ${quote("X-Publishable-Key: $SPACEWORKS_PUBLISHABLE_KEY")}`);
+    if (operation.security.some(name => BEARER.includes(name))) lines.push(`-H "Authorization: Bearer $SPACEWORKS_TOKEN"`);
+    else if (operation.security.includes("PublishableKey")) lines.push(`-H "X-Publishable-Key: $SPACEWORKS_PUBLISHABLE_KEY"`);
   }
   operation.parameters.filter(param => param.in === "header" && param.required)
     .forEach(param => lines.push(`-H ${quote(`${param.name}: <${param.name}>`)}`));

@@ -13,6 +13,8 @@ fail() {
 validate_js_string() {
   name="$1"
   value="$2"
+  case "$value" in *'
+'*) fail "$name contains unsafe characters" ;; esac
   if printf '%s' "$value" | grep -q '[[:cntrl:]"\\`<>]'; then
     fail "$name contains unsafe characters"
   fi
@@ -34,9 +36,9 @@ validate_tenant_token() {
   if [ "$token_len" -gt 256 ]; then
     fail "TENANT_TOKEN must be 256 characters or fewer"
   fi
-  if [ -n "$value" ] && ! printf '%s' "$value" | grep -Eq '^[A-Za-z0-9._:-]+$'; then
-    fail "TENANT_TOKEN may only contain letters, numbers, dot, underscore, colon, and dash"
-  fi
+  case "$value" in
+    *[!A-Za-z0-9._:-]*) fail "TENANT_TOKEN may only contain letters, numbers, dot, underscore, colon, and dash" ;;
+  esac
 }
 
 api_url="${TENANT_API_URL:-${VITE_API_URL:-/api}}"

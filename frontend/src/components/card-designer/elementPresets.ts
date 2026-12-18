@@ -4,7 +4,7 @@
 import { t } from "@lingui/core/macro";
 
 import type { CardDocument, Layer, Side, SideName } from "./cardTypes";
-import { round1 } from "./cardGeometry";
+import { round1, SAFE_AREA_MM } from "./cardGeometry";
 import { MAX_LAYERS, newLayer } from "./designDocument";
 import { groupLayers } from "./selection";
 
@@ -100,7 +100,7 @@ export const PRESETS: Preset[] = [
 ];
 
 export const presetContext = (document: CardDocument, sideName: SideName): PresetContext =>
-  ({ side: document[sideName], stock: document.stock, safe: document.guides?.safe_mm ?? 3 });
+  ({ side: document[sideName], stock: document.stock, safe: document.guides?.safe_mm ?? SAFE_AREA_MM });
 
 /** Add a preset to a side as ONE edit: its layers on top, grouped when there are several. Refused (document unchanged, empty
  *  ids) when the side could not hold them all. */

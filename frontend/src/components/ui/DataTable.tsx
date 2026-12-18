@@ -30,7 +30,7 @@ const PHONE_CELL: Record<PhoneRole | "actions" | "select", string> = {
 type SortState = { key: string; direction: "asc" | "desc" };
 
 export type DataTableProps<T> = {
-  columns: DataTableColumn<T>[]; data: T[]; getRowId?: (row: T) => Key; selectedIds?: Key[];
+  columns: DataTableColumn<T>[]; data: T[]; getRowId?: (row: T) => Key; getRowLabel?: (row: T) => string; selectedIds?: Key[];
   onSelectionChange?: (ids: Key[]) => void; loading?: boolean; emptyTitle?: string; emptyDescription?: string; emptyAction?: ReactNode;
   /** Retained for callers: the loading state is the box loader, which needs no column count. */
   skeletonCols?: number;
@@ -44,6 +44,7 @@ export function DataTable<T>({
   columns,
   data,
   getRowId = defaultGetRowId,
+  getRowLabel,
   selectedIds,
   onSelectionChange,
   loading = false,
@@ -66,8 +67,6 @@ export function DataTable<T>({
   const chosen = listState?.values.columns?.split(",") ?? [];
   const filtered = columns.filter(column => chosen.includes(column.key));
   const visibleColumns = filtered.length ? filtered : columns;
-  // A sortable column without a text header falls back to its key as words ("created_at" -> "Created at").
-  const humanKey = (key: string) => key.replace(/[_-]+/g, " ").trim().replace(/^\w/, letter => letter.toUpperCase());
   const columnLabels = new Map(visibleColumns.map(column => [column.key, headerText(column.header)]));
   const cellPadding = listState?.values.density === "compact" ? "px-3 py-1" : "px-3 py-2";
   // Phones read rows as stacked cards: only interactive headers (sort, select all) stay visible.
@@ -129,7 +128,7 @@ export function DataTable<T>({
                 scope="col"
               >
                 {column.sortable ? (
-                  <button type="button" aria-label={columnLabels.get(column.key) ? undefined : humanKey(column.key)} className="inline-flex min-h-11 min-w-11 items-center gap-1 rounded-control font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" onClick={() => toggleSort(column)}>
+                  <button type="button" aria-label={columnLabels.get(column.key) ? undefined : t`Sort column`} className="inline-flex min-h-11 min-w-11 items-center gap-1 rounded-control font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" onClick={() => toggleSort(column)}>
                     {column.header}
                     <Icon name={sort?.key === column.key ? sort.direction === "asc" ? "ArrowUp" : "ArrowDown" : "ArrowUpDown"} className="h-4 w-4" />
                   </button>
@@ -148,11 +147,12 @@ export function DataTable<T>({
           ) : (
             sortedData.map((row) => {
               const id = getRowId(row);
+              const rowLabel = selectionEnabled ? getRowLabel?.(row) : undefined;
               return (
                 <tr role="row" key={id} className={`m-3 block min-w-0 max-md:grid max-md:grid-cols-[auto_auto_minmax(0,1fr)] max-md:gap-y-1 max-md:p-3 rounded-xl border border-line md:m-0 md:table-row md:rounded-none md:border-x-0 md:border-t-0 md:last:border-b-0 ${selectedSet.has(id) ? "bg-accent-soft" : "hover:bg-hover"}`}>
                   {selectionEnabled ? (
                     <td role="cell" className={`block px-3 py-2 md:table-cell ${PHONE_CELL.select}`}>
-                      <label className="inline-flex min-h-11 min-w-11 items-center justify-center"><input className="h-4 w-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" type="checkbox" aria-label={t`Select row ${String(id)}`} checked={selectedSet.has(id)} onChange={(event) => changeRow(id, event.target.checked)} /></label>
+                      <label className="inline-flex min-h-11 min-w-11 items-center justify-center"><input className="h-4 w-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" type="checkbox" aria-label={rowLabel ? t`Select ${rowLabel}` : t`Select row ${String(id)}`} checked={selectedSet.has(id)} onChange={(event) => changeRow(id, event.target.checked)} /></label>
                     </td>
                   ) : null}
                   {visibleColumns.map((column, index) => {

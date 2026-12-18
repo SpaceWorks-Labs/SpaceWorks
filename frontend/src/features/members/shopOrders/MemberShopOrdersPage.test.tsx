@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Link, MemoryRouter, Route, Routes, useParams } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TenantProvider } from "../../../lib/tenant";
 import { listMemberShopOrders } from "../../shop/shopApi";
@@ -8,19 +8,43 @@ import { MemberShopOrdersPage } from "./MemberShopOrdersPage";
 
 const tenant = vi.hoisted(() => ({ bootstrap: undefined as { modules: string[]; features: string[] } | undefined }));
 vi.mock("../../events/ticketing/MemberOrdersPage", () => ({
-  useMemberSpace: () => ({ makerspaceId: 3, makerspaceSlug: "workshop", loading: false, bootstrap: tenant.bootstrap }),
+  useMemberSpace: () => {
+    const { slug = "workshop" } = useParams();
+    return { makerspaceId: slug === "studio" ? 4 : 3, makerspaceSlug: slug, loading: false, bootstrap: tenant.bootstrap };
+  },
 }));
 vi.mock("../../shop/shopApi", async (original) => ({ ...await original<typeof import("../../shop/shopApi")>(), listMemberShopOrders: vi.fn() }));
 vi.mock("./MemberShopOrderDetail", () => ({ MemberShopOrderDetail: ({ orderId, backHref }: { orderId: number; backHref: string }) => <a href={backHref}>Back from order {orderId}</a> }));
 
 function show() {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <MemoryRouter initialEntries={["/m/workshop/member/shop-orders"]}><TenantProvider><Routes>
+    <MemoryRouter initialEntries={["/m/workshop/member/shop-orders"]}><TenantProvider>
+      <Link to="/m/studio/member/shop-orders">Studio orders</Link><Routes>
       <Route path="/m/:slug/member/shop-orders/:orderId?" element={<MemberShopOrdersPage />} />
     </Routes></TenantProvider></MemoryRouter></QueryClientProvider>);
 }
 beforeEach(() => { vi.resetAllMocks(); tenant.bootstrap = undefined; });
 describe("member shop orders navigation", () => {
+  it("does not render the previous space's order as a link in the new space", async () => {
+    type Orders = Awaited<ReturnType<typeof listMemberShopOrders>>;
+    let finish!: (data: Orders) => void;
+    vi.mocked(listMemberShopOrders).mockImplementation(spaceId => spaceId === 4
+      ? new Promise(resolve => { finish = resolve; })
+      : Promise.resolve({ count: 1, next: null, previous: null, results: [
+        { id: 11, status: "paid", channel: "online", space_name: "Workshop", currency: "INR",
+          subtotal: "10.00", discount_total: "0.00", total: "10.00", tax_total: "0.00", amount_due: "0.00",
+          pickup_code: "SHOP11", pickup_at: "2026-11-02T00:00:00Z", pickup_event_title: "", pickup_requires_staff_confirmation: false,
+          created_at: "2026-11-01T00:00:00Z", paid_at: "2026-11-01T00:00:00Z", expires_at: null,
+          ready_at: null, collected_at: null, closed_at: null, lines: [], returns: [] },
+      ] }));
+    show();
+    expect(await screen.findByRole("link", { name: /Order #11/ })).toHaveAttribute("href", "/m/workshop/member/shop-orders/11");
+    fireEvent.click(screen.getByRole("link", { name: "Studio orders" }));
+    await waitFor(() => expect(listMemberShopOrders).toHaveBeenCalledWith(4, 1));
+    expect(screen.queryByRole("link", { name: /Order #11/ })).toBeNull();
+    finish({ count: 0, next: null, previous: null, results: [] });
+    expect(await screen.findByText("You have no shop orders yet.")).toBeVisible();
+  });
   it("provides tenant-aware member and shop links in the empty state", async () => {
     vi.mocked(listMemberShopOrders).mockResolvedValue({ count: 0, results: [], next: null, previous: null });
     show(); await screen.findByText("You have no shop orders yet.");

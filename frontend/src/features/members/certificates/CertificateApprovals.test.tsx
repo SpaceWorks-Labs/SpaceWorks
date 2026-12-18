@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CertificateApprovals } from './CertificateApprovals';
-import { memberRequest, memberRequestBlob } from '../../../lib/api';
+import { memberRequest, memberRequestBlob, StructuredApiError } from '../../../lib/api';
 
 vi.mock('../../../lib/api', async original => ({ ...await original<typeof import('../../../lib/api')>(), memberRequest: vi.fn(), memberRequestBlob: vi.fn() }));
 
@@ -63,4 +63,15 @@ describe('CertificateApprovals screen (EP-46)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
     expect((await screen.findByRole('alert')).textContent).toContain('Design changed');
   });
+});
+
+it("shows a retry for a certificate preview failure", async () => {
+  vi.mocked(memberRequest).mockResolvedValue([row()]);
+  vi.mocked(memberRequestBlob).mockRejectedValueOnce(new StructuredApiError(503, { code: "service_unavailable" }))
+    .mockResolvedValueOnce(new Blob(["pdf"]));
+  mount();
+  fireEvent.click(await screen.findByRole("button", { name: "Review design" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the certificate design.");
+  fireEvent.click(screen.getByRole("button", { name: /retry|try again/i }));
+  expect(await screen.findByTitle("Certificate design for Maker Fair")).toBeVisible();
 });

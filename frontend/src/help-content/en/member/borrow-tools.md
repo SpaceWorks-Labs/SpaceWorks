@@ -5,7 +5,7 @@ order: 50
 keywords: borrow, loan, request, catalogue, item, pickup, collect, waitlist, notify, withdraw, renew, due date
 modules: request_workflow
 ---
-The space's **Inventory** page lists everything it lends, with live availability.
+The space's **Inventory** page lists its public items. Each item shows the availability the space has chosen to share.
 
 ## Ask to borrow
 
@@ -13,11 +13,12 @@ The space's **Inventory** page lists everything it lends, with live availability
 2. Press **+** on each item you need. It goes into **Your request** (on a phone, **Review request**).
 3. Describe what it's for under **Request purpose**.
 4. If the space asks, choose **When will you collect?**
-5. Press **Submit request**. You see **Request submitted**.
+5. If the space uses contact details for borrowing, enter your name, phone and email. Press **Email me a code** and enter it in **Email code**. This step applies even if you are signed in. Only staff see your phone and email.
+6. Press **Submit request**. You see **Request submitted**.
 
 ![Screenshot: the Inventory page with the Your request card](screenshot:member-borrow-request)
 
-Staff review each request. When it's accepted, collect it at the desk: staff scan the box and take a photo as they hand it over. Some spaces let an uncollected request expire after its pickup window.
+Staff review each request. Follow an account-based request in **Borrowing history**. For a request made with contact details, staff will contact you by email or phone. When the request is accepted, collect it at the desk. Staff scan the box and take a photo as they hand it over. Some spaces let an uncollected request expire after its pickup window.
 
 ## Your borrowing history
 
@@ -51,6 +52,6 @@ You can't renew if someone else is waiting for the item or your membership has l
 
 ## Returning
 
-Bring it back to the desk. Staff take a return photo and a note before the loan closes. Returns are never refused.
+Bring it back to the desk. Staff take a return photo and a note before the loan closes. A membership that has lapsed or been paused still allows returns.
 
-> **Who can do this:** active members (or any signed-in account where the space has no memberships). You need the space's waiver accepted, and some spaces also need you checked in.
+> **Who can do this:** a space with membership requires an active membership and any waiver, current term or check-in it asks for. A space with member accounts and no membership programme accepts active signed-in accounts. A space without member accounts uses the contact-details steps above.

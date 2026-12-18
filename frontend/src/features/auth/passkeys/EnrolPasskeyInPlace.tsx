@@ -35,6 +35,6 @@ export function EnrolPasskeyInPlace() {
   return <div className="grid gap-2">
     <div><button type="button" className="desk-button-primary min-h-11 gap-2" disabled={add.isPending} aria-busy={add.isPending || undefined}
       onClick={() => add.mutate()}><Fingerprint aria-hidden="true" size={20} />{add.isPending ? <><BoxArt size={16} mono />{t`Waiting for your device…`}</> : t`Add a passkey now`}</button></div>
-    {add.error && !isPasskeyCancelled(add.error) ? <ErrorText message={authErrorMessage(add.error, "Couldn't add a passkey. Try again, or set up an authenticator app.")} /> : null}
+    {add.error && !isPasskeyCancelled(add.error) ? <ErrorText message={authErrorMessage(add.error, t`Couldn't add a passkey. Try again, or set up an authenticator app.`)} /> : null}
   </div>;
 }

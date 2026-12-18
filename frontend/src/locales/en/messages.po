@@ -10,12 +10,221 @@ msgstr ""
 msgid "Search table"
 msgstr "Search table"
 
+#. js-lingui-explicit-id
+msgid "file_preview.mesh"
+msgstr "3D model"
+
+#. js-lingui-explicit-id
+msgid "api.error.kit_count_out_of_range"
+msgstr "A count is more than this kit holds. Check each count against the kit list."
+
+#. js-lingui-explicit-id
+msgid "offline.dc3f4eadbc42"
+msgstr "A return remark is required."
+
+#. js-lingui-explicit-id
+msgid "offline.aac5f60fd9e3"
+msgstr "Acknowledge this handover's queue before replacing its work package."
+
+#. js-lingui-explicit-id
+msgid "offline.d996a88612b6"
+msgstr "Capture a valid, bounded evidence photo first."
+
+#. js-lingui-explicit-id
+msgid "offline.ff5d557d7982"
+msgstr "Close older tabs to enable offline storage."
+
+#. js-lingui-explicit-id
+msgid "api.error.kit_checklist_required"
+msgstr "Count each kit component before you continue."
+
+#. js-lingui-explicit-id
+msgid "file_preview.drawing"
+msgstr "Drawing"
+
+#. js-lingui-explicit-id
+msgid "offline.fd513aacf994"
+msgstr "Encrypted photo queue limit reached (100 MiB). Nothing was dropped."
+
+#. js-lingui-explicit-id
+msgid "file_preview.image"
+msgstr "Image"
+
+#. js-lingui-explicit-id
+msgid "api.error.inventory_unauthorized"
+msgstr "Inventory client is not authorized"
+
+#. js-lingui-explicit-id
+msgid "api.error.inventory_unavailable"
+msgstr "Inventory service is unavailable"
+
+#. js-lingui-explicit-id
+msgid "api.error.makerspace_not_found"
+msgstr "Makerspace not found"
+
+#. js-lingui-explicit-id
+msgid "offline.298c67a7fe65"
+msgstr "Offline evidence is missing."
+
+#. js-lingui-explicit-id
+msgid "offline.cc6572c83c91"
+msgstr "Offline key is missing. Reconnect to load the handover."
+
+#. js-lingui-explicit-id
+msgid "offline.73b6c75a9ca8"
+msgstr "Offline queue integrity check failed."
+
+#. js-lingui-explicit-id
+msgid "offline.8f17b4376e28"
+msgstr "Offline replay is unavailable on this browser."
+
+#. js-lingui-explicit-id
+msgid "offline.a2283dc52a9b"
+msgstr "Offline storage is unavailable. Continue online on this browser."
+
+#. js-lingui-explicit-id
+msgid "offline.675f049d1b10"
+msgstr "Offline work expired."
+
+#. js-lingui-explicit-id
+msgid "offline.3a724a783232"
+msgstr "Offline work is limited to this loaded handover."
+
+#. js-lingui-explicit-id
+msgid "api.error.platform_rail_limit"
+msgstr "Online payment through the platform is paused for this space until next month. This charge can still be paid at the desk, or online if the space uses its own payment account."
+
+#. js-lingui-explicit-id
+msgid "offline.c8007099c2f5"
+msgstr "Queue limit reached (50). Reconnect before capturing more work."
+
+#. js-lingui-explicit-id
+msgid "offline.edd46381338f"
+msgstr "Reconnect to obtain an offline-capable operator lease."
+
+#. js-lingui-explicit-id
+msgid "offline.e383979a142c"
+msgstr "Reconnect to unlock and load this handover."
+
+#. js-lingui-explicit-id
+msgid "api.error.request_failed"
+msgstr "Request failed ({status})"
+
+#. js-lingui-explicit-id
+msgid "api.error.notification_channel_disabled"
+msgstr "Room notifications are switched off for this channel."
+
+#. js-lingui-explicit-id
+msgid "api.error.version_conflict"
+msgstr "Someone changed this while you were editing, so it was not saved. The latest version is loaded now: check it, then save again."
+
+#. js-lingui-explicit-id
+msgid "offline.447fc58a3398"
+msgstr "Storage transaction aborted."
+
+#. js-lingui-explicit-id
+msgid "api.error.kit_count_mismatch"
+msgstr "The counts don't match this kit's component list. Count each listed component once and try again."
+
+#. js-lingui-explicit-id
+msgid "api.error.notification_quota"
+msgstr "The daily notification limit has been reached. Try again after the allowance resets."
+
+#. js-lingui-explicit-id
+msgid "offline.dc24a771fe3d"
+msgstr "The offline roster expired. Download it again."
+
+#. js-lingui-explicit-id
+msgid "offline.aa0465c018ad"
+msgstr "This browser cannot retain encrypted offline work."
+
+#. js-lingui-explicit-id
+msgid "offline.5927d18dcb8c"
+msgstr "This handover expired before capture completed."
+
+#. js-lingui-explicit-id
+msgid "offline.c4cf0f830fb6"
+msgstr "This handover has expired. Reconnect and load it again."
+
+#. js-lingui-explicit-id
+msgid "offline.8636b43f045d"
+msgstr "This handover needs staff resolution before more work can be queued."
+
+#. js-lingui-explicit-id
+msgid "api.error.not_found_concealed"
+msgstr "This item doesn't exist or you can't access it."
+
+#. js-lingui-explicit-id
+msgid "api.error.kit_component_keys_conflict"
+msgstr "This kit's component list changed. Scan the tool again to load the current list."
+
+#. js-lingui-explicit-id
+msgid "offline.183f6fff829e"
+msgstr "This lease cannot queue that operation."
+
+#. js-lingui-explicit-id
+msgid "api.error.organization_not_approved"
+msgstr "This organization cannot currently grant access. Contact the organization for help."
+
+#. js-lingui-explicit-id
+msgid "api.error.platform_wallet_limit"
+msgstr "This space has added as many wallet passes through the platform this month as it may. Your card still works in the app; try adding it to your wallet again next month."
+
+#. js-lingui-explicit-id
+msgid "api.error.event_quota"
+msgstr "This space has created as many events this month as the platform operator allows. Existing events are not affected; new ones can be created again next month, or once the limit is raised."
+
+#. js-lingui-explicit-id
+msgid "api.error.plan_limit"
+msgstr "This space has reached a limit of its hosting plan. A Space Manager can review the plan under Usage & limits."
+
+#. js-lingui-explicit-id
+msgid "api.error.quota_generic"
+msgstr "This space has reached a monthly limit set by the platform operator. Nothing that already exists is affected, and existing charges can still be paid."
+
+#. js-lingui-explicit-id
+msgid "api.error.payment_quota"
+msgstr "This space has reached its monthly limit for new paid transactions. Charges that already exist can still be paid, online or at the desk."
+
+#. js-lingui-explicit-id
+msgid "api.error.booking_quota"
+msgstr "This space has taken as many bookings this month as the platform operator allows. Existing bookings are not affected; new ones open again next month, or once the limit is raised."
+
+#. js-lingui-explicit-id
+msgid "api.error.space_suspended"
+msgstr "This space is paused by the platform operator. Nothing can be changed until it reopens."
+
+#. js-lingui-explicit-id
+msgid "api.error.space_read_only"
+msgstr "This space is read-only: you can view and export, but nothing new can be created."
+
+#. js-lingui-explicit-id
+msgid "file_preview.toolpath"
+msgstr "Toolpath seen from above"
+
+#. js-lingui-explicit-id
+msgid "api.error.inventory_load_failed"
+msgstr "Unable to load inventory"
+
+#. js-lingui-explicit-id
+msgid "api.error.not_found"
+msgstr "We could not find that. It may have been removed, or it belongs to a space you have not joined."
+
+#. js-lingui-explicit-id
+msgid "api.error.network"
+msgstr "We couldn't reach the server. Check your connection, then try again."
+
+#. js-lingui-explicit-id
+msgid "api.error.token_limit"
+msgstr "You have reached the limit for active tokens. Revoke an existing token before creating another."
+
+#. js-lingui-explicit-id
+msgid "api.error.offline"
+msgstr "You're offline. Reconnect, then try again."
+
 #. placeholder {0}: steps.length
 msgid " — {done} of {0} done"
 msgstr " — {done} of {0} done"
-
-msgid " — complete"
-msgstr " — complete"
 
 #. placeholder {0}: row.makerspace_id
 msgid " — Makerspace {0}"
@@ -163,7 +372,7 @@ msgstr " · checked in {0}"
 msgid " · Checked out"
 msgstr " · Checked out"
 
-#. placeholder {0}: formatDateTime(event.effective_registration_cutoff_at)
+#. placeholder {0}: formatEventDateTime(event.effective_registration_cutoff_at, timeZone)
 msgid " · Closes {0}"
 msgstr " · Closes {0}"
 
@@ -351,9 +560,6 @@ msgstr " · Replaced by a correction"
 msgid " · replacement {0}"
 msgstr " · replacement {0}"
 
-msgid " · Required"
-msgstr " · Required"
-
 #. placeholder {0}: formatDate(bank.period_ends_at)
 #. placeholder {0}: formatDate(data.period_ends_at)
 msgid " · resets {0}"
@@ -406,9 +612,6 @@ msgstr " · Status since "
 msgid " · stops by itself after {maxMinutes} min, at check-out or at closing time"
 msgstr " · stops by itself after {maxMinutes} min, at check-out or at closing time"
 
-msgid " · Synced across your devices"
-msgstr " · Synced across your devices"
-
 #. placeholder {0}: row.zone.table
 msgid " · Table {0}"
 msgstr " · Table {0}"
@@ -419,9 +622,7 @@ msgstr " · through a pay link"
 msgid " · until "
 msgstr " · until "
 
-#. placeholder {0}: date(entry.until)
 #. placeholder {0}: new Date(item.expires_at).toLocaleString(formatLocale())
-#. placeholder {0}: when(rule.ends_at)
 msgid " · until {0}"
 msgstr " · until {0}"
 
@@ -442,10 +643,6 @@ msgstr " · Waitlist {0}"
 
 msgid " · Winner"
 msgstr " · Winner"
-
-#. placeholder {0}: passkey.rp_id
-msgid " · Works only on {0}"
-msgstr " · Works only on {0}"
 
 #. placeholder {0}: info.plan_name
 msgid " ({0})"
@@ -518,9 +715,6 @@ msgstr " (save to use it)"
 msgid " (section hidden)"
 msgstr " (section hidden)"
 
-msgid " (sensitive · optional)"
-msgstr " (sensitive · optional)"
-
 msgid " (shown once): "
 msgstr " (shown once): "
 
@@ -558,9 +752,6 @@ msgstr " A broken explicit transport fails without switching provider."
 msgid " Active"
 msgstr " Active"
 
-msgid " Add a few so people can see the place before they book."
-msgstr " Add a few so people can see the place before they book."
-
 msgid " Add criterion"
 msgstr " Add criterion"
 
@@ -569,9 +760,6 @@ msgstr " Admission conditions apply when you claim."
 
 msgid " after that, until the term ends"
 msgstr " after that, until the term ends"
-
-msgid " All checks passed"
-msgstr " All checks passed"
 
 msgid " and "
 msgstr " and "
@@ -610,9 +798,6 @@ msgstr " can be picked as an audience."
 msgid " Can collect now."
 msgstr " Can collect now."
 
-msgid " Card numbers that are not all digits print nothing in this type."
-msgstr " Card numbers that are not all digits print nothing in this type."
-
 msgid " Certificates that print a signature wait until that signatory approves the design they appear on. Each signatory gets a notice and approves from their member area."
 msgstr " Certificates that print a signature wait until that signatory approves the design they appear on. Each signatory gets a notice and approves from their member area."
 
@@ -631,17 +816,8 @@ msgstr " Cleanup continues in bounded batches."
 msgid " Collect it within 14 days."
 msgstr " Collect it within 14 days."
 
-msgid " Copy (paste on either side)"
-msgstr " Copy (paste on either side)"
-
 msgid " Daily digest for optional emails"
 msgstr " Daily digest for optional emails"
-
-msgid " Delete"
-msgstr " Delete"
-
-msgid " Duplicate"
-msgstr " Duplicate"
 
 msgid " Email is off for this space."
 msgstr " Email is off for this space."
@@ -649,18 +825,12 @@ msgstr " Email is off for this space."
 msgid " Enable payment"
 msgstr " Enable payment"
 
-msgid " Exact preview"
-msgstr " Exact preview"
-
 msgid " for staff approval in Refunds. No money has moved yet."
 msgstr " for staff approval in Refunds. No money has moved yet."
 
 #. placeholder {0}: invite.plan_name
 msgid " for the {0} plan"
 msgstr " for the {0} plan"
-
-msgid " Group"
-msgstr " Group"
 
 msgid " hard places left"
 msgstr " hard places left"
@@ -670,9 +840,6 @@ msgstr " has no true italic face in the approved font kit, so italic is off. Use
 
 msgid " if you cancel today. Staff decide the final amount."
 msgstr " if you cancel today. Staff decide the final amount."
-
-msgid " Import a template file"
-msgstr " Import a template file"
 
 msgid " in queue"
 msgstr " in queue"
@@ -725,12 +892,6 @@ msgstr " Median wait about {0} hours."
 msgid " Members can tidy their photo's background on the server."
 msgstr " Members can tidy their photo's background on the server."
 
-msgid " MFA is required for this account."
-msgstr " MFA is required for this account."
-
-msgid " minor units"
-msgstr " minor units"
-
 msgid " new project notices"
 msgstr " new project notices"
 
@@ -744,9 +905,6 @@ msgstr " or "
 msgid " or reply STOP"
 msgstr " or reply STOP"
 
-msgid " Previous"
-msgstr " Previous"
-
 msgid " Prices are makerspace-specific and use the default currency shown beside each amount."
 msgstr " Prices are makerspace-specific and use the default currency shown beside each amount."
 
@@ -755,9 +913,6 @@ msgstr " Projects tied at the cutoff are all included."
 
 msgid " Quotes are fixed at registration."
 msgstr " Quotes are fixed at registration."
-
-msgid " Remove"
-msgstr " Remove"
 
 #. placeholder {0}: index + 1
 msgid " Remove criterion {0}"
@@ -787,12 +942,6 @@ msgstr " stops signing in. Its roles and history live in this account."
 msgid " stops working at the door and on the check page, and its photo is deleted."
 msgstr " stops working at the door and on the check page, and its photo is deleted."
 
-msgid " Templates"
-msgstr " Templates"
-
-msgid " The desk code is the same private code as the desk QR, for barcode scanners at the desk."
-msgstr " The desk code is the same private code as the desk QR, for barcode scanners at the desk."
-
 msgid " The first sweep will continue in bounded batches."
 msgstr " The first sweep will continue in bounded batches."
 
@@ -805,14 +954,8 @@ msgstr " The preview prints a sample recipient."
 msgid " The price shown is the price used; staff confirm any charge."
 msgstr " The price shown is the price used; staff confirm any charge."
 
-msgid " the workshop logbook"
-msgstr " the workshop logbook"
-
 msgid " Then preview again; assigning uses the same seed."
 msgstr " Then preview again; assigning uses the same seed."
-
-msgid " This card is too narrow for it: use a landscape or larger card."
-msgstr " This card is too narrow for it: use a landscape or larger card."
 
 msgid " This creates a permanent receipt."
 msgstr " This creates a permanent receipt."
@@ -832,28 +975,11 @@ msgstr " to my Saved details"
 msgid " to read this résumé for recruiting. I can revoke access at any time."
 msgstr " to read this résumé for recruiting. I can revoke access at any time."
 
-msgid " to the space's Telegram bot (done)."
-msgstr " to the space's Telegram bot (done)."
-
 msgid " to the space's Telegram bot."
 msgstr " to the space's Telegram bot."
 
 msgid " to use your account."
 msgstr " to use your account."
-
-msgid " Turn the card sideways"
-msgstr " Turn the card sideways"
-
-msgid " Ungroup"
-msgstr " Ungroup"
-
-msgid " unlocked layers"
-msgstr " unlocked layers"
-
-#. placeholder {0}: data.per_page
-#. placeholder {1}: PAPER_LABEL[data.paper]
-msgid " Up to {0} cards fit on each {1} sheet."
-msgstr " Up to {0} cards fit on each {1} sheet."
 
 msgid " visits in the last 30 days · "
 msgstr " visits in the last 30 days · "
@@ -1229,9 +1355,17 @@ msgstr "{0, plural, one {# machine} other {# machines}} across {1, plural, one {
 msgid "{0, plural, one {# match} other {# matches}}"
 msgstr "{0, plural, one {# match} other {# matches}}"
 
+#. placeholder {0}: visibleEvents.length
+msgid "{0, plural, one {# matching event} other {# matching events}}"
+msgstr "{0, plural, one {# matching event} other {# matching events}}"
+
 #. placeholder {0}: results.length
 msgid "{0, plural, one {# matching setting} other {# matching settings}}"
 msgstr "{0, plural, one {# matching setting} other {# matching settings}}"
+
+#. placeholder {0}: visibleSpaces.length
+msgid "{0, plural, one {# matching space} other {# matching spaces}}"
+msgstr "{0, plural, one {# matching space} other {# matching spaces}}"
 
 #. placeholder {0}: cards.length
 msgid "{0, plural, one {# member card} other {# member cards}}"
@@ -1300,6 +1434,10 @@ msgstr "{0, plural, one {# place released.} other {# places released.}}"
 msgid "{0, plural, one {# public event attended} other {# public events attended}}"
 msgstr "{0, plural, one {# public event attended} other {# public events attended}}"
 
+#. placeholder {0}: confirmLock?.pendingCount ?? 0
+msgid "{0, plural, one {# queued action is still on this device.} other {# queued actions are still on this device.}}"
+msgstr "{0, plural, one {# queued action is still on this device.} other {# queued actions are still on this device.}}"
+
 #. placeholder {0}: chosen.length
 msgid "{0, plural, one {# queued job selected.} other {# queued jobs selected.}}"
 msgstr "{0, plural, one {# queued job selected.} other {# queued jobs selected.}}"
@@ -1311,6 +1449,10 @@ msgstr "{0, plural, one {# record done} other {# records done}}"
 #. placeholder {0}: row.registration_count
 msgid "{0, plural, one {# registered} other {# registered}}"
 msgstr "{0, plural, one {# registered} other {# registered}}"
+
+#. placeholder {0}: query.data.count
+msgid "{0, plural, one {# resource} other {# resources}}"
+msgstr "{0, plural, one {# resource} other {# resources}}"
 
 #. placeholder {0}: stage.reviews_per_application
 #. placeholder {1}: stage.criteria.length
@@ -1338,6 +1480,10 @@ msgstr "{0, plural, one {# row} other {# rows}} · {1} MAC-valid · {2} in a ver
 #. placeholder {0}: client.scopes.length
 msgid "{0, plural, one {# scope} other {# scopes}}"
 msgstr "{0, plural, one {# scope} other {# scopes}}"
+
+#. placeholder {0}: selected.length
+msgid "{0, plural, one {# selected on this page} other {# selected on this page}}"
+msgstr "{0, plural, one {# selected on this page} other {# selected on this page}}"
 
 #. placeholder {0}: totals.sessions
 msgid "{0, plural, one {# session} other {# sessions}}"
@@ -1399,6 +1545,12 @@ msgstr "{0, plural, one {# unscored assignment replaced} other {# unscored assig
 msgid "{0, plural, one {# upcoming date scheduled} other {# upcoming dates scheduled}}"
 msgstr "{0, plural, one {# upcoming date scheduled} other {# upcoming dates scheduled}}"
 
+#. placeholder {0}: colour.count
+#. placeholder {1}: sides(colour.hex)
+#. placeholder {2}: sides(colour.hex)
+msgid "{0, plural, one {# use on {1}} other {# uses on {2}}}"
+msgstr "{0, plural, one {# use on {1}} other {# uses on {2}}}"
+
 #. placeholder {0}: winner.votes
 msgid "{0, plural, one {# vote} other {# votes}}"
 msgstr "{0, plural, one {# vote} other {# votes}}"
@@ -1434,6 +1586,10 @@ msgstr "{0, plural, one {Assign to # space} other {Assign to # spaces}}"
 #. placeholder {0}: rules.min_files
 msgid "{0, plural, one {At least # file} other {At least # files}}"
 msgstr "{0, plural, one {At least # file} other {At least # files}}"
+
+#. placeholder {0}: result.changed
+msgid "{0, plural, one {Brand fonts applied to # text layer on the front and back.} other {Brand fonts applied to # text layers on the front and back.}}"
+msgstr "{0, plural, one {Brand fonts applied to # text layer on the front and back.} other {Brand fonts applied to # text layers on the front and back.}}"
 
 #. placeholder {0}: people.length
 msgid "{0, plural, one {Create # request} other {Create # requests}}"
@@ -1547,6 +1703,14 @@ msgstr "{0, plural, one {Send to # technician} other {Send to # technicians}}"
 msgid "{0, plural, one {Station locks in # second.} other {Station locks in # seconds.}}"
 msgstr "{0, plural, one {Station locks in # second.} other {Station locks in # seconds.}}"
 
+#. placeholder {0}: Math.ceil(challenge.expires_in / 60)
+msgid "{0, plural, one {This sign-in expires in # minute. Restart sign-in if it expires.} other {This sign-in expires in # minutes. Restart sign-in if it expires.}}"
+msgstr "{0, plural, one {This sign-in expires in # minute. Restart sign-in if it expires.} other {This sign-in expires in # minutes. Restart sign-in if it expires.}}"
+
+#. placeholder {0}: data.per_page
+msgid "{0, plural, one {Up to # card fits on each {paperLabel} sheet.} other {Up to # cards fit on each {paperLabel} sheet.}}"
+msgstr "{0, plural, one {Up to # card fits on each {paperLabel} sheet.} other {Up to # cards fit on each {paperLabel} sheet.}}"
+
 #. placeholder {0}: type.max_open_jobs
 msgid "{0, plural, one {Up to # open job per member.} other {Up to # open jobs per member.}}"
 msgstr "{0, plural, one {Up to # open job per member.} other {Up to # open jobs per member.}}"
@@ -1584,6 +1748,10 @@ msgstr "{0} - {1} available"
 #. placeholder {1}: newTag.trim()
 msgid "{0} - new unit {1}"
 msgstr "{0} - new unit {1}"
+
+#. placeholder {0}: step.label
+msgid "{0} — complete"
+msgstr "{0} — complete"
 
 #. placeholder {0}: dimension.name
 #. placeholder {0}: formatMoney(gift.amount, gift.currency)
@@ -1871,8 +2039,10 @@ msgstr "{0} ({1} available)"
 
 #. placeholder {0}: asset.asset_tag
 #. placeholder {0}: preset.label
+#. placeholder {0}: swatch.label
 #. placeholder {1}: assetStatusLabel(asset.status)
 #. placeholder {1}: preset.count
+#. placeholder {1}: swatch.hex
 msgid "{0} ({1})"
 msgstr "{0} ({1})"
 
@@ -1922,6 +2092,10 @@ msgstr "{0} (Grafana)"
 #. placeholder {0}: provider[0].toUpperCase() + provider.slice(1)
 msgid "{0} (HTTP)"
 msgstr "{0} (HTTP)"
+
+#. placeholder {0}: layerName(layer)
+msgid "{0} (locked)"
+msgstr "{0} (locked)"
 
 #. placeholder {0}: SAMPLE_LONG.name
 #. placeholder {0}: found.long
@@ -2001,6 +2175,12 @@ msgstr "{0} {1} · @{2} · user {3}"
 #. placeholder {0}: formatMoney(milliToMoney(total), currency)
 msgid "{0} {currency}"
 msgstr "{0} {currency}"
+
+#. placeholder {0}: progress.done
+#. placeholder {1}: progress.of
+#. placeholder {2}: progress.label
+msgid "{0} / {1} {2}"
+msgstr "{0} / {1} {2}"
 
 #. placeholder {0}: counts.registered + counts.attended
 #. placeholder {0}: event.registration_counts.registered + event.registration_counts.attended
@@ -2275,10 +2455,6 @@ msgstr "{0} could not be checked in -- the registration changed. Scan again to s
 msgid "{0} could not be checked in. Scan the card again."
 msgstr "{0} could not be checked in. Scan the card again."
 
-#. placeholder {0}: font.family
-msgid "{0} couldn't be fetched to the server."
-msgstr "{0} couldn't be fetched to the server."
-
 #. placeholder {0}: result.name
 msgid "{0} created."
 msgstr "{0} created."
@@ -2515,10 +2691,6 @@ msgstr "{0} invitations sent."
 msgid "{0} invited you to {1}"
 msgstr "{0} invited you to {1}"
 
-#. placeholder {0}: invite.inviter_name
-msgid "{0} invited you to host your makerspace on Space Works"
-msgstr "{0} invited you to host your makerspace on Space Works"
-
 #. placeholder {0}: group.dimension
 #. placeholder {1}: group.values.join(t` or `)
 msgid "{0} is {1}"
@@ -2709,17 +2881,9 @@ msgstr "{0} machine minutes"
 msgid "{0} matches"
 msgstr "{0} matches"
 
-#. placeholder {0}: visibleEvents.length
-msgid "{0} matching event(s)"
-msgstr "{0} matching event(s)"
-
 #. placeholder {0}: count.data.count
 msgid "{0} matching members"
 msgstr "{0} matching members"
-
-#. placeholder {0}: visibleSpaces.length
-msgid "{0} matching space(s)"
-msgstr "{0} matching space(s)"
 
 #. placeholder {0}: (bytes / 1_048_576).toFixed(1)
 #. placeholder {0}: formatNumber(value / 1_000_000, { maximumFractionDigits: 1 })
@@ -2762,11 +2926,9 @@ msgstr "{0} minimum (minutes)"
 msgid "{0} missing"
 msgstr "{0} missing"
 
-#. placeholder {0}: total.modules
-#. placeholder {1}: total.features
-#. placeholder {2}: total.reports
-msgid "{0} modules · {1} features · {2} reports"
-msgstr "{0} modules · {1} features · {2} reports"
+#. placeholder {0}: ruler.at_mm
+msgid "{0} mm"
+msgstr "{0} mm"
 
 #. placeholder {0}: keys.length
 msgid "{0} modules share one system. Six core modules always protect the handover workflow; the rest are optional. Switching a module off hides its surfaces and keeps its data. Deleting its rows is a separate superadmin action."
@@ -3103,10 +3265,6 @@ msgstr "{0} QR labels accumulated"
 msgid "{0} questions"
 msgstr "{0} questions"
 
-#. placeholder {0}: confirmLock?.pendingCount ?? 0
-msgid "{0} queued actions are still on this device."
-msgstr "{0} queued actions are still on this device."
-
 #. placeholder {0}: formatMoney(row.raised_amount ?? "0", row.currency)
 msgid "{0} raised"
 msgstr "{0} raised"
@@ -3241,6 +3399,7 @@ msgstr "{0} selected spaces"
 msgid "{0} sent to {name}."
 msgstr "{0} sent to {name}."
 
+#. placeholder {0}: layerName(layer)
 #. placeholder {0}: spec.label
 #. placeholder {0}: spec.title
 msgid "{0} settings"
@@ -3270,10 +3429,6 @@ msgstr "{0} SMS segment(s)"
 #. placeholder {0}: sponsorTierLabel(tier)
 msgid "{0} sponsors"
 msgstr "{0} sponsors"
-
-#. placeholder {0}: confirm.data!.detail
-msgid "{0} Staff screens need two-step sign-in within three days."
-msgstr "{0} Staff screens need two-step sign-in within three days."
 
 #. placeholder {0}: acting.row.makerspace_name
 msgid "{0} stays as it is. The note is recorded with the decision."
@@ -3393,17 +3548,9 @@ msgstr "{0} unpaid"
 msgid "{0} unread in total"
 msgstr "{0} unread in total"
 
-#. placeholder {0}: when ? `Staff screens lock on ${when}.` : "Staff screens lock soon."
-msgid "{0} Use an authenticator app or a passkey. Your member area keeps working."
-msgstr "{0} Use an authenticator app or a passkey. Your member area keeps working."
-
 #. placeholder {0}: limitLabel(row.key, row.label)
 msgid "{0} used"
 msgstr "{0} used"
-
-#. placeholder {0}: colour.count
-msgid "{0} uses"
-msgstr "{0} uses"
 
 #. placeholder {0}: role.name
 #. placeholder {1}: usage.used
@@ -3534,18 +3681,24 @@ msgid "{0}–{1} minutes; request at least {2} minutes ahead, up to {3} days ahe
 msgstr "{0}–{1} minutes; request at least {2} minutes ahead, up to {3} days ahead."
 
 #. placeholder {0}: item.label
-#. placeholder {1}: item.theme
-msgid "{0}, {1}, back"
-msgstr "{0}, {1}, back"
+msgid "{0}, dark, front"
+msgstr "{0}, dark, front"
+
+#. placeholder {0}: family.label
+msgid "{0}, landscape"
+msgstr "{0}, landscape"
 
 #. placeholder {0}: item.label
-#. placeholder {1}: item.theme
-msgid "{0}, {1}, front"
-msgstr "{0}, {1}, front"
+msgid "{0}, light, front"
+msgstr "{0}, light, front"
 
 #. placeholder {0}: layerLabel(layer)
 msgid "{0}, locked"
 msgstr "{0}, locked"
+
+#. placeholder {0}: family.label
+msgid "{0}, portrait"
+msgstr "{0}, portrait"
 
 #. placeholder {0}: award.prize_name
 #. placeholder {1}: award.rank
@@ -3887,6 +4040,9 @@ msgstr "{amount} a month"
 msgid "{amount} a year"
 msgstr "{amount} a year"
 
+msgid "{announced} of {total} checks met"
+msgstr "{announced} of {total} checks met"
+
 msgid "{approvedAhead, plural, one {# approved job ahead} other {# approved jobs ahead}}"
 msgstr "{approvedAhead, plural, one {# approved job ahead} other {# approved jobs ahead}}"
 
@@ -3918,6 +4074,9 @@ msgstr "{cards} on {sheets} (+ {backs})."
 
 msgid "{cards} on {sheets}."
 msgstr "{cards} on {sheets}."
+
+msgid "{changed, plural, one {Replaced # use of {source} with {target}. Undo takes it back in one step.} other {Replaced # uses of {source} with {target}. Undo takes it back in one step.}}"
+msgstr "{changed, plural, one {Replaced # use of {source} with {target}. Undo takes it back in one step.} other {Replaced # uses of {source} with {target}. Undo takes it back in one step.}}"
 
 msgid "{code} · {role} · Operate this {noun} →"
 msgstr "{code} · {role} · Operate this {noun} →"
@@ -3987,6 +4146,9 @@ msgstr "{count, plural, one {# space on this plan is above the new limits or use
 msgid "{count, plural, one {# submission is waiting for triage. Triage every submission of this stage before choosing.} other {# submissions are waiting for triage. Triage every submission of this stage before choosing.}}"
 msgstr "{count, plural, one {# submission is waiting for triage. Triage every submission of this stage before choosing.} other {# submissions are waiting for triage. Triage every submission of this stage before choosing.}}"
 
+msgid "{count, plural, one {# use of {hex}} other {# uses of {hex}}}"
+msgstr "{count, plural, one {# use of {hex}} other {# uses of {hex}}}"
+
 msgid "{count, plural, one {All # {title} article →} other {All # {title} articles →}}"
 msgstr "{count, plural, one {All # {title} article →} other {All # {title} articles →}}"
 
@@ -4016,6 +4178,12 @@ msgstr "{count} here now"
 
 msgid "{count} limited"
 msgstr "{count} limited"
+
+msgid "{count} of {total} {noun}"
+msgstr "{count} of {total} {noun}"
+
+msgid "{count} of {total} available"
+msgstr "{count} of {total} available"
 
 msgid "{count} open"
 msgstr "{count} open"
@@ -4153,6 +4321,9 @@ msgstr "{hours, plural, one {# hour ago} other {# hours ago}}"
 msgid "{hours, plural, one {# hour} other {# hours}}"
 msgstr "{hours, plural, one {# hour} other {# hours}}"
 
+msgid "{hours, plural, one {Doors open in # hour} other {Doors open in # hours}}"
+msgstr "{hours, plural, one {Doors open in # hour} other {Doors open in # hours}}"
+
 msgid "{hours, plural, one {In # hour} other {In # hours}}"
 msgstr "{hours, plural, one {In # hour} other {In # hours}}"
 
@@ -4177,6 +4348,9 @@ msgstr "{intervalMinutes, plural, one {# minute} other {# minutes}}"
 
 msgid "{invited, plural, one {# invitation to co-host an event.} other {# invitations to co-host an event.}}"
 msgstr "{invited, plural, one {# invitation to co-host an event.} other {# invitations to co-host an event.}}"
+
+msgid "{inviter} invited you to host your makerspace on Space Works"
+msgstr "{inviter} invited you to host your makerspace on Space Works"
 
 msgid "{issued} cards issued, {skipped} skipped."
 msgstr "{issued} cards issued, {skipped} skipped."
@@ -4247,8 +4421,14 @@ msgstr "{label} choices"
 msgid "{label} chosen, not yet published."
 msgstr "{label} chosen, not yet published."
 
+msgid "{label} copied."
+msgstr "{label} copied."
+
 msgid "{label} extends beyond the card edge."
 msgstr "{label} extends beyond the card edge."
+
+msgid "{label} hex"
+msgstr "{label} hex"
 
 msgid "{label} incoming webhook URL"
 msgstr "{label} incoming webhook URL"
@@ -4264,6 +4444,9 @@ msgstr "{label} needs full opacity for scanners to read it."
 msgid "{label} picker"
 msgstr "{label} picker"
 
+msgid "{label} progress"
+msgstr "{label} progress"
+
 msgid "{label} used"
 msgstr "{label} used"
 
@@ -4277,6 +4460,7 @@ msgid "{label}, zoomed in. Scroll to see all of it."
 msgstr "{label}, zoomed in. Scroll to see all of it."
 
 #. placeholder {0}: formatNumber(count)
+#. placeholder {0}: swatch.label
 msgid "{label}: {0}"
 msgstr "{label}: {0}"
 
@@ -4360,6 +4544,9 @@ msgstr "{maxAttempts, plural, one {This uses your only attempt.} other {This use
 msgid "{message} Your changes are kept on this device until it saves."
 msgstr "{message} Your changes are kept on this device until it saves."
 
+msgid "{min} to {max}"
+msgstr "{min} to {max}"
+
 msgid "{minutes, plural, one {# minute} other {# minutes}}"
 msgstr "{minutes, plural, one {# minute} other {# minutes}}"
 
@@ -4374,6 +4561,9 @@ msgstr "{minutes} min ago"
 
 msgid "{minutes} min left"
 msgstr "{minutes} min left"
+
+msgid "{modules} modules · {features} features · {reports} reports"
+msgstr "{modules} modules · {features} features · {reports} reports"
 
 msgid "{money} over"
 msgstr "{money} over"
@@ -4496,9 +4686,6 @@ msgstr "{name} works with the whole space again."
 msgid "{name}, {slug}, on GitHub (opens in a new tab)"
 msgstr "{name}, {slug}, on GitHub (opens in a new tab)"
 
-msgid "{name}, front"
-msgstr "{name}, front"
-
 msgid "{name}, group {group}"
 msgstr "{name}, group {group}"
 
@@ -4596,6 +4783,9 @@ msgstr "{percent} · At limit"
 msgid "{percent} · Near limit"
 msgstr "{percent} · Near limit"
 
+msgid "{picture} is removed from the space's library for every design. A picture still in use cannot be deleted."
+msgstr "{picture} is removed from the space's library for every design. A picture still in use cannot be deleted."
+
 msgid "{places, plural, one {# place} other {# places}}"
 msgstr "{places, plural, one {# place} other {# places}}"
 
@@ -4628,18 +4818,6 @@ msgstr "{rest} min"
 msgid "{reviewCount, plural, one {# session needs checking.} other {# sessions need checking.}}"
 msgstr "{reviewCount, plural, one {# session needs checking.} other {# sessions need checking.}}"
 
-msgid "{risk}Confirm with the passkey on this device, or a phone or security key that holds it."
-msgstr "{risk}Confirm with the passkey on this device, or a phone or security key that holds it."
-
-msgid "{risk}Enter one of the recovery codes you saved. Each code works once."
-msgstr "{risk}Enter one of the recovery codes you saved. Each code works once."
-
-msgid "{risk}Enter the code from your authenticator app."
-msgstr "{risk}Enter the code from your authenticator app."
-
-msgid "{risk}We emailed you a 6-digit code. It works once and expires after 10 minutes."
-msgstr "{risk}We emailed you a 6-digit code. It works once and expires after 10 minutes."
-
 msgid "{roles, plural, one {# staff role} other {# staff roles}}"
 msgstr "{roles, plural, one {# staff role} other {# staff roles}}"
 
@@ -4670,6 +4848,9 @@ msgstr "{screenshotCount, plural, one {# screenshot} other {# screenshots}}"
 msgid "{seconds, plural, one {second…} other {seconds…}}"
 msgstr "{seconds, plural, one {second…} other {seconds…}}"
 
+msgid "{seconds, plural, one {Too many attempts. Try again in # second.} other {Too many attempts. Try again in # seconds.}}"
+msgstr "{seconds, plural, one {Too many attempts. Try again in # second.} other {Too many attempts. Try again in # seconds.}}"
+
 msgid "{selectedCount} selected"
 msgstr "{selectedCount} selected"
 
@@ -4685,6 +4866,9 @@ msgstr "{singularLabel} already exists."
 
 msgid "{singularLabel} cannot be blank."
 msgstr "{singularLabel} cannot be blank."
+
+msgid "{size} mm"
+msgstr "{size} mm"
 
 msgid "{skipped} locked switches stay as they are."
 msgstr "{skipped} locked switches stay as they are."
@@ -5073,10 +5257,6 @@ msgstr "300 dpi PNG with {BLEED_MM} mm bleed, for online print services."
 msgid "300 dpi PNG with {bleedMm} mm bleed, for online print services."
 msgstr "300 dpi PNG with {bleedMm} mm bleed, for online print services."
 
-#. js-lingui-explicit-id
-msgid "file_preview.mesh"
-msgstr "3D model"
-
 msgid "3D model"
 msgstr "3D model"
 
@@ -5268,10 +5448,6 @@ msgstr "A cost is recorded as maintenance spending in the finance ledger."
 
 msgid "a count (one shared quantity)"
 msgstr "a count (one shared quantity)"
-
-#. js-lingui-explicit-id
-msgid "api.error.kit_count_out_of_range"
-msgstr "A count is more than this kit holds. Check each count against the kit list."
 
 msgid "A CSV merge takes at most 256 KB."
 msgstr "A CSV merge takes at most 256 KB."
@@ -5693,10 +5869,6 @@ msgstr "A required stage form is not complete"
 msgid "A restore replaces live deployment data. Review the archive and recovery kind before starting."
 msgstr "A restore replaces live deployment data. Review the archive and recovery kind before starting."
 
-#. js-lingui-explicit-id
-msgid "offline.dc3f4eadbc42"
-msgstr "A return remark is required."
-
 msgid "A reviewer adds a note and an optional expiry. A held application does not expire."
 msgstr "A reviewer adds a note and an optional expiry. A held application does not expire."
 
@@ -5723,6 +5895,9 @@ msgstr "A SAC code is 4 to 8 digits, or leave it blank."
 
 msgid "A saved revision uses this image, so it is kept."
 msgstr "A saved revision uses this image, so it is kept."
+
+msgid "A scan is still being checked. Scan this label again when it finishes."
+msgstr "A scan is still being checked. Scan this label again when it finishes."
 
 msgid "A scanner station at the desk keeps recording handovers through a dropped connection and catches up when it is back."
 msgstr "A scanner station at the desk keeps recording handovers through a dropped connection and catches up when it is back."
@@ -6525,10 +6700,6 @@ msgstr "Acknowledge eligibility correction"
 msgid "Acknowledge only after verifying no physical change. Review records no inventory change."
 msgstr "Acknowledge only after verifying no physical change. Review records no inventory change."
 
-#. js-lingui-explicit-id
-msgid "offline.aac5f60fd9e3"
-msgstr "Acknowledge this handover's queue before replacing its work package."
-
 msgid "Acknowledged, no change"
 msgstr "Acknowledged, no change"
 
@@ -6580,8 +6751,6 @@ msgstr "Actions"
 msgid "Actions across every space. Search by action or actor, filter by space, or keep platform-level rows only."
 msgstr "Actions across every space. Search by action or actor, filter by space, or keep platform-level rows only."
 
-#. placeholder {0}: asset.asset_tag
-#. placeholder {0}: booking.name
 #. placeholder {0}: card.name
 msgid "Actions for {0}"
 msgstr "Actions for {0}"
@@ -6905,6 +7074,9 @@ msgstr "Add a design for"
 msgid "Add a dimension such as Region or Skill level, then its values."
 msgstr "Add a dimension such as Region or Skill level, then its values."
 
+msgid "Add a few so people can see the place before they book."
+msgstr "Add a few so people can see the place before they book."
+
 msgid "Add a field"
 msgstr "Add a field"
 
@@ -7126,6 +7298,9 @@ msgstr "Add another walk-in"
 msgid "Add anything you are proud of. Link to proof if you have it."
 msgstr "Add anything you are proud of. Link to proof if you have it."
 
+msgid "Add at least one currency code."
+msgstr "Add at least one currency code."
+
 msgid "Add at least one design file this machine accepts."
 msgstr "Add at least one design file this machine accepts."
 
@@ -7203,6 +7378,9 @@ msgstr "Add credentials"
 
 msgid "Add criterion"
 msgstr "Add criterion"
+
+msgid "Add currency"
+msgstr "Add currency"
 
 msgid "Add custom colour"
 msgstr "Add custom colour"
@@ -7522,6 +7700,9 @@ msgstr "Add to calendar"
 msgid "Add to card"
 msgstr "Add to card"
 
+msgid "Add to card: {label}"
+msgstr "Add to card: {label}"
+
 msgid "Add to crew"
 msgstr "Add to crew"
 
@@ -7613,13 +7794,10 @@ msgstr "Add/reprint item QR"
 msgid "Added"
 msgstr "Added"
 
+#. placeholder {0}: date(passkey.created_at)
 #. placeholder {0}: formatDateTime(row.created_at)
 msgid "Added {0}"
 msgstr "Added {0}"
-
-#. placeholder {0}: date(passkey.created_at)
-msgid "Added {0} · "
-msgstr "Added {0} · "
 
 #. placeholder {0}: applied.consumables_added.length
 #. placeholder {1}: applied.consumables_skipped.length
@@ -8162,6 +8340,9 @@ msgstr "All current space managers"
 msgid "All destinations"
 msgstr "All destinations"
 
+msgid "All disputes"
+msgstr "All disputes"
+
 msgid "All documentation"
 msgstr "All documentation"
 
@@ -8373,6 +8554,9 @@ msgstr "Allow our project description in the public gallery"
 msgid "Allow pop-ups for this site to open the document."
 msgstr "Allow pop-ups for this site to open the document."
 
+msgid "Allow pop-ups to open your card preview."
+msgstr "Allow pop-ups to open your card preview."
+
 msgid "Allow public project title and description"
 msgstr "Allow public project title and description"
 
@@ -8432,9 +8616,6 @@ msgstr "Allowed browser origins"
 
 msgid "Allowed browser origins, one per line. Example: https://lab.example.com"
 msgstr "Allowed browser origins, one per line. Example: https://lab.example.com"
-
-msgid "Allowed currencies (ISO codes, comma separated)"
-msgstr "Allowed currencies (ISO codes, comma separated)"
 
 msgid "Allowed difference (tolerance)"
 msgstr "Allowed difference (tolerance)"
@@ -8586,9 +8767,12 @@ msgstr "Amount"
 
 #. placeholder {0}: currency.toUpperCase()
 #. placeholder {0}: holder.currency.toUpperCase()
-#. placeholder {0}: page.currency.toUpperCase()
+#. placeholder {0}: payout.currency
 msgid "Amount ({0})"
 msgstr "Amount ({0})"
+
+msgid "Amount ({currency})"
+msgstr "Amount ({currency})"
 
 msgid "Amount ({unit})"
 msgstr "Amount ({unit})"
@@ -8749,6 +8933,9 @@ msgstr "An override records your reason and notifies the participant. It cannot 
 
 msgid "an unknown date"
 msgstr "an unknown date"
+
+msgid "An unreadable offline handover was cleared. Reconnect to load it again."
+msgstr "An unreadable offline handover was cleared. Reconnect to load it again."
 
 msgid "Analytics"
 msgstr "Analytics"
@@ -9011,9 +9198,6 @@ msgstr "Any role"
 
 msgid "Any S3-compatible bucket: the bundled Silo store, AWS S3, Cloudflare R2 or MinIO."
 msgstr "Any S3-compatible bucket: the bundled Silo store, AWS S3, Cloudflare R2 or MinIO."
-
-msgid "Any script"
-msgstr "Any script"
 
 msgid "Any severity"
 msgstr "Any severity"
@@ -9494,6 +9678,10 @@ msgstr "Apply"
 #. placeholder {0}: selected.lines.filter(line => line.variance_quantity != null && line.variance_quantity !== 0).length
 msgid "Apply {0} adjustments?"
 msgstr "Apply {0} adjustments?"
+
+#. placeholder {0}: replacement.name
+msgid "Apply {0} to this draft? Cards keep using the published version until you publish again."
+msgstr "Apply {0} to this draft? Cards keep using the published version until you publish again."
 
 msgid "Apply a style"
 msgstr "Apply a style"
@@ -10361,6 +10549,9 @@ msgstr "Ask the organiser if you think this is a mistake."
 
 msgid "Ask the platform team to provision a dedicated subdomain for this makerspace."
 msgstr "Ask the platform team to provision a dedicated subdomain for this makerspace."
+
+msgid "Ask the space for a fresh link to opt in to Telegram."
+msgstr "Ask the space for a fresh link to opt in to Telegram."
 
 msgid "Ask the space for a new link."
 msgstr "Ask the space for a new link."
@@ -11268,6 +11459,9 @@ msgstr "Back to applications"
 msgid "Back to assigned events"
 msgstr "Back to assigned events"
 
+msgid "Back to Contribute"
+msgstr "Back to Contribute"
+
 msgid "Back to discounts"
 msgstr "Back to discounts"
 
@@ -11378,6 +11572,9 @@ msgstr "Background jobs ({running} running)"
 
 msgid "Background removal stays hidden until a service is set here or by the platform."
 msgstr "Background removal stays hidden until a service is set here or by the platform."
+
+msgid "Background: {label}"
+msgstr "Background: {label}"
 
 msgid "Backs mirrored for duplex"
 msgstr "Backs mirrored for duplex"
@@ -11522,6 +11719,9 @@ msgstr "Badges print the built-in design until you publish."
 
 msgid "Balanced"
 msgstr "Balanced"
+
+msgid "Balanced project review stand"
+msgstr "Balanced project review stand"
 
 msgid "Balanced round-robin"
 msgstr "Balanced round-robin"
@@ -12579,10 +12779,6 @@ msgstr "Brand design"
 msgid "Brand fonts"
 msgstr "Brand fonts"
 
-#. placeholder {0}: result.changed
-msgid "Brand fonts applied to {0} text layers on the front and back."
-msgstr "Brand fonts applied to {0} text layers on the front and back."
-
 msgid "Brand kit with your fonts, saved colours and a logo maker"
 msgstr "Brand kit with your fonts, saved colours and a logo maker"
 
@@ -12836,9 +13032,6 @@ msgstr "Built by makers"
 msgid "Built from your saved profile. Save any edits first. Your public card shows only your name, avatar, bio, published projects and eligible memberships."
 msgstr "Built from your saved profile. Save any edits first. Your public card shows only your name, avatar, bio, published projects and eligible memberships."
 
-msgid "Built in"
-msgstr "Built in"
-
 msgid "Built in the open, for the people who keep community workshops running."
 msgstr "Built in the open, for the people who keep community workshops running."
 
@@ -13049,6 +13242,9 @@ msgstr "Calendar or usage"
 msgid "Calendars"
 msgstr "Calendars"
 
+msgid "Calendars subscribed to the current link will stop receiving updates."
+msgstr "Calendars subscribed to the current link will stop receiving updates."
+
 msgid "Calibrate"
 msgstr "Calibrate"
 
@@ -13070,9 +13266,6 @@ msgstr "Came back"
 
 msgid "Camera"
 msgstr "Camera"
-
-msgid "Camera access was denied."
-msgstr "Camera access was denied."
 
 msgid "Camera capture"
 msgstr "Camera capture"
@@ -13530,10 +13723,6 @@ msgstr "Caption for photo {0}"
 msgid "Caption for the next image"
 msgstr "Caption for the next image"
 
-#. js-lingui-explicit-id
-msgid "offline.d996a88612b6"
-msgstr "Capture a valid, bounded evidence photo first."
-
 msgid "Capture failed. Nothing was queued."
 msgstr "Capture failed. Nothing was queued."
 
@@ -13644,6 +13833,9 @@ msgstr "Card job"
 msgid "Card job finished"
 msgstr "Card job finished"
 
+msgid "Card job queued."
+msgstr "Card job queued."
+
 msgid "Card jobs"
 msgstr "Card jobs"
 
@@ -13670,6 +13862,9 @@ msgstr "Card numbering for this title"
 
 msgid "Card numbering schemes"
 msgstr "Card numbering schemes"
+
+msgid "Card numbers that are not all digits print nothing in this type."
+msgstr "Card numbers that are not all digits print nothing in this type."
 
 msgid "Card payload"
 msgstr "Card payload"
@@ -13979,6 +14174,9 @@ msgstr "Certificate ready"
 msgid "Certificate revoked"
 msgstr "Certificate revoked"
 
+msgid "Certificate sheet with a flap seal"
+msgstr "Certificate sheet with a flap seal"
+
 msgid "Certificate signature requested"
 msgstr "Certificate signature requested"
 
@@ -14094,6 +14292,9 @@ msgstr "Change it"
 
 msgid "Change my ticket"
 msgstr "Change my ticket"
+
+msgid "Change number"
+msgstr "Change number"
 
 msgid "Change organization reach?"
 msgstr "Change organization reach?"
@@ -14257,7 +14458,7 @@ msgstr "channel setup"
 msgid "Channel use per space"
 msgstr "Channel use per space"
 
-#. placeholder {0}: words(filters.channel)
+#. placeholder {0}: channelLabel(filters.channel)
 msgid "channel: {0}"
 msgstr "channel: {0}"
 
@@ -14798,6 +14999,9 @@ msgstr "Checked = enabled for that feature and channel. The Staff email notifica
 msgid "Checked = muted for that individual email recipient and event. These mutes apply only while the matching feature's Email channel above is enabled. Return reminders cannot be individually muted."
 msgstr "Checked = muted for that individual email recipient and event. These mutes apply only while the matching feature's Email channel above is enabled. Return reminders cannot be individually muted."
 
+msgid "Checked equipment box"
+msgstr "Checked equipment box"
+
 msgid "checked in"
 msgstr "checked in"
 
@@ -14861,8 +15065,8 @@ msgstr "Checking damaged and lost items…"
 msgid "Checking file"
 msgstr "Checking file"
 
-msgid "checking file safety"
-msgstr "checking file safety"
+msgid "Checking file safety"
+msgstr "Checking file safety"
 
 msgid "Checking guest pass…"
 msgstr "Checking guest pass…"
@@ -15067,6 +15271,9 @@ msgstr "Choose a copy from my Saved details"
 msgid "Choose a CSV file"
 msgstr "Choose a CSV file"
 
+msgid "Choose a CSV file up to 2 MB."
+msgstr "Choose a CSV file up to 2 MB."
+
 msgid "Choose a date to edit or cancel only that occurrence."
 msgstr "Choose a date to edit or cancel only that occurrence."
 
@@ -15109,6 +15316,9 @@ msgstr "Choose a file in one of these formats: {0}."
 
 msgid "Choose a file instead"
 msgstr "Choose a file instead"
+
+msgid "Choose a file of at most 10 MiB."
+msgstr "Choose a file of at most 10 MiB."
 
 msgid "Choose a file using the upload control."
 msgstr "Choose a file using the upload control."
@@ -15246,6 +15456,9 @@ msgstr "Choose a PNG or JPEG image up to 10 MB."
 msgid "Choose a PNG, JPEG or WebP image up to 10 MiB."
 msgstr "Choose a PNG, JPEG or WebP image up to 10 MiB."
 
+msgid "Choose a PNG, JPEG or WebP photo."
+msgstr "Choose a PNG, JPEG or WebP photo."
+
 msgid "Choose a PNG, JPEG or WebP signature up to 2 MB."
 msgstr "Choose a PNG, JPEG or WebP signature up to 2 MB."
 
@@ -15357,6 +15570,9 @@ msgstr "Choose a sponsor"
 
 msgid "Choose a start and an end date to see a custom period."
 msgstr "Choose a start and an end date to see a custom period."
+
+msgid "Choose a start date and an end date on or after it."
+msgstr "Choose a start date and an end date on or after it."
 
 msgid "Choose a start date on or before the end date."
 msgstr "Choose a start date on or before the end date."
@@ -16199,10 +16415,6 @@ msgstr "Close job"
 msgid "Close now"
 msgstr "Close now"
 
-#. js-lingui-explicit-id
-msgid "offline.ff5d557d7982"
-msgstr "Close older tabs to enable offline storage."
-
 msgid "Close plan assignment"
 msgstr "Close plan assignment"
 
@@ -16262,6 +16474,9 @@ msgstr "Close the unit’s open work orders and repair issues before moving it t
 
 msgid "Close the unpaid remainder?"
 msgstr "Close the unpaid remainder?"
+
+msgid "Close the workshop logbook"
+msgstr "Close the workshop logbook"
 
 msgid "Close this issue"
 msgstr "Close this issue"
@@ -16596,9 +16811,6 @@ msgstr "Combines"
 msgid "Comfortable"
 msgstr "Comfortable"
 
-msgid "Coming soon"
-msgstr "Coming soon"
-
 msgid "Coming up"
 msgstr "Coming up"
 
@@ -16731,6 +16943,10 @@ msgstr "Compare version {older} with version {newer}"
 
 msgid "Compare with current"
 msgstr "Compare with current"
+
+#. placeholder {0}: row.revision
+msgid "Compare with current: revision {0}"
+msgstr "Compare with current: revision {0}"
 
 msgid "Compare with the current version"
 msgstr "Compare with the current version"
@@ -17084,6 +17300,9 @@ msgstr "Confirm updated event date"
 
 msgid "Confirm with {providerName}"
 msgstr "Confirm with {providerName}"
+
+msgid "Confirm with the passkey on this device, or a phone or security key that holds it."
+msgstr "Confirm with the passkey on this device, or a phone or security key that holds it."
 
 msgid "Confirm you inspected the failed handover and verified no physical change occurred."
 msgstr "Confirm you inspected the failed handover and verified no physical change occurred."
@@ -17712,6 +17931,9 @@ msgstr "copy"
 msgid "Copy"
 msgstr "Copy"
 
+msgid "Copy (paste on either side)"
+msgstr "Copy (paste on either side)"
+
 #. placeholder {0}: labels[key]
 msgid "Copy {0}"
 msgstr "Copy {0}"
@@ -18058,8 +18280,14 @@ msgstr "Could not complete this action. Try again."
 msgid "Could not confirm attendance."
 msgstr "Could not confirm attendance."
 
+msgid "Could not copy the join link. Select and copy it manually."
+msgstr "Could not copy the join link. Select and copy it manually."
+
 msgid "Could not copy the link. Copy it from the address bar instead."
 msgstr "Could not copy the link. Copy it from the address bar instead."
+
+msgid "Could not copy the UPI ID. Select and copy it manually."
+msgstr "Could not copy the UPI ID. Select and copy it manually."
 
 msgid "Could not copy your photo."
 msgstr "Could not copy your photo."
@@ -18075,6 +18303,9 @@ msgstr "Could not download roster."
 
 msgid "Could not download this calendar."
 msgstr "Could not download this calendar."
+
+msgid "Could not download this card."
+msgstr "Could not download this card."
 
 msgid "Could not link sign-in provider"
 msgstr "Could not link sign-in provider"
@@ -18103,14 +18334,32 @@ msgstr "Could not load schedules."
 msgid "Could not load terms."
 msgstr "Could not load terms."
 
+msgid "Could not load the certificate design."
+msgstr "Could not load the certificate design."
+
+msgid "Could not load the event link. Try again."
+msgstr "Could not load the event link. Try again."
+
+msgid "Could not load the failed handover."
+msgstr "Could not load the failed handover."
+
+msgid "Could not load the membership options."
+msgstr "Could not load the membership options."
+
 msgid "Could not load these settings."
 msgstr "Could not load these settings."
 
 msgid "Could not load this restore."
 msgstr "Could not load this restore."
 
+msgid "Could not load this space."
+msgstr "Could not load this space."
+
 msgid "Could not load your card."
 msgstr "Could not load your card."
+
+msgid "Could not load your check-in QR code."
+msgstr "Could not load your check-in QR code."
 
 msgid "Could not load your code."
 msgstr "Could not load your code."
@@ -18127,8 +18376,14 @@ msgstr "Could not open receipt."
 msgid "Could not open the preview."
 msgstr "Could not open the preview."
 
+msgid "Could not open the print form."
+msgstr "Could not open the print form."
+
 msgid "Could not prepare the badges."
 msgstr "Could not prepare the badges."
+
+msgid "Could not prepare the Slack sign-in in this browser."
+msgstr "Could not prepare the Slack sign-in in this browser."
 
 msgid "Could not prepare your records."
 msgstr "Could not prepare your records."
@@ -18144,6 +18399,9 @@ msgstr "Could not read that card."
 
 msgid "Could not read that code."
 msgstr "Could not read that code."
+
+msgid "Could not read the CSV file. Choose it again."
+msgstr "Could not read the CSV file. Choose it again."
 
 msgid "Could not record that collection."
 msgstr "Could not record that collection."
@@ -18231,14 +18489,23 @@ msgstr "Could not use your profile photo. Choose a photo instead."
 msgid "Could start now"
 msgstr "Could start now"
 
+msgid "Couldn't add a passkey. Try again, or set up an authenticator app."
+msgstr "Couldn't add a passkey. Try again, or set up an authenticator app."
+
 msgid "Couldn't change browser notifications. Try again."
 msgstr "Couldn't change browser notifications. Try again."
+
+msgid "Couldn't change the calendar link. Try again."
+msgstr "Couldn't change the calendar link. Try again."
 
 msgid "Couldn't change the event. Try again."
 msgstr "Couldn't change the event. Try again."
 
 msgid "Couldn't change this switch. Try again."
 msgstr "Couldn't change this switch. Try again."
+
+msgid "Couldn't change your passkeys. Try again."
+msgstr "Couldn't change your passkeys. Try again."
 
 msgid "Couldn’t check in"
 msgstr "Couldn’t check in"
@@ -18257,6 +18524,9 @@ msgstr "Couldn't check your details."
 
 msgid "Couldn't clear these settings. Try again."
 msgstr "Couldn't clear these settings. Try again."
+
+msgid "Couldn't complete this booking action. Try again."
+msgstr "Couldn't complete this booking action. Try again."
 
 msgid "Couldn't complete this handover."
 msgstr "Couldn't complete this handover."
@@ -18347,6 +18617,9 @@ msgstr "Couldn't issue handout. Try again."
 
 msgid "Couldn't link Google. Try again."
 msgstr "Couldn't link Google. Try again."
+
+msgid "Couldn't link that account. Try again."
+msgstr "Couldn't link that account. Try again."
 
 msgid "Couldn't load {resource}. Try again."
 msgstr "Couldn't load {resource}. Try again."
@@ -18653,6 +18926,9 @@ msgstr "Couldn't load this loan's repairs."
 msgid "Couldn't load this machine. Try again."
 msgstr "Couldn't load this machine. Try again."
 
+msgid "Couldn't load this makerspace."
+msgstr "Couldn't load this makerspace."
+
 msgid "Couldn't load this makerspace. Try again."
 msgstr "Couldn't load this makerspace. Try again."
 
@@ -18713,6 +18989,9 @@ msgstr "Couldn't load your hours. Skip this step and set them later in Settings.
 msgid "Couldn't load your jobs. Try again."
 msgstr "Couldn't load your jobs. Try again."
 
+msgid "Couldn't load your linked accounts. Try again."
+msgstr "Couldn't load your linked accounts. Try again."
+
 msgid "Couldn't load your makerspace. Try again."
 msgstr "Couldn't load your makerspace. Try again."
 
@@ -18721,6 +19000,9 @@ msgstr "Couldn't load your notification settings."
 
 msgid "Couldn't load your order. Try again."
 msgstr "Couldn't load your order. Try again."
+
+msgid "Couldn't load your passkeys. Try again."
+msgstr "Couldn't load your passkeys. Try again."
 
 msgid "Couldn't load your pledge."
 msgstr "Couldn't load your pledge."
@@ -18790,6 +19072,9 @@ msgstr "Couldn’t record arrival"
 msgid "Couldn't record that decision. Try again."
 msgstr "Couldn't record that decision. Try again."
 
+msgid "Couldn't reschedule this booking. Try again."
+msgstr "Couldn't reschedule this booking. Try again."
+
 msgid "Couldn't resolve this label"
 msgstr "Couldn't resolve this label"
 
@@ -18804,6 +19089,9 @@ msgstr "Couldn't save the price."
 
 msgid "Couldn't save the sender."
 msgstr "Couldn't save the sender."
+
+msgid "Couldn't save. Try again."
+msgstr "Couldn't save. Try again."
 
 msgid "Couldn't search inventory. Try again."
 msgstr "Couldn't search inventory. Try again."
@@ -18831,6 +19119,9 @@ msgstr "Couldn't sign out. Try again."
 
 msgid "Couldn't start the payment. Try again."
 msgstr "Couldn't start the payment. Try again."
+
+msgid "Couldn't unlink that account. Try again."
+msgstr "Couldn't unlink that account. Try again."
 
 msgid "Couldn’t unlock the station. Try again."
 msgstr "Couldn’t unlock the station. Try again."
@@ -18862,10 +19153,6 @@ msgstr "Count against event capacity"
 
 msgid "Count bookings"
 msgstr "Count bookings"
-
-#. js-lingui-explicit-id
-msgid "api.error.kit_checklist_required"
-msgstr "Count each kit component before you continue."
 
 msgid "Count each kit component."
 msgstr "Count each kit component."
@@ -19580,6 +19867,9 @@ msgstr "Currency (optional)"
 msgid "Currency balances"
 msgstr "Currency balances"
 
+msgid "Currency code"
+msgstr "Currency code"
+
 msgid "Currency decimals"
 msgstr "Currency decimals"
 
@@ -19714,8 +20004,8 @@ msgstr "Current waiver ({0})"
 msgid "Current waiver acceptance is on file."
 msgstr "Current waiver acceptance is on file."
 
-#. placeholder {0}: queue.works[0].work.display_label
-#. placeholder {1}: requestStatusLabel(queue.works[0].work.status)
+#. placeholder {0}: work.display_label
+#. placeholder {1}: requestStatusLabel(work.status)
 msgid "Current work: {0} · {1}. Return corrections record all outstanding items as returned; damage/loss needs the staff return workflow."
 msgstr "Current work: {0} · {1}. Return corrections record all outstanding items as returned; damage/loss needs the staff return workflow."
 
@@ -19779,6 +20069,9 @@ msgstr "Custom days"
 msgid "Custom domain"
 msgstr "Custom domain"
 
+msgid "Custom field"
+msgstr "Custom field"
+
 msgid "Custom machine types, jobs, consumables, queues, access grants and metered sessions."
 msgstr "Custom machine types, jobs, consumables, queues, access grants and metered sessions."
 
@@ -19819,9 +20112,6 @@ msgstr "Cutoff time"
 
 msgid "Cutting a table top"
 msgstr "Cutting a table top"
-
-msgid "Cyrillic"
-msgstr "Cyrillic"
 
 msgid "Daily"
 msgstr "Daily"
@@ -19898,9 +20188,6 @@ msgstr "dangling references"
 msgid "Dark"
 msgstr "Dark"
 
-msgid "Dark templates"
-msgstr "Dark templates"
-
 msgid "Darken"
 msgstr "Darken"
 
@@ -19972,6 +20259,10 @@ msgstr "Data exports running at once. At the limit, a new export waits for one t
 
 msgid "Data field"
 msgstr "Data field"
+
+#. placeholder {0}: DATA_FIELDS.find(field => field.key === layer.field)?.label ?? t`Custom field`
+msgid "Data field: {0}"
+msgstr "Data field: {0}"
 
 msgid "Data fields"
 msgstr "Data fields"
@@ -20274,6 +20565,10 @@ msgstr "Decline award"
 msgid "Decline claim"
 msgstr "Decline claim"
 
+#. placeholder {0}: item.description
+msgid "Decline claim: {0}"
+msgstr "Decline claim: {0}"
+
 msgid "Decline invitation"
 msgstr "Decline invitation"
 
@@ -20311,10 +20606,6 @@ msgstr "Decline role invitation"
 #. placeholder {0}: row.makerspace_name
 msgid "Decline the archive request of {0}"
 msgstr "Decline the archive request of {0}"
-
-#. placeholder {0}: item.description
-msgid "Decline the claim for {0}"
-msgstr "Decline the claim for {0}"
 
 msgid "Decline the move of {space}"
 msgstr "Decline the move of {space}"
@@ -20500,17 +20791,15 @@ msgstr "Delegated maintenance recipients"
 msgid "Delete"
 msgstr "Delete"
 
-#. placeholder {0}: presentation.label
-msgid "Delete “{0}” from your saved details?"
-msgstr "Delete “{0}” from your saved details?"
-
 #. placeholder {0}: event.title
 msgid "Delete “{0}”?"
 msgstr "Delete “{0}”?"
 
-#. placeholder {0}: presentation.label
-msgid "Delete “{0}”…"
-msgstr "Delete “{0}”…"
+msgid "Delete “{label}” from your saved details?"
+msgstr "Delete “{label}” from your saved details?"
+
+msgid "Delete “{label}”…"
+msgstr "Delete “{label}”…"
 
 #. placeholder {0}: asset.alt_text
 #. placeholder {0}: doc.title
@@ -20724,6 +21013,9 @@ msgstr "Delete this template?"
 msgid "Delete ticket type"
 msgstr "Delete ticket type"
 
+msgid "Delete unlocked layers"
+msgstr "Delete unlocked layers"
+
 msgid "Delete uploaded résumé…"
 msgstr "Delete uploaded résumé…"
 
@@ -20733,8 +21025,8 @@ msgstr "Delete view"
 msgid "Delete…"
 msgstr "Delete…"
 
-msgid "deleted"
-msgstr "deleted"
+msgid "Delete… {label}"
+msgstr "Delete… {label}"
 
 msgid "Deleted"
 msgstr "Deleted"
@@ -20744,9 +21036,6 @@ msgstr "Deleted after its retention period."
 
 msgid "Deleted by retention"
 msgstr "Deleted by retention"
-
-msgid "deleting"
-msgstr "deleting"
 
 msgid "Deleting"
 msgstr "Deleting"
@@ -21169,9 +21458,6 @@ msgstr "Detections"
 msgid "Dev gallery"
 msgstr "Dev gallery"
 
-msgid "Devanagari"
-msgstr "Devanagari"
-
 msgid "Developer reference"
 msgstr "Developer reference"
 
@@ -21274,6 +21560,9 @@ msgstr "Diagnostics and performance"
 
 msgid "Diagram"
 msgstr "Diagram"
+
+msgid "Diagram source"
+msgstr "Diagram source"
 
 msgid "Diagram source (could not draw it)"
 msgstr "Diagram source (could not draw it)"
@@ -21511,6 +21800,9 @@ msgstr "Disconnect"
 
 msgid "Disconnect this app?"
 msgstr "Disconnect this app?"
+
+msgid "Disconnect this channel?"
+msgstr "Disconnect this channel?"
 
 msgid "Disconnect this printer?"
 msgstr "Disconnect this printer?"
@@ -21866,11 +22158,8 @@ msgstr "Door check-in · Station"
 msgid "Door name"
 msgstr "Door name"
 
-msgid "Door sounds: off"
-msgstr "Door sounds: off"
-
-msgid "Door sounds: on"
-msgstr "Door sounds: on"
+msgid "Door sounds"
+msgstr "Door sounds"
 
 msgid "Door staff"
 msgstr "Door staff"
@@ -21890,9 +22179,6 @@ msgstr "Doors are open."
 #. placeholder {0}: Math.ceil(row.seconds_until_doors / 60)
 msgid "Doors open in {0} minutes."
 msgstr "Doors open in {0} minutes."
-
-msgid "Doors open in {hours} h"
-msgstr "Doors open in {hours} h"
 
 msgid "Dots"
 msgstr "Dots"
@@ -22234,10 +22520,6 @@ msgstr "Draw a box to select every layer it touches (Shift adds)"
 
 msgid "Drawer closed"
 msgstr "Drawer closed"
-
-#. js-lingui-explicit-id
-msgid "file_preview.drawing"
-msgstr "Drawing"
 
 msgid "Drawing diagram…"
 msgstr "Drawing diagram…"
@@ -23344,10 +23626,6 @@ msgstr "Encrypted migration exports"
 msgid "Encrypted offline storage is unavailable. Continue online."
 msgstr "Encrypted offline storage is unavailable. Continue online."
 
-#. js-lingui-explicit-id
-msgid "offline.fd513aacf994"
-msgstr "Encrypted photo queue limit reached (100 MiB). Nothing was dropped."
-
 msgid "Encrypting capture…"
 msgstr "Encrypting capture…"
 
@@ -23566,6 +23844,12 @@ msgstr "Enter a three-letter currency code."
 msgid "Enter a valid 10-character PAN, like ABCDE1234F."
 msgstr "Enter a valid 10-character PAN, like ABCDE1234F."
 
+msgid "Enter a valid amount for this currency."
+msgstr "Enter a valid amount for this currency."
+
+msgid "Enter a valid amount with up to three decimal places."
+msgstr "Enter a valid amount with up to three decimal places."
+
 msgid "Enter a valid award deadline."
 msgstr "Enter a valid award deadline."
 
@@ -23581,6 +23865,9 @@ msgstr "Enter a valid date and time."
 msgid "Enter a valid date of birth to review your age."
 msgstr "Enter a valid date of birth to review your age."
 
+msgid "Enter a valid number for each value."
+msgstr "Enter a valid number for each value."
+
 msgid "Enter a valid PAN, for example ABCDE1234F."
 msgstr "Enter a valid PAN, for example ABCDE1234F."
 
@@ -23589,6 +23876,9 @@ msgstr "Enter a verified sender email address."
 
 msgid "Enter a weight of 0 or more grams."
 msgstr "Enter a weight of 0 or more grams."
+
+msgid "Enter a whole number from 0 to {max}."
+msgstr "Enter a whole number from 0 to {max}."
 
 msgid "Enter a whole number from 0 to 365."
 msgstr "Enter a whole number from 0 to 365."
@@ -23665,6 +23955,9 @@ msgstr "Enter both codes."
 msgid "Enter both keys to rotate them, or neither."
 msgstr "Enter both keys to rotate them, or neither."
 
+msgid "Enter both times to save quiet hours."
+msgstr "Enter both times to save quiet hours."
+
 msgid "Enter code manually"
 msgstr "Enter code manually"
 
@@ -23697,6 +23990,9 @@ msgstr "Enter matching passwords to continue."
 msgid "Enter matching passwords with at least 8 characters."
 msgstr "Enter matching passwords with at least 8 characters."
 
+msgid "Enter one of the recovery codes you saved. Each code works once."
+msgstr "Enter one of the recovery codes you saved. Each code works once."
+
 msgid "Enter positive estimates in the programme currency."
 msgstr "Enter positive estimates in the programme currency."
 
@@ -23721,6 +24017,9 @@ msgstr "Enter the Clarity project ID. Replay covers only the anonymous About pag
 
 msgid "Enter the code from your authenticator app, or one of your recovery codes."
 msgstr "Enter the code from your authenticator app, or one of your recovery codes."
+
+msgid "Enter the code from your authenticator app."
+msgstr "Enter the code from your authenticator app."
 
 msgid "Enter the code handed to you at the desk to open your temporary member session."
 msgstr "Enter the code handed to you at the desk to open your temporary member session."
@@ -23911,6 +24210,12 @@ msgstr "Equals"
 
 msgid "Equipment"
 msgstr "Equipment"
+
+msgid "Equipment box with a clock"
+msgstr "Equipment box with a clock"
+
+msgid "Equipment box with an alert marker"
+msgstr "Equipment box with an alert marker"
 
 msgid "Equipment can be borrowed for this event. Inventory staff review each request."
 msgstr "Equipment can be borrowed for this event. Inventory staff review each request."
@@ -24161,8 +24466,14 @@ msgstr "event card designs"
 msgid "Event card issued"
 msgstr "Event card issued"
 
+msgid "event cards"
+msgstr "event cards"
+
 msgid "Event cards and tickets"
 msgstr "Event cards and tickets"
+
+msgid "event categories"
+msgstr "event categories"
 
 msgid "Event categories"
 msgstr "Event categories"
@@ -24247,6 +24558,9 @@ msgstr "Event embeds"
 
 msgid "Event ended"
 msgstr "Event ended"
+
+msgid "event equipment"
+msgstr "event equipment"
 
 msgid "Event equipment"
 msgstr "Event equipment"
@@ -25090,6 +25404,9 @@ msgstr "Exchange-rate date"
 msgid "Exchange-rate source note"
 msgstr "Exchange-rate source note"
 
+msgid "Existing consents will expire. Guardians will be emailed and asked to sign the new text."
+msgstr "Existing consents will expire. Guardians will be emailed and asked to sign the new text."
+
 msgid "Existing custom accent is retained. Use the public palette picker to override it, or Inherit to reveal it."
 msgstr "Existing custom accent is retained. Use the public palette picker to override it, or Inherit to reveal it."
 
@@ -25691,9 +26008,6 @@ msgstr "Fetch the items from the shelf, then hand them over with a box scan and 
 msgid "Fetch the items, then start the handover: scan the box and take an issue photo."
 msgstr "Fetch the items, then start the handover: scan the box and take an issue photo."
 
-msgid "Fetching…"
-msgstr "Fetching…"
-
 msgid "Few judges"
 msgstr "Few judges"
 
@@ -25916,6 +26230,9 @@ msgstr "Filter incidents"
 msgid "Filter machines"
 msgstr "Filter machines"
 
+msgid "Filter machines on this page"
+msgstr "Filter machines on this page"
+
 msgid "Filter must be confirmed working"
 msgstr "Filter must be confirmed working"
 
@@ -26052,6 +26369,9 @@ msgstr "Financial-year, fixed-end and lifetime plans."
 
 msgid "Find"
 msgstr "Find"
+
+msgid "Find a community workshop and explore its catalogue."
+msgstr "Find a community workshop and explore its catalogue."
 
 msgid "Find a guest by check-in code"
 msgstr "Find a guest by check-in code"
@@ -26726,8 +27046,8 @@ msgstr "Free"
 msgid "Free – {0}"
 msgstr "Free – {0}"
 
-msgid "Free and open source under the "
-msgstr "Free and open source under the "
+msgid "Free and open source under the <0>GNU Affero General Public License v3 ↗</0>. Use, study, share, and modify it under the licence terms."
+msgstr "Free and open source under the <0>GNU Affero General Public License v3 ↗</0>. Use, study, share, and modify it under the licence terms."
 
 msgid "Free and paid"
 msgstr "Free and paid"
@@ -26943,9 +27263,6 @@ msgstr "Front of the card, {0} by {1} mm"
 
 msgid "Front of the card, shown for reference"
 msgstr "Front of the card, shown for reference"
-
-msgid "Front only"
-msgstr "Front only"
 
 msgid "Front-desk handover routes are unavailable. Authorized staff can still issue and return from the console. Deposits that block issue are still checked."
 msgstr "Front-desk handover routes are unavailable. Authorized staff can still issue and return from the console. Deposits that block issue are still checked."
@@ -27372,9 +27689,6 @@ msgstr "Global profiles and usernames"
 msgid "Globe"
 msgstr "Globe"
 
-msgid "GNU Affero General Public License v3 ↗"
-msgstr "GNU Affero General Public License v3 ↗"
-
 msgid "Go home"
 msgstr "Go home"
 
@@ -27496,6 +27810,9 @@ msgstr "Google Sheets link"
 
 msgid "Google sign-in failed."
 msgstr "Google sign-in failed."
+
+msgid "Google sign-in failed. Try again."
+msgstr "Google sign-in failed. Try again."
 
 msgid "Google sign-in is unavailable."
 msgstr "Google sign-in is unavailable."
@@ -27675,9 +27992,6 @@ msgstr "Grants exclude pricing, rules, machine links, visibility policy, finance
 msgid "Grants or adjustments were already recorded in the current period, so the reset period can't change yet. Keep the period, or change it when the next one starts."
 msgstr "Grants or adjustments were already recorded in the current period, so the reset period can't change yet. Keep the period, or change it when the next one starts."
 
-msgid "Greek"
-msgstr "Greek"
-
 msgid "green channel"
 msgstr "green channel"
 
@@ -27725,8 +28039,8 @@ msgid "Group {0}"
 msgstr "Group {0}"
 
 #. placeholder {0}: labels[groups[0]]
-msgid "Group {0}. "
-msgstr "Group {0}. "
+msgid "Group {0}."
+msgstr "Group {0}."
 
 msgid "Group {group}"
 msgstr "Group {group}"
@@ -28026,11 +28340,6 @@ msgstr "Hackathon prizes"
 msgid "Hackathon programmes"
 msgstr "Hackathon programmes"
 
-#. placeholder {0}: item.description
-#. placeholder {1}: item.claim_requested_by_name
-msgid "Hand {0} to {1}"
-msgstr "Hand {0} to {1}"
-
 msgid "Hand out items directly"
 msgstr "Hand out items directly"
 
@@ -28052,6 +28361,11 @@ msgstr "Hand over the order"
 #. placeholder {0}: item.claim_requested_by_name
 msgid "Hand over to {0}"
 msgstr "Hand over to {0}"
+
+#. placeholder {0}: item.claim_requested_by_name
+#. placeholder {1}: item.description
+msgid "Hand over to {0}: {1}"
+msgstr "Hand over to {0}: {1}"
 
 msgid "Hand over to someone else"
 msgstr "Hand over to someone else"
@@ -28164,11 +28478,11 @@ msgstr "Happening now"
 msgid "Hard bounce"
 msgstr "Hard bounce"
 
-#. placeholder {0}: contrast.toFixed(1)
+#. placeholder {0}: formatNumber(contrast, { maximumFractionDigits: 1, minimumFractionDigits: 1 })
 msgid "Hard to read: contrast {0}:1 against what is behind it. Publishing needs at least {MINIMUM_RATIO}:1."
 msgstr "Hard to read: contrast {0}:1 against what is behind it. Publishing needs at least {MINIMUM_RATIO}:1."
 
-#. placeholder {0}: ratio.toFixed(1)
+#. placeholder {0}: formatNumber(ratio, { maximumFractionDigits: 1, minimumFractionDigits: 1 })
 msgid "Hard to read: contrast {0}:1; aim for {MINIMUM_RATIO}:1 or more."
 msgstr "Hard to read: contrast {0}:1; aim for {MINIMUM_RATIO}:1 or more."
 
@@ -28696,7 +29010,7 @@ msgstr "Hosted by"
 msgid "Hosted by "
 msgstr "Hosted by "
 
-#. placeholder {0}: row.host_name
+#. placeholder {0}: event.host_name
 msgid "Hosted by {0}"
 msgstr "Hosted by {0}"
 
@@ -29078,6 +29392,9 @@ msgstr "I agree to keep this photo privately on my account. I can replace or rem
 msgid "I agree to my photo being stored privately for my member card and for staff to check it at the door. It is never shown publicly."
 msgstr "I agree to my photo being stored privately for my member card and for staff to check it at the door. It is never shown publicly."
 
+msgid "I agree to my photo being stored privately for staff to check my card at the door. It is never shown publicly, and it is deleted when this card is revoked."
+msgstr "I agree to my photo being stored privately for staff to check my card at the door. It is never shown publicly, and it is deleted when this card is revoked."
+
 msgid "I agree to receive notifications from this makerspace on {label}. I can disconnect at any time"
 msgstr "I agree to receive notifications from this makerspace on {label}. I can disconnect at any time"
 
@@ -29089,6 +29406,9 @@ msgstr "I agree to this code of conduct."
 
 msgid "I agree to this photo being stored for my membership."
 msgstr "I agree to this photo being stored for my membership."
+
+msgid "I agree to this photo being stored privately on my member card for staff to check my card at the door. It is never shown publicly, and it is deleted when this card is revoked."
+msgstr "I agree to this photo being stored privately on my member card for staff to check my card at the door. It is never shown publicly, and it is deleted when this card is revoked."
 
 msgid "I approve this frozen project and only the chosen files and links for public publication."
 msgstr "I approve this frozen project and only the chosen files and links for public publication."
@@ -29441,10 +29761,6 @@ msgstr "image"
 msgid "Image"
 msgstr "Image"
 
-#. js-lingui-explicit-id
-msgid "file_preview.image"
-msgstr "Image"
-
 msgid "Image (JPEG, PNG or WebP, up to 5 MB)"
 msgstr "Image (JPEG, PNG or WebP, up to 5 MB)"
 
@@ -29513,6 +29829,9 @@ msgstr "Import a design file"
 
 msgid "Import a space"
 msgstr "Import a space"
+
+msgid "Import a template file"
+msgstr "Import a template file"
 
 msgid "Import aborted"
 msgstr "Import aborted"
@@ -29718,6 +30037,9 @@ msgstr "Inactive"
 
 msgid "Inbound bounce signing secret"
 msgstr "Inbound bounce signing secret"
+
+msgid "Inbound callback URL"
+msgstr "Inbound callback URL"
 
 msgid "Inbox"
 msgstr "Inbox"
@@ -29984,6 +30306,9 @@ msgstr "Inspect the preceding handover and load the current subject before start
 msgid "Inspection reason code"
 msgstr "Inspection reason code"
 
+msgid "Instagram"
+msgstr "Instagram"
+
 msgid "Install and update"
 msgstr "Install and update"
 
@@ -30113,9 +30438,6 @@ msgstr "International form, for example +447700900123."
 msgid "International format with the country code, for example +14155550100."
 msgstr "International format with the country code, for example +14155550100."
 
-msgid "Interrupted uploads can resume after you select the original file."
-msgstr "Interrupted uploads can resume after you select the original file."
-
 msgid "Interval"
 msgstr "Interval"
 
@@ -30180,9 +30502,6 @@ msgstr "Invalid event write authority"
 msgid "Invalid feature setting."
 msgstr "Invalid feature setting."
 
-msgid "Invalid file size"
-msgstr "Invalid file size"
-
 msgid "Invalid form descriptor."
 msgstr "Invalid form descriptor."
 
@@ -30194,9 +30513,6 @@ msgstr "Invalid inactive context"
 
 msgid "Invalid named route."
 msgstr "Invalid named route."
-
-msgid "Invalid or expired verification code."
-msgstr "Invalid or expired verification code."
 
 msgid "Invalid participant"
 msgstr "Invalid participant"
@@ -30230,9 +30546,6 @@ msgstr "Invalid project download route."
 
 msgid "Invalid project file state."
 msgstr "Invalid project file state."
-
-msgid "Invalid project link."
-msgstr "Invalid project link."
 
 msgid "Invalid public profile."
 msgstr "Invalid public profile."
@@ -30318,10 +30631,6 @@ msgstr "Inventory categories"
 msgid "Inventory check"
 msgstr "Inventory check"
 
-#. js-lingui-explicit-id
-msgid "api.error.inventory_unauthorized"
-msgstr "Inventory client is not authorized"
-
 msgid "Inventory consumable ID"
 msgstr "Inventory consumable ID"
 
@@ -30375,10 +30684,6 @@ msgstr "Inventory products"
 
 msgid "Inventory repairs & technicians"
 msgstr "Inventory repairs & technicians"
-
-#. js-lingui-explicit-id
-msgid "api.error.inventory_unavailable"
-msgstr "Inventory service is unavailable"
 
 msgid "Inventory settings"
 msgstr "Inventory settings"
@@ -31005,9 +31310,6 @@ msgstr "It is outside opening hours or a closure day. Staff events may still run
 msgid "It is removed from the event website. This cannot be undone."
 msgstr "It is removed from the event website. This cannot be undone."
 
-msgid "It is removed from the space's library for every design. A picture still in use cannot be deleted."
-msgstr "It is removed from the space's library for every design. A picture still in use cannot be deleted."
-
 msgid "It is removed from your private details. Answers you already submitted to events are not changed."
 msgstr "It is removed from your private details. Answers you already submitted to events are not changed."
 
@@ -31236,9 +31538,6 @@ msgstr "Its role and future shift permissions will end. Contribution history sta
 msgid "Its stock is already in inventory, so the status stays Received."
 msgstr "Its stock is already in inventory, so the status stays Received."
 
-msgid "Japanese"
-msgstr "Japanese"
-
 msgid "Job"
 msgstr "Job"
 
@@ -31328,9 +31627,6 @@ msgstr "Job timeline"
 msgid "Job title"
 msgstr "Job title"
 
-msgid "Job unavailable. Open its source panel to refresh the list."
-msgstr "Job unavailable. Open its source panel to refresh the list."
-
 msgid "Job, session and material settings for each machine type are on the Machines page."
 msgstr "Job, session and material settings for each machine type are on the Machines page."
 
@@ -31415,6 +31711,9 @@ msgstr "Join instantly"
 
 msgid "Join link"
 msgstr "Join link"
+
+msgid "Join link copied."
+msgstr "Join link copied."
 
 msgid "Join mode"
 msgstr "Join mode"
@@ -31764,6 +32063,9 @@ msgstr "Keep pledge"
 msgid "Keep request"
 msgstr "Keep request"
 
+msgid "Keep showing"
+msgstr "Keep showing"
+
 msgid "Keep stock aside for a short time while someone pays."
 msgstr "Keep stock aside for a short time while someone pays."
 
@@ -31864,6 +32166,9 @@ msgstr "Kept for history"
 
 msgid "Kept in the membership history and the audit log."
 msgstr "Kept in the membership history and the audit log."
+
+msgid "Kept on the old account"
+msgstr "Kept on the old account"
 
 #. placeholder {0}: new Date(job.result_expires_at).toLocaleDateString(formatLocale())
 msgid "Kept until {0}"
@@ -32098,6 +32403,9 @@ msgstr "Lapsed members cannot borrow"
 msgid "Lapsed term"
 msgstr "Lapsed term"
 
+msgid "Laptop and open flap for a maker project"
+msgstr "Laptop and open flap for a maker project"
+
 msgid "Large ID (CR100), landscape"
 msgstr "Large ID (CR100), landscape"
 
@@ -32197,8 +32505,8 @@ msgstr "Last changed {when} by {by}."
 msgid "Last changed {when}."
 msgstr "Last changed {when}."
 
-msgid "Last checked "
-msgstr "Last checked "
+msgid "Last checked <0/>"
+msgstr "Last checked <0/>"
 
 #. placeholder {0}: formatTime(health.last_failure.at)
 #. placeholder {1}: health.last_failure.error || "no detail"
@@ -32353,9 +32661,6 @@ msgstr "Latest broadcasts"
 msgid "Latest saved draft published."
 msgstr "Latest saved draft published."
 
-msgid "Latin"
-msgstr "Latin"
-
 msgid "Latitude"
 msgstr "Latitude"
 
@@ -32366,6 +32671,9 @@ msgstr "Launch mode"
 #. placeholder {1}: snap.layer_total
 msgid "layer {0} of {1}"
 msgstr "layer {0} of {1}"
+
+msgid "Layer frame"
+msgstr "Layer frame"
 
 msgid "Layer name"
 msgstr "Layer name"
@@ -32584,6 +32892,9 @@ msgstr "Leave these empty to give the same track and time limit you have yoursel
 msgid "Leave these unchanged to use the deployment or saved pack profile. Editing them explicitly overrides the pack."
 msgstr "Leave these unchanged to use the deployment or saved pack profile. Editing them explicitly overrides the pack."
 
+msgid "Leave this import? Your selected file and mapping will be cleared. A running import continues in the background."
+msgstr "Leave this import? Your selected file and mapping will be cleared. A running import continues in the background."
+
 msgid "Leave this project?"
 msgstr "Leave this project?"
 
@@ -32592,6 +32903,9 @@ msgstr "Leave this space out of the platform directory, Discover, cross-space se
 
 msgid "Leave this task?"
 msgstr "Leave this task?"
+
+msgid "Leave this transfer? Your draft will stay here until you start another transfer."
+msgstr "Leave this transfer? Your draft will stay here until you start another transfer."
 
 msgid "Leave waitlist"
 msgstr "Leave waitlist"
@@ -32621,6 +32935,9 @@ msgstr "Ledger"
 
 msgid "Left"
 msgstr "Left"
+
+msgid "Left (mm)"
+msgstr "Left (mm)"
 
 msgid "Left early"
 msgstr "Left early"
@@ -32860,9 +33177,6 @@ msgstr "Light"
 
 msgid "Light it up"
 msgstr "Light it up"
-
-msgid "Light templates"
-msgstr "Light templates"
 
 msgid "Lightning"
 msgstr "Lightning"
@@ -33174,8 +33488,8 @@ msgstr "Link: "
 msgid "Linked"
 msgstr "Linked"
 
-msgid "Linked "
-msgstr "Linked "
+msgid "Linked <0/>"
+msgstr "Linked <0/>"
 
 msgid "Linked booking changed"
 msgstr "Linked booking changed"
@@ -33329,7 +33643,7 @@ msgstr "Live fields with a preview using a real member, and turning a card betwe
 msgid "Live now"
 msgstr "Live now"
 
-#. placeholder {0}: scheme.pattern || "—"
+#. placeholder {0}: scheme.prefix + scheme.pattern
 msgid "Live now: {0}"
 msgstr "Live now: {0}"
 
@@ -33645,6 +33959,9 @@ msgstr "Loading eraser settings…"
 msgid "Loading erasure requests…"
 msgstr "Loading erasure requests…"
 
+msgid "Loading event cards…"
+msgstr "Loading event cards…"
+
 msgid "Loading event equipment…"
 msgstr "Loading event equipment…"
 
@@ -33698,9 +34015,6 @@ msgstr "Loading finance…"
 
 msgid "Loading Firebase web settings…"
 msgstr "Loading Firebase web settings…"
-
-msgid "Loading fonts…"
-msgstr "Loading fonts…"
 
 msgid "Loading form…"
 msgstr "Loading form…"
@@ -33936,6 +34250,9 @@ msgstr "Loading pass layout..."
 msgid "Loading passkeys…"
 msgstr "Loading passkeys…"
 
+msgid "Loading past events…"
+msgstr "Loading past events…"
+
 msgid "Loading pauses…"
 msgstr "Loading pauses…"
 
@@ -34112,6 +34429,9 @@ msgstr "Loading saved suggestions…"
 
 msgid "Loading saved views..."
 msgstr "Loading saved views..."
+
+msgid "Loading saved views…"
+msgstr "Loading saved views…"
 
 msgid "Loading scanner"
 msgstr "Loading scanner"
@@ -34336,6 +34656,9 @@ msgstr "Loading unit…"
 msgid "Loading units…"
 msgstr "Loading units…"
 
+msgid "Loading upcoming events…"
+msgstr "Loading upcoming events…"
+
 msgid "Loading verification options…"
 msgstr "Loading verification options…"
 
@@ -34437,6 +34760,9 @@ msgstr "Loading your organizations…"
 
 msgid "Loading your passes…"
 msgstr "Loading your passes…"
+
+msgid "Loading your pledges…"
+msgstr "Loading your pledges…"
 
 msgid "Loading your prizes…"
 msgstr "Loading your prizes…"
@@ -35346,6 +35672,9 @@ msgstr "Machine type templates"
 msgid "Machine type this room is for"
 msgstr "Machine type this room is for"
 
+msgid "machine types"
+msgstr "machine types"
+
 msgid "Machine types"
 msgstr "Machine types"
 
@@ -35596,7 +35925,7 @@ msgstr "Maintenance total cost"
 msgid "Maintenance, To-Buy, warranty and repairs are feature switches under their parent areas, rather than separate modules."
 msgstr "Maintenance, To-Buy, warranty and repairs are feature switches under their parent areas, rather than separate modules."
 
-#. placeholder {0}: confirm ? nameOf(confirm.member) : ''
+#. placeholder {0}: confirm?.name ?? ""
 msgid "Make {0} the leader?"
 msgstr "Make {0} the leader?"
 
@@ -35642,6 +35971,9 @@ msgstr "Make it happen"
 msgid "Make it their main title"
 msgstr "Make it their main title"
 
+msgid "Make leader: {name}"
+msgstr "Make leader: {name}"
+
 msgid "Make leader…"
 msgstr "Make leader…"
 
@@ -35675,17 +36007,14 @@ msgstr "Maker file formats"
 msgid "Maker file preview"
 msgstr "Maker file preview"
 
+msgid "Maker mode"
+msgstr "Maker mode"
+
 msgid "Maker mode off."
 msgstr "Maker mode off."
 
 msgid "Maker mode on. Workshop grid enabled for 12 seconds."
 msgstr "Maker mode on. Workshop grid enabled for 12 seconds."
-
-msgid "Maker mode: off"
-msgstr "Maker mode: off"
-
-msgid "Maker mode: on"
-msgstr "Maker mode: on"
 
 msgid "Maker Teal"
 msgstr "Maker Teal"
@@ -35726,10 +36055,6 @@ msgstr "Makerspace invitation"
 
 msgid "Makerspace name"
 msgstr "Makerspace name"
-
-#. js-lingui-explicit-id
-msgid "api.error.makerspace_not_found"
-msgstr "Makerspace not found"
 
 msgid "Makerspace notifications use this sender. Platform authentication mail remains separate."
 msgstr "Makerspace notifications use this sender. Platform authentication mail remains separate."
@@ -36199,6 +36524,9 @@ msgstr "Maximum files"
 msgid "Maximum for this record: {0}"
 msgstr "Maximum for this record: {0}"
 
+msgid "Maximum in minor units"
+msgstr "Maximum in minor units"
+
 msgid "Maximum items"
 msgstr "Maximum items"
 
@@ -36288,6 +36616,10 @@ msgstr "Member (membership id)"
 
 msgid "Member (optional)"
 msgstr "Member (optional)"
+
+#. placeholder {0}: row.member_number
+msgid "member {0}"
+msgstr "member {0}"
 
 #. placeholder {0}: member.member_id
 #. placeholder {0}: raw.id
@@ -37181,8 +37513,14 @@ msgstr "Messaging sender ID"
 msgid "Messaging Service SID"
 msgstr "Messaging Service SID"
 
+msgid "Met"
+msgstr "Met"
+
 msgid "Meta app ID"
 msgstr "Meta app ID"
+
+msgid "Meta webhook URL"
+msgstr "Meta webhook URL"
 
 msgid "Meta WhatsApp Cloud"
 msgstr "Meta WhatsApp Cloud"
@@ -37241,6 +37579,9 @@ msgstr "MFA adoption"
 msgid "MFA enabled"
 msgstr "MFA enabled"
 
+msgid "MFA is required for this account."
+msgstr "MFA is required for this account."
+
 msgid "Microsoft"
 msgstr "Microsoft"
 
@@ -37296,6 +37637,9 @@ msgstr "Minimum age (years)"
 
 msgid "Minimum booking duration (minutes)"
 msgstr "Minimum booking duration (minutes)"
+
+msgid "Minimum in minor units"
+msgstr "Minimum in minor units"
 
 msgid "Minimum length"
 msgstr "Minimum length"
@@ -37921,6 +38265,9 @@ msgstr "Moved to inventory"
 
 msgid "Moved to the next stage"
 msgstr "Moved to the next stage"
+
+msgid "Moved to this account"
+msgstr "Moved to this account"
 
 msgid "Moved."
 msgstr "Moved."
@@ -38554,6 +38901,9 @@ msgstr "New help requests posted to chosen team chat rooms while mentors are on 
 msgid "New image"
 msgstr "New image"
 
+msgid "New in {HUB_VERSION}"
+msgstr "New in {HUB_VERSION}"
+
 msgid "New in 1.0.0"
 msgstr "New in 1.0.0"
 
@@ -38793,9 +39143,6 @@ msgstr "Newest members"
 msgid "Next"
 msgstr "Next"
 
-msgid "Next "
-msgstr "Next "
-
 msgid "Next 14 days"
 msgstr "Next 14 days"
 
@@ -38909,11 +39256,17 @@ msgstr "No"
 msgid "No {0} events."
 msgstr "No {0} events."
 
-msgid "No {theme} templates are available."
-msgstr "No {theme} templates are available."
-
 msgid "No accepted jobs waiting for a machine."
 msgstr "No accepted jobs waiting for a machine."
+
+msgid "No access grants here."
+msgstr "No access grants here."
+
+msgid "No access grants here. Give access to a member below."
+msgstr "No access grants here. Give access to a member below."
+
+msgid "No access has been revoked."
+msgstr "No access has been revoked."
 
 msgid "No account"
 msgstr "No account"
@@ -39270,6 +39623,9 @@ msgstr "No cards yet. A card appears here once a space, programme or event issue
 
 msgid "No cards yet. Issue one from the Issue tab."
 msgstr "No cards yet. Issue one from the Issue tab."
+
+msgid "No carried-over access matches these filters."
+msgstr "No carried-over access matches these filters."
 
 msgid "No categories yet."
 msgstr "No categories yet."
@@ -39709,6 +40065,9 @@ msgstr "No expenses or other receipts yet. Purchases, repairs and payouts record
 msgid "No experience shared yet."
 msgstr "No experience shared yet."
 
+msgid "No expired access."
+msgstr "No expired access."
+
 msgid "no expiry"
 msgstr "no expiry"
 
@@ -39768,9 +40127,6 @@ msgstr "No finished sessions yet."
 
 msgid "No follow-up actions yet. Add what needs to happen so nothing is forgotten."
 msgstr "No follow-up actions yet. Add what needs to happen so nothing is forgotten."
-
-msgid "No fonts match this search."
-msgstr "No fonts match this search."
 
 msgid "No free booking of this room covers the whole event. Choose another option."
 msgstr "No free booking of this room covers the whole event. Choose another option."
@@ -40140,14 +40496,14 @@ msgstr "No machines listed yet. Check back soon."
 msgid "No machines match the selected status. Choose another status."
 msgstr "No machines match the selected status. Choose another status."
 
-msgid "No machines match these filters. Choose another kind or clear the filters."
-msgstr "No machines match these filters. Choose another kind or clear the filters."
-
 msgid "No machines of this type yet."
 msgstr "No machines of this type yet."
 
 msgid "No machines of this type yet. Add them in the last step, then come back."
 msgstr "No machines of this type yet. Add them in the last step, then come back."
+
+msgid "No machines on this page match these filters. Try another page or clear the filters."
+msgstr "No machines on this page match these filters. Try another page or clear the filters."
 
 msgid "No machines or types match."
 msgstr "No machines or types match."
@@ -40220,9 +40576,6 @@ msgstr "No matching inventory items."
 
 msgid "No matching item."
 msgstr "No matching item."
-
-msgid "No matching items. Try a different search or clear the search field."
-msgstr "No matching items. Try a different search or clear the search field."
 
 msgid "No matching items. Try another search."
 msgstr "No matching items. Try another search."
@@ -40337,6 +40690,9 @@ msgstr "No new public gear this month. Check back for new tools."
 
 msgid "No new requests to review."
 msgstr "No new requests to review."
+
+msgid "No new staff roles."
+msgstr "No new staff roles."
 
 msgid "No note"
 msgstr "No note"
@@ -40763,9 +41119,6 @@ msgstr "No public awards"
 
 msgid "No public events coming up. New events will appear here when they are published."
 msgstr "No public events coming up. New events will appear here when they are published."
-
-msgid "No public items yet. Check back after this makerspace shares its tools."
-msgstr "No public items yet. Check back after this makerspace shares its tools."
 
 msgid "No public items yet. Check back soon."
 msgstr "No public items yet. Check back soon."
@@ -41367,6 +41720,9 @@ msgstr "No tests yet. Create one to check what members know."
 msgid "No threshold"
 msgstr "No threshold"
 
+msgid "No ticket types on this page."
+msgstr "No ticket types on this page."
+
 msgid "No ticket types yet."
 msgstr "No ticket types yet."
 
@@ -41910,14 +42266,14 @@ msgstr "Not linked to an event. Add the sponsor on the event first, then link it
 msgid "Not logged for an event"
 msgstr "Not logged for an event"
 
+msgid "Not met"
+msgstr "Not met"
+
 msgid "Not now"
 msgstr "Not now"
 
 msgid "Not on sale"
 msgstr "Not on sale"
-
-msgid "Not on the server yet"
-msgstr "Not on the server yet"
 
 msgid "Not on the shelf"
 msgstr "Not on the shelf"
@@ -42738,6 +43094,9 @@ msgstr "Ocean blue"
 msgid "of"
 msgstr "of"
 
+msgid "Of those, kept on the old account"
+msgstr "Of those, kept on the old account"
+
 msgid "off"
 msgstr "off"
 
@@ -42857,16 +43216,8 @@ msgstr "Offline and config"
 msgid "Offline check-in, certificates and a project gallery"
 msgstr "Offline check-in, certificates and a project gallery"
 
-#. js-lingui-explicit-id
-msgid "offline.298c67a7fe65"
-msgstr "Offline evidence is missing."
-
 msgid "Offline incidents"
 msgstr "Offline incidents"
-
-#. js-lingui-explicit-id
-msgid "offline.cc6572c83c91"
-msgstr "Offline key is missing. Reconnect to load the handover."
 
 msgid "Offline loans show the last saved details. Connect to check current returns and due dates."
 msgstr "Offline loans show the last saved details. Connect to check current returns and due dates."
@@ -42889,18 +43240,10 @@ msgstr "Offline payments recorded with a receipt"
 msgid "Offline preparation failed. Continue online."
 msgstr "Offline preparation failed. Continue online."
 
-#. js-lingui-explicit-id
-msgid "offline.73b6c75a9ca8"
-msgstr "Offline queue integrity check failed."
-
 #. placeholder {0}: recoveryStatusLabel(data.provider_recovery?.drill_status)
 #. placeholder {1}: dateLabel(data.provider_recovery?.last_drill_at ?? null)
 msgid "Offline recovery drill: {0}. Last drill: {1}."
 msgstr "Offline recovery drill: {0}. Last drill: {1}."
-
-#. js-lingui-explicit-id
-msgid "offline.8f17b4376e28"
-msgstr "Offline replay is unavailable on this browser."
 
 msgid "Offline seconds"
 msgstr "Offline seconds"
@@ -42911,23 +43254,11 @@ msgstr "Offline since "
 msgid "Offline storage cannot be cleared. Reconnect on this browser."
 msgstr "Offline storage cannot be cleared. Reconnect on this browser."
 
-#. js-lingui-explicit-id
-msgid "offline.a2283dc52a9b"
-msgstr "Offline storage is unavailable. Continue online on this browser."
-
 msgid "Offline sync"
 msgstr "Offline sync"
 
 msgid "Offline threshold (seconds)"
 msgstr "Offline threshold (seconds)"
-
-#. js-lingui-explicit-id
-msgid "offline.675f049d1b10"
-msgstr "Offline work expired."
-
-#. js-lingui-explicit-id
-msgid "offline.3a724a783232"
-msgstr "Offline work is limited to this loaded handover."
 
 msgid "Offline-ready check-in"
 msgstr "Offline-ready check-in"
@@ -42964,6 +43295,9 @@ msgstr "Okay."
 
 msgid "Old browser key works until"
 msgstr "Old browser key works until"
+
+msgid "Old sign-ins ended"
+msgstr "Old sign-ins ended"
 
 msgid "Older"
 msgstr "Older"
@@ -43036,6 +43370,15 @@ msgstr "On file since {0}."
 
 msgid "On for new spaces"
 msgstr "On for new spaces"
+
+msgid "On for personal messages"
+msgstr "On for personal messages"
+
+msgid "On for rooms"
+msgstr "On for rooms"
+
+msgid "On for rooms and personal messages"
+msgstr "On for rooms and personal messages"
 
 msgid "On hand now: "
 msgstr "On hand now: "
@@ -43358,6 +43701,15 @@ msgstr "One-off and recurring events, approvals, waitlists, ticket types, invita
 msgid "One-off events and series with free or paid tickets, waitlists, applications and hackathons."
 msgstr "One-off events and series with free or paid tickets, waitlists, applications and hackathons."
 
+msgid "One-per-person records checked"
+msgstr "One-per-person records checked"
+
+msgid "One-per-person records kept"
+msgstr "One-per-person records kept"
+
+msgid "One-per-person records moved"
+msgstr "One-per-person records moved"
+
 msgid "One-time device enrollment"
 msgstr "One-time device enrollment"
 
@@ -43419,10 +43771,6 @@ msgstr "Online payment isn't available for this charge right now. Pay at the spa
 #. placeholder {0}: giveError(pay.error)
 msgid "Online payment isn't available right now. Pay offline, or try again later. ({0})"
 msgstr "Online payment isn't available right now. Pay offline, or try again later. ({0})"
-
-#. js-lingui-explicit-id
-msgid "api.error.platform_rail_limit"
-msgstr "Online payment through the platform is paused for this space until next month. This charge can still be paid at the desk, or online if the space uses its own payment account."
 
 msgid "Online payments"
 msgstr "Online payments"
@@ -43882,6 +44230,12 @@ msgstr "Open details for {0}"
 msgid "Open dialog"
 msgstr "Open dialog"
 
+msgid "Open equipment box with space inside"
+msgstr "Open equipment box with space inside"
+
+msgid "Open equipment box with welcoming flaps"
+msgstr "Open equipment box with welcoming flaps"
+
 msgid "Open event"
 msgstr "Open event"
 
@@ -44060,6 +44414,10 @@ msgstr "Open organizations"
 msgid "Open original file {assetId}"
 msgstr "Open original file {assetId}"
 
+#. placeholder {0}: index + 1
+msgid "Open photo {0} of {count}"
+msgstr "Open photo {0} of {count}"
+
 msgid "Open PII access"
 msgstr "Open PII access"
 
@@ -44071,6 +44429,9 @@ msgstr "Open printer queue"
 
 msgid "Open problems"
 msgstr "Open problems"
+
+msgid "Open project box with an upload arrow"
+msgstr "Open project box with an upload arrow"
 
 msgid "Open public resource page"
 msgstr "Open public resource page"
@@ -44144,11 +44505,14 @@ msgstr "Open the complete invitation link from your email."
 msgid "Open the complete restore link from your recovery email."
 msgstr "Open the complete restore link from your recovery email."
 
-msgid "Open the confirmation link in this browser within 15 minutes, then return here to enroll."
-msgstr "Open the confirmation link in this browser within 15 minutes, then return here to enroll."
-
 msgid "Open the confirmation link in this browser, then enroll an authenticator at /mfa. Your pending action stays unchanged."
 msgstr "Open the confirmation link in this browser, then enroll an authenticator at /mfa. Your pending action stays unchanged."
+
+msgid "Open the confirmation link in this browser, then return here to enroll."
+msgstr "Open the confirmation link in this browser, then return here to enroll."
+
+msgid "Open the console for your makerspace."
+msgstr "Open the console for your makerspace."
 
 msgid "Open the crew sign-up link"
 msgstr "Open the crew sign-up link"
@@ -44185,6 +44549,9 @@ msgstr "Open the screen that owns this"
 
 msgid "Open the staff console"
 msgstr "Open the staff console"
+
+msgid "Open the workshop logbook"
+msgstr "Open the workshop logbook"
 
 msgid "Open this dashboard in a new tab"
 msgstr "Open this dashboard in a new tab"
@@ -44244,6 +44611,9 @@ msgstr "Open work order {0}"
 
 msgid "Open workshop night"
 msgstr "Open workshop night"
+
+msgid "Open workshop notebook and conversation card"
+msgstr "Open workshop notebook and conversation card"
 
 msgid "Open your orders from a makerspace's member area."
 msgstr "Open your orders from a makerspace's member area."
@@ -44918,6 +45288,10 @@ msgstr "Other tax-exemption registration"
 
 msgid "Other text"
 msgstr "Other text"
+
+#. placeholder {0}: index + 1
+msgid "Other text for option {0}"
+msgstr "Other text for option {0}"
 
 msgid "Other ways to verify"
 msgstr "Other ways to verify"
@@ -46600,6 +46974,12 @@ msgstr "Percentage in basis points"
 msgid "Percentage of estimate"
 msgstr "Percentage of estimate"
 
+msgid "Perforated equipment tag marked 404"
+msgstr "Perforated equipment tag marked 404"
+
+msgid "Perforated event pass with an empty resource slot"
+msgstr "Perforated event pass with an empty resource slot"
+
 msgid "Perforation"
 msgstr "Perforation"
 
@@ -46699,6 +47079,9 @@ msgstr "Personal devices"
 msgid "Personal inbox, email, SMS, WhatsApp, Telegram, Slack, Mattermost, Discord and signed webhooks. Reminders go out as one message in your own wording."
 msgstr "Personal inbox, email, SMS, WhatsApp, Telegram, Slack, Mattermost, Discord and signed webhooks. Reminders go out as one message in your own wording."
 
+msgid "Personal logbook with a closed lock"
+msgstr "Personal logbook with a closed lock"
+
 msgid "Personal message deliveries"
 msgstr "Personal message deliveries"
 
@@ -46716,6 +47099,9 @@ msgstr "Personal note, signed by the organiser"
 
 msgid "Personal notifications"
 msgstr "Personal notifications"
+
+msgid "Personal notifications will stop on this channel. To use it again, reconnect and verify your account."
+msgstr "Personal notifications will stop on this channel. To use it again, reconnect and verify your account."
 
 msgid "Personal texts to verified phone numbers with separate consent for this space and sender."
 msgstr "Personal texts to verified phone numbers with separate consent for this space and sender."
@@ -46941,10 +47327,6 @@ msgstr "Photos sent with an ID join request."
 msgid "Physical handovers"
 msgstr "Physical handovers"
 
-#. placeholder {0}: font.family
-msgid "Pick {0} again once it finishes fetching."
-msgstr "Pick {0} again once it finishes fetching."
-
 msgid "Pick a colour from the card"
 msgstr "Pick a colour from the card"
 
@@ -47054,6 +47436,9 @@ msgstr "Pickup windows"
 
 msgid "Pickups"
 msgstr "Pickups"
+
+msgid "Picture {position}, {width} × {height} px, added {added}"
+msgstr "Picture {position}, {width} × {height} px, added {added}"
 
 msgid "Picture deleted; its storage is free again."
 msgstr "Picture deleted; its storage is free again."
@@ -47678,9 +48063,8 @@ msgstr "Pointing…"
 msgid "Points"
 msgstr "Points"
 
-#. placeholder {0}: q.label
-msgid "Points awarded for {0}"
-msgstr "Points awarded for {0}"
+msgid "Points awarded for {label}"
+msgstr "Points awarded for {label}"
 
 #. placeholder {0}: q.quiz.points
 msgid "Points: {0}"
@@ -48247,8 +48631,8 @@ msgstr "Previous views"
 msgid "Previously approved digest: "
 msgstr "Previously approved digest: "
 
-msgid "Previously saved résumé: {stateLabel}"
-msgstr "Previously saved résumé: {stateLabel}"
+msgid "Previously saved résumé"
+msgstr "Previously saved résumé"
 
 msgid "price"
 msgstr "price"
@@ -48468,6 +48852,9 @@ msgstr "Print labels for items, units and boxes."
 msgid "Print labels for many boxes at once."
 msgstr "Print labels for many boxes at once."
 
+msgid "Print layers being stacked"
+msgstr "Print layers being stacked"
+
 msgid "Print Manager"
 msgstr "Print Manager"
 
@@ -48498,6 +48885,9 @@ msgstr "Print recorded on this device. It will be sent when the connection is ba
 msgid "Print remaining sizes"
 msgstr "Print remaining sizes"
 
+msgid "Print request"
+msgstr "Print request"
+
 msgid "Print request closed."
 msgstr "Print request closed."
 
@@ -48526,7 +48916,6 @@ msgstr "Print sheet of all approved cards…"
 msgid "Print sheet queued. Find it under Print jobs."
 msgstr "Print sheet queued. Find it under Print jobs."
 
-#. placeholder {0}: selected.length
 #. placeholder {0}: sheetFor.length
 msgid "Print sheet: {0} selected cards"
 msgstr "Print sheet: {0} selected cards"
@@ -49633,9 +50022,6 @@ msgstr "Public maker profiles"
 msgid "Public makerspace"
 msgstr "Public makerspace"
 
-msgid "Public member profile"
-msgstr "Public member profile"
-
 msgid "Public members"
 msgstr "Public members"
 
@@ -49783,8 +50169,14 @@ msgstr "Publish follow-up forms for each part of the event."
 msgid "Publish gallery selection"
 msgstr "Publish gallery selection"
 
+msgid "Publish guardian consent text?"
+msgstr "Publish guardian consent text?"
+
 msgid "Publish how many public items are available"
 msgstr "Publish how many public items are available"
+
+msgid "Publish new version"
+msgstr "Publish new version"
 
 msgid "Publish page"
 msgstr "Publish page"
@@ -50091,8 +50483,8 @@ msgid "QR codes"
 msgstr "QR codes"
 
 #. placeholder {0}: qrMinimum(stock)
-msgid "QR codes stay at least {0} mm, fully opaque and square-on so every phone can read them. "
-msgstr "QR codes stay at least {0} mm, fully opaque and square-on so every phone can read them. "
+msgid "QR codes stay at least {0} mm, fully opaque and square-on so every phone can read them."
+msgstr "QR codes stay at least {0} mm, fully opaque and square-on so every phone can read them."
 
 msgid "QR disabled."
 msgstr "QR disabled."
@@ -50253,6 +50645,9 @@ msgstr "Question ID"
 msgid "Question label"
 msgstr "Question label"
 
+msgid "Question removed."
+msgstr "Question removed."
+
 msgid "Question type"
 msgstr "Question type"
 
@@ -50297,10 +50692,6 @@ msgstr "Queue handover"
 
 msgid "Queue ID"
 msgstr "Queue ID"
-
-#. js-lingui-explicit-id
-msgid "offline.c8007099c2f5"
-msgstr "Queue limit reached (50). Reconnect before capturing more work."
 
 msgid "Queue now"
 msgstr "Queue now"
@@ -50708,7 +51099,7 @@ msgstr "Read-only: {0}"
 msgid "Read-only. Awards, roles and attendance confirmed by a space."
 msgstr "Read-only. Awards, roles and attendance confirmed by a space."
 
-#. placeholder {0}: ratio.toFixed(1)
+#. placeholder {0}: formatNumber(ratio, { maximumFractionDigits: 1, minimumFractionDigits: 1 })
 msgid "Readable: contrast {0}:1 (AA)."
 msgstr "Readable: contrast {0}:1 (AA)."
 
@@ -50771,6 +51162,9 @@ msgstr "Ready to collect"
 
 msgid "ready to download"
 msgstr "ready to download"
+
+msgid "Ready to download"
+msgstr "Ready to download"
 
 msgid "Ready to hand out"
 msgstr "Ready to hand out"
@@ -50863,9 +51257,6 @@ msgstr "Reason given to the requester:"
 msgid "Reason is required."
 msgstr "Reason is required."
 
-msgid "Reason: "
-msgstr "Reason: "
-
 #. placeholder {0}: booking.decision_reason
 #. placeholder {0}: person.restriction_reason
 #. placeholder {0}: reasonCodeText(hold.reason_code)
@@ -50880,6 +51271,9 @@ msgstr "Reason: {0} · {1}"
 #. placeholder {0}: data.active.reason
 msgid "Reason: {0}. This space's managers can see this in their audit log."
 msgstr "Reason: {0}. This space's managers can see this in their audit log."
+
+msgid "Reason: {reason}"
+msgstr "Reason: {reason}"
 
 msgid "Reassign"
 msgstr "Reassign"
@@ -51163,10 +51557,6 @@ msgstr "Reconnect Stripe"
 msgid "Reconnect to evidence storage and retry the same queued command."
 msgstr "Reconnect to evidence storage and retry the same queued command."
 
-#. js-lingui-explicit-id
-msgid "offline.edd46381338f"
-msgstr "Reconnect to obtain an offline-capable operator lease."
-
 msgid "Reconnect to review and correct. Original failed evidence stays retained."
 msgstr "Reconnect to review and correct. Original failed evidence stays retained."
 
@@ -51175,10 +51565,6 @@ msgstr "Reconnect to the server and retry the same queued command."
 
 msgid "Reconnect to unlock and load this handover"
 msgstr "Reconnect to unlock and load this handover"
-
-#. js-lingui-explicit-id
-msgid "offline.e383979a142c"
-msgstr "Reconnect to unlock and load this handover."
 
 msgid "Reconnect to unlock this station."
 msgstr "Reconnect to unlock this station."
@@ -51524,6 +51910,9 @@ msgstr "Records"
 msgid "Records corrected"
 msgstr "Records corrected"
 
+msgid "Records moved"
+msgstr "Records moved"
+
 msgid "Records retained after deletion"
 msgstr "Records retained after deletion"
 
@@ -51713,11 +52102,14 @@ msgstr "Refresh every (seconds, at least {0})"
 msgid "Refresh every (seconds)"
 msgstr "Refresh every (seconds)"
 
-msgid "Refresh failed. Your drafts are still here. "
-msgstr "Refresh failed. Your drafts are still here. "
+msgid "Refresh failed. Your drafts are still here."
+msgstr "Refresh failed. Your drafts are still here."
 
 msgid "Refresh failures"
 msgstr "Refresh failures"
+
+msgid "Refresh file status"
+msgstr "Refresh file status"
 
 msgid "Refresh image"
 msgstr "Refresh image"
@@ -52034,9 +52426,9 @@ msgstr "Registration charges"
 msgid "Registration closed"
 msgstr "Registration closed"
 
-#. placeholder {0}: event.effective_registration_cutoff_at ? ` · ${formatDateTime(event.effective_registration_cutoff_at)}` : ""
-msgid "Registration closed{0}"
-msgstr "Registration closed{0}"
+#. placeholder {0}: formatEventDateTime(event.effective_registration_cutoff_at, timeZone)
+msgid "Registration closed · {0}"
+msgstr "Registration closed · {0}"
 
 msgid "Registration closes minutes before"
 msgstr "Registration closes minutes before"
@@ -52556,6 +52948,9 @@ msgstr "Reminders for money due"
 msgid "Reminders sent"
 msgstr "Reminders sent"
 
+msgid "Reminders sent."
+msgstr "Reminders sent."
+
 msgid "Remove"
 msgstr "Remove"
 
@@ -52591,7 +52986,7 @@ msgstr "Remove {0} from the event? An unclaimed link stops working. Their separa
 msgid "Remove {0} from the gallery?"
 msgstr "Remove {0} from the gallery?"
 
-#. placeholder {0}: confirm ? nameOf(confirm.member) : ''
+#. placeholder {0}: confirm.name
 msgid "Remove {0} from the team?"
 msgstr "Remove {0} from the team?"
 
@@ -52680,6 +53075,9 @@ msgstr "Remove credentials"
 msgid "Remove criterion"
 msgstr "Remove criterion"
 
+msgid "Remove currency {value}"
+msgstr "Remove currency {value}"
+
 #. placeholder {0}: index + 1
 msgid "Remove download {0}"
 msgstr "Remove download {0}"
@@ -52767,6 +53165,10 @@ msgstr "Remove offline attendee data"
 
 msgid "Remove option"
 msgstr "Remove option"
+
+#. placeholder {0}: index + 1
+msgid "Remove option {0}"
+msgstr "Remove option {0}"
 
 #. placeholder {0}: key || index + 1
 msgid "Remove option {0} from {label}"
@@ -52991,6 +53393,9 @@ msgstr "Remove window {0}"
 
 msgid "Remove your payee details?"
 msgstr "Remove your payee details?"
+
+msgid "Remove: {name}"
+msgstr "Remove: {name}"
 
 msgid "Remove…"
 msgstr "Remove…"
@@ -53379,6 +53784,9 @@ msgstr "Replace stages"
 msgid "Replace the draft"
 msgstr "Replace the draft"
 
+msgid "Replace the draft?"
+msgstr "Replace the draft?"
+
 msgid "Replace the image"
 msgstr "Replace the image"
 
@@ -53418,9 +53826,6 @@ msgstr "Replace your draft?"
 
 msgid "Replaced"
 msgstr "Replaced"
-
-msgid "Replaced {changed} uses of {source} with {target}. Undo takes it back in one step."
-msgstr "Replaced {changed} uses of {source} with {target}. Undo takes it back in one step."
 
 msgid "Replaced online"
 msgstr "Replaced online"
@@ -53533,7 +53938,6 @@ msgid "Reported at this event"
 msgstr "Reported at this event"
 
 #. placeholder {0}: incident.reporter_name
-#. placeholder {0}: issue.reporter_name
 msgid "Reported by {0}"
 msgstr "Reported by {0}"
 
@@ -53709,10 +54113,6 @@ msgstr "Request expiry minutes (15–10080)"
 
 msgid "Request export"
 msgstr "Request export"
-
-#. js-lingui-explicit-id
-msgid "api.error.request_failed"
-msgstr "Request failed ({status})"
 
 msgid "Request first asks for the form after staff accept; direct activates once the form and payment are done. Each plan can override the space."
 msgstr "Request first asks for the form after staff accept; direct activates once the form and payment are done. Each plan can override the space."
@@ -54646,16 +55046,16 @@ msgstr "Resume"
 msgid "Résumé"
 msgstr "Résumé"
 
-#. placeholder {0}: row.member_name
-msgid "Resume {0}"
-msgstr "Resume {0}"
-
 #. placeholder {0}: row.asset_id
 msgid "Résumé {0}"
 msgstr "Résumé {0}"
 
 msgid "Resume now"
 msgstr "Resume now"
+
+#. placeholder {0}: row.member_name
+msgid "Resume now: {0}"
+msgstr "Resume now: {0}"
 
 msgid "Resume on (optional)"
 msgstr "Resume on (optional)"
@@ -54675,9 +55075,6 @@ msgstr "Resume upload"
 
 msgid "Resume work"
 msgstr "Resume work"
-
-msgid "Résumé: {stateLabel}"
-msgstr "Résumé: {stateLabel}"
 
 msgid "Resumed"
 msgstr "Resumed"
@@ -54886,7 +55283,7 @@ msgstr "Return all items"
 msgid "Return another"
 msgstr "Return another"
 
-#. placeholder {0}: new Date(row.return_due_at).toLocaleString(formatLocale())
+#. placeholder {0}: formatEventDateTime(row.return_due_at, timeZone)
 msgid "Return by {0}"
 msgstr "Return by {0}"
 
@@ -55288,11 +55685,11 @@ msgstr "Review room price"
 msgid "Review sample answers and conditions."
 msgstr "Review sample answers and conditions."
 
-msgid "Review saved details"
-msgstr "Review saved details"
-
 msgid "Review selected rounds, prize assignments and tie reasons. This revision becomes immutable."
 msgstr "Review selected rounds, prize assignments and tie reasons. This revision becomes immutable."
+
+msgid "Review sheet with three podium steps"
+msgstr "Review sheet with three podium steps"
 
 msgid "Review stages"
 msgstr "Review stages"
@@ -55828,10 +56225,6 @@ msgstr "Room name"
 
 msgid "Room needs attention"
 msgstr "Room needs attention"
-
-#. js-lingui-explicit-id
-msgid "api.error.notification_channel_disabled"
-msgstr "Room notifications are switched off for this channel."
 
 msgid "Room number"
 msgstr "Room number"
@@ -56449,9 +56842,8 @@ msgstr "Save"
 msgid "Save "
 msgstr "Save "
 
-#. placeholder {0}: presentation.label
-msgid "Save “{0}”"
-msgstr "Save “{0}”"
+msgid "Save “{label}”"
+msgstr "Save “{label}”"
 
 #. placeholder {0}: row.label.toLowerCase()
 #. placeholder {0}: spec.label
@@ -56465,6 +56857,12 @@ msgstr "Save {0} prices?"
 #. placeholder {0}: colour.hex
 msgid "Save {0} to the brand colours"
 msgstr "Save {0} to the brand colours"
+
+msgid "Save {label} to my private details"
+msgstr "Save {label} to my private details"
+
+msgid "Save {label} to my private details (sensitive · optional)"
+msgstr "Save {label} to my private details (sensitive · optional)"
 
 msgid "Save a current desk design before printing this ID card."
 msgstr "Save a current desk design before printing this ID card."
@@ -57015,6 +57413,9 @@ msgstr "Save to Google Wallet"
 msgid "Save to my private details"
 msgstr "Save to my private details"
 
+msgid "Save to my private details (sensitive · optional)"
+msgstr "Save to my private details (sensitive · optional)"
+
 msgid "Save to wallet"
 msgstr "Save to wallet"
 
@@ -57097,6 +57498,10 @@ msgstr "Saved"
 msgid "Saved {0}"
 msgstr "Saved {0}"
 
+#. placeholder {0}: colour.hex
+msgid "Saved {0} to the brand colours"
+msgstr "Saved {0} to the brand colours"
+
 msgid "Saved after the first change"
 msgstr "Saved after the first change"
 
@@ -57114,6 +57519,9 @@ msgstr "Saved colour"
 
 msgid "Saved colours"
 msgstr "Saved colours"
+
+msgid "Saved detail"
+msgstr "Saved detail"
 
 msgid "Saved detail deleted. Submitted event answers follow their event’s retention policy."
 msgstr "Saved detail deleted. Submitted event answers follow their event’s retention policy."
@@ -57212,6 +57620,9 @@ msgstr "Saved. Type a new value to replace it."
 
 msgid "Saved. Visitors see the new text now."
 msgstr "Saved. Visitors see the new text now."
+
+msgid "Saved. You're ready for the next step."
+msgstr "Saved. You're ready for the next step."
 
 msgid "Saving an empty schema removes all the saved intake fields."
 msgstr "Saving an empty schema removes all the saved intake fields."
@@ -57447,9 +57858,6 @@ msgstr "Scan the sticker on the tool itself."
 msgid "Scan the tool"
 msgstr "Scan the tool"
 
-msgid "Scan the tool?s QR label, add a return photo and notes, then confirm."
-msgstr "Scan the tool?s QR label, add a return photo and notes, then confirm."
-
 msgid "Scan the tool's QR"
 msgstr "Scan the tool's QR"
 
@@ -57458,6 +57866,9 @@ msgstr "Scan the tool's QR label first."
 
 msgid "Scan the tool's QR label, add a photo, then confirm."
 msgstr "Scan the tool's QR label, add a photo, then confirm."
+
+msgid "Scan the tool's QR label, add a return photo and notes, then confirm."
+msgstr "Scan the tool's QR label, add a return photo and notes, then confirm."
 
 msgid "Scan to add SpaceWorks to your authenticator"
 msgstr "Scan to add SpaceWorks to your authenticator"
@@ -57669,6 +58080,9 @@ msgstr "Score count"
 msgid "Score distribution"
 msgstr "Score distribution"
 
+msgid "Score from 1 (lowest) to 5 (highest)."
+msgstr "Score from 1 (lowest) to 5 (highest)."
+
 msgid "Score next in round {roundId}"
 msgstr "Score next in round {roundId}"
 
@@ -57733,9 +58147,6 @@ msgstr "Screenshots"
 
 msgid "Screenshots (optional)"
 msgstr "Screenshots (optional)"
-
-msgid "Script"
-msgstr "Script"
 
 msgid "Seal"
 msgstr "Seal"
@@ -57831,9 +58242,6 @@ msgstr "Search docs"
 
 msgid "Search events"
 msgstr "Search events"
-
-msgid "Search fonts"
-msgstr "Search fonts"
 
 msgid "Search guests"
 msgstr "Search guests"
@@ -58160,7 +58568,6 @@ msgstr "Segments"
 msgid "Select"
 msgstr "Select"
 
-#. placeholder {0}: application.alias
 #. placeholder {0}: card.name
 msgid "Select {0}"
 msgstr "Select {0}"
@@ -58180,6 +58587,9 @@ msgstr "Select {0} for a reminder"
 #. placeholder {0}: row.event_title
 msgid "Select {0} for masked CSV"
 msgstr "Select {0} for masked CSV"
+
+msgid "Select {rowLabel}"
+msgstr "Select {rowLabel}"
 
 msgid "Select a booking"
 msgstr "Select a booking"
@@ -58297,9 +58707,6 @@ msgstr "Select the first {BULK_LIMIT}"
 
 msgid "Select the layer."
 msgstr "Select the layer."
-
-msgid "Select the original file to resume this upload."
-msgstr "Select the original file to resume this upload."
 
 msgid "Select two or more queued jobs to run them together."
 msgstr "Select two or more queued jobs to run them together."
@@ -59388,6 +59795,9 @@ msgstr "Shared with: {audiences}."
 msgid "Shared with: event processing only."
 msgstr "Shared with: event processing only."
 
+msgid "Shared workshop bench with a sample equipment box"
+msgstr "Shared workshop bench with a sample equipment box"
+
 msgid "Shares"
 msgstr "Shares"
 
@@ -59462,6 +59872,9 @@ msgstr "Shift action"
 
 msgid "Shift calendar feed"
 msgstr "Shift calendar feed"
+
+msgid "Shift calendar with an add marker"
+msgstr "Shift calendar with an add marker"
 
 msgid "Shift ends (your local time)"
 msgstr "Shift ends (your local time)"
@@ -59779,6 +60192,9 @@ msgstr "Show all incidents"
 msgid "Show all jobs"
 msgstr "Show all jobs"
 
+msgid "Show all products"
+msgstr "Show all products"
+
 msgid "Show archived"
 msgstr "Show archived"
 
@@ -59820,6 +60236,9 @@ msgstr "Show count applies only to a public item set to Exact count."
 
 msgid "Show crew who opted in on the event page (public profiles only)"
 msgstr "Show crew who opted in on the event page (public profiles only)"
+
+msgid "Show disputes"
+msgstr "Show disputes"
 
 msgid "Show documents"
 msgstr "Show documents"
@@ -59896,6 +60315,12 @@ msgstr "Show member names and emails in the analytics views. Off keeps them mask
 
 msgid "Show Metabase and Grafana dashboards side by side."
 msgstr "Show Metabase and Grafana dashboards side by side."
+
+msgid "Show more"
+msgstr "Show more"
+
+msgid "Show more templates"
+msgstr "Show more templates"
 
 msgid "Show my achievements"
 msgstr "Show my achievements"
@@ -60114,11 +60539,6 @@ msgstr "Showing {0} of {1} spaces. Use the space switcher for the rest."
 msgid "Showing {0} of {1} tests."
 msgstr "Showing {0} of {1} tests."
 
-#. placeholder {0}: fonts.data.results.length
-#. placeholder {1}: fonts.data.count
-msgid "Showing {0} of {1}. Search to narrow."
-msgstr "Showing {0} of {1}. Search to narrow."
-
 #. placeholder {0}: shown.length
 msgid "Showing {0} of {total} spaces. Type part of a name to find the others."
 msgstr "Showing {0} of {total} spaces. Type part of a name to find the others."
@@ -60265,10 +60685,6 @@ msgstr "Shown to your team only. Permissions alone decide what they can do."
 #. placeholder {0}: values.name
 msgid "Shown with {0}. Choosing one replaces the draft; every template stays fully editable."
 msgstr "Shown with {0}. Choosing one replaces the draft; every template stays fully editable."
-
-#. placeholder {0}: values.name
-msgid "Shown with {0}. Every template stays fully editable."
-msgstr "Shown with {0}. Every template stays fully editable."
 
 msgid "shown, locked or opacity"
 msgstr "shown, locked or opacity"
@@ -61005,6 +61421,18 @@ msgstr "Small caption"
 msgid "Small samples and constant scores have no z score. These figures do not select winners or rank productivity."
 msgstr "Small samples and constant scores have no z score. These figures do not select winners or rank productivity."
 
+msgid "Small workshop nozzle robot at rest"
+msgstr "Small workshop nozzle robot at rest"
+
+msgid "Small workshop nozzle robot printing a layer stack"
+msgstr "Small workshop nozzle robot printing a layer stack"
+
+msgid "Small workshop nozzle robot resting with closed eyes"
+msgstr "Small workshop nozzle robot resting with closed eyes"
+
+msgid "Small workshop nozzle robot taking a step"
+msgstr "Small workshop nozzle robot taking a step"
+
 msgid "Smallest allowed"
 msgstr "Smallest allowed"
 
@@ -61196,10 +61624,6 @@ msgstr "Someone already decided this payment. The list has been refreshed."
 msgid "Someone already decided this refund. The list has been refreshed."
 msgstr "Someone already decided this refund. The list has been refreshed."
 
-#. js-lingui-explicit-id
-msgid "api.error.version_conflict"
-msgstr "Someone changed this while you were editing, so it was not saved. The latest version is loaded now: check it, then save again."
-
 msgid "Someone else changed the stages. Reload to see the latest plan, then make your changes again."
 msgstr "Someone else changed the stages. Reload to see the latest plan, then make your changes again."
 
@@ -61290,6 +61714,9 @@ msgstr "Sort"
 msgid "Sort by ticket"
 msgstr "Sort by ticket"
 
+msgid "Sort column"
+msgstr "Sort column"
+
 msgid "Sort ledger"
 msgstr "Sort ledger"
 
@@ -61298,9 +61725,6 @@ msgstr "Sort order"
 
 msgid "Sort spaces"
 msgstr "Sort spaces"
-
-msgid "Sort:"
-msgstr "Sort:"
 
 msgid "Sound"
 msgstr "Sound"
@@ -61492,6 +61916,9 @@ msgstr "Space lifecycle controls and plans, with no limits by default"
 
 msgid "Space limits"
 msgstr "Space limits"
+
+msgid "Space logo"
+msgstr "Space logo"
 
 msgid "Space made read-only"
 msgstr "Space made read-only"
@@ -62259,6 +62686,12 @@ msgstr "Staff said: {0}"
 msgid "Staff screens are closed while your account is limited. You can still see and pay what you owe in your member area. Contact the makerspace to restore access."
 msgstr "Staff screens are closed while your account is limited. You can still see and pay what you owe in your member area. Contact the makerspace to restore access."
 
+msgid "Staff screens lock on {when}. Use an authenticator app or a passkey. Your member area keeps working."
+msgstr "Staff screens lock on {when}. Use an authenticator app or a passkey. Your member area keeps working."
+
+msgid "Staff screens lock soon. Use an authenticator app or a passkey. Your member area keeps working."
+msgstr "Staff screens lock soon. Use an authenticator app or a passkey. Your member area keeps working."
+
 msgid "Staff screens need a second step at sign-in. Add a passkey here now, or set up an authenticator app; you'll come straight back. Your member area keeps working meanwhile."
 msgstr "Staff screens need a second step at sign-in. Add a passkey here now, or set up an authenticator app; you'll come straight back. Your member area keeps working meanwhile."
 
@@ -62474,13 +62907,6 @@ msgstr "Start a supervised session"
 
 msgid "Start again"
 msgstr "Start again"
-
-#. placeholder {0}: chosen.label
-msgid "Start again from {0}?"
-msgstr "Start again from {0}?"
-
-msgid "Start again from this template?"
-msgstr "Start again from this template?"
 
 msgid "Start another session"
 msgstr "Start another session"
@@ -62793,6 +63219,12 @@ msgstr "status {0}"
 msgid "Status and controls"
 msgstr "Status and controls"
 
+msgid "Status callback URL"
+msgstr "Status callback URL"
+
+msgid "Status callback URL template"
+msgstr "Status callback URL template"
+
 #. placeholder {0}: item.name
 msgid "Status for {0}"
 msgstr "Status for {0}"
@@ -62845,6 +63277,9 @@ msgstr "Stay on the team"
 
 msgid "Stay on this plan"
 msgstr "Stay on this plan"
+
+msgid "Stay with the old account"
+msgstr "Stay with the old account"
 
 #. placeholder {0}: index + 1
 #. placeholder {0}: step + 1
@@ -63116,12 +63551,6 @@ msgstr "Storage location"
 msgid "Storage locations stay private to staff."
 msgstr "Storage locations stay private to staff."
 
-#. js-lingui-explicit-id
-msgid "offline.447fc58a3398"
-msgstr "Storage transaction aborted."
-
-#. placeholder {0}: res.status
-#. placeholder {0}: response.status
 #. placeholder {0}: upload.status
 msgid "Storage upload failed ({0})"
 msgstr "Storage upload failed ({0})"
@@ -63821,6 +64250,9 @@ msgstr "Symbol"
 msgid "Sync now"
 msgstr "Sync now"
 
+msgid "Synced across your devices"
+msgstr "Synced across your devices"
+
 msgid "Synchronize"
 msgstr "Synchronize"
 
@@ -64010,9 +64442,6 @@ msgstr "Taking gifts"
 msgid "Talking… release to stop"
 msgstr "Talking… release to stop"
 
-msgid "Tamil"
-msgstr "Tamil"
-
 msgid "Target"
 msgstr "Target"
 
@@ -64071,6 +64500,9 @@ msgstr "Target user ID for {0}"
 
 msgid "Task"
 msgstr "Task"
+
+msgid "Task failure"
+msgstr "Task failure"
 
 msgid "Tax"
 msgstr "Tax"
@@ -64199,9 +64631,6 @@ msgstr "Team leadership transferred"
 msgid "Team mapping file"
 msgstr "Team mapping file"
 
-msgid "Team member"
-msgstr "Team member"
-
 msgid "Team member removed"
 msgstr "Team member removed"
 
@@ -64240,6 +64669,9 @@ msgstr "Team roster"
 
 msgid "Teammate"
 msgstr "Teammate"
+
+msgid "Teammate {ordinal}"
+msgstr "Teammate {ordinal}"
 
 msgid "Teammates"
 msgstr "Teammates"
@@ -64472,7 +64904,7 @@ msgstr "Test {0} #{1}: {2}."
 
 #. placeholder {0}: test.data.kind
 #. placeholder {1}: test.data.id
-#. placeholder {2}: dialogs ? statusLabel(test.data.status) : test.data.status
+#. placeholder {2}: statusLabel(test.data.status)
 msgid "Test {0} #{1}: {2}. "
 msgstr "Test {0} #{1}: {2}. "
 
@@ -64498,7 +64930,7 @@ msgstr "test delete failed"
 msgid "Test email accepted. Check your inbox; this space now sends through its own server."
 msgstr "Test email accepted. Check your inbox; this space now sends through its own server."
 
-#. placeholder {0}: test.data.sanitized_error || test.data.error_code || "unknown error"
+#. placeholder {0}: test.data.sanitized_error
 msgid "Test failed: {0}."
 msgstr "Test failed: {0}."
 
@@ -64810,8 +65242,14 @@ msgstr "That member is no longer shown as verified until someone verifies them a
 msgid "That passkey didn't work here. Try again, or use another way to sign in."
 msgstr "That passkey didn't work here. Try again, or use another way to sign in."
 
+msgid "That passkey didn't work. Try again."
+msgstr "That passkey didn't work. Try again."
+
 msgid "That person needs a live registration on this event before a claim can be filed for them."
 msgstr "That person needs a live registration on this event before a claim can be filed for them."
+
+msgid "That photo couldn't be cropped. Try again or choose another photo."
+msgstr "That photo couldn't be cropped. Try again or choose another photo."
 
 msgid "That pickup code does not match this job. Check it with the member and try again."
 msgstr "That pickup code does not match this job. Check it with the member and try again."
@@ -65109,6 +65547,9 @@ msgstr "The calibration sheet couldn't be made."
 msgid "The camera could not start. Close this window and try again."
 msgstr "The camera could not start. Close this window and try again."
 
+msgid "The camera is unavailable. Close other apps using it and try again."
+msgstr "The camera is unavailable. Close other apps using it and try again."
+
 msgid "The camera sends nothing until you start a watch. A watch lasts five minutes, and starting one is recorded in the audit log with your name."
 msgstr "The camera sends nothing until you start a watch. A watch lasts five minutes, and starting one is recorded in the audit log with your name."
 
@@ -65132,6 +65573,9 @@ msgstr "The card couldn't be emailed."
 
 msgid "The card design chooses which marked answers it shows. Multiple choices print joined with commas."
 msgstr "The card design chooses which marked answers it shows. Multiple choices print joined with commas."
+
+msgid "The card holder is no longer available."
+msgstr "The card holder is no longer available."
 
 msgid "The card image couldn't load."
 msgstr "The card image couldn't load."
@@ -65184,6 +65628,9 @@ msgstr "the check-in list"
 msgid "The check-in QR is this person's own check-in code; the badge prints it, and the desk scans it."
 msgstr "The check-in QR is this person's own check-in code; the badge prints it, and the desk scans it."
 
+msgid "The checkout address is invalid."
+msgstr "The checkout address is invalid."
+
 #. placeholder {0}: row.label
 msgid "The choice field {0} needs at least one choice."
 msgstr "The choice field {0} needs at least one choice."
@@ -65216,9 +65663,6 @@ msgstr "The collection sheet is not switched on for this space."
 msgid "The command goes to the bridge and is recorded in the audit log with your name."
 msgstr "The command goes to the bridge and is recorded in the audit log with your name."
 
-msgid "The configured upload destination is unavailable."
-msgstr "The configured upload destination is unavailable."
-
 msgid "The consumables report is unavailable for your access."
 msgstr "The consumables report is unavailable for your access."
 
@@ -65236,10 +65680,6 @@ msgstr "The copy starts with the same settings and can be changed above."
 
 msgid "the count"
 msgstr "the count"
-
-#. js-lingui-explicit-id
-msgid "api.error.kit_count_mismatch"
-msgstr "The counts don't match this kit's component list. Count each listed component once and try again."
 
 msgid "The credential file couldn't be read."
 msgstr "The credential file couldn't be read."
@@ -65266,6 +65706,9 @@ msgstr "The current password stops working straight away. Metabase or Grafana lo
 msgid "The current PIN stops working at once. Anyone using this station must enter the new PIN, which is shown once."
 msgstr "The current PIN stops working at once. Anyone using this station must enter the new PIN, which is shown once."
 
+msgid "the current plan"
+msgstr "the current plan"
+
 msgid "The current secret keeps working for 24 hours. Copy the replacement after rotating."
 msgstr "The current secret keeps working for 24 hours. Copy the replacement after rotating."
 
@@ -65280,10 +65723,6 @@ msgstr "the cut-out"
 
 msgid "The cut-out shows for holders who chose \"Use cut-out\"; everyone else gets the original photo in the shape below."
 msgstr "The cut-out shows for holders who chose \"Use cut-out\"; everyone else gets the original photo in the shape below."
-
-#. js-lingui-explicit-id
-msgid "api.error.notification_quota"
-msgstr "The daily notification limit has been reached. Try again after the allowance resets."
 
 #. placeholder {0}: previewLabel(person)
 msgid "The dashed line is the safe area: keep text inside it. Showing {0}."
@@ -65339,6 +65778,9 @@ msgstr "The design file couldn't be downloaded."
 
 msgid "The desk code (USB scanners)"
 msgstr "The desk code (USB scanners)"
+
+msgid "The desk code is the same private code as the desk QR, for barcode scanners at the desk."
+msgstr "The desk code is the same private code as the desk QR, for barcode scanners at the desk."
 
 msgid "The desk confirms attendance after scanning. This ticket refreshes automatically."
 msgstr "The desk confirms attendance after scanning. This ticket refreshes automatically."
@@ -65502,6 +65944,9 @@ msgstr "the feature defaults"
 msgid "The file could not be added. Try again."
 msgstr "The file could not be added. Try again."
 
+msgid "The file could not be downloaded."
+msgstr "The file could not be downloaded."
+
 msgid "The file could not be loaded."
 msgstr "The file could not be loaded."
 
@@ -65568,9 +66013,6 @@ msgstr "The first submission is final"
 msgid "The five-minute undo window has passed."
 msgstr "The five-minute undo window has passed."
 
-msgid "The font couldn't be prepared."
-msgstr "The font couldn't be prepared."
-
 msgid "The form and payment are done up front and the member activates automatically."
 msgstr "The form and payment are done up front and the member activates automatically."
 
@@ -65583,8 +66025,9 @@ msgstr "The free-canvas draft is replaced by a fresh badge from the badge design
 msgid "The front desk is turned off for this makerspace."
 msgstr "The front desk is turned off for this makerspace."
 
-msgid "The front has no name on it. Add a Name data field or {{name}} in a text layer."
-msgstr "The front has no name on it. Add a Name data field or {{name}} in a text layer."
+#. placeholder {0}: "{{name}}"
+msgid "The front has no name on it. Add a Name data field or {0} in a text layer."
+msgstr "The front has no name on it. Add a Name data field or {0} in a text layer."
 
 #. placeholder {0}: previewLabel(person)
 msgid "The front of the card as it will print for {0}"
@@ -65616,6 +66059,9 @@ msgstr "The group that receives this space's staff alerts. Add the bot to the gr
 
 msgid "The group that runs the space, if it has one."
 msgstr "The group that runs the space, if it has one."
+
+msgid "The GSTR-1 file could not be downloaded."
+msgstr "The GSTR-1 file could not be downloaded."
 
 msgid "The guardian consent has expired. A parent or guardian must sign it again."
 msgstr "The guardian consent has expired. A parent or guardian must sign it again."
@@ -65963,6 +66409,9 @@ msgstr "The money can't be received in the future."
 msgid "The money is already with the provider. Issue the receipt on what arrived, open a refund case for someone to approve, or note what happened."
 msgstr "The money is already with the provider. Issue the receipt on what arrived, open a refund case for someone to approve, or note what happened."
 
+msgid "The money report could not be downloaded."
+msgstr "The money report could not be downloaded."
+
 msgid "the most files allowed is below the fewest required"
 msgstr "the most files allowed is below the fewest required"
 
@@ -66028,10 +66477,6 @@ msgstr "The official name of this makerspace. Used across the app and as the pub
 
 msgid "The official name used across Space Works."
 msgstr "The official name used across Space Works."
-
-#. js-lingui-explicit-id
-msgid "offline.dc24a771fe3d"
-msgstr "The offline roster expired. Download it again."
 
 msgid "The offline roster expired. Download it again."
 msgstr "The offline roster expired. Download it again."
@@ -66108,6 +66553,9 @@ msgstr "The organization is closed and its web address stays reserved for 30 day
 msgid "The organization returns to approved standing and its public page comes back if it is published."
 msgstr "The organization returns to approved standing and its public page comes back if it is published."
 
+msgid "The organizer assigned this role to you directly. There is no application to complete."
+msgstr "The organizer assigned this role to you directly. There is no application to complete."
+
 msgid "The original linked booking is unavailable. Review venue billing with staff."
 msgstr "The original linked booking is unavailable. Review venue billing with staff."
 
@@ -66162,11 +66610,17 @@ msgstr "The participant is context and does not change the borrower."
 msgid "The participant receives the new deadline. Earlier submitted revisions are retained."
 msgstr "The participant receives the new deadline. Earlier submitted revisions are retained."
 
+msgid "The password couldn't be reset. Try again."
+msgstr "The password couldn't be reset. Try again."
+
 msgid "The payer will no longer owe this money and it cannot be collected later. This cannot be undone."
 msgstr "The payer will no longer owe this money and it cannot be collected later. This cannot be undone."
 
 msgid "The payment date cannot be in the future."
 msgstr "The payment date cannot be in the future."
+
+msgid "The payment page could not be opened."
+msgstr "The payment page could not be opened."
 
 msgid "The payment provider rejected the refund. No money was sent back; the failed attempt is recorded on the payment."
 msgstr "The payment provider rejected the refund. No money was sent back; the failed attempt is recorded on the payment."
@@ -66316,6 +66770,9 @@ msgstr "The prepaid job cost less than its quote. The amount is the difference."
 msgid "the preset is not recognised"
 msgstr "the preset is not recognised"
 
+msgid "The preview closes in 10 seconds."
+msgstr "The preview closes in 10 seconds."
+
 msgid "The preview may use a lot of memory on this device. You can download the original instead."
 msgstr "The preview may use a lot of memory on this device. You can download the original instead."
 
@@ -66398,6 +66855,9 @@ msgstr "The project URL must start with https://."
 msgid "The proposed shares exceed the prize amount."
 msgstr "The proposed shares exceed the prize amount."
 
+msgid "The provider did not accept the test."
+msgstr "The provider did not accept the test."
+
 msgid "The public access token is the last part of the link Grafana gives when you share a dashboard publicly."
 msgstr "The public access token is the last part of the link Grafana gives when you share a dashboard publicly."
 
@@ -66430,6 +66890,9 @@ msgstr "The QR always prints at least 20 mm (18 mm on ID cards) so it scans reli
 
 msgid "The readable archive includes makerspace-owned records, but omits credentials, bearer tokens, platform configuration, selected JSON configuration, audit metadata, and free-text form answers. It is not a migration backup."
 msgstr "The readable archive includes makerspace-owned records, but omits credentials, bearer tokens, platform configuration, selected JSON configuration, audit metadata, and free-text form answers. It is not a migration backup."
+
+msgid "The receipt could not be opened."
+msgstr "The receipt could not be opened."
 
 msgid "The receipt could not be opened. Access may have changed or its bytes may have expired. Reload to check."
 msgstr "The receipt could not be opened. Access may have changed or its bytes may have expired. Reload to check."
@@ -66520,6 +66983,9 @@ msgstr "The results email has not been sent for the published results."
 
 msgid "The results leave the public page and any announcement email not yet sent is cancelled. The frozen revision stays. Prizes already claimed or paid block this."
 msgstr "The results leave the public page and any announcement email not yet sent is cancelled. The frozen revision stays. Prizes already claimed or paid block this."
+
+msgid "The résumé could not be downloaded."
+msgstr "The résumé could not be downloaded."
 
 msgid "The résumé upload is unavailable. Refresh and retry."
 msgstr "The résumé upload is unavailable. Refresh and retry."
@@ -66738,9 +67204,8 @@ msgstr "The signature upload failed. Choose the image to try again."
 msgid "The slug is fixed once the type exists."
 msgstr "The slug is fixed once the type exists."
 
-#. placeholder {0}: formatMoney(page.minimum_amount, page.currency)
-msgid "The smallest gift here is {0}."
-msgstr "The smallest gift here is {0}."
+msgid "The smallest gift here is {minimum}."
+msgstr "The smallest gift here is {minimum}."
 
 msgid "The source space is archived once this target goes live."
 msgstr "The source space is archived once this target goes live."
@@ -67017,9 +67482,6 @@ msgstr "the unused part of the term"
 
 msgid "The unused part of the term"
 msgstr "The unused part of the term"
-
-msgid "The upload address is unavailable."
-msgstr "The upload address is unavailable."
 
 msgid "The upload could not be started."
 msgstr "The upload could not be started."
@@ -67415,6 +67877,9 @@ msgstr "This action is closed."
 msgid "This action is recorded in the event history. Review coverage before continuing."
 msgstr "This action is recorded in the event history. Review coverage before continuing."
 
+msgid "This action isn't available. Refresh to see the latest status."
+msgstr "This action isn't available. Refresh to see the latest status."
+
 msgid "This adapter has been revoked and can no longer be used."
 msgstr "This adapter has been revoked and can no longer be used."
 
@@ -67548,10 +68013,6 @@ msgstr "This browser cannot draw the sheet."
 msgid "This browser cannot normalize offline photos. Continue online."
 msgstr "This browser cannot normalize offline photos. Continue online."
 
-#. js-lingui-explicit-id
-msgid "offline.aa0465c018ad"
-msgstr "This browser cannot retain encrypted offline work."
-
 msgid "This browser could not read the file. Try another browser."
 msgstr "This browser could not read the file. Try another browser."
 
@@ -67601,6 +68062,9 @@ msgstr "This card is no longer valid."
 msgid "This card is too narrow for {0}: it needs {minimum} mm. Use a landscape or larger card."
 msgstr "This card is too narrow for {0}: it needs {minimum} mm. Use a landscape or larger card."
 
+msgid "This card is too narrow for it: use a landscape or larger card."
+msgstr "This card is too narrow for it: use a landscape or larger card."
+
 msgid "This card was genuine but is no longer in date."
 msgstr "This card was genuine but is no longer in date."
 
@@ -67621,6 +68085,9 @@ msgstr "This changed in another session. Refresh, review the current state, and 
 
 msgid "This changed since you opened it. Refresh and try again."
 msgstr "This changed since you opened it. Refresh and try again."
+
+msgid "This changed while you were working. Review the latest version before saving."
+msgstr "This changed while you were working. Review the latest version before saving."
 
 msgid "This changes which spaces organization members can act in."
 msgstr "This changes which spaces organization members can act in."
@@ -67871,6 +68338,9 @@ msgstr "This event is still a draft. When it is published, this tab gives you th
 msgid "This event isn't taking organization registrations right now. Contact the organizers."
 msgstr "This event isn't taking organization registrations right now. Contact the organizers."
 
+msgid "This event link is unavailable for your access."
+msgstr "This event link is unavailable for your access."
+
 msgid "This event page is unavailable here."
 msgstr "This event page is unavailable here."
 
@@ -67918,6 +68388,9 @@ msgstr "This file did not pass validation. Choose a different file."
 
 msgid "This file does not match."
 msgstr "This file does not match."
+
+msgid "This file is empty."
+msgstr "This file is empty."
 
 msgid "This file is not a Space Works badge design."
 msgstr "This file is not a Space Works badge design."
@@ -67970,18 +68443,6 @@ msgstr "This guest list is no longer available for your access."
 msgid "This handout isn't in this space, or you can no longer see it."
 msgstr "This handout isn't in this space, or you can no longer see it."
 
-#. js-lingui-explicit-id
-msgid "offline.5927d18dcb8c"
-msgstr "This handover expired before capture completed."
-
-#. js-lingui-explicit-id
-msgid "offline.c4cf0f830fb6"
-msgstr "This handover has expired. Reconnect and load it again."
-
-#. js-lingui-explicit-id
-msgid "offline.8636b43f045d"
-msgstr "This handover needs staff resolution before more work can be queued."
-
 msgid "This handover was already recorded."
 msgstr "This handover was already recorded."
 
@@ -68000,9 +68461,8 @@ msgstr "This immediately stops signed requests from this device. Re-enrollment i
 msgid "This imported audience is blocked until staff review the local organizations and ownership."
 msgstr "This imported audience is blocked until staff review the local organizations and ownership."
 
-#. placeholder {0}: formatDate(invite.expires_at)
-msgid "This invitation expires on {0}."
-msgstr "This invitation expires on {0}."
+msgid "This invitation expires on {expires}."
+msgstr "This invitation expires on {expires}."
 
 msgid "This invitation has already been used. If that wasn't you, tell an organization governor."
 msgstr "This invitation has already been used. If that wasn't you, tell an organization governor."
@@ -68021,6 +68481,9 @@ msgstr "This invitation isn't sent yet. Press Send invitation before you finish,
 
 msgid "This invitation link has expired or was already used."
 msgstr "This invitation link has expired or was already used."
+
+msgid "This invitation link is incomplete. Ask your team leader for a new link."
+msgstr "This invitation link is incomplete. Ask your team leader for a new link."
 
 msgid "This invitation was already created."
 msgstr "This invitation was already created."
@@ -68098,10 +68561,6 @@ msgstr "This item already has a charge. The panel has been refreshed."
 msgid "This item can't be archived yet. Resolve these first: {blockers}"
 msgstr "This item can't be archived yet. Resolve these first: {blockers}"
 
-#. js-lingui-explicit-id
-msgid "api.error.not_found_concealed"
-msgstr "This item doesn't exist or you can't access it."
-
 msgid "This item has no return photo, so only No charge can be saved."
 msgstr "This item has no return photo, so only No charge can be saved."
 
@@ -68163,6 +68622,9 @@ msgstr "This job is finished and has been collected."
 msgid "This job is longer than this machine type allows. Tick “Accept anyway” to override."
 msgstr "This job is longer than this machine type allows. Tick “Accept anyway” to override."
 
+msgid "This job is unavailable for your access."
+msgstr "This job is unavailable for your access."
+
 msgid "This job was cancelled. Nothing was charged for it."
 msgstr "This job was cancelled. Nothing was charged for it."
 
@@ -68184,10 +68646,6 @@ msgstr "This kit changed. Review the latest version before trying again."
 msgid "This kit changed. Your open edits are preserved; review the latest list when ready."
 msgstr "This kit changed. Your open edits are preserved; review the latest list when ready."
 
-#. js-lingui-explicit-id
-msgid "api.error.kit_component_keys_conflict"
-msgstr "This kit's component list changed. Scan the tool again to load the current list."
-
 msgid "This label belongs to your station's makerspace."
 msgstr "This label belongs to your station's makerspace."
 
@@ -68196,10 +68654,6 @@ msgstr "This label will stop resolving for future scans."
 
 msgid "This label will stop resolving for future scans. Print a new label to replace it."
 msgstr "This label will stop resolving for future scans. Print a new label to replace it."
-
-#. js-lingui-explicit-id
-msgid "offline.183f6fff829e"
-msgstr "This lease cannot queue that operation."
 
 msgid "This link didn't work"
 msgstr "This link didn't work"
@@ -68374,9 +68828,6 @@ msgstr "This makerspace is temporarily read-only. Try again later."
 msgid "This makerspace isn't available."
 msgstr "This makerspace isn't available."
 
-msgid "This makerspace may not exist or its public inventory is disabled."
-msgstr "This makerspace may not exist or its public inventory is disabled."
-
 msgid "This makerspace needs these details before you carry on."
 msgstr "This makerspace needs these details before you carry on."
 
@@ -68455,10 +68906,6 @@ msgstr "This order is used on the roster and the public crew section. Drag a row
 
 msgid "This order link is not valid. Check the link in your email."
 msgstr "This order link is not valid. Check the link in your email."
-
-#. js-lingui-explicit-id
-msgid "api.error.organization_not_approved"
-msgstr "This organization cannot currently grant access. Contact the organization for help."
 
 msgid "This organization doesn't own any spaces with reports yet."
 msgstr "This organization doesn't own any spaces with reports yet."
@@ -68604,6 +69051,9 @@ msgstr "This person will no longer be subject to the minor rules. Their consent 
 msgid "This photo appears on the public event page."
 msgstr "This photo appears on the public event page."
 
+msgid "This photo could not be attached."
+msgstr "This photo could not be attached."
+
 msgid "This photo is already attached to a handover. Check your current loans before starting again."
 msgstr "This photo is already attached to a handover. Check your current loans before starting again."
 
@@ -68670,6 +69120,9 @@ msgstr "This public page is unavailable."
 
 msgid "This publishes or withdraws a checklist milestone. Registration, admission and seat allocation follow their own workflows."
 msgstr "This publishes or withdraws a checklist milestone. Registration, admission and seat allocation follow their own workflows."
+
+msgid "This publishes the consent text for guardians to sign."
+msgstr "This publishes the consent text for guardians to sign."
 
 msgid "This purchase is already in inventory, so its status can't change. To correct stock, adjust the item in Inventory instead."
 msgstr "This purchase is already in inventory, so its status can't change. To correct stock, adjust the item in Inventory instead."
@@ -68892,10 +69345,6 @@ msgstr "This side has no room for that many more layers."
 msgid "This side only"
 msgstr "This side only"
 
-#. placeholder {0}: Math.ceil(challenge.expires_in / 60)
-msgid "This sign-in expires in {0} minutes. Restart sign-in if it expires."
-msgstr "This sign-in expires in {0} minutes. Restart sign-in if it expires."
-
 msgid "This sign-in finishes in the Space Works app on this phone. If the app did not open, try again, or sign in on the website instead."
 msgstr "This sign-in finishes in the Space Works app on this phone. If the app did not open, try again, or sign in on the website instead."
 
@@ -68936,16 +69385,8 @@ msgstr "This space doesn't admit people under the age of majority."
 msgid "This space doesn't issue tax receipts right now."
 msgstr "This space doesn't issue tax receipts right now."
 
-#. js-lingui-explicit-id
-msgid "api.error.platform_wallet_limit"
-msgstr "This space has added as many wallet passes through the platform this month as it may. Your card still works in the app; try adding it to your wallet again next month."
-
 msgid "This space has closed"
 msgstr "This space has closed"
-
-#. js-lingui-explicit-id
-msgid "api.error.event_quota"
-msgstr "This space has created as many events this month as the platform operator allows. Existing events are not affected; new ones can be created again next month, or once the limit is raised."
 
 msgid "This space has moved"
 msgstr "This space has moved"
@@ -68971,30 +69412,14 @@ msgstr "This space has not chosen how it pays winners yet. Ask the organisers."
 msgid "This space has not turned on any chat channels for personal messages yet."
 msgstr "This space has not turned on any chat channels for personal messages yet."
 
-#. js-lingui-explicit-id
-msgid "api.error.plan_limit"
-msgstr "This space has reached a limit of its hosting plan. A Space Manager can review the plan under Usage & limits."
-
-#. js-lingui-explicit-id
-msgid "api.error.quota_generic"
-msgstr "This space has reached a monthly limit set by the platform operator. Nothing that already exists is affected, and existing charges can still be paid."
-
 msgid "This space has reached its allowance of units."
 msgstr "This space has reached its allowance of units."
 
 msgid "This space has reached its device limit. Revoke an unused device or ask the platform operator to raise the limit."
 msgstr "This space has reached its device limit. Revoke an unused device or ask the platform operator to raise the limit."
 
-#. js-lingui-explicit-id
-msgid "api.error.payment_quota"
-msgstr "This space has reached its monthly limit for new paid transactions. Charges that already exist can still be paid, online or at the desk."
-
 msgid "This space has reached the number of bridges its plan allows. Revoke one you no longer use, or ask the platform operator to raise the limit."
 msgstr "This space has reached the number of bridges its plan allows. Revoke one you no longer use, or ask the platform operator to raise the limit."
-
-#. js-lingui-explicit-id
-msgid "api.error.booking_quota"
-msgstr "This space has taken as many bookings this month as the platform operator allows. Existing bookings are not affected; new ones open again next month, or once the limit is raised."
 
 msgid "This space has used all the camera snapshots its plan allows this month."
 msgstr "This space has used all the camera snapshots its plan allows this month."
@@ -69022,14 +69447,6 @@ msgstr "This space is paused"
 
 msgid "This space is paused by the platform operator."
 msgstr "This space is paused by the platform operator."
-
-#. js-lingui-explicit-id
-msgid "api.error.space_suspended"
-msgstr "This space is paused by the platform operator. Nothing can be changed until it reopens."
-
-#. js-lingui-explicit-id
-msgid "api.error.space_read_only"
-msgstr "This space is read-only: you can view and export, but nothing new can be created."
 
 msgid "This space is read-only: you can view and export, but nothing new can be created."
 msgstr "This space is read-only: you can view and export, but nothing new can be created."
@@ -69217,6 +69634,9 @@ msgstr "This unit's code is in use, so it can no longer change."
 msgid "This updates your consent only. Your ticket, quote, answers and admission state stay as they are."
 msgstr "This updates your consent only. Your ticket, quote, answers and admission state stay as they are."
 
+msgid "This upload batch expired before the photo was attached."
+msgstr "This upload batch expired before the photo was attached."
+
 msgid "This upload has ended. Remove it from your draft before starting a replacement."
 msgstr "This upload has ended. Remove it from your draft before starting a replacement."
 
@@ -69304,11 +69724,17 @@ msgstr "This year's receipts read "
 msgid "Thousand stitches"
 msgstr "Thousand stitches"
 
+msgid "Three connected team cards"
+msgstr "Three connected team cards"
+
 msgid "Three letters, for example USD or EUR."
 msgstr "Three letters, for example USD or EUR."
 
 msgid "Three questions before sharing"
 msgstr "Three questions before sharing"
+
+msgid "Three unlabelled chart columns"
+msgstr "Three unlabelled chart columns"
 
 msgid "Three-letter code, like INR or USD. Existing charges keep their currency."
 msgstr "Three-letter code, like INR or USD. Existing charges keep their currency."
@@ -69459,6 +69885,9 @@ msgstr "Ticket type"
 
 msgid "Ticket type changed"
 msgstr "Ticket type changed"
+
+msgid "ticket types"
+msgstr "ticket types"
 
 msgid "Ticket types"
 msgstr "Ticket types"
@@ -69768,6 +70197,9 @@ msgstr "Tomorrow"
 msgid "Too large for the machine"
 msgstr "Too large for the machine"
 
+msgid "Too many attempts. Try again later."
+msgstr "Too many attempts. Try again later."
+
 msgid "Too many attempts. Wait a minute and try again."
 msgstr "Too many attempts. Wait a minute and try again."
 
@@ -69835,10 +70267,6 @@ msgstr "Tool scanned"
 msgid "Tool wear"
 msgstr "Tool wear"
 
-#. js-lingui-explicit-id
-msgid "file_preview.toolpath"
-msgstr "Toolpath seen from above"
-
 msgid "Tools"
 msgstr "Tools"
 
@@ -69862,6 +70290,9 @@ msgstr "Tools, spaces and activities"
 
 msgid "Top"
 msgstr "Top"
+
+msgid "Top (mm)"
+msgstr "Top (mm)"
 
 msgid "Top and bottom"
 msgstr "Top and bottom"
@@ -70330,6 +70761,9 @@ msgstr "Turn on what you run. Leave off what you don’t."
 msgid "Turn on…"
 msgstr "Turn on…"
 
+msgid "Turn the card sideways"
+msgstr "Turn the card sideways"
+
 msgid "Turn the whole channel on or off for this space."
 msgstr "Turn the whole channel on or off for this space."
 
@@ -70399,9 +70833,15 @@ msgstr "two custom fields share the same key"
 msgid "Two digits, e.g. 29."
 msgstr "Two digits, e.g. 29."
 
+msgid "Two empty project display frames"
+msgstr "Two empty project display frames"
+
 #. placeholder {0}: row.key
 msgid "Two fields use the key {0}."
 msgstr "Two fields use the key {0}."
+
+msgid "Two workshop conversation cards"
+msgstr "Two workshop conversation cards"
 
 msgid "Two-deployment protocol"
 msgstr "Two-deployment protocol"
@@ -70595,10 +71035,6 @@ msgstr "Unable to load archived payments."
 msgid "Unable to load evidence retention settings."
 msgstr "Unable to load evidence retention settings."
 
-#. js-lingui-explicit-id
-msgid "api.error.inventory_load_failed"
-msgstr "Unable to load inventory"
-
 msgid "Unable to load members."
 msgstr "Unable to load members."
 
@@ -70787,6 +71223,9 @@ msgstr "Unexpected participant disclosure"
 
 msgid "Unexpected payments"
 msgstr "Unexpected payments"
+
+msgid "Unfilled application sheets beside an open flap"
+msgstr "Unfilled application sheets beside an open flap"
 
 msgid "Ungroup"
 msgstr "Ungroup"
@@ -71401,6 +71840,9 @@ msgstr "Upload expired"
 msgid "upload failed"
 msgstr "upload failed"
 
+msgid "Upload failed"
+msgstr "Upload failed"
+
 #. placeholder {0}: res.status
 #. placeholder {0}: upload.status
 msgid "Upload failed ({0})"
@@ -71421,8 +71863,8 @@ msgstr "Upload image"
 msgid "Upload image (up to 5 MB)"
 msgstr "Upload image (up to 5 MB)"
 
-msgid "upload in progress"
-msgstr "upload in progress"
+msgid "Upload in progress"
+msgstr "Upload in progress"
 
 msgid "Upload interrupted at {received} of {total} bytes — choose the same file to resume."
 msgstr "Upload interrupted at {received} of {total} bytes — choose the same file to resume."
@@ -71451,6 +71893,9 @@ msgstr "Upload new image"
 msgid "Upload page image"
 msgstr "Upload page image"
 
+msgid "Upload paused. Select the same file to resume."
+msgstr "Upload paused. Select the same file to resume."
+
 msgid "Upload PDF"
 msgstr "Upload PDF"
 
@@ -71462,6 +71907,9 @@ msgstr "Upload picture"
 
 msgid "Upload private image"
 msgstr "Upload private image"
+
+msgid "Upload progress"
+msgstr "Upload progress"
 
 msgid "Upload the encrypted archive (age format) and bind it to the digest shown on the source export. Materialization creates an IMPORTING space; it is not live until separately activated."
 msgstr "Upload the encrypted archive (age format) and bind it to the digest shown on the source export. Materialization creates an IMPORTING space; it is not live until separately activated."
@@ -71479,10 +71927,6 @@ msgstr "Uploaded"
 #. placeholder {1}: progress.total
 msgid "Uploaded {0} of {1}…"
 msgstr "Uploaded {0} of {1}…"
-
-#. placeholder {0}: Math.round(progress / Math.max(file?.size ?? 1, 1) * 100)
-msgid "Uploaded {0}%"
-msgstr "Uploaded {0}%"
 
 #. placeholder {0}: items.length
 msgid "Uploaded {completed}/{0}"
@@ -71522,6 +71966,9 @@ msgstr "Uploading artwork…"
 
 msgid "Uploading encrypted archive…"
 msgstr "Uploading encrypted archive…"
+
+msgid "Uploading file…"
+msgstr "Uploading file…"
 
 msgid "Uploading photos…"
 msgstr "Uploading photos…"
@@ -71596,7 +72043,7 @@ msgstr "Usage is refreshing."
 
 #. placeholder {0}: quotaSourceLabel(sample.source)
 #. placeholder {1}: quotaSourceLabel(sample.cap_source)
-#. placeholder {2}: dateLabel(sample.cap_verified_on)
+#. placeholder {2}: dateLabel(sample.cap_verified_on, "date")
 #. placeholder {3}: dateLabel(sample.sampled_at)
 msgid "Usage source: {0}. Cap source: {1}. Cap checked: {2}. Sampled: {3}."
 msgstr "Usage source: {0}. Cap source: {1}. Cap checked: {2}. Sampled: {3}."
@@ -71674,9 +72121,6 @@ msgstr "Use 3–30 lowercase letters, numbers, dots, underscores or hyphens; sta
 msgid "Use a background picture"
 msgstr "Use a background picture"
 
-msgid "Use a date like {today}."
-msgstr "Use a date like {today}."
-
 msgid "Use a Google Sheets link that starts with https://docs.google.com/spreadsheets/."
 msgstr "Use a Google Sheets link that starts with https://docs.google.com/spreadsheets/."
 
@@ -71700,6 +72144,9 @@ msgstr "Use a passkey instead"
 
 msgid "Use a prize you will not also award through judging."
 msgstr "Use a prize you will not also award through judging."
+
+msgid "Use a real date like {today}."
+msgstr "Use a real date like {today}."
 
 msgid "Use a recovery code"
 msgstr "Use a recovery code"
@@ -71974,10 +72421,6 @@ msgstr "Used"
 
 msgid "Used "
 msgstr "Used "
-
-#. placeholder {0}: colour.count
-msgid "Used {0} times in this design"
-msgstr "Used {0} times in this design"
 
 #. placeholder {0}: part.quantity
 #. placeholder {1}: part.name
@@ -72443,8 +72886,8 @@ msgstr "Verify the winner's payee details before recording the payout."
 msgid "Verify these entries"
 msgstr "Verify these entries"
 
-msgid "Verify this browser session before changing permissions or credentials. Verification lasts ten minutes."
-msgstr "Verify this browser session before changing permissions or credentials. Verification lasts ten minutes."
+msgid "Verify this browser session before changing permissions or credentials."
+msgstr "Verify this browser session before changing permissions or credentials."
 
 msgid "Verify token"
 msgstr "Verify token"
@@ -72969,6 +73412,9 @@ msgstr "Volunteer shift"
 
 msgid "Volunteer shifts"
 msgstr "Volunteer shifts"
+
+msgid "Volunteer tool bag with a plus marker"
+msgstr "Volunteer tool bag with a plus marker"
 
 msgid "Volunteering"
 msgstr "Volunteering"
@@ -73525,9 +73971,8 @@ msgstr "We can't estimate a time yet."
 msgid "We can't find this programme"
 msgstr "We can't find this programme"
 
-#. js-lingui-explicit-id
-msgid "api.error.not_found"
-msgstr "We could not find that. It may have been removed, or it belongs to a space you have not joined."
+msgid "We could not update your email preferences. Try again."
+msgstr "We could not update your email preferences. Try again."
 
 #. placeholder {0}: list.values.id || list.values.request
 msgid "We couldn't find request #{0} in your queues."
@@ -73563,15 +74008,14 @@ msgstr "We couldn't load this space"
 msgid "We couldn't match this code to a card. Check the whole code was scanned, or ask to see the card again."
 msgstr "We couldn't match this code to a card. Check the whole code was scanned, or ask to see the card again."
 
-#. js-lingui-explicit-id
-msgid "api.error.network"
-msgstr "We couldn't reach the server. Check your connection, then try again."
-
 msgid "We couldn't secure your account just now. Try again, or reset your password."
 msgstr "We couldn't secure your account just now. Try again, or reset your password."
 
-msgid "We don't recognise this device or network, so we need one more check. "
-msgstr "We don't recognise this device or network, so we need one more check. "
+msgid "We couldn't sign you in with that account. Try again."
+msgstr "We couldn't sign you in with that account. Try again."
+
+msgid "We don't recognise this device or network, so we need one more check."
+msgstr "We don't recognise this device or network, so we need one more check."
 
 msgid "We don't store who sent this."
 msgstr "We don't store who sent this."
@@ -73590,6 +74034,9 @@ msgstr "We email the person a link. Your place becomes theirs only when they acc
 
 msgid "We emailed a 6-digit code to the invitation address. Enter it to accept."
 msgstr "We emailed a 6-digit code to the invitation address. Enter it to accept."
+
+msgid "We emailed you a 6-digit code. It works once."
+msgstr "We emailed you a 6-digit code. It works once."
 
 msgid "We emailed you a code to choose a new password. Use it to sign in again."
 msgstr "We emailed you a code to choose a new password. Use it to sign in again."
@@ -74030,8 +74477,8 @@ msgstr "What to buy, by area. Machines are split by type, then by machine; inven
 msgid "What to change"
 msgstr "What to change"
 
-msgid "What to change: "
-msgstr "What to change: "
+msgid "What to change: {changes}"
+msgstr "What to change: {changes}"
 
 msgid "What to do"
 msgstr "What to do"
@@ -74271,9 +74718,6 @@ msgstr "Where your notifications go"
 
 msgid "Wherever it helps most"
 msgstr "Wherever it helps most"
-
-msgid "Whether a non-member must accept the current waiver before checking in."
-msgstr "Whether a non-member must accept the current waiver before checking in."
 
 msgid "Whether email, payments, chat and other connections are working."
 msgstr "Whether email, payments, chat and other connections are working."
@@ -74893,17 +75337,24 @@ msgstr "Works free. Security and help have no paid upgrade."
 msgid "Works free. Uses the same area charges switches and optional online rail as the web."
 msgstr "Works free. Uses the same area charges switches and optional online rail as the web."
 
+#. placeholder {0}: passkey.rp_id
+msgid "Works only on {0}"
+msgstr "Works only on {0}"
+
 msgid "Works the repair jobs assigned to them, runs scheduled maintenance and marks machines, items and rooms in or out of service within their coverage. No inventory, money or settings."
 msgstr "Works the repair jobs assigned to them, runs scheduled maintenance and marks machines, items and rooms in or out of service within their coverage. No inventory, money or settings."
 
 msgid "Workshop"
 msgstr "Workshop"
 
-msgid "Workshop companion: off"
-msgstr "Workshop companion: off"
+msgid "Workshop announcement horn"
+msgstr "Workshop announcement horn"
 
-msgid "Workshop companion: on"
-msgstr "Workshop companion: on"
+msgid "Workshop checklist with one checked item"
+msgstr "Workshop checklist with one checked item"
+
+msgid "Workshop companion"
+msgstr "Workshop companion"
 
 msgid "Workshop demo"
 msgstr "Workshop demo"
@@ -74975,6 +75426,9 @@ msgstr "Wrong"
 
 msgid "Wrong file format"
 msgstr "Wrong file format"
+
+msgid "X"
+msgstr "X"
 
 msgid "X (mm)"
 msgstr "X (mm)"
@@ -75063,6 +75517,9 @@ msgstr "You"
 
 msgid "You accept the displayed cap and rules. Your event participation stays subject to its own confirmation."
 msgstr "You accept the displayed cap and rules. Your event participation stays subject to its own confirmation."
+
+msgid "You agreed to receive repair requests on Telegram."
+msgstr "You agreed to receive repair requests on Telegram."
 
 msgid "You already asked for a refund on this charge. Staff will reply here."
 msgstr "You already asked for a refund on this charge. Staff will reply here."
@@ -75369,10 +75826,6 @@ msgstr "You have not been given access to any machine yet. Ask a space manager."
 msgid "You have passed this test."
 msgstr "You have passed this test."
 
-#. js-lingui-explicit-id
-msgid "api.error.token_limit"
-msgstr "You have reached the limit for active tokens. Revoke an existing token before creating another."
-
 msgid "You have read-only access to machine types and pricing."
 msgstr "You have read-only access to machine types and pricing."
 
@@ -75461,6 +75914,9 @@ msgstr "You need your own registration on this event."
 msgid "You no longer have access to judging."
 msgstr "You no longer have access to judging."
 
+msgid "You no longer have permission to attach this photo."
+msgstr "You no longer have permission to attach this photo."
+
 msgid "You nominated this team in this round."
 msgstr "You nominated this team in this round."
 
@@ -75542,14 +75998,17 @@ msgstr "You won't be able to sign in with {0} until you link it again."
 msgid "You'll appear as “A member” or “A guest”."
 msgstr "You'll appear as “A member” or “A guest”."
 
-#. placeholder {0}: prefill.data.name || prefill.data.email
-#. placeholder {1}: prefill.data.email && prefill.data.name ? ` (${prefill.data.email})` : ""
-#. placeholder {2}: prefill.data.source_label.toLowerCase()
-msgid "You'll apply as {0}{1}, after your {2}."
-msgstr "You'll apply as {0}{1}, after your {2}."
+msgid "You'll apply as {name} ({email}). Your application uses these details from {sourceLabel}."
+msgstr "You'll apply as {name} ({email}). Your application uses these details from {sourceLabel}."
+
+msgid "You'll apply as {name}. Your application uses these details from {sourceLabel}."
+msgstr "You'll apply as {name}. Your application uses these details from {sourceLabel}."
 
 msgid "You'll check in as a <0>guest</0>."
 msgstr "You'll check in as a <0>guest</0>."
+
+msgid "You'll get staff roles without two-step sign-in. You have 3 days to set it up before staff screens are blocked; member features keep working."
+msgstr "You'll get staff roles without two-step sign-in. You have 3 days to set it up before staff screens are blocked; member features keep working."
 
 msgid "You'll sign in or create an account, then pay online or at the space."
 msgstr "You'll sign in or create an account, then pay online or at the space."
@@ -75610,10 +76069,6 @@ msgstr "You're number {0} in line for {1}. "
 
 msgid "You're offline"
 msgstr "You're offline"
-
-#. js-lingui-explicit-id
-msgid "api.error.offline"
-msgstr "You're offline. Reconnect, then try again."
 
 msgid "You're on {herePage} instead."
 msgstr "You're on {herePage} instead."
@@ -75946,14 +76401,14 @@ msgstr "Your device sent an unreadable location."
 msgid "Your discount"
 msgstr "Your discount"
 
-msgid "Your draft is replaced. Cards keep the published version until you publish again."
-msgstr "Your draft is replaced. Cards keep the published version until you publish again."
-
 msgid "Your draft is still here. Reload the assignment to review a changed version before trying again."
 msgstr "Your draft is still here. Reload the assignment to review a changed version before trying again."
 
 msgid "Your edits are still here. Review the saved version before reapplying a changed definition."
 msgstr "Your edits are still here. Review the saved version before reapplying a changed definition."
+
+msgid "Your email changed. Add the photo again."
+msgstr "Your email changed. Add the photo again."
 
 msgid "Your email is confirmed and your request is waiting for review."
 msgstr "Your email is confirmed and your request is waiting for review."
@@ -75982,8 +76437,8 @@ msgstr "Your event staff access is active. Open your helper workspace to use it.
 msgid "Your event submission succeeded. Saved details status is temporarily unavailable."
 msgstr "Your event submission succeeded. Saved details status is temporarily unavailable."
 
-msgid "Your event submission succeeded. Some saved details need review. "
-msgstr "Your event submission succeeded. Some saved details need review. "
+msgid "Your event submission succeeded. Some saved details need review. <0>Review saved details</0>"
+msgstr "Your event submission succeeded. Some saved details need review. <0>Review saved details</0>"
 
 msgid "Your event submission succeeded. Your chosen saved details are being updated."
 msgstr "Your event submission succeeded. Your chosen saved details are being updated."
@@ -76422,6 +76877,9 @@ msgstr "Your plan asks you to confirm your details before it renews."
 msgid "Your pledge"
 msgstr "Your pledge"
 
+msgid "your pledges"
+msgstr "your pledges"
+
 msgid "Your previous sessions have ended. Sign in again to continue."
 msgstr "Your previous sessions have ended. Sign in again to continue."
 
@@ -76613,6 +77071,9 @@ msgstr "Your space's default event price only prefills new events; this event ke
 
 msgid "Your spaces"
 msgstr "Your spaces"
+
+msgid "Your staff role is ready. Set up two-step sign-in for staff screens."
+msgstr "Your staff role is ready. Set up two-step sign-in for staff screens."
 
 msgid "Your staff session has ended. Sign in again to keep using staff screens."
 msgstr "Your staff session has ended. Sign in again to keep using staff screens."

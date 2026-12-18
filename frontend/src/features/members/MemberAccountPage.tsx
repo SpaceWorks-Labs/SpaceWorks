@@ -4,7 +4,7 @@ import { forgetOfflineMemberData } from "./memberCard/offlineCard";
 import { MemberSectionNavigation } from "./MemberSectionNavigation";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocation, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { CenteredCardLayout, SettingsLayout } from "../../components/layouts";
 import { MemberPortalTabs } from "./MemberPortalTabs";
 import { bootstrapTenant, refreshAccessToken, logout } from "../../lib/api";
@@ -61,7 +61,7 @@ export function MemberAccountPage() {
   const lifecycleOn = (key: string) => Boolean(data?.modules?.includes("membership") && data.features?.includes(`membership.${key}`));
   const historyOn = lifecycleOn("history");
   const privacyOn = lifecycleOn("consent") || lifecycleOn("erasure");
-  const home = slug ? `/m/${slug}/member` : "/member";
+  const home = slug ? `/m/${encodeURIComponent(slug)}/member` : "/member";
   const selfCreationVisible = useOrganizationSelfCreationVisible(!restoring && !signIn && !hasClaimSession());
   const mergeSuggested = useMergeSuggested(!restoring && !signIn && !hasClaimSession());
   if (signIn && !restoring) return <MemberAuthPanel tenantBrand={data ? { name: data.branding?.display_name || data.makerspace.name, logo: data.branding?.logo_url || data.makerspace.logo_url || undefined } : undefined} makerspaceSlug={slug} onAuthenticated={() => { void authenticated(); }} />;
@@ -74,7 +74,7 @@ export function MemberAccountPage() {
   if (deleted) return <CenteredCardLayout state={{ status: "ready" }} title={t`Your account`} body={t`Deletion request received.`} content={<AccountDeletionReceipt result={deleted} />} primary={{ label: t`Return home`, href: "/" }} />;
   return <MemberPortalTabs modules={data?.modules ?? []} features={data?.features} active="account" space={data ? { id: data.makerspace.id, slug } : undefined} user={{ name: t`Your account`, menu: [{ label: t`Member area`, href: home }], onSignOut: () => { void logout("person").catch(() => undefined).finally(() => { forgetOfflineMemberData(); client.clear(); setSignIn(true); }); } }}
     workspace={data ? { name: data.makerspace.name || "Space Works", subtitle: t`Your account`, avatar: data.branding?.logo_url || data.makerspace.logo_url ? { kind: "image", src: data.branding?.logo_url || data.makerspace.logo_url || "" } : { kind: "avatar", name: data.makerspace.name || "Space Works", seed: slug }, locked: true } : undefined}>
-    <MemberSectionNavigation>{!restoring && !hasClaimSession() && data ? <MemberHistoryLinks slug={slug} modules={data.modules} features={data.features} /> : null}<nav aria-label={t`Personal account tools`} className="mb-5 flex flex-wrap gap-3"><a className="desk-button" href={`${home}/account/saved-details`}>{t`Saved details`}</a><a className="desk-button" href={`${home}/account/security-activity`}>{t`Security activity`}</a><a className="desk-button" href="/account/api-access">{t`API access & connected apps`}</a><a className="desk-button" href={`${home}/event-payouts`}>{t`Event reimbursements`}</a>{data?.features?.includes("events.prize_claims") ? <a className="desk-button" href={`${home}/prizes`}>{t`My prizes`}</a> : null}</nav><SettingsLayout header={{ title: t`Account`, subtitle: t`Your personal profile and sign-in security.`, secondary: { label: t`Profile & card →`, href: `${home}/account-portal` } }}
+    <MemberSectionNavigation>{!restoring && !hasClaimSession() && data ? <MemberHistoryLinks slug={slug} modules={data.modules} features={data.features} /> : null}<nav aria-label={t`Personal account tools`} className="mb-5 flex flex-wrap gap-3"><Link className="desk-button" to={`${home}/account/saved-details`}>{t`Saved details`}</Link><Link className="desk-button" to={`${home}/account/security-activity`}>{t`Security activity`}</Link><Link className="desk-button" to="/account/api-access">{t`API access & connected apps`}</Link><Link className="desk-button" to={`${home}/event-payouts`}>{t`Event reimbursements`}</Link>{data?.features?.includes("events.prize_claims") ? <Link className="desk-button" to={`${home}/prizes`}>{t`My prizes`}</Link> : null}</nav><SettingsLayout header={{ title: t`Account`, subtitle: t`Your personal profile and sign-in security.`, secondary: { label: t`Profile & card →`, href: `${home}/account-portal` } }}
       state={restoring || (bootstrap.isLoading && !["security", "deletion"].includes(section)) ? { status: "loading" } : bootstrap.error && !["security", "deletion"].includes(section) ? { status: "error", error: isRetryable(bootstrap.error) ? (t`Couldn't load your account. Try again.`) : (bootstrap.error instanceof Error ? bootstrap.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(bootstrap.error) ? () => void bootstrap.refetch() : undefined } : { status: "ready" }}
       tabs={tabs} activeTab={section} sections={[{ id: section, title: tabs.find(tab => tab.key === section)?.label || t`Account access`, rows: <>
         {left ? <p role="status">{t`You have left this makerspace. Your account remains available.`}</p> : null}
@@ -82,7 +82,7 @@ export function MemberAccountPage() {
         {!restoring && hasClaimSession() ? <p>{t`Sign in with a full account to manage profile, sessions or exports.`}</p> : null}
         {!restoring && !hasClaimSession() && section === "deletion" ? <MemberAccountDeletion slug={slug} onDeleted={setDeleted} /> : null}
         {!restoring && !hasClaimSession() && section === "security" ? <div className="grid gap-6">
-          <a className="desk-button" href="/mfa">{t`Manage two-step sign-in`}</a>
+          <Link className="desk-button" to="/mfa">{t`Manage two-step sign-in`}</Link>
           <AccountLinkCard suggested={mergeSuggested} />
           <SignOutEverywhere signInHref={location.pathname} onSignedOut={() => setSignIn(true)} />
           {selfService && data ? <MemberAccountSessions key={`sessions-${data.makerspace.id}`} makerspaceId={data.makerspace.id} onSignedOut={() => setSignIn(true)} /> : null}

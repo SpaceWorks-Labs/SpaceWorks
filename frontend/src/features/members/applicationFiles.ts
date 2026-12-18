@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 
+import { uploadToPresigned } from "../events/programme/uploadPolicy";
 import { memberRequest, staffRequest } from "../../lib/api";
 import type { UploadFormFiles } from "../forms/FileInput";
 import type { FileReference, Question } from "../forms/types";
@@ -29,8 +30,8 @@ export type ApplicationFileMode = "applicant" | "desk";
 
 async function putToStorage(presigned: Presigned, file: File, signal: AbortSignal) {
   const response = presigned.method === "PUT"
-    ? await fetch(presigned.url, { method: "PUT", body: file, headers: presigned.headers, signal, credentials: "omit", referrerPolicy: "no-referrer" })
-    : await fetch(presigned.url, { method: "POST", signal, credentials: "omit", referrerPolicy: "no-referrer", body: (() => {
+    ? await uploadToPresigned(presigned.url, { method: "PUT", body: file, headers: presigned.headers, signal })
+    : await uploadToPresigned(presigned.url, { method: "POST", signal, body: (() => {
       const form = new FormData();
       Object.entries(presigned.fields ?? {}).forEach(([key, value]) => form.append(key, value));
       form.append("file", file);

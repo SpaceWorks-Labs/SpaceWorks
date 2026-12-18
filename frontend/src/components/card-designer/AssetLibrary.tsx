@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 
+import type { CardLibraryAsset } from "../../generated/api";
+import { formatDateTime } from "../../lib/format";
 import { staffRequest } from "../../lib/api";
 import { ErrorBlock } from "../ui/ErrorBlock";
 import { BoxSpinner } from "../BoxSpinner";
@@ -15,8 +17,14 @@ import { useAssetUrl } from "./CardLayerView";
 import { MAX_LAYERS, newLayer } from "./designDocument";
 import { UploadButton } from "./BackgroundPicker";
 
-export type LibraryAsset = { asset_id: string; kind: "background" | "watermark" | "image"; width_px: number; height_px: number;
-  mean_colour: string; size_bytes: number; created_at: string };
+export type LibraryAsset = CardLibraryAsset;
+const PAGE_SIZE = 24;
+
+function pictureLabel(asset: LibraryAsset, position: number) {
+  const { width_px: width, height_px: height } = asset;
+  const added = formatDateTime(asset.created_at, { dateStyle: "medium", timeStyle: "medium" });
+  return t`Picture ${position}, ${width} × ${height} px, added ${added}`;
+}
 
 const libraryKey = (designId: number) => ["card-design-asset-library", designId] as const;
 
@@ -40,7 +48,9 @@ export function AssetLibrary({ designId, side, stock, readOnly, onBackground, on
   const client = useQueryClient();
   const library = useAssetLibrary(designId);
   const [message, setMessage] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<{ asset: LibraryAsset; label: string } | null>(null);
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const picture = deleting?.label ?? "";
   const remove = useMutation({
     mutationFn: (assetId: string) => staffRequest<void>(`/admin/card-designs/${designId}/asset-library/${assetId}`, { method: "DELETE" }),
     onSuccess: () => { setMessage(t`Picture deleted; its storage is free again.`); void client.invalidateQueries({ queryKey: libraryKey(designId) }); },
@@ -59,24 +69,28 @@ export function AssetLibrary({ designId, side, stock, readOnly, onBackground, on
     {library.isError ? <ErrorBlock error={library.error} onRetry={() => void library.refetch()} /> : null}
     {library.data && !library.data.length ? <p className="text-sm text-muted">{t`No pictures yet.`}</p> : null}
     <ul className="grid grid-cols-2 gap-2">
-      {library.data?.map((asset) => <li key={asset.asset_id} className="grid gap-1">
+      {library.data?.slice(0, limit).map((asset, index) => {
+        const label = pictureLabel(asset, index + 1);
+        return <li key={asset.asset_id} className="grid gap-1">
         <Thumb designId={designId} asset={asset} />
         <span className="text-[11px] text-muted">{t`${asset.width_px} × ${asset.height_px} px`}</span>
         {readOnly ? null : <div className="grid gap-1">
-          <button type="button" className="desk-button-ghost min-h-11 text-xs" onClick={() => use(asset, "background")}>{t`Background`}</button>
-          <button type="button" className="desk-button-ghost min-h-11 text-xs" disabled={full} onClick={() => use(asset, "layer")}>{t`Add to card`}</button>
+          <button type="button" className="desk-button-ghost min-h-11 text-xs" aria-label={t`Background: ${label}`} onClick={() => use(asset, "background")}>{t`Background`}</button>
+          <button type="button" className="desk-button-ghost min-h-11 text-xs" disabled={full} aria-label={t`Add to card: ${label}`} onClick={() => use(asset, "layer")}>{t`Add to card`}</button>
           <button type="button" className="desk-button-ghost min-h-11 text-xs text-danger" disabled={remove.isPending}
-            onClick={() => setDeleting(asset.asset_id)}>
+            aria-label={t`Delete… ${label}`} onClick={() => setDeleting({ asset, label })}>
             {t`Delete…`}</button>
         </div>}
-      </li>)}
+      </li>;
+      })}
     </ul>
+    {(library.data?.length ?? 0) > limit ? <button type="button" className="desk-button" onClick={() => setLimit(limit + PAGE_SIZE)}>{t`Show more`}</button> : null}
     {remove.error ? <ErrorText message={remove.error.message} /> : null}
-    {message ? <p role="status" className="text-sm text-muted">{message}</p> : null}
+    <p role="status" className="text-sm text-muted empty:sr-only">{message}</p>
     {/* UX-PRO N6: an in-app confirm instead of window.confirm. */}
     <ConfirmDialog open={deleting !== null} tone="danger" title={t`Delete this picture?`}
-      message={t`It is removed from the space's library for every design. A picture still in use cannot be deleted.`}
+      message={t`${picture} is removed from the space's library for every design. A picture still in use cannot be deleted.`}
       confirmLabel={t`Delete picture`} pending={remove.isPending} onCancel={() => setDeleting(null)}
-      onConfirm={() => { if (deleting) { setMessage(null); remove.mutate(deleting, { onSettled: () => setDeleting(null) }); } }} />
+      onConfirm={() => { if (deleting) { setMessage(null); remove.mutate(deleting.asset.asset_id, { onSettled: () => setDeleting(null) }); } }} />
   </div>;
 }

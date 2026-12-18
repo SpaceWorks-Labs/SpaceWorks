@@ -11,9 +11,9 @@ vi.mock("../../members/MemberAuthPanel", () => ({ MemberAuthPanel: () => <p>Prog
 vi.mock("../../../components/photo-crop/PhotoPicker", () => ({ PhotoPicker: () => null }));
 import { JoinPage } from "./JoinPage";
 
-function show() {
+function show(path = "/o/synthetic/ids/acceptance") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/o/synthetic/ids/acceptance"]}>
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}>
     <Routes><Route path="/o/:organizationSlug/ids/:programmeSlug" element={<JoinPage />} /></Routes>
   </MemoryRouter></QueryClientProvider>);
 }
@@ -49,4 +49,10 @@ it.each(["not_found", "module_disabled"])("keeps a 404 %s as the one enumeration
   expect(await screen.findByText("The link may be wrong, or the programme has closed.")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
+});
+
+it("keeps both programme parameters in a single segment each", async () => {
+  api.publicV1Request.mockRejectedValueOnce(new StructuredApiError(404, { code: "not_found" }));
+  show("/o/a%2Fb/ids/x%2Fy");
+  await waitFor(() => expect(api.publicV1Request.mock.calls[0]?.[0]).toBe("/public/organizations/a%2Fb/id-programmes/x%2Fy"));
 });

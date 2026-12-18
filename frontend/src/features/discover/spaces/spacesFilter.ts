@@ -1,3 +1,4 @@
+import { formatLocale } from "../../../lib/format";
 import type { Makerspace } from "../../../types/inventory";
 
 /** DRF page size, the standing list convention; the public directory is one unpaginated array, paged here. */
@@ -6,7 +7,7 @@ export type SpacesSort = "name" | "-name";
 export type SpacesFilter = { query: string; place: string; sort: SpacesSort };
 
 export function normalizeSearch(value: string) {
-  return value.trim().toLowerCase().replace(/\s+/g, " ");
+  return value.trim().toLocaleLowerCase(formatLocale()).normalize("NFKD").replace(/\p{M}/gu, "").replace(/\s+/g, " ");
 }
 
 function searchText(space: Makerspace) {
@@ -20,7 +21,7 @@ export function placesOf(spaces: readonly Makerspace[]) {
     const place = space.location?.trim();
     if (place && !seen.has(place.toLowerCase())) seen.set(place.toLowerCase(), place);
   }
-  return [...seen.values()].sort((a, b) => a.localeCompare(b));
+  return [...seen.values()].sort(new Intl.Collator(formatLocale(), { sensitivity: "base" }).compare);
 }
 
 /** Every search word must match the name, code, slug or place; the place filter is an exact, case-blind match. */
@@ -32,7 +33,8 @@ export function filterSpaces(spaces: readonly Makerspace[], { query, place, sort
     const text = searchText(space);
     return tokens.every(token => text.includes(token));
   });
-  const sorted = [...matches].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+  const collator = new Intl.Collator(formatLocale(), { sensitivity: "base" });
+  const sorted = [...matches].sort((a, b) => collator.compare(a.name, b.name));
   return sort === "-name" ? sorted.reverse() : sorted;
 }
 

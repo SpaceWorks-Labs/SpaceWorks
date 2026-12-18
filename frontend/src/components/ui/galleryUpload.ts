@@ -1,3 +1,4 @@
+import { guardNetwork } from "../../lib/api/errors";
 import { t } from "@lingui/core/macro";
 /**
  * Shared presign upload for gallery photos. The server answers a presign with an upload
@@ -38,12 +39,12 @@ export async function sendToStorage(presigned: GalleryPresign, file: File, trans
   const { upload } = presigned;
   let response: Response;
   if (upload.method === "PUT") {
-    response = await transport(upload.url, { method: "PUT", body: file, headers: upload.headers });
+    response = await guardNetwork(transport(upload.url, { method: "PUT", body: file, headers: upload.headers }));
   } else {
     const form = new FormData();
     Object.entries(upload.fields ?? {}).forEach(([key, value]) => form.append(key, value));
     form.append("file", file);
-    response = await transport(upload.url, { method: "POST", body: form });
+    response = await guardNetwork(transport(upload.url, { method: "POST", body: form }));
   }
   if (!response.ok) throw new Error(t`Photo upload failed (${response.status}). Try again.`);
 }

@@ -52,7 +52,7 @@ export function JobDetailsStep({ draft, update, type, intake, pools, poolsError,
     </Field>
     <div className="grid gap-4 md:grid-cols-2">
       <Field label={t`Copies`}><input className="desk-input w-full tabular-nums" type="number" min={1} max={999} value={draft.copies}
-        onChange={event => update({ copies: Math.trunc(Number(event.target.value)) || 1 })} /></Field>
+        onChange={event => update({ copies: event.target.value })} /></Field>
       <Field label={t`Needed by (optional)`} hint={t`Staff try to plan around it; it isn't a promise.`}>
         <input className="desk-input w-full" type="date" min={todayIso()} value={draft.neededBy} onChange={event => update({ neededBy: event.target.value })} />
       </Field>

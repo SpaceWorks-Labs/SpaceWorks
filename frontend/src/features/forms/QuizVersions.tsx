@@ -60,7 +60,7 @@ export function QuizVersions({ makerspaceId, quizId }: { makerspaceId: number; q
     <ul className="grid gap-1 text-sm">{rows.map(row => <li key={row.revision} className="flex flex-wrap items-center gap-3">
       <span className="font-semibold">{t`Revision ${row.revision}`}{row.revision === current ? ` · ${t`current`}` : ""}</span>
       <span className="text-muted">{formatDateTime(row.created_at)}</span>
-      {row.revision < current ? <button type="button" className="desk-button min-h-11" aria-pressed={older === row.revision} onClick={() => setPicked(row.revision)}>{t`Compare with current`}</button> : null}
+      {row.revision < current ? <button type="button" className="desk-button min-h-11" aria-label={t`Compare with current: revision ${row.revision}`} aria-pressed={older === row.revision} onClick={() => setPicked(row.revision)}>{t`Compare with current`}</button> : null}
     </li>)}</ul>
     {diff.isLoading ? <LogoLoader label={t`Loading version comparison…`} size={48} className="min-h-16 py-3" /> : null}
     {diff.data ? <DiffView diff={diff.data} /> : null}

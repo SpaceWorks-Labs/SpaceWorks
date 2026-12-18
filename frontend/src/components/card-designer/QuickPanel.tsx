@@ -21,7 +21,7 @@ function Swatches({ label, value, onPick, disabled }: { label: string; value?: s
     <legend className="text-xs font-semibold text-muted">{label}</legend>
     <div className="flex flex-wrap gap-1.5">
       {brandSwatches().map((swatch) => <button key={swatch.key} type="button" aria-pressed={value?.toUpperCase() === swatch.hex}
-        aria-label={`${label}: ${swatch.label}`} title={swatch.label} onClick={() => onPick(swatch.hex)}
+        aria-label={t`${label}: ${swatch.label}`} title={swatch.label} onClick={() => onPick(swatch.hex)}
         className={`h-11 w-11 rounded-full border-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${value?.toUpperCase() === swatch.hex ? "border-accent-ink" : "border-line"}`}
         style={{ background: swatch.hex }} />)}
     </div>
@@ -60,7 +60,7 @@ export function QuickPanel({ document, sideName, domain, designId, editing, upda
         onChange={(stock) => change((current) => relayoutStock(current, stock))} />
       <div className="flex flex-wrap gap-2">
         <button type="button" className="desk-button min-h-11" disabled={readOnly}
-          onClick={() => change((current) => turnPaper(current))}><RotateCw size={16} aria-hidden="true" /> {t` Turn the card sideways`}</button>
+          onClick={() => change((current) => turnPaper(current))}><RotateCw size={16} aria-hidden="true" /> {t`Turn the card sideways`}</button>
         <button type="button" className="desk-button-ghost min-h-11" disabled={readOnly} title={t`Scale every layer by the width and height instead of re-laying out`}
           onClick={() => { update((current) => turnPaperStretch(current)); setNote(""); }}>{t`Stretch instead`}</button>
       </div>

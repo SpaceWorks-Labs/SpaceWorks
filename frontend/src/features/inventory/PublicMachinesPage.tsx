@@ -108,18 +108,18 @@ export function PublicMachinesPage() {
       header={{ title: t`Machines`, subtitle: t`What you can use at ${displayName}`, ...(jobTypeIds.size
         ? { primary: { label: t`Request a job`, href: tenantPath("machine-jobs/new") }, secondary: { label: t`Member area`, href: tenantPath("member") } }
         : { primary: { label: t`Member area`, href: tenantPath("member") } }) }}
-      state={tenant.mode === "central" && bootstrapQuery.error ? publicErrorState(bootstrapQuery.error, { surface: "machines" }, () => { void bootstrapQuery.refetch(); }) : !bootstrap || machines.isLoading ? { status: "loading" } : machines.error ? publicErrorState(machines.error, { surface: "machines" }, () => { void machines.refetch(); }) : { status: "ready" }}
+      state={bootstrapQuery.error ? publicErrorState(bootstrapQuery.error, { surface: "machines" }, () => { void bootstrapQuery.refetch(); }) : !bootstrap || machines.isLoading ? { status: "loading" } : machines.error ? publicErrorState(machines.error, { surface: "machines" }, () => { void machines.refetch(); }) : { status: "ready" }}
       isEmpty={!groups.length} empty={{ message: t`No machines listed yet. Check back soon.` }}>
       {!intakeAvailable && bootstrap ? <p role="status">{t`Online machine requests aren't available here. Ask space staff for help.`}</p> : null}
-      <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label={t`Filter machines`}>
+      <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label={t`Filter machines on this page`}>
         <button className={!kind ? "desk-button-brand" : "desk-button"} type="button" aria-pressed={!kind} onClick={() => setKind("")}>{t`All kinds`}</button>
         {groups.map(group => <button key={group.name} className={kind === group.name ? "desk-button-brand" : "desk-button"} type="button" aria-pressed={kind === group.name} onClick={() => setKind(group.name)}>{group.name}</button>)}
         {detailEnabled ? <button className={trainingOnly ? "desk-button-brand" : "desk-button"} type="button" aria-pressed={trainingOnly} onClick={() => setTrainingOnly(value => !value)}>{t`Training required`}</button> : null}
       </div>
-      {!visibleGroups.length ? <EmptyState message={t`No machines match these filters. Choose another kind or clear the filters.`} action={{ label: t`Clear filters`, onClick: () => { setKind(""); setTrainingOnly(false); } }} /> : null}
+      {!visibleGroups.length ? <EmptyState message={t`No machines on this page match these filters. Try another page or clear the filters.`} action={{ label: t`Clear filters`, onClick: () => { setKind(""); setTrainingOnly(false); } }} /> : null}
       <div className="grid gap-6">{visibleGroups.map(group => <CollapsibleSection key={group.name} title={group.name} icon={group.icon || null}
         count={group.machines.length} open={!collapsed.has(group.name)} onToggle={() => toggleGroup(group.name)}>
-        <div className="grid gap-3 p-3">{group.machines.map(machine => <div key={machine.name}>
+        <div className="grid gap-3 p-3">{group.machines.map((machine, index) => <div key={machine.id ?? `${index}-${machine.name}`}>
           <ListRow title={machine.name} identity={machine.image_url ? { kind: "image", src: machine.image_url } : { kind: "icon", icon: "Wrench", tone: "neutral" }}
             meta={<>{t`${machine.usage_hours} h logged`}{machine.status_since ? <> {t` · Status since `}<RelativeTime date={machine.status_since} /></> : null}
               {machine.training_required != null ? <span className="mt-1 block">{machine.training_required ? t`Training required` : t`No service training required`}</span> : null}

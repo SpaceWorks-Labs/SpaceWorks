@@ -1,3 +1,4 @@
+import { safeExternalUrl } from "../../../lib/urlSafety";
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Users } from "lucide-react";
@@ -46,13 +47,15 @@ export function MemberOrderDetail({ makerspaceId, orderId, makerspaceSlug }: { m
     if (next) queryClient.setQueryData(key, next); else void queryClient.invalidateQueries({ queryKey: key });
     void queryClient.invalidateQueries({ queryKey: ticketingKeys.orders(makerspaceId) });
   };
-  const assign = useMutation({ mutationFn: ({ seatId, email }: { seatId: number; email: string }) =>
+  const [action, setAction] = useState<"assign" | "chase" | "cancel" | "claim">();
+  const assign = useMutation({ onMutate: () => setAction("assign"), mutationFn: ({ seatId, email }: { seatId: number; email: string }) =>
     assignAttendees(makerspaceId, orderId, { [String(seatId)]: email }), onSuccess: refresh });
-  const chase = useMutation({ mutationFn: () => chaseAttendees(makerspaceId, orderId), onSuccess: refresh });
-  const cancel = useMutation({ mutationFn: () => cancelOrder(makerspaceId, orderId), onSuccess: refresh });
-  const claim = useMutation({ mutationFn: (seatId: number) => claimOwnSeat(makerspaceId, orderId, seatId), onSuccess: () => refresh() });
+  const chase = useMutation({ onMutate: () => setAction("chase"), mutationFn: () => chaseAttendees(makerspaceId, orderId), onSuccess: refresh });
+  const cancel = useMutation({ onMutate: () => setAction("cancel"), mutationFn: () => cancelOrder(makerspaceId, orderId), onSuccess: refresh });
+  const claim = useMutation({ onMutate: () => setAction("claim"), mutationFn: (seatId: number) => claimOwnSeat(makerspaceId, orderId, seatId), onSuccess: () => refresh() });
   const current = order.data;
-  const error = assign.error ?? chase.error ?? cancel.error ?? claim.error;
+  const checkoutUrl = safeExternalUrl(current?.checkout_url);
+  const error = action ? { assign, chase, cancel, claim }[action].error : null;
   const busy = assign.isPending || chase.isPending || cancel.isPending || claim.isPending;
   return <DetailLayout standalone back={{ label: t`My orders`, href: tenantPath("member/orders") }} title={current?.event_title ?? t`Order`}
     state={order.isLoading ? { status: "loading" } : order.error ? { status: "error", error: shopError(order.error),
@@ -63,13 +66,14 @@ export function MemberOrderDetail({ makerspaceId, orderId, makerspaceSlug }: { m
     banner={current?.payment_disputed ? { size: "banner", tone: "warn", lead: t`This payment is disputed with the card provider.` } : undefined}
     actions={current?.status === "pending" ? {
       // UIUX-AUDIT-1.0.0 (UX-A): with no online rail the order is recorded as money owed; say where to pay, never a dead end.
-      primary: current.checkout_url ? { label: t`Pay now`, href: current.checkout_url, external: true } : { label: t`See how to pay`, href: tenantPath("member/payments") },
+      primary: checkoutUrl ? { label: t`Pay now`, href: checkoutUrl, external: true } : { label: t`See how to pay`, href: tenantPath("member/payments") },
       overflow: [{ label: t`Abandon this order`, tone: "danger", onClick: () => cancel.mutate(),
         confirm: { title: t`Abandon this order?`, message: t`Its places go back on sale.`, confirmLabel: t`Abandon` } }] }
       : current?.status === "paid" ? { secondary: { label: t`Remind people to claim`, onClick: () => chase.mutate(), pending: chase.isPending } } : undefined}
     main={current ? <div className="grid gap-6">
+      <p role="status" className={action === "chase" && chase.isSuccess ? "text-sm" : "sr-only"}>{action === "chase" && chase.isSuccess ? t`Reminders sent.` : ""}</p>
       {error ? <ErrorText message={shopError(error)} /> : null}
-      {current.status === "pending" && !current.checkout_url ? <PayNextStep paymentsHref={tenantPath("member/payments")} /> : null}
+      {current.status === "pending" && !checkoutUrl ? <PayNextStep paymentsHref={tenantPath("member/payments")} /> : null}
       <section className="grid gap-2"><h2 className="eyebrow">{t`What you bought`}</h2>
         <dl className="grid gap-1 text-sm">{current.lines.map(line => <div key={line.id} className="flex justify-between gap-4">
           <dt>{line.label}{line.quantity > 1 ? ` × ${line.quantity}` : ""}</dt><dd className="tabular-nums">{money(line.line_total, current.currency)}</dd></div>)}

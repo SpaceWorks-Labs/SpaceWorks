@@ -73,8 +73,11 @@ function StageWorkspace({ stage, onBack }: { stage: ReviewStage; onBack: () => v
       <CustomAnswersView snapshot={{ version: 2, form_id: "", form_revision: 0, answers: row.application.answers }} viewer="reviewer" />
       {row.allowed_actions.includes("submit") ? <form className="grid gap-2" onSubmit={event => { event.preventDefault();
         submit.mutate({ id: row.id, body: { scores: scores[row.id] ?? {}, notes: notes[row.id] ?? "" } }); }}>
-        {stage.criteria.map(criterion => <fieldset key={criterion.key} className="flex flex-wrap items-center gap-2">
+        <p className="text-sm text-muted" id={`review-scale-${row.id}`}>{t`Score from 1 (lowest) to 5 (highest).`}</p>
+        {stage.criteria.map(criterion => <fieldset key={criterion.key} className="flex flex-wrap items-center gap-2"
+          aria-describedby={`review-scale-${row.id}${criterion.guidance ? ` review-${row.id}-${criterion.key}-guidance` : ""}`}>
           <legend className="text-sm text-ink">{criterion.label}</legend>
+          {criterion.guidance ? <p className="basis-full text-sm text-muted" id={`review-${row.id}-${criterion.key}-guidance`}>{criterion.guidance}</p> : null}
           {[1, 2, 3, 4, 5].map(value => <label key={value} className="flex min-h-11 min-w-11 items-center justify-center gap-1 text-sm text-ink">
             <input type="radio" name={`${row.id}-${criterion.key}`} checked={scores[row.id]?.[criterion.key] === value}
               onChange={() => set(row.id, criterion.key, value)} />{value}</label>)}

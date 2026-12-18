@@ -19,6 +19,7 @@ export type ImageCropDialogProps = {
   source: File | string;
   mode: CropMode;
   aspect: CropAspect;
+  initial?: CropFocal;
   /** "circle" only changes the preview mask (a circular logo); the stored result is still rectangular. */
   shape: "rect" | "circle";
   onCirclePreviewChange?: (circle: boolean) => void;

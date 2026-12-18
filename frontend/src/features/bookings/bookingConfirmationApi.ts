@@ -28,6 +28,8 @@ export async function downloadBookingFile(slug: string, token: string, kind: "pn
   }).formatToParts(new Date(booking.starts_at)) : [];
   const date = dateParts.length ? ["year", "month", "day"].map(part => dateParts.find(item => item.type === part)?.value).join("-") : "";
   link.download = `${room}${date ? `-${date}` : ""}.${kind}`;
+  document.body.append(link);
   link.click();
-  URL.revokeObjectURL(url);
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }

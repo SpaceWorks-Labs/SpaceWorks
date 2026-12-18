@@ -14,6 +14,8 @@ export function EventMoneySection({ makerspaceId, access }: { makerspaceId: numb
   const [eventId, setEventId] = useState("");
   const [budget, setBudget] = useState<{ currency?: string; amount: string }>({ amount: "" });
   const id = Number(eventId);
+  const download = useMutation({ mutationFn: (eventId: number) =>
+    downloadStaffFile(`/admin/makerspace/${makerspaceId}/finance/events/${eventId}?format=csv`, `event-${eventId}-money.csv`) });
   const money = useQuery({ queryKey: ["finance-event", makerspaceId, id], queryFn: () => financeApi.eventMoney(makerspaceId, id),
     enabled: Number.isInteger(id) && id > 0 });
   const currency = budget.currency ?? access.default_currency ?? money.data?.[0]?.currency ?? "usd";
@@ -28,6 +30,7 @@ export function EventMoneySection({ makerspaceId, access }: { makerspaceId: numb
     <Field label={t`Event number`} hint={t`Shown on the event's page in the console.`}><input className="desk-input" inputMode="numeric"
       value={eventId} onChange={event => setEventId(event.target.value.replace(/\D/g, ""))} /></Field>
     {money.isLoading ? <p role="status" className="text-sm text-muted">{t`Loading event finances…`}</p> : null}
+    {download.error ? <p role="alert" className="text-sm text-danger">{t`The money report could not be downloaded.`}</p> : null}
     {money.error ? <p role="alert" className="text-sm text-danger">{financeError(money.error)}</p> : null}
     {money.data && !money.data.length ? <p className="text-sm text-muted">{t`No money recorded for this event yet.`}</p> : null}
     {(money.data ?? []).map(row => <article key={row.currency} className="grid gap-1 rounded-xl border border-line bg-panel p-4 text-sm">
@@ -39,7 +42,7 @@ export function EventMoneySection({ makerspaceId, access }: { makerspaceId: numb
       <p className="font-semibold">{t`Net ${formatMoney(row.net, row.currency)}`}</p>
     </article>)}
     {money.data ? <button type="button" className="desk-button-ghost justify-self-start"
-      onClick={() => void downloadStaffFile(`/admin/makerspace/${makerspaceId}/finance/events/${id}?format=csv`, `event-${id}-money.csv`)}>
+      disabled={download.isPending} onClick={() => download.mutate(id)}>
       {t`Download money CSV`}</button> : null}
     {money.data && canBudget ? <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); save.mutate(); }}>
       <Field label={t`Budget currency`}><input className="desk-input w-24" maxLength={3} required pattern="[a-z]{3}" value={currency}

@@ -1,5 +1,6 @@
 import { ItemEligibility } from "./eligibility/ItemEligibility";
-import { formatDateTime } from "../../lib/format";
+import { localDateIn } from "../../lib/format";
+import { formatEventDateTime } from "../events/formatEventDateTime";
 import { t } from "@lingui/core/macro";
 import { opsStatusLabel } from "./opsPresentation";
 import { audienceLabels } from "./EventAudienceOptions";
@@ -43,19 +44,21 @@ const audienceLabel = (event: StaffEvent) => event.registration_audience === "pa
   ? event.audience_label || audienceLabels().participating_organizations : audienceLabels()[event.registration_audience ?? "members"];
 
 export function EventAtAGlance({ event, onCheckIn }: { event: StaffEvent; onCheckIn?: () => void }) {
-  const today = new Date(); today.setHours(0, 0, 0, 0);
   const chargesOn = useStaffChargesOn("events");
-  const eventDay = new Date(event.starts_at); eventDay.setHours(0, 0, 0, 0);
-  const days = Math.round((eventDay.getTime() - today.getTime()) / 86_400_000);
+  const timeZone = event.timezone_name || undefined;
+  const today = localDateIn(timeZone);
+  const eventDay = localDateIn(timeZone, new Date(event.starts_at));
+  // Compare whole calendar days in the event zone, including on a daylight-saving boundary.
+  const days = (Date.parse(eventDay) - Date.parse(today)) / 86_400_000;
   return <div className="grid gap-6">
     <ItemEligibility makerspaceId={event.makerspace_id} area="event" itemKey={`event:${event.id}`} />
     <Card><h2 className="title-panel mb-4">{t`At a glance`}</h2>
       <dl className="grid gap-4 text-sm">
-        <div><dt className="text-muted">{t`When`}</dt><dd>{formatDateTime(event.starts_at)} → {formatDateTime(event.ends_at)} · {event.timezone_name}</dd></div>
+        <div><dt className="text-muted">{t`When`}</dt><dd>{formatEventDateTime(event.starts_at, timeZone)} → {formatEventDateTime(event.ends_at, timeZone)} · {event.timezone_name}</dd></div>
         <div><dt className="text-muted">{t`Where`}</dt><dd>{event.location || t`Location to be confirmed`}</dd></div>
         <div><dt className="text-muted">{t`Who can join`}</dt><dd>{audienceLabel(event)} · {event.is_public ? t`Public listing` : t`Private event`}</dd></div>
         {chargesOn ? <div><dt className="text-muted">{t`Price`}</dt><dd>{event.currency ? formatPrice(event.payment_amount, event.currency) : Number(event.payment_amount) === 0 ? t`Free` : event.payment_amount}</dd></div> : null}
-        <div><dt className="text-muted">{t`Registration`}</dt><dd>{event.registration_open ? t`Open` : t`Closed`}{event.effective_registration_cutoff_at ? t` · Closes ${formatDateTime(event.effective_registration_cutoff_at)}` : ""}</dd></div>
+        <div><dt className="text-muted">{t`Registration`}</dt><dd>{event.registration_open ? t`Open` : t`Closed`}{event.effective_registration_cutoff_at ? t` · Closes ${formatEventDateTime(event.effective_registration_cutoff_at, timeZone)}` : ""}</dd></div>
       </dl>
     </Card>
     {onCheckIn && event.status === "published" && event.offline_checkin_enabled && days >= 0 && days <= 1 ? <Card><h2 className="title-panel">{t`Get ready for the door`}</h2><p className="my-3 text-sm text-muted">{t`Download the guest list before the event so check-in works without a connection.`}</p><button className="desk-button" type="button" onClick={onCheckIn}>{t`Prepare check-in`}</button></Card> : null}

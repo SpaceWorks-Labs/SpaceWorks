@@ -94,7 +94,7 @@ function TestTaker({ makerspaceId, summary, onDone }: { makerspaceId: number; su
     {changed ? <p role="alert" className="text-sm text-danger">{t`This test was edited while you were answering. The new questions are loaded. Your answers were cleared and no attempt was used, so answer again.`}</p>
       : submit.error && !(awaitingReview && reviewConflict) && !(archived && submit.error instanceof StructuredApiError && submit.error.status === 404)
         ? <p role="alert" className="text-sm text-danger">{guestErrorText(submit.error)}</p> : null}
-    {submit.data ? <ul aria-label={t`Your result`} className="grid gap-2"><AttemptSummary attempt={submit.data} /></ul> : null}
+    {submit.data && !history.data?.results.some(row => row.id === submit.data?.id) ? <ul aria-label={t`Your result`} className="grid gap-2"><AttemptSummary attempt={submit.data} /></ul> : null}
     {history.data?.results.length ? <><h4 className="text-sm font-semibold">{t`Your attempts`}</h4>
       <ul className="grid gap-2">{history.data.results.map(row => <AttemptSummary key={row.id} attempt={row} />)}</ul></> : null}
     <button type="button" className="desk-button min-h-11 justify-self-start" onClick={onDone}>{t`Back to tests`}</button>
@@ -106,18 +106,19 @@ export function MemberQuizzes({ makerspaceId }: { makerspaceId: number }) {
   const [open, setOpen] = useState<MemberQuiz | null>(null);
   const searchId = useId();
   const [search, setSearch] = useState("");
+  const [searched, setSearched] = useState(false);
   const query = search.trim();
   const list = useQuery({ queryKey: quizKeys.member(makerspaceId, query), queryFn: () => quizMemberApi.list(makerspaceId, query), retry: false });
   if (list.error && isSurfaceOff(list.error)) return null;
   const rows = list.data?.results ?? [];
-  if (list.isSuccess && !rows.length && !open && !search) return null;
-  if (!list.data && !list.error && !search) return null;
+  if (list.isSuccess && !rows.length && !open && !searched) return null;
+  if (!list.data && !list.error && !searched) return null;
   return <section aria-label={t`Tests`} className="grid gap-3 rounded-2xl border border-line bg-panel p-4">
     <h2 className="title-section">{t`Tests`}</h2>
     {list.error ? <ErrorText message={guestErrorText(list.error)} onRetry={isRetryable(list.error) ? () => { void list.refetch(); } : undefined} /> : null}
-    {!open && (search || list.data?.truncated) ? <div className="grid max-w-xs gap-1 text-sm">
+    {!open && (searched || list.data?.truncated) ? <div className="grid max-w-xs gap-1 text-sm">
       <label htmlFor={searchId}>{t`Find a test by title`}</label>
-      <SearchField id={searchId} maxLength={200} value={search} onChange={event => setSearch(event.target.value)} />
+      <SearchField id={searchId} maxLength={200} value={search} onChange={event => { setSearched(true); setSearch(event.target.value); }} />
     </div> : null}
     {query && list.isSuccess && !rows.length ? <p role="status">{t`No matching tests.`}</p> : null}
     {open === null && list.data?.truncated ? <p className="text-sm text-muted">{t`Showing ${formatNumber(rows.length)} of ${formatNumber(list.data.count)} tests.`}</p> : null}

@@ -1,6 +1,6 @@
 // A copy of unsaved design edits on this device, so a dropped connection never loses work.
-// Written only when a save fails for a reason other than a conflict; cleared after any save
-// succeeds. Storage can be missing or blocked (private windows), so every access is guarded,
+// Written on pagehide or a failed save other than a conflict, and cleared once the server
+// has saved the working copy. Storage can be missing or blocked (private windows), so every access is guarded,
 // and the copy is offered back only for the exact revision it was based on.
 import type { CardDocument } from "./cardTypes";
 

@@ -86,7 +86,7 @@ export function availableJourneys(context: ProgrammeContext) {
     ...(programme.finder_enabled ? [programmeRoutes.finder] : []), programmeRoutes.project,
     ...(programme.capabilities['events.mentoring'] ? [programmeRoutes.help, programmeRoutes.officeHours] : []), programmeRoutes.sharing]
     // Mentor Desk on any event (#128 C-36, E2-f): attendees drop in without a team.
-    : programme.capabilities['events.mentoring'] ? [programmeRoutes.help, programmeRoutes.officeHours] : []),
+    : programme.kind !== 'hackathon' && programme.capabilities['events.mentoring'] ? [programmeRoutes.help, programmeRoutes.officeHours] : []),
     ...(routes.role_postings ? [programmeRoutes.contribute] : []), programmeRoutes.presentation, ...(programme.capabilities['events.volunteering'] ? [{ suffix: 'shifts', label: t`Available shifts`, name: 'event-programme-shifts' }] : [])]
 }
 function RoleRoute({ scope, context, base }: { scope: EventScope; context: ProgrammeContext; base: string }) {

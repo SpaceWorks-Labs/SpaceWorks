@@ -82,6 +82,7 @@ it("offers only Return when account-less checkout is switched off, because retur
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(<QueryClientProvider client={client}><PublicToolScanPanel makerspaceSlug="lab" borrowOff /></QueryClientProvider>);
   expect(screen.getByRole("heading", { name: "Return a tool" })).toBeVisible();
+  expect(screen.getByText("Scan the tool's QR label, add a return photo and notes, then confirm.")).toBeVisible();
   expect(screen.queryByRole("radio", { name: "Check out" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Check out" })).toBeNull();
   expect(screen.getByRole("button", { name: "Return" })).toBeDisabled();
@@ -98,4 +99,32 @@ it("names a finished checkout in words rather than a raw status", async () => {
   await waitFor(() => expect(screen.getByRole("button", { name: "Check out" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Check out" }));
   expect(await screen.findByRole("heading", { name: "Checked out: Drill" })).toBeVisible();
+});
+
+it.each(["checkout", "return"] as const)("requires new %s evidence after an email change", async mode => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  requestPublicEvidenceUpload.mockResolvedValue({ evidence_id: 41, evidence_grant: "first-grant" });
+  render(<QueryClientProvider client={client}>
+    <PublicToolScanPanel makerspaceSlug="lab" requestAccess="contact" />
+  </QueryClientProvider>);
+  if (mode === "return") {
+    fireEvent.click(screen.getByRole("radio", { name: "Return" }));
+    fireEvent.change(screen.getByLabelText("Return condition notes"), { target: { value: "Good condition" } });
+  }
+  const email = screen.getByLabelText("Email (staff only)");
+  const photo = screen.getByLabelText(mode === "return" ? "Return photo" : "Issue photo");
+  fireEvent.change(email, { target: { value: "first@example.test" } });
+  fireEvent.change(photo, { target: { files: [new File(["x"], "tool.jpg", { type: "image/jpeg" })] } });
+  expect(await screen.findByText("Photo uploaded")).toBeVisible();
+  fireEvent.change(email, { target: { value: "second@example.test" } });
+  expect(screen.queryByText("Photo uploaded")).toBeNull();
+  expect(screen.getByText("Your email changed. Add the photo again.")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Your name (shown publicly)"), { target: { value: "Asha" } });
+  fireEvent.change(screen.getByLabelText("Phone (staff only)"), { target: { value: "5551234" } });
+  fireEvent.change(screen.getByLabelText("Email code"), { target: { value: "123456" } });
+  fireEvent.click(screen.getByRole("button", { name: "Scan QR with camera" }));
+  fireEvent.click(screen.getByRole("button", { name: "Fake scan" }));
+  expect(screen.getByRole("button", { name: mode === "return" ? "Return" : "Check out" })).toBeDisabled();
+  expect(publicToolCheckout).not.toHaveBeenCalled();
+  expect(publicToolReturn).not.toHaveBeenCalled();
 });

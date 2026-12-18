@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ConfirmDialog, EmptyState, ErrorText, Field, Modal, SettingsSection, StatusPill } from "../../../components/ui";
@@ -68,6 +68,7 @@ function DayPassEditor({ editing, pending, error, onChange, onClose, onSave }: {
   onChange: (draft: Draft) => void; onClose: () => void; onSave: () => void;
 }) {
   const { draft } = editing;
+  const formId = useId();
   const errors = placeFieldErrors(error, ["name", "amount", "currency", "daily_cap"], error ? guestErrorText(error) : "");
   const set = <K extends keyof Draft>(field: K, value: Draft[K]) => onChange({ ...draft, [field]: value });
   const narrow = (field: keyof Entitlements, value: string) => {
@@ -78,9 +79,9 @@ function DayPassEditor({ editing, pending, error, onChange, onClose, onSave }: {
   return <Modal open title={editing.id === null ? t`Add a day pass` : t`Edit day pass`} onClose={() => { if (!pending) onClose(); }}
     footer={<div className="flex flex-wrap justify-end gap-2">
       <button type="button" className="desk-button" disabled={pending} onClick={onClose}>{t`Cancel`}</button>
-      <button type="button" className="desk-button-primary" disabled={pending || !draft.name.trim()} onClick={onSave}>{pending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save day pass`}</button>
+      <button type="submit" form={formId} className="desk-button-primary" disabled={pending || !draft.name.trim()}>{pending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save day pass`}</button>
     </div>}>
-    <div className="grid gap-4">
+    <form id={formId} className="grid gap-4" onSubmit={event => { event.preventDefault(); if (!pending && draft.name.trim()) onSave(); }}>
       <Field label={t`Name`} error={errors.on("name")}><input className="desk-input" maxLength={120} value={draft.name} onChange={(event) => set("name", event.target.value)} /></Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t`Price`} error={errors.on("amount")} hint={t`0 for a free pass.`}><input className="desk-input" inputMode="decimal" value={draft.amount} onChange={(event) => set("amount", event.target.value.replace(/[^\d.]/g, ""))} /></Field>
@@ -98,6 +99,6 @@ function DayPassEditor({ editing, pending, error, onChange, onClose, onSave }: {
       <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5 accent-accent" checked={draft.is_public} onChange={(event) => set("is_public", event.target.checked)} />{t`Show on the public page and in the member area`}</label>
       {errors.general ? <ErrorText message={errors.general}
         onRetry={error && isRetryable(error) && draft.name.trim() && !pending ? onSave : undefined} /> : null}
-    </div>
+    </form>
   </Modal>;
 }

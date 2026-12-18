@@ -48,14 +48,14 @@ export function MemberBorrowingHistoryPage() {
     !restoring && Boolean(actorId));
   const accessError = accountStatusRefusal(identity.error) ? identity.error : accountStatusRefusal(history.error) ? history.error : null;
   const error = (accessError ? null : identity.error) || (accountStatusRefusal(history.error) ? null : history.error) || bootstrapQuery.error;
-  if (error instanceof StructuredApiError && error.status === 401 && !accountStatusRefusal(error)) return <MemberAuthPanel makerspaceSlug={spaceSlug}
+  if (error instanceof StructuredApiError && error.status === 401 && !accountStatusRefusal(error) && !bootstrapQuery.error) return <MemberAuthPanel makerspaceSlug={spaceSlug}
     tenantBrand={bootstrap ? { name: bootstrap.branding.display_name || bootstrap.makerspace.name, logo: bootstrap.makerspace.logo_url || undefined } : undefined}
     onAuthenticated={() => { client.removeQueries({ queryKey: ["member", "borrowing-history"] }); void identity.refetch(); }} />;
   const busy = restoring || bootstrapQuery.isLoading || identity.isLoading || history.isLoading;
   const unavailable = Boolean(bootstrap && !available && !history.data?.results.length);
   return <CenteredCardLayout width="wide" eyebrow={bootstrap?.branding.display_name || bootstrap?.makerspace.name}
     title={currentOnly && !unavailable ? t`Your current loans` : t`Your borrowing history`} body={unavailable ? t`Borrowing history is unavailable for this space.` : t`Your requests, handovers and returns in this space.`}
-    state={busy && !accessError ? { status: "loading" } : { status: "ready" }}
+    state={busy && !error && !accessError ? { status: "loading" } : { status: "ready" }}
     content={<div className="grid min-w-0 gap-5">
       {accessError ? <p role="status" className="text-sm text-ink">{eligibilityMessage(accessError)}</p> : null}
       {error ? <ErrorBlock error={error} onRetry={[bootstrapQuery.error, identity.error, history.error].filter(Boolean).some(isRetryable) ? () => {

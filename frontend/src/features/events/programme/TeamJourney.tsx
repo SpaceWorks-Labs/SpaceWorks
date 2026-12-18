@@ -38,7 +38,7 @@ export function TeamJourney({ context, scope, section, base }: { context: Progra
   if (section === 'office-hours') return <OfficeHours scope={scope} teamId={team.id} />
   return helpId ? <HelpDetail scope={scope} helpId={helpId} onClose={() => setHelpId(null)} /> : <div className="grid gap-6">
     <HelpQueue scope={scope} surface="member" onOpen={row => setHelpId(row.id)} />
-    {categories.error ? <ErrorBlock error={categories.error} onRetry={isRetryable(categories.error) ? () => void categories.refetch() : undefined} /> : categories.data?.results.length ? <HelpComposer scope={scope} surface="member" teams={[{ id: team.id, label: team.name }]} categories={categories.data.results} /> : <p className="text-sm text-muted">{t`No help topics are available for this event.`}</p>}
+    {categories.isPending ? <LogoLoader label={t`Loading help topics…`} /> : categories.error ? <ErrorBlock error={categories.error} onRetry={isRetryable(categories.error) ? () => void categories.refetch() : undefined} /> : categories.data?.results.length ? <HelpComposer scope={scope} surface="member" teams={[{ id: team.id, label: team.name }]} categories={categories.data.results} /> : <p className="text-sm text-muted">{t`No help topics are available for this event.`}</p>}
   </div>
 }
 function TeamSharing({ scope, leader }: { scope: EventScope & { teamId: number }; leader: boolean }) {

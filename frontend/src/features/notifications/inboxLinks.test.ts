@@ -25,3 +25,8 @@ describe("inbox navigation across frontend route modes", () => {
     },
   );
 });
+
+it.each(["?tab=1", "#notice"])("keeps a same-space home suffix %s", suffix => {
+  expect(inboxRoute(`/m/local${suffix}`, "single", "local")).toBe(`/${suffix}`);
+  expect(inboxRoute(`/m/other${suffix}`, "single", "local")).toBe("");
+});

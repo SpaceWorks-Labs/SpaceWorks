@@ -35,7 +35,8 @@ export function PublicEvidenceUpload({
   const busy = disabled || status === "uploading" || needsEmail;
 
   // Callers pass an inline callback, so its identity changes every render; reset only when the
-  // evidence type changes, through the latest callback, or a finished upload would be discarded.
+  // evidence type or contact email changes, through the latest callback, or a finished upload would be discarded.
+  const uploadGeneration = useRef(0);
   const onUploadedRef = useRef(onUploaded);
   onUploadedRef.current = onUploaded;
   useEffect(() => {
@@ -44,9 +45,11 @@ export function PublicEvidenceUpload({
     setFileName("");
     setCameraOpen(false);
     onUploadedRef.current(null);
-  }, [evidenceType]);
+    return () => { uploadGeneration.current += 1; };
+  }, [evidenceType, contactEmail]);
 
   async function handleFile(file: File) {
+    const generation = ++uploadGeneration.current;
     setStatus("uploading");
     setError("");
     setFileName(file.name);
@@ -59,9 +62,11 @@ export function PublicEvidenceUpload({
         ...(contactEmail !== undefined ? { contact_email: contactEmail } : {}),
       });
       await uploadPublicEvidenceFile(presigned, file);
+      if (generation !== uploadGeneration.current) return;
       setStatus("done");
       onUploaded(presigned.evidence_id, presigned.evidence_grant);
     } catch (err) {
+      if (generation !== uploadGeneration.current) return;
       setStatus("error");
       setError(err instanceof Error ? err.message : t`Upload failed.`);
       onUploaded(null);

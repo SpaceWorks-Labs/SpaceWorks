@@ -12,14 +12,15 @@ export function NoteDialog({ title, label, required = false, confirmLabel, onCon
   pending?: boolean; error?: string;
 }) {
   const [note, setNote] = useState("");
+  const canConfirm = !pending && (!required || Boolean(note.trim()));
   return <Modal open busy={pending} onClose={onClose} title={title}>
-    <form className="grid gap-3" onSubmit={event => { event.preventDefault(); if (!pending) onConfirm(note.trim()); }}>
+    <form className="grid gap-3" onSubmit={event => { event.preventDefault(); if (canConfirm) onConfirm(note.trim()); }}>
       <Field label={label}><textarea className="desk-input" rows={3} maxLength={300} required={required}
         value={note} onChange={event => setNote(event.target.value)} /></Field>
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
       <div className="flex justify-end gap-2">
         <button type="button" className="desk-button-ghost" disabled={pending} onClick={onClose}>{t`Cancel`}</button>
-        <button type="submit" className="desk-button" disabled={pending}>{confirmLabel}</button>
+        <button type="submit" className="desk-button" disabled={!canConfirm}>{confirmLabel}</button>
       </div>
     </form>
   </Modal>;

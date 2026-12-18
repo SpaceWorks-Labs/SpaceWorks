@@ -18,12 +18,23 @@ import { isRetryable } from "../../lib/api/errors";
 export function PublicShopProductPage() {
   const { productSlug = "" } = useParams();
   const space = useShopSpace();
+  return <ProductDetails key={space.slug} space={space} productSlug={productSlug} />;
+}
+
+function ProductDetails({ space, productSlug }: { space: ReturnType<typeof useShopSpace>; productSlug: string }) {
   const cart = useShopCart(space.slug);
   const shopOff = space.bootstrap?.modules !== undefined && !publicShopOn(space.bootstrap);
   const selling = space.bootstrap?.charges_tracked?.shop !== false;
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<number | null>(null);
   const [quantity, setQuantity] = useState(1);
+  const [selectedProductSlug, setSelectedProductSlug] = useState(productSlug);
+  if (selectedProductSlug !== productSlug) {
+    setSelectedProductSlug(productSlug);
+    setChosen(null);
+    setQuantity(1);
+    setOpen(false);
+  }
   const shop = useQuery({ queryKey: shopKeys.summary(space.slug), queryFn: () => fetchShop(space.slug), enabled: !shopOff && Boolean(space.slug), retry: false });
   const query = useQuery({ queryKey: shopKeys.product(space.slug, productSlug), queryFn: () => fetchProduct(space.slug, productSlug),
     enabled: !shopOff && Boolean(space.slug && productSlug), retry: false });

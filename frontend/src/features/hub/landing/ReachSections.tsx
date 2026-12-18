@@ -10,12 +10,12 @@ import { SearchField } from "../../../components/ui/SearchField";
 /** Where people use it today: the browser, the installable member area, kiosks, and the released native apps (source public on GitHub). */
 export function AppsSection() {
   const rows = [
-    { icon: TabletSmartphone, title: t`Web app on any phone`, body: t`Members and staff use Space Works in the browser on any phone, tablet or computer. Nothing to download.`, ready: true },
-    { icon: Smartphone, title: t`Installable member area`, body: t`Members can add their member area to the home screen and keep their member card readable offline.`, ready: true },
-    { icon: Tablet, title: t`Kiosk stations`, body: t`A scanner station at the desk keeps recording handovers through a dropped connection and catches up when it is back.`, ready: true },
-    { icon: Smartphone, title: t`Android app`, body: t`The native Android app for members and staff.`, ready: true,
+    { icon: TabletSmartphone, title: t`Web app on any phone`, body: t`Members and staff use Space Works in the browser on any phone, tablet or computer. Nothing to download.` },
+    { icon: Smartphone, title: t`Installable member area`, body: t`Members can add their member area to the home screen and keep their member card readable offline.` },
+    { icon: Tablet, title: t`Kiosk stations`, body: t`A scanner station at the desk keeps recording handovers through a dropped connection and catches up when it is back.` },
+    { icon: Smartphone, title: t`Android app`, body: t`The native Android app for members and staff.`,
       repo: { href: ANDROID_RELEASES_URL, label: t`Download from GitHub Releases: the latest Android app (opens in a new tab)` } },
-    { icon: Smartphone, title: t`iPhone and iPad app`, body: t`The native iPhone and iPad app for members and staff.`, ready: true,
+    { icon: Smartphone, title: t`iPhone and iPad app`, body: t`The native iPhone and iPad app for members and staff.`,
       repo: { href: IOS_RELEASES_URL, label: t`Download from GitHub Releases: the latest iOS app (opens in a new tab)` } },
   ];
   return <section id="apps" aria-labelledby="apps-title" className="sw-hub-section sw-hub-band">
@@ -27,13 +27,13 @@ export function AppsSection() {
         <PatchMoment className="mt-2" />
       </div>
       <ul className="grid">
-        {rows.map(({ icon: Icon, title, body, ready, repo }) => <li key={title} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-4 border-t border-line py-5 last:border-b">
+        {rows.map(({ icon: Icon, title, body, repo }) => <li key={title} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-4 border-t border-line py-5 last:border-b">
           <span className="sw-hub-area-icon" aria-hidden="true"><Icon size={20} /></span>
           <div className="min-w-0"><h3 className="text-lg font-extrabold text-ink">{title}</h3><p className="mt-1 text-muted">{body}</p>
             {repo ? <ExternalLink href={repo.href} label={repo.label} className="sw-hub-inline-link mt-2 inline-flex w-fit items-center gap-1">
               {t`Download from GitHub Releases`}</ExternalLink> : null}</div>
-          <span className={`inline-flex min-h-7 items-center whitespace-nowrap rounded-full px-3 text-xs font-semibold ${ready ? "bg-success text-on-success" : "bg-warn text-on-warn"}`}>
-            {ready ? t`Available` : t`Coming soon`}</span>
+          <span className="inline-flex min-h-7 items-center whitespace-nowrap rounded-full bg-success px-3 text-xs font-semibold text-on-success">
+            {t`Available`}</span>
         </li>)}
       </ul>
     </div>

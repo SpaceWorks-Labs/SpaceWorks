@@ -13,5 +13,5 @@ export function marqueeHits(layers: Layer[], rect: MarqueeRect): string[] {
   const hit = layers.filter((layer) => !layer.hidden && !layer.locked
     && layer.x_mm < right && layer.x_mm + layer.w_mm > left && layer.y_mm < bottom && layer.y_mm + layer.h_mm > top);
   const groups = new Set(hit.map((layer) => layer.group).filter(Boolean));
-  return layers.filter((layer) => hit.includes(layer) || (layer.group && groups.has(layer.group))).map((layer) => layer.id);
+  return layers.filter((layer) => !layer.hidden && !layer.locked && (hit.includes(layer) || (layer.group && groups.has(layer.group)))).map((layer) => layer.id);
 }

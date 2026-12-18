@@ -46,6 +46,7 @@ trap 'exit 1' HUP INT TERM
     echo '    deny all;'
   fi
   printf '    proxy_pass %s;\n' "$upstream"
+  echo '    proxy_set_header X-SpaceWorks-Control-Tunnel "";'
   echo '    proxy_set_header Host $http_host;'
   echo '    proxy_set_header X-Real-IP $remote_addr;'
   echo '    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;'

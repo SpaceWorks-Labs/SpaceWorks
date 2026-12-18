@@ -51,6 +51,10 @@ export function AccountRestorePhone({ footer }: { footer: ReactNode }) {
         <input className="desk-input w-full" type="tel" inputMode="tel" autoComplete="tel" maxLength={32} value={phone} disabled={sent} onChange={event => setPhone(event.target.value)} required />
       </Field>
       {sent ? <>
+        <button type="button" className="desk-button-ghost min-h-11 justify-self-start" disabled={send.isPending || restore.isPending}
+          onClick={() => { setSent(false); setCode(""); setPassword(""); captcha.reset(); send.reset(); restore.reset(); }}>
+          {t`Change number`}
+        </button>
         <Field label={t`Six-digit code`} error={errors.on("code")}>
           <input className="desk-input w-full" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={event => setCode(event.target.value.replace(/\D/g, ""))} required
           aria-invalid={invalidProof || undefined} aria-describedby={invalidProof ? "account-restore-phone-error" : undefined} />

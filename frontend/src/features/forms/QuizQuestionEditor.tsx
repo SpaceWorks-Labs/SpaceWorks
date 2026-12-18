@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { QuestionInput } from "./QuestionInput";
 import type { Question, QuestionQuiz } from "./types";
 
@@ -13,6 +13,7 @@ const OPEN_ONLY = ["long_text"];
  * same input a member sees, so it can never be a shape the question cannot answer. Open answers have no key; staff grade them.
  */
 export function QuizQuestionEditor({ question: q, onChange }: { question: Question; onChange: (q: Question) => void }) {
+  const keyLabel = useId();
   const rule: QuestionQuiz = q.quiz ?? { points: 0 };
   const set = (patch: Partial<QuestionQuiz>) => {
     const next = { ...rule, ...patch };
@@ -28,7 +29,7 @@ export function QuizQuestionEditor({ question: q, onChange }: { question: Questi
     {rule.points > 0 && !OPEN_ONLY.includes(q.type) ? <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={open}
       onChange={e => set(e.target.checked ? { manual: true, correct: undefined, tolerance: undefined } : { manual: undefined })} />{t`Staff grade this answer by hand`}</label> : null}
     {rule.points > 0 && open ? <p className="text-sm text-muted">{t`There is no answer key. The attempt waits for staff to award points.`}</p> : null}
-    {rule.points > 0 && !open ? <div className="grid gap-2"><p className="text-sm font-semibold">{t`Correct answer`}</p>
+    {rule.points > 0 && !open ? <div className="grid gap-2" role="group" aria-labelledby={keyLabel}><p id={keyLabel} className="text-sm font-semibold">{t`Correct answer`}</p>
       {q.type === "short_text"
         ? <label className="grid gap-1 text-sm">{t`Accepted answers, one per line (capitals do not matter)`}<textarea className="desk-input min-h-20" required maxLength={2000}
           value={draft ?? shortKey} onChange={e => setDraft(e.target.value)}

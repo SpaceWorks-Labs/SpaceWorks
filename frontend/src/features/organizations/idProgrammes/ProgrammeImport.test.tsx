@@ -36,3 +36,19 @@ it("checks the edited mapping before import and refreshes programme counts after
   expect(screen.getByRole("button", { name: "Add 1 person" })).toBeDisabled();
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["id-programmes"] });
 });
+
+it("rejects an oversized CSV before reading it and resets the picker", () => {
+  const request = vi.mocked(staffRequest);
+  request.mockClear();
+  const programme = { id: 9, form_schema: [] } as unknown as Programme;
+  render(<QueryClientProvider client={new QueryClient()}><ProgrammeImport programme={programme} onDone={vi.fn()} /></QueryClientProvider>);
+  const input = screen.getByLabelText(/CSV file/);
+  const file = new File(["name,email"], "people.csv");
+  const read = vi.fn();
+  Object.defineProperties(file, { size: { value: 2 * 1024 * 1024 + 1 }, text: { value: read } });
+  fireEvent.change(input, { target: { files: [file] } });
+  expect(screen.getByRole("alert")).toHaveTextContent("Choose a CSV file up to 2 MB.");
+  expect(input).toHaveValue("");
+  expect(read).not.toHaveBeenCalled();
+  expect(request).not.toHaveBeenCalled();
+});

@@ -9,7 +9,7 @@
 // layers apart; (6) a perforation turns with the page. Rotations are kept.
 import { isQrKind } from "./qrKinds";
 import type { CardDocument, Guides, Layer, Side } from "./cardTypes";
-import { clamp, qrMinimum, round1, stockSize } from "./cardGeometry";
+import { clamp, qrMinimum, round1, SAFE_AREA_MM, stockSize } from "./cardGeometry";
 
 const EDGE_MM = 0.15;
 const TEXT_KINDS = new Set(["text", "data_field", "signature", "signature_row", "certificate_id"]);
@@ -181,7 +181,7 @@ export function relayoutStock(document: CardDocument, stock: string, width?: num
   const next = { w: size.width, h: size.height };
   const old = { w: document.front.page_width_mm, h: document.front.page_height_mm };
   if (Math.abs(next.w - old.w) < 0.01 && Math.abs(next.h - old.h) < 0.01 && stock === document.stock) return document;
-  const safe = document.guides?.safe_mm ?? 3;
+  const safe = document.guides?.safe_mm ?? SAFE_AREA_MM;
   const moved: CardDocument = { ...document, stock, front: relayoutSide(document.front, next, safe, stock),
     back: relayoutSide(document.back, next, safe, stock), ...(document.guides ? { guides: relayoutGuides(document.guides, old, next) } : {}) };
   if (stock === "custom") return { ...moved, page_width_mm: next.w, page_height_mm: next.h };

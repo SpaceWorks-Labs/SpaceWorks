@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { ChevronRight } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { TransitionLink as Link } from "../../lib/motion";
 import { API_REFERENCE_PATH, docGroups, groupLabel } from "./docsIndex";
 import type { DocEntry } from "./docsTypes";
@@ -19,6 +19,7 @@ function sidebarGroups(source?: readonly DocEntry[]) {
 
 /** Grouped navigation; a group opens when it holds the current page and stays as the reader leaves it. */
 export function DocsSidebar({ currentId, onNavigate, source }: { currentId: string; onNavigate?: () => void; source?: readonly DocEntry[] }) {
+  const base = useId();
   const groups = sidebarGroups(source);
   const isCurrent = (link: NavLink) => link.key === "api/reference" ? currentId.startsWith("api/reference") : link.key === currentId;
   const holder = groups.find(group => group.links.some(isCurrent))?.name;
@@ -26,9 +27,9 @@ export function DocsSidebar({ currentId, onNavigate, source }: { currentId: stri
   useEffect(() => { if (holder) setOpen(state => state[holder] ? state : { ...state, [holder]: true }); }, [holder]);
   return <nav aria-label={t`Documentation`} className="sw-doc-nav">
     <Link to="/docs" className="sw-doc-nav-home" aria-current={currentId === "" ? "page" : undefined} onClick={onNavigate}>{t`Overview`}</Link>
-    {groups.map(group => {
+    {groups.map((group, index) => {
       const expanded = Boolean(open[group.name]);
-      const listId = `docs-nav-${group.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+      const listId = `${base}-docs-nav-${index}`;
       return <div key={group.name} className="sw-doc-nav-group">
         <button type="button" className="sw-doc-nav-toggle" aria-expanded={expanded} aria-controls={listId}
           onClick={() => setOpen(state => ({ ...state, [group.name]: !expanded }))}>

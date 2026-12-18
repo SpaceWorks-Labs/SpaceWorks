@@ -3,7 +3,7 @@ import { MfaFlow } from "./MfaFlow";
 import { isMfaChallenge, type MfaChallenge } from "./mfaApi";
 import { useEffect, useRef, useState } from "react";
 
-import { publicV1Request } from "../../lib/api";
+import { useSignInConfigQuery } from "./usePublicSignInConfig";
 import { markUsernameReview } from "../profile/username/usernameApi";
 import {
   beginOidcBrowser,
@@ -45,8 +45,11 @@ export function SocialSignInButtons({
   useEffect(() => {
     receiveRef.current = receive;
   });
-  const [config, setConfig] = useState<SocialConfig>();
-  const [memberAccounts, setMemberAccounts] = useState(true);
+  const { data: signInConfig } = useSignInConfigQuery();
+  const config = signInConfig?.social_auth;
+  const memberAccounts = signInConfig?.member_accounts?.enabled !== false;
+  const turnstileSiteKey = signInConfig?.turnstile_site_key;
+  const [googleAttempt, nextGoogleAttempt] = useState(0);
   const [error, setError] = useState("");
   const [applePending, setApplePending] = useState(false);
   const [oidcPending, setOidcPending] = useState("");
@@ -57,27 +60,14 @@ export function SocialSignInButtons({
   }, [onSuccess]);
 
   useEffect(() => {
-    publicV1Request<{ social_auth?: SocialConfig; member_accounts?: { enabled: boolean } }>(
-      "/config",
-    )
-      .then((result) => {
-        setConfig(result.social_auth ?? {});
-        // Present only when member accounts are switched off, so an absent key means
-        // on — which is also what a failed request falls back to.
-        setMemberAccounts(result.member_accounts?.enabled !== false);
-      })
-      .catch(() => setConfig({}));
-  }, []);
-
-  useEffect(() => {
     if (callbackHandled.current) return;
     callbackHandled.current = true;
     void completeOidcBrowserCallback()
       .then((result) => {
         if (result) receiveRef.current(result);
       })
-      .catch((nextError: unknown) => {
-        setError(nextError instanceof Error ? nextError.message : t`Identity-provider sign-in failed.`);
+      .catch(() => {
+        setError(t`Identity-provider sign-in failed.`);
       });
   }, [surface]);
 
@@ -93,13 +83,19 @@ export function SocialSignInButtons({
       config.google.web_client_id,
       surface,
       (result) => { if (admitted()) receiveRef.current(result); },
-      (nextError) => { if (admitted()) setError(nextError.message); },
+      () => {
+        if (!admitted()) return;
+        active = false;
+        host.replaceChildren();
+        setError(t`Google sign-in failed. Try again.`);
+        nextGoogleAttempt(attempt => attempt + 1);
+      },
       admitted,
-    ).catch((nextError: unknown) => {
-      if (admitted()) setError(nextError instanceof Error ? nextError.message : t`Google sign-in failed.`);
+    ).catch(() => {
+      if (admitted()) setError(t`Google sign-in failed.`);
     });
     return () => { active = false; };
-  }, [config, surface, captureIntent]);
+  }, [config, surface, captureIntent, googleAttempt]);
 
   const oidcProviders = Object.entries(config ?? {}).filter(
         (entry): entry is [string, NonNullable<SocialConfig[`oidc:${string}`]>] =>
@@ -114,7 +110,7 @@ export function SocialSignInButtons({
   const showGoogle = showBuiltins && Boolean(config?.google?.enabled);
   const showApple = showBuiltins && Boolean(config?.apple?.enabled);
   const showGithub = surface === "member" && memberAccounts && config?.github === true;
-  if (challenge) return <MfaFlow challenge={challenge} onCancel={() => setChallenge(undefined)}
+  if (challenge) return <MfaFlow challenge={challenge} turnstileSiteKey={turnstileSiteKey} onCancel={() => setChallenge(undefined)}
     onComplete={(result) => { setChallenge(undefined); onSuccessRef.current({ access: result.access, user: result.user as unknown as Record<string, unknown>, outcome: "existing" }); }} />;
   if (!showGoogle && !showApple && !showGithub && oidcProviders.length === 0 && hosted.length === 0 && !error) return null;
   return (
@@ -127,9 +123,9 @@ export function SocialSignInButtons({
               setOidcPending("github");
               setError("");
               try { await beginGithubBrowser(); }
-              catch (nextError) {
+              catch {
                 setOidcPending("");
-                setError(nextError instanceof Error ? nextError.message : t`GitHub sign-in failed.`);
+                setError(t`GitHub sign-in failed.`);
               }
             }}>
             {oidcPending === "github" ? t`Connecting to GitHub…` : t`Continue with GitHub`}
@@ -145,8 +141,8 @@ export function SocialSignInButtons({
               setError("");
               try {
                 receive(await signInWithApple(config?.apple?.service_id ?? "", surface));
-              } catch (nextError) {
-                setError(nextError instanceof Error ? nextError.message : t`Apple sign-in failed.`);
+              } catch {
+                setError(t`Apple sign-in failed.`);
               } finally {
                 setApplePending(false);
               }
@@ -168,9 +164,9 @@ export function SocialSignInButtons({
                 setError("");
                 try {
                   await beginOidcBrowser(slug, email, makerspaceSlug, surface);
-                } catch (nextError) {
+                } catch {
                   setOidcPending("");
-                  setError(nextError instanceof Error ? nextError.message : t`Identity-provider sign-in failed.`);
+                  setError(t`Identity-provider sign-in failed.`);
                 }
               }}
             >

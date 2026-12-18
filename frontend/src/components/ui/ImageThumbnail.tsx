@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Avatar } from "./Avatar";
 
@@ -15,7 +16,7 @@ export function ImageThumbnail({ src, alt, className = "h-12 w-12" }: ImageThumb
       {src && failedSrc !== src ? (
         <img src={src} alt={alt} className="h-full w-full object-cover" onError={() => setFailedSrc(src)} />
       ) : (
-        <Avatar name={alt || "Equipment"} tone="accent" />
+        <Avatar name={alt || t`Equipment`} tone="accent" />
       )}
     </div>
   );

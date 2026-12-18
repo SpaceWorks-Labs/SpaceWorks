@@ -6,7 +6,7 @@
 // signed-in people can return to the space default (null).
 import { t } from "@lingui/core/macro";
 import { Languages } from "lucide-react";
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { SUPPORTED_LOCALES, type LocaleCode } from "../../generated/locales";
 import { activeLocale, localeSource, onLocaleChange, setExplicitLocale } from "../../lib/i18n";
 import { focusRing } from "./types";
@@ -63,14 +63,17 @@ function LanguageMenu({ choices, selected, current, onChoose, error }: {
   const trigger = useRef<HTMLButtonElement>(null);
   const items = useRef<(HTMLButtonElement | null)[]>([]);
   const id = useId();
-  useEffect(() => {
-    if (!open) return;
+  const focusSelected = useEffectEvent(() => {
     const index = Math.max(0, choices.findIndex((choice) => choice.code === selected));
     items.current[index]?.focus();
+  });
+  useEffect(() => {
+    if (!open) return;
+    focusSelected();
     const outside = (event: PointerEvent) => { if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false); };
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
-  }, [open, choices, selected]);
+  }, [open]);
   const close = () => { setOpen(false); trigger.current?.focus(); };
   const onKeyDown = (event: KeyboardEvent) => {
     const focused = items.current.findIndex((item) => item === document.activeElement);
@@ -99,6 +102,6 @@ function LanguageMenu({ choices, selected, current, onChoose, error }: {
         <span>{choice.label}</span>{choice.code === selected ? <span aria-hidden="true">✓</span> : null}
       </button>)}
     </div> : null}
-    {error ? <p role="alert" className="sr-only">{error}</p> : null}
+    {error ? <p role="alert" className="absolute right-0 top-full z-40 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-control border border-line bg-panel p-2 text-sm text-danger shadow-overlay">{error}</p> : null}
   </div>;
 }

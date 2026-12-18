@@ -13,7 +13,7 @@ export function NotFoundPage() {
   const [torn, setTorn] = useState(false);
   const dragStart = useRef<number | null>(null);
   const match = pathname.match(/^\/m\/([^/]+)/);
-  const home = match ? `/m/${encodeURIComponent(match[1])}` : "/";
+  const home = match ? `/m/${match[1]}` : "/";
   // Patch is the 404's one bold moment; kiosk, scanner and payment paths stay plain.
   const patch = enabled && eggsAllowed(pathname);
   return <><CenteredCardLayout state={{ status: "ready" }} media={{ icon: "Compass", tone: "accent" }}

@@ -28,8 +28,10 @@ export function useKioskQueue(token: string, slug?: string, recoveryId?: string 
   useEffect(() => {
     generation.current += 1;
     let active = true;
-    setQueue(null); setRestored(false);
-    void listQueues().then((queues) => {
+    setQueue(null); setRestored(false); setStorageError(null);
+    void listQueues(() => {
+      if (active) setStorageError(t`An unreadable offline handover was cleared. Reconnect to load it again.`);
+    }).then((queues) => {
       const selected = queues.filter((item) => item.token === token && (!slug || item.session.makerspace.slug === slug)
         && (!recoveryId || item.commands.some((command) => command.recoveryReplayId === recoveryId)));
       // Never choose between two human shifts implicitly.

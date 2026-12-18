@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../../components/LogoLoader";
-import { formatLocale } from "../../../lib/format";
+import { formatCalendarDate } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
 import { Award, BadgeCheck, Download, FileText, Image as ImageIcon, Share2 } from "lucide-react";
 import { EmptyState, ErrorBlock, StatusPill } from "../../../components/ui";
@@ -21,7 +21,7 @@ function CertificateCard({ row, makerspaceId }: { row: HolderCertificate; makers
       <div className="min-w-0">
         <p className="inline-flex items-center gap-2 font-semibold text-ink"><Award size={18} aria-hidden="true" />{row.kind_title}</p>
         {row.award ? <p className="text-sm font-semibold text-ink">{row.award}</p> : null}
-        <p className="text-sm text-muted">{row.event_title} · {new Date(row.event_date).toLocaleDateString(formatLocale())} · {row.issuer_name}</p>
+        <p className="text-sm text-muted">{row.event_title} · {formatCalendarDate(row.event_date)} · {row.issuer_name}</p>
       </div>
       <StatusPill label={STATUS[row.status].label} tone={STATUS[row.status].tone} />
     </div>

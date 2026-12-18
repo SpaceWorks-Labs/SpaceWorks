@@ -1,5 +1,4 @@
-import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import { PublicLayout } from "../../components/layouts";
 import { publicPageChrome } from "./PublicPageChrome";
 import { downloadEventCalendar } from "../events/eventCalendar";
@@ -30,11 +29,6 @@ function publicEventsPath(slug: string) {
   return PUBLIC_EVENTS_PATH.replace("/api/v1", "").replace("{makerspace_slug}", encodeURIComponent(slug));
 }
 
-function eventTime(event: PublicEvent, timeZone: string) {
-  const options: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short", timeZone };
-  return `${new Date(event.starts_at).toLocaleString(formatLocale(), options)} – ${new Date(event.ends_at).toLocaleString(formatLocale(), options)}`;
-}
-
 export function PublicEventsPage() {
   const { slug } = useParams();
   const tenant = useTenant();
@@ -47,8 +41,9 @@ export function PublicEventsPage() {
   const brandStyle = useTenantBranding(bootstrap);
   const showPrice = chargesOn(bootstrap, "events");
   const discovery = useDiscoveryState(bootstrap?.makerspace.timezone);
-  const [category, setCategory] = useState("");
-  const [tag, setTag] = useState("");
+  const params = new URLSearchParams(location.search);
+  const category = params.get("category") ?? "";
+  const tag = params.get("tag") ?? "";
   const [calendarToken, setCalendarToken] = useState<string | null>(null);
   const [calendarError, setCalendarError] = useState<{ token: string; message: string } | null>(null);
   const events = useQuery({
@@ -57,7 +52,7 @@ export function PublicEventsPage() {
     queryFn: () => tenantPublicRequest<PublicEvent[]>(makerspaceSlug, publicEventsPath(makerspaceSlug)),
     retry: (count, error) => !(error instanceof StructuredApiError && error.status < 500) && count < 2,
   });
-  const displayName = bootstrap?.branding.display_name || bootstrap?.makerspace.name || formatSlug(makerspaceSlug) || "Makerspace";
+  const displayName = bootstrap?.branding.display_name || bootstrap?.makerspace.name || formatSlug(makerspaceSlug) || t`Makerspace`;
   const visibleEvents = (events.error ? [] : events.data ?? []).filter((item) => {
     const text = `${item.title} ${item.description} ${item.location} ${item.series?.title ?? ""}`.toLowerCase();
     if (!text.includes(discovery.query.trim().toLowerCase())) return false;
@@ -73,6 +68,11 @@ export function PublicEventsPage() {
     }
     return true;
   }).sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
+  const categories = new Map((events.data ?? []).flatMap(item => item.category ? [[item.category.slug, item.category.name] as const] : []));
+  const tags = new Set((events.data ?? []).flatMap(item => item.tags ?? []));
+  // Keep a saved filter visible even when its category or tag has since been removed.
+  if (category && !categories.has(category)) categories.set(category, category);
+  if (tag) tags.add(tag);
   const groupedEvents = visibleEvents.reduce<Array<{
     key: string; title: string | null; items: PublicEvent[];
   }>>((groups, item) => {
@@ -100,11 +100,11 @@ export function PublicEventsPage() {
     <PublicLayout {...publicPageChrome(makerspaceSlug, displayName, tenantPath, bootstrap)}
       header={{ title: t`Upcoming events`, subtitle: t`What's on at ${displayName}`, primary: { label: t`My events`, href: tenantPath("member/events") },
         ...(tenant.mode === "central" ? { secondary: { label: t`Discover across makerspaces`, href: "/discover" } } : {}) }}
-      state={events.isLoading ? { status: "loading" } : events.error ? publicErrorState(events.error, { surface: "events" }, () => { void events.refetch(); }) : { status: "ready" }}>
+      state={bootstrapQuery.error ? publicErrorState(bootstrapQuery.error, { surface: "makerspace" }, () => { void bootstrapQuery.refetch(); }) : events.isLoading ? { status: "loading" } : events.error ? publicErrorState(events.error, { surface: "events" }, () => { void events.refetch(); }) : { status: "ready" }}>
       <DiscoveryControls state={discovery} searchLabel={t`Search events`} filters={[...(showPrice ? [{ value: "free", label: t`Free events` }] : []), { value: "open", label: t`Registration open` }]} />
-      <div className="mb-5 flex flex-wrap gap-3"><label className="grid min-w-0 flex-1 basis-48 gap-1 text-sm font-semibold sm:max-w-xs">{t`Category`}<select className="desk-input w-full font-normal" value={category} onChange={e => setCategory(e.target.value)}><option value="">{t`All categories`}</option>{[...new Map((events.data ?? []).flatMap(item => item.category ? [[item.category.slug, item.category] as const] : [])).values()].map(row => <option key={row.slug} value={row.slug}>{row.name}</option>)}</select></label>
-      <label className="grid min-w-0 flex-1 basis-48 gap-1 text-sm font-semibold sm:max-w-xs">{t`Tag`}<select className="desk-input w-full font-normal" value={tag} onChange={e => setTag(e.target.value)}><option value="">{t`All tags`}</option>{[...new Set((events.data ?? []).flatMap(item => item.tags ?? []))].sort().map(value => <option key={value}>{value}</option>)}</select></label></div>
-      <p role="status" className="mb-4 text-sm text-muted">{t`${visibleEvents.length} matching event(s)`}</p>
+      <div className="mb-5 flex flex-wrap gap-3"><label className="grid min-w-0 flex-1 basis-48 gap-1 text-sm font-semibold sm:max-w-xs">{t`Category`}<select className="desk-input w-full font-normal" value={category} onChange={e => discovery.update({ category: e.target.value })}><option value="">{t`All categories`}</option>{[...categories].map(([slug, name]) => <option key={slug} value={slug}>{name}</option>)}</select></label>
+      <label className="grid min-w-0 flex-1 basis-48 gap-1 text-sm font-semibold sm:max-w-xs">{t`Tag`}<select className="desk-input w-full font-normal" value={tag} onChange={e => discovery.update({ tag: e.target.value })}><option value="">{t`All tags`}</option>{[...tags].sort().map(value => <option key={value}>{value}</option>)}</select></label></div>
+      <p role="status" className="mb-4 text-sm text-muted">{plural(visibleEvents.length, { one: "# matching event", other: "# matching events" })}</p>
       {discovery.view === "calendar" && discovery.month ? <MonthCalendar month={discovery.month} timeZone={discovery.timeZone} label={t`Upcoming public events`} entries={visibleEvents.map(item => ({ id: item.public_token, startsAt: item.starts_at, endsAt: item.ends_at, label: item.title, href: `#event-${item.public_token}` }))} /> : null}
       {!visibleEvents.length ? <EmptyState message={events.data?.length ? t`No matching events. Try another search, filter or month.` : t`No upcoming events. Check back soon.`} /> : null}
       <div className="grid gap-7">{groupedEvents.map(group => <section key={group.key} aria-label={group.title ?? undefined}>
@@ -112,7 +112,7 @@ export function PublicEventsPage() {
           {showPrice && group.items[0]?.series?.id && group.items[0].series.passes_enabled ? <a className="mt-2 inline-flex text-sm font-semibold text-brand-ink underline"
             href={tenantPath(`member/series/${group.items[0].series.id}/passes`)}>{t`Buy a series pass`}</a> : null}</div> : null}
         <div className="grid gap-5">{group.items.map(item => <PublicEventCard key={item.public_token} event={item} href={tenantPath(`events/${item.public_token}`)}
-          time={eventTime(item, discovery.timeZone)} calendarPending={calendarToken === item.public_token} onCalendar={() => downloadCalendar(item)}
+          timeZone={item.timezone_name || discovery.timeZone} calendarPending={calendarToken === item.public_token} onCalendar={() => downloadCalendar(item)}
           calendarError={calendarError?.token === item.public_token ? calendarError.message : undefined} showPrice={showPrice} />)}</div>
       </section>)}</div>
     </PublicLayout>

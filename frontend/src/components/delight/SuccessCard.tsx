@@ -1,3 +1,4 @@
+import { useStatusAnnouncement } from "../ui/EmptyState";
 import { t } from "@lingui/core/macro";
 import { useSyncExternalStore } from "react";
 import { CheckCircle, CircleMinus, ShieldAlert } from "lucide-react";
@@ -12,7 +13,7 @@ export function DoorSoundControl() {
   if (!enabled) return null;
   return <button className="desk-button" type="button" aria-pressed={on} onClick={() => {
     setDoorSounds(!on);
-  }}>{on ? t`Door sounds: on` : t`Door sounds: off`}</button>;
+  }}>{t`Door sounds`}</button>;
 }
 
 export function SuccessCard({ kind, name, message, resultId, accent = true }: {
@@ -20,12 +21,13 @@ export function SuccessCard({ kind, name, message, resultId, accent = true }: {
 }) {
   const { enabled } = useDelight();
   const reduced = useReducedMotion();
+  const status = useStatusAnnouncement(message);
   const soundOn = useSyncExternalStore(subscribeDoorSounds, doorSoundsEnabled, () => false);
   const Icon = kind === "success" ? CheckCircle : kind === "already" ? CircleMinus : ShieldAlert;
-  return <section key={resultId} className={`grid gap-3 rounded-2xl border border-line bg-panel p-5 text-ink ${enabled && !reduced ? "sw-delight-result" : ""}`}>
-    <div className="flex items-center gap-3"><Icon size={24} aria-hidden="true" className={kind === "success" ? "text-success-ink" : kind === "blocked" ? "text-danger" : "text-muted"} />
+  return <section className={`grid gap-3 rounded-2xl border border-line bg-panel p-5 text-ink ${enabled && !reduced ? "sw-delight-result" : ""}`}>
+    <div key={resultId} className="flex items-center gap-3"><Icon size={24} aria-hidden="true" className={kind === "success" ? "text-success-ink" : kind === "blocked" ? "text-danger" : "text-muted"} />
       <h2 className={accent ? "font-accent text-lg font-medium" : "title-section"}>{name}</h2><MoodGlyph mood={kind === "success" ? "success" : kind === "blocked" ? "error" : "waiting"} /></div>
-    <p role="status">{message}</p>
+    <p role={status}>{message}</p>
     {enabled ? <div className="flex flex-wrap gap-3"><DoorSoundControl /><button type="button" className="desk-button" disabled={!soundOn}
       onClick={() => { void playDoorSound(kind); }}>{t`Play result sound`}</button></div> : null}
   </section>;

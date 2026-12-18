@@ -47,4 +47,30 @@ describe("TechnicianOptInPage", () => {
     expect(api.publicV1Request).toHaveBeenCalledWith("/public/technician-opt-in/abc",
       expect.objectContaining({ method: "POST", body: JSON.stringify({ channels: ["whatsapp"] }) }));
   });
+
+  it("asks for a fresh Telegram link and keeps web consent available for a legacy link", async () => {
+    const page = { makerspace_name: "Lab", technician_name: "Ravi", has_phone: true, telegram_start: null,
+      consent: { email: true, telegram: false, whatsapp: false, sms: false } };
+    api.publicV1Request.mockImplementation((_path: string, options?: RequestInit) => Promise.resolve(options?.method === "POST"
+      ? { ...page, consent: { ...page.consent, whatsapp: true } } : page));
+    wrap(<Routes><Route path="/technician-opt-in/:token" element={<TechnicianOptInPage />} /></Routes>, "/technician-opt-in/abc");
+    expect(await screen.findByText("Ask the space for a fresh link to opt in to Telegram.")).toBeInTheDocument();
+    expect(screen.queryByText(/\/start/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "I agree" }));
+    expect(await screen.findByText("Thanks, you agreed to WhatsApp.")).toBeInTheDocument();
+    expect(api.publicV1Request).toHaveBeenCalledWith("/public/technician-opt-in/abc",
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ channels: ["whatsapp"] }) }));
+  });
+
+  it("shows existing Telegram consent on a legacy link without asking for a fresh link", async () => {
+    api.publicV1Request.mockResolvedValueOnce({
+      makerspace_name: "Lab", technician_name: "Ravi", has_phone: true, telegram_start: null,
+      consent: { email: true, telegram: true, whatsapp: false, sms: false },
+    });
+    wrap(<Routes><Route path="/technician-opt-in/:token" element={<TechnicianOptInPage />} /></Routes>, "/technician-opt-in/abc");
+    expect(await screen.findByText("You agreed to receive repair requests on Telegram.")).toBeVisible();
+    expect(screen.queryByText("Ask the space for a fresh link to opt in to Telegram.")).not.toBeInTheDocument();
+    expect(screen.queryByText(/\/start/)).not.toBeInTheDocument();
+    expect(api.publicV1Request).toHaveBeenCalledExactlyOnceWith("/public/technician-opt-in/abc");
+  });
 });

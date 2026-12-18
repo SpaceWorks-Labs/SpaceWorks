@@ -107,7 +107,9 @@ function staffDownloadName(disposition: string, mime: string, fallback: string) 
   const plain = /(?:^|;)\s*filename=(?:"([^"]+)"|([^;]+))/i.exec(disposition);
   const basename = (name ?? plain?.[1] ?? plain?.[2] ?? "").split(/[/\\]/).pop()
     ?.replace(/[\u0000-\u001f\u007f]/g, "").trim();
-  const filename = basename && ![".", "..", "stage-file"].includes(basename) ? basename : fallback;
+  const normalized = basename?.normalize("NFKC") ?? "";
+  const filename = basename && normalized.replace(/[. ]/g, "") && normalized !== "stage-file"
+    && !/[/\\:\p{C}]/u.test(basename + normalized) ? basename : fallback;
   return /\.[^.]+$/.test(filename) ? filename : filename + (EXTENSIONS[mime.split(";")[0]] ?? "");
 }
 

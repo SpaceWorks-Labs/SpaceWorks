@@ -24,12 +24,14 @@ export function useOutstandingSelfCheckout(makerspaceId: number | undefined, act
   return useQuery({
     queryKey: ["member", "borrowing-history", makerspaceId, actorId, "self-checkout-outstanding"],
     enabled: enabled && Boolean(makerspaceId && actorId), retry: false,
-    queryFn: async () => {
-      for (let page = 1; ; page += 1) {
-        const rows = await memberRequest<OwnBorrowingPage>(`/member/makerspaces/${makerspaceId}/borrowing-history?period=current&page=${page}`);
+    queryFn: async ({ signal }) => {
+      for (let page = 1; page <= 100; page += 1) {
+        const rows = await memberRequest<OwnBorrowingPage>(`/member/makerspaces/${makerspaceId}/borrowing-history?period=current&page=${page}`, { signal });
         if (rows.results.some(row => row.source === "public_self_checkout" && ["issued", "partially_returned"].includes(row.status))) return true;
         if (!rows.next) return false;
       }
+      console.warn("Outstanding self-checkout history exceeded the page limit.");
+      return null;
     },
   });
 }

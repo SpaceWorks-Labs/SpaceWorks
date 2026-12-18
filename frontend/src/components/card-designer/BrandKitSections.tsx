@@ -22,7 +22,7 @@ export function LogoColours({ kit, disabled, onSave }: { kit: SpaceBrandKit; dis
       <span className="code-text text-sm text-ink">{colour.hex}</span>
       <span className={chip(colour.aa_text_on_white)}>{colour.aa_text_on_white ? t`AA text on white` : t`Low contrast on white`}</span>
       <span className={chip(colour.aa_text_on_dark)}>{colour.aa_text_on_dark ? t`AA text on dark` : t`Low contrast on dark`}</span>
-      <button type="button" className="desk-button-ghost min-h-11 text-xs" aria-label={t`Save ${colour.hex} to the brand colours`}
+      <button type="button" className="desk-button-ghost min-h-11 text-xs" aria-label={saved.includes(colour.hex) ? t`Saved ${colour.hex} to the brand colours` : t`Save ${colour.hex} to the brand colours`}
         disabled={disabled || saved.includes(colour.hex) || saved.length >= MAX_SAVED_COLOURS}
         onClick={() => onSave({ saved_colours: [...saved, colour.hex] })}>{saved.includes(colour.hex) ? t`Saved` : t`Save`}</button>
     </li>)}

@@ -1,21 +1,15 @@
 ---
 title: Your machine certifications
-summary: Check which machines you're trained on and when your training needs renewing.
+summary: Find your current machine access and expiry dates.
 order: 84
 keywords: certification, training, induction, expired, revoked, machine access
 features: machines.certifications
 ---
-<!-- Retired (decision 319): machine access replaced certifications. This article is hidden because its switch is retired; see My machine access. -->
-Some spaces ask you to be trained before you use a machine type, book a room linked to it or send it a job.
+Spaces now manage access to machines and machine types through grants.
 
-## Check your training
+1. Open [My machine access](help:member/machine-access) from **Profile & card**.
+2. Check which grants are active and when they end.
 
-1. Open **Account** in your member area.
-2. Choose **Certifications**.
-3. Each training shows **Valid**, **Expired** or **Revoked**, with its end date.
+![Screenshot: My machine access with an active grant](screenshot:member-machine-access)
 
-![Screenshot: the Certifications tab with a valid training](screenshot:member-certifications)
-
-When a training is close to its end date, the screen asks you to ask staff to reassess and renew it. Without a valid training, a job request or booking for that machine type is refused with a reason.
-
-> **Who can do this:** active members. Staff record and renew training; see [Certifications](help:machine-manager/certifications).
+> **Who can do this:** members can see their own grants. Ask staff if you need access to a different machine.

@@ -1,3 +1,4 @@
+import { safeDecodeURIComponent } from "../../lib/urlSafety";
 import type { DocEntry } from "./docsTypes";
 
 const REPO = "https://github.com/SpaceWorks-Labs/SpaceWorks";
@@ -30,7 +31,7 @@ export function resolveDocLink(href: string, fromSource: string, index: readonly
   const [pathPart, hash = ""] = value.split("#", 2);
   const [path] = pathPart.split("?", 1);
   const fromDir = fromSource.includes("/") ? fromSource.slice(0, fromSource.lastIndexOf("/")) : "";
-  const repoPath = path.startsWith("/") ? path.slice(1) : join(fromDir, decodeURI(path));
+  const repoPath = path.startsWith("/") ? path.slice(1) : join(fromDir, safeDecodeURIComponent(path, decodeURI));
   if (repoPath.startsWith("docs/")) {
     const docsPath = repoPath.slice("docs/".length);
     const target = index.find(entry => entry.source.toLowerCase() === docsPath.toLowerCase());

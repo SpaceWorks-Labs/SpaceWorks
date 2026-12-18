@@ -4,6 +4,7 @@ import { useId } from "react";
 import { PT_TO_MM } from "./cardGeometry";
 import type { Layer } from "./cardTypes";
 import { luminance, rgb } from "./contrast";
+import { HEX } from "./documentColours";
 import { nameParts } from "./dataFields";
 import { cardFontStack } from "./fontLoader";
 import { useFittedText } from "./layerExtras";
@@ -13,7 +14,7 @@ import { canvasMeasure, cardTextBaselines } from "./textFit";
 export const signatoryName = (values: Record<string, string>, slot: number) => values[`signatory_${slot}_name`] ?? "";
 export const signatoryTitle = (values: Record<string, string>, slot: number) => values[`signatory_${slot}_title`] ?? "";
 function inkFor(colour: string, mono: boolean) {
-  const hex = /^#[a-f\d]{6}$/i.test(colour) ? colour : "#000000";
+  const hex = HEX.test(colour) ? colour : "#000000";
   return mono ? (luminance(rgb(hex)) < 0.4 ? "#000000" : "#FFFFFF") : hex;
 }
 

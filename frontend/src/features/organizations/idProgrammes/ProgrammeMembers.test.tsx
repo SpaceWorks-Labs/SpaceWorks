@@ -5,9 +5,8 @@ import { StructuredApiError } from "../../../lib/api";
 import type { Programme, ProgrammeCard } from "./api";
 import { ProgrammeMembers } from "./ProgrammeMembers";
 
-const { request, startJob, download } = vi.hoisted(() => ({ request: vi.fn(), startJob: vi.fn(), download: vi.fn() }));
+const { request, download } = vi.hoisted(() => ({ request: vi.fn(), download: vi.fn() }));
 vi.mock("../../../lib/api", async (original) => ({ ...await original<typeof import("../../../lib/api")>(), staffRequest: request, staffRequestBlob: download }));
-vi.mock("../../cards/cardJobs", () => ({ JOB_LABELS: { zip: "All cards (ZIP)" }, useStartCardJob: () => ({ mutate: startJob, error: null }) }));
 vi.mock("../../cards/SheetPreviewDialog", () => ({ SheetPreviewDialog: ({ open, title, filter }: { open: boolean; title: string; filter: object }) => open ? <p>sheet dialog: {title} {JSON.stringify(filter)}</p> : null }));
 vi.mock("../../cards/StaffPhotoDialog", () => ({ StaffPhotoDialog: ({ holderName, photoPath, onSaved }: { holderName: string | null; photoPath: string; onSaved: () => void }) =>
   holderName ? <div>photo dialog for {holderName} at {photoPath}<button type="button" onClick={onSaved}>photo saved</button></div> : null }));
@@ -31,7 +30,7 @@ const menuLabels = () => screen.getAllByRole("menuitem").map((item) => item.text
 beforeEach(() => {
   rows = [card({ id: 1, name: "Asha Rao", status: "pending" }), card({ id: 2, name: "Bo Lee", status: "approved", id_number: "ID-0002", issued_at: "2026-11-02T00:00:00Z", expires_at: "2027-11-02T00:00:00Z" })];
   total = 2; listError = undefined; writeError = undefined; writes = [];
-  request.mockReset(); startJob.mockReset(); download.mockReset();
+  request.mockReset(); download.mockReset();
   request.mockImplementation(async (path: string, init?: RequestInit) => {
     if (init?.method && init.method !== "GET") {
       writes.push({ path, method: init.method, body: init.body ? JSON.parse(String(init.body)) : undefined });
@@ -68,6 +67,7 @@ describe("list states", () => {
     listError = new Error("Cards unavailable");
     mount();
     expect(await screen.findByText("Couldn't load programme cards. Try again.")).toBeInTheDocument();
+    expect(screen.queryByText("No one here yet.")).toBeNull();
     listError = undefined;
     fireEvent.click(screen.getByRole("button", { name: /retry|try again/i }));
     expect(await screen.findByText("Asha Rao")).toBeInTheDocument();
@@ -236,7 +236,7 @@ describe("bulk selection", () => {
     fireEvent.click(screen.getByLabelText("Select Asha Rao"));
     fireEvent.click(screen.getByLabelText("Select Bo Lee"));
     const bar = screen.getByRole("region", { name: "Selected cards" });
-    expect(within(bar).getByText("2 selected")).toBeInTheDocument();
+    expect(within(bar).getByText("2 selected on this page")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Print sheet of all approved cards/ })).toBeNull();
     fireEvent.click(within(bar).getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(writes[0].body).toMatchObject({ action: "approve", ids: [1, 2] }));
@@ -252,11 +252,13 @@ describe("bulk selection", () => {
     const bar = screen.getByRole("region", { name: "Selected cards" });
     fireEvent.click(within(bar).getByRole("button", { name: "Renew" }));
     await waitFor(() => expect(writes[0].body).toMatchObject({ action: "renew", ids: [2] }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Selected cards" })).toBeNull());
     fireEvent.click(screen.getByLabelText("Select Bo Lee"));
     fireEvent.click(screen.getByRole("button", { name: "Email" }));
-    expect(startJob).toHaveBeenCalledWith({ kind: "email", card_ids: [2] });
+    await waitFor(() => expect(writes[1].body).toEqual({ kind: "email", card_ids: [2] }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "All cards (ZIP)" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "All cards (ZIP)" }));
-    expect(startJob).toHaveBeenCalledWith({ kind: "zip", card_ids: [2] });
+    await waitFor(() => expect(writes[2].body).toEqual({ kind: "zip", card_ids: [2] }));
     fireEvent.click(screen.getByRole("button", { name: "Revoke…" }));
     expect(await screen.findByLabelText("Reason (staff only)")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Print sheet…" }));
@@ -274,4 +276,42 @@ describe("bulk selection", () => {
     await screen.findByText("Asha Rao");
     expect(screen.queryByRole("button", { name: "Print sheet of all approved cards…" })).toBeNull();
   });
+});
+
+it("clears the visible selection and pending revoke when search changes", async () => {
+  mount();
+  fireEvent.click(await screen.findByLabelText("Select Bo Lee"));
+  fireEvent.click(screen.getByRole("button", { name: "Revoke…" }));
+  expect(screen.getByLabelText("Reason (staff only)")).toBeVisible();
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search by ID number or exact email" }), { target: { value: "other@example.test" } });
+  expect(screen.queryByRole("region", { name: "Selected cards" })).toBeNull();
+  expect(screen.queryByLabelText("Reason (staff only)")).toBeNull();
+  expect(writes).toHaveLength(0);
+});
+
+it("allows only one in-flight card email job and sends its idempotency key", async () => {
+  const implementation = request.getMockImplementation()!;
+  let complete!: (result: unknown) => void;
+  request.mockImplementation((path, init) => path.endsWith("/card-jobs") && init?.method === "POST"
+    ? new Promise(resolve => { complete = resolve; }) : implementation(path, init));
+  mount();
+  fireEvent.click(await screen.findByLabelText("Select Bo Lee"));
+  const email = screen.getByRole("button", { name: "Email" });
+  act(() => { fireEvent.click(email); fireEvent.click(email); });
+  await waitFor(() => {
+    expect(email).toBeDisabled();
+    const jobs = request.mock.calls.filter(([path, init]) => path.endsWith("/card-jobs") && init?.method === "POST");
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0][1].headers["Idempotency-Key"]).toEqual(expect.any(String));
+  });
+  complete({ id: 1 });
+  expect(await screen.findByText("Card job queued.")).toBeVisible();
+});
+
+it("shows a row error when a card download fails", async () => {
+  download.mockRejectedValueOnce(new StructuredApiError(503, { code: "render_unavailable" }));
+  mount();
+  await openMenu("Bo Lee");
+  fireEvent.click(screen.getByRole("menuitem", { name: "Download PDF" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not download this card.");
 });

@@ -20,6 +20,7 @@ export function TeamInvitationPage({ context, teamId, teamVersion, token, onJoin
   const [agreed, setAgreed] = useState(false)
   const accept = useMutation({ mutationFn: () => commands.current.send(context.routes.member_base + '/teams/' + teamId + '/accept/',
     'POST', { expected_version: teamVersion, token }), onSuccess: onJoined })
+  if (!token) return <p role="alert">{t`This invitation link is incomplete. Ask your team leader for a new link.`}</p>;
   return <CenteredCardLayout standalone={false} title={t`Join this hackathon team`} state={{ status: 'ready' }}
     body={t`This invitation is private and can be used once. Your own application and eligibility still apply.`}
     content={<div className="grid gap-3"><label className="flex min-h-11 items-center gap-3 text-sm text-ink"><input type="checkbox" checked={agreed}

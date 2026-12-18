@@ -3,18 +3,19 @@ import { useState } from "react";
 import { Field } from "../../components/ui";
 import type { CallbackURLs } from "./channelsApi";
 
-const labels: Record<keyof CallbackURLs, string> = {
-  inbound_url: "Inbound callback URL", status_url: "Status callback URL",
-  status_url_template: "Status callback URL template", webhook_url: "Meta webhook URL",
-};
+const callbackLabels = (): Record<keyof CallbackURLs, string> => ({
+  inbound_url: t`Inbound callback URL`, status_url: t`Status callback URL`,
+  status_url_template: t`Status callback URL template`, webhook_url: t`Meta webhook URL`,
+});
 
 export function ChannelCallbackURLs({ urls }: { urls?: CallbackURLs }) {
+  const labels = callbackLabels();
   const [message, setMessage] = useState("");
   if (!urls || !Object.values(urls).some(Boolean)) return null;
   async function copy(label: string, url: string) {
     try {
       await navigator.clipboard.writeText(url);
-      setMessage(`${label} copied.`);
+      setMessage(t`${label} copied.`);
     } catch {
       setMessage(t`Copy failed. Select the URL and copy it manually.`);
     }

@@ -10,6 +10,13 @@ describe("formatCalendarDate", () => {
       .toBe(formatDate(new Date(2026, 0, 1), { year: "numeric", month: "2-digit", day: "2-digit" }));
   });
 
+  it("preserves a calendar day west of UTC while converting an instant", () => {
+    const options = { timeZone: "America/Los_Angeles", day: "numeric" } as const;
+    expect(formatDate("2026-12-01", options)).toBe("1");
+    expect(formatCalendarDate("2026-12-01", options)).toBe("1");
+    expect(formatDate("2026-12-01T00:00:00Z", options)).toBe("30");
+  });
+
   it("formats any other input as given", () => {
     expect(formatCalendarDate("2026-11-02T10:00:00Z")).toBe(formatDate("2026-11-02T10:00:00Z"));
   });

@@ -8,6 +8,7 @@ import { ErrorBlock, ListRow, Modal, RelativeTime, SegmentedControl, StatusPill 
 import { toast } from "../../components/ui/toastStore";
 import { staffRequest } from "../../lib/api";
 import type { Page } from "./PersonalInbox";
+import { channelLabel } from "./channelCatalog";
 import { SuppressionAdmin } from "./SuppressionAdmin";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
@@ -72,13 +73,13 @@ function DeliveryLogContent({ makerspaceId, search, dialogs }: { makerspaceId: n
   const update = (key: keyof typeof filters, value: string) => { setFilters({ ...filters, [key]: value }); setPage(1); };
   const clearFilters = () => { setFilters({ channel: "", status: "", feature: "", event: "", destination: "" }); setPage(1); };
   const destinationName = destinations.data?.find(row => String(row.id) === filters.destination)?.label ?? filters.destination;
-  const chipText: Record<keyof typeof filters, string> = { status: t`status: ${statusLabel(filters.status)}`, channel: t`channel: ${words(filters.channel)}`,
+  const chipText: Record<keyof typeof filters, string> = { status: t`status: ${statusLabel(filters.status)}`, channel: t`channel: ${channelLabel(filters.channel)}`,
     feature: t`family: ${FAMILIES()[filters.feature] ?? words(filters.feature)}`, event: t`event: ${filters.event}`,
     destination: t`destination: ${destinationName}` };
   const chips = (Object.keys(filters) as (keyof typeof filters)[]).filter(key => filters[key]).map(key => ({ key, label: chipText[key], onRemove: () => update(key, "") }));
   const failed = logs.data?.results.filter(row => row.status === "failed").length ?? 0;
   const target = <label className="grid gap-2 text-sm font-semibold">{t`Test target`}<select className="desk-input" value={testDestination} onChange={event => setTestDestination(event.target.value)}>
-    <option value="">{t`Email to my account`}</option>{destinations.data?.filter(row => row.is_active).map(row => <option key={row.id} value={row.id}>{row.label} ({words(row.channel)})</option>)}
+    <option value="">{t`Email to my account`}</option>{destinations.data?.filter(row => row.is_active).map(row => <option key={row.id} value={row.id}>{row.label} ({channelLabel(row.channel)})</option>)}
   </select></label>;
   const destinationState = <>{destinations.isLoading ? <LogoLoader size={48} className="min-h-11 py-3 max-w-48" /> : null}
     {destinations.error ? <ErrorBlock error={isRetryable(destinations.error) ? (new Error(t`Couldn't load delivery destinations. Try again.`)) : destinations.error} onRetry={isRetryable(destinations.error) ? () => { void destinations.refetch(); } : undefined} /> : null}</>;
@@ -101,10 +102,10 @@ function DeliveryLogContent({ makerspaceId, search, dialogs }: { makerspaceId: n
       <SegmentedControl label={t`Delivery status`} value={filters.status} options={[{ value: "", label: t`All` }, ...STATUSES.map(value => ({ value, label: statusLabel(value) }))]} onChange={value => update("status", value)} />
       {destinationState}<div className="grid gap-3 sm:grid-cols-3">
         <label className="grid gap-1 text-sm">{t`Channel`}<select className="desk-input" value={filters.channel} onChange={event => update("channel", event.target.value)}>
-          <option value="">{t`All channels`}</option>{CHANNELS.map(value => <option key={value} value={value}>{words(value)}</option>)}
+          <option value="">{t`All channels`}</option>{CHANNELS.map(value => <option key={value} value={value}>{channelLabel(value)}</option>)}
         </select></label>
         <label className="grid gap-1 text-sm">{t`Destination`}<select className="desk-input" value={filters.destination} onChange={event => update("destination", event.target.value)}>
-          <option value="">{t`All destinations`}</option>{destinations.data?.map(row => <option key={row.id} value={row.id}>{row.label} ({words(row.channel)})</option>)}
+          <option value="">{t`All destinations`}</option>{destinations.data?.map(row => <option key={row.id} value={row.id}>{row.label} ({channelLabel(row.channel)})</option>)}
         </select></label>
         <label className="grid gap-1 text-sm">{t`Family`}<select className="desk-input" value={filters.feature} onChange={event => update("feature", event.target.value)}>
           <option value="">{t`All families`}</option>{Object.entries(FAMILIES()).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -115,7 +116,7 @@ function DeliveryLogContent({ makerspaceId, search, dialogs }: { makerspaceId: n
     body={{ kind: "rows", rows: suppressed ? <SuppressionAdmin makerspaceId={makerspaceId} embedded dialogOpen={suppressOpen} onDialogClose={() => setSuppressOpen(false)} /> : <>
       {logs.data?.results.map(row => <ListRow key={`${row.kind}:${row.id}`} title={`${FAMILIES()[row.feature] ?? words(row.feature)} · ${words(row.event)}`}
         identity={{ kind: "icon", icon: row.channel === "email" ? "ArrowUpRight" : "Info", tone: "accent" }}
-        meta={<span className="grid gap-1"><span>{words(row.channel)} · {row.destination_label || t`Personal devices`} {t` · ${row.attempts} attempts · `}<RelativeTime date={row.created_at} /></span>
+        meta={<span className="grid gap-1"><span>{channelLabel(row.channel)} · {row.destination_label || t`Personal devices`} {t` · ${row.attempts} attempts · `}<RelativeTime date={row.created_at} /></span>
           {row.error ? <span className="break-words text-danger">{row.error}</span> : null}</span>}
         right={<div className="flex items-center gap-3"><StatusPill label={statusLabel(row.status)} tone={row.status === "failed" ? "danger" : row.status === "sent" ? "success" : "neutral"} />
           {row.status === "failed" && !(retry.error && !isRetryable(retry.error) && retry.variables?.id === row.id
@@ -123,7 +124,7 @@ function DeliveryLogContent({ makerspaceId, search, dialogs }: { makerspaceId: n
             ? <button className="desk-button" aria-label={t`Retry failed delivery`} disabled={retry.isPending} onClick={() => retry.mutate(row)}>{t`Retry`}</button> : null}</div>} />)}
     </> }} pagination={suppressed ? undefined : { page, pageSize: 24, count: logs.data?.count ?? 0, onChange: setPage }}
     detail={<><div className="mt-4 grid gap-3">
-      {test.data ? <p className="text-sm text-muted" role="status">{t`Test ${test.data.kind} #${test.data.id}: ${dialogs ? statusLabel(test.data.status) : test.data.status}. `}<a className="rounded-control font-semibold text-accent-ink underline underline-offset-4 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" href={viewHref("deliveries")}>{t`View in log`}</a></p> : null}
+      {test.data ? <p className="text-sm text-muted" role="status">{t`Test ${test.data.kind} #${test.data.id}: ${statusLabel(test.data.status)}. `}<a className="rounded-control font-semibold text-accent-ink underline underline-offset-4 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" href={viewHref("deliveries")}>{t`View in log`}</a></p> : null}
       {retry.error || (!testOpen && test.error) ? <ErrorBlock error={(retry.error ?? test.error)!} onRetry={() => {
         if (retry.error && retry.variables) retry.mutate(retry.variables);
         else test.mutate();

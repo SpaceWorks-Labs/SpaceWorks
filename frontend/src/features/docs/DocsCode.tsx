@@ -15,20 +15,22 @@ export function languageLabel(language: string) {
 
 export function CopyButton({ text, label = t`Copy code` }: { text: string; label?: string }) {
   const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const copy = async () => {
+    setFailed(false);
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => setCopied(false), 2000);
-    } catch { setCopied(false); }
+    } catch { setCopied(false); setFailed(true); }
   };
-  return <button type="button" className="sw-doc-copy" onClick={() => { void copy(); }} aria-label={copied ? t`Copied` : label}>
+  return <div className="grid justify-items-end"><button type="button" className="sw-doc-copy" onClick={() => { void copy(); }} aria-label={copied ? t`Copied` : label}>
     {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
     <span aria-live="polite">{copied ? t`Copied` : t`Copy`}</span>
-  </button>;
+  </button><span role="status" className="text-xs text-muted">{failed ? t`Couldn't copy. Select the text to copy it.` : ""}</span></div>;
 }
 
 export function CodeBlock({ language, code }: { language: string; code: string }) {

@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export function useFragmentToken() {
   const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get("token") ?? "");
   useEffect(() => {
-    if (window.location.hash) window.history.replaceState(null, "", window.location.pathname);
+    const { pathname, search, hash } = window.location;
+    if (hash) window.history.replaceState(window.history.state, "", pathname + search);
   }, []);
   return token;
 }

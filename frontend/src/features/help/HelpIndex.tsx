@@ -5,7 +5,7 @@ import { PublicLayout, type PublicLayoutProps } from "../../components/layouts";
 import { ListRow } from "../../components/ui";
 import { RouteLink } from "../../components/ui/RouteLink";
 import { HELP_SECTIONS, SECTION_BY_ID } from "./helpSections";
-import { searchHelp } from "./helpSearch";
+import { indexHelp, searchIndexedHelp } from "./helpSearch";
 import type { HelpArticle } from "./helpTypes";
 import { SearchField } from "../../components/ui/SearchField";
 
@@ -26,7 +26,8 @@ type Props = { chrome: HelpChrome; articles: HelpArticle[]; sectionId: string; l
 export function HelpIndex({ chrome, articles, sectionId, loading, signedIn, memberHref, hrefFor, spaceName }: Props) {
   const [query, setQuery] = useState("");
   const searchId = useId();
-  const results = useMemo(() => searchHelp(articles, query), [articles, query]);
+  const index = useMemo(() => indexHelp(articles), [articles]);
+  const results = useMemo(() => searchIndexedHelp(index, query), [index, query]);
   const section = sectionId ? SECTION_BY_ID.get(sectionId) : undefined;
   const sections = HELP_SECTIONS.filter(item => (!sectionId || item.id === sectionId) && articles.some(article => article.section === item.id));
   const header = section

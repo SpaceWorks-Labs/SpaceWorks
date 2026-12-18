@@ -30,7 +30,7 @@ export function KioskLayout({ context, connection, progress, headerActions, mode
         <AnimatedLogoMark variant="symbol" size={48} />
         <div className="min-w-0 flex-1 [&>header]:mb-0"><PageHeader title={context.title} subtitle={context.subtitle} identity={context.identity}
         meta={<div className="flex flex-wrap items-center gap-4">
-          {progress ? <span className="font-display text-2xl tabular-nums">{`${progress.done} / ${progress.of} ${progress.label}`}</span> : null}
+          {progress ? <span className="font-display text-2xl tabular-nums">{t`${progress.done} / ${progress.of} ${progress.label}`}</span> : null}
           <StatusPill label={connectionLabel} tone={connection.online ? "success" : "warn"} />
         </div>} /></div>
       </div>
@@ -49,7 +49,9 @@ export function KioskLayout({ context, connection, progress, headerActions, mode
       </QueryContent>
     </LayoutFrame>
     <ConfirmDialog open={Boolean(confirmLock)} title={confirmLock?.title ?? t`Lock this station?`}
-      message={confirmLock?.consequence ?? t`${confirmLock?.pendingCount ?? 0} queued actions are still on this device.`} confirmLabel={t`Discard and lock`} cancelLabel={t`Keep working`}
+      message={confirmLock?.consequence ?? plural(confirmLock?.pendingCount ?? 0, {
+        one: "# queued action is still on this device.", other: "# queued actions are still on this device.",
+      })} confirmLabel={t`Discard and lock`} cancelLabel={t`Keep working`}
       tone="danger" safePrimary onConfirm={() => confirmLock?.onDiscard()} onCancel={() => confirmLock?.onKeep()} />
   </div>;
 }

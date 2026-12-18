@@ -17,14 +17,14 @@ export function FilterPopover({ children, count = 0, onClear }: { children: Reac
   const close = () => { setOpen(false); trigger.current?.focus(); };
   useEffect(() => {
     if (!open || !desktop) return;
-    panel.current?.querySelector<HTMLElement>("input,select,button")?.focus();
+    panel.current?.querySelector<HTMLElement>("[data-filter-fields] :is(input,select,button,textarea):not(:disabled):not([type=hidden])")?.focus();
     const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
   }, [open, desktop]);
-  const fields = <div className="grid gap-4 [&_.desk-input]:h-11">{children}</div>;
+  const fields = <div data-filter-fields className="grid gap-4 [&_.desk-input]:h-11">{children}</div>;
   return <div className="relative" ref={root} onKeyDown={event => {
-    if (event.key === "Escape") { event.preventDefault(); close(); }
+    if (event.key === "Escape" && !event.defaultPrevented) { event.preventDefault(); close(); }
   }}>
     <button type="button" ref={trigger} className="desk-button h-11 gap-2" aria-haspopup="dialog"
       aria-expanded={open} aria-controls={open ? id : undefined} aria-label={count > 0 ? t`Filters, ${count} active` : t`Filters`} onClick={() => {

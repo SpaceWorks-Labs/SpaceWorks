@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes, useParams } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PublicShopPage } from "./PublicShopPage";
@@ -11,9 +11,12 @@ const mocks = vi.hoisted(() => ({ tenant: vi.fn(), member: vi.fn(), selling: und
 vi.mock("../../lib/api", async () => ({ ...await vi.importActual<typeof import("../../lib/api")>("../../lib/api"),
   tenantPublicRequest: mocks.tenant, tenantMemberRequest: mocks.member }));
 vi.mock("./useShopSpace", () => ({
-  useShopSpace: () => ({ slug: "lab", name: "Lab", bootstrap: { modules: mocks.modules, features: mocks.features, charges_tracked: { shop: mocks.selling } },
-    brandStyle: {}, path: (part = "") => `/m/lab${part ? `/${part}` : ""}`,
-    chrome: { makerspace: { slug: "lab", name: "Lab" }, nav: [], footer: { links: [] } } }),
+  useShopSpace: () => {
+    const { slug = "lab" } = useParams();
+    return { slug, name: slug, bootstrap: { modules: mocks.modules, features: mocks.features, charges_tracked: { shop: mocks.selling } },
+      brandStyle: {}, path: (part = "") => `/m/${slug}${part ? `/${part}` : ""}`,
+      chrome: { makerspace: { slug, name: slug }, nav: [], footer: { links: [] } } };
+  },
   useMemberSession: () => ["anonymous", vi.fn()],
 }));
 
@@ -33,9 +36,11 @@ const quote = { currency: "inr", lines: [{ variant_id: 11, label: "Pen", quantit
   tax_rate_bps: null, tax: null }], subtotal: "10.00", discount_total: "0", total: "10.00", tax_total: "0", amount_due: "10.00",
   tax_inclusive: true, discount_name: "", digest: "d1" };
 
-function show() {
+function show(url = "/m/lab/shop") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  return render(<QueryClientProvider client={client}><MemoryRouter><PublicShopPage /></MemoryRouter></QueryClientProvider>);
+  return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[url]}>
+    <Link to="/m/studio/shop">Studio shop</Link><Routes><Route path="/m/:slug/shop" element={<PublicShopPage />} /></Routes>
+  </MemoryRouter></QueryClientProvider>);
 }
 
 beforeEach(() => {
@@ -49,6 +54,33 @@ beforeEach(() => {
 });
 
 describe("public shop page", () => {
+  it("discards the former space's products and category filter on navigation", async () => {
+    let finish!: (value: unknown) => void;
+    const previous = mocks.tenant.getMockImplementation()!;
+    mocks.tenant.mockImplementation((slug: string, path: string) => slug === "studio" && path.includes("/products/")
+      ? new Promise(resolve => { finish = resolve; }) : previous(slug, path));
+    show();
+    expect(await screen.findByRole("link", { name: "Pen" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Tools" }));
+    await waitFor(() => expect(mocks.tenant).toHaveBeenCalledWith("lab", expect.stringContaining("category=Tools")));
+    fireEvent.click(screen.getByRole("link", { name: "Studio shop" }));
+    await waitFor(() => expect(mocks.tenant).toHaveBeenCalledWith("studio", expect.stringMatching(/products\/\?page=1$/)));
+    expect(screen.queryByRole("link", { name: "Pen" })).toBeNull();
+    finish({ count: 1, results: [product(7, "Clay", [variant(71, {})], { category: "Ceramics" })] });
+    expect(await screen.findByRole("link", { name: "Clay" })).toHaveAttribute("href", "/m/studio/shop/clay");
+    expect(screen.queryByRole("button", { name: "Tools" })).toBeNull();
+  });
+  it("opens a shared category link and offers a way back when that category is empty", async () => {
+    const fallback = mocks.tenant.getMockImplementation()!;
+    mocks.tenant.mockImplementation((slug: string, path: string) => path.includes("category=Tools")
+      ? Promise.resolve({ count: 0, results: [] }) : fallback(slug, path));
+    show("/m/lab/shop?category=Tools");
+    expect(await screen.findByText("Nothing in this category right now.")).toBeVisible();
+    expect(mocks.tenant).toHaveBeenCalledWith("lab", expect.stringContaining("category=Tools"));
+    fireEvent.click(screen.getByRole("button", { name: "Show all products" }));
+    expect(await screen.findByRole("link", { name: "Pen" })).toBeVisible();
+  });
+
   it("keeps the visible basket action in its accessible name and names the product", async () => {
     show();
     const title = await screen.findByRole("link", { name: "Pen" });

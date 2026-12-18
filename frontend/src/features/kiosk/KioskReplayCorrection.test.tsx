@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { staffRequest } from "../../lib/api";
+import { staffRequest, StructuredApiError } from "../../lib/api";
 import { failedReplay } from "./recoveryTestFixtures";
 import { session, lease, work, draft, replayResult } from "./offlineTestFixtures";
 import type { OfflineQueue } from "./offlineQueueTypes";
@@ -78,4 +78,19 @@ it("restores a persisted correction and exposes link without executing again", a
   await screen.findByRole("button", { name: "Link successful correction" });
   expect(replayQueue).not.toHaveBeenCalled();
   await waitFor(() => expect(onQueueChange).toHaveBeenCalledWith(success));
+});
+
+it("offers retry for a server failure and restores the detail after retry", async () => {
+  vi.mocked(staffRequest).mockRejectedValueOnce(new StructuredApiError(503, { code: "service_unavailable" }));
+  show();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the failed handover.");
+  expect(screen.queryByText("Loading retained failure…")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /retry|try again/i }));
+  expect(await screen.findByRole("button", { name: "Start corrective shift and load current work" })).toBeVisible();
+});
+
+it("can review a persisted correction after its work package has been removed", async () => {
+  vi.mocked(listQueues).mockResolvedValue([{ ...success, works: [] }]);
+  show();
+  expect(await screen.findByRole("button", { name: "Link successful correction" })).toBeVisible();
 });

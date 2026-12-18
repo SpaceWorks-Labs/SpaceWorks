@@ -4,7 +4,6 @@ import { Callout } from "../../../components/ui";
 import { formatNumber } from "../../../lib/format";
 import { roleLabel, type MergePreview, type MergeResult, type RoleGrant } from "./accountLinkApi";
 
-const GRACE_COPY = "You'll get staff roles without two-step sign-in. You have 3 days to set it up before staff screens are blocked; member features keep working.";
 
 function Grants({ grants, empty }: { grants: RoleGrant[]; empty: string }) {
   if (!grants.length) return <p className="text-sm text-muted">{empty}</p>;
@@ -22,7 +21,7 @@ const Counts = ({ rows }: { rows: [string, number][] }) => <dl className="grid g
   <div key={label} className="rounded-control border border-line p-3"><dt className="text-sm text-muted">{label}</dt>
     <dd className="text-lg font-semibold tabular-nums text-ink">{value}</dd></div>)}</dl>;
 
-export const GraceCallout = () => <Callout size="panel" tone="warn" lead={t`Two-step sign-in needed.`} body={GRACE_COPY}
+export const GraceCallout = () => <Callout size="panel" tone="warn" lead={t`Two-step sign-in needed.`} body={t`You'll get staff roles without two-step sign-in. You have 3 days to set it up before staff screens are blocked; member features keep working.`}
   action={{ label: t`Set up two-step sign-in now`, href: "/mfa" }} />;
 
 /** What the link would do, exactly as the server computed it; the confirm sends this preview's hash back. */
@@ -33,13 +32,13 @@ export function ReviewStep({ preview }: { preview: MergePreview }) {
     <p className="text-sm text-muted">{t`Linking `}<strong className="text-ink">{source.display_name || source.username}</strong>
       {source.display_name && source.username ? <> (@{source.username})</> : null} {t` into this account. Nothing has changed yet.`}</p>
     {preview.grace_opens ? <GraceCallout /> : null}
-    <Section title={t`Staff roles you gain`}><Grants grants={diff.roles_gained} empty="No new staff roles." /></Section>
+    <Section title={t`Staff roles you gain`}><Grants grants={diff.roles_gained} empty={t`No new staff roles.`} /></Section>
     {diff.duplicate_staff_rows.length ? <Section title={t`Roles you already hold`}>
       <p className="text-sm text-muted">{t`These appear on both accounts; you keep one copy.`}</p>
       <Grants grants={diff.duplicate_staff_rows} empty="" /></Section> : null}
     <Section title={t`Records`}>
-      <Counts rows={[["Moved to this account", moves.repoint.rows], ["Stay with the old account", moves.keep_on_shell.rows],
-        ["One-per-person records checked", moves.unique_resolve.rows], ["Of those, kept on the old account", moves.unique_resolve.kept_on_shell]]} />
+      <Counts rows={[[t`Moved to this account`, moves.repoint.rows], [t`Stay with the old account`, moves.keep_on_shell.rows],
+        [t`One-per-person records checked`, moves.unique_resolve.rows], [t`Of those, kept on the old account`, moves.unique_resolve.kept_on_shell]]} />
     </Section>
     {charges.length ? <Section title={t`Pending charges this link will cancel`}>
       <ul className="grid gap-2 text-sm">{charges.map(charge => <li key={charge.id}>
@@ -71,8 +70,8 @@ export function ConfirmStep({ preview, understood, onUnderstood }: { preview: Me
 /** Sits on the result panel's solid tone, so it inherits that ink instead of using surface tokens. */
 export function ResultCounts({ result }: { result: MergeResult }) {
   const { counts } = result;
-  const rows: [string, number][] = [["Records moved", counts.repointed], ["Kept on the old account", counts.kept_on_shell],
-    ["One-per-person records moved", counts.unique_moved], ["One-per-person records kept", counts.unique_kept], ["Old sign-ins ended", counts.revoked]];
+  const rows: [string, number][] = [[t`Records moved`, counts.repointed], [t`Kept on the old account`, counts.kept_on_shell],
+    [t`One-per-person records moved`, counts.unique_moved], [t`One-per-person records kept`, counts.unique_kept], [t`Old sign-ins ended`, counts.revoked]];
   return <div className="grid gap-4">
     <dl className="grid gap-2 sm:grid-cols-2">{rows.map(([label, value]) => <div key={label} className="rounded-control border border-current p-3">
       <dt className="text-sm">{label}</dt><dd className="text-lg font-semibold tabular-nums">{value}</dd></div>)}</dl>

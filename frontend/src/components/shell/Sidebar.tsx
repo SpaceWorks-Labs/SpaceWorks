@@ -7,10 +7,15 @@ import { ActionControl } from "../ui";
 import { SidebarSection } from "./SidebarSection";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 import { UserMenu } from "./UserMenu";
+import { getSessionOwner } from "../../lib/api/sessionTokens";
+import { currentSessionContext } from "../../lib/api/sessionContext";
+import { removeStorage } from "../../lib/safeStorage";
 import { navKeys } from "./navKeys";
 import { focusRing, type AppShellProps } from "./types";
 
 export function Sidebar({ variant, workspace, search, nav, activeKey, footerLinks = [], user, status, onNavigate }: Omit<AppShellProps, "children" | "compactNav"> & { onNavigate?: () => void }) {
+  const owner = user.id == null ? getSessionOwner(currentSessionContext()) : String(user.id);
+  const signOut = user.onSignOut;
   const root = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLElement>(null);
   const indicator = useRef<HTMLSpanElement>(null);
@@ -28,9 +33,12 @@ export function Sidebar({ variant, workspace, search, nav, activeKey, footerLink
     <nav aria-label={variant === "staff" ? t`Staff sections` : t`Member portal`}
       ref={scroller} data-sidebar-scroll onKeyDown={event => navKeys(event, "vertical")} className="relative min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-3.5 pb-4">
       <span ref={indicator} aria-hidden="true" className="sw-indicator rounded-lg border border-accent-ink bg-sidebar-active" />
-      {nav.map(section => <SidebarSection key={`${user.name}:${section.key}`} section={section} activeKey={activeKey} owner={user.name} onNavigate={onNavigate} />)}
+      {nav.map(section => <SidebarSection key={`${owner}:${section.key}`} section={section} activeKey={activeKey} owner={owner} onNavigate={onNavigate} />)}
       {footerLinks.map(action => <ActionControl key={action.label} action={action} className="w-full justify-start" />)}
     </nav>
-    <div className="shrink-0 space-y-2 border-t border-line p-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">{status}<UserMenu user={user} /></div>
+    <div className="shrink-0 space-y-2 border-t border-line p-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">{status}<UserMenu user={{ ...user, onSignOut: signOut ? () => {
+      if (owner) nav.forEach(section => removeStorage(`sidebar:account:${owner}:${section.key}`));
+      signOut();
+    } : undefined }} /></div>
   </aside>;
 }

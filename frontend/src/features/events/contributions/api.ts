@@ -24,7 +24,7 @@ export function errorText(error: unknown) {
   return error instanceof Error ? error.message : t`Could not complete this action. Try again.`
 }
 
-function useVisible() {
+export function useVisible() {
   const [visible, setVisible] = useState(document.visibilityState !== 'hidden')
   useEffect(() => {
     const update = () => setVisible(document.visibilityState !== 'hidden')

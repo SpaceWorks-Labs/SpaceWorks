@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { CenteredCardLayout } from "../../components/layouts";
 import { setAccessToken } from "../../lib/api";
@@ -11,10 +11,6 @@ import { exchangeHostedToken, linkHostedToken, takePending, takeSupabaseFragment
 
 type Outcome = { status: "working" } | { status: "failed"; message: string; returnTo: string }
   | { status: "mfa"; challenge: MfaChallenge; returnTo: string };
-
-// Read once per page load (React's strict mode mounts twice): the token never outlives this module
-// variable, never reaches storage, and the fragment is gone from the address bar on first read.
-let started: Promise<Outcome> | null = null;
 
 async function finish(): Promise<Outcome> {
   const { token, error } = takeSupabaseFragment();
@@ -35,7 +31,7 @@ async function finish(): Promise<Outcome> {
       if (result.outcome === "created") markUsernameReview();
     }
   } catch (failure) {
-    return { status: "failed", returnTo, message: authErrorMessage(failure, "We couldn't sign you in with that account. Try again.") };
+    return { status: "failed", returnTo, message: authErrorMessage(failure, t`We couldn't sign you in with that account. Try again.`) };
   }
   window.location.replace(returnTo);
   return { status: "working" };
@@ -46,10 +42,14 @@ async function finish(): Promise<Outcome> {
  * sign-in or link this tab started and goes back to the page the person came from.
  */
 export function HostedIdpCallbackPage() {
+  const started = useRef<Promise<Outcome> | null>(null);
   const [outcome, setOutcome] = useState<Outcome>({ status: "working" });
   useEffect(() => {
-    started ??= finish();
-    void started.then(setOutcome);
+    // Both StrictMode effects must share the same fragment consumption.
+    started.current ??= finish();
+    let active = true;
+    void started.current.then(result => { if (active) setOutcome(result); });
+    return () => { active = false; };
   }, []);
   if (outcome.status === "mfa") {
     return <MfaFlow challenge={outcome.challenge} onCancel={() => window.location.replace(outcome.returnTo)}

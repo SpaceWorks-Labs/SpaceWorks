@@ -8,7 +8,7 @@ import { LogoLoader } from '../../../components/LogoLoader'
 
 export function PublicVolunteerCards({ publicToken, onApply }: { publicToken: string; onApply: (id: number) => void }) {
   const query = useQuery({ queryKey: ['public-event-volunteers', publicToken], retry: false,
-    queryFn: async () => parsePage(await publicV1Request<Page<Posting>>(`/public/event-programmes/${publicToken}/volunteer-postings/`)) })
+    queryFn: async () => parsePage(await publicV1Request<Page<Posting>>(`/public/event-programmes/${encodeURIComponent(publicToken)}/volunteer-postings/`)) })
   return <section aria-label={t`Volunteers needed`} className="grid gap-3">
     <h2 className="title-section">{t`Volunteers needed`}</h2>
     {query.isPending ? <LogoLoader label={t`Loading opportunities…`} size={48} className="min-h-16 py-3" /> : null}

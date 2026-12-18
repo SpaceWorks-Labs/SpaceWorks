@@ -4,7 +4,7 @@ import { BrandSwatchRow } from "./brandKit";
 import { DocumentColourRow, EyedropperButton } from "./EyedropperButton";
 import { useEffect, useState } from "react";
 
-const HEX = /^#[0-9A-Fa-f]{6}$/;
+import { HEX } from "./documentColours";
 
 export function NumberInput({ label, value, min, max, step = 0.5, unit, onChange, disabled }: {
   label: string; value: number; min: number; max: number; step?: number; unit?: string;
@@ -15,7 +15,9 @@ export function NumberInput({ label, value, min, max, step = 0.5, unit, onChange
   function commit(text: string) {
     const parsed = Number(text);
     if (text.trim() === "" || !Number.isFinite(parsed)) { setDraft(String(value)); return; }
-    onChange(Math.min(max, Math.max(min, parsed)));
+    const clamped = Math.min(max, Math.max(min, parsed));
+    setDraft(String(clamped));
+    if (clamped !== value) onChange(clamped);
   }
   return <label className="grid gap-1 text-xs font-semibold text-muted">
     <span>{label}{unit ? <span className="font-normal"> ({unit})</span> : null}</span>
@@ -35,10 +37,10 @@ export function ColourInput({ label, value, onChange, allowNone, disabled }: {
   return <div className="grid gap-1 text-xs font-semibold text-muted">
     <span>{label}</span>
     <div className="flex items-center gap-2">
-      <input type="color" aria-label={`${label} picker`} className="h-11 w-11 shrink-0 cursor-pointer rounded-control border border-line bg-panel p-1"
+      <input type="color" aria-label={t`${label} picker`} className="h-11 w-11 shrink-0 cursor-pointer rounded-control border border-line bg-panel p-1"
         value={HEX.test(draft) ? draft : "#FFFFFF"} disabled={disabled}
         onChange={(event) => { setDraft(event.target.value.toUpperCase()); onChange(event.target.value.toUpperCase()); }} />
-      <input className="desk-input min-h-11 min-w-0 flex-1 code-text uppercase" aria-label={`${label} hex`} value={draft}
+      <input className="desk-input min-h-11 min-w-0 flex-1 code-text uppercase" aria-label={t`${label} hex`} value={draft}
         placeholder={allowNone ? t`None` : "#RRGGBB"} maxLength={7} disabled={disabled}
         onChange={(event) => {
           const next = event.target.value.startsWith("#") ? event.target.value : `#${event.target.value}`;

@@ -23,7 +23,7 @@ export type AuthLayoutProps = LayoutProps & {
  * light (brand p.1 cover), Maker Teal in dark (p.7 reversed on teal), or the tenant's own brand fill.
  * One logo per screen, in the form column; Space Works facets only on the Space Works panel.
  */
-export function AuthLayout({ brand, eyebrow, title, modeSwitch, social, dividerLabel = "or with email", form, legal,
+export function AuthLayout({ brand, eyebrow, title, modeSwitch, social, dividerLabel = t`or with email`, form, legal,
   standalone = true, width, ...query }: AuthLayoutProps) {
   const tenant = brand.tenant;
   return <LayoutFrame standalone={standalone} width={width}>

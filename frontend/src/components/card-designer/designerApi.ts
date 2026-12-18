@@ -3,8 +3,10 @@
 import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import type { CardAsset, CardAssetUpload, CardDesignImportResult } from "../../generated/api";
 import { staffRequest, staffRequestBlob } from "../../lib/api";
-import type { CardDesign, CardDocument, CardFont, CardTemplate } from "./cardTypes";
+import { revisionsKey } from "./designerHistoryApi";
+import type { CardDesign, CardDocument, CardTemplate } from "./cardTypes";
 
 const base = (id: number) => `/admin/card-designs/${id}`;
 export const designKey = (id: number) => ["card-design", id] as const;
@@ -32,7 +34,10 @@ function useDesignAction(id: number, path: string) {
   return useMutation({
     mutationFn: (body: Record<string, unknown> = {}) =>
       staffRequest<CardDesign>(`${base(id)}/${path}`, { method: "POST", body: JSON.stringify(body) }),
-    onSuccess: (design) => client.setQueryData(designKey(id), design),
+    onSuccess: (design) => {
+      client.setQueryData(designKey(id), design);
+      void client.invalidateQueries({ queryKey: revisionsKey(id) });
+    },
   });
 }
 
@@ -47,19 +52,6 @@ export function useTemplates(id: number, enabled = true) {
     staleTime: Infinity, enabled });
 }
 
-export function useFonts(id: number, query: string, script: string) {
-  return useQuery({
-    queryKey: ["card-fonts", id, query, script],
-    queryFn: () => staffRequest<{ count: number; results: CardFont[] }>(
-      `${base(id)}/fonts?q=${encodeURIComponent(query)}&script=${encodeURIComponent(script)}`),
-    staleTime: 60_000,
-  });
-}
-
-export function prepareFont(id: number, family: string) {
-  return staffRequest<{ state: string }>(`${base(id)}/fonts/prepare`, { method: "POST", body: JSON.stringify({ family }) });
-}
-
 export async function previewBlob(id: number, document: CardDocument, side: "front" | "back", format: "png" | "pdf",
   longNames: boolean) {
   return staffRequestBlob(`${base(id)}/preview`, {
@@ -72,17 +64,14 @@ export function exportDesign(id: number) {
 }
 
 export function importDesign(id: number, file: unknown) {
-  return staffRequest<{ design: CardDesign; notes: string[] }>(`${base(id)}/import`, {
+  return staffRequest<Omit<CardDesignImportResult, "design"> & { design: CardDesign }>(`${base(id)}/import`, {
     method: "POST", body: JSON.stringify({ file }),
   });
 }
 
-type Presign = { asset_id: string; url: string; fields?: Record<string, string>; method?: string;
-  headers?: Record<string, string> };
-
 /** Presign -> upload to object storage (no auth header) -> finalise (checked and re-encoded server-side). */
 export async function uploadAsset(id: number, kind: "background" | "watermark" | "image", file: File) {
-  const presign = await staffRequest<Presign>(`${base(id)}/assets`, {
+  const presign = await staffRequest<CardAssetUpload>(`${base(id)}/assets`, {
     method: "POST", body: JSON.stringify({ kind, content_type: file.type || "application/octet-stream", size: file.size }),
   });
   if (presign.method === "PUT") {
@@ -95,10 +84,11 @@ export async function uploadAsset(id: number, kind: "background" | "watermark" |
     const upload = await fetch(presign.url, { method: "POST", body: form });
     if (!upload.ok) throw new Error(t`Upload failed (${upload.status})`);
   }
-  return staffRequest<{ asset_id: string; mean_colour: string; width_px: number; height_px: number }>(
+  return staffRequest<CardAsset>(
     `${base(id)}/assets/finalize`, { method: "POST", body: JSON.stringify({ asset_id: presign.asset_id }) });
 }
 
 export function assetUrlPath(id: number, assetId: string) {
   return `${base(id)}/assets/${assetId}`;
 }
+

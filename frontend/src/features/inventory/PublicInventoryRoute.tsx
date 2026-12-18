@@ -18,5 +18,5 @@ export function PublicInventoryRoute() {
     state={query.error ? { status: "error", error: isRetryable(query.error) ? (t`Couldn't load this space. Try again.`) : (query.error instanceof Error ? query.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(query.error) ? () => void query.refetch() : undefined } : { status: "loading" }}
     body="" primary={{ label: t`Opening inventory…`, disabled: true, disabledReason: t`The page is opening.` }} />;
   if (!publicFamilies(bootstrap).includes("inventory")) return <NotFoundPage />;
-  return <PublicInventoryPage />;
+  return <PublicInventoryPage key={tenant.mode === "single" ? tenant.slug : slug} />;
 }

@@ -18,6 +18,8 @@ export function ProgrammeImport({ programme, onDone, sheetImport = false }: {
   const preview = useImportPreview(programme.id);
   const commit = useImportCommit(programme.id);
   const dryRun = useImportCommit(programme.id);
+  const [fileError, setFileError] = useState("");
+  const [reading, setReading] = useState(false);
   const [content, setContent] = useState("");
   const [source, setSource] = useState<ImportSource>("file");
   const [url, setUrl] = useState("");
@@ -41,20 +43,29 @@ export function ProgrammeImport({ programme, onDone, sheetImport = false }: {
     ...programme.form_schema.map((question) => ({ key: `field:${question.key}`, label: question.label }))];
 
   return <div className="grid max-w-3xl gap-4">
-    {sheetImport ? <SourcePicker value={source} onChange={(next) => { setSource(next); restart(); }} /> : null}
+    {sheetImport ? <SourcePicker value={source} onChange={(next) => { if (!reading) { setSource(next); setFileError(""); restart(); } }} /> : null}
     {source === "google_sheet" ? <div className="grid gap-3">
       <SheetLinkField url={url} onUrl={(next) => { setUrl(next); restart(); }} />
       <div><button type="button" className="desk-button min-h-11" disabled={preview.isPending || Boolean(sheetLinkProblem(url))}
         onClick={() => run({ source: "google_sheet", url: url.trim() })}>{preview.isPending ? <><BoxArt size={16} mono />{t`Reading the sheet…`}</> : t`Preview`}</button></div>
     </div> : <label className="grid gap-1 text-sm font-semibold text-ink"><span>{t`CSV file (UTF-8, up to 2 MB)`}</span>
-      <input type="file" accept=".csv,text/csv" className="desk-input" onChange={async (event) => {
-        const file = event.target.files?.[0];
+      <input type="file" accept=".csv,text/csv" className="desk-input" disabled={reading || preview.isPending || commit.isPending} onChange={async (event) => {
+        const file = event.currentTarget.files?.[0];
+        event.currentTarget.value = "";
         if (!file) return;
-        const text = await file.text();
         restart();
-        setContent(text);
-        run({ content: text });
+        setFileError("");
+        setContent("");
+        if (file.size > 2 * 1024 * 1024) { setFileError(t`Choose a CSV file up to 2 MB.`); return; }
+        setReading(true);
+        try {
+          const text = await file.text();
+          setContent(text);
+          run({ content: text });
+        } catch { setFileError(t`Could not read the CSV file. Choose it again.`); }
+        finally { setReading(false); }
       }} /></label>}
+    {source === "file" && fileError ? <p role="alert" className="text-sm text-danger">{fileError}</p> : null}
     {preview.error ? <ErrorBlock error={preview.error} /> : null}
     {data ? <>
       <fieldset className="grid gap-2 sm:grid-cols-2" disabled={commit.isPending || commit.isSuccess}><legend className="mb-2 text-sm font-semibold text-ink">{t`Match the columns`}</legend>

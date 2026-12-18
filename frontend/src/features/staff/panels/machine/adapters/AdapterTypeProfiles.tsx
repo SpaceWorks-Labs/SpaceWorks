@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ErrorText, Field } from "../../../../../components/ui";
+import { ErrorBlock, ErrorText, Field } from "../../../../../components/ui";
 import { collectionResults, getMachineTypes, machineKeys } from "../../../machinesApi";
 import { adapterErrorMessage } from "./adapterCopy";
 import { adapterKeys, adaptersApi } from "./adaptersApi";
@@ -50,7 +50,8 @@ export function AdapterTypeProfiles({ makerspaceId }: { makerspaceId: number }) 
   return <div className="grid gap-3">
     <p className="text-sm text-muted">{t`Set safety defaults once per kind of machine. Each adapter target on a machine of that type follows them unless it overrides a value.`}</p>
     {types.isLoading ? <LogoLoader label={t`Loading…`} size={48} className="min-h-16 py-3" /> : null}
-    {!types.isLoading && !rows.length ? <p className="text-sm text-muted">{t`No machine types yet.`}</p> : null}
+    <ErrorBlock error={types.error} resource={t`machine types`} onRetry={() => { void types.refetch(); }} />
+    {types.isSuccess && !rows.length ? <p className="text-sm text-muted">{t`No machine types yet.`}</p> : null}
     {rows.map(row => <details key={row.id} className="rounded-2xl border border-line bg-panel p-4"><summary className="cursor-pointer font-semibold">{row.name}</summary>
       <div className="mt-3"><ProfileForm makerspaceId={makerspaceId} typeId={row.id} name={row.name} /></div></details>)}
   </div>;

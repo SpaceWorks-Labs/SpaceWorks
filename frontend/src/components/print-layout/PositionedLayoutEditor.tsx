@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { layoutFits, snapMillimetres, type PositionedElement } from "./positionedLayout";
 
@@ -10,6 +10,23 @@ type Props = {
   labels?: Record<string, string>; disabled?: boolean;
 };
 
+function NumericField({ label, value, min, max, step = 1, onCommit }: {
+  label: string; value: number; min: number; max: number; step?: number; onCommit: (value: number) => number;
+}) {
+  const [draft, setDraft] = useState(String(value));
+  useEffect(() => { setDraft(String(value)); }, [value]);
+  return <label className="grid min-w-0 gap-1 text-sm font-semibold text-ink">{label}
+    <input className="desk-input w-full min-w-0 font-normal" type="number" min={min} max={max} step={step} value={draft}
+      onChange={(event) => setDraft(event.target.value)} onBlur={(event) => {
+        const next = event.currentTarget.valueAsNumber;
+        setDraft(String(Number.isFinite(next) ? onCommit(Math.max(min, Math.min(max, next))) : value));
+      }} onKeyDown={(event) => {
+        if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); }
+      }} />
+    <span className="text-xs font-normal text-muted">{t`${min} to ${max}`}</span>
+  </label>;
+}
+
 /** Shared by domain designers. The server PDF remains the authoritative font/overflow preview. */
 export function PositionedLayoutEditor({ widthMm, heightMm, gridMm, elements, onChange,
   onGridChange, labels = {}, disabled = false }: Props) {
@@ -17,18 +34,14 @@ export function PositionedLayoutEditor({ widthMm, heightMm, gridMm, elements, on
   const index = Math.min(selected, Math.max(0, elements.length - 1));
   const current = elements[index];
   const update = (patch: Partial<PositionedElement>) => onChange(elements.map((item, i) => i === index ? { ...item, ...patch } : item));
-  const geometry = (key: "x_mm" | "y_mm" | "width_mm" | "height_mm", value: number) => {
-    if (!current || !Number.isFinite(value)) return;
-    const max = key === "x_mm" ? widthMm - current.width_mm : key === "y_mm" ? heightMm - current.height_mm
-      : key === "width_mm" ? widthMm - current.x_mm : heightMm - current.y_mm;
-    update({ [key]: snapMillimetres(value, gridMm, max, key === "width_mm" || key === "height_mm" ? Math.min(1, max) : 0) });
-  };
+  const fieldLabel = (field: string) => labels[field] ?? t`Field`;
+  const bounds = current && { x_mm: widthMm - current.width_mm, y_mm: heightMm - current.height_mm,
+    width_mm: widthMm - current.x_mm, height_mm: heightMm - current.y_mm };
   return <fieldset className="grid min-w-0 gap-4" disabled={disabled}>
     <legend className="mb-1 text-sm font-semibold text-ink">{t`Positioned layout`}</legend>
     <p className="text-sm text-muted">{t`Positions start at the top-left. Numeric controls snap to the grid; use arrow keys to move by one grid step. PDF preview checks the final text layout.`}</p>
-    {onGridChange ? <label className="grid min-w-0 gap-1 text-sm font-semibold text-ink">{t`Grid (mm)`}<input className="desk-input w-full min-w-0 font-normal" type="number" min="0.5" max="10" step="0.5" value={gridMm} onChange={(event) => {
-      const next = Number(event.target.value); if (next >= 0.5 && next <= 10) onGridChange(next);
-    }} /></label> : null}
+    {onGridChange ? <NumericField label={t`Grid (mm)`} value={gridMm} min={0.5} max={10} step={0.5}
+      onCommit={(value) => { if (gridMm !== value) onGridChange(value); return value; }} /> : null}
     <div role="img" aria-label={t`Layout preview, ${widthMm} by ${heightMm} millimetres. Select an element below to edit.`}
       className="relative w-full overflow-hidden rounded-control border border-line bg-surface"
       style={{ aspectRatio: `${Math.max(1, widthMm)} / ${Math.max(1, heightMm)}`,
@@ -39,24 +52,29 @@ export function PositionedLayoutEditor({ widthMm, heightMm, gridMm, elements, on
           width: `${item.width_mm / widthMm * 100}%`, height: `${item.height_mm / heightMm * 100}%`,
           fontFamily: item.font === "serif" ? "serif" : "sans-serif", fontWeight: item.bold ? 700 : 400,
           textAlign: item.align, color: item.colour, fontSize: `${item.font_size_pt}px` }}>
-        {labels[item.field] ?? item.field}
+        {fieldLabel(item.field)}
       </div>)}
     </div>
-    {current ? <>
+    {current && bounds ? <>
       <label className="grid min-w-0 gap-1 text-sm font-semibold text-ink">{t`Element`}<select className="desk-input w-full min-w-0 font-normal" value={index} onChange={(event) => setSelected(Number(event.target.value))}>
-        {elements.map((item, i) => <option key={item.field} value={i}>{labels[item.field] ?? item.field}</option>)}
+        {elements.map((item, i) => <option key={item.field} value={i}>{fieldLabel(item.field)}</option>)}
       </select></label>
-      <div className="grid grid-cols-2 gap-3">
-        {([["x_mm", "Left"], ["y_mm", "Top"], ["width_mm", "Width"], ["height_mm", "Height"]] as const).map(([key, label]) =>
-          <label key={key} className="grid min-w-0 gap-1 text-sm font-semibold text-ink">{label} (mm)<input className="desk-input w-full min-w-0 font-normal" type="number" step={gridMm}
-            min={key === "width_mm" || key === "height_mm" ? 1 : 0} max={key === "x_mm" || key === "width_mm" ? widthMm : heightMm}
-            value={current[key]} onChange={(event) => geometry(key, Number(event.target.value))} /></label>)}
+      <div key={current.field} className="grid grid-cols-2 gap-3">
+        {([["x_mm", t`Left (mm)`], ["y_mm", t`Top (mm)`], ["width_mm", t`Width (mm)`], ["height_mm", t`Height (mm)`]] as const).map(([key, label]) => {
+          const max = Math.max(0, bounds[key]);
+          const min = key === "width_mm" || key === "height_mm" ? Math.min(1, max) : 0;
+          return <NumericField key={key} label={label} value={current[key]} step={gridMm} min={min} max={max}
+            onCommit={(value) => {
+              const snapped = snapMillimetres(value, gridMm, max, min);
+              if (current[key] !== snapped) update({ [key]: snapped });
+              return snapped;
+            }} />;
+        })}
         <label className="grid min-w-0 gap-1 text-sm font-semibold text-ink">{t`Font`}<select className="desk-input w-full min-w-0 font-normal" value={current.font} onChange={(event) => update({ font: event.target.value as PositionedElement["font"] })}>
           <option value="sans">{t`Sans`}</option><option value="serif">{t`Serif`}</option>
         </select></label>
-        <label className="grid min-w-0 gap-1 text-sm font-semibold text-ink">{t`Font size (pt)`}<input className="desk-input w-full min-w-0 font-normal" type="number" min="6" max="48" value={current.font_size_pt} onChange={(event) => {
-          const value = Number(event.target.value); if (value >= 6 && value <= 48) update({ font_size_pt: value });
-        }} /></label>
+        <NumericField label={t`Font size (pt)`} value={current.font_size_pt} min={6} max={48}
+          onCommit={(value) => { if (current.font_size_pt !== value) update({ font_size_pt: value }); return value; }} />
         <label className="grid min-w-0 gap-1 text-sm font-semibold text-ink">{t`Alignment`}<select className="desk-input w-full min-w-0 font-normal" value={current.align} onChange={(event) => update({ align: event.target.value as PositionedElement["align"] })}>
           <option value="left">{t`Left`}</option><option value="center">{t`Centre`}</option><option value="right">{t`Right`}</option>
         </select></label>

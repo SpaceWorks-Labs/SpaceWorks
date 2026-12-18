@@ -1,8 +1,9 @@
+import { StructuredApiError } from "../../lib/api/errors";
 import { formatDateTime } from "../../lib/format";
 import { MemoryRouter } from "react-router-dom";
 import { TenantProvider } from "../../lib/tenant";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { MemberActivityPanel, type MemberActivity } from "./MemberActivity";
 
@@ -100,4 +101,18 @@ it("hides Report a problem for loans while inventory.issue_reporting is off", ()
   off.unmount();
   show("loans", modules, activity, ["loans.enabled", "inventory.issue_reporting"]);
   expect(screen.getByRole("button", { name: "Report a problem" })).toBeVisible();
+});
+
+it("shows a ticket load error and retry inside the open QR dialog", async () => {
+  const { staffRequestBlob } = await import("../../lib/api");
+  vi.mocked(staffRequestBlob).mockRejectedValueOnce(new StructuredApiError(503, { code: "service_unavailable" }));
+  show("events");
+  fireEvent.click(screen.getByRole("button", { name: "Show check-in QR" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Your event ticket" }));
+  expect(await dialog.findByRole("alert")).toHaveTextContent("Could not load your check-in QR code.");
+  expect(dialog.queryByText("Loading your ticket…")).toBeNull();
+  vi.mocked(staffRequestBlob).mockRejectedValueOnce(new StructuredApiError(503, { code: "service_unavailable" }));
+  fireEvent.click(dialog.getByRole("button", { name: "Retry" }));
+  expect(await dialog.findByRole("alert")).toBeVisible();
+  expect(staffRequestBlob).toHaveBeenCalledTimes(2);
 });

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import { authErrorMessage } from "../../lib/api/authErrorCopy";
 import { fieldErrors, StructuredApiError } from "../../lib/api/errors";
 import type {
@@ -15,7 +15,18 @@ export function confirmationFailure(error: unknown) {
   if (error instanceof StructuredApiError && passwordError && (error.code === "password_policy" || error.code === "password_breached")) {
     return { password: error.code === "password_breached" ? authErrorMessage(error) : passwordError, general: "" };
   }
-  return { password: "", general: t`Invalid or expired verification code.` };
+  const retry = t`The password couldn't be reset. Try again.`;
+  if (!(error instanceof StructuredApiError) || error.status >= 500) return { password: "", general: retry };
+  if (error.status === 400 && error.code === "invalid" && error.detail && Object.keys(error.body).every(key => key === "detail" || key === "code")) {
+    return { password: "", general: error.detail };
+  }
+  if (error.status === 429 && error.code !== "ip_blocked") {
+    const seconds = Math.ceil(error.retryAfterSeconds ?? 0);
+    return { password: "", general: seconds ? plural(seconds, {
+      one: "Too many attempts. Try again in # second.", other: "Too many attempts. Try again in # seconds.",
+    }) : t`Too many attempts. Try again later.` };
+  }
+  return { password: "", general: authErrorMessage(error, retry) };
 }
 export const RESEND_COOLDOWN_SECONDS = 60;
 

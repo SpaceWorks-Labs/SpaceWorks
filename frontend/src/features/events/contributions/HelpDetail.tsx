@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { DetailLayout } from '../../../components/layouts'
 import { ActionControl, Card, Field, StatusPill, Pagination } from '../../../components/ui'
 import type { EventScope, HelpComment, HelpRequest, Page } from './types'
-import { basePath, errorText, programmeKey, requestFor, useProgrammeCommand, useProgrammeDetail, type Surface } from './api'
+import { basePath, errorText, programmeKey, requestFor, useProgrammeCommand, useProgrammeDetail, useVisible, type Surface } from './api'
 import { helpActionLabel, helpStateLabel } from "./labels"
 import { LogoLoader } from '../../../components/LogoLoader'
 import { isRetryable } from "../../../lib/api/errors";
@@ -16,9 +16,12 @@ export function HelpDetail({ scope, helpId, surface = 'member', onClose }: {
   const path = `/help/${helpId}/`
   const query = useProgrammeDetail<HelpRequest>(scope, surface, path, true, true)
   const [page, setPage] = useState(1)
+  const visible = useVisible();
   const comments = useQuery({ queryKey: [...programmeKey(scope, surface), path, 'comments', page],
     queryFn: () => requestFor(surface)<Page<HelpComment>>(`${basePath(scope, surface)}${path}comments/?page=${page}`),
-    enabled: Boolean(query.data), retry: false, gcTime: 0 })
+    enabled: Boolean(query.data), retry: false, gcTime: 0,
+    refetchInterval: current => visible ? Math.min(120_000, 30_000 * 2 ** current.state.fetchFailureCount) : false,
+    refetchIntervalInBackground: false })
   const [body, setBody] = useState('')
   const [notes, setNotes] = useState({ resolve: '', reopen: '' })
   const command = useProgrammeCommand(scope, surface)

@@ -81,6 +81,7 @@ export function MermaidDiagram({ code }: { code: string }) {
       style={size ? { ["--diagram-min" as string]: `${Math.round(size.width * MIN_SCALE)}px` } : undefined}
       // Mermaid's own sanitised SVG output under securityLevel "strict".
       dangerouslySetInnerHTML={{ __html: state.svg }} />
+    <details className="text-sm"><summary>{t`Diagram source`}</summary><pre className="sw-doc-pre"><code>{code}</code></pre></details>
     {enlarged && <EnlargedDiagram svg={state.svg} width={size?.width} onClose={() => setEnlarged(false)} />}
   </figure>;
 }

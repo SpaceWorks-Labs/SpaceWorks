@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import type { ReactNode } from 'react';
 import { GalleryCard } from './GalleryCard';
-import { galleryEntry } from './parsers';
+import { galleryEntry, publicMemberCard } from './parsers';
 import type { GalleryAsset } from './types';
 
 export type ProgrammeSection = { kind: 'prizes' | 'judges' | 'mentors' | 'project_gallery' | 'results';
@@ -15,9 +15,8 @@ export function ProgrammeSectionContent({ section, onDownload, renderMemberCard 
     if (section.kind === 'project_gallery') return <GalleryCard key={String(item.public_id)} entry={galleryEntry(item)} onDownload={onDownload}
       renderMemberCard={card => renderMemberCard({ ...card, photo_url: card.photo_url ?? undefined })} />;
     if (section.kind === 'mentors' || section.kind === 'judges') {
-      if (typeof item.display_name !== 'string' || typeof item.profile_url !== 'string') return null;
-      return <div key={item.profile_url}>{renderMemberCard({ display_name: item.display_name, profile_url: item.profile_url,
-        ...(typeof item.photo_url === 'string' ? { photo_url: item.photo_url } : {}) })}</div>;
+      const card = publicMemberCard(item, window.location.origin);
+      return card ? <div key={card.profile_url}>{renderMemberCard(card)}</div> : null;
     }
     return <article key={index} className="rounded-xl border border-line bg-panel p-4">
       <h3 className="title-section">{section.kind === 'prizes' ? String(item.name ?? '') : String(item.prize ?? '')}</h3>

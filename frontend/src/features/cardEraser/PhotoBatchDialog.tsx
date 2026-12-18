@@ -51,7 +51,14 @@ export function PhotoBatchDialog({ open, makerspaceId, kind, eventId = null, onC
   const apply = useMutation({ mutationFn: () => batchApi.apply(makerspaceId, batchId ?? 0, data?.eraser_available ? erase : undefined), onSuccess: put });
   const cancel = useMutation({ mutationFn: (id: number) => batchApi.cancel(makerspaceId, id) });
 
-  useEffect(() => { if (data?.state === "done") onDone?.(data.applied_count); }, [data?.state, data?.applied_count, onDone]);
+  const onDoneRef = useRef(onDone);
+  const completedBatch = useRef<number | null>(null);
+  useEffect(() => { onDoneRef.current = onDone; }, [onDone]);
+  useEffect(() => {
+    if (data?.state !== "done" || completedBatch.current === data.id) return;
+    completedBatch.current = data.id;
+    onDoneRef.current?.(data.applied_count);
+  }, [data?.id, data?.state, data?.applied_count]);
   const finishClose = () => {
     actionInFlight.current = false;
     setBatchId(null); setConsent(false); setErase(false); setProgress(null);

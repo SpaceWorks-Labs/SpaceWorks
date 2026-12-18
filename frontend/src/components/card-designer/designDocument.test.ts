@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { CardDocument, Side } from "./cardTypes";
 import { layerContrast } from "./contrast";
-import { addLayer, applyStock, duplicateLayer, moveLayer, newLayer, patchLayer, removeLayer } from "./designDocument";
-import { snapToGuides } from "./cardGeometry";
+import { addLayer, applyStock, moveLayer, newLayer, patchLayer, removeLayer } from "./designDocument";
+import { duplicateLayers } from "./clipboard";
 
 const side = (): Side => ({ page_width_mm: 85.6, page_height_mm: 53.98, background: { kind: "colour", colour: "#FFFFFF" }, layers: [] });
 const doc = (): CardDocument => ({ version: 2, stock: "cr80-landscape", back_enabled: false, mono: false,
@@ -20,9 +20,10 @@ describe("design document edits", () => {
     expect(next.front.layers[1].colour).toBe("#FF0000");
     next = moveLayer(next, "front", text.id, "down");
     expect(next.front.layers[0].id).toBe(text.id);
-    const copy = duplicateLayer(next, "front", text.id);
+    const copy = duplicateLayers(next, "front", [text.id]);
     expect(copy.document.front.layers).toHaveLength(3);
-    expect(copy.id).not.toBe(text.id);
+    expect(copy.ids).toHaveLength(1);
+    expect(copy.ids[0]).not.toBe(text.id);
     next = removeLayer(copy.document, "front", text.id);
     expect(next.front.layers.map((layer) => layer.id)).not.toContain(text.id);
   });
@@ -56,11 +57,5 @@ describe("design document edits", () => {
     expect(layerContrast(plain.front, 0)).toBeLessThan(1.1);
   });
 
-  it("snaps a moving layer's centre to the card centre", () => {
-    const start = side();
-    const layer = { ...newLayer("shape", start, "cr80-landscape"), w_mm: 10, h_mm: 10 };
-    const snapped = snapToGuides(start, layer, 37.5, 5);
-    expect(snapped.x).toBe(37.8);
-    expect(snapped.guides.some((guide) => guide.axis === "x")).toBe(true);
-  });
 });
+

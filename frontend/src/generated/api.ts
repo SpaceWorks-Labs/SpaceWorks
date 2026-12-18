@@ -14777,6 +14777,8 @@ export type HostingPlanPatchResult = {
   "created_at": string;
   "updated_at": string;
   "over_limit": Array<OverLimitSpace>;
+  "over_limit_total"?: number;
+  "checked"?: number;
   "dry_run": boolean;
 };
 

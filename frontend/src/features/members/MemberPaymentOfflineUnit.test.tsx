@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -31,4 +31,30 @@ describe("MemberPaymentOffline unit instructions (parity O-B3)", () => {
     expect(screen.queryByText(/Payment instructions from/)).not.toBeInTheDocument();
     expect(screen.getByText("space@okbank")).toBeInTheDocument();
   });
+});
+
+it("defaults the paid date using the makerspace's time zone", () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date("2026-12-18T20:00:00Z"));
+    wrap(<MemberPaymentOffline makerspaceId={3} paymentId={9} timeZone="Asia/Kolkata"
+      offline={{ upi: null, instructions: "", claim: null, claimable: true }} />);
+    expect(screen.getByLabelText("Paid on")).toHaveValue("2026-12-19");
+  } finally { vi.useRealTimers(); }
+});
+
+it("shows a copy failure if the browser refuses clipboard access", async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  const writeText = vi.fn().mockRejectedValue(new DOMException("Denied", "NotAllowedError"));
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+  try {
+    wrap(<MemberPaymentOffline makerspaceId={3} paymentId={9} offline={{ upi, instructions: "", claim: null, claimable: true }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not copy the UPI ID.");
+    expect(writeText).toHaveBeenCalledWith(upi.vpa);
+    expect(screen.queryByRole("button", { name: "Copied" })).toBeNull();
+  } finally {
+    if (descriptor) Object.defineProperty(navigator, "clipboard", descriptor);
+    else Reflect.deleteProperty(navigator, "clipboard");
+  }
 });

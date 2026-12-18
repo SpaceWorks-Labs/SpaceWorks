@@ -197,7 +197,7 @@ export function PartnerEvents({
           );
           return (
             <li key={event.id} className={`border-l-2 ${EVENT_TONES[event.id % EVENT_TONES.length]} py-2 pl-3`}>
-              <ListRow title={event.title} identity={{ kind: "date", date: event.starts_at }} meta={`Hosted by ${event.host_name}`}
+              <ListRow title={event.title} identity={{ kind: "date", date: event.starts_at }} meta={t`Hosted by ${event.host_name}`}
                 right={registrationStatus ? <StatusBadge status={registrationStatus} label={registrationStatusLabel(registrationStatus)} /> : open ? undefined : registrationButton} />
               {open ? <Modal open title={t`Register for ${event.title}`} onClose={() => { setOpenId(null); setAcceptedWaiver(null); }} footer={registrationButton}>
               <EventPrice amount={event.payment_amount ?? "0"} currency={event.currency ?? ""} tickets={tickets} ticketRequired={event.ticket_selection_required} />

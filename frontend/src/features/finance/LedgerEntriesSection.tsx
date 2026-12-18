@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, FileText, Receipt } from "lucide-react";
 
+import { safeExternalUrl } from "../../lib/urlSafety";
 import { Field, Modal, Pagination, StatusPill } from "../../components/ui";
 import { formatMoney } from "../staff/paymentsApi";
 import { LedgerEntryForm } from "./LedgerEntryForm";
@@ -12,7 +13,7 @@ import {
 import { LogoLoader } from "../../components/LogoLoader";
 
 /** Expenses and other receipts in the caller's areas: record, open a receipt, void with a reason. */
-export function LedgerEntriesSection({ makerspaceId, access }: { makerspaceId: number; access: FinanceAccess }) {
+export function LedgerEntriesSection({ makerspaceId, access, timeZone }: { makerspaceId: number; access: FinanceAccess; timeZone?: string }) {
   const client = useQueryClient();
   const [domain, setDomain] = useState("");
   const [page, setPage] = useState(1);
@@ -25,9 +26,21 @@ export function LedgerEntriesSection({ makerspaceId, access }: { makerspaceId: n
     mutationFn: () => financeApi.voidEntry(makerspaceId, voiding!.id, reason),
     onSuccess: () => { invalidateFinance(client, makerspaceId); setVoiding(null); setReason(""); },
   });
+  const [receiptError, setReceiptError] = useState(false);
   const openReceipt = async (entry: LedgerEntry) => {
-    const { url } = await financeApi.receiptUrl(makerspaceId, entry.id);
-    window.open(url, "_blank", "noopener");
+    setReceiptError(false);
+    const tab = window.open("about:blank", "_blank");
+    if (!tab) { setReceiptError(true); return; }
+    tab.opener = null;
+    try {
+      const result = await financeApi.receiptUrl(makerspaceId, entry.id);
+      const url = safeExternalUrl(result.url);
+      if (!url) throw new Error();
+      tab.location.replace(url);
+    } catch {
+      tab.close();
+      setReceiptError(true);
+    }
   };
   const domains = access.everything ? Object.keys(DOMAIN_LABELS) : access.domains;
   const canRecord = access.record_everything || access.record_domains.length > 0;
@@ -39,6 +52,7 @@ export function LedgerEntriesSection({ makerspaceId, access }: { makerspaceId: n
       {canRecord ? <button type="button" className="desk-button" onClick={() => setAdding(true)}>
         <BookOpen aria-hidden="true" size={16} />{t`Record money`}</button> : null}
     </div>
+    {receiptError ? <p role="alert" className="text-sm text-danger">{t`The receipt could not be opened.`}</p> : null}
     {entries.isLoading ? <LogoLoader label={t`Loading entries…`} size={48} className="min-h-16 py-3" /> : null}
     {entries.error ? <p role="alert" className="text-sm text-danger">{financeError(entries.error)}</p> : null}
     {entries.data?.count === 0 ? <p className="text-sm text-muted">{t`No expenses or other receipts yet. Purchases, repairs and payouts recorded elsewhere appear here too.`}</p> : null}
@@ -64,13 +78,13 @@ export function LedgerEntriesSection({ makerspaceId, access }: { makerspaceId: n
       </li>)}
     </ul>
     {entries.data && entries.data.count > 24 ? <Pagination page={page} totalPages={Math.ceil(entries.data.count / 24)} count={entries.data.count} pageSize={24} onChange={setPage} /> : null}
-    {adding ? <LedgerEntryForm makerspaceId={makerspaceId} access={access} onClose={() => setAdding(false)} /> : null}
-    {voiding ? <Modal open onClose={() => setVoiding(null)} title={t`Void this entry`}>
-      <form className="grid gap-3" onSubmit={event => { event.preventDefault(); voidEntry.mutate(); }}>
+    {adding ? <LedgerEntryForm makerspaceId={makerspaceId} timeZone={timeZone} access={access} onClose={() => setAdding(false)} /> : null}
+    {voiding ? <Modal open busy={voidEntry.isPending} onClose={() => setVoiding(null)} title={t`Void this entry`}>
+      <form className="grid gap-3" onSubmit={event => { event.preventDefault(); if (!voidEntry.isPending) voidEntry.mutate(); }}>
         <p className="text-sm">{t`The entry stays on record, marked void, and drops out of every total. It can't be edited.`}</p>
         <Field label={t`Why is it void?`}><input className="desk-input" required maxLength={300} value={reason} onChange={event => setReason(event.target.value)} /></Field>
         {voidEntry.error ? <p role="alert" className="text-sm text-danger">{financeError(voidEntry.error)}</p> : null}
-        <div className="flex justify-end gap-2"><button type="button" className="desk-button-ghost" onClick={() => setVoiding(null)}>{t`Keep it`}</button>
+        <div className="flex justify-end gap-2"><button type="button" className="desk-button-ghost" disabled={voidEntry.isPending} onClick={() => setVoiding(null)}>{t`Keep it`}</button>
           <button type="submit" className="desk-button-danger" disabled={voidEntry.isPending}>{t`Void entry`}</button></div>
       </form>
     </Modal> : null}

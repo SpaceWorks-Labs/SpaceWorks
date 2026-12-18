@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PublicEventDetailPage } from "./PublicEventDetailPage";
@@ -40,5 +40,16 @@ describe("public event time zone", () => {
     expect(zoned(event.starts_at)).toMatch(/3:30|15:30/); // 10:00 UTC is 15:30 in Kolkata
     expect(screen.getAllByText(zoned(event.starts_at)).length).toBeGreaterThan(0);
     expect(screen.getByText(`Until ${zoned(event.ends_at)}`)).toBeVisible();
+  });
+
+  it("keeps the date chip on the same local day as the event schedule", async () => {
+    const starts = "2026-11-01T01:30:00Z";
+    const timeZone = "America/Los_Angeles";
+    tenantPublicRequest.mockResolvedValue({ ...event, starts_at: starts, timezone_name: timeZone });
+    show();
+    const label = new Intl.DateTimeFormat(navigator.language, { dateStyle: "long", timeZone }).format(new Date(starts));
+    const chip = await screen.findByLabelText(label);
+    expect(within(chip).getByText("31")).toBeVisible();
+    expect(chip).toHaveAttribute("datetime", starts);
   });
 });

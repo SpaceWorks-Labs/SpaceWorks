@@ -33,7 +33,7 @@ export function AccountRestorePage() {
 
 function EmailRestore({ proof, footer }: { proof: { email: string; token: string }; footer: ReactNode }) {
   const [password, setPassword] = useState("");
-  const restore = useMutation({ mutationFn: () => publicV1Request<{ restored: boolean; detail: string }>(
+  const restore = useMutation({ mutationFn: () => publicV1Request<import("../../generated/api").AccountRestoreResult>(
     "/auth/account/restore/email", { method: "POST", headers: { Authorization: "" }, body: JSON.stringify({ ...proof, new_password: password }) },
   ), onSuccess: () => setPassword("") });
   const errors = placeFieldErrors(restore.error, ["new_password"], authErrorMessage(restore.error, t`Unable to continue.`));

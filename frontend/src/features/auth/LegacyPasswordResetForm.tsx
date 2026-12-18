@@ -4,7 +4,7 @@ import { CenteredCardLayout } from "../../components/layouts";
 import { NewPasswordFields } from "./NewPasswordFields";
 import { confirmationFailure, confirmLegacyPasswordReset } from "./passwordRecovery";
 
-export function LegacyPasswordResetForm({ uid, token }: { uid: string; token: string }) {
+export function LegacyPasswordResetForm({ uid, token, signInHref = "/member" }: { uid: string; token: string; signInHref?: string }) {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [pending, setPending] = useState(false);
@@ -33,7 +33,7 @@ export function LegacyPasswordResetForm({ uid, token }: { uid: string; token: st
     media={{ icon: updated ? "Check" : "KeyRound", tone: updated ? "success" : "accent" }}
     title={updated ? t`Password updated` : t`Set a new password`}
     body={updated ? t`Your password has been updated. You can now sign in.` : t`Choose a new password for your Space Works account.`}
-    primary={updated ? { label: t`Go to sign in`, href: "/admin" } : {
+    primary={updated ? { label: t`Go to sign in`, href: signInHref } : {
       label: t`Update password`, pending, pendingLabel: t`Updating…`, disabled: !canSubmit,
       disabledReason: t`Enter matching passwords with at least 8 characters.`,
       onClick: () => (document.getElementById("legacy-reset-form") as HTMLFormElement)?.requestSubmit(),

@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { useEffect, useState, type FormEvent } from "react";
-import { staffRequest } from "../../lib/api";
+import { staffRequest, StructuredApiError } from "../../lib/api";
 import { requestStatusLabel } from "../../components/ui/StatusStepper";
 import type { KioskBootstrap } from "./kioskApi";
 import type { OfflineQueue } from "./offlineQueueTypes";
@@ -10,6 +10,8 @@ import { replayQueue } from "./kioskReplayClient";
 import { captureCorrection, loadCorrectiveWork } from "./replayCorrectionCapture";
 import { KioskReplayDetail } from "./KioskReplayDetail";
 import { kioskCommandStatusLabel, replayGuidance } from "./replayRecoveryGuidance";
+import { ErrorText } from "../../components/ui";
+import { isRetryable } from "../../lib/api/errors";
 import { LogoLoader } from "../../components/LogoLoader";
 
 // Mounted only for ?recovery=<uuid>; ordinary kiosk flows need no query provider.
@@ -24,20 +26,25 @@ export function KioskReplayCorrection({ id, token, session, online, onQueueChang
   const [photo, setPhoto] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<Error | null>(null);
+  const [loadAttempt, retryLoad] = useState(0);
   const [linkReady, setLinkReady] = useState(false);
 
   useEffect(() => {
     let active = true;
     if (!online) return;
+    setLoadError(null);
     void staffRequest<RecoveryReplay>(recoveryPath(id)).then((value) => { if (active) setRow(value); })
-      .catch(() => { if (active) setError(t`Sign in with current handover permission to inspect this failure.`); });
+      .catch((failure: unknown) => { if (active) setLoadError(failure instanceof Error ? failure : new Error()); });
     void listQueues().then((states) => {
       const saved = states.find((state) => state.token === token && state.commands.some((cmd) => cmd.recoveryReplayId === id));
       if (active && saved) { setQueue(saved); onQueueChange(saved); }
     }).catch(() => undefined);
     return () => { active = false; };
-  }, [id, token, online, onQueueChange]);
+  }, [id, token, online, onQueueChange, loadAttempt]);
 
+  const work = queue?.works[0]?.work;
+  const permissionFailure = loadError instanceof StructuredApiError && [401, 403].includes(loadError.status);
   const command = queue?.commands.find((item) => item.recoveryReplayId === id);
   const publishQueue = (current: OfflineQueue | null) => {
     setQueue(current);
@@ -60,7 +67,7 @@ export function KioskReplayCorrection({ id, token, session, online, onQueueChang
   }
   async function capture(event: FormEvent) {
     event.preventDefault();
-    if (!row || !queue || busy || command) return;
+    if (!row || !queue || !work || busy || command) return;
     await run(async () => {
       const saved = await captureCorrection(queue, row, { box, remark, assetQrs, photo });
       publishQueue(saved); setPhoto(null);
@@ -70,16 +77,18 @@ export function KioskReplayCorrection({ id, token, session, online, onQueueChang
 
   return <section className="grid gap-3" aria-label={t`Failed handover recovery`}>
     <h2 className="title-section">{t`Failed handover recovery`}</h2>
-    {!online ? <p role="status">{t`Reconnect to review and correct. Original failed evidence stays retained.`}</p> : !row ? <LogoLoader label={t`Loading retained failure…`} size={48} className="min-h-16 py-3" /> : <>
+    {!online ? <p role="status">{t`Reconnect to review and correct. Original failed evidence stays retained.`}</p> : loadError ? <ErrorText
+      message={permissionFailure ? t`Sign in with current handover permission to inspect this failure.` : t`Could not load the failed handover.`}
+      onRetry={isRetryable(loadError) ? () => retryLoad(value => value + 1) : undefined} /> : !row ? <LogoLoader label={t`Loading retained failure…`} size={48} className="min-h-16 py-3" /> : <>
       <KioskReplayDetail key={row.id} row={row} />
       {!row.resolution_code ? <>
         <p className="text-sm">{t`Acknowledge only after verifying no physical change. Review records no inventory change.`}</p>
         <Acknowledge onConfirm={() => { void run(async () => { setRow(await staffRequest<RecoveryReplay>(`${recoveryPath(id)}resolve/`, {
           method: "POST", body: JSON.stringify({ resolution_code: "acknowledged_no_change" }),
         })); }); }} disabled={busy} />
-        {!queue ? <button type="button" className="desk-button-primary" disabled={busy || !row.recovery_request_id && !row.recovery_loan_id}
-          onClick={() => { void run(async () => { setQueue(await loadCorrectiveWork(token, session, row)); }); }}>{t`Start corrective shift and load current work`}</button> : !command ? <form className="grid gap-2" onSubmit={(event) => { void capture(event); }}>
-          <p className="text-sm [overflow-wrap:anywhere]">{t`Current work: ${queue.works[0].work.display_label} · ${requestStatusLabel(queue.works[0].work.status)}. Return corrections record all outstanding items as returned; damage/loss needs the staff return workflow.`}</p>
+        {!queue || (!work && !command) ? <button type="button" className="desk-button-primary" disabled={busy || !row.recovery_request_id && !row.recovery_loan_id}
+          onClick={() => { void run(async () => { setQueue(await loadCorrectiveWork(token, session, row)); }); }}>{t`Start corrective shift and load current work`}</button> : work && !command ? <form className="grid gap-2" onSubmit={(event) => { void capture(event); }}>
+          <p className="text-sm [overflow-wrap:anywhere]">{t`Current work: ${work.display_label} · ${requestStatusLabel(work.status)}. Return corrections record all outstanding items as returned; damage/loss needs the staff return workflow.`}</p>
           {row.operation_kind === "assign_box" || row.operation_kind.endsWith("return") ? <label className="grid gap-1 text-sm">{t`Current box or return QR`}<input className="desk-input w-full" autoComplete="off" required value={box} onChange={(event) => setBox(event.target.value)} /></label> : null}
           {row.operation_kind !== "assign_box" ? <>
             <label className="grid gap-1 text-sm">{t`New correction photo`}<input className="desk-input w-full min-w-0" type="file" accept="image/*" required onChange={(event) => setPhoto(event.target.files?.[0] ?? null)} /></label>
@@ -87,14 +96,14 @@ export function KioskReplayCorrection({ id, token, session, online, onQueueChang
             {row.operation_kind === "reviewed_issue" ? <label className="grid gap-1 text-sm">{t`Current asset QRs (one per line)`}<textarea className="desk-input w-full" value={assetQrs} onChange={(event) => setAssetQrs(event.target.value)} /></label> : null}
           </> : null}
           <button className="desk-button-primary" type="submit" disabled={busy}>{t`Capture fresh correction`}</button>
-        </form> : <div className="grid gap-2 text-sm">
+        </form> : command ? <div className="grid gap-2 text-sm">
           <p role="status">{t`Correction status: ${kioskCommandStatusLabel(command.status)}.`}{command.lastFailure ? ` ${replayGuidance(command.lastFailure)}` : ""}</p>
           <button type="button" className="desk-button-brand" disabled={busy} onClick={() => { void run(() => replayAndReview(queue.scope)); }}>{t`Check corrective replay`}</button>
           {linkReady || command.result?.state === "succeeded" ? <button type="button" className="desk-button-primary" disabled={busy} onClick={() => { void run(async () => {
             setRow(await staffRequest<RecoveryReplay>(`${recoveryPath(id)}resolve/`, { method: "POST",
               body: JSON.stringify({ resolution_code: "replaced_online", replacement_command_id: command.result?.replay_id }) }));
           }); }}>{t`Link successful correction`}</button> : null}
-        </div>}
+        </div> : null}
       </> : null}
     </>}
     {error ? <p className="text-sm text-danger" role="alert">{error}</p> : null}

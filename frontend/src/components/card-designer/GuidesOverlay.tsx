@@ -18,14 +18,14 @@ export type GuideHandlers = {
   onRemove: (index: number) => void; preview: GuidePreview | null; locked: boolean;
 };
 
-function GuideStrips({ rulers, px, handlers }: { rulers: Guides["rulers"]; px: number; handlers: GuideHandlers }) {
+function GuideStrips({ rulers, px, handlers, width, height }: { rulers: Guides["rulers"]; px: number; handlers: GuideHandlers; width?: number; height?: number }) {
   return <>
     {rulers.map((ruler, index) => {
       const vertical = ruler.axis === "x";
       const label = vertical ? t`Vertical guide at ${ruler.at_mm} mm` : t`Horizontal guide at ${ruler.at_mm} mm`;
       const keys = vertical ? ["ArrowLeft", "ArrowRight"] : ["ArrowUp", "ArrowDown"];
       return <div key={index} role="separator" tabIndex={handlers.locked ? -1 : 0} aria-orientation={vertical ? "vertical" : "horizontal"}
-        aria-valuenow={ruler.at_mm} aria-label={handlers.locked ? t`${label}, locked` : label}
+        aria-valuemin={0} aria-valuemax={(vertical ? width : height) ?? Math.max(100, ruler.at_mm)} aria-valuenow={ruler.at_mm} aria-valuetext={t`${ruler.at_mm} mm`} aria-label={handlers.locked ? t`${label}, locked` : label}
         className={`absolute focus-visible:outline-2 focus-visible:outline-focus ${handlers.locked ? "" : "pointer-events-auto"} ${vertical ? "cursor-col-resize" : "cursor-row-resize"}`}
         style={vertical ? { left: ruler.at_mm * px - 3, top: 0, bottom: 0, width: 7 } : { top: ruler.at_mm * px - 3, left: 0, right: 0, height: 7 }}
         onPointerDown={(event) => handlers.onStartMove(index, event)}
@@ -43,8 +43,8 @@ function GuideStrips({ rulers, px, handlers }: { rulers: Guides["rulers"]; px: n
   </>;
 }
 
-export function GuidesOverlay({ guides, px, side, handlers }: {
-  guides?: Guides; px: number; side: SideName; /** Present on the editable canvas: ruler lines get drag and keyboard handles. */ handlers?: GuideHandlers;
+export function GuidesOverlay({ guides, px, side, handlers, width, height }: {
+  guides?: Guides; px: number; side: SideName; width?: number; height?: number; /** Present on the editable canvas: ruler lines get drag and keyboard handles. */ handlers?: GuideHandlers;
 }) {
   const g = guidesOf(guides);
   const slot = g.punch_slot && (g.punch_slot.side === "both" || g.punch_slot.side === side) ? g.punch_slot : null;
@@ -62,7 +62,7 @@ export function GuidesOverlay({ guides, px, side, handlers }: {
         width: slot.w_mm * px, height: slot.h_mm * px, borderColor: "#BE123C", background: "rgba(190,18,60,0.08)",
         borderRadius: slot.shape === "round" ? "50%" : slot.h_mm * px / 2 }} /> : null}
     </div>
-    {handlers ? <GuideStrips rulers={g.rulers} px={px} handlers={handlers} /> : null}
+    {handlers ? <GuideStrips rulers={g.rulers} px={px} handlers={handlers} width={width} height={height} /> : null}
   </div>;
 }
 

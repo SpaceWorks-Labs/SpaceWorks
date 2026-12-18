@@ -1,3 +1,4 @@
+import { LogoLoader } from "../../components/LogoLoader";
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { t } from "@lingui/core/macro";
 import { useContext, useRef, useState } from "react";
@@ -74,7 +75,7 @@ export function SavedViewsMenu({ makerspaceId, entity, state, onRestore, eventId
   const submit = () => { if (canSave) save.mutate(); };
   const errors = placeFieldErrors(save.error, ["name"]);
   return <div className="flex items-center gap-2">
-    <QueryErrors queries={[views]} />
+    {!manage ? <QueryErrors queries={[views]} /> : null}
     <OverflowMenu label={t`Views`} showLabel actions={[
       ...presets.map(preset => ({ label: t`${preset.label} (${preset.count})`, onClick: () => onRestore(preset.filters) })),
       ...(views.data?.results ?? []).map(view => ({ label: view.shared ? t`${view.name} (shared)` : view.name, onClick: () => onRestore(view.state) })),
@@ -87,10 +88,12 @@ export function SavedViewsMenu({ makerspaceId, entity, state, onRestore, eventId
     
     <Modal title={t`Manage saved views`} open={manage} busy={change.isPending} onClose={() => { setManage(false); change.reset(); }}>
       <div className="grid gap-3">
+        {views.isLoading ? <LogoLoader label={t`Loading saved views…`} size={48} className="min-h-16 py-3" /> : null}
+        <QueryErrors queries={[views]} />
         {mine.map(view => <SavedViewRow key={view.id} view={view} canShare={canShare} pending={change.isPending}
           onRename={name => submitChange({ id: view.id, body: { name } })} onShare={() => submitChange({ id: view.id, body: { shared: !view.shared } })}
           onDelete={() => setDeleteTarget(view)} onCopy={() => { void copyViewLink(view.state, linkPrefix); }} />)}
-        {!views.isLoading && !mine.length ? <EmptyState message={t`No personal views on this page. Save the current view to come back to it.`} /> : null}
+        {views.isSuccess && !mine.length ? <EmptyState message={t`No personal views on this page. Save the current view to come back to it.`} /> : null}
         {paging}
         <ErrorBlock error={change.error} onRetry={() => { if (change.variables) submitChange(change.variables); }} />
       </div>

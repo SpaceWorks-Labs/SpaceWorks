@@ -1,3 +1,4 @@
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
@@ -18,6 +19,7 @@ export function BookingCalendar({ slug }: { slug: string }) {
 }
 
 function CalendarScope({ slug, context, owner }: { slug: string; context: SessionContext; owner: string }) {
+  const [confirm, setConfirm] = useState<"rotate" | "revoke">();
   const [url, setUrl] = useState("");
   const [retired, setRetired] = useState(false);
   const retiredRef = useRef(false);
@@ -51,13 +53,23 @@ function CalendarScope({ slug, context, owner }: { slug: string; context: Sessio
     if (!mounted.current || !admitted()) return;
     setUrl(""); void client.invalidateQueries({ queryKey: key });
   } });
+  const busy = issue.isPending || revoke.isPending;
+  const enabled = state.data?.enabled;
   const denied = [state.error, issue.error, revoke.error].some(error => [401, 403, 404].includes((error as { status?: number } | null)?.status ?? 0));
   if (retired || !admitted() || denied) return null;
   return <div className="mt-3 rounded-lg border border-line p-3">
     <QueryErrors queries={[state]} />
     <p className="text-sm text-muted">{t`Subscribe to your own bookings. Keep the calendar link private; rotating it disables the previous link.`}</p>
-    <div className="mt-2 flex flex-wrap gap-2"><button type="button" className="desk-button-brand" disabled={state.isLoading || state.isError || issue.isPending || revoke.isPending} onClick={() => issue.mutate()}>{state.data?.enabled ? t`Rotate calendar link` : t`Create calendar link`}</button>{state.data?.enabled ? <button type="button" className="desk-button-ghost" disabled={issue.isPending || revoke.isPending} onClick={() => revoke.mutate()}>{t`Revoke calendar link`}</button> : null}</div>
+    <div className="mt-2 flex flex-wrap gap-2"><button type="button" className="desk-button-brand" disabled={state.isLoading || state.isError || issue.isPending || revoke.isPending} onClick={() => { if (enabled) setConfirm("rotate"); else issue.mutate(); }}>{enabled ? t`Rotate calendar link` : t`Create calendar link`}</button>{state.data?.enabled ? <button type="button" className="desk-button-ghost" disabled={issue.isPending || revoke.isPending} onClick={() => setConfirm("revoke")}>{t`Revoke calendar link`}</button> : null}</div>
     {url ? <label className="mt-2 grid gap-1 text-sm">{t`Private calendar URL`}<input className="desk-input w-full" readOnly value={url} onFocus={(event) => event.target.select()} /></label> : null}
-    {issue.error || revoke.error ? <p role="alert" className="text-danger">{(issue.error ?? revoke.error)?.message}</p> : null}
+    {issue.error || revoke.error ? <p role="alert" className="text-danger">{t`Couldn't change the calendar link. Try again.`}</p> : null}
+    <ConfirmDialog open={Boolean(confirm)} title={confirm === "rotate" ? t`Rotate calendar link?` : t`Revoke calendar link?`}
+      message={t`Calendars subscribed to the current link will stop receiving updates.`}
+      confirmLabel={confirm === "rotate" ? t`Rotate link` : t`Revoke link`} tone="danger" safePrimary pending={busy}
+      onCancel={() => setConfirm(undefined)} onConfirm={() => {
+        if (!confirm || busy || !enabled) return;
+        const mutation = confirm === "rotate" ? issue : revoke;
+        mutation.mutate(undefined, { onSettled: () => setConfirm(undefined) });
+      }} />
   </div>;
 }

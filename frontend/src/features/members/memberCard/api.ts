@@ -96,9 +96,18 @@ export function useDeleteCardPhoto(makerspaceId: number) {
  *  cannot carry the member's Authorization header. */
 export function useCardPreview(makerspaceId: number) {
   return useMutation({
-    mutationFn: async () => {
-      const blob = await memberRequestBlob(`${cardPath(makerspaceId)}/preview.pdf`);
-      window.open(URL.createObjectURL(blob), "_blank", "noopener");
+    mutationFn: async (tab: Window | null) => {
+      if (!tab) throw new Error(t`Allow pop-ups to open your card preview.`);
+      try {
+        const blob = await memberRequestBlob(`${cardPath(makerspaceId)}/preview.pdf`);
+        if (tab.closed) return;
+        const url = URL.createObjectURL(blob);
+        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        tab.location.replace(url);
+      } catch (error) {
+        tab.close();
+        throw error;
+      }
     },
   });
 }

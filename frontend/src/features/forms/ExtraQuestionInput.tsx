@@ -45,7 +45,7 @@ export function ExtraQuestionInput({ question: q, value, onChange, invalid, desc
   };
   const each = Boolean(q.grid?.require_each_row);
   return <div role="group" aria-label={q.label} {...common} className="overflow-x-auto">
-    <table className="w-full min-w-max border-collapse text-sm"><thead><tr><td />{q.grid?.columns.map(column => <th key={column.id} scope="col" className="px-3 py-2 font-semibold">{column.label}</th>)}</tr></thead>
+    <table className="w-full min-w-max border-collapse text-sm"><thead><tr><th scope="col"><span className="sr-only">{t`Row`}</span></th>{q.grid?.columns.map(column => <th key={column.id} scope="col" className="px-3 py-2 font-semibold">{column.label}</th>)}</tr></thead>
       <tbody>{q.grid?.rows.map(row => {
         const picked = multi ? (Array.isArray(answers[row.id]) ? answers[row.id] as string[] : []) : answers[row.id];
         return <tr key={row.id} className="border-t border-line"><th scope="row" className="px-3 py-2 text-left font-normal">{row.label}</th>

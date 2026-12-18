@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { memberRequest, memberRequestBlob } from "../../../lib/api";
 import type { ReceiptUploadCommand, StageFileCreateCommand } from "../../../generated/api";
 import type { FileReference } from "../../forms/types";
+import { PresignedDestinationError, uploadToPresigned } from "../programme/uploadPolicy";
 import { FormUploadError, type UploadFormFiles } from "../../forms/FileInput";
 
 export type UploadAsset = { asset_id: number; version?: number; generation: number; sha256?: string;
@@ -44,7 +45,8 @@ function scanError(code?: string) {
   }
 }
 export async function uploadPrivateFile(path: string, file: File, binding: Binding, signal: AbortSignal): Promise<FileReference> {
-  if (!file.size || file.size > 10485760) throw new FormUploadError(t`Invalid file size`);
+  if (!file.size) throw new FormUploadError(t`This file is empty.`);
+  if (file.size > 10485760) throw new FormUploadError(t`Choose a file of at most 10 MiB.`);
   const create = crypto.randomUUID();
   const metadata = uploadFields(file, binding);
   const asset = await memberRequest<UploadAsset>(path, { method: "POST", cache: "no-store", signal,
@@ -54,10 +56,13 @@ export async function uploadPrivateFile(path: string, file: File, binding: Bindi
   }
   const { method, url, fields } = asset.upload;
   const { mime } = metadata;
-  const stored = await fetch(url, { method, signal, credentials: "omit", referrerPolicy: "no-referrer",
+  const stored = await uploadToPresigned(url, { method, signal,
     ...(method === "PUT" ? { body: file, headers: { "Content-Type": mime } } : {
       body: storageForm(fields, file, mime),
-    }) });
+    }) }).catch(error => {
+      if (error instanceof PresignedDestinationError) throw new FormUploadError(t`Upload unavailable`);
+      throw error;
+    });
   if (!stored.ok) throw new FormUploadError(t`Upload unavailable`);
   const assetPath = `${path}${asset.asset_id}/`;
   const read = () => memberRequest<UploadAsset>(assetPath, { cache: "no-store", signal });
@@ -123,7 +128,10 @@ export async function prepareInlineUpload(path: string, binding: InlineBinding, 
 export function useFormUploads(path: string, binding: StageBinding | { claim_uuid: string } | InlineBinding) {
   const controllers = useRef(new Set<AbortController>());
   const [busy, setBusy] = useState(false);
-  useEffect(() => () => { controllers.current.forEach(controller => controller.abort()); }, [path]);
+  useEffect(() => {
+    const active = controllers.current;
+    return () => { active.forEach(controller => controller.abort()); active.clear(); };
+  }, [path]);
   const upload: UploadFormFiles = async (question, files) => {
     const controller = new AbortController(); controllers.current.add(controller); setBusy(true);
     try {
@@ -132,7 +140,7 @@ export function useFormUploads(path: string, binding: StageBinding | { claim_uui
       for (const file of files) refs.push(await uploadPrivateFile(path, file,
         "claim_uuid" in current ? current : { ...current, question_id: question.id }, controller.signal));
       return refs;
-    } finally { controllers.current.delete(controller); if (!controller.signal.aborted) setBusy(controllers.current.size > 0); }
+    } finally { controllers.current.delete(controller); setBusy(controllers.current.size > 0); }
   };
   return { upload, busy };
 }

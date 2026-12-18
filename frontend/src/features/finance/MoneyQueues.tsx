@@ -3,7 +3,7 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { StatusPill } from "../../components/ui";
+import { Pagination, StatusPill } from "../../components/ui";
 import { formatCalendarDate, formatDate } from "../../lib/format";
 import { formatMoney } from "../staff/paymentsApi";
 import { NoteDialog } from "./NoteDialog";
@@ -16,21 +16,27 @@ import { financeApi, financeError, financeKeys, invalidateFinance, words, type C
 export function MoneyQueues({ makerspaceId, claimsOn }: { makerspaceId: number; claimsOn: boolean }) {
   const client = useQueryClient();
   const [message, setMessage] = useState("");
-  const claims = useQuery({ queryKey: financeKeys.claims(makerspaceId, "submitted"),
-    queryFn: () => financeApi.claims(makerspaceId, "submitted"), enabled: claimsOn });
-  const confirmations = useQuery({ queryKey: financeKeys.confirmations(makerspaceId),
-    queryFn: () => financeApi.confirmations(makerspaceId) });
+  const [claimPage, setClaimPage] = useState(1);
+  const [confirmationPage, setConfirmationPage] = useState(1);
+  const claims = useQuery({ queryKey: [...financeKeys.claims(makerspaceId, "submitted"), claimPage],
+    queryFn: () => financeApi.claims(makerspaceId, "submitted", claimPage), enabled: claimsOn });
+  const confirmations = useQuery({ queryKey: [...financeKeys.confirmations(makerspaceId), confirmationPage],
+    queryFn: () => financeApi.confirmations(makerspaceId, confirmationPage) });
   const decideClaim = useMutation({
     mutationFn: ({ row, decision, note }: { row: Claim; decision: "confirm" | "reject"; note?: string }) =>
       financeApi.decideClaim(makerspaceId, row.id, decision, note),
-    onSuccess: (row) => { invalidateFinance(client, makerspaceId);
+    onSuccess: (row) => {
+      if (claimPage > 1 && claims.data?.results.length === 1) setClaimPage(claimPage - 1);
+      invalidateFinance(client, makerspaceId);
       setMessage(row.status === "awaiting_confirmation" ? t`Recorded. A second person now confirms it.`
         : row.status === "confirmed" ? t`Claim confirmed.` : t`Claim rejected.`); },
   });
   const decideRow = useMutation({
     mutationFn: ({ row, decision, note }: { row: Confirmation; decision: "confirm" | "reject"; note?: string }) =>
       financeApi.decideConfirmation(makerspaceId, row.id, decision, note),
-    onSuccess: (row) => { invalidateFinance(client, makerspaceId);
+    onSuccess: (row) => {
+      if (confirmationPage > 1 && confirmations.data?.results.length === 1) setConfirmationPage(confirmationPage - 1);
+      invalidateFinance(client, makerspaceId);
       setMessage(row.status === "confirmed" ? t`Settlement confirmed.` : t`Settlement rejected.`); },
   });
   const [rejecting, setRejecting] = useState<((note: string) => void) | null>(null);
@@ -52,6 +58,7 @@ export function MoneyQueues({ makerspaceId, claimsOn }: { makerspaceId: number; 
           <button type="button" className="desk-button-ghost" disabled={decideClaim.isPending} onClick={() => reject(note => decideClaim.mutate({ row, decision: "reject", note }))}>{t`Not received`}</button>
         </div>
       </li>)}</ul>
+      {claims.data && claims.data.count > 24 ? <Pagination page={claimPage} totalPages={Math.ceil(claims.data.count / 24)} count={claims.data.count} pageSize={24} onChange={setClaimPage} /> : null}
     </section> : null}
     <section className="grid gap-2" aria-labelledby="checker-heading">
       <h3 id="checker-heading" className="title-section">{t`Waiting for a second person`}</h3>
@@ -66,6 +73,7 @@ export function MoneyQueues({ makerspaceId, claimsOn }: { makerspaceId: number; 
           <button type="button" className="desk-button-ghost" disabled={decideRow.isPending} onClick={() => reject(note => decideRow.mutate({ row, decision: "reject", note }))}>{t`Reject`}</button>
         </div>}
       </li>)}</ul>
+      {confirmations.data && confirmations.data.count > 24 ? <Pagination page={confirmationPage} totalPages={Math.ceil(confirmations.data.count / 24)} count={confirmations.data.count} pageSize={24} onChange={setConfirmationPage} /> : null}
     </section>
     {rejecting ? <NoteDialog title={t`Reject`} label={t`Tell the payer why (optional)`} confirmLabel={t`Reject`}
       onConfirm={note => { rejecting(note); setRejecting(null); }} onClose={() => setRejecting(null)} /> : null}

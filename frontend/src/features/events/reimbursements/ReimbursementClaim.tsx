@@ -1,6 +1,6 @@
 import { formatDateTime } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FormPageLayout } from "../../../components/layouts";
 import { commandError } from "../stagedForms/privateQueries";
 import { useFormUploads } from "../stagedForms/uploads";
@@ -32,13 +32,14 @@ export function ReimbursementClaim({ scope, onDirtyChange, backHref }: { scope: 
       {start.error ? <p role="alert">{commandError(start.error)}</p> : null}</>
       : <p role="status">{t`An expense claim opens after you accept an award and the event has ended.`}</p>}</div>;
   }
-  return <ClaimEditor key={row.claim.version} scope={scope} claim={row.claim} categories={categories} currency={currency} onDirtyChange={onDirtyChange} backHref={backHref} />;
+  return <ClaimEditor key={`${scope.actorId}:${scope.makerspaceId}:${scope.eventId}:${row.claim.uuid}`} scope={scope} claim={row.claim} categories={categories} currency={currency} onDirtyChange={onDirtyChange} backHref={backHref} />;
 }
 
 function ClaimEditor({ scope, claim, categories, currency, onDirtyChange, backHref }: { scope: ReimbursementScope; claim: ClaimSummary;
   categories: Category[]; currency: string; onDirtyChange?: (dirty: boolean) => void; backHref?: string }) {
   const [lines, setLines] = useState(claim.draft?.lines ?? []);
   const [dirty, setDirty] = useState(false);
+  useEffect(() => { if (!dirty) setLines(claim.draft?.lines ?? []); }, [claim.draft, dirty]);
   const [validation, setValidation] = useState("");
   const mutation = useApplicantCommand(scope);
   const uploads = useFormUploads(`${reimbursementPath(scope)}receipt-files/`, { claim_uuid: claim.uuid });

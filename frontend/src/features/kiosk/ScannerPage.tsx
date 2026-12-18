@@ -1,7 +1,8 @@
 import { t } from "@lingui/core/macro";
 import { assetStatusLabel } from "../staff/panels/InventoryPanelShared";
 import { useMutation } from "@tanstack/react-query";
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import { useStatusAnnouncement } from "../../components/ui/EmptyState";
 import { KioskLayout } from "../../components/layouts";
 import { Card, EmptyState, KeyValueCard, ScanWorkbench, StatusPill } from "../../components/ui";
 import { ThemeToggle } from "../../components/ThemeToggle";
@@ -22,13 +23,16 @@ export function ScannerPage() {
   const online = useStationConnection();
   const context = currentSessionContext();
   const resolving = useRef(false);
+  const [scanNotice, setScanNotice] = useState("");
+  const noticeRole = useStatusAnnouncement(scanNotice || undefined);
   const resolve = useMutation({ mutationFn: (payload: string) => {
     return staffRequest<ResolveResult>("/admin/qr/resolve", {
       method: "POST", body: JSON.stringify({ payload: payload.trim() }),
     }, context);
   }, onSettled: () => { resolving.current = false; } });
   function resolveLabel(payload: string) {
-    if (resolving.current) return;
+    if (resolving.current) { setScanNotice(t`A scan is still being checked. Scan this label again when it finishes.`); return; }
+    setScanNotice("");
     resolving.current = true;
     resolve.mutate(payload);
   }
@@ -45,7 +49,7 @@ export function ScannerPage() {
           tone: "success", title, summary: t`${targetTypeLabel(String(target.type ?? "product"))} · Label resolved`,
           next: { label: t`Next scan`, onClick: () => resolve.reset() },
         } : undefined} />,
-      panel: <div className="grid gap-5">{target ? <>
+      panel: <div className="grid gap-5">{scanNotice ? <p role={noticeRole} className="text-sm text-muted">{scanNotice}</p> : null}{target ? <>
         <KeyValueCard title={t`Resolved label`} items={Object.entries(target).filter(([key]) => key !== "type").map(([key, value]) => ({ label: fieldLabel(key), value: key === "status" ? <StatusPill label={assetStatusLabel(String(value))} tone={value === "issued" || value === "out" ? "accent" : value === "available" ? "success" : "neutral"} /> : String(value) }))} />
         <Card><h2 className="title-panel">{t`Available actions`}</h2><p className="mt-2 text-sm text-muted">{t`Your account is allowed to perform these actions in the staff console.`}</p>
           <div className="mt-4 flex flex-wrap gap-2">{resolve.data?.allowed_actions.map(action => <StatusPill key={action} label={actionLabel(action)} tone="neutral" />)}</div>

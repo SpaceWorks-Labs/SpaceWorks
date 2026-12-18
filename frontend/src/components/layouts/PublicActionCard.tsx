@@ -1,3 +1,4 @@
+import { useStatusAnnouncement } from "../ui/EmptyState";
 import { t } from "@lingui/core/macro";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ActionControl, Card, Modal } from "../ui";
@@ -17,11 +18,14 @@ export type PublicActionCardProps = {
   mobileBar?: { summary: string; label: string; initiallyOpen?: boolean; onOpen?: () => void; secondary?: { label: string; onOpen: () => void } };
 };
 function ActionCardContent({ title, summary, form, primary, secondary, note, state, doneContent, inSheet = false }: PublicActionCardProps & { inSheet?: boolean }) {
+  const message = state === "done" ? (typeof doneContent === "string" ? doneContent : t`Complete`)
+    : state === "closed" ? note ?? t`This action is closed.` : undefined;
+  const status = useStatusAnnouncement(message);
   return <Card className="grid gap-4 shadow-overlay">
     {/* The phone sheet already titles itself; repeating it reads as a duplicate heading. */}
     {inSheet ? null : <h2 className="title-panel">{title}</h2>}{summary}
-    {state === "done" ? <div role="status">{doneContent ?? t`Complete`}</div> : state === "closed" ? <p role="status">{note ?? t`This action is closed.`}</p>
-      : <>{form}{primary ? <ActionControl action={primary} primary className="desk-button-brand w-full" /> : null}</>}
+    <div role={status} className="empty:sr-only">{state === "done" ? doneContent ?? message : message}</div>
+    {state === "open" ? <>{form}{primary ? <ActionControl action={primary} primary className="desk-button-brand w-full" /> : null}</> : null}
     {secondary?.length ? <div className="flex flex-wrap gap-2">{secondary.map(action => <ActionControl key={action.label} action={action} />)}</div> : null}
     {note && state !== "closed" ? <p className="text-sm text-muted">{note}</p> : null}
   </Card>;

@@ -25,7 +25,7 @@ export function PreflightPanel({ issues, onPick }: { issues: Issue[]; onPick: (s
       </div>
     </div>
     {!issues.length ? <p className="flex items-center gap-2 text-sm text-success-ink">
-      <ShieldCheck size={18} aria-hidden="true" /> {t` All checks passed`}</p> : null}
+      <ShieldCheck size={18} aria-hidden="true" /> {t`All checks passed`}</p> : null}
     <ul className="grid gap-1" aria-label={t`Issues`}>
       {issues.map((issue) => {
         const look = LOOK[issue.severity];

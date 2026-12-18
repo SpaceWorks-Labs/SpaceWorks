@@ -31,9 +31,9 @@ export function BarcodeInspector({ layer, side, disabled, onChange }: {
       onChange={(next) => onChange(resizedFor(layer, side, next as Symbology, carriesDesk(next as Symbology) ? source : "number"))} />
     {isMatrixCode(symbology) ? null : <Toggle label={t`Print the code under the bars`} checked={layer.show_text !== false}
       disabled={disabled} onChange={(show_text) => onChange({ show_text })} />}
-    <p className="text-xs text-muted">{t`Black on a white plate. It needs at least ${min.w} × ${min.h} mm so a scanner reads it.`}
-      {source === "desk" ? t` The desk code is the same private code as the desk QR, for barcode scanners at the desk.` : ""}
-      {symbology === "ean13" || symbology === "upca" ? t` Card numbers that are not all digits print nothing in this type.` : ""}
-      {min.w > side.page_width_mm - 6 ? t` This card is too narrow for it: use a landscape or larger card.` : ""}</p>
+    <p className="text-xs text-muted">{t`Black on a white plate. It needs at least ${min.w} × ${min.h} mm so a scanner reads it.`}</p>
+    {source === "desk" ? <p className="text-xs text-muted">{t`The desk code is the same private code as the desk QR, for barcode scanners at the desk.`}</p> : null}
+    {symbology === "ean13" || symbology === "upca" ? <p className="text-xs text-muted">{t`Card numbers that are not all digits print nothing in this type.`}</p> : null}
+    {min.w > side.page_width_mm - 6 ? <p className="text-xs text-muted">{t`This card is too narrow for it: use a landscape or larger card.`}</p> : null}
   </div>;
 }

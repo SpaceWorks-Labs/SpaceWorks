@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { currentTheme, subscribeTheme } from "../../lib/theme";
 import { PATCH } from "./NotFoundPatch";
-import { useReducedMotion } from "./DelightProvider";
+import { useLocation } from "react-router-dom";
+import { eggsAllowed, useDelight, useReducedMotion } from "./DelightProvider";
 import "./patch.css";
 
 /**
@@ -12,19 +13,23 @@ import "./patch.css";
  * Never place it inside or beside the box symbol (so never over the tiled-symbol backgrounds).
  */
 export function PatchMoment({ facing = "right", className = "" }: { facing?: "left" | "right"; className?: string }) {
+  const { enabled } = useDelight();
+  const { pathname } = useLocation();
+  const allowed = enabled && eggsAllowed(pathname);
   const theme = useSyncExternalStore(subscribeTheme, currentTheme, () => "light" as const);
   const reduced = useReducedMotion();
   const node = useRef<HTMLSpanElement>(null);
   const [trot, setTrot] = useState(false);
   useEffect(() => {
     const target = node.current;
-    if (reduced || !target || typeof window.IntersectionObserver !== "function") return;
+    if (!allowed || reduced || !target || typeof window.IntersectionObserver !== "function") return;
     const observer = new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) { setTrot(true); observer.disconnect(); }
     }, { threshold: 0.6 });
     observer.observe(target);
     return () => observer.disconnect();
-  }, [reduced]);
+  }, [allowed, reduced]);
+  if (!allowed) return null;
   const sheet = (facing === "left" ? PATCH.walkLeft : PATCH.walkRight)[theme];
   return <span ref={node} aria-hidden="true" data-patch-moment="" data-trot={trot && !reduced ? "" : undefined}
     className={`sw-patch-moment ${className}`} style={{ backgroundImage: `url(${sheet})` }} />;

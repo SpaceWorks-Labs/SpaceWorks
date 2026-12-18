@@ -14,7 +14,7 @@ export function StatCard({ label, value, of, progress, tone = "neutral", href }:
       {tone !== "neutral" ? <StatusPill tone={tone === "attention" ? "emphasis" : tone}
         label={tone === "attention" ? t`Needs attention` : tone === "danger" ? t`Action needed` : t`On track`} /> : null}
     </div>
-    {progress !== undefined ? <div className="mt-3"><ProgressBar value={progress} label={`${label} progress`} /></div> : null}
+    {progress !== undefined ? <div className="mt-3"><ProgressBar value={progress} label={t`${label} progress`} /></div> : null}
   </>;
   return href ? <RouteLink href={href} className={`${classes} hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`}>{content}</RouteLink>
     : <div className={classes}>{content}</div>;

@@ -15,7 +15,7 @@ import { CardThumbnail } from "./CardThumbnail";
 import { useResetDesign, useTemplates } from "./designerApi";
 import { saveBlob } from "./designerHistoryApi";
 import { exportTemplate, isTemplateRevisionConflict, templateName, useApplyTemplate, useDeleteTemplate, useDuplicateTemplate, useImportTemplate,
-  useSaveAsTemplate, useStudioTemplates, useTemplateDocument, type StudioTemplate } from "./templateApi";
+  useSaveAsTemplate, useStudioTemplates, type StudioTemplate } from "./templateApi";
 import { useCardFonts } from "./useCardFonts";
 import { Toggle } from "./inspectorFields";
 import { LogoLoader } from "../LogoLoader";
@@ -23,21 +23,12 @@ import { isRetryable } from "../../lib/api/errors";
 
 type Tab = "builtin" | "space";
 
-function SpaceCard({ item, design, values, busy, onUse, onDuplicate, onDelete, onExport }: {
-  item: StudioTemplate; design: CardDesign; values: Record<string, string>; busy: boolean;
+function SpaceCard({ item, busy, onUse, onDuplicate, onDelete, onExport }: {
+  item: StudioTemplate; busy: boolean;
   onUse: () => void; onDuplicate: () => void; onDelete: () => void; onExport: () => void;
 }) {
-  const detail = useTemplateDocument(item.id, true);
-  const document = detail.data?.document;
-  useCardFonts(design.id, useMemo(() => (document ? [document] : []), [document]), values);
   const name = templateName(item);
   return <li className="grid gap-3 rounded-card border border-line bg-surface p-3">
-    <div className="flex min-h-24 flex-wrap items-start justify-center gap-2">
-      {document ? <CardThumbnail side={document.front} designId={design.id} values={values} mono={document.mono}
-        width={fitInside(170, 130, document.front.page_width_mm, document.front.page_height_mm)} label={t`${name}, front`} />
-        : detail.isLoading ? <LogoLoader size={48} className="min-h-24 py-3 max-w-32" /> : null}
-      {detail.isError ? <ErrorBlock error={detail.error} onRetry={() => void detail.refetch()} /> : null}
-    </div>
     <div className="grid gap-2">
       <span className="text-sm font-semibold text-ink">{name}
         {item.description ? <span className="block text-xs font-normal text-muted">{item.description}</span> : null}</span>
@@ -52,14 +43,15 @@ function SpaceCard({ item, design, values, busy, onUse, onDuplicate, onDelete, o
   </li>;
 }
 
-export function StudioTemplates({ design, makerspaceId, values, flush, revision, onAdopt, kind = "card", open: controlled, onClose }: {
+export function StudioTemplates({ design, makerspaceId, values, flush, revision, onAdopt, kind = "card", open: controlled, onClose, dirty = false }: {
   design: CardDesign; makerspaceId?: number; values: Record<string, string>; flush: () => Promise<void>;
   revision: () => number; onAdopt: (design: CardDesign) => void; kind?: "card" | "certificate";
-  /** Controlled mode (opened from the rail): no trigger button is drawn. */ open?: boolean; onClose?: () => void;
+  /** Controlled mode (opened from the rail): no trigger button is drawn. */ open?: boolean; onClose?: () => void; dirty?: boolean;
 }) {
   const [own, setOwn] = useState(false);
   const open = controlled ?? own;
   const setOpen = (next: boolean) => { if (controlled === undefined) setOwn(next); else if (!next) onClose?.(); };
+  const [spaceLimit, setSpaceLimit] = useState(24);
   const [tab, setTab] = useState<Tab>("builtin");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [keep, setKeep] = useState(true);
@@ -68,10 +60,12 @@ export function StudioTemplates({ design, makerspaceId, values, flush, revision,
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
+  const [replacement, setReplacement] = useState<{ name: string; apply: () => Promise<unknown> }>();
   const [deleting, setDeleting] = useState<StudioTemplate | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const builtins = useTemplates(design.id, open);
   const space = useStudioTemplates(makerspaceId, { kind }, open && tab === "space");
+  const spaceRows = space.data?.filter(item => item.source === "space") ?? [];
   const reset = useResetDesign(design.id);
   const apply = useApplyTemplate(design.id);
   const save = useSaveAsTemplate(makerspaceId ?? 0);
@@ -95,7 +89,7 @@ export function StudioTemplates({ design, makerspaceId, values, flush, revision,
       setBusy(false);
     }
   };
-  const close = () => { setError(null); setNote(null); setOpen(false); };
+  const close = () => { setReplacement(undefined); setError(null); setNote(null); setOpen(false); };
 
   const done = (saved: CardDesign & { unplaced_fields?: string[] }) => {
     onAdopt(saved);
@@ -110,6 +104,11 @@ export function StudioTemplates({ design, makerspaceId, values, flush, revision,
     await flush();
     done(await apply.mutateAsync({ template: item.id, expected_revision: revision(), keep_fields: keep }));
   });
+  const choose = (name: string, apply: () => Promise<unknown>) => {
+    if (dirty || design.has_unpublished_changes || design.document.front.layers.length || design.document.back.layers.length) {
+      setReplacement({ name, apply });
+    } else void apply();
+  };
   const saveCurrent = () => run(async () => {
     await flush();
     await save.mutateAsync({ design_id: design.id, name: name.trim(), description: "" });
@@ -130,7 +129,7 @@ export function StudioTemplates({ design, makerspaceId, values, flush, revision,
 
   return <>
     {controlled === undefined ? <button type="button" className="desk-button min-h-11" onClick={() => setOpen(true)}>
-      <LayoutTemplate size={16} aria-hidden="true" /> {t` Templates`}</button> : null}
+      <LayoutTemplate size={16} aria-hidden="true" /> {t`Templates`}</button> : null}
     <Modal open={open} onClose={close} busy={busy} title={t`Templates`} size="xl">
       <div className="grid gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -154,10 +153,10 @@ export function StudioTemplates({ design, makerspaceId, values, flush, revision,
               const { front, mono } = item.document;
               return <li key={`${item.key}-${item.theme}`} className="grid gap-3 rounded-card border border-line bg-surface p-3">
                 <div className="flex justify-center"><CardThumbnail side={front} designId={design.id} values={values} mono={mono}
-                  width={fitInside(190, 140, front.page_width_mm, front.page_height_mm)} label={t`${item.label}, ${item.theme}, front`} /></div>
+                  width={fitInside(190, 140, front.page_width_mm, front.page_height_mm)} label={item.theme === "light" ? t`${item.label}, light, front` : t`${item.label}, dark, front`} /></div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-semibold text-ink">{item.label}</span>
-                  <button type="button" className="desk-button-primary min-h-11" disabled={busy} onClick={() => void chooseBuiltin(item)}>{t`Use ${item.label}`}</button>
+                  <button type="button" className="desk-button-primary min-h-11" disabled={busy} onClick={() => choose(item.label, () => chooseBuiltin(item))}>{t`Use ${item.label}`}</button>
                 </div>
               </li>;
             })}
@@ -170,23 +169,31 @@ export function StudioTemplates({ design, makerspaceId, values, flush, revision,
                 <input className="desk-input min-h-11" maxLength={80} value={name} onChange={(event) => setName(event.target.value)} placeholder={t`Template name`} /></label>
               <button type="button" className="desk-button min-h-11" disabled={busy || name.trim().length < 2} onClick={() => void saveCurrent()}>{t`Save as template`}</button>
               <button type="button" className="desk-button-ghost min-h-11" disabled={busy} onClick={() => file.current?.click()}>
-                <Upload size={16} aria-hidden="true" /> {t` Import a template file`}</button>
+                <Upload size={16} aria-hidden="true" /> {t`Import a template file`}</button>
               <input ref={file} type="file" accept="application/json,.json" disabled={busy} className="sr-only" tabIndex={-1} aria-hidden="true"
                 onChange={(event) => { const chosen = event.target.files?.[0]; event.target.value = ""; if (chosen) void importFile(chosen); }} />
             </div>
             {space.isLoading ? <LogoLoader size={48} className="min-h-40 py-3" /> : null}
             {space.isError ? <ErrorBlock error={space.error} resource={t`templates`} onRetry={isRetryable(space.error) ? () => void space.refetch() : undefined} /> : null}
-            {space.data && !space.data.filter((item) => item.source === "space").length
+            {space.data && !spaceRows.length
               ? <p className="text-sm text-muted">{t`No templates saved for this space yet.`}</p> : null}
             <ul className="grid gap-3 sm:grid-cols-2" aria-label={t`This space's templates`}>
-              {(space.data ?? []).filter((item) => item.source === "space").map((item) => <SpaceCard key={item.id} item={item} design={design}
-                values={values} busy={busy} onUse={() => void chooseSpace(item)} onExport={() => void download(item)}
+              {spaceRows.slice(0, spaceLimit).map((item) => <SpaceCard key={item.id} item={item}
+                busy={busy} onUse={() => choose(templateName(item), () => chooseSpace(item))} onExport={() => void download(item)}
                 onDuplicate={() => void run(() => duplicate.mutateAsync(item.id))} onDelete={() => setDeleting(item)} />)}
             </ul>
+            {spaceRows.length > spaceLimit ? <button type="button" className="desk-button" onClick={() => setSpaceLimit(spaceLimit + 24)}>{t`Show more templates`}</button> : null}
           </>}
         </>}
       </div>
     </Modal>
+    <ConfirmDialog open={Boolean(replacement)} title={t`Replace the draft?`} confirmLabel={t`Replace the draft`}
+      message={replacement ? t`Apply ${replacement.name} to this draft? Cards keep using the published version until you publish again.` : ""}
+      onCancel={() => setReplacement(undefined)} onConfirm={() => {
+        if (!replacement) return;
+        setReplacement(undefined);
+        void replacement.apply();
+      }} />
     <ConfirmDialog open={deleting !== null} title={t`Delete this template?`} confirmLabel={t`Delete the template`} pending={remove.isPending}
       message={t`${deleting ? templateName(deleting) : ""} is removed from this space. Designs that already used it are not changed.`}
       onCancel={() => setDeleting(null)} onConfirm={() => { if (deleting) void run(async () => {

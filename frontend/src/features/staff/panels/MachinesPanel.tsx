@@ -258,7 +258,7 @@ function MachinesWorkspace({
     const link = (event.target as HTMLElement).closest<HTMLAnchorElement>('a[href^="/"]');
     if (link?.getAttribute('href')?.startsWith(indexHref.split("?")[0])) { event.preventDefault(); navigate(link.getAttribute('href')!); }
   }}>
-    {shownType ? <MachineTypePage enabledFeatures={enabledFeatures} makerspaceId={makerspaceId} canManage={canManage}
+    {shownType ? <MachineTypePage key={shownType.id} enabledFeatures={enabledFeatures} makerspaceId={makerspaceId} canManage={canManage}
       canConfigureMachineTypes={canConfigureMachineTypes} machineServiceEnabled={machineServiceEnabled} printingEnabled={printingEnabled}
       reportsEnabled={reportsEnabled} machineType={shownType} allMachines={typeMachines}
       visibleMachines={typeMachines.filter(machine => statusFilter === "all" || machine.status === statusFilter)}

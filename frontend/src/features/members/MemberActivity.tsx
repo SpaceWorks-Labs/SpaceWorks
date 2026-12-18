@@ -106,7 +106,8 @@ export type MemberTermSummary = {
 function CheckInQr({ makerspaceId, registrationId, title, startsAt, organisation }: { makerspaceId: number; registrationId: number; title: string; startsAt: string; organisation: string }) {
   const [open, setOpen] = useState(false);
   const [src, setSrc] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!open) return;
@@ -120,22 +121,22 @@ function CheckInQr({ makerspaceId, registrationId, title, startsAt, organisation
         url = URL.createObjectURL(blob);
         setSrc(url);
       })
-      .catch((cause) => {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : t`Could not load your code.`);
+      .catch(() => {
+        if (!cancelled) setError(true);
       });
     return () => {
       cancelled = true;
       if (url) URL.revokeObjectURL(url);
       setSrc(null);
     };
-  }, [open, makerspaceId, registrationId]);
+  }, [open, makerspaceId, registrationId, attempt]);
 
   return <div className="mt-1">
     <button
       type="button"
       className="desk-button-ghost"
       aria-expanded={open}
-      onClick={() => { setError(null); setOpen((value) => !value); }}
+      onClick={() => { setError(false); setOpen((value) => !value); }}
     >
       {open ? t`Hide check-in QR` : t`Show check-in QR`}
     </button>
@@ -143,9 +144,9 @@ function CheckInQr({ makerspaceId, registrationId, title, startsAt, organisation
         into an image that is not on screen. */}
     {open ? <Modal open title={t`Your event ticket`} onClose={() => setOpen(false)}
       footer={<button type="button" className="desk-button w-full" onClick={() => setOpen(false)}>{t`Done`}</button>}>
-      {src ? <TicketCard organisation={organisation} title={title} fields={[{ label: t`When`, value: new Date(startsAt).toLocaleString(formatLocale()) }, { label: t`Registration`, value: registrationId }]} qr={<img src={src} alt={t`Your check-in QR code`} />} caption={t`Show this code at event check-in.`} /> : <LogoLoader label={t`Loading your ticket…`} size={48} className="min-h-16 py-3" />}
+      {error ? <div className="grid gap-3"><p role="alert" className="text-sm text-danger">{t`Could not load your check-in QR code.`}</p>
+        <button type="button" className="desk-button w-fit" onClick={() => { setError(false); setAttempt(value => value + 1); }}>{t`Retry`}</button></div> : src ? <TicketCard organisation={organisation} title={title} fields={[{ label: t`When`, value: new Date(startsAt).toLocaleString(formatLocale()) }, { label: t`Registration`, value: registrationId }]} qr={<img src={src} alt={t`Your check-in QR code`} />} caption={t`Show this code at event check-in.`} /> : <LogoLoader label={t`Loading your ticket…`} size={48} className="min-h-16 py-3" />}
     </Modal> : null}
-    {open && error ? <p className="mt-2 text-sm text-danger">{error}</p> : null}
   </div>;
 }
 

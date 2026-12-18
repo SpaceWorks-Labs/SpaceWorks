@@ -174,7 +174,7 @@ export async function runFirebase(provider: HostedProvider, upstream: string, in
   try {
     const credential = await sdk.auth.signInWithPopup(auth, upstreamProvider(sdk, upstream));
     const token = await credential.user.getIdToken();
-    await sdk.auth.signOut(auth);
+    await sdk.auth.signOut(auth).catch(() => console.warn("Firebase sign-out failed after obtaining an identity proof."));
     return { token, nonce };
   } catch (failure) {
     const code = typeof failure === "object" && failure && "code" in failure ? String(failure.code) : "";
@@ -196,6 +196,6 @@ export async function finishFirebaseRedirect(config: SocialConfig | undefined, i
   const credential = await sdk.auth.getRedirectResult(auth);
   if (!credential) throw new Error(t`${provider.displayName} sign-in was cancelled or failed.`);
   const token = await credential.user.getIdToken();
-  await sdk.auth.signOut(auth);
+  await sdk.auth.signOut(auth).catch(() => console.warn("Firebase sign-out failed after obtaining an identity proof."));
   return { pending, token };
 }

@@ -36,6 +36,19 @@ describe("SavedViewsMenu", () => {
     expect(JSON.parse(call[1].body)).toEqual({ name: "Lasers", entity: "inventory", state: { q: "laser", ordering: "-name", page: "1" }, shared: false });
   });
 
+  it("reports a failed list inside the management dialog and can retry it there", async () => {
+    request.mockRejectedValueOnce(new Error("Saved views unavailable"));
+    mount();
+    await screen.findByRole("alert");
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Manage views…" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Manage saved views" }));
+    expect(dialog.getByRole("alert")).toHaveTextContent("Saved views unavailable");
+    expect(dialog.queryByText(/No personal views/)).toBeNull();
+    fireEvent.click(dialog.getByRole("button", { name: "Retry" }));
+    expect(await dialog.findByRole("button", { name: "Delete Drills" })).toBeVisible();
+  });
+
   it("lets a manager publish a view to the makerspace", async () => {
     mount(true); await waitFor(() => expect(request).toHaveBeenCalled());
     await pick("Save current view…");

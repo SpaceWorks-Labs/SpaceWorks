@@ -62,7 +62,7 @@ export function PublicDeskKioskPage({ slug: slugProp }: { slug?: string } = {}) 
           <MakerspaceMapLink makerspace={bootstrap?.makerspace} />
           <div className="flex flex-wrap items-center justify-between gap-3">
             <ThemeToggle />
-            <RouteLink className="text-sm text-muted underline hover:text-ink" href="/admin">{t`Staff sign-in`}</RouteLink>
+            <RouteLink className="text-sm text-muted underline hover:text-ink" href={path("admin")}>{t`Staff sign-in`}</RouteLink>
           </div>
         </Card>
       </div> }} />} />;

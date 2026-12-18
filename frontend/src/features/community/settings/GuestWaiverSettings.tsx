@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { ErrorText, Field, SettingsActions, SettingsRow, SettingsSection } from "../../../components/ui";
+import { ErrorText, Field, SettingsActions, SettingsRow } from "../../../components/ui";
 import { guestErrorText, guestKeys, guestStaffApi, type GuestPassPolicy } from "../../guestPasses/api";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
@@ -34,7 +34,7 @@ export function GuestWaiverSettings({ makerspaceId, passesOn }: { makerspaceId: 
     <Field label={label} error={errors.on(field)}><input type="checkbox" role="switch" className="h-5 w-5 accent-accent"
       checked={Boolean(draft?.[field])} onChange={(event) => draft && setDraft({ ...draft, [field]: event.target.checked })} /></Field>;
 
-  return <SettingsSection title={t`Visitor waiver`} description={t`Whether a non-member must accept the current waiver before checking in.`}>
+  return <>
     {policy.isLoading ? <LogoLoader label={t`Loading the waiver rule…`} size={48} className="min-h-16 py-3" /> : null}
     {policy.isError ? <div role="alert" className="flex flex-wrap items-center gap-3 py-4 text-sm text-danger">
       {guestErrorText(policy.error)}
@@ -52,5 +52,5 @@ export function GuestWaiverSettings({ makerspaceId, passesOn }: { makerspaceId: 
         onRetry={save.error && isRetryable(save.error) ? submit : undefined} /> : null}
       {dirty ? <SettingsActions pending={save.isPending} onDiscard={() => { save.reset(); setDraft(policy.data ? pick(policy.data) : null); }} /> : null}
     </form> : null}
-  </SettingsSection>;
+  </>;
 }

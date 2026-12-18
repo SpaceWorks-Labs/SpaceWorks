@@ -14,8 +14,11 @@ function summary(spec: ChannelSpec, row?: Channel): { label: string; tone: Tone 
   if (!row) return { label: spec.key === "email" ? t`On (default)` : t`Not set up`, tone: "neutral" };
   if (!row.enabled) return { label: t`Off`, tone: "neutral" };
   if (row.activation_hold) return { label: t`Review needed`, tone: "warn" };
-  const parts = [row.room_enabled && spec.rooms ? "rooms" : "", row.personal_enabled ? "personal" : ""].filter(Boolean);
-  return { label: parts.length ? t`On · ${parts.join(" + ")}` : t`On`, tone: "success" };
+  const rooms = row.room_enabled && spec.rooms;
+  const personal = row.personal_enabled;
+  const label = rooms && personal ? t`On for rooms and personal messages` : rooms ? t`On for rooms`
+    : personal ? t`On for personal messages` : t`On`;
+  return { label, tone: "success" };
 }
 
 /**

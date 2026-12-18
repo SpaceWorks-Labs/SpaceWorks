@@ -32,7 +32,7 @@ export function FlowSteps({ steps, current, onStepSelect }: { steps: FlowStep[];
         <div className="min-w-0 flex-1">
           {step.state === "done" && onStepSelect ? <button type="button" className="desk-button-ghost w-full justify-start text-left"
             onClick={() => onStepSelect(step.key)}>{step.label}</button> : <p className="font-semibold">{step.label}</p>}
-          <p className="text-sm">{step.state === "done" ? t`Completed` : step.key === current ? t`Current step` : t`Not started`}{step.required ? t` · Required` : ""}</p>
+          <p className="text-sm">{step.state === "done" ? t`Completed` : step.key === current ? t`Current step` : t`Not started`}</p>{step.required ? <p className="text-sm">{t`Required`}</p> : null}
           {step.summary ? <p className="mt-1 break-words text-sm">{step.summary}</p> : null}
           {step.missing ? <p className="mt-1 text-sm text-danger">{t`Required information missing`}</p> : null}
         </div>

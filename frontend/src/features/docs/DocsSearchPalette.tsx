@@ -47,6 +47,10 @@ export function DocsSearchPalette({ open, initialQuery = "", onClose }: { open: 
     input.current?.focus();
     return () => previous?.focus?.();
   }, [open]);
+  const selected = Math.max(0, Math.min(active, results.length - 1));
+  useEffect(() => {
+    if (open) document.getElementById(`${listId}-option-${selected}`)?.scrollIntoView?.({ block: "nearest" });
+  }, [listId, open, results, selected]);
   if (!open) return null;
   const go = (hit: DocsSearchHit | undefined) => { if (!hit) return; onClose(); navigate(hit.href); };
   const optionId = (index: number) => `${listId}-option-${index}`;
@@ -58,12 +62,12 @@ export function DocsSearchPalette({ open, initialQuery = "", onClose }: { open: 
       }}>
       <div className="sw-doc-palette-input">
         <SearchField bare clearOnEscape={false} ref={input} role="combobox" aria-expanded={results.length > 0} aria-controls={listId} aria-autocomplete="list"
-          aria-activedescendant={results.length ? optionId(active) : undefined} aria-label={t`Search the documentation`}
+          aria-activedescendant={results.length ? optionId(selected) : undefined} aria-label={t`Search the documentation`}
           placeholder={t`Search pages, sections and API endpoints`} value={query} onChange={event => setQuery(event.target.value)}
           onKeyDown={event => {
-            if (event.key === "ArrowDown") { event.preventDefault(); setActive(index => Math.min(index + 1, results.length - 1)); }
+            if (event.key === "ArrowDown") { event.preventDefault(); setActive(index => Math.max(0, Math.min(index + 1, results.length - 1))); }
             if (event.key === "ArrowUp") { event.preventDefault(); setActive(index => Math.max(index - 1, 0)); }
-            if (event.key === "Enter") { event.preventDefault(); go(results[active]); }
+            if (event.key === "Enter") { event.preventDefault(); go(results[selected]); }
           }} />
         <kbd className="sw-doc-kbd">{t`Esc`}</kbd>
       </div>
@@ -71,12 +75,12 @@ export function DocsSearchPalette({ open, initialQuery = "", onClose }: { open: 
         ? <ul id={listId} role="listbox" aria-label={t`Results`} className="sw-doc-palette-list sw-search-pop">
           {results.map((hit, index) => {
             const Icon = ICONS[hit.kind];
-            return <li key={`${hit.kind}-${hit.id}`} id={optionId(index)} role="option" aria-selected={index === active}
+            return <li key={`${hit.kind}-${hit.id}`} id={optionId(index)} role="option" aria-selected={index === selected}
               className="sw-doc-palette-option sw-search-item" style={searchItemStyle(index)} onMouseMove={() => setActive(index)} onClick={() => go(hit)}>
               <Icon size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-muted" />
               <span className="grid min-w-0"><span className="truncate font-semibold text-ink">{hit.title}</span>
                 <span className={`truncate text-sm text-muted ${hit.kind === "operation" ? "code-text" : ""}`}>{hit.context}</span></span>
-              {index === active ? <CornerDownLeft size={16} aria-hidden="true" className="ml-auto shrink-0 text-muted" /> : null}
+              {index === selected ? <CornerDownLeft size={16} aria-hidden="true" className="ml-auto shrink-0 text-muted" /> : null}
             </li>;
           })}
         </ul>

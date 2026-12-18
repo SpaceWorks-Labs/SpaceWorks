@@ -13,7 +13,7 @@ import { fetchServiceStatus, serviceKeys } from "./api";
 import { OwnerCancel, OwnerJobLink } from "./OwnerCancel";
 import { ServiceRequestEta } from "./ServiceRequestEta";
 import { normalizeServiceStatus, serviceStatusLabel, serviceStatusTone, statusRefetchInterval } from "./types";
-import { isRetryable } from "../../lib/api/errors";
+import { isRetryable, StructuredApiError } from "../../lib/api/errors";
 
 /** Accurate copy for a job that no longer has an estimate. */
 function terminalMessage(status: string): string {
@@ -38,14 +38,20 @@ export function PublicMachineServiceStatusPage() {
   const brandStyle = useTenantBranding(bootstrap);
   const statusQuery = useQuery({
     queryKey: serviceKeys.status(publicToken), queryFn: () => fetchServiceStatus(publicToken),
-    enabled: Boolean(publicToken), refetchInterval: query => statusRefetchInterval(query.state.data?.status),
+    enabled: Boolean(publicToken),
+    retry: (count, error) => isRetryable(error) && count < 2,
+    refetchInterval: query => query.state.error && !isRetryable(query.state.error) ? false : statusRefetchInterval(query.state.data?.status),
   });
   const displayName = bootstrap?.branding.display_name || bootstrap?.makerspace.name || formatSlug(makerspaceSlug) || "Makerspace";
   const job = statusQuery.data;
-  const state = bootstrapQuery.isLoading || statusQuery.isPending
+  const state = bootstrapQuery.error
+    ? { status: "error" as const, error: t`Could not load this space.`, onRetry: isRetryable(bootstrapQuery.error) ? () => { void bootstrapQuery.refetch(); } : undefined }
+    : bootstrapQuery.isLoading || statusQuery.isPending
     ? { status: "loading" as const }
     : statusQuery.isError
-      ? { status: "error" as const, error: t`We couldn't find that job, or it isn't trackable any more.`, onRetry: isRetryable(statusQuery.error) ? () => { void statusQuery.refetch(); } : undefined }
+      ? { status: "error" as const, error: statusQuery.error instanceof StructuredApiError && statusQuery.error.status === 404
+          ? t`We couldn't find that job, or it isn't trackable any more.`
+          : isRetryable(statusQuery.error) ? t`Couldn't load this job. Try again.` : t`This job is unavailable for your access.`, onRetry: isRetryable(statusQuery.error) ? () => { void statusQuery.refetch(); } : undefined }
       : { status: "ready" as const };
   const status = job ? normalizeServiceStatus(job.status) : "";
   return <div style={brandStyle}><PublicLayout {...publicPageChrome(makerspaceSlug, displayName, tenantPath, bootstrap)} state={state}>

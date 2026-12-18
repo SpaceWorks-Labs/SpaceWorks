@@ -7,7 +7,7 @@ import { PublicProfilePage } from "../profile/PublicProfilePage";
 import { HANDLE_PATTERN } from "../profile/publicProfileApi";
 import { MakerspacePage } from "../public/MakerspacePage";
 import { PublicOrganizationPage } from "../organizations/PublicOrganizationPage";
-import { pageApiPath, usePageHandle } from "./pageApi";
+import { pageApiPath, publicContentSlug, usePageHandle } from "./pageApi";
 import { CanonicalPageRedirect } from "./CanonicalPageRedirect";
 import { isRetryable } from "../../lib/api/errors";
 
@@ -35,7 +35,7 @@ export function PublicHandlePage() {
   if (resolution.redirected) return <CanonicalPageRedirect url={url.href} />;
   if (resolution.kind === "member") return <PublicProfilePage />;
   const match = resolution.kind === "makerspace" ? /^\/public\/([^/]+)\/page\/$/.exec(path) : /^\/public\/organizations\/([^/]+)\/page\/$/.exec(path);
-  if (!match) return <NotFoundPage />;
-  const slug = decodeURIComponent(match[1]);
+  const slug = match && publicContentSlug(match[1]);
+  if (!slug) return <NotFoundPage />;
   return resolution.kind === "makerspace" ? <MakerspacePage profileSlug={slug} profileOnly /> : <PublicOrganizationPage profileSlug={slug} profileOnly />;
 }

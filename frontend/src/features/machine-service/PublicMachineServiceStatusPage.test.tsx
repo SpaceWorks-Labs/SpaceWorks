@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { StructuredApiError } from "../../lib/api/errors";
 import { TenantProvider } from "../../lib/tenant";
 import { expectNoA11yViolations } from "../../test/axe";
 import { PublicMachineServiceStatusPage } from "./PublicMachineServiceStatusPage";
@@ -73,4 +74,12 @@ describe("PublicMachineServiceStatusPage", () => {
     expect(await screen.findByText(copy)).toBeInTheDocument();
     expect(screen.queryByText(/finished/)).toBeNull();
   });
+});
+
+it("offers retry for a tracking outage without saying the job was lost", async () => {
+  api.fetchServiceStatus.mockReset().mockRejectedValue(new StructuredApiError(503, { code: "service_unavailable" }));
+  show();
+  expect((await screen.findAllByText("Couldn't load this job. Try again.")).length).toBeGreaterThan(0);
+  expect(screen.queryByText(/We couldn't find that job/)).toBeNull();
+  expect(screen.getAllByRole("button", { name: /retry|try again/i }).length).toBeGreaterThan(0);
 });

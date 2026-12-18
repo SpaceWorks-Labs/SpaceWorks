@@ -69,8 +69,8 @@ export const communityStaffApi = {
   publishTerms: (id: number, input: { version: string; body: string }) => staffRequest<GuardianTerms>(`${admin(id)}/guardian-terms`, json("POST", input)),
   hours: (id: number, status: string, page: number) =>
     staffRequest<Paged<VolunteerEntry>>(`${admin(id)}/volunteer-hours?${new URLSearchParams({ status, page: String(page) })}`),
-  logHours: (id: number, input: { member_id: number; minutes: number; worked_on: string; description: string }) =>
-    staffRequest<VolunteerEntry>(`${admin(id)}/volunteer-hours`, json("POST", input)),
+  logHours: (id: number, input: { member_id: number; minutes: number; worked_on: string; description: string }, operationId?: string) =>
+    staffRequest<VolunteerEntry>(`${admin(id)}/volunteer-hours`, { ...json("POST", input), headers: operationId ? { "Idempotency-Key": operationId } : undefined }),
   decide: (id: number, entryId: number, approve: boolean, note = "") =>
     staffRequest<VolunteerEntry>(`${admin(id)}/volunteer-hours/${entryId}/decide`, json("POST", { approve, note })),
   importShifts: (id: number) => staffRequest<{ created: number }>(`${admin(id)}/volunteer-hours/import-event-shifts`, json("POST")),

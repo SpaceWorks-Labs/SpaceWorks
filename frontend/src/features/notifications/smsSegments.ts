@@ -4,7 +4,7 @@
  */
 const GSM_BASIC = new Set(Array.from(
   "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞ\u001bÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà"));
-const GSM_EXTENSION = new Set(Array.from("\f^{}[~]|€"));
+const GSM_EXTENSION = new Set(Array.from("\f^{}\\[~]|€"));
 
 export type SmsEncoding = "gsm7" | "ucs2";
 export type SmsCount = { segments: number; encoding: SmsEncoding; units: number };

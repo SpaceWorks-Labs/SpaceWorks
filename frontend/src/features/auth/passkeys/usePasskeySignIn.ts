@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { WebAuthnAbortService } from "@simplewebauthn/browser";
 import type { PasskeyLogin } from "../../../generated/api";
@@ -34,7 +35,7 @@ export function usePasskeySignIn({ enabled, onSignedIn }: { enabled: boolean; on
       // The waiting autofill request is a convenience: a device that cannot run it stays silent, as documented above.
       const quiet = isPasskeyCancelled(failure) || (failure instanceof DOMException && failure.name === "AbortError")
         || (conditional && failure instanceof PasskeyDeviceError);
-      if (!quiet) setError(authErrorMessage(failure, "That passkey didn't work. Try again."));
+      if (!quiet) setError(authErrorMessage(failure, t`That passkey didn't work. Try again.`));
     } finally {
       if (!conditional) setPending(false);
     }

@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ErrorText, Field, Modal } from "../../../components/ui";
@@ -21,6 +21,7 @@ type Submission = { mode: "issue"; input: PassInput & { sponsor_id?: number } }
  */
 export function GuestPassIssueDialog({ makerspaceId, mode, onClose }: { makerspaceId: number; mode: Mode; onClose: () => void }) {
   const client = useQueryClient();
+  const formId = useId();
   const [person, setPerson] = useState("");
   const [sponsor, setSponsor] = useState("");
   const [day, setDay] = useState("");
@@ -68,10 +69,10 @@ export function GuestPassIssueDialog({ makerspaceId, mode, onClose }: { makerspa
   }
   return <Modal open title={title} busy={save.isPending} onClose={onClose} footer={<div className="flex flex-wrap justify-end gap-2">
     <button type="button" className="desk-button" disabled={save.isPending} onClick={onClose}>{t`Cancel`}</button>
-    <button type="button" className="desk-button-primary" disabled={!ref || save.isPending || (mode === "sell" && !chosen)} onClick={submit}>
+    <button type="submit" form={formId} className="desk-button-primary" disabled={!ref || save.isPending || (mode === "sell" && !chosen)}>
       {save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : mode === "sell" ? t`Record sale` : t`Issue pass`}</button>
   </div>}>
-    <div className="grid gap-4">
+    <form id={formId} className="grid gap-4" onSubmit={event => { event.preventDefault(); submit(); }}>
       <p className="text-sm text-muted">{t`A pass is a dated permit for an existing account. It is never a membership and the guest gets no member card.`}</p>
       <Field label={t`Guest's e-mail or account number`} error={errors.on("holder_email") ?? errors.on("holder_id")} hint={t`The guest needs an account. Add a walk-in from Direct handout if they have none.`}>
         <input className="desk-input" autoComplete="off" value={person} disabled={save.isPending} onChange={(event) => { save.reset(); setPerson(event.target.value); }} />
@@ -92,6 +93,6 @@ export function GuestPassIssueDialog({ makerspaceId, mode, onClose }: { makerspa
         onRetry={isRetryable(products.error) ? () => void products.refetch() : undefined} /> : null}
       {errors.general ? <ErrorText message={errors.general}
         onRetry={save.error && isRetryable(save.error) && attempted ? () => save.mutate(attempted) : undefined} /> : null}
-    </div>
+    </form>
   </Modal>;
 }

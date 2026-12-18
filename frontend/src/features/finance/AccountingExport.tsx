@@ -14,8 +14,8 @@ import { localToday } from "./collectionSheetRows";
  * The preview is a read; the download is audited by the server. Account codes are the space's own
  * `account_codes` (Settings, Billing documents), so nothing here maps categories.
  */
-export function AccountingExport({ makerspaceId }: { makerspaceId: number }) {
-  const today = localToday();
+export function AccountingExport({ makerspaceId, timeZone }: { makerspaceId: number; timeZone?: string }) {
+  const today = localToday(undefined, timeZone);
   const [from, setFrom] = useState(`${today.slice(0, 8)}01`);
   const [to, setTo] = useState(today);
   const [currency, setCurrency] = useState("");

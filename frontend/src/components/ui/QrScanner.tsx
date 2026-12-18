@@ -1,3 +1,4 @@
+import { cameraErrorMessage, InsecureCameraContext } from "./CameraCapture";
 import { t } from "@lingui/core/macro";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -129,7 +130,7 @@ export default function QrScanner({ onScan, onClose, feedback }: QrScannerProps)
             const Detector = (window as unknown as { BarcodeDetector: BarcodeDetectorConstructor }).BarcodeDetector;
             detectorRef.current ??= new Detector({ formats: ["qr_code"] });
             const results = await detectorRef.current.detect(video);
-            emitScan(results[0]?.rawValue ?? "");
+            if (!cancelled) emitScan(results[0]?.rawValue ?? "");
           } catch {
             // Native BarcodeDetector exists but can't construct/read qr_code on this
             // browser - stop retrying it and fall through to the zxing-wasm reader.
@@ -149,11 +150,12 @@ export default function QrScanner({ onScan, onClose, feedback }: QrScannerProps)
           context.drawImage(video, 0, 0, width, height);
           const imageData = context.getImageData(0, 0, width, height);
           const results = await readBarcodesFromImageData(imageData, { formats: ["QRCode"] });
-          emitScan(results[0]?.text ?? "");
+          if (!cancelled) emitScan(results[0]?.text ?? "");
         }
       } catch (err) {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : t`QR scanner could not start.`);
+        console.warn("QR scanner failed to read a frame", err);
+        setError(t`QR scanner could not start.`);
         stopScanner();
       } finally {
         isDetectingRef.current = false;
@@ -165,9 +167,7 @@ export default function QrScanner({ onScan, onClose, feedback }: QrScannerProps)
       // (anything other than localhost / HTTPS), which would otherwise throw an
       // opaque "Cannot read properties of undefined" instead of a clear message.
       if (!navigator.mediaDevices?.getUserMedia) {
-        throw new Error(
-          t`Camera needs a secure connection (https:// or localhost). Open this site over HTTPS or on the same machine to scan.`
-        );
+        throw new InsecureCameraContext();
       }
       try {
         return await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
@@ -200,11 +200,13 @@ export default function QrScanner({ onScan, onClose, feedback }: QrScannerProps)
             /* ignore - frames still arrive via the detect() interval */
           }
         }
+        if (cancelled) return;
         setReady(true);
         intervalRef.current = window.setInterval(detect, 400);
       } catch (err) {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : t`Camera access was denied.`);
+        console.warn("QR scanner failed to open the camera", err);
+        setError(cameraErrorMessage(err));
       }
     };
 

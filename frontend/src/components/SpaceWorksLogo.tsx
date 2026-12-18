@@ -5,6 +5,8 @@ import { currentTheme, subscribeTheme, type Theme } from "../lib/theme";
 import { LogoBoxOverlay } from "./brand/LogoBoxOverlay";
 import { logoMasters } from "./spaceWorksLogoPaths";
 
+const PRODUCT_NAME = "Space Works";
+
 export type SymbolSize = 48 | 52 | 64 | 72 | 96 | 128 | 192 | 256 | 512;
 export type LockupSize = 180 | 240 | 288 | 320 | 480 | 600;
 type SharedProps = {
@@ -58,12 +60,12 @@ export function SpaceWorksLogo({
           height={height}
           style={{ display: "block", width, height, minWidth: width, minHeight: height, maxWidth: "none" }}
           role={decorative ? undefined : "img"}
-          aria-label={decorative ? undefined : t`Space Works`}
+          aria-label={decorative ? undefined : PRODUCT_NAME}
           aria-labelledby={decorative ? undefined : titleId}
           aria-hidden={decorative || undefined}
           focusable="false"
         >
-          {!decorative && <title id={titleId}>{t`Space Works`}</title>}
+          {!decorative && <title id={titleId}>{PRODUCT_NAME}</title>}
           {artwork.clip ? <>
             <defs><clipPath id={`${titleId}-clip`}><rect width={artwork.clip.width} height={artwork.clip.height} /></clipPath></defs>
             <g clipPath={`url(#${titleId}-clip)`}>{artwork.paths.slice(0, artwork.clip.count - 4).map((path, index) => <path key={index} {...path} className={symClass(animated, true)} />)}</g>

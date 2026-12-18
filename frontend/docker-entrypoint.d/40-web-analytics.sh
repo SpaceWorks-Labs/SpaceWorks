@@ -13,8 +13,13 @@ printf '%s\n' 'add_header X-Frame-Options "DENY" always;' \
   'add_header X-Content-Type-Options "nosniff" always;' \
   "add_header Content-Security-Policy \"frame-ancestors 'none'\" always;" >> "$headers"
 fail() { echo 'Invalid WEB_ANALYTICS configuration' >&2; exit 1; }
+matches() {
+  case "$1" in *'
+'*) return 1 ;; esac
+  printf '%s' "$1" | grep -Eq "$2"
+}
 origin() {
-  printf '%s' "$1" | grep -Eq '^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._/-]*)?$' || fail
+  matches "$1" '^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._/-]*)?$' || fail
   printf '%s' "$1" | sed -E 's#^(https://[^/]+).*#\1#'
 }
 script_origin=''
@@ -24,7 +29,7 @@ if [ -n "$script$collect$domain" ]; then
   script_origin="$(origin "$script")"
   collect_origin="$(origin "$collect")"
   printf '%s' "$script" | grep -Eq '[./-]manual[.-]' || fail
-  printf '%s' "$domain" | grep -Eq '^[A-Za-z0-9.-]{1,253}$' || fail
+  matches "$domain" '^[A-Za-z0-9.-]{1,253}$' || fail
 fi
 telemetry_origins=''
 for extra in $(printf '%s' "${WEB_TELEMETRY_ALLOWED_ORIGINS:-}" | tr ',' ' '); do
@@ -37,7 +42,7 @@ mixpanel_sdk_origin=''
 mixpanel_token="${WEB_TELEMETRY_MIXPANEL_TOKEN:-}"
 if [ -n "$mixpanel_token" ]; then
   case "$mixpanel_token" in *[!A-Za-z0-9_-]*) fail ;; esac
-  printf '%s' "$mixpanel_token" | grep -Eq '^[A-Za-z0-9_-]{1,128}$' || fail
+  [ "${#mixpanel_token}" -le 128 ] || fail
   mixpanel_origin="${WEB_TELEMETRY_MIXPANEL_API_HOST:-https://api.mixpanel.com}"
   mixpanel_sdk_origin="${WEB_TELEMETRY_MIXPANEL_SDK_HOST:-https://cdn.mxpnl.com}"
   for host in "$mixpanel_origin" "$mixpanel_sdk_origin"; do

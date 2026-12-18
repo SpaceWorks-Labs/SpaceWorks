@@ -160,5 +160,5 @@ export function CardLayerView({ layer, px, values, designId, mono, live, photoSt
   }
   if (layer.kind === "image") return <ImageLayerView layer={layer} px={px} url={imageUrl} mono={mono} failed={fetched.failed} />;
   return <div className="grid h-full w-full place-items-center rounded-control border border-dashed border-line text-[10px] text-muted"
-    style={{ background: layer.tile ? "#FFFFFF" : undefined }}>{layer.source === "symbol" ? t`Symbol` : `${layer.source} logo`}</div>;
+    style={{ background: layer.tile ? "#FFFFFF" : undefined }}>{layer.source === "symbol" ? t`Symbol` : layer.source === "organisation" ? t`Organisation logo` : layer.source === "event" ? t`Event logo` : t`Space logo`}</div>;
 }

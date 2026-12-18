@@ -39,7 +39,7 @@ export function requestPublicEvidenceUpload(
 ) {
   return tenantPublicRequest<PublicEvidenceUploadResponse>(
     slug,
-    `/public/${slug}/tools/evidence-url`,
+    `/public/${encodeURIComponent(slug)}/tools/evidence-url`,
     {
       method: "POST",
       body: JSON.stringify(body),
@@ -79,7 +79,7 @@ export function checkoutTool(
 ) {
   return tenantPublicRequest<PublicToolLoanResult>(
     slug,
-    `/public/${slug}/tools/checkout`,
+    `/public/${encodeURIComponent(slug)}/tools/checkout`,
     {
       method: "POST",
       body: JSON.stringify(body),
@@ -100,7 +100,7 @@ export function returnTool(
 ) {
   return tenantPublicRequest<PublicToolLoanResult>(
     slug,
-    `/public/${slug}/tools/return`,
+    `/public/${encodeURIComponent(slug)}/tools/return`,
     {
       method: "POST",
       body: JSON.stringify(body),

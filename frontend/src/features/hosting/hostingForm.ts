@@ -60,9 +60,8 @@ export function hostingErrorText(error: unknown, notFound: string) {
     if (error.status === 404) return notFound;
     if (error.status === 400) {
       const errors = hostingFieldErrors(error);
-      return errors.non_field_errors ?? error.detail ?? t`Check the highlighted fields and try again.`;
+      return errors.non_field_errors ?? t`Check the highlighted fields and try again.`;
     }
-    return error.message;
   }
-  return error instanceof Error ? error.message : t`Could not send your request.`;
+  return t`Could not send your request.`;
 }

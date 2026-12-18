@@ -33,7 +33,7 @@ export function StockTransferPanel({ makerspace, makerspaces, isSuperadmin, canE
     pagination={{ page: transfers.page, pageSize: transfers.pageSize, count: transfers.count, onChange: transfers.setPage }}
     detail={canCreate ? <FlowLayout presentation="dialog" open={open} title={t`New transfer`} standalone={false} state={{ status: "ready" }} current={step}
       steps={[{ key: "from", label: t`From and to`, state: step === "from" ? "current" : "done" }, { key: "lines", label: t`What's moving`, state: step === "lines" ? "current" : "todo" }]} onCancel={() => setOpen(false)}
-      leaveGuard={reason.trim() || lineRows.some(line => line.productId) ? "Leave this transfer? Your draft will stay here until you start another transfer." : undefined}
+      leaveGuard={reason.trim() || lineRows.some(line => line.productId) ? t`Leave this transfer? Your draft will stay here until you start another transfer.` : undefined}
       footer={{ back: step === "lines" ? { label: t`Back`, onClick: () => setStep("from") } : undefined,
         next: step === "from" ? { label: t`Next`, onClick: () => setStep("lines") } : { label: t`Move stock`, pending: create.isPending, pendingLabel: t`Moving…`, onClick: submit } }}
       work={<div className="@container grid gap-4">{step === "from" ? <>

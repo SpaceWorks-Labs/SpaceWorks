@@ -1,9 +1,9 @@
 import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { LogoLoader } from "../../components/LogoLoader";
-import { EmptyState, ErrorBlock, PagePager, SearchField, StatusPill } from "../../components/ui";
+import { EmptyState, ErrorBlock, Field, PagePager, SearchField, StatusPill } from "../../components/ui";
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { formatDateTime, formatNumber } from "../../lib/format";
 import { guestErrorText } from "../guestPasses/api";
@@ -17,18 +17,24 @@ const statusText = (status: QuizStatus) => status === "passed" ? t`Passed` : sta
 function AttemptReview({ makerspaceId, attemptId, onDone }: { makerspaceId: number; attemptId: number; onDone: () => void }) {
   const client = useQueryClient();
   const detail = useQuery({ queryKey: quizKeys.attempt(makerspaceId, attemptId), queryFn: () => quizStaffApi.attempt(makerspaceId, attemptId) });
-  const [scores, setScores] = useState<Record<string, number>>({});
+  const [scores, setScores] = useState<Record<string, string>>({});
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus(); }, []);
+  const data = detail.data;
+  const pending = data?.result.pending_ids ?? [];
+  const maxPoints = new Map(data?.schema.questions.map(q => [q.id, q.quiz?.points ?? 0]));
+  const validScore = (id: string) => /^\d+$/.test(scores[id] ?? "") && Number(scores[id]) <= (maxPoints.get(id) ?? 0);
+  const canGrade = pending.length > 0 && pending.every(validScore);
   const grade = useMutation({
-    mutationFn: () => quizStaffApi.grade(makerspaceId, attemptId, scores),
+    mutationFn: () => quizStaffApi.grade(makerspaceId, attemptId, Object.fromEntries(pending.map(id => [id, Number(scores[id])]))),
     onSuccess: async () => {
       await Promise.all([client.invalidateQueries({ queryKey: quizKeys.attempt(makerspaceId, attemptId) }), client.invalidateQueries({ queryKey: quizKeys.all(makerspaceId) })]);
       setScores({}); onDone();
     },
   });
-  const data = detail.data;
-  const pending = data?.result.pending_ids ?? [];
   const answerOf = (id: string) => data?.answers.find(row => row.id === id)?.value;
   return <section aria-label={t`Attempt review`} className="grid gap-3 rounded-2xl border border-line p-4">
+    <h3 ref={heading} tabIndex={-1} className="title-section">{t`Attempt review`}</h3>
     <QueryErrors queries={[detail]} />
     {detail.isLoading ? <LogoLoader label={t`Loading attempt…`} size={48} className="min-h-16 py-3" /> : null}
     {data ? <>
@@ -37,6 +43,9 @@ function AttemptReview({ makerspaceId, attemptId, onDone }: { makerspaceId: numb
         const verdict = data.result.questions?.find(row => row.id === q.id);
         const open = pending.includes(q.id);
         const answer = answerOf(q.id);
+        const label = q.label;
+        const max = maxPoints.get(q.id) ?? 0;
+        const range = t`Enter a whole number from 0 to ${max}.`;
         return <li key={q.id} className="grid gap-1 text-sm">
           <p className="font-semibold">{q.label} <span className="font-normal text-muted">({verdict?.points ?? 0}/{q.quiz?.points})</span></p>
           {answer != null && typeof answer === "object"
@@ -45,11 +54,14 @@ function AttemptReview({ makerspaceId, attemptId, onDone }: { makerspaceId: numb
               {answer == null ? t`No answer submitted.` : typeof answer === "boolean" ? (answer ? t`Yes` : t`No`)
                 : typeof answer === "number" ? formatNumber(answer) : String(answer)}
             </p>}
-          {open ? <label className="grid max-w-xs gap-1">{t`Points awarded for ${q.label}`}<input className="desk-input" type="number" min={0} max={q.quiz?.points} step={1}
-            value={scores[q.id] ?? ""} onChange={e => setScores({ ...scores, [q.id]: Math.trunc(Number(e.target.value)) })} /></label> : null}
+          {open ? <Field className="max-w-xs" label={t`Points awarded for ${label}`} hint={range}
+            error={scores[q.id] && !validScore(q.id) ? range : undefined}>
+            <input className="desk-input" type="number" min={0} max={max} step={1}
+              value={scores[q.id] ?? ""} onChange={e => setScores({ ...scores, [q.id]: e.target.value })} />
+          </Field> : null}
         </li>;
       })}</ul>
-      {pending.length ? <button type="button" className="desk-button-primary min-h-11 justify-self-start" disabled={grade.isPending || pending.some(id => scores[id] === undefined)}
+      {pending.length ? <button type="button" className="desk-button-primary min-h-11 justify-self-start" disabled={grade.isPending || !canGrade}
         onClick={() => grade.mutate()}>{t`Save grades`}</button> : null}
       {grade.error ? <p role="alert" className="text-sm text-danger">{guestErrorText(grade.error)}</p> : null}
     </> : null}
@@ -94,6 +106,6 @@ export function QuizAttempts({ makerspaceId, quizId }: { makerspaceId: number; q
         {row.status === "pending_review" ? t`Grade` : t`Review`}</button>
     </li>)}</ul>
     {list.data ? <PagePager page={page} setPage={setPage} count={list.data.count} next={list.data.next} disabled={list.isFetching} /> : null}
-    {open !== null ? <AttemptReview makerspaceId={makerspaceId} attemptId={open} onDone={() => setOpen(null)} /> : null}
+    {open !== null ? <AttemptReview key={open} makerspaceId={makerspaceId} attemptId={open} onDone={() => setOpen(null)} /> : null}
   </section>;
 }

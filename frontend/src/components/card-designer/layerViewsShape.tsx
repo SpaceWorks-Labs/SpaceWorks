@@ -8,6 +8,7 @@ import { ACCENT_SHAPES, bracketPoints, dashPattern, lineGeometry, polygonPoints,
 import { archPath, shadowStyle, useGradientDef } from "./studioSvg";
 
 const INK = "#142C2A";
+const MONO_INK = "#000000";
 const isPolygon = (shape?: string) => (POLYGON_SHAPES as readonly string[]).includes(shape ?? "");
 const isAccent = (shape?: string) => (ACCENT_SHAPES as readonly string[]).includes(shape ?? "");
 
@@ -40,10 +41,10 @@ export function PatternSvg({ pattern, w, h, px, mono }: { pattern: Pattern; w: n
   </svg>;
 }
 
-function LineShape({ layer }: { layer: Layer }) {
+function LineShape({ layer, mono }: { layer: Layer; mono: boolean }) {
   const { w_mm: w, h_mm: h } = layer;
   const sw = Math.max(0.1, layer.stroke_mm ?? 0.3);
-  const colour = (typeof layer.stroke === "string" ? layer.stroke : null) ?? layer.fill ?? INK;
+  const colour = mono ? MONO_INK : (typeof layer.stroke === "string" ? layer.stroke : null) ?? layer.fill ?? INK;
   const { line, heads } = lineGeometry(w, h, sw, layer.arrow);
   const { array, cap } = dashPattern(layer.dash, sw);
   return <>
@@ -53,10 +54,10 @@ function LineShape({ layer }: { layer: Layer }) {
   </>;
 }
 
-function AccentShape({ layer }: { layer: Layer }) {
+function AccentShape({ layer, mono }: { layer: Layer; mono: boolean }) {
   const { w_mm: w, h_mm: h } = layer;
   const sw = Math.max(0.1, layer.stroke_mm ?? 0.3);
-  const colour = (typeof layer.stroke === "string" ? layer.stroke : null) ?? layer.fill ?? INK;
+  const colour = mono ? MONO_INK : (typeof layer.stroke === "string" ? layer.stroke : null) ?? layer.fill ?? INK;
   if (layer.shape === "ring") {
     const { cx, cy, r } = ringGeometry(w, h, sw);
     return <circle cx={cx} cy={cy} r={r} fill="none" stroke={colour} strokeWidth={sw} />;
@@ -69,7 +70,7 @@ export function ShapeSvg({ layer, px, mono }: { layer: Layer; px: number; mono: 
   const { w_mm: w, h_mm: h } = layer;
   const clipId = `c${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const [gradientId, def] = useGradientDef(mono ? null : layer.fill_gradient, w, h);
-  const stroke = typeof layer.stroke === "string" ? layer.stroke : null;
+  const stroke = typeof layer.stroke === "string" ? (mono ? MONO_INK : layer.stroke) : null;
   const sw = layer.stroke_mm ?? 0.3;
   const fill = gradientId ? `url(#${gradientId})` : layer.fill ?? "none";
   const paint = { fill: mono && layer.fill ? "#DDDDDD" : fill, stroke: stroke ?? undefined, strokeWidth: stroke ? sw : undefined };
@@ -84,8 +85,8 @@ export function ShapeSvg({ layer, px, mono }: { layer: Layer; px: number; mono: 
     return <rect width={w} height={h} rx={radius} {...common} />;
   };
   let shape: ReactNode;
-  if (layer.shape === "line") shape = <LineShape layer={layer} />;
-  else if (isAccent(layer.shape)) shape = <AccentShape layer={layer} />;
+  if (layer.shape === "line") shape = <LineShape layer={layer} mono={mono} />;
+  else if (isAccent(layer.shape)) shape = <AccentShape layer={layer} mono={mono} />;
   else if (layer.pattern) {
     // fill, then the pattern clipped to the outline, then the outline on top (the order the printer draws)
     shape = <>

@@ -27,15 +27,18 @@ function GalleryPrivacyForm({ scope, teamId, snapshotId, leader, items = [] }: {
   const activeWithdraw = withdraw.filter(key => publicKeys.includes(key));
   const ids = (keys: string[], kind: string) => keys.filter(key => key.startsWith(`${kind}:`)).map(key => Number(key.split(':')[1]));
   const removed = publicKeys.filter(key => !current.keys.includes(key));
-  const run = (action: 'grant' | 'withdraw', all = false) => mutate.mutate({
-    suffix: `teams/${teamId}/gallery-consent/${action}/`, version,
-    fields: action === 'grant' ? { snapshot_id: snapshotId, metadata_public: current.metadata,
-      asset_ids: ids(current.keys, 'asset'), link_ids: ids(current.keys, 'link'), consent }
-      : all ? { scope: 'all' } : { scope: 'items', asset_ids: ids(activeWithdraw, 'asset'), link_ids: ids(activeWithdraw, 'link') },
-  }, { onSuccess: () => {
-    setMessage(action === 'withdraw' ? t`Your privacy change is effective now.` : t`Consent saved. Publishing still requires an organizer action.`);
-    setSelection(undefined); setWithdraw([]); setConsent(false);
-  } });
+  const run = (action: 'grant' | 'withdraw', all = false) => {
+    setMessage('');
+    mutate.mutate({
+      suffix: `teams/${teamId}/gallery-consent/${action}/`, version,
+      fields: action === 'grant' ? { snapshot_id: snapshotId, metadata_public: current.metadata,
+        asset_ids: ids(current.keys, 'asset'), link_ids: ids(current.keys, 'link'), consent }
+        : all ? { scope: 'all' } : { scope: 'items', asset_ids: ids(activeWithdraw, 'asset'), link_ids: ids(activeWithdraw, 'link') },
+    }, { onSuccess: () => {
+      setMessage(action === 'withdraw' ? t`Your privacy change is effective now.` : t`Consent saved. Publishing still requires an organizer action.`);
+      setSelection(undefined); setWithdraw([]); setConsent(false);
+    } });
+  };
   if (isAccessLoss(mutate.error)) return <ErrorBlock error={mutate.error} />;
   if (query.isError) return <ErrorBlock error={query.error} onRetry={isRetryable(query.error) ? () => void query.refetch() : undefined} />;
   return <section className="grid gap-4" aria-label={t`Team gallery privacy`}>

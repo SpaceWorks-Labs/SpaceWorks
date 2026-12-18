@@ -1,7 +1,7 @@
 import { formatDateTime } from "../../../lib/format";
 import { ConfirmDialog } from "../../../components/ui";
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FormPageLayout } from "../../../components/layouts";
 import { FormV2Fields } from "../../forms/FormV2Fields";
 import type { FormState } from "../../forms/types";
@@ -23,14 +23,16 @@ export function StageForm({ scope, responseId, uploadFiles, onDirtyChange }: { s
   const [saved, setSaved] = useState<CommandResult | null>(null);
   if (!query.data) return <div>{query.error ? <p role="alert">{commandError(query.error)}</p> : <LogoLoader label={t`Loading form…`} size={48} className="min-h-16 py-3" />}
     {query.error ? (isRetryable(query.error) ? <button type="button" className="desk-button" onClick={() => void query.refetch()}>{t`Retry`}</button> : null) : null}</div>;
-  return <><StageEditor key={`${query.data.id}:${query.data.version}`} scope={scope} response={query.data} uploadFiles={uploadFiles} onSaved={setSaved} onDirtyChange={onDirtyChange} />
+  return <><StageEditor key={`${scope.actorId}:${scope.makerspaceId}:${scope.eventId}:${query.data.id}`} scope={scope} response={query.data} uploadFiles={uploadFiles} onSaved={setSaved} onDirtyChange={onDirtyChange} />
     {saved?.form_save_intents ? <FormSaveIntentsNotice actorId={scope.actorId} intents={saved.form_save_intents} /> : saved?.save_operation_id ? <SaveIntentNotice actorId={scope.actorId} operationId={saved.save_operation_id} /> : null}</>;
 }
 function StageEditor({ scope, response, uploadFiles, onSaved, onDirtyChange }: { scope: StageScope; response: StageResponse;
   uploadFiles?: UploadFormFiles; onSaved: (result: CommandResult) => void; onDirtyChange?: (dirty: boolean) => void }) {
-  const initial: FormState = { answers: Object.fromEntries(response.answers.answers.map(row => [row.id, row.value])), derivations: {}, save_choices: {}, saved_detail_versions: {} };
+  const initial = useMemo<FormState>(() => ({ answers: Object.fromEntries(response.answers.answers.map(row => [row.id, row.value])),
+    derivations: {}, save_choices: {}, saved_detail_versions: {} }), [response.answers]);
   const [value, setValue] = useState(initial);
   const [dirty, setDirty] = useState(false);
+  useEffect(() => { if (!dirty) setValue(initial); }, [dirty, initial]);
   const [discarding, setDiscarding] = useState(false);
   const mutation = useStageCommand(scope);
   const filePath = `${stagePath(scope)}/stage-forms/${response.assignment.stage_form_id}/files/`;

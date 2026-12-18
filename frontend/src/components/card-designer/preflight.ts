@@ -112,7 +112,7 @@ export function preflight(document: CardDocument, domain: CardDomain, assetColou
   }
   if (!visible(document.front).some(hasName)) {
     issues.push({ id: "no-name", severity: "warn", side: "front", layerId: null,
-      message: t`The front has no name on it. Add a Name data field or {{name}} in a text layer.` });
+      message: t`The front has no name on it. Add a Name data field or ${"{{name}}"} in a text layer.` });
   }
   if (domain === "member_cards") {
     const all = [...visible(document.front), ...(document.back_enabled ? visible(document.back) : [])];

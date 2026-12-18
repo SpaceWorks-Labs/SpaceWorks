@@ -1,3 +1,5 @@
+import { Trans } from "@lingui/react/macro";
+import { fields } from "./fieldPresentation";
 import { t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -18,8 +20,10 @@ export function useRegistrationSavedDetails(actorId: number, selector: PrefillSe
 }
 
 export function SaveDetailChoice({ fieldKey, sensitive, checked, onChange }: { fieldKey: FieldKey; sensitive: boolean; checked: boolean; onChange: (checked: boolean) => void }) {
-  return <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={checked} onChange={event => onChange(event.target.checked)} />
-    <span>{t`Save to my private details`}{sensitive ? t` (sensitive · optional)` : ""}<span className="sr-only">: {fieldKey.replace(/_/g, " ")}</span></span></label>;
+  const label = fields.find(field => field.key === fieldKey)?.label ?? (fieldKey === "resume" ? t`Résumé` : t`Saved detail`);
+  const accessibleLabel = sensitive ? t`Save ${label} to my private details (sensitive · optional)` : t`Save ${label} to my private details`;
+  return <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" aria-label={accessibleLabel} checked={checked} onChange={event => onChange(event.target.checked)} />
+    <span>{sensitive ? t`Save to my private details (sensitive · optional)` : t`Save to my private details`}</span></label>;
 }
 
 export function AgeReview({ asOfDate, value, locked, onSourceChange, onReviewed }: {
@@ -51,7 +55,7 @@ export function SaveIntentNotice({ actorId, operationId, initialStatus }: { acto
   }, [actorId, client, operationId, result.data?.state]);
   if (result.error) return <p role="status">{t`Your event submission succeeded. Saved details status is temporarily unavailable.`}</p>;
   const state = result.data?.state;
-  return <div role="status">{state === "applied" ? t`Your chosen details were saved privately.` : state === "failed" || state === "conflict" ? <>{t`Your event submission succeeded. Some saved details need review. `}<a className="underline" href="/member/account/saved-details">{t`Review saved details`}</a></> : t`Your event submission succeeded. Your chosen saved details are being updated.`}</div>;
+  return <div role="status">{state === "applied" ? t`Your chosen details were saved privately.` : state === "failed" || state === "conflict" ? <Trans>Your event submission succeeded. Some saved details need review. <a className="underline" href="/member/account/saved-details">Review saved details</a></Trans> : t`Your event submission succeeded. Your chosen saved details are being updated.`}</div>;
 }
 
 /** G/R mount once after canonical submission; each form polls its own child ID. */

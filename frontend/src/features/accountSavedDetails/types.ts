@@ -1,12 +1,13 @@
 import type { SavedVaultSavedField, SavedVaultDetailsResponse, SavedVaultExportResponse, SavedVaultIntentResponse,
-  SavedVaultPrefillSelector, SavedVaultPrefillInput, Command as WireCommand } from '../../generated/api';
+  SavedVaultPrefillSelector, SavedVaultPrefillInput, SavedVaultResumeResponse, Command as WireCommand } from '../../generated/api';
 export type FieldKey = "name" | "phone" | "institution" | "organization" | "study_level" | "country" | "skills" | "github_url" | "linkedin_url" | "portfolio_url" | "resume" | "shirt_size" | "dietary_needs" | "accessibility_needs" | "emergency_contact" | "date_of_birth";
 export type SavedValue = string | string[] | { name: string; relationship: string; phone: string } | { asset_id: number; sha256: string };
 export type SavedField = Omit<SavedVaultSavedField, 'field_key' | 'value'> & { field_key: FieldKey; value: SavedValue | null };
 export type SavedDetails = Omit<SavedVaultDetailsResponse, 'fields'> & { fields: SavedField[] };
 export type SavedCommand = WireCommand;
-export type ResumeAsset = { asset_id: number; state: "uploading" | "validating" | "ready" | "failed" | "deleting" | "deleted"; sha256: string; bytes: number; version: number; generation: number; code?: string;
-  upload?: { method: "POST"; url: string; fields: Record<string, string>; expires_at: string } };
+export type ResumeAsset = Omit<SavedVaultResumeResponse, "upload"> & Required<Pick<SavedVaultResumeResponse, "sha256" | "bytes" | "version" | "generation">> & {
+  upload?: { method: "POST"; url: string; fields: Record<string, string>; expires_at: string };
+};
 export type ExportJob = SavedVaultExportResponse;
 type EventContext = Pick<SavedVaultPrefillSelector, "event_id" | "makerspace_id">;
 export type StagePrefillContext = EventContext & { subject_kind: "stage_response"; posting_id?: never } & (

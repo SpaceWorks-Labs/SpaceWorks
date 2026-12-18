@@ -7,7 +7,7 @@ import {
   type OfflineQueue, type LoadedWork, type LocalCommand,
 } from "./offlineQueueTypes";
 import {
-  openQueueDb, withQueueLock, withReplayLock, readQueue, decodeQueue,
+  openQueueDb, withQueueLock, withReplayLock, readQueue, decodeListedQueue,
   encodeQueue, writeQueue, aad, type StoredRecord,
 } from "./offlineQueueDb";
 
@@ -78,7 +78,7 @@ export function enqueueCommand(scope: string, workId: string, draft: ReplayEnvel
     let pending = 0;
     for (const row of rows) {
       if (expired(row.expiresAt)) continue;
-      const queue = await decodeQueue(db, row);
+      const queue = await decodeListedQueue(db, row);
       pending += queue?.commands.filter((cmd) => cmd.status !== "succeeded").length ?? 0;
     }
     if (pending >= MAX_PENDING_COMMANDS) throw new Error(i18n._({ id: "offline.c8007099c2f5", message: "Queue limit reached (50). Reconnect before capturing more work." }));
@@ -124,12 +124,18 @@ export function readEvidence(scope: string, id: string) {
   }));
 }
 
-export function listQueues() {
+export function listQueues(onDiscard?: () => void) {
   return withQueueLock(() => usingDb(async (db) => {
     const rows = await requestValue(db.transaction("records").objectStore("records").getAll()) as StoredRecord[];
     await deleteScopes(db, ["records", "evidence"], rows.filter((row) => expired(row.expiresAt)).map((row) => row.scope));
-    const states = await Promise.all(rows.filter((row) => !expired(row.expiresAt)).map((row) => decodeQueue(db, row)));
-    return states.filter((state): state is OfflineQueue => state !== null);
+    const states: OfflineQueue[] = [];
+    for (const row of rows) {
+      if (expired(row.expiresAt)) continue;
+      const state = await decodeListedQueue(db, row);
+      if (state) states.push(state);
+      else onDiscard?.();
+    }
+    return states;
   }));
 }
 

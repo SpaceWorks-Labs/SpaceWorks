@@ -13,14 +13,18 @@ export function sheetLayout(sizes: Size[], gap: number): SheetLayout {
 
 /** Draw the PNG faces onto one canvas (white behind and between them) and return it as a PNG blob. */
 export async function combineFaces(faces: Blob[], gap = 60): Promise<Blob> {
-  const images = await Promise.all(faces.map((face) => createImageBitmap(face)));
-  const layout = sheetLayout(images, gap);
-  const canvas = Object.assign(window.document.createElement("canvas"), { width: layout.width, height: layout.height });
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error(t`This browser cannot draw the sheet.`);
-  context.fillStyle = "#FFFFFF";
-  context.fillRect(0, 0, layout.width, layout.height);
-  images.forEach((image, index) => context.drawImage(image, layout.at[index].x, layout.at[index].y));
-  images.forEach((image) => image.close());
-  return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(t`The sheet could not be made.`))), "image/png"));
+  const images: ImageBitmap[] = [];
+  try {
+    for (const face of faces) images.push(await createImageBitmap(face));
+    const layout = sheetLayout(images, gap);
+    const canvas = Object.assign(window.document.createElement("canvas"), { width: layout.width, height: layout.height });
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error(t`This browser cannot draw the sheet.`);
+    context.fillStyle = "#FFFFFF";
+    context.fillRect(0, 0, layout.width, layout.height);
+    images.forEach((image, index) => context.drawImage(image, layout.at[index].x, layout.at[index].y));
+    return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(t`The sheet could not be made.`))), "image/png"));
+  } finally {
+    images.forEach((image) => image.close());
+  }
 }

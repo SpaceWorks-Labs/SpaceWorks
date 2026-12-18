@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 
 import {
   bootstrapTenant,
@@ -21,6 +21,7 @@ type TenantContextValue =
     }
   | {
       mode: "single";
+      bootstrapQuery?: UseQueryResult<TenantBootstrap, Error>;
       loading: boolean;
       error: Error | null;
       bootstrap: TenantBootstrap | null;
@@ -98,6 +99,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   const error = activeQuery.error instanceof Error ? activeQuery.error : null;
   const value: TenantContextValue = {
     mode: "single",
+    bootstrapQuery: activeQuery,
     loading: activeQuery.isLoading,
     error,
     bootstrap: activeQuery.data ?? null,

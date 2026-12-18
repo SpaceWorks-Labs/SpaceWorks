@@ -41,7 +41,7 @@ export function UploadButton({ designId, kind, label, onUploaded, disabled }: {
 }
 
 export function BackgroundPicker({ designId, background, onChange, onAssetColour, readOnly }: {
-  designId: number; background: Background; onChange: (background: Background) => void;
+  designId: number; background: Background; onChange: (background: Background | ((current: Background) => Background)) => void;
   onAssetColour: (assetId: string, colour: string) => void; readOnly: boolean;
 }) {
   // An image background only enters the document once its upload is finished (an empty one cannot save).
@@ -71,7 +71,7 @@ export function BackgroundPicker({ designId, background, onChange, onAssetColour
     </div> : null}
     {background.kind === "image" && !choosingImage ? <div className="grid gap-2">
       <UploadButton designId={designId} kind="background" disabled={readOnly} label={t`Replace the image`}
-        onUploaded={(asset_id, mean) => { onAssetColour(asset_id, mean); onChange({ ...background, asset_id, fallback: mean }); }} />
+        onUploaded={(asset_id, mean) => { onAssetColour(asset_id, mean); onChange((current) => current.kind === "image" ? { ...current, asset_id, fallback: mean } : current); }} />
       <SelectInput label={t`Fit`} value={background.fit} disabled={readOnly}
         options={[{ value: "cover", label: t`Fill the card` }, { value: "contain", label: t`Show the whole image` },
           { value: "stretch", label: t`Stretch to the card` }]}
@@ -95,7 +95,7 @@ export function BackgroundPicker({ designId, background, onChange, onAssetColour
 }
 
 export function WatermarkPicker({ designId, watermark, onChange, onAssetColour, readOnly }: {
-  designId: number; watermark: Watermark; onChange: (watermark: Watermark) => void;
+  designId: number; watermark: Watermark; onChange: (watermark: Watermark | ((current: Watermark) => Watermark)) => void;
   onAssetColour: (assetId: string, colour: string) => void; readOnly: boolean;
 }) {
   const [choosingImage, setChoosingImage] = useState(false);
@@ -112,7 +112,7 @@ export function WatermarkPicker({ designId, watermark, onChange, onAssetColour, 
         onChange={(event) => onChange({ ...watermark, text: event.target.value })} /></label> : null}
     {watermark.kind === "image" || choosingImage ? <UploadButton designId={designId} kind="watermark" disabled={readOnly}
       label={watermark.asset_id ? t`Replace the image` : t`Upload an image`}
-      onUploaded={(asset_id, mean) => { onAssetColour(asset_id, mean); setChoosingImage(false); onChange({ ...watermark, kind: "image", asset_id }); }} /> : null}
+      onUploaded={(asset_id, mean) => { onAssetColour(asset_id, mean); setChoosingImage(false); onChange((current) => current.kind === watermark.kind ? { ...current, kind: "image", asset_id } : current); }} /> : null}
     {watermark.kind !== "none" ? <div className="grid grid-cols-2 gap-2">
       <NumberInput label={t`Strength`} unit="%" value={watermark.opacity_pct} min={4} max={30} step={1} disabled={readOnly}
         onChange={(opacity_pct) => onChange({ ...watermark, opacity_pct })} />

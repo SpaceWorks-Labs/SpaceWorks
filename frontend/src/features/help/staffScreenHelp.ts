@@ -9,8 +9,7 @@ export const STAFF_SCREEN_HELP: Readonly<Record<string, string>> = {
   "platform-limits": "superadmin/platform-limits",
   usage: "superadmin/platform-dashboard",
   dashboard: "space-manager/first-steps",
-  // DEEP-UX-5: the Requests hub has no article of its own yet; it opens the same daily-work article as the dashboard.
-  decisions: "space-manager/first-steps",
+  decisions: "space-manager/requests-page",
   notifications: "space-manager/notifications-and-channels",
   channels: "space-manager/notifications-and-channels",
   requests: "inventory-manager/requests-queue",

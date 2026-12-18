@@ -88,6 +88,17 @@ describe("series grant boundaries", () => {
     }, expect.anything());
     expect(update.mock.calls[0][0]).toEqual(preview.mock.calls[0][0]);
   });
+  it("displays an occurrence's own day when its zone differs from the series", () => {
+    const starts = "2026-10-15T01:30:00Z";
+    occurrences.mockReturnValue({ data: { count: 1, results: [{ id: 32, starts_at: starts,
+      status: "published", timezone_name: "America/Los_Angeles" }] } });
+    mount(["check_in"], "occurrences");
+    const label = new Intl.DateTimeFormat(navigator.language, { dateStyle: "long", timeZone: "America/Los_Angeles" }).format(new Date(starts));
+    expect(screen.getByLabelText(label)).toHaveTextContent("14");
+    expect(screen.getByRole("button", { name: name => name.includes(formatDateTime(starts, {
+      dateStyle: "medium", timeStyle: "short", timeZone: "America/Los_Angeles",
+    })) })).toBeVisible();
+  });
   it("keeps attendance grants on occurrence navigation", () => {
     const onSelectOccurrence = mount(["check_in"], "occurrences");
     expect(screen.queryByRole("button", { name: "Save future occurrences" })).not.toBeInTheDocument();
@@ -95,7 +106,7 @@ describe("series grant boundaries", () => {
     expect(screen.queryByText("Series collaborators")).not.toBeInTheDocument();
     expect(screen.queryByText("Series staff management")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Settings" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: (name) => name.includes(formatDateTime("2026-10-15T10:00:00Z")) }));
+    fireEvent.click(screen.getByRole("button", { name: (name) => name.includes(formatDateTime("2026-10-15T10:00:00Z", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })) }));
     expect(onSelectOccurrence).toHaveBeenCalledWith(31);
     expect(update).not.toHaveBeenCalled();
   });

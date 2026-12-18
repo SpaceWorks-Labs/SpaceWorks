@@ -34,13 +34,4 @@ export const listSeriesPasses = (makerspaceId: number, seriesId: number) =>
 export const buySeriesPass = (makerspaceId: number, seriesId: number, passTypeId: number, operationId: string = crypto.randomUUID()) =>
   memberRequest<{ order: TicketOrder; checkout_url: string }>(passPath(makerspaceId, seriesId), post({ pass_type_id: passTypeId }, operationId));
 
-/** Only a real web address leaves the app for checkout; anything else is never linked. */
-export function safeCheckoutUrl(url: string | null | undefined) {
-  if (!url) return null;
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.toString() : null;
-  } catch {
-    return null;
-  }
-}
+export { safeExternalUrl as safeCheckoutUrl } from "../../../lib/urlSafety";

@@ -3,7 +3,7 @@ import { Fingerprint, Smartphone } from "lucide-react";
 import { ActionControl, StatusPill } from "../../components/ui";
 import { PasswordlessMfaProof } from "./PasswordlessMfaProof";
 
-export type MfaStatus = { available: boolean; enabled: boolean; required: boolean; password_available?: boolean };
+export type MfaStatus = import("../../generated/api").MFAStatus;
 
 /**
  * The authenticator app part of the account security page: its state, the current-password
@@ -32,8 +32,8 @@ export function MfaAuthenticatorSection({ status, hasPasskey, passkeysOffered, p
       {hasPasskey ? <StatusPill label={t`Passkey saved`} tone="success" /> : null}
     </div>
     <p className="text-sm text-muted">{!available ? t`Two-step sign-in is turned off on this deployment.`
-      : enabled ? t`Your authenticator is enrolled.` : t`Add an authenticator to protect your account.`}
-      {required ? t` MFA is required for this account.` : ""}</p>
+      : enabled ? t`Your authenticator is enrolled.` : t`Add an authenticator to protect your account.`}</p>
+    {required ? <p className="text-sm text-muted">{t`MFA is required for this account.`}</p> : null}
     {mustEnrol ? <p className="rounded-xl border border-line bg-surface p-4 text-sm text-ink">
       {t`Staff need an authenticator app or a passkey before the staff console opens. Your member area keeps working meanwhile.`}</p> : null}
     {!manageable ? null : passwordAvailable ? <label className="grid gap-2 text-sm font-semibold" htmlFor="mfa-password">{t`Confirm your current password`}<input id="mfa-password" className="desk-input" type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} /></label>

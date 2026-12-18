@@ -19,6 +19,7 @@ describe("Gallery", () => {
     render(<Gallery photos={photos} label="Photos of Lab" />);
     expect(screen.getByRole("region", { name: "Photos of Lab" })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /^Open / })).toHaveLength(5);
+    expect(screen.getByRole("button", { name: "Open Room view 1" })).toHaveClass("focus-visible:outline-focus");
     expect(screen.getByText("+1")).toBeInTheDocument();
   });
 
@@ -29,11 +30,40 @@ describe("Gallery", () => {
     expect(within(dialog).getByText("Photos of Lab — 1 of 3")).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: /Next/ }));
     expect(within(dialog).getByText("Photos of Lab — 2 of 3")).toBeInTheDocument();
-    fireEvent.keyDown(within(dialog).getByText("Room view 2"), { key: "ArrowRight" });
+    const caption = within(dialog).getByText("Room view 2");
+    expect(caption).toHaveClass("[overflow-wrap:anywhere]");
+    fireEvent.keyDown(caption, { key: "ArrowRight" });
     fireEvent.keyDown(within(dialog).getByText("Room view 3"), { key: "ArrowRight" });
     expect(within(dialog).getByText("Photos of Lab — 1 of 3")).toBeInTheDocument();
     fireEvent.keyDown(within(dialog).getByText("Room view 1"), { key: "ArrowLeft" });
     expect(within(dialog).getByText("Photos of Lab — 3 of 3")).toBeInTheDocument();
+    const close = within(dialog).getByRole("button", { name: "Close dialog" });
+    close.focus();
+    fireEvent.keyDown(close, { key: "ArrowRight", altKey: true });
+    expect(dialog).toHaveAccessibleName("Photos of Lab — 3 of 3");
+    fireEvent.keyDown(close, { key: "ArrowRight" });
+    expect(dialog).toHaveAccessibleName("Photos of Lab — 1 of 3");
+  });
+
+  it("keeps the same photo open when the list reorders", () => {
+    const [first, second, third] = photos;
+    const { rerender } = render(<Gallery photos={[first, second, third]} label="Photos" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open Room view 2" }));
+    rerender(<Gallery photos={[second, first, third]} label="Photos" />);
+    const dialog = screen.getByRole("dialog", { name: "Photos — 1 of 3" });
+    expect(within(dialog).getByRole("img", { name: "Room view 2" })).toHaveAttribute("src", second.url);
+  });
+
+  it("tries a replacement image after the previous thumbnail URL failed", () => {
+    const [first] = photos;
+    const { rerender } = render(<Gallery photos={[{ ...first, caption: "" }]} label="Photos" />);
+    const opener = screen.getByRole("button", { name: "Open photo 1 of 1" });
+    const thumbnail = opener.querySelector("img")!;
+    expect(thumbnail).toHaveAttribute("src", first.url);
+    fireEvent.error(thumbnail);
+    expect(opener.querySelector("img")).toBeNull();
+    rerender(<Gallery photos={[{ ...first, caption: "", url: "/replacement.webp" }]} label="Photos" />);
+    expect(opener.querySelector("img")).toHaveAttribute("src", "/replacement.webp");
   });
 });
 

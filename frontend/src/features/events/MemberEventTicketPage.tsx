@@ -26,6 +26,7 @@ import { TicketManageActions } from "./ticketing/TicketManageActions";
 import { AddonOnlyShop } from "./ticketing/AddonOnlyShop";
 import { EventMerchLink } from "../shop/EventShopOffers";
 import { MemberEventEquipment, memberEventEquipmentEnabled } from "./MemberEventEquipment";
+import { safeExternalUrl } from "../../lib/urlSafety";
 import { PayByNotice } from "./PayByNotice";
 
 export type MemberEventTicket = Omit<import('../../generated/api').ProgrammeTicket, 'event'> & {
@@ -58,7 +59,7 @@ export function MemberEventTicketPage() {
     queryFn: () => memberRequest<MemberEventTicket>(`${base}/ticket/`),
     enabled: !restoring && !identity.error && Boolean(identity.data?.id && makerspaceId) && /^\d+$/.test(registrationId),
     retry: false, staleTime: 0, gcTime: 0, refetchOnMount: "always",
-    refetchInterval: (query) => !query.state.error && query.state.data && confirmed(query.state.data.status) ? 5000 : false,
+    refetchInterval: (query) => !query.state.error && query.state.data?.status === "registered" && query.state.data.event.status === "published" ? 5000 : false,
     refetchOnWindowFocus: true,
   });
   const download = useMutation({ mutationFn: async () => {
@@ -80,6 +81,8 @@ export function MemberEventTicketPage() {
     tenantBrand={space ? { name: spaceName, logo: space.branding?.logo_url || space.makerspace.logo_url || undefined } : undefined}
     onAuthenticated={() => { void identity.refetch(); }} />;
   const eventHasTickets = current && ["published", "completed"].includes(current.event.status);
+  const mapUrl = safeExternalUrl(current?.map_url);
+  const joinUrl = safeExternalUrl(current?.join_url);
   const canDownload = Boolean(current && eventHasTickets && current.ticket_png_available && confirmed(current.status));
   const allEvents = { label: t`All events`, href: tenantPath("events") };
   return <AppShell variant="member" compactNav="drawer" activeKey="ticket" nav={[{ key: 'events', items: [
@@ -94,19 +97,19 @@ export function MemberEventTicketPage() {
       {/* Decision 588: Retry only for an outage; "Ticket not found." and other refusals keep the nav and All events way out. */}
       {bootstrap.error ? <ErrorText message={isRetryable(bootstrap.error) ? (t`Unable to load this makerspace.`) : (bootstrap.error instanceof Error ? bootstrap.error.message : t`This content is no longer available for your access.`)} onRetry={isRetryable(bootstrap.error) ? () => { void bootstrap.refetch(); } : undefined} /> : null}
       {current ? <>
-        {eventHasTickets ? <LiveTicketState status={current.status} attendedAt={current.attended_at} /> : null}
-        <PayByNotice payBy={current.pay_by} audience="guest" />
+        {eventHasTickets ? <LiveTicketState status={current.status} attendedAt={current.attended_at} timeZone={current.event.timezone_name} /> : null}
+        <PayByNotice payBy={current.pay_by} audience="guest" timeZone={current.event.timezone_name} />
         {/* Parity D17: the space's designed ticket while the place is confirmed and not yet used. */}
         <DesignedTicket registrationId={current.registration_id} eventTitle={current.event.title}
           enabled={current.status === "registered" && canDownload && Boolean(space?.features?.includes("events.ticket_designs"))}
           fallback={<TicketCard organisation={spaceName} title={current.event.title}
           fields={[
             { label: t`When`, value: <time dateTime={current.event.starts_at}>{formatDateTime(current.event.starts_at, { dateStyle: "medium", timeStyle: "short", timeZone: current.event.timezone_name || undefined })}</time> },
-            ...(current.event.location || current.map_url ? [{ label: t`Where`, value: <span className="grid gap-1">
+            ...(current.event.location || mapUrl ? [{ label: t`Where`, value: <span className="grid gap-1">
               {current.event.location ? <span>{current.event.location}</span> : null}
-              {current.map_url ? <a className="text-brand-ink underline" href={current.map_url} target="_blank" rel="noopener noreferrer">{t`Open the map`}<span className="sr-only"> {t` (opens in a new tab)`}</span></a> : null}
+              {mapUrl ? <a className="text-brand-ink underline" href={mapUrl} target="_blank" rel="noopener noreferrer">{t`Open the map`}<span className="sr-only"> {t` (opens in a new tab)`}</span></a> : null}
             </span> }] : []),
-            ...(current.join_url ? [{ label: t`Join online`, value: <a className="break-all text-brand-ink underline" href={current.join_url} target="_blank" rel="noopener noreferrer">{current.join_url}</a> }] : []),
+            ...(joinUrl ? [{ label: t`Join online`, value: <a className="break-all text-brand-ink underline" href={joinUrl} target="_blank" rel="noopener noreferrer">{joinUrl}</a> }] : []),
             { label: t`Status`, value: <StatusBadge status={current.status} label={registrationStatusLabel(current.status)} /> },
             { label: t`Registration`, value: `#${current.registration_id}` },
           ]}
@@ -121,7 +124,7 @@ export function MemberEventTicketPage() {
           currentTicketTypeId={current.ticket_type_id ?? null} /> : null}
         {/* Decision 214: a confirmed registrant's own event equipment; hidden unless the space lends for events. */}
         {confirmed(current.status) && makerspaceId && memberEventEquipmentEnabled(space) ? <MemberEventEquipment makerspaceId={makerspaceId} registrationId={current.registration_id}
-          requestHref={tenantPath("inventory")} historyHref={tenantPath("member/loans/history")} /> : null}
+          timeZone={current.event.timezone_name} requestHref={tenantPath("inventory")} historyHref={tenantPath("member/loans/history")} /> : null}
         <RouteLink className="desk-button" href={tenantPath("member/events/history")}>{t`Your event history`}</RouteLink>
         {/* Hack-money G9: a confirmed place on an approval event may buy add-ons alone. */}
         {confirmed(current.status) && makerspaceId && space?.features?.includes("events.accepted_addons") && space.features.includes("events.addons")

@@ -13,7 +13,7 @@ const GROUPS: { id: string; title: () => string; keys: string[] }[] = [
   { id: "identity", title: () => t`Identity`, keys: ["name", "first_name", "last_name", "role", "title", "team", "email"] },
   { id: "membership", title: () => t`Membership`, keys: ["number", "plan", "unit", "unit_code", "units", "level1", "level2", "level3", "level4",
     "roles", "machine_scope", "valid_until", "member_since", "issued_on", "certifications"] },
-  { id: "event", title: () => t`Event and ticket`, keys: ["event", "track", "crew_kind", "programme", "date", "time", "venue", "price", "order"] },
+  { id: "event", title: () => t`Event and ticket`, keys: ["event", "track", "crew_kind", "programme", "date", "time", "venue", "price", "order", "ticket_type", "seat", "zone"] },
   { id: "space", title: () => t`Space`, keys: ["space", "organisation", "verify_url"] },
   { id: "optin", title: () => t`Opt-in (holder consent)`, keys: ["blood_group", "emergency_contact"] },
 ];
@@ -32,8 +32,8 @@ export function FieldsPanel({ design, document, sideName, selection, editing, va
   const available = design.fields ?? fieldsFor(design.answer_fields, design.domain === "certificate" ? undefined : design.domain);
   const byKey = new Map(available.map((field) => [field.key, field]));
   const groupList = certificate ? CERTIFICATE_GROUPS : GROUPS;
-  const used = new Set(groupList.flatMap((group) => group.keys));
-  const answers = certificate ? [] : available.filter((field) => !used.has(field.key));
+  const answerKeys = new Set(design.answer_fields?.map((field) => field.key));
+  const answers = certificate ? [] : available.filter((field) => answerKeys.has(field.key));
   const target = selection.length === 1 ? selectedLayers(side, selection)[0] : undefined;
   const insertable = target && target.kind === "text" && !target.spans?.length && !target.locked ? target : undefined;
   const add = (key: string) => editing.add(newLayer("data_field", side, document.stock, { field: key, text: `{{${key}}}` }));

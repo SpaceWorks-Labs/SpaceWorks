@@ -25,9 +25,9 @@ export function OriginalVideo({ bytes, playable, load, download, label = t`Proje
   }
   return <section aria-label={label} className="grid gap-3">
     {url ? <video controls playsInline preload="metadata" src={url} aria-label={label}
-      className="max-h-96 w-full rounded-xl border border-line bg-panel" onError={() => setFailed(true)} /> : null}
+      className="max-h-96 w-full rounded-xl border border-line bg-panel" onError={() => { setFailed(true); setUrl(null); }} /> : null}
     {!playable ? <p className="text-sm text-muted">{t`This codec needs a player on your device. Download the original video to watch it.`}</p> : null}
-    {failed ? <p role="status" className="text-sm text-muted">{t`The original video could not be loaded. You can retry or download it.`}</p> : null}
+    <p role="status" className={failed ? "text-sm text-muted" : "sr-only"}>{failed ? t`The original video could not be loaded. You can retry or download it.` : ""}</p>
     <div className="flex flex-wrap gap-3">{playable && !url ? <ActionControl action={{ label: t`Load original video`, pending,
       onClick: () => void play(), confirm: bytes >= 50 * 1024 ** 2 ? { title: t`Load this large video?`,
         message: t`The original video may use significant memory and network data.` } : undefined }} /> : null}

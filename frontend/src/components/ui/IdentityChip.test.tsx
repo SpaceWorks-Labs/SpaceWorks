@@ -1,5 +1,7 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import { expect, it } from "vitest";
+import { i18n } from "@lingui/core";
+import { generateMessageId } from "@lingui/message-utils/generateMessageId";
 import { IdentityChip } from "./IdentityChip";
 import { expectNoA11yViolations } from "../../test/axe";
 
@@ -17,6 +19,19 @@ it("shows a code with Outfit tabular numerals and an accessible identity", async
   rerender(<IdentityChip identity={{ kind: "code", code: "BOX08" }} label="Tool box" draft />);
   expect(screen.getByRole("img", { name: "Tool box" })).toHaveTextContent("BOX08");
   await expectNoA11yViolations(container);
+});
+
+it("names an unlabelled code by its value with a translated identity fallback", () => {
+  const locale = i18n.locale;
+  i18n.loadAndActivate({ locale: "fr", messages: { [generateMessageId("Identity")]: "Identité" } });
+  try {
+    const { rerender } = render(<IdentityChip identity={{ kind: "code", code: "BOX08" }} />);
+    expect(screen.getByRole("img", { name: "BOX08" })).toBeVisible();
+    rerender(<IdentityChip identity={{ kind: "code", code: "BOX08" }} label="Identity" />);
+    expect(screen.getByRole("img", { name: "Identity" })).toBeVisible();
+  } finally {
+    i18n.activate(locale);
+  }
 });
 
 it("supports date/avatar identities and a failed image without losing its accessible name", async () => {

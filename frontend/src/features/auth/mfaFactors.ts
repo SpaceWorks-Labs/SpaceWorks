@@ -27,24 +27,24 @@ export const switchLabels = (): Record<MfaFactor, string> => ({
 
 /** Title, body and field label for one factor. `legacy` keeps the pre-S-B wording. */
 export function stepCopy(challenge: MfaChallenge, factor: MfaFactor) {
-  const risk = challenge.purpose === "risk" ? t`We don't recognise this device or network, so we need one more check. ` : "";
+  const risk = challenge.purpose === "risk" ? t`We don't recognise this device or network, so we need one more check.` : "";
   if (challenge.enrollment_required) {
     return { title: t`Set up two-step sign-in`, label: t`Authenticator code`,
       body: t`Add Space Works to your authenticator app to secure this account. Staff need two-step sign-in before the staff console opens. Once you're signed in you can also add a passkey from Account security.` };
   }
   if (factor === "passkey") {
     return { title: t`Use your passkey`, label: "",
-      body: t`${risk}Confirm with the passkey on this device, or a phone or security key that holds it.` };
+      body: [risk, t`Confirm with the passkey on this device, or a phone or security key that holds it.`].filter(Boolean).join(" ") };
   }
   if (factor === "recovery") {
-    return { title: t`Use a recovery code`, label: t`Recovery code`, body: t`${risk}Enter one of the recovery codes you saved. Each code works once.` };
+    return { title: t`Use a recovery code`, label: t`Recovery code`, body: [risk, t`Enter one of the recovery codes you saved. Each code works once.`].filter(Boolean).join(" ") };
   }
   if (factor === "email_code") {
     return { title: t`Check your email`, label: t`Emailed code`,
-      body: t`${risk}We emailed you a 6-digit code. It works once and expires after 10 minutes.` };
+      body: [risk, t`We emailed you a 6-digit code. It works once.`].filter(Boolean).join(" ") };
   }
   const legacy = !challenge.factors;
   return { title: t`Enter your 6-digit code`, label: legacy ? t`Authenticator or recovery code` : t`Authenticator code`,
     body: legacy ? t`Enter the code from your authenticator app, or one of your recovery codes.`
-      : t`${risk}Enter the code from your authenticator app.` };
+      : [risk, t`Enter the code from your authenticator app.`].filter(Boolean).join(" ") };
 }

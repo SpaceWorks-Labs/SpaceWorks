@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { ArrowRight, MapPin } from "lucide-react";
 import { Link } from "react-router-dom";
+import { safeExternalUrl } from "../../../lib/urlSafety";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { identityTone } from "../../../components/ui/tones";
 import type { Makerspace } from "../../../types/inventory";
@@ -34,6 +35,7 @@ export function SpaceCard({ space, layout = "grid", headingLevel = 3 }: {
   const Heading = headingLevel === 2 ? "h2" : "h3";
   const cover = space.cover_image_url;
   const location = space.location?.trim();
+  const mapUrl = safeExternalUrl(space.map_url);
   return <article className={`sw-space-card${layout === "feature" ? " sw-space-card-feature" : ""}`} data-tone={tone}>
     <div className="sw-space-field" data-tile={cover ? undefined : tone} data-cover={cover ? "" : undefined}>
       {cover ? <img src={cover} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
@@ -49,7 +51,7 @@ export function SpaceCard({ space, layout = "grid", headingLevel = 3 }: {
       <SpaceNextEvent event={space.next_event} />
       <div className="sw-space-foot">
         {space.public_code ? <span className="sw-space-code"><span className="sr-only">{t`Space code`} </span>{space.public_code}</span> : null}
-        {space.map_url ? <a className="sw-space-map" href={space.map_url} target="_blank" rel="noopener noreferrer"
+        {mapUrl ? <a className="sw-space-map" href={mapUrl} target="_blank" rel="noopener noreferrer"
           aria-label={t`Open ${space.name} in Google Maps (new tab)`}>{t`Map`}</a> : null}
         <span className="sw-space-go" aria-hidden="true">
           {layout === "feature" ? <span>{t`Open space`}</span> : null}<ArrowRight size={20} />

@@ -28,8 +28,12 @@ export function useMemberSpace() {
 
 /** My ticket orders (G27): each order, its total, and how many of its places are claimed. */
 export function MemberOrdersPage() {
-  const { orderId } = useParams();
   const space = useMemberSpace();
+  return <TicketOrders key={`${space.makerspaceSlug}:${space.makerspaceId}`} space={space} />;
+}
+
+function TicketOrders({ space }: { space: ReturnType<typeof useMemberSpace> }) {
+  const { orderId } = useParams();
   const tenantPath = useTenantPath(space.makerspaceSlug);
   const [page, setPage] = useState(1);
   const orders = useQuery({ queryKey: [...ticketingKeys.orders(space.makerspaceId), page], enabled: Boolean(space.makerspaceId) && !orderId,

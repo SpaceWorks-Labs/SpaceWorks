@@ -1,3 +1,4 @@
+import { safeDecodeURIComponent } from "../../lib/urlSafety";
 import { t } from "@lingui/core/macro";
 
 /**
@@ -46,7 +47,7 @@ export function settingsLanding(available: readonly string[]): string {
 
 /** `#integrations` from a pre-split bookmark → the subpage that holds it, if any. */
 export function settingsSectionForHash(hash: string, available: readonly string[]): string {
-  const id = decodeURIComponent(hash.replace(/^#/, ""));
+  const id = safeDecodeURIComponent(hash.replace(/^#/, ""));
   const resolved = ALIASES[id] ?? id;
   return available.includes(resolved) ? resolved : "";
 }

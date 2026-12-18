@@ -53,7 +53,7 @@ export function LayerList({ groups = [], onGroupMeta, layers, selection, onPick,
           className="mt-1 flex flex-wrap items-center gap-1 rounded-control bg-surface px-2">
           <span aria-hidden="true" className="grid h-5 min-w-5 place-items-center rounded border border-accent-ink px-1 text-[11px] font-bold text-accent-ink">{labels[layer.group]}</span>
           <input className="desk-input m-1 min-h-11 min-w-0 flex-1" maxLength={40} aria-label={t`Name of group ${labels[layer.group]}`} disabled={readOnly}
-            defaultValue={groupRow?.name ?? ""} placeholder={t`Group ${labels[layer.group]}`}
+            key={groupRow?.name ?? ""} defaultValue={groupRow?.name ?? ""} placeholder={t`Group ${labels[layer.group]}`}
             onBlur={(event) => { if (event.target.value !== (groupRow?.name ?? "")) onGroupMeta(layer.group as string, { name: event.target.value }); }} />
           {!readOnly ? <>
             <button type="button" className={tool} aria-label={groupRow?.hidden ? t`Show group ${labels[layer.group]}` : t`Hide group ${labels[layer.group]}`}

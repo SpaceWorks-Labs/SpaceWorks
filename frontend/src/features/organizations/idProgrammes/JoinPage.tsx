@@ -47,7 +47,7 @@ export function JoinPage() {
       .finally(() => { if (active) setRestoring(false); });
     return () => { active = false; };
   }, [restoring]);
-  const base = `/public/organizations/${organizationSlug}/id-programmes/${programmeSlug}`;
+  const base = `/public/organizations/${encodeURIComponent(organizationSlug)}/id-programmes/${encodeURIComponent(programmeSlug)}`;
   const programme = useQuery({ queryKey: ["id-programme-join", organizationSlug, programmeSlug], enabled: !restoring, retry: false,
     queryFn: () => publicV1Request<PublicProgramme>(base) });
   const [answers, setAnswers] = useState<Record<string, string>>({});

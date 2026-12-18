@@ -1,3 +1,4 @@
+import { LayoutFrame } from "../../../components/layouts/LayoutFrame";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { registerOwnFirebaseWorker } from "./firebaseRegistration";
 import { t } from "@lingui/core/macro";
@@ -53,12 +54,12 @@ export function FirebaseBridgePage() {
   const unavailable = status === 403 || status === 404;
   if (config.error && !unavailable) return <ErrorBlock error={config.error} onRetry={isRetryable(config.error) ? () => { void config.refetch(); } : undefined} />;
   if (unavailable || !config.data?.configured) return <p role="alert">{t`Browser notifications are unavailable for this space.`}</p>;
-  return <main className="desk-panel grid gap-3 p-5"><h1>{t`Browser notifications`}</h1>
+  return <LayoutFrame standalone width="narrow"><div className="desk-panel grid gap-3 p-5"><h1 className="title-panel">{t`Browser notifications`}</h1>
     <p>{t`Allow notifications to receive a generic notice when your inbox changes.`}</p>
-    <button type="button" disabled={busy} onClick={() => void enable()}>{busy ? <><BoxArt size={16} mono />{t`Working…`}</> : t`Enable notifications`}</button>
-    <button type="button" disabled={busy} onClick={() => void disable()}>{t`Disable notifications for this space`}</button>
-    {message ? <p role="status">{message}</p> : null}<a href="/member">{t`Return to your account`}</a>
-  </main>;
+    <button type="button" className="desk-button-primary min-h-11 w-fit" disabled={busy} onClick={() => void enable()}>{busy ? <><BoxArt size={16} mono />{t`Working…`}</> : t`Enable notifications`}</button>
+    <button type="button" className="desk-button min-h-11 w-fit" disabled={busy} onClick={() => void disable()}>{t`Disable notifications for this space`}</button>
+    {message ? <p role="status">{message}</p> : null}<a className="desk-button-ghost min-h-11 w-fit" href="/member">{t`Return to your account`}</a>
+  </div></LayoutFrame>;
 }
 
 

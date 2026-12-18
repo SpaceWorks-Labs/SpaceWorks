@@ -1,6 +1,7 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 
-import { tenantPublicRequest } from "../../lib/api";
+import { isSurfaceOff } from "../../lib/api/errors";
+import { StructuredApiError, tenantPublicRequest } from "../../lib/api";
 
 // Mirrors `makerspaces/views_member_units_public.PublicMemberUnitsView` (parity O-B1). Only names,
 // codes and levels: never members, counts, payment instructions or archived units.
@@ -15,8 +16,12 @@ export type PublicUnits = { levels: string[]; units: PublicUnit[]; selected: Pub
 export function usePublicUnits(slug: string, code: string) {
   const query = code ? `?${new URLSearchParams({ code })}` : "";
   return useQuery({ queryKey: ["public", slug, "member-units", code], enabled: Boolean(slug), retry: false,
-    placeholderData: keepPreviousData,
-    queryFn: () => tenantPublicRequest<PublicUnits>(slug, `/public/${slug}/member-units${query}`).catch(() => null) });
+    placeholderData: (previous, previousQuery) => previousQuery?.queryKey[1] === slug ? previous : undefined,
+    queryFn: () => tenantPublicRequest<PublicUnits>(slug, `/public/${encodeURIComponent(slug)}/member-units${query}`).catch(error => {
+      if (error instanceof StructuredApiError && error.status === 404
+        && (error.code === "not_found" || !error.code || isSurfaceOff(error))) return null;
+      throw error;
+    }) });
 }
 
 /** Units in tree order (parents first), with their depth, for an indented picker. */

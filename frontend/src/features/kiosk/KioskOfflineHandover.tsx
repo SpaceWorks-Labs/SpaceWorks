@@ -34,6 +34,11 @@ export function KioskOfflineHandover({ queue, onChange, retry, acknowledge }: {
   const returning = operation.endsWith("return");
   const kits = useSuppliedKitChecklist(operation === "assign_box" ? [] : work?.kit_components ?? [], `${selected}/${operation}/${captureSession}`);
 
+  function resetCapture() {
+    setPhoto(null); setBox(""); setRemark(""); setAssetQrs(""); setError(null);
+    setCaptureSession(value => value + 1);
+  }
+
   async function capture(event: FormEvent) {
     event.preventDefault();
     if (!loaded || !work || busy || !kits.ready) return;
@@ -55,8 +60,7 @@ export function KioskOfflineHandover({ queue, onChange, retry, acknowledge }: {
         payload: operation === "assign_box" ? payload : { ...payload, kit_checklist: kits.counts },
         ...(evidence ? { evidence } : {}) } as ReplayEnvelope;
       onChange(await enqueueCommand(queue.scope, loaded.id, envelope, image));
-      setPhoto(null); setBox(""); setRemark(""); setAssetQrs("");
-      setCaptureSession((value) => value + 1);
+      resetCapture();
       void registerKioskSync().catch(() => undefined);
       retry();
     } catch (failure) { setError(failure instanceof Error ? failure.message : t`Capture failed. Nothing was queued.`); }
@@ -67,7 +71,7 @@ export function KioskOfflineHandover({ queue, onChange, retry, acknowledge }: {
     <Callout size="panel" tone="warn" lead={t`Handovers stay encrypted on this device.`} body={t`Continue only a loaded handover. Work is queued until the server confirms it, and syncs when you reconnect.`} action={{ label: t`Retry now`, onClick: retry }} />
     <FlowLayout presentation="kiosk" state={{ status: "ready" }} title={t`Queue a handover`} current="capture"
       steps={[{ key: "capture", label: t`Capture handover`, state: "current" }]} pending={busy}
-      onCancel={() => { setPhoto(null); setBox(""); setRemark(""); setAssetQrs(""); }}
+      onCancel={resetCapture}
       footer={{ next: { label: t`Queue handover`, pending: busy, pendingLabel: t`Encrypting capture…`,
         disabled: !kits.ready || !allowed.includes(operation) || (operation !== "assign_box" && !photo),
         disabledReason: !allowed.includes(operation) ? t`Choose an allowed operation.` : !kits.ready ? t`Check every kit part to continue.`
@@ -75,7 +79,7 @@ export function KioskOfflineHandover({ queue, onChange, retry, acknowledge }: {
         onClick: () => captureForm.current?.requestSubmit() } }}
       error={error ? { size: "inline", tone: "danger", lead: error } : undefined}
       work={<form ref={captureForm} className="grid gap-3" onSubmit={capture}>
-      <label className="grid gap-1 text-sm">{t`Loaded handover`}<select className="desk-input" value={selected} disabled={busy} onChange={(event) => { setSelected(event.target.value); setPhoto(null); setBox(""); setRemark(""); }}>
+      <label className="grid gap-1 text-sm">{t`Loaded handover`}<select className="desk-input" value={selected} disabled={busy} onChange={(event) => { setSelected(event.target.value); resetCapture(); }}>
         {queue.works.map((item) => <option key={item.id} value={item.id}>{item.work.display_label}</option>)}
       </select></label>
       <label className="grid gap-1 text-sm">{t`Operation`}<select className="desk-input" value={operation} disabled={busy} onChange={(event) => { setKind(event.target.value as ReplayEnvelope["kind"]); setPhoto(null); }}>

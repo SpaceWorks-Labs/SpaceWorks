@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { alignLayers, distributeLayers } from "./alignment";
 import { copyLayers, duplicateLayers, pasteLayers } from "./clipboard";
-import { duplicateLayer, MAX_LAYERS } from "./designDocument";
+import { MAX_LAYERS } from "./designDocument";
 import { doc, layer, side } from "./designerFixtures.test";
 import { boundsOf, clickSelection, groupLabels, groupLayers, pruneSelection, removeLayers, selectAll, ungroupLayers } from "./selection";
 
@@ -148,9 +148,6 @@ describe("copy, paste and duplicate", () => {
     const batch = duplicateLayers(document, "front", ["item-0", "item-1"]);
     expect(batch.document).toBe(document);
     expect(batch.ids).toEqual([]);
-    const single = duplicateLayer(document, "front", "item-0");
-    expect(single.document).toBe(document);
-    expect(single.id).toBeNull();
   });
 
   it("duplicate renames named layers", () => {
@@ -159,3 +156,4 @@ describe("copy, paste and duplicate", () => {
     expect(result.document.front.layers[1].name).toBe("Logo copy");
   });
 });
+

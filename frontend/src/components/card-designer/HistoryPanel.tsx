@@ -25,8 +25,8 @@ const REVIEW: Record<Exclude<CardRevision["review"], "">, { label: string; tone:
   rejected: { label: t`Sent back`, tone: "danger" }, withdrawn: { label: t`Withdrawn`, tone: "neutral" },
 };
 
-export function HistoryPanel({ designId, canEdit, values, prepare, onRestored, onReload }: {
-  designId: number; canEdit: boolean; values: Record<string, string>; prepare: () => Promise<number>;
+export function HistoryPanel({ designId, currentRevision, canEdit, values, prepare, onRestored, onReload }: {
+  designId: number; currentRevision: number; canEdit: boolean; values: Record<string, string>; prepare: () => Promise<number>;
   onRestored: (design: CardDesign) => void; onReload: () => void;
 }) {
   const client = useQueryClient();
@@ -59,7 +59,7 @@ export function HistoryPanel({ designId, canEdit, values, prepare, onRestored, o
   }
 
   const document = detail.data?.document;
-  const current = rows.find((item) => item.is_current)?.revision ?? null;
+  const current = currentRevision;
   const thumb = document ? fitInside(220, 150, document.front.page_width_mm, document.front.page_height_mm) : 0;
   const preview = chosen !== null ? <div className="mt-1 grid gap-2 rounded-control border border-line bg-surface p-2" aria-live="polite">
     {detail.isLoading ? <LogoLoader size={48} className="min-h-32 py-3" /> : null}
@@ -72,11 +72,11 @@ export function HistoryPanel({ designId, canEdit, values, prepare, onRestored, o
         watermark={document.watermark}
         width={thumb} label={t`Version ${chosen}, back`} /> : null}
     </div> : null}
-    {current !== null && chosen !== null && chosen !== current ? <button type="button" className="desk-button min-h-11"
+    {chosen !== null && chosen !== current ? <button type="button" className="desk-button min-h-11"
       onClick={() => setComparing([Math.min(chosen, current), Math.max(chosen, current)])}>{t`Compare with the current version`}</button> : null}
-    {canEdit && row && !row.is_current ? <button type="button" className="desk-button-primary min-h-11" disabled={pending || !document}
+    {canEdit && row && chosen !== current ? <button type="button" className="desk-button-primary min-h-11" disabled={pending || !document}
       onClick={() => setConfirming(true)}>{t`Restore this version`}</button> : null}
-    {row?.is_current ? <p className="text-xs text-muted">{t`This is the version you are editing.`}</p> : null}
+    {chosen === current ? <p className="text-xs text-muted">{t`This is the version you are editing.`}</p> : null}
   </div> : null;
   return <div className="grid gap-3">
     <div className="grid gap-1">

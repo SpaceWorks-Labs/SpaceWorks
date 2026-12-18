@@ -26,23 +26,31 @@ function useMakerspace() {
 
 type AddonKind = "reimbursement" | "stages" | "response";
 
+function positiveId(value: string | undefined): number | null {
+  if (!value || !/^\d+$/.test(value)) return null;
+  const number = Number(value);
+  return Number.isSafeInteger(number) && number > 0 ? number : null;
+}
+
 function EventAddonPage({ kind }: { kind: AddonKind }) {
   const params = useParams();
   const navigate = useNavigate();
   const space = useMakerspace();
-  const eventId = Number(params.eventId);
+  const eventId = positiveId(params.eventId);
+  const responseId = positiveId(params.responseId);
+  const stageFormId = positiveId(params.stageFormId);
   if (space.loading) return <LogoLoader label={t`Loading…`} />;
   const reimbursementOff = kind === "reimbursement" && !space.modules?.includes("event_reimbursements");
-  if (!space.makerspaceId || !Number.isSafeInteger(eventId) || reimbursementOff) return <LayoutFrame standalone width="narrow"><p role="alert">{t`This event page is unavailable here.`}</p></LayoutFrame>;
+  if (!space.makerspaceId || !eventId || (kind === "response" && !responseId) || (params.stageFormId && !stageFormId) || reimbursementOff) return <LayoutFrame standalone width="narrow"><p role="alert">{t`This event page is unavailable here.`}</p></LayoutFrame>;
   const makerspaceId = space.makerspaceId;
   const go = (suffix: string) => navigate(memberEventAddonHref(space.slug, eventId, suffix));
   const backHref = memberEventAddonHref(space.slug, eventId, "reimbursement");
   const payouts = `${space.slug ? `/m/${encodeURIComponent(space.slug)}` : ""}/member/event-payouts`;
   return <ProgrammeAccess slug={space.slug}>{user => {
     const scope = { actorId: user.id, makerspaceId, eventId };
-    if (kind === "response") return <StageForm scope={scope} responseId={Number(params.responseId)} />;
-    if (kind === "stages" && params.stageFormId && /^\d+$/.test(params.stageFormId)) return <LinkedStageForm scope={scope}
-      stageFormId={Number(params.stageFormId)} backHref={memberEventAddonHref(space.slug, eventId, "stage-forms")} />;
+    if (kind === "response" && responseId) return <StageForm scope={scope} responseId={responseId} />;
+    if (kind === "stages" && stageFormId) return <LinkedStageForm scope={scope}
+      stageFormId={stageFormId} backHref={memberEventAddonHref(space.slug, eventId, "stage-forms")} />;
     if (kind === "stages") return <StageForms scope={scope} onOpen={responseId => go(`stage-responses/${responseId}`)} />;
     if (params.view === "request") return <ReimbursementRequest scope={scope} backHref={backHref} />;
     if (params.view === "claim") return <ReimbursementClaim scope={scope} backHref={backHref} />;

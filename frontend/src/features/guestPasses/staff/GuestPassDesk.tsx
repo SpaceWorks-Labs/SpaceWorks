@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { EmptyState, ErrorText, Field, Modal, StatusPill } from "../../../components/ui";
 import { MembershipPagination } from "../../staff/MembershipPagination";
@@ -41,7 +41,9 @@ export function GuestPassDesk({ makerspaceId, dayPassesOn }: { makerspaceId: num
   const filters = { status, kind, ...(q ? { q } : {}), ...(queue.pass_id ? { id: queue.pass_id } : {}), page: String(page) };
   const roster = useQuery({ queryKey: guestKeys.roster(makerspaceId, filters), queryFn: () => guestStaffApi.roster(makerspaceId, filters) });
   const refresh = () => client.invalidateQueries({ queryKey: guestKeys.all(makerspaceId) });
-  const stamp = useMutation({ mutationFn: (passId: number) => guestStaffApi.stampWaiver(makerspaceId, passId), onSuccess: refresh });
+  const stampKey = [...guestKeys.all(makerspaceId), "stamp-waiver"];
+  const stamping = useMutationState({ filters: { mutationKey: stampKey, status: "pending", exact: true }, select: mutation => mutation.state.variables });
+  const stamp = useMutation({ mutationKey: stampKey, mutationFn: (passId: number) => guestStaffApi.stampWaiver(makerspaceId, passId), onSuccess: refresh });
   const revoke = useMutation({
     mutationFn: ({ passId, reason }: { passId: number; reason: string }) => guestStaffApi.revoke(makerspaceId, passId, reason),
     onSuccess: () => { setRevoking(null); void refresh(); void client.invalidateQueries({ queryKey: ["payments", makerspaceId] }); },
@@ -76,7 +78,7 @@ export function GuestPassDesk({ makerspaceId, dayPassesOn }: { makerspaceId: num
       {isRetryable(roster.error) ? <button type="button" className="desk-button" onClick={() => void roster.refetch()}>{t`Try again`}</button> : null}</div> : null}
     {roster.isSuccess && !rows.length ? <EmptyState message={status || kind || q ? t`No passes match these filters.` : t`No guest passes yet. Issue one, or let members bring guests.`} /> : null}
     <ul className="grid gap-3">
-      {rows.map((row) => <GuestPassRow key={row.id} row={row} stamping={stamp.isPending}
+      {rows.map((row) => <GuestPassRow key={row.id} row={row} stamping={stamping.includes(row.id)}
         onStamp={() => stamp.mutate(row.id)} onRevoke={() => { revoke.reset(); setRevoking({ pass: row, reason: "" }); }} />)}
     </ul>
     {stamp.error ? <ErrorText message={guestErrorText(stamp.error)}

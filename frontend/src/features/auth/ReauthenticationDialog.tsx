@@ -22,6 +22,7 @@ export function ReauthenticationDialog() {
   const client = useQueryClient();
   const finish = (verified: boolean) => {
     setOpen(false); setPassword(""); setCode(""); setNotice("");
+    verify.reset(); social.reset(); email.reset(); passkey.reset();
     resolveRef.current(verified);
   };
   useEffect(() => {
@@ -54,7 +55,7 @@ export function ReauthenticationDialog() {
   return <Modal open={open} onClose={() => finish(false)} busy={pending} title={t`Confirm your identity`}
     footer={<div className="flex justify-end"><button type="button" className="desk-button w-full sm:w-auto" disabled={pending} onClick={() => finish(false)}>{t`Cancel`}</button></div>}>
     <div className="grid gap-4">
-      <p className="text-sm text-muted">{t`Verify this browser session before changing permissions or credentials. Verification lasts ten minutes.`}</p>
+      <p className="text-sm text-muted">{t`Verify this browser session before changing permissions or credentials.`}</p>
       {status.isLoading ? <LogoLoader label={t`Loading verification options…`} size={48} className="min-h-16 py-3" /> : null}
       {passkeyOption ? <button type="button" className="desk-button-primary min-h-11 w-full gap-2" disabled={pending} onClick={() => passkey.mutate()}>
         <Fingerprint aria-hidden="true" size={20} />{passkey.isPending ? <><BoxArt size={16} mono />{t`Waiting for your passkey…`}</> : t`Use a passkey`}</button> : null}

@@ -3,7 +3,7 @@
 // will print. "Start print job" then queues the existing bulk_sheet job with those settings.
 import { plural, t } from "@lingui/core/macro";
 import { useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { hashKey, useQuery } from "@tanstack/react-query";
 
 import { Toggle } from "../../components/card-designer/inspectorFields";
 import { ErrorBlock } from "../../components/ui/ErrorBlock";
@@ -39,14 +39,17 @@ export function SheetPreviewDialog({ open, onClose, previewPath, jobsPath, filte
   const [paper, setPaper] = useState<SheetPaper>("a4");
   const [order, setOrder] = useState<SheetOrder>("duplex");
   const [cropMarks, setCropMarks] = useState(true);
+  const collection = ["card-sheet-preview", previewPath, filter];
   const settings = { ...filter, paper, order, crop_marks: cropMarks };
   const preview = useQuery({
-    queryKey: ["card-sheet-preview", previewPath, settings], enabled: open, retry: false, staleTime: 60_000,
-    placeholderData: keepPreviousData,
+    queryKey: [...collection, { paper, order, cropMarks }], enabled: open, retry: false, staleTime: 60_000,
+    placeholderData: (previous, query) =>
+      open && query && hashKey(query.queryKey.slice(0, -1)) === hashKey(collection) ? previous : undefined,
     queryFn: () => staffRequest<SheetPreview>(previewPath, { method: "POST", body: JSON.stringify(settings) }),
   });
   const start = useStartCardJob(jobsPath);
   const data = preview.data;
+  const paperLabel = data ? PAPER_LABEL[data.paper] : "";
   const close = () => { start.reset(); onClose(); };
   const backAlt = order === "duplex"
     ? t`The same sheet's backs, mirrored so each back lands behind its front when printed on both sides along the long edge.`
@@ -71,7 +74,7 @@ export function SheetPreviewDialog({ open, onClose, previewPath, jobsPath, filte
       {preview.isError ? <ErrorBlock error={preview.error} resource={t`sheet preview`} onRetry={isRetryable(preview.error) ? () => void preview.refetch() : undefined} /> : null}
       {data ? <div className="grid gap-3" aria-busy={preview.isFetching}>
         <p role="status" className="text-sm font-semibold text-ink">{sheetSummary(data)}
-          {data.total ? <span className="font-normal text-muted"> {t` Up to ${data.per_page} cards fit on each ${PAPER_LABEL[data.paper]} sheet.`}</span> : null}</p>
+          {data.total ? <span className="font-normal text-muted"> {plural(data.per_page, { one: `Up to # card fits on each ${paperLabel} sheet.`, other: `Up to # cards fit on each ${paperLabel} sheet.` })}</span> : null}</p>
         {data.mixed_sizes ? <p className="rounded-control border border-warn bg-warn-soft p-2 text-sm text-warn-ink">
           {t`Some cards use a different card size. They print on their own sheets, so the job has more sheets than shown here.`}</p> : null}
         <div className="grid gap-3 md:grid-cols-2">

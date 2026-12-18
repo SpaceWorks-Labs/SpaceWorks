@@ -24,13 +24,9 @@ export function HostingInvitePage() {
   }
   if (!resolve.data) {
     return <CenteredCardLayout width={480} title={t`Opening your invitation`} body="" primary={home()}
-      state={resolve.error ? { status: "error", error: errorMessage(resolve.error), onRetry: isRetryable(resolve.error) ? resolve.retry : undefined } : { status: "loading" }} />;
+      state={resolve.error ? { status: "error", error: t`Couldn't open this invitation. Try again.`, onRetry: isRetryable(resolve.error) ? resolve.retry : undefined } : { status: "loading" }} />;
   }
   return <HostingInviteForm token={token} invite={resolve.data} />;
-}
-
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : t`Couldn't open this invitation. Try again.`;
 }
 
 function HostingInviteForm({ token, invite }: { token: string; invite: HostingInvitationPreview }) {
@@ -44,7 +40,10 @@ function HostingInviteForm({ token, invite }: { token: string; invite: HostingIn
   }
 
   const org = invite.join_organization_name;
+  const inviter = invite.inviter_name;
+  const expires = formatDate(invite.expires_at);
   const errors = hostingFieldErrors(submit.error);
+  const choiceError = errors.organization_choice ? "hosting-organization-error" : undefined;
   const set = (key: HostingFormKey, value: string) => setForm((current) => ({ ...current, [key]: value }));
   const organizationName = <Field label={t`Organization name (optional)`} hint={t`The group that runs the space, if it has one.`} error={errors.new_organization_name}>
     <input className="desk-input" maxLength={200} value={form.new_organization_name} onChange={(event) => set("new_organization_name", event.target.value)} />
@@ -52,9 +51,9 @@ function HostingInviteForm({ token, invite }: { token: string; invite: HostingIn
   return <CenteredCardLayout width="wide" state={{ status: "ready" }} media={{ icon: "Building2", tone: "accent" }}
     title={t`Host your makerspace`}
     body={<div className="grid gap-3">
-      <p className="font-semibold text-ink">{t`${invite.inviter_name} invited you to host your makerspace on Space Works`}</p>
+      <p className="font-semibold text-ink">{t`${inviter} invited you to host your makerspace on Space Works`}</p>
       {invite.invite_note ? <blockquote className="border-l-2 border-accent pl-3 text-ink">{invite.invite_note}</blockquote> : null}
-      <p>{t`This invitation expires on ${formatDate(invite.expires_at)}.`}</p>
+      <p>{t`This invitation expires on ${expires}.`}</p>
       <p>{t`Check your details below. After you send them we email you a link to confirm. Details from declined requests are deleted after 90 days.`}</p>
     </div>}
     primary={{ label: t`Send request`, pending: submit.isPending, pendingLabel: t`Sending…`,
@@ -66,17 +65,17 @@ function HostingInviteForm({ token, invite }: { token: string; invite: HostingIn
       submit.mutate({ ...hostingRequestBody(form, { includeOrganization: !join }), token, organization_choice: join ? "join" : "own" });
     }}>
       <HostingRequestFields value={form} onChange={set} errors={errors} showOrganizationName={false} />
-      {org ? <fieldset className="grid gap-3">
+      {org ? <fieldset className="grid gap-3" aria-invalid={Boolean(choiceError)}>
         <legend className="mb-2 text-sm font-semibold text-ink">{t`Who owns the space`}</legend>
         <label className="flex min-h-11 items-start gap-3 rounded-xl border border-line p-4 text-sm has-checked:border-accent has-checked:bg-accent-soft">
-          <input type="radio" name="organization_choice" value="join" checked={choice === "join"} onChange={() => setChoice("join")} aria-describedby="hosting-join-help" />
+          <input type="radio" name="organization_choice" value="join" checked={choice === "join"} onChange={() => setChoice("join")} aria-describedby={choiceError ? `hosting-join-help ${choiceError}` : "hosting-join-help"} />
           <span><span className="font-semibold text-ink">{t`Join ${org}`}</span>
             <span id="hosting-join-help" className="mt-1 block text-muted">{t`Your space would be owned by ${org}, and its managers could help run it. The platform team confirms the final setup.`}</span></span>
         </label>
         <label className="flex min-h-11 items-center gap-3 rounded-xl border border-line p-4 text-sm font-semibold text-ink has-checked:border-accent has-checked:bg-accent-soft">
-          <input type="radio" name="organization_choice" value="own" checked={choice === "own"} onChange={() => setChoice("own")} />
+          <input type="radio" name="organization_choice" value="own" checked={choice === "own"} onChange={() => setChoice("own")} aria-describedby={choiceError} />
           {t`Create my own organization`}</label>
-        {errors.organization_choice ? <p className="text-xs text-danger">{errors.organization_choice}</p> : null}
+        {errors.organization_choice ? <p id={choiceError} role="alert" className="text-xs text-danger">{errors.organization_choice}</p> : null}
         {choice === "own" ? organizationName : null}
       </fieldset> : organizationName}
       {submit.error ? <p role="alert" className="text-sm text-danger">{hostingErrorText(submit.error, expired())}</p> : null}

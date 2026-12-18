@@ -39,7 +39,7 @@ export function FormBuilderV2({ value, onChange, errors = {}, context, currency,
   };
   const duplicate = (index: number) => {
     const source = value.questions[index];
-    const copy: Question = { ...structuredClone(source), id: `q-${crypto.randomUUID()}`, label: t`${source.label} (copy)`.slice(0, 200), show_if: undefined };
+    const copy: Question = { ...structuredClone(source), id: `q-${crypto.randomUUID()}`, label: t`${source.label} (copy)`.slice(0, 200), show_if: undefined, profile_field_key: undefined, printable: undefined };
     const questions = [...value.questions]; questions.splice(index + 1, 0, copy);
     onChange({ ...value, questions }); setAnnouncement(t`Question duplicated.`);
   };
@@ -58,12 +58,16 @@ export function FormBuilderV2({ value, onChange, errors = {}, context, currency,
         <button className="desk-button" type="button" aria-label={t`Move ${question.label} up`} disabled={index === 0} onClick={() => move(index, -1)}><ArrowUp size={20} aria-hidden="true" /></button>
         <button className="desk-button" type="button" aria-label={t`Move ${question.label} down`} disabled={index === value.questions.length - 1} onClick={() => move(index, 1)}><ArrowDown size={20} aria-hidden="true" /></button>
         <button className="desk-button" type="button" aria-label={t`Duplicate ${question.label}`} disabled={value.questions.length >= 50} onClick={() => duplicate(index)}><Copy size={20} aria-hidden="true" /></button>
-        <button className="desk-button-danger-outline" type="button" aria-label={t`Delete ${question.label}`} onClick={() => onChange(withoutQuestion(value, question.id))}><Trash2 size={20} aria-hidden="true" /></button>
+        <button className="desk-button-danger-outline" type="button" aria-label={t`Delete ${question.label}`} onClick={event => {
+          event.currentTarget.closest("section")?.querySelector<HTMLSelectElement>("[data-new-question-type]")?.focus();
+          onChange(withoutQuestion(value, question.id));
+          setAnnouncement(t`Question removed.`);
+        }}><Trash2 size={20} aria-hidden="true" /></button>
       </div></div>
       <QuestionEditor context={context} memberCard={memberCard} quiz={quiz} question={question} earlier={value.questions.slice(0, index)} onChange={q => onChange({ ...value, questions: value.questions.map(item => item.id === q.id ? q : item) })} />
       {errors[question.id] ? <p role="alert" className="mt-2 text-sm text-danger">{errors[question.id]}</p> : null}
     </Card></div>)}
-    <div className="flex flex-wrap items-end gap-3"><label className="grid gap-1 text-sm">{t`Question type`}<select className="desk-input" value={selectedType} onChange={e => setType(e.target.value as QuestionType)}>{available.map(item => <option key={item} value={item}>{questionTypeLabel(item)}</option>)}</select></label>
+    <div className="flex flex-wrap items-end gap-3"><label className="grid gap-1 text-sm">{t`Question type`}<select className="desk-input" data-new-question-type value={selectedType} onChange={e => setType(e.target.value as QuestionType)}>{available.map(item => <option key={item} value={item}>{questionTypeLabel(item)}</option>)}</select></label>
       <button className="desk-button" type="button" disabled={value.questions.length >= 50} onClick={() => {
         const financeFile = selectedType === "file" && context !== "stage";
         onChange({ ...value, questions: [...value.questions, { id: `q-${crypto.randomUUID()}`, type: selectedType, label: t`New question`, required: false,

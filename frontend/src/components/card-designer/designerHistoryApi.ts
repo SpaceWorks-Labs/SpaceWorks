@@ -1,33 +1,35 @@
 // Version history, "Preview as" holders, exact previews and the calibration sheet for one
-// design. Typed by hand (the generated client is not edited by feature lanes).
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+// design.
+import { useQuery } from "@tanstack/react-query";
 
+import type { CardDesignRevision, CardDesignRevisionDetail, CardDesignRevisionPage, CardHolderSample,
+  CardHolderValues as WireHolderValues } from "../../generated/api";
+import { usePaginatedQuery } from "../../lib/usePaginatedQuery";
 import { staffRequest, staffRequestBlob } from "../../lib/api";
 import type { CardDesign, CardDocument } from "./cardTypes";
 
 const base = (id: number) => `/admin/card-designs/${id}`;
 
 export type ReviewState = "pending" | "approved" | "rejected" | "withdrawn" | "";
-export type CardRevision = { revision: number; created_at: string; created_by: string; is_current: boolean;
-  is_published: boolean; review: ReviewState; layers: number };
-export type CardRevisionDetail = CardRevision & { document: CardDocument };
-export type RevisionPage = { count: number; next: string | null; previous: string | null; results: CardRevision[] };
-export type CardHolder = { id: number; kind: string; name: string; number: string; label: string; pii_masked?: boolean;
-  /** Does this holder have a ready cut-out of their current photo, and did they choose it? */ cutout?: { available: boolean; use_cutout: boolean } };
+export type CardRevision = Omit<CardDesignRevision, "review"> & { review: ReviewState };
+export type CardRevisionDetail = Omit<CardDesignRevisionDetail, "document" | "review"> & { document: CardDocument; review: ReviewState };
+export type RevisionPage = Omit<CardDesignRevisionPage, "results"> & { results: CardRevision[] };
+export type CardHolder = Omit<CardHolderSample, "cutout"> & { pii_masked?: boolean;
+  cutout?: { available: boolean; use_cutout: boolean } };
 /** One holder with every printable tag value (never the opt-in blood group or emergency contact), for the live canvas. */
-export type CardHolderValues = CardHolder & { values: Record<string, string> };
+export type CardHolderValues = CardHolder & Pick<WireHolderValues, "values">;
 export type CalibrationPaper = "a4" | "letter" | "card";
 
 export const REVISIONS_PAGE_SIZE = 24;
 export const revisionsKey = (id: number) => ["card-design-revisions", id] as const;
 
 export function useRevisions(id: number, page: number) {
-  return useQuery({ queryKey: [...revisionsKey(id), page], placeholderData: keepPreviousData,
-    queryFn: () => staffRequest<RevisionPage>(`${base(id)}/revisions?page=${page}`) });
+  return usePaginatedQuery<CardRevision>({ key: [...revisionsKey(id)], path: `${base(id)}/revisions`,
+    page, pageSize: REVISIONS_PAGE_SIZE });
 }
 
 export function useRevision(id: number, revision: number | null) {
-  return useQuery({ queryKey: [...revisionsKey(id), "detail", revision], enabled: revision !== null, staleTime: Infinity,
+  return useQuery({ queryKey: [...revisionsKey(id), "detail", revision], enabled: revision !== null,
     queryFn: () => staffRequest<CardRevisionDetail>(`${base(id)}/revisions/${revision}`) });
 }
 

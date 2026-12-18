@@ -22,10 +22,10 @@ function handoverError(error: unknown) {
 }
 
 /** Parity O-B3: cash a collector passed to the treasurer or the bank. A ledger transfer, never spending. */
-export function CashHandoverDialog({ makerspaceId, holder, onClose, onDone }: {
-  makerspaceId: number; holder: Holder; onClose: () => void; onDone: (result: CashHandoverResult) => void;
+export function CashHandoverDialog({ makerspaceId, holder, onClose, onDone, timeZone }: {
+  makerspaceId: number; holder: Holder; timeZone?: string; onClose: () => void; onDone: (result: CashHandoverResult) => void;
 }) {
-  const today = localToday();
+  const today = localToday(undefined, timeZone);
   const held = Number(holder.cash_in_hand);
   const [amount, setAmount] = useState(held > 0 ? held.toFixed(currencyExponent(holder.currency)) : "");
   const [date, setDate] = useState(today);
@@ -40,8 +40,8 @@ export function CashHandoverDialog({ makerspaceId, holder, onClose, onDone }: {
     onSuccess: onDone,
   });
   const ready = Boolean(minor && minor > 0 && !dateError && date);
-  return <Modal open onClose={() => { if (!save.isPending) onClose(); }} title={t`Cash handed over by ${holder.collector}`}>
-    <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); if (ready) save.mutate(); }}>
+  return <Modal open busy={save.isPending} onClose={() => { if (!save.isPending) onClose(); }} title={t`Cash handed over by ${holder.collector}`}>
+    <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); if (ready && !save.isPending) save.mutate(); }}>
       <p className="text-sm text-muted">{holder.cash_in_hand === ""
         ? t`The hand-over is kept in the finance ledger as a transfer, not as spending, and lowers your cash in hand.`
         : t`On record they hold ${formatMoney(holder.cash_in_hand, holder.currency)}. The hand-over is kept in the finance ledger as a transfer, not as spending, and lowers their cash in hand.`}</p>

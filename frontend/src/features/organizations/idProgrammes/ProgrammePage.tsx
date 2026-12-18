@@ -1,5 +1,6 @@
 // One programme: Members · Import · Card design · Settings, with the join link up top.
 import { t } from "@lingui/core/macro";
+import { useStatusAnnouncement } from "../../../components/ui/EmptyState";
 import { useState } from "react";
 
 import { CardDesigner } from "../../../components/card-designer/CardDesigner";
@@ -22,10 +23,14 @@ export function ProgrammePage({ programmeId, onBack, sheetImport = false }: {
 }) {
   const programme = useProgramme(programmeId);
   const [tab, setTab] = useState<TabKey>("members");
+  const [copyResult, setCopyResult] = useState<"success" | "failure" | null>(null);
+  const copyMessage = copyResult === "success" ? t`Join link copied.`
+    : copyResult === "failure" ? t`Could not copy the join link. Select and copy it manually.` : undefined;
+  const copyRole = useStatusAnnouncement(copyMessage);
   if (programme.isLoading) return <LogoLoader size={48} className="min-h-64 py-3" />;
   if (programme.isError || !programme.data) return <ErrorBlock error={programme.error} resource={t`programme`} onRetry={isRetryable(programme.error) ? () => void programme.refetch() : undefined} />;
   const row = programme.data;
-  const joinPath = `/o/${row.organization_slug}/ids/${row.slug}`;
+  const joinPath = `/o/${encodeURIComponent(row.organization_slug)}/ids/${encodeURIComponent(row.slug)}`;
   const tabs = [{ key: "members", label: t`Members`, count: row.counts.all }, ...(row.can_manage ? [{ key: "import", label: t`Import` }] : []),
     { key: "design", label: t`Card design` }, ...(row.can_manage ? [{ key: "settings", label: t`Settings` }] : [])];
   return <div className="grid gap-4">
@@ -38,9 +43,14 @@ export function ProgrammePage({ programmeId, onBack, sheetImport = false }: {
       </div>
       {row.status === "active" && row.registration_open ? <div className="grid gap-1 rounded-control border border-line bg-panel p-3 text-sm">
         <span className="font-semibold text-ink">{t`Join link`}</span>
-        <code className="break-all text-xs text-muted">{window.location.origin}{joinPath}</code>
+        <input aria-label={t`Join link`} className="desk-input text-xs" readOnly value={`${window.location.origin}${joinPath}`} onFocus={event => event.currentTarget.select()} />
         <button type="button" className="desk-button-ghost min-h-11 w-fit"
-          onClick={() => void navigator.clipboard?.writeText(`${window.location.origin}${joinPath}`)}>{t`Copy link`}</button>
+          onClick={async () => {
+            setCopyResult(null);
+            try { await navigator.clipboard.writeText(`${window.location.origin}${joinPath}`); setCopyResult("success"); }
+            catch { setCopyResult("failure"); }
+          }}>{t`Copy link`}</button>
+        {copyMessage ? <p role={copyRole} className="text-sm text-muted">{copyMessage}</p> : null}
       </div> : <p className="text-sm text-muted">{row.can_manage ? t`Joining is closed. Open it in Settings.` : t`Joining is closed.`}</p>}
     </div>
     <ProgrammeArchivedBanner programme={row} />
@@ -58,7 +68,7 @@ function ProgrammeDesign({ programmeId, makerspaceId, canManage }: { programmeId
   if (design.isError || !design.data) return <ErrorBlock error={design.error} resource={t`card design`} onRetry={() => { void design.refetch(); }} />;
   return <div className="grid gap-4">
     {canManage ? <ProgrammeApproval programmeId={programmeId} /> : null}
-    <CardDesigner designId={design.data.id} makerspaceId={makerspaceId} canEdit={design.data.can_edit} title={t`Programme card design`} />
+    <CardDesigner key={design.data.id} designId={design.data.id} makerspaceId={makerspaceId} canEdit={design.data.can_edit} title={t`Programme card design`} />
   </div>;
 }
 

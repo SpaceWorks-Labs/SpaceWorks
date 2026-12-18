@@ -1,4 +1,5 @@
-import { formatLocale } from "../../lib/format";
+import { useOptionalTenant } from "../../lib/tenant";
+import { formatDateTime } from "../../lib/format";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Check, Clock } from "lucide-react";
 import { useDelight, useReducedMotion } from "./DelightProvider";
@@ -10,10 +11,12 @@ export function safeHaptic() {
 }
 
 /** completedAt must come from the persisted workflow, never a pending mutation. */
-export function PassState({ value, title, children, haptics = false, accent = true }: {
-  value: PersistedPassState; title: string; children?: ReactNode; haptics?: boolean; accent?: boolean;
+export function PassState({ value, title, children, haptics = false, accent = true, timeZone }: {
+  value: PersistedPassState; title: string; children?: ReactNode; haptics?: boolean; accent?: boolean; timeZone?: string;
 }) {
-  const { enabled } = useDelight();
+  const tenant = useOptionalTenant();
+  const { enabled, timeZone: showingZone } = useDelight();
+  const zone = timeZone ?? showingZone ?? tenant?.bootstrap?.makerspace.timezone;
   const reduced = useReducedMotion();
   const completed = value.state === "completed";
   const identity = completed ? value.completedAt : null;
@@ -28,7 +31,7 @@ export function PassState({ value, title, children, haptics = false, accent = tr
     <div key={identity} className={`flex items-center gap-3 border-t border-dashed border-line p-5 ${completed && enabled && !reduced && changed ? "sw-delight-pass" : ""}`}>
       {completed ? <Check aria-hidden="true" size={20} /> : <Clock aria-hidden="true" size={20} />}
       <div><p className={accent ? "font-accent text-lg font-medium" : "font-medium"} aria-live="polite" aria-atomic="true">{value.label}</p>
-        {completed ? <time className="text-sm text-muted" dateTime={value.completedAt}>{new Date(value.completedAt).toLocaleString(formatLocale())}</time> : null}</div>
+        {completed ? <time className="text-sm text-muted" dateTime={value.completedAt}>{formatDateTime(value.completedAt, { dateStyle: "medium", timeStyle: "short", timeZone: zone })}</time> : null}</div>
     </div>
   </section>;
 }

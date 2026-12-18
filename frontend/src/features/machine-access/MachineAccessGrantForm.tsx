@@ -16,7 +16,8 @@ export function MachineAccessGrantForm({ makerspaceId, targets, fixed, preselect
   fixed?: string; preselected?: Candidate[]; onDone?: () => void;
 }) {
   const client = useQueryClient();
-  const [target, setTarget] = useState(fixed ?? "");
+  const [target, setTarget] = useState("");
+  const effectiveTarget = fixed ?? target;
   const [search, setSearch] = useState("");
   const [chosen, setChosen] = useState<Candidate[]>(preselected);
   const [expires, setExpires] = useState("");
@@ -24,7 +25,7 @@ export function MachineAccessGrantForm({ makerspaceId, targets, fixed, preselect
   const candidates = useQuery({ queryKey: accessKeys.candidates(makerspaceId, search), queryFn: () => findCandidates(makerspaceId, search), enabled: search.trim().length > 0 });
   const save = useMutation({
     mutationFn: () => {
-      const [kind, id] = target.split(":");
+      const [kind, id] = effectiveTarget.split(":");
       return grantAccess(makerspaceId, { member_ids: chosen.map(row => row.user_id), expires_at: expires ? accessEndIso(expires) : null, note,
         ...(kind === "machine" ? { machine_id: Number(id) } : { machine_type_id: Number(id) }) });
     },
@@ -56,7 +57,7 @@ export function MachineAccessGrantForm({ makerspaceId, targets, fixed, preselect
       <label className="grid gap-1 text-sm">{t`Access ends (optional)`}<input className="desk-input" type="date" value={expires} onChange={event => setExpires(event.target.value)} /></label>
       <label className="grid gap-1 text-sm">{t`Note (optional)`}<input className="desk-input" maxLength={1000} value={note} onChange={event => setNote(event.target.value)} /></label>
     </div>
-    <button className="desk-button-primary w-fit" disabled={!target || !chosen.length || save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Give access`}</button>
+    <button className="desk-button-primary w-fit" disabled={!effectiveTarget || !chosen.length || save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Give access`}</button>
     {save.data?.failed.length ? <p role="alert" className="text-sm text-danger">{t`Some members could not be given access: ${save.data.failed.map(row => row.detail).join(" ")}`}</p> : null}
     {save.error instanceof Error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}
   </form>;

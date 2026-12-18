@@ -29,7 +29,7 @@ export function useBookingWebsiteMutation(tenant: number, id: number) {
 export function usePublicBookingResource(slug: string, token: string) {
   return useQuery({ queryKey: ["public-booking-resource", slug, token], staleTime: 0, gcTime: 0,
     enabled: Boolean(slug && token),
-    queryFn: () => tenantPublicRequest<PublicBookingResource>(slug, `/public/${slug}/spaces/${token}/`),
+    queryFn: () => tenantPublicRequest<PublicBookingResource>(slug, `/public/${encodeURIComponent(slug)}/spaces/${encodeURIComponent(token)}/`),
     retry: (count, error) => !(error instanceof StructuredApiError && error.status < 500) && count < 2,
   });
 }

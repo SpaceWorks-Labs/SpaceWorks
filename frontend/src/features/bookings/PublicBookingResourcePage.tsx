@@ -1,12 +1,11 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { PublicDetailLayout, PublicLayout } from "../../components/layouts";
 import { PageMetadata } from "../../components/PageMetadata";
 import type { QueryState } from "../../components/ui";
 import { useTenant, useTenantPath } from "../../lib/tenant";
 import { useTenantBranding } from "../../lib/useTenantBranding";
-import { getAccessToken, refreshAccessToken } from "../../lib/api";
+import { useMemberSession } from "../shop/useShopSpace";
 import { publicPageChrome } from "../inventory/PublicPageChrome";
 import { formatSlug } from "../inventory/PublicInventoryParts";
 import { useTenantBootstrap } from "../inventory/usePublicInventory";
@@ -33,16 +32,7 @@ export function PublicBookingResourcePage() {
   const brandStyle = useTenantBranding(bootstrap);
   const showPrice = chargesOn(bootstrap, "bookings"); // #184: free bookings show no price
   const displayName = bootstrap?.branding.display_name || bootstrap?.makerspace.name || formatSlug(tenantSlug) || t`Makerspace`;
-  const [session, setSession] = useState<"restoring" | "authenticated" | "anonymous">(() => getAccessToken() ? "authenticated" : "restoring");
-  useEffect(() => {
-    let active = true;
-    if (!getAccessToken()) {
-      void refreshAccessToken().then((restored) => {
-        if (active) setSession(restored ? "authenticated" : "anonymous");
-      }).catch(() => { if (active) setSession("anonymous"); });
-    }
-    return () => { active = false; };
-  }, []);
+  const [session, setSession] = useMemberSession();
   // A canonical tenant-prefixed link on a single-site installation stays tenant-bound.
   const valid = tenant.mode !== "single" || !slug || slug === tenant.slug;
   const query = usePublicBookingResource(valid ? tenantSlug : "", resourceToken);

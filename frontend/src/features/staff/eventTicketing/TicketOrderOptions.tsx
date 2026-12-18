@@ -1,5 +1,8 @@
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { LogoLoader } from "../../../components/LogoLoader";
+import { ErrorBlock, PagePager } from "../../../components/ui";
+import { useUrlListState } from "../../../lib/useUrlListState";
 import { useEventTicketing, useTicketTypeChanges, type StaffTicket, type TicketOrderFields as OrderFields } from "../eventTicketingApi";
 import { panelField, panelInput, panelRow } from "../eventPanelStyles";
 
@@ -7,13 +10,19 @@ type OrderTicket = StaffTicket & Partial<OrderFields>;
 
 function OptionsRow({ ticket, eventId, disabled }: { ticket: OrderTicket; eventId: number; disabled: boolean }) {
   const { update } = useTicketTypeChanges(eventId);
+  const submitting = useRef(false);
   const [values, setValues] = useState<OrderFields>({ tier_group: ticket.tier_group ?? "", tier_rank: ticket.tier_rank ?? 0,
     pricing_mode: ticket.pricing_mode ?? "fixed", min_amount: ticket.min_amount ?? "0.00", seats_per_ticket: ticket.seats_per_ticket ?? 1,
     is_hidden: ticket.is_hidden ?? false, min_quantity: ticket.min_quantity ?? 1, per_order_limit: ticket.per_order_limit ?? 0 });
   const set = <K extends keyof OrderFields>(key: K, value: OrderFields[K]) => setValues(current => ({ ...current, [key]: value }));
   return <li className={`${panelRow} grid`}>
     <form className="grid w-full gap-3 sm:grid-cols-2" aria-label={t`Order options for ${ticket.name}`}
-      onSubmit={event => { event.preventDefault(); update.mutate({ id: ticket.id, patch: values }); }}>
+      onSubmit={event => {
+        event.preventDefault();
+        if (disabled || submitting.current) return;
+        submitting.current = true;
+        update.mutate({ id: ticket.id, patch: values }, { onSettled: () => { submitting.current = false; } });
+      }}>
       <p className="font-semibold text-ink sm:col-span-2">{ticket.name}</p>
       <label className={panelField}>{t`Tier group`}<input className={panelInput} value={values.tier_group} disabled={disabled} onChange={event => set("tier_group", event.target.value)} /></label>
       <label className={panelField}>{t`Tier order`}<input className={panelInput} type="number" min="0" value={values.tier_rank} disabled={disabled} onChange={event => set("tier_rank", Number(event.target.value))} /></label>
@@ -32,9 +41,14 @@ function OptionsRow({ ticket, eventId, disabled }: { ticket: OrderTicket; eventI
 
 /** G29: tiers, pay-what-you-want, group tickets, hidden tickets and quantity rules per ticket type. */
 export function TicketOrderOptions({ eventId, disabled = false }: { eventId: number; disabled?: boolean }) {
-  const { rows } = useEventTicketing<OrderTicket>(eventId, "ticket-types", 1);
-  if (!rows.data?.results.length) return <p className="text-sm text-muted">{t`Add a ticket type first.`}</p>;
-  return <ul className="grid gap-3" aria-label={t`Ticket order options`}>
-    {rows.data.results.map(ticket => <OptionsRow key={ticket.id} ticket={ticket} eventId={eventId} disabled={disabled} />)}
-  </ul>;
+  const { page, setPage } = useUrlListState({ page: "1" }, "ticket-options-");
+  const { rows } = useEventTicketing<OrderTicket>(eventId, "ticket-types", page);
+  return <div className="grid gap-3">
+    {rows.isLoading ? <LogoLoader label={t`Loading ticket types…`} size={48} className="min-h-16 py-3" />
+      : rows.isError ? <ErrorBlock error={rows.error} resource={t`ticket types`} onRetry={() => { void rows.refetch(); }} />
+      : rows.data?.results.length ? <ul className="grid gap-3" aria-label={t`Ticket order options`}>
+        {rows.data.results.map(ticket => <OptionsRow key={ticket.id} ticket={ticket} eventId={eventId} disabled={disabled} />)}
+      </ul> : <p className="text-sm text-muted">{page === 1 ? t`Add a ticket type first.` : t`No ticket types on this page.`}</p>}
+    <PagePager page={page} setPage={setPage} count={rows.data?.count} disabled={rows.isFetching} />
+  </div>;
 }

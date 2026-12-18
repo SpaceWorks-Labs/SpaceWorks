@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 
+import { readSession } from "../../lib/safeStorage";
 import { ErrorBlock } from "../../components/ui";
 import { CONNECTABLE } from "./channelCatalog";
 import { useEndpoints, useOAuthReturn, usePreferences, useVerifyChallenge } from "./channelsApi";
@@ -33,7 +34,7 @@ export function MyNotificationSettings({ makerspaceId, member = false }: { maker
   const [search, setSearch] = useSearchParams();
   const handled = useRef(false);
   const state = search.get("state");
-  const isInstall = !member && !!state && sessionStorage.getItem(slackInstallKey(makerspaceId)) === state;
+  const isInstall = !member && !!state && readSession(slackInstallKey(makerspaceId)) === state;
   const returned = useOAuthReturn(makerspaceId, isInstall ? null : state, member);
   const challengeId = returned.data?.oauth_return.challenge_id;
   useEffect(() => {

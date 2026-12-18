@@ -1,7 +1,8 @@
 import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { Field } from "../../components/ui";
+import { ErrorText, Field } from "../../components/ui";
+import { isRetryable } from "../../lib/api/errors";
 import { StructuredApiError } from "../../lib/api";
 import { eventUseKeys, fetchLink, saveLink, type UseKind } from "./api";
 
@@ -30,7 +31,11 @@ export function StaffEventLink({ makerspaceId, kind, id }: { makerspaceId: numbe
       client.setQueryData(key, data);
       for (const queryKey of staleLists(makerspaceId, kind, id)) void client.invalidateQueries({ queryKey });
     } });
-  if (link.isError) return <p role="status" className="text-sm text-muted">{t`Only machine-time bookings, sessions and jobs can be logged for an event.`}</p>;
+  if (link.isError) {
+    const retryable = isRetryable(link.error);
+    return <ErrorText message={retryable ? t`Could not load the event link. Try again.` : t`This event link is unavailable for your access.`}
+      onRetry={retryable ? () => { void link.refetch(); } : undefined} />;
+  }
   if (!link.data) return null;
   const { event, options, locked } = link.data;
   return <div className="grid gap-2">

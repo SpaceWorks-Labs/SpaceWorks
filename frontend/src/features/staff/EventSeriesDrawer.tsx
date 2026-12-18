@@ -1,4 +1,5 @@
 import { formatDateTime } from "../../lib/format";
+import { formatEventDateTime } from "../events/formatEventDateTime";
 import { plural, t } from "@lingui/core/macro";
 import { SeriesGuestList } from "./eventProgramme/SeriesGuestList";
 import { SeriesInvitesPanel } from "./eventProgramme/SeriesInvitesPanel";
@@ -129,7 +130,7 @@ export function EventSeriesDrawer({ seriesId, makerspaceId, onClose, onSelectOcc
           {occurrences.isLoading ? <LogoLoader size={48} className="min-h-24 py-3" /> : null}
           {occurrences.error ? <ErrorText resource={t`occurrences`} onRetry={isRetryable(occurrences.error) ? () => { void occurrences.refetch(); } : undefined} /> : null}
           {occurrences.data && !occurrences.data.results.length ? <EmptyState message={t`No occurrences on this page.`} /> : null}
-          <div className="mt-3 grid gap-3">{occurrences.data?.results.map(row => <ListRow key={row.id} title={formatDateTime(row.starts_at)} identity={{ kind: "date", date: row.starts_at }} draft={row.status === "draft"} onClick={() => onSelectOccurrence(row.id)} right={<StatusBadge domain="event" status={row.status} label={opsStatusLabel(row.status)} />} />)}</div>
+          <div className="mt-3 grid gap-3">{occurrences.data?.results.map(row => <ListRow key={row.id} title={formatEventDateTime(row.starts_at, row.timezone_name || query.data?.recurrence_timezone)} identity={{ kind: "date", date: row.starts_at, timeZone: row.timezone_name || query.data?.recurrence_timezone || undefined }} draft={row.status === "draft"} onClick={() => onSelectOccurrence(row.id)} right={<StatusBadge domain="event" status={row.status} label={opsStatusLabel(row.status)} />} />)}</div>
           {occurrences.data ? <Pagination page={occurrencePage} count={occurrences.data.count} pageSize={EVENT_SERIES_PAGE_SIZE} totalPages={Math.ceil(occurrences.data.count / EVENT_SERIES_PAGE_SIZE)} onChange={setOccurrencePage} disabled={occurrences.isFetching} /> : null}
         </section> : null}
         {access.manager ? <>

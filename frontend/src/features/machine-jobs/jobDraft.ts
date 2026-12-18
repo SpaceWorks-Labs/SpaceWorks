@@ -4,7 +4,7 @@ import type { PublicFilamentPool } from "../printing/publicApi";
 import type { JobSubmitBody, JobType } from "./types";
 
 export type JobDraft = {
-  title: string; description: string; sourceLink: string; copies: number; neededBy: string;
+  title: string; description: string; sourceLink: string; copies: number | string; neededBy: string;
   ownMaterial: boolean; materialNote: string; material: string; color: string; poolId: string; grams: string; settings: string;
   eventId: string; consumables: EntryValues; intake: IntakeValues; acks: { pickup: boolean; failure: boolean; content: boolean };
 };
@@ -24,7 +24,8 @@ export function todayIso(now = new Date()) {
 /** What still blocks the details step, in words; empty when it is complete. */
 export function detailsProblem(draft: JobDraft, type: JobType | undefined, intake: TypeIntake | undefined, now = new Date()) {
   if (!draft.title.trim()) return "Give your job a title.";
-  if (!Number.isInteger(draft.copies) || draft.copies < 1 || draft.copies > 999) return "Copies must be between 1 and 999.";
+  const copies = Number(draft.copies);
+  if (!Number.isInteger(copies) || copies < 1 || copies > 999) return "Copies must be between 1 and 999.";
   if (draft.neededBy && draft.neededBy < todayIso(now)) return "The needed-by date can't be in the past.";
   if (draft.sourceLink.trim() && !/^https?:\/\/\S+$/i.test(draft.sourceLink.trim())) return "The source link must start with http:// or https://.";
   if (type && !type.is_printer) {
@@ -42,7 +43,7 @@ export function submitBody(type: JobType, draft: JobDraft, fileIds: number[], in
   pools: PublicFilamentPool[] | undefined): JobSubmitBody {
   const base: JobSubmitBody = {
     queue_id: type.queue_id, title: draft.title.trim(), description: trimmed(draft.description), source_link: trimmed(draft.sourceLink),
-    file_ids: fileIds, copies: draft.copies, needed_by: draft.neededBy || undefined, own_material: draft.ownMaterial,
+    file_ids: fileIds, copies: Number(draft.copies), needed_by: draft.neededBy || undefined, own_material: draft.ownMaterial,
     material_note: draft.ownMaterial ? trimmed(draft.materialNote) : undefined,
     event_id: draft.eventId ? Number(draft.eventId) : undefined,
     ...(type.consumables?.length && entriesPayload(type.consumables, draft.consumables).length ? { consumable_estimates: entriesPayload(type.consumables, draft.consumables) } : {}),

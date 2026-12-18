@@ -54,7 +54,7 @@ export function JobRequestPage() {
   const { types, type, step, draft, submit } = flow;
 
   if (tenant.mode === "central" && bootstrapQuery.isLoading) return <LogoLoader label={t`Loading…`} size={48} className="min-h-16 py-3" />;
-  if (tenant.mode === "central" && bootstrapQuery.isError) return <ErrorBlock error={bootstrapQuery.error} onRetry={isRetryable(bootstrapQuery.error) ? () => { void bootstrapQuery.refetch(); } : undefined} />;
+  if (bootstrapQuery.isError) return <ErrorBlock error={bootstrapQuery.error} onRetry={isRetryable(bootstrapQuery.error) ? () => { void bootstrapQuery.refetch(); } : undefined} />;
   if (!available) return <div role="status">{t`Online machine requests aren't available here. Ask space staff for help.`}</div>;
 
   if (member.signedOut) return <div style={brandStyle}><MemberAuthPanel makerspaceSlug={makerspaceSlug}

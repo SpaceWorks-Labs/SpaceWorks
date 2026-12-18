@@ -1,4 +1,5 @@
-import { formatDateTime } from "../../lib/format";
+import { formatNumber } from "../../lib/format";
+import { formatEventDateTime } from "../events/formatEventDateTime";
 import { t } from "@lingui/core/macro";
 import { StatusBadge, StatusPill } from "../../components/ui";
 import { DateChip } from "../../components/ui/DateChip";
@@ -18,7 +19,7 @@ function eventStatusLabel(status: string) {
 
 /** Capacity 0 and null both mean "no cap" on the API. */
 export function eventCapacityLabel(capacity: number | null) {
-  return capacity ? String(capacity) : t`Unlimited`;
+  return capacity ? formatNumber(capacity) : t`Unlimited`;
 }
 
 export function eventActionLabel(event: PublicEventDetail) {
@@ -26,22 +27,24 @@ export function eventActionLabel(event: PublicEventDetail) {
   return event.registration_requires_approval ? t`Apply` : event.availability === "Full" ? t`Join waitlist` : t`Register`;
 }
 
-export function registrationClosedLabel(event: PublicEventDetail) {
-  return t`Registration closed${event.effective_registration_cutoff_at ? ` · ${formatDateTime(event.effective_registration_cutoff_at)}` : ""}`;
+function registrationClosedLabel(event: PublicEventDetail, timeZone: string) {
+  return event.effective_registration_cutoff_at
+    ? t`Registration closed · ${formatEventDateTime(event.effective_registration_cutoff_at, timeZone)}` : t`Registration closed`;
 }
 
 // `showPrice` is false when event charges are off in this space (#184): no price line at all.
-type Props = { event: PublicEventDetail; href: string; time: string; calendarPending: boolean; calendarError?: string; onCalendar: () => void; showPrice?: boolean };
+type Props = { event: PublicEventDetail; href: string; timeZone: string; calendarPending: boolean; calendarError?: string; onCalendar: () => void; showPrice?: boolean };
 
 /** One public event: cover, status, description, price, capacity and availability, then the two actions. */
-export function PublicEventCard({ event, href, time, calendarPending, calendarError, onCalendar, showPrice = true }: Props) {
+export function PublicEventCard({ event, href, timeZone, calendarPending, calendarError, onCalendar, showPrice = true }: Props) {
+  const time = `${formatEventDateTime(event.starts_at, timeZone)} – ${formatEventDateTime(event.ends_at, timeZone)}`;
   return <article id={`event-${event.public_token}`} tabIndex={-1} className="min-w-0">
     <div className="desk-panel grid gap-4 overflow-hidden">
       {/* Decorative: the title already names the event. */}
       {event.image_url ? <img src={event.image_url} alt="" loading="lazy" className="h-44 w-full object-cover sm:h-52" /> : null}
       <div className={`grid gap-4 px-5 pb-5 ${event.image_url ? "" : "pt-5"}`}>
         <div className="flex flex-wrap items-start gap-4">
-          <DateChip date={event.starts_at} />
+          <DateChip date={event.starts_at} timeZone={timeZone} />
           <div className="min-w-0 flex-1">
             <h3 className="break-words"><RouteLink className="title-section hover:underline" href={href}>{event.title}</RouteLink></h3>
             <p className="mt-1 break-words text-sm text-muted"><time dateTime={event.starts_at}>{time}</time>{event.location ? ` · ${event.location}` : ""}</p>
@@ -49,7 +52,7 @@ export function PublicEventCard({ event, href, time, calendarPending, calendarEr
           <div className="flex flex-wrap gap-2">
             {event.audience_label ? <StatusPill label={event.audience_label} tone="info" /> : null}
             <StatusBadge status={event.status} domain="event" label={eventStatusLabel(event.status)} />
-            <StatusPill label={event.registration_open ? event.availability : registrationClosedLabel(event)}
+            <StatusPill label={event.registration_open ? event.availability : registrationClosedLabel(event, timeZone)}
               tone={event.registration_open ? event.availability === "Full" ? "warn" : "success" : "neutral"} />
           </div>
         </div>

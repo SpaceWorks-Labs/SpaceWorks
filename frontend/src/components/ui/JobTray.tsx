@@ -1,23 +1,37 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { LoaderCircle } from "lucide-react";
 import { Modal } from "./Modal";
 import { useQuery } from "@tanstack/react-query";
 import { staffRequest } from "../../lib/api";
 import { dismissJob, jobRunning, jobStore, updateJob, type TrayJob } from "./jobStore";
-import { isRetryable } from "../../lib/api/errors";
+import { isRetryable, StructuredApiError } from "../../lib/api/errors";
 
 function useJobStatus(job: TrayJob, poll = true) {
+  const failures = useRef(0);
   const query = useQuery({ queryKey: ["job-tray", job.session, job.key],
     queryFn: async ({ signal }) => {
-      const result = await staffRequest<{ status: string } | { id: string; status: string }[]>(job.endpoint, { signal });
-      const row = Array.isArray(result) ? result.find(value => String(value.id) === job.collectionId) : result;
-      if (!row) throw new Error(t`Job unavailable. Open its source panel to refresh the list.`);
-      return row;
+      try {
+        const result = await staffRequest<{ status: string } | { id: string; status: string }[]>(job.endpoint, { signal });
+        const row = Array.isArray(result) ? result.find(value => String(value.id) === job.collectionId) : result;
+        if (!row) throw new StructuredApiError(404, { code: "job_unavailable" });
+        failures.current = 0;
+        return row;
+      } catch (error) {
+        if (!signal.aborted && isRetryable(error)) failures.current += 1;
+        throw error;
+      }
     },
-    enabled: poll && jobRunning(job.status), retry: false,
-    refetchInterval: state => poll && jobRunning(state.state.data?.status ?? job.status) ? 2000 : false });
+    enabled: poll && jobRunning(job.status), retry: false, retryOnMount: false,
+    refetchOnWindowFocus: query => !query.state.error || isRetryable(query.state.error),
+    refetchOnReconnect: query => !query.state.error || isRetryable(query.state.error),
+    refetchInterval: ({ state }) => {
+      if (!poll || !jobRunning(state.data?.status ?? job.status) || (state.error && !isRetryable(state.error))) return false;
+      const backoff = Math.min(30_000, 2000 * 2 ** failures.current);
+      const retryAfter = state.error instanceof StructuredApiError ? state.error.retryAfterSeconds : undefined;
+      return Math.max(backoff, (retryAfter ?? 0) * 1000);
+    } });
   useEffect(() => { if (query.data?.status) updateJob(job.key, query.data.status, job.session); }, [job.key, job.session, query.data?.status]);
   return query;
 }
@@ -25,7 +39,7 @@ function jobStatusLabel(status: string) {
   return ({ pending: t`Pending`, queued: t`Queued`, running: t`Running`, building: t`Building`, promoting: t`Promoting`,
     succeeded: t`Done`, completed: t`Done`, ready: t`Ready`, available: t`Ready`, failed: t`Failed`, cancelled: t`Cancelled`,
     expired: t`Expired` } as Record<string, string>)[status]
-    ?? status.replace(/_/g, " ");
+    ?? t`Unknown status`;
 }
 function JobPoller({ job }: { job: TrayJob }) { useJobStatus(job); return null; }
 function JobStatus({ job, poll = true }: { job: TrayJob; poll?: boolean }) {

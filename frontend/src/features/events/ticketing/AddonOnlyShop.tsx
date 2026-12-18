@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { safeExternalUrl } from "../../../lib/urlSafety";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShoppingBag } from "lucide-react";
@@ -42,7 +43,8 @@ export function AddonOnlyShop({ makerspaceSlug, makerspaceId, publicToken, order
     onSuccess: result => {
       key.current = null;
       void client.invalidateQueries({ queryKey: ticketingKeys.orders(makerspaceId) });
-      window.location.assign(result.checkout_url || ordersHref(result.order.id));
+      const url = safeExternalUrl(result.checkout_url);
+      window.location.assign(url ?? ordersHref(result.order.id));
     },
     onError: error => {
       if (error instanceof StructuredApiError && error.code === "price_changed") clearQuote();

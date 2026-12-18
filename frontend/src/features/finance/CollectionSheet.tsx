@@ -18,9 +18,9 @@ const open = (row: SheetRow) => !row.result || row.result.outcome === "failed";
  * cash/UPI/cheque payment in one go. Each row is its own offline settlement on the server, so a bad row never
  * blocks the rest, and with the two-person check on, every row still waits for a second person.
  */
-export function CollectionSheet({ makerspaceId, makerChecker }: { makerspaceId: number; makerChecker: boolean }) {
+export function CollectionSheet({ makerspaceId, makerChecker, timeZone }: { makerspaceId: number; makerChecker: boolean; timeZone?: string }) {
   const client = useQueryClient();
-  const today = localToday();
+  const today = localToday(undefined, timeZone);
   const counter = useRef(0);
   const nextKey = () => (counter.current += 1);
   const [defaults, setDefaults] = useState({ method: "cash", date: today });
@@ -42,7 +42,7 @@ export function CollectionSheet({ makerspaceId, makerChecker }: { makerspaceId: 
   const change = (key: number, patch: Partial<SheetRow>) =>
     setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch, result: undefined } : row)));
   const record = useMutation({
-    mutationFn: (sent: SheetRow[]) => collectionApi.recordSheet(makerspaceId, sent.map((row) => toInput(row, today))),
+    mutationFn: (sent: SheetRow[]) => collectionApi.recordSheet(makerspaceId, sent.map((row) => toInput(row, today, undefined, timeZone))),
     onSuccess: (data: CollectionSheetResponse, sent) => {
       const byKey = new Map(sent.map((row, index) => [row.key, data.results.find((result) => result.index === index)]));
       setRows((current) => current.map((row) => (byKey.has(row.key) ? { ...row, result: byKey.get(row.key) } : row)));

@@ -6,6 +6,7 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
+import { RouteLink } from "../../components/ui/RouteLink";
 import { ErrorBlock, Field, Modal } from "../../components/ui";
 import { getAccessToken, refreshAccessToken, staffRequest } from "../../lib/api";
 import { isRetryable, NetworkError, StructuredApiError } from "../../lib/api/errors";
@@ -49,8 +50,8 @@ export function VerifyStaffPanel({ token, onChanged }: { token: string; onChange
       {facts.map(([label, value]) => <div key={label} className="grid gap-0.5"><dt className="text-xs text-muted">{label}</dt><dd className="font-medium text-ink">{value}</dd></div>)}
     </dl>
     <div className="flex flex-wrap gap-2">
-      <a className="desk-button min-h-11" href={data.member_url}>
-        {has("renew") || has("record_payment") ? t`Open member to renew or record a payment` : t`Open member`}</a>
+      {/^\/(?![\/\\])[^\\\s]*$/.test(data.member_url) ? <RouteLink className="desk-button min-h-11" href={data.member_url}>
+        {has("renew") || has("record_payment") ? t`Open member to renew or record a payment` : t`Open member`}</RouteLink> : null}
       {revokeAction && data.card_state !== "revoked" ? <button type="button" className="desk-button-danger min-h-11" onClick={() => setRevoking(true)}>{t`Revoke card`}</button> : null}
     </div>
     <Modal open={revoking} onClose={() => setRevoking(false)} title={t`Revoke this card?`} busy={revoke.isPending}

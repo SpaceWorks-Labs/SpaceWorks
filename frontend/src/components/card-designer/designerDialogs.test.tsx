@@ -8,7 +8,8 @@ import { SheetPreviewDialog } from "../../features/cards/SheetPreviewDialog";
 import type { CardDesign, CardTemplate } from "./cardTypes";
 import { doc, layer } from "./designerFixtures.test";
 import { HistoryPanel } from "./HistoryPanel";
-import { TemplateGallery } from "./TemplateGallery";
+import { NumberingPanel } from "./NumberingPanel";
+import { StudioTemplates } from "./StudioTemplates";
 
 const api = vi.hoisted(() => ({ staffRequest: vi.fn(), staffRequestBlob: vi.fn() }));
 vi.mock("../../lib/api", async (original) => ({ ...(await original<typeof import("../../lib/api")>()), ...api }));
@@ -37,13 +38,14 @@ describe("template gallery", () => {
       throw new Error(`unexpected ${path}`);
     });
     const onAdopt = vi.fn();
-    wrap(<TemplateGallery design={design} values={{ name: "Priya Raman" }} onAdopt={onAdopt} onError={vi.fn()} />);
+    wrap(<StudioTemplates design={{ ...design, has_unpublished_changes: true }} values={{ name: "Priya Raman" }} onAdopt={onAdopt} flush={async () => {}} revision={() => 5} />);
     fireEvent.click(screen.getByRole("button", { name: /templates/i }));
     expect(await screen.findByRole("img", { name: "Classic, light, front" })).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: "Classic, dark, front" })).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "Dark" }));
     expect(await screen.findByRole("img", { name: "Classic, dark, front" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Use Bold" }));
+    expect(api.staffRequest.mock.calls.some(([path]) => String(path).endsWith("/reset"))).toBe(false);
     fireEvent.click(await screen.findByRole("button", { name: "Replace the draft" }));
     await waitFor(() => expect(onAdopt).toHaveBeenCalledWith(expect.objectContaining({ revision: 6 })));
     const reset = api.staffRequest.mock.calls.find((call) => String(call[0]).endsWith("/reset"))!;
@@ -70,7 +72,7 @@ describe("version history", () => {
     mockHistory(() => ({ ...design, revision: 7 }));
     const prepare = vi.fn(async () => 5);
     const onRestored = vi.fn();
-    wrap(<HistoryPanel designId={1} canEdit values={{ name: "Priya" }} prepare={prepare} onRestored={onRestored} onReload={vi.fn()} />);
+    wrap(<HistoryPanel designId={1} currentRevision={5} canEdit values={{ name: "Priya" }} prepare={prepare} onRestored={onRestored} onReload={vi.fn()} />);
     const row = await screen.findByRole("button", { name: /version 3/i });
     expect(within(row).getByText("Published")).toBeInTheDocument();
     expect(within(screen.getByRole("button", { name: /version 5/i })).getByText("Current")).toBeInTheDocument();
@@ -88,7 +90,7 @@ describe("version history", () => {
   it("shows the conflict message and offers to load the other version on 409", async () => {
     mockHistory(() => { throw new StructuredApiError(409, { detail: "Changed" }); });
     const onReload = vi.fn();
-    wrap(<HistoryPanel designId={1} canEdit values={{ name: "Priya" }} prepare={async () => 5} onRestored={vi.fn()} onReload={onReload} />);
+    wrap(<HistoryPanel designId={1} currentRevision={5} canEdit values={{ name: "Priya" }} prepare={async () => 5} onRestored={vi.fn()} onReload={onReload} />);
     fireEvent.click(await screen.findByRole("button", { name: /version 3/i }));
     await screen.findByRole("img", { name: "Version 3, front" });
     fireEvent.click(screen.getByRole("button", { name: "Restore this version" }));
@@ -100,11 +102,49 @@ describe("version history", () => {
 
   it("hides restore for people who cannot edit", async () => {
     mockHistory(() => design);
-    wrap(<HistoryPanel designId={1} canEdit={false} values={{}} prepare={async () => 5} onRestored={vi.fn()} onReload={vi.fn()} />);
+    wrap(<HistoryPanel designId={1} currentRevision={5} canEdit={false} values={{}} prepare={async () => 5} onRestored={vi.fn()} onReload={vi.fn()} />);
     fireEvent.click(await screen.findByRole("button", { name: /version 3/i }));
     await screen.findByRole("img", { name: "Version 3, front" });
     expect(screen.queryByRole("button", { name: "Restore this version" })).toBeNull();
   });
+});
+
+
+it("compares revisions from later pages with the design's current revision", async () => {
+  const latest = { revision: 5, created_at: "2026-11-05T10:00:00Z", created_by: "Asha", is_current: true, is_published: false, review: "", layers: 3 };
+  const older = { ...latest, revision: 3, is_current: false };
+  api.staffRequest.mockImplementation(async (path: string) => {
+    if (path.includes("/revisions?page=1")) return { count: 26, next: "2", previous: null, results: [latest] };
+    if (path.includes("/revisions?page=2")) return { count: 26, next: null, previous: "1", results: [older] };
+    if (path.endsWith("/revisions/3")) return { ...older, document: doc([layer()]) };
+    throw new Error(`unexpected ${path}`);
+  });
+  wrap(<HistoryPanel designId={1} currentRevision={5} canEdit={false} values={{}} prepare={async () => 5} onRestored={vi.fn()} onReload={vi.fn()} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Next" }));
+  fireEvent.click(await screen.findByRole("button", { name: /version 3/i }));
+  expect(screen.getByRole("button", { name: "Compare with the current version" })).toBeVisible();
+});
+
+it("lists space template summaries without requesting a document for every card", async () => {
+  const rows = Array.from({ length: 30 }, (_, index) => ({ source: "space", id: index + 10, name: `Template ${index + 1}` }));
+  api.staffRequest.mockImplementation(async (path: string) => {
+    if (path.endsWith("/templates")) return [];
+    if (path.includes("/admin/makerspaces/1/card-templates")) return rows;
+    throw new Error(`unexpected ${path}`);
+  });
+  wrap(<StudioTemplates design={design} makerspaceId={1} values={{ name: "Asha" }} open
+    onAdopt={vi.fn()} flush={async () => {}} revision={() => 5} />);
+  fireEvent.click(screen.getByRole("radio", { name: "This space" }));
+  expect(await screen.findByRole("button", { name: "Use Template 1" })).toBeVisible();
+  expect(screen.getAllByRole("button", { name: /^Use Template / })).toHaveLength(24);
+  expect(api.staffRequest.mock.calls.filter(([path]) => String(path).startsWith("/admin/card-templates/"))).toHaveLength(0);
+});
+
+it("shows the prefix of a live numbering scheme with no pattern", async () => {
+  api.staffRequest.mockResolvedValue({ default: { prefix: "DEMO-", pattern: "", draft_prefix: "DEMO-", draft_pattern: "",
+    title_id: null, published_at: "2026-12-01T00:00:00Z", pending: false, preview: [] }, titles: [] });
+  wrap(<NumberingPanel makerspaceId={1} titleId={null} canEdit={false} />);
+  expect(await screen.findByText("Live now: DEMO-")).toBeVisible();
 });
 
 describe("sheet preview", () => {
@@ -217,13 +257,4 @@ it("retries a version comparison read without retrying a version refusal", async
   expect(olderCalls).toBe(2);
 });
 
-it("offers Retry on the font catalogue outage and shows the empty result", async () => {
-  const { FontPicker } = await import("./FontPicker");
-  api.staffRequest.mockRejectedValueOnce(new StructuredApiError(503, { code: "service_unavailable", detail: "The font catalogue is unavailable." }))
-    .mockResolvedValueOnce({ count: 0, results: [] });
-  wrap(<FontPicker designId={design.id} family="Outfit" weight={400} onChange={vi.fn()} />);
-  fireEvent.click(screen.getByRole("button", { name: "Outfit" }));
-  expect(await screen.findByText("The font catalogue is unavailable.")).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-  expect(await screen.findByText("No fonts match this search.")).toBeVisible();
-});
+

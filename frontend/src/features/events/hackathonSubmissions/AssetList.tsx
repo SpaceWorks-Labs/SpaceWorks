@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { memberRequest, memberRequestBlob, memberRequestBlobWithHeaders } from "../../../lib/api";
 import { ActionControl, Card } from "../../../components/ui";
@@ -24,11 +24,13 @@ export function AssetList({ scope, assetIds, publicIds, onConsent, onRemove, dis
   onReadinessChange?: (ready: boolean, issue: string) => void;
   onConsent: (id: number, value: boolean) => void; onRemove: (id: number) => void;
 }) {
+  const [downloadFailure, setDownloadFailure] = useState<{ scope: string; id: number }>();
+  const scopeKey = JSON.stringify(submissionKey(scope));
   const queries = useQueries({ queries: assetIds.map(id => ({
     queryKey: [...submissionKey(scope), "asset", id],
     queryFn: () => memberRequest<Asset>(`${teamBase(scope)}assets/${id}/`),
-    retry: false, refetchInterval: (query: { state: { data: Asset | undefined } }) =>
-      ["ready", ...FAILED].includes(query.state.data?.state ?? "") ? false : 2000,
+    retry: false, refetchInterval: (query: { state: { data: Asset | undefined; status: string } }) =>
+      query.state.status === "error" || ["ready", ...FAILED].includes(query.state.data?.state ?? "") ? false : 2000,
   })) });
   const ready = queries.every(query => query.data?.state === "ready" && !query.error);
   const failed = queries.find(query => query.data && FAILED.includes(query.data.state))?.data;
@@ -45,9 +47,14 @@ export function AssetList({ scope, assetIds, publicIds, onConsent, onRemove, dis
     {assetIds.map((id, index) => {
       const asset = queries[index].data;
       const name = asset?.filename || t`Project file`;
-      const save = () => { void download(id, asset).catch(() => queries[index].refetch()); };
+      const save = () => {
+        setDownloadFailure(undefined);
+        void download(id, asset).catch(() => setDownloadFailure({ scope: scopeKey, id }));
+      };
       return <Card key={id}><div className="grid gap-3">
       <p className="break-all text-sm text-ink">{name} · {queries[index].isError ? <span role="status">{t`Status unavailable`}</span> : asset?.state ? <span role="status">{assetStateLabel(asset.state)}</span> : <BoxSpinner label={t`Loading…`} size={16} />}</p>
+      {queries[index].isError ? <ActionControl action={{ label: t`Refresh file status`, onClick: () => void queries[index].refetch() }} /> : null}
+      {downloadFailure?.scope === scopeKey && downloadFailure.id === id ? <p role="alert" className="text-sm text-danger">{t`The file could not be downloaded.`}</p> : null}
       <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" disabled={disabled} checked={publicIds.includes(id)}
         onChange={event => onConsent(id, event.target.checked)} />{t`Allow this file in the published project gallery`}</label>
       <div className="flex flex-wrap gap-3"><ActionControl action={{ label: t`Download ${name}`, disabled: asset?.state !== "ready", onClick: save }} />

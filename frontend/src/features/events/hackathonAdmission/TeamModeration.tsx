@@ -5,7 +5,7 @@ import { ConfirmDialog, Modal } from '../../../components/ui';
 import type { Team } from './types';
 
 type Member = Team['members'][number];
-const nameOf = (member: Member) => member.profile?.display_name || t`Team member`;
+
 
 /**
  * C3 roster: everyone sees who is on the team and who leads it; the leader can hand the team over or remove a member
@@ -13,26 +13,29 @@ const nameOf = (member: Member) => member.profile?.display_name || t`Team member
  */
 export function TeamRoster({ team, pending, onHandover, onRemove }: { team: Team; pending: boolean;
   onHandover: (memberId: number) => void; onRemove: (memberId: number) => void }) {
-  const [confirm, setConfirm] = useState<{ kind: 'handover' | 'remove'; member: Member } | null>(null);
+  const [confirm, setConfirm] = useState<{ kind: 'handover' | 'remove'; member: Member; name: string } | null>(null);
   const canHandover = team.allowed_actions.includes('handover'), canRemove = team.allowed_actions.includes('remove_member');
   return <>
     <h2 className="title-section">{t`Team roster`}</h2>
-    <ul className="grid gap-2">{team.members.map(member => { const leader = member.member_id === team.leader_member_id;
+    <ul className="grid gap-2">{team.members.map((member, index) => {
+      const leader = member.member_id === team.leader_member_id;
+      const ordinal = index + 1;
+      const name = member.profile?.display_name || t`Teammate ${ordinal}`;
       return <li key={member.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-3 text-sm text-ink">
         <span className="flex min-w-0 items-center gap-2">
-          {member.profile?.url ? <a className="truncate underline" href={member.profile.url}>{member.profile.display_name || t`Public member profile`}</a> : <span className="truncate">{t`Team member`}</span>}
+          {member.profile?.url ? <a className="truncate underline" href={member.profile.url}>{name}</a> : <span className="truncate">{name}</span>}
           {leader ? <span className="inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-xs font-semibold"><Crown aria-hidden="true" className="size-3" />{t`Leader`}</span> : null}
         </span>
         {!leader && (canHandover || canRemove) ? <span className="flex flex-wrap gap-2">
           {canHandover ? <button type="button" className="desk-button inline-flex min-h-11 items-center gap-2" disabled={pending}
-            onClick={() => setConfirm({ kind: 'handover', member })}><Crown aria-hidden="true" className="size-4" />{t`Make leader…`}</button> : null}
+            aria-label={t`Make leader: ${name}`} onClick={() => setConfirm({ kind: 'handover', member, name })}><Crown aria-hidden="true" className="size-4" />{t`Make leader…`}</button> : null}
           {canRemove ? <button type="button" className="desk-button-danger-outline inline-flex min-h-11 items-center gap-2" disabled={pending}
-            onClick={() => setConfirm({ kind: 'remove', member })}><UserMinus aria-hidden="true" className="size-4" />{t`Remove…`}</button> : null}
+            aria-label={t`Remove: ${name}`} onClick={() => setConfirm({ kind: 'remove', member, name })}><UserMinus aria-hidden="true" className="size-4" />{t`Remove…`}</button> : null}
         </span> : null}
       </li>; })}</ul>
     <ConfirmDialog open={!!confirm} pending={pending} onCancel={() => setConfirm(null)}
       tone={confirm?.kind === 'remove' ? 'danger' : 'default'}
-      title={confirm?.kind === 'remove' ? t`Remove ${confirm ? nameOf(confirm.member) : ''} from the team?` : t`Make ${confirm ? nameOf(confirm.member) : ''} the leader?`}
+      title={confirm?.kind === 'remove' ? t`Remove ${confirm.name} from the team?` : t`Make ${confirm?.name ?? ""} the leader?`}
       message={confirm?.kind === 'remove' ? t`They leave the team but keep their place at the event, and can join another team.`
         : t`They take over the team's invitations, roster and submission. You stay on the team as a member. They are notified.`}
       confirmLabel={confirm?.kind === 'remove' ? t`Remove member` : t`Hand over`}

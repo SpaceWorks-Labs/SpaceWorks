@@ -12,10 +12,10 @@ export function ResultCard({ result }: { result: PublicToolLoanResult }) {
         {result.items.map((item) => item.product_name).join(", ") || t`Tool loan`}
       </h2>
       <div className="mt-3 space-y-2">
-        {result.items.map((item) => (
+        {result.items.map((item, index) => (
           <div
             className="flex items-center justify-between gap-3 rounded-lg border border-line bg-panel text-ink px-3 py-2 text-sm"
-            key={item.product_name}
+            key={`${index}-${item.product_name}`}
           >
             <span className="min-w-0 break-words">{item.product_name}</span>
             <span className="shrink-0 tabular-nums font-semibold">x{item.quantity}</span>

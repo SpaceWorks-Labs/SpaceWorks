@@ -1,7 +1,7 @@
 // Pure geometry and colour helpers for the Card Studio's backgrounds, overlays, images, masks and
 // shadows. The TypeScript twin of the server's plan (spec sections 2-7): every rule here has the
 // same formula in apps/card_designs/studio_plan.py, so a browser preview matches the printed card.
-import type { GradientSpec, GradientStop, MaskShape, Outline, Shadow } from "./cardTypes";
+import type { GradientSpec, GradientStop, MaskShape, Outline } from "./cardTypes";
 
 export const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 /** Working raster of the server (300 dpi) in pixels per millimetre. */
@@ -90,7 +90,6 @@ export function imageFrameStyle(fit: "cover" | "contain" | "stretch", zoom = 1, 
     objectPosition: `${fx}% ${fy}%`, transformOrigin: `${fx}% ${fy}%`, transform: z === 1 ? undefined : `scale(${z})` };
 }
 
-/** Radius a rounded mask uses: `radius_mm`, else 14 % of the shorter side. */
 /** Twin of studio_geometry.mask_radius: the layer's own radius (0 = square corners), else 14 % of the shorter side. */
 export const roundedRadius = (w: number, h: number, radius: number | null | undefined) =>
   Math.min(typeof radius === "number" && Number.isFinite(radius) ? Math.max(0, radius) : Math.min(w, h) * 0.14, w / 2, h / 2);
@@ -112,29 +111,6 @@ export function maskCss(mask: MaskShape | "square" | undefined, w: number, h: nu
   }
 }
 
-/** `drop-shadow` filter for raster layers (sigma = blur / 2, like the server's Gaussian). */
-export function shadowFilter(shadow: Shadow | null | undefined, px: number) {
-  if (!shadow || shadow.opacity_pct <= 0) return undefined;
-  return `drop-shadow(${shadow.dx_mm * px}px ${shadow.dy_mm * px}px ${shadow.blur_mm / 2 * px}px ${rgbaCss(shadow.colour, shadow.opacity_pct)})`;
-}
-
-/** CSS text-shadow: a 9-sample stack in spirit; the browser's blur stands in for it. */
-export function textShadowCss(shadow: Shadow | null | undefined, px: number) {
-  if (!shadow || shadow.opacity_pct <= 0) return undefined;
-  return `${shadow.dx_mm * px}px ${shadow.dy_mm * px}px ${Math.min(2, shadow.blur_mm) * px}px ${rgbaCss(shadow.colour, shadow.opacity_pct)}`;
-}
-
-/** Sticker outline: stacked drop-shadows trace the alpha silhouette at `width` mm in every direction. */
-export function outlineFilter(outline: Outline | null | undefined, px: number) {
-  if (!outline || outline.width_mm <= 0) return undefined;
-  const r = outline.width_mm * px;
-  const steps = 12;
-  return Array.from({ length: steps }, (_v, i) => {
-    const angle = (2 * Math.PI * i) / steps;
-    return `drop-shadow(${(Math.cos(angle) * r).toFixed(2)}px ${(Math.sin(angle) * r).toFixed(2)}px 0 ${outline.colour})`;
-  }).join(" ");
-}
-
 /** Pixels the server dilates a cut-out's alpha by for a sticker outline. */
 export const outlinePx = (outline: Outline | null | undefined) => (outline ? Math.round(outline.width_mm * PX_PER_MM) : 0);
 
@@ -144,7 +120,6 @@ export function paintedBox(box: Box, outline: Outline | null | undefined): Box {
   return { x: box.x - w, y: box.y - w, w: box.w + 2 * w, h: box.h + 2 * w };
 }
 
-/** Start and end of a linear gradient across a w x h box, CSS angle convention (0deg = up); twin of `gradient_line`. */
 /** Vertices of a polygon shape in its box, top-left origin, 3 decimals: the twin of studio_geometry.polygon_points. */
 export function polygonPoints(shape: string, w: number, h: number): [number, number][] {
   let points: [number, number][];
@@ -162,6 +137,7 @@ export function polygonPoints(shape: string, w: number, h: number): [number, num
 
 export const POLYGON_SHAPES = ["triangle", "diamond", "hexagon", "star"] as const;
 
+/** Start and end of the gradient across the box, using the CSS angle convention. */
 export function gradientLine(angleDeg: number, w: number, h: number) {
   const angle = (angleDeg * Math.PI) / 180;
   const dx = Math.sin(angle), dy = -Math.cos(angle);

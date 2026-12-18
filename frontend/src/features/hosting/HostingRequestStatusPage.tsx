@@ -42,18 +42,19 @@ export function HostingRequestStatusPage() {
   const request = open.data;
   if (!request) {
     return <CenteredCardLayout width={480} title={t`Opening your request`} body="" primary={home()}
-      state={open.error ? { status: "error", error: open.error instanceof Error ? open.error.message : t`Couldn't open this request. Try again.`, onRetry: isRetryable(open.error) ? open.retry : undefined } : { status: "loading" }} />;
+      state={open.error ? { status: "error", error: t`Couldn't open this request. Try again.`, onRetry: isRetryable(open.error) ? open.retry : undefined } : { status: "loading" }} />;
   }
   const statuses = STATUS();
   const status = statuses[request.status] ?? statuses.invited;
+  const { rejection_reason: reason, changes_note: changes } = request;
   if (editing && token && request.editable) return <HostingResubmitFlow token={token} request={request} onDone={() => { setEditing(false); open.retry(); }} />;
   return <CenteredCardLayout width={480} state={{ status: "ready" }} media={{ icon: "Building2", tone: status.tone }}
     eyebrow={t`Hosting request`} title={request.space_name}
     body={<div role="status" className="grid gap-3">
       <span><StatusPill label={status.label} tone={status.tone} /></span>
       <p className="text-ink">{status.copy}</p>
-      {request.status === "rejected" && request.rejection_reason ? <p><span className="font-semibold text-ink">{t`Reason: `}</span>{request.rejection_reason}</p> : null}
-      {request.status === "changes_requested" && request.changes_note ? <p className="whitespace-pre-wrap"><span className="font-semibold text-ink">{t`What to change: `}</span>{request.changes_note}</p> : null}
+      {request.status === "rejected" && reason ? <p>{t`Reason: ${reason}`}</p> : null}
+      {request.status === "changes_requested" && changes ? <p className="whitespace-pre-wrap">{t`What to change: ${changes}`}</p> : null}
       {request.editable ? <button type="button" className="desk-button-primary justify-self-start" onClick={() => setEditing(true)}>{t`Update and resubmit`}</button> : null}
     </div>}
     content={<dl className="grid gap-2 text-sm">

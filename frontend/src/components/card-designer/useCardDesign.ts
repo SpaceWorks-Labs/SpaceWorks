@@ -1,7 +1,7 @@
 // The working copy of one design: undo/redo (50 whole-document snapshots), autosave
 // debounced 900 ms with compare-and-swap, and a conflict state when someone else saved.
 import { t } from "@lingui/core/macro";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { StructuredApiError } from "../../lib/api";
@@ -32,6 +32,7 @@ export function useCardDesign(design: CardDesign, canEdit: boolean) {
   const conflicted = useRef(false);
   const adoption = useRef(0);
   const timer = useRef<number | null>(null);
+  const mounted = useRef(true);
 
   const clearTimer = useCallback(() => {
     if (timer.current !== null) window.clearTimeout(timer.current);
@@ -62,10 +63,12 @@ export function useCardDesign(design: CardDesign, canEdit: boolean) {
         try {
           const saved = await saveDesign(design.id, snapshot, revision.current);
           if (generation !== adoption.current) return false;
+          const recovery = readDeviceDraft(design.id, revision.current);
           revision.current = saved.revision;
           persisted.current = snapshot;
           client.setQueryData(designKey(design.id), saved);
-          clearDeviceDraft(design.id);
+          if (recovery && latest.current !== snapshot) writeDeviceDraft(design.id, saved.revision, latest.current);
+          else clearDeviceDraft(design.id);
           setDeviceDraft(null);
           setError(null);
           setStatus(latest.current === snapshot ? "saved" : "pending");
@@ -106,7 +109,22 @@ export function useCardDesign(design: CardDesign, canEdit: boolean) {
     timer.current = window.setTimeout(() => void save(), SAVE_DELAY_MS);
   }, [clearTimer, save]);
 
-  useEffect(() => clearTimer, [clearTimer]);
+  const saveOnLeave = useEffectEvent((pageHide: boolean) => {
+    if (!canEdit || conflicted.current || latest.current === persisted.current) return;
+    if (pageHide) writeDeviceDraft(design.id, revision.current, latest.current);
+    void save();
+  });
+  useEffect(() => {
+    mounted.current = true;
+    const onPageHide = () => saveOnLeave(true);
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      mounted.current = false;
+      window.removeEventListener("pagehide", onPageHide);
+      if (timer.current !== null) saveOnLeave(false);
+      clearTimer();
+    };
+  }, [clearTimer]);
 
   // Offer a device copy only while its base still matches the current server revision.
   const deviceDraft = canEdit && storedDraft?.revision === design.revision && storedDraft.revision === revision.current
@@ -121,7 +139,7 @@ export function useCardDesign(design: CardDesign, canEdit: boolean) {
   }, [design.id, design.revision]);
 
   const update = useCallback((change: (current: CardDocument) => CardDocument, record = true) => {
-    if (!canEdit) return;
+    if (!mounted.current || !canEdit) return;
     const previous = latest.current;
     const next = change(previous);
     if (next === previous) return;

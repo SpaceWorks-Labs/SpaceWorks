@@ -10,7 +10,7 @@ import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 
 const CHAT_CHANNELS = ["whatsapp", "sms"] as const;
 type ChatChannel = typeof CHAT_CHANNELS[number];
-type OptIn = { makerspace_name: string; technician_name: string; has_phone: boolean; telegram_start: string;
+type OptIn = { makerspace_name: string; technician_name: string; has_phone: boolean; telegram_start: string | null;
   consent: { email: boolean; telegram: boolean; whatsapp: boolean; sms: boolean } };
 
 /**
@@ -56,7 +56,9 @@ export function TechnicianOptInPage() {
           {data.consent[channel] ? t`${labels[channel]} (agreed)` : labels[channel]}</label>)}
         {channelError ? <p id="technician-channel-error" role="alert" className="text-sm text-danger">{channelError}</p> : null}
       </fieldset> : <p className="text-sm text-muted">{t`The space has no phone number for you, so only Telegram and email are possible.`}</p>}
-      <p className="text-sm">{t`For Telegram, send `}<span className="code-text">{data.telegram_start}</span> {data.consent.telegram ? t` to the space's Telegram bot (done).` : t` to the space's Telegram bot.`}</p>
+      {data.consent.telegram ? <p className="text-sm">{t`You agreed to receive repair requests on Telegram.`}</p> : null}
+      {data.telegram_start ? <p className="text-sm">{t`For Telegram, send `}<span className="code-text">{data.telegram_start}</span> {t` to the space's Telegram bot.`}</p> : null}
+      {!data.consent.telegram && !data.telegram_start ? <p className="text-sm">{t`Ask the space for a fresh link to opt in to Telegram.`}</p> : null}
       {agreedList ? <p role="status" className="text-sm text-success-ink">{t`Thanks, you agreed to ${agreedList}.`}</p> : null}
       {errors.general ? <ErrorText message={errors.general} onRetry={canAgree && isRetryable(accept.error) ? agree : undefined} /> : null}
     </div> : null}

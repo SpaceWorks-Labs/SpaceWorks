@@ -61,29 +61,6 @@ export function snap(value: number, grid: number) {
   return round1(Math.round(value / grid) * grid);
 }
 
-/** Snap a moving layer's edges and centre to the card centre and to other layers' edges. */
-export function snapToGuides(side: Side, moving: Layer, x: number, y: number, threshold = 1.2) {
-  const xs = [0, side.page_width_mm / 2, side.page_width_mm, SAFE_AREA_MM, side.page_width_mm - SAFE_AREA_MM];
-  const ys = [0, side.page_height_mm / 2, side.page_height_mm, SAFE_AREA_MM, side.page_height_mm - SAFE_AREA_MM];
-  for (const other of side.layers) {
-    if (other.id === moving.id || other.hidden) continue;
-    xs.push(other.x_mm, other.x_mm + other.w_mm / 2, other.x_mm + other.w_mm);
-    ys.push(other.y_mm, other.y_mm + other.h_mm / 2, other.y_mm + other.h_mm);
-  }
-  const guides: { axis: "x" | "y"; at: number }[] = [];
-  const pick = (start: number, size: number, lines: number[], axis: "x" | "y") => {
-    for (const offset of [0, size / 2, size]) {
-      const hit = lines.find((line) => Math.abs(start + offset - line) <= threshold);
-      if (hit !== undefined) {
-        guides.push({ axis, at: hit });
-        return round1(hit - offset);
-      }
-    }
-    return start;
-  };
-  return { x: pick(x, moving.w_mm, xs, "x"), y: pick(y, moving.h_mm, ys, "y"), guides };
-}
-
 /** Keep a layer's box on the card (rotation ignored for the clamp; the server checks the exact box). */
 export function clampToCard(side: Side, layer: Layer, x: number, y: number, safe = false) {
   const margin = safe ? SAFE_AREA_MM : 0;
@@ -98,3 +75,4 @@ export function newLayerId() {
     : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) =>
       (Number(c) ^ (Math.random() * 16 >> (Number(c) / 4))).toString(16));
 }
+

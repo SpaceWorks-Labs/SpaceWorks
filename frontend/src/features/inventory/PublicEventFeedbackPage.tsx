@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import { PublicLayout, CenteredCardLayout } from "../../components/layouts";
 import { publicPageChrome } from "./PublicPageChrome";
 import { useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 
 import { Card } from "../../components/ui";
@@ -35,7 +35,6 @@ export function PublicEventFeedbackPage() {
   const bootstrap = tenant.mode === "single" ? tenant.bootstrap : bootstrapQuery.data;
   const brandStyle = useTenantBranding(bootstrap);
   const tenantPath = useTenantPath(makerspaceSlug);
-  const client = useQueryClient();
   const path = feedbackPath(makerspaceSlug, publicToken);
   const [answers, setAnswers] = useState<CustomAnswers>({});
   const [email, setEmail] = useState("");
@@ -46,25 +45,24 @@ export function PublicEventFeedbackPage() {
     queryFn: () => tenantPublicRequest<FeedbackForm>(makerspaceSlug, path),
   });
   useEffect(() => {
-    if (form.data?.requires_auth && !restored) refreshAccessToken().then(setRestored);
+    if (form.data?.requires_auth && !restored) void refreshAccessToken().then(setRestored, () => setRestored(false));
   }, [form.data?.requires_auth, restored]);
   const submit = useMutation({
     mutationFn: () => tenantPublicRequest<{ thank_you_text: string; certificate: FeedbackForm["certificate"] }>(makerspaceSlug, path, {
       method: "POST", body: JSON.stringify({ answers, ...(form.data?.mode === "certificate" ? { email } : {}) }),
     }),
-    onSuccess: async () => {
+    onSuccess: () => {
       setAnswers({}); setEmail(""); setErrors({});
-      await client.invalidateQueries({ queryKey: ["public-event-feedback", makerspaceSlug, publicToken] });
     },
   });
   const apiErrors = submit.error instanceof StructuredApiError ? submit.error.body.answers : undefined;
 
-  const unavailable = form.error instanceof StructuredApiError && (form.error.status === 400 || (form.error.status === 404 && form.error.code === "not_found"));
-  if (form.error || (!form.isLoading && !form.data)) return <div style={brandStyle}><CenteredCardLayout state={{ status: "ready" }} title={t`Feedback unavailable`} body={form.error && !unavailable ? form.error.message : t`This survey is closed, the event has not ended yet, or the link is invalid.`}
-    content={form.error && !unavailable ? (isRetryable(form.error) ? <button type="button" className="desk-button" onClick={() => { void form.refetch(); }}>{t`Retry`}</button> : null) : undefined} primary={{ label: t`Back to events`, href: tenantPath("events") }} /></div>;
   if (submit.data) return <div style={brandStyle}><CenteredCardLayout state={{ status: "ready" }} media={{ icon: "CheckCircle", tone: "success" }} title={t`Thank you`}
     body={<>{submit.data.thank_you_text || t`Your response was recorded.`}{submit.data.certificate ? <p className="mt-3">{t`Your certificate is being prepared. Download it from Member activity.`}</p> : null}</>}
     primary={{ label: t`Open member area`, href: tenantPath("member") }} /></div>;
+  const unavailable = form.error instanceof StructuredApiError && (form.error.status === 400 || (form.error.status === 404 && form.error.code === "not_found"));
+  if (form.error || (!form.isLoading && !form.data)) return <div style={brandStyle}><CenteredCardLayout state={{ status: "ready" }} title={t`Feedback unavailable`} body={form.error && !unavailable ? form.error.message : t`This survey is closed, the event has not ended yet, or the link is invalid.`}
+    content={form.error && !unavailable ? (isRetryable(form.error) ? <button type="button" className="desk-button" onClick={() => { void form.refetch(); }}>{t`Retry`}</button> : null) : undefined} primary={{ label: t`Back to events`, href: tenantPath("events") }} /></div>;
   const data = form.data;
   const name = bootstrap?.branding.display_name || bootstrap?.makerspace.name || "Makerspace";
   return <div style={brandStyle}><PublicLayout {...publicPageChrome(makerspaceSlug, name, tenantPath, bootstrap)} width="narrow"

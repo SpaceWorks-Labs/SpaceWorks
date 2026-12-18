@@ -10,7 +10,7 @@ export function WorkshopLogbook() {
   const reduced = useReducedMotion();
   if (!enabled) return null;
   return <section className="mt-8 rounded-2xl border border-line bg-panel p-5">
-    <button type="button" className="desk-button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>{open ? t`Close` : t`Open`} {t` the workshop logbook`}</button>
+    <button type="button" className="desk-button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>{open ? t`Close the workshop logbook` : t`Open the workshop logbook`}</button>
     {open ? <article id={id} className={`mt-5 grid gap-3 text-ink ${reduced ? "" : "sw-delight-logbook"}`}>
       <h2 className="title-section">{t`A place for the next maker`}</h2>
       <p>{t`A shared workshop starts with a simple promise: leave the tools ready for the next person.`}</p>

@@ -6,13 +6,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { PhotoCropDialog } from "../../../components/photo-crop/PhotoCropDialog";
 import { MEMBER_PHOTO_MAX_BYTES, memberCardKey, uploadCardPhoto, useDeleteCardPhoto } from "./api";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { PhotoConsent } from "./PhotoConsent";
 import { ConfirmDialog } from "../../../components/ui";
 
 // The Classic member card's photo frame (18 x 22 mm); My cards uses the live design's frame.
 const PHOTO_ASPECT = 18 / 22;
 
-const CONSENT_TEXT =
-  "I agree to my photo being stored privately for staff to check my card at the door. It is never shown publicly, and it is deleted when this card is revoked.";
 
 /** The member's own card photo.
  *
@@ -30,7 +29,6 @@ export function CardPhotoUpload({
 }) {
   const client = useQueryClient();
   const inputId = useId();
-  const consentId = useId();
   const [file, setFile] = useState<File | null>(null);
   const [cropping, setCropping] = useState<File | null>(null);
   const [cropped, setCropped] = useState(false);
@@ -57,6 +55,7 @@ export function CardPhotoUpload({
       await uploadCardPhoto(makerspaceId, file);
       setStatus("done");
       setFile(null);
+      setConsent(false);
       await client.invalidateQueries({ queryKey: memberCardKey(makerspaceId) });
     } catch (err) {
       setStatus("error");
@@ -83,7 +82,9 @@ export function CardPhotoUpload({
         accept="image/jpeg,image/png,image/webp"
         disabled={status === "uploading"}
         onChange={(event) => {
-          const chosen = event.target.files?.[0] ?? null;
+          const chosen = event.currentTarget.files?.[0] ?? null;
+          event.currentTarget.value = "";
+          setConsent(false);
           setCropped(false);
           if (chosen && chosen.size > MEMBER_PHOTO_MAX_BYTES) {
             setFile(null); setStatus("error"); setError(t`This photo is larger than 8 MB. Choose a smaller one.`);
@@ -108,16 +109,7 @@ export function CardPhotoUpload({
         onDone={(blob) => { setCropping(null); setCropped(true);
           setFile(new File([blob], "card-photo.jpg", { type: blob.type || "image/jpeg" })); }} />
 
-      <label className="mt-3 flex items-start gap-3 text-sm text-ink" htmlFor={consentId}>
-        <input
-          id={consentId}
-          type="checkbox"
-          className="mt-0.5 h-5 w-5 shrink-0"
-          checked={consent}
-          onChange={(event) => setConsent(event.target.checked)}
-        />
-        <span>{CONSENT_TEXT}</span>
-      </label>
+      <PhotoConsent context="upload" className="mt-3" checked={consent} onChange={setConsent} />
 
       <div className="desk-actions mt-3 flex flex-wrap gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
         <button

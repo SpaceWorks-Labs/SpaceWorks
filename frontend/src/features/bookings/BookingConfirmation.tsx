@@ -46,7 +46,7 @@ export function BookingConfirmation({ slug, token, onClose }: { slug: string; to
   const caption = t`Keep this QR private. Staff scan it to record arrival from 30 minutes before your booking until its end.`;
   return <section aria-label={t`Private booking confirmation`} className="mt-3 grid min-w-0 gap-4">
     {detail.isPending ? <LogoLoader label={t`Loading confirmation...`} size={48} className="min-h-16 py-3" /> : null}
-    {error ? <ErrorText message={error.message} /> : null}
+    {error ? <ErrorText message={t`Couldn't complete this booking action. Try again.`} /> : null}
     {booking ? <>
       {booking.qr_value ? <TicketCard organisation={t`Booking confirmation`} title={booking.space_name} fields={fields} caption={caption}
         qr={<ConfirmationQr key={`${booking.qr_value}:${qrRefresh}`} slug={slug} token={token} revision={booking.qr_value} />} />

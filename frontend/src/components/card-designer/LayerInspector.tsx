@@ -1,5 +1,6 @@
 // Properties of the selected layer. Geometry for every kind, then the kind's own settings.
 import { isQrKind } from "./qrKinds";
+import { formatNumber } from "../../lib/format";
 import { t } from "@lingui/core/macro";
 import type { Layer, Side } from "./cardTypes";
 import { qrMinimum } from "./cardGeometry";
@@ -41,7 +42,7 @@ export function LayerInspector({ side, layer, designId, stock, assetColours, onC
       <Component layer={layer} side={side} designId={designId} stock={stock} assetColours={assetColours} disabled={disabled}
         readOnly={readOnly} onChange={onChange} onAssetColour={onAssetColour} answerFields={answerFields} fieldOptions={fieldOptions} />
     </InspectorSection>);
-  return <div className="grid gap-1" aria-label={`${layerName(layer)} settings`} role="group">
+  return <div className="grid gap-1" aria-label={t`${layerName(layer)} settings`} role="group">
     {sections(0, BUILTIN_SECTION_ORDER.position - 1)}
     <InspectorSection title={t`Position and size`}>
     <label className="grid gap-1 text-xs font-semibold text-muted">
@@ -68,15 +69,15 @@ export function LayerInspector({ side, layer, designId, stock, assetColours, onC
     </InspectorSection>
     {sections(BUILTIN_SECTION_ORDER.position - 1, BUILTIN_SECTION_ORDER.kind - 1)}
     <InspectorSection title={kindTitle}>
-    {qr ? <p className="text-xs text-muted">{t`QR codes stay at least ${qrMinimum(stock)} mm, fully opaque and square-on so every phone can read them. `}{layer.kind === "checkin_qr" ? t`The check-in QR is this person's own check-in code; the badge prints it, and the desk scans it.`
+    {qr ? <p className="text-xs text-muted">{t`QR codes stay at least ${qrMinimum(stock)} mm, fully opaque and square-on so every phone can read them.`}{" "}{layer.kind === "checkin_qr" ? t`The check-in QR is this person's own check-in code; the badge prints it, and the desk scans it.`
         : layer.kind === "desk_qr" ? t`The desk QR is scanned at the front desk; it is never shown on the public check page.`
         : t`The check QR opens the public page that says whether this card is valid.`}</p> : null}
     {barcode ? <BarcodeInspector layer={layer} side={side} disabled={disabled} onChange={onChange} /> : null}
     {layer.kind === "photo" ? <PhotoInspector layer={layer} disabled={disabled} onChange={onChange} /> : null}
     {TEXT_KINDS.has(layer.kind) ? <RichTextInspector layer={layer} disabled={disabled} onChange={onChange} answerFields={answerFields} fieldOptions={fieldOptions} /> : null}
-    {TEXT_KINDS.has(layer.kind) && contrast !== null && contrast < MINIMUM_RATIO
+    {contrast !== null && contrast < MINIMUM_RATIO
       ? <p role="status" className="rounded-control border border-warn bg-warn-soft p-2 text-sm text-warn-ink">
-        {t`Hard to read: contrast ${contrast.toFixed(1)}:1 against what is behind it. Publishing needs at least ${MINIMUM_RATIO}:1.`}</p> : null}
+        {t`Hard to read: contrast ${formatNumber(contrast, { maximumFractionDigits: 1, minimumFractionDigits: 1 })}:1 against what is behind it. Publishing needs at least ${MINIMUM_RATIO}:1.`}</p> : null}
     {layer.kind === "shape" ? <ShapeInspector layer={layer} disabled={disabled} onChange={onChange} /> : null}
     {layer.kind === "band" ? <div className="grid gap-2">
       <ColourInput label={t`Fill`} value={layer.fill} disabled={disabled} onChange={(fill) => onChange({ fill })} />

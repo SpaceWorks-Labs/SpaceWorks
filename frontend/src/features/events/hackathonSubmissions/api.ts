@@ -26,8 +26,11 @@ function downloadFilename(disposition: string) {
       try { names.unshift(decodeURIComponent(encoded[1])); } catch { /* Use the plain filename. */ }
     }
   }
-  return names.map(name => name.trim()).find(name =>
-    name && !/[/\\\u0000-\u001f\u007f]/.test(name) && ![".", "..", "download"].includes(name));
+  return names.map(name => name.trim()).find(name => {
+    const normalized = name.normalize("NFKC");
+    return !!normalized.replace(/[. ]/g, "") && normalized !== "download"
+      && !/[/\\:\p{C}]/u.test(name + normalized);
+  });
 }
 
 export function saveProjectFile({ blob, headers }: { blob: Blob; headers: Headers }, id: string | number, extension?: string) {

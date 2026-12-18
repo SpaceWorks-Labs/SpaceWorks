@@ -27,7 +27,7 @@ export function TicketManageActions({ makerspaceId, makerspaceSlug, registration
   const upcoming = Date.parse(event.starts_at) > Date.now();
   if (!confirmed || !upcoming || !makerspaceId) return null;
   return <div className="grid gap-4">
-    <TransferCard makerspaceId={makerspaceId} registrationId={registrationId} />
+    <TransferCard key={`${makerspaceId}:${registrationId}`} makerspaceId={makerspaceId} registrationId={registrationId} />
     <ChangeTypeCard makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} registrationId={registrationId}
       publicToken={event.public_token} currentTicketTypeId={currentTicketTypeId ?? null} />
   </div>;
@@ -35,15 +35,22 @@ export function TicketManageActions({ makerspaceId, makerspaceSlug, registration
 
 function TransferCard({ makerspaceId, registrationId }: { makerspaceId: number; registrationId: number }) {
   const [email, setEmail] = useState("");
-  const transfer = useMutation({ mutationFn: () => transferTicket(makerspaceId, registrationId, email.trim()) });
-  return <Card><form className="grid gap-3" onSubmit={e => { e.preventDefault(); transfer.mutate(); }}>
+  const sending = useRef(false);
+  const transfer = useMutation({ mutationFn: () => transferTicket(makerspaceId, registrationId, email.trim()),
+    onError: () => { sending.current = false; } });
+  return <Card><form className="grid gap-3" onSubmit={e => {
+    e.preventDefault();
+    if (sending.current || !email.trim()) return;
+    sending.current = true;
+    transfer.mutate();
+  }}>
     <h2 className="title-section">{t`Transfer this ticket`}</h2>
     <p className="text-sm text-muted">{t`We email the person a link. Your place becomes theirs only when they accept it while signed in with that address. The offer expires if they do not accept in time.`}</p>
-    <Field label={t`Their email address`}><input className="desk-input" type="email" required value={email}
+    <Field label={t`Their email address`}><input className="desk-input" type="email" required value={email} disabled={transfer.isPending || transfer.isSuccess}
       onChange={e => setEmail(e.target.value)} autoComplete="email" /></Field>
     {transfer.error ? <ErrorText message={errorMessage(transfer.error)} /> : null}
     {transfer.data ? <p role="status" className="text-sm text-ink"><time dateTime={transfer.data.expires_at}>{t`Offer sent. It expires ${formatDateTime(transfer.data.expires_at)}.`}</time></p> : null}
-    <button type="submit" className="desk-button justify-self-start" disabled={transfer.isPending || !email.trim()}>
+    <button type="submit" className="desk-button justify-self-start" disabled={transfer.isPending || transfer.isSuccess || !email.trim()}>
       {transfer.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send the transfer offer`}</button>
   </form></Card>;
 }

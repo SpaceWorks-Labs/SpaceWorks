@@ -8,6 +8,7 @@ import { Navigate, Route, Routes, useLocation, useParams, useSearchParams } from
 import { AboutLandingGate } from "./features/hub/LandingGate";
 import { SingleTenantHome } from "./features/public/SingleTenantHome";
 import { FamilyHome, RouteFallback } from "./features/public/FamilyHome";
+import { KeyedRoute } from "./KeyedRoute";
 import { kioskRoutes } from "./kioskRoutes";
 import { ScannerPage } from "./features/kiosk/ScannerPage";
 import { useTenant } from "./lib/tenant";
@@ -51,7 +52,6 @@ const MemberEventHistoryPage = lazy(() => import("./features/events/MemberEventH
 const PublicEventsPage = lazy(() => import("./features/inventory/PublicEventsPage").then((m) => ({ default: m.PublicEventsPage })));
 const PublicMachinesPage = lazy(() => import("./features/inventory/PublicMachinesPage").then((m) => ({ default: m.PublicMachinesPage })));
 const MemberArea = lazy(() => import("./features/members/MemberArea").then((m) => ({ default: m.MemberArea })));
-
 // Canonical links also use the tenant prefix on token-configured frontends.
 function SingleTenantEvent() {
   const tenant = useTenant();
@@ -84,7 +84,7 @@ export function AppRoutes({ mode, landing }: { mode: "single" | "central"; landi
   } else if (/^\/(?:m\/[^/]+\/)?admin\/reset-password\/?$/.test(location.pathname)) {
     routes = <Routes>
       <Route path="/admin/reset-password" element={<ConsolePasswordResetPage />} />
-      <Route path="/m/:slug/admin/reset-password" element={<ConsolePasswordResetPage />} />
+      <Route path="/m/:slug/admin/reset-password" element={<KeyedRoute><ConsolePasswordResetPage /></KeyedRoute>} />
     </Routes>;
   } else if (location.pathname === "/account/restore" || location.pathname === "/auth/supabase/callback") {
     routes = <Routes><Route path="/account/restore" element={<AccountRestorePage />} /><Route path="/auth/supabase/callback" element={<HostedIdpCallbackPage />} /></Routes>;
@@ -105,11 +105,11 @@ export function AppRoutes({ mode, landing }: { mode: "single" | "central"; landi
   } else if (location.pathname === "/member/archived") {
     routes = <Routes><Route path="/member/archived" element={<ArchivedPayments />} /></Routes>;
   } else if (location.pathname.startsWith("/unsubscribe/")) {
-    routes = <Routes><Route path="/unsubscribe/:token" element={<UnsubscribePage />} /></Routes>;
+    routes = <Routes><Route path="/unsubscribe/:token" element={<KeyedRoute><UnsubscribePage /></KeyedRoute>} /></Routes>;
   } else if (location.pathname.startsWith("/pay/")) {
-    routes = <Routes><Route path="/pay/:token" element={<PayLinkPage />} /></Routes>;
+    routes = <Routes><Route path="/pay/:token" element={<KeyedRoute><PayLinkPage /></KeyedRoute>} /></Routes>;
   } else if (location.pathname.startsWith("/organization-invitations/redeem/")) {
-    routes = <Routes><Route path="/organization-invitations/redeem/:token" element={<OrganizationInvitationRedeemPage />} /></Routes>;
+    routes = <Routes><Route path="/organization-invitations/redeem/:token" element={<KeyedRoute><OrganizationInvitationRedeemPage /></KeyedRoute>} /></Routes>;
   } else if (location.pathname === "/display") {
     // Decision 307: the paired TV screen. Before every tenant route: it has no tenant until staff claim it.
     routes = <Routes><Route path="/display" element={<SpaceDisplayPage />} /></Routes>;
@@ -122,80 +122,80 @@ export function AppRoutes({ mode, landing }: { mode: "single" | "central"; landi
   } else if (mode === "single") {
     routes = <Routes>
       <Route path="/" element={<FamilyHome />} />
-      <Route path="/m/:slug" element={<SingleTenantHome />} />
+      <Route path="/m/:slug" element={<KeyedRoute><SingleTenantHome /></KeyedRoute>} />
       <Route path="/spaces" element={<SpacesPage />} />
       <Route path="/inventory" element={<PublicInventoryRoute />} />
-      <Route path="/items/:itemId" element={<PublicItemPage />} />
+      <Route path="/items/:itemId" element={<KeyedRoute><PublicItemPage /></KeyedRoute>} />
       <Route path="/checkout" element={<PublicSelfCheckoutPage />} />
       <Route path="/events" element={<PublicEventsPage />} />
-      <Route path="/e/:publicToken" element={<PublicEventCodePage />} />
-      <Route path="/o/:organizationSlug" element={<PublicOrganizationPage />} />
-      <Route path="/events/:publicToken" element={<PublicEventDetailPage />} />
-      <Route path="/events/:publicToken/schedule" element={<PublicWebsiteDetailPage view="schedule" />} />
-      <Route path="/events/:publicToken/sessions/:sessionSlug" element={<PublicWebsiteDetailPage view="session" />} />
-      <Route path="/events/:publicToken/speakers/:speakerSlug" element={<PublicWebsiteDetailPage view="speaker" />} />
-      <Route path="/m/:slug/events/:publicToken/schedule" element={<PublicWebsiteDetailPage view="schedule" />} />
-      <Route path="/m/:slug/events/:publicToken/sessions/:sessionSlug" element={<PublicWebsiteDetailPage view="session" />} />
-      <Route path="/m/:slug/events/:publicToken/speakers/:speakerSlug" element={<PublicWebsiteDetailPage view="speaker" />} />
-      <Route path="/m/:slug/events/:publicToken" element={<SingleTenantEvent />} />
-      <Route path="/events/:publicToken/feedback" element={<PublicEventFeedbackPage />} />
-      <Route path="/event-check-in/:stationToken" element={<EventCheckInStationPage />} />
+      <Route path="/e/:publicToken" element={<KeyedRoute><PublicEventCodePage /></KeyedRoute>} />
+      <Route path="/o/:organizationSlug" element={<KeyedRoute><PublicOrganizationPage /></KeyedRoute>} />
+      <Route path="/events/:publicToken" element={<KeyedRoute><PublicEventDetailPage /></KeyedRoute>} />
+      <Route path="/events/:publicToken/schedule" element={<KeyedRoute><PublicWebsiteDetailPage view="schedule" /></KeyedRoute>} />
+      <Route path="/events/:publicToken/sessions/:sessionSlug" element={<KeyedRoute><PublicWebsiteDetailPage view="session" /></KeyedRoute>} />
+      <Route path="/events/:publicToken/speakers/:speakerSlug" element={<KeyedRoute><PublicWebsiteDetailPage view="speaker" /></KeyedRoute>} />
+      <Route path="/m/:slug/events/:publicToken/schedule" element={<KeyedRoute><PublicWebsiteDetailPage view="schedule" /></KeyedRoute>} />
+      <Route path="/m/:slug/events/:publicToken/sessions/:sessionSlug" element={<KeyedRoute><PublicWebsiteDetailPage view="session" /></KeyedRoute>} />
+      <Route path="/m/:slug/events/:publicToken/speakers/:speakerSlug" element={<KeyedRoute><PublicWebsiteDetailPage view="speaker" /></KeyedRoute>} />
+      <Route path="/m/:slug/events/:publicToken" element={<KeyedRoute><SingleTenantEvent /></KeyedRoute>} />
+      <Route path="/events/:publicToken/feedback" element={<KeyedRoute><PublicEventFeedbackPage /></KeyedRoute>} />
+      <Route path="/event-check-in/:stationToken" element={<KeyedRoute><EventCheckInStationPage /></KeyedRoute>} />
       <Route path="/machines" element={<PublicMachinesPage />} />
       <Route path="/bookings" element={<PublicBookingsPage />} />
-      <Route path="/bookings/:resourceToken" element={<PublicBookingResourcePage />} />
-      <Route path="/m/:slug/bookings/:resourceToken" element={<PublicBookingResourcePage />} />
+      <Route path="/bookings/:resourceToken" element={<KeyedRoute><PublicBookingResourcePage /></KeyedRoute>} />
+      <Route path="/m/:slug/bookings/:resourceToken" element={<KeyedRoute><PublicBookingResourcePage /></KeyedRoute>} />
       <Route path="/print" element={<PublicPrintRequestPage />} />
-      <Route path="/machine-service/requests/:publicToken" element={<PublicMachineServiceStatusPage />} />
+      <Route path="/machine-service/requests/:publicToken" element={<KeyedRoute><PublicMachineServiceStatusPage /></KeyedRoute>} />
       <Route path="/machine-jobs/new" element={<JobRequestPage />} />
-      <Route path="/technician-opt-in/:token" element={<TechnicianOptInPage />} />
+      <Route path="/technician-opt-in/:token" element={<KeyedRoute><TechnicianOptInPage /></KeyedRoute>} />
       <Route path="/member/machine-jobs" element={<MyMachineJobsPage />} />
-      <Route path="/member/machine-jobs/:jobId" element={<MachineJobPage />} />
-      <Route path="/machines/:machineId/use" element={<UseMachinePage />} />
+      <Route path="/member/machine-jobs/:jobId" element={<KeyedRoute><MachineJobPage /></KeyedRoute>} />
+      <Route path="/machines/:machineId/use" element={<KeyedRoute><UseMachinePage /></KeyedRoute>} />
       <Route path="/member/machine-sessions" element={<MySessionsPage />} />
-      <Route path="/machines/:machineId/supervise" element={<SupervisedSessionsPage />} />
+      <Route path="/machines/:machineId/supervise" element={<KeyedRoute><SupervisedSessionsPage /></KeyedRoute>} />
       <Route path="/member/supervised-sessions" element={<SupervisedSessionsPage />} />
       <Route path="/member" element={<MemberArea />} />
       <Route path="/member/loans/history" element={<MemberBorrowingHistoryPage />} />
       <Route path="/member/account" element={<MemberAccountPage />} />
       <Route path="/member/profile" element={<MemberProfilePage />} />
-      <Route path="/profiles/by-account/:accountId" element={<ProfileByAccountPage />} />
-      <Route path="/member/events/:registrationId/ticket" element={<MemberEventTicketPage />} />
+      <Route path="/profiles/by-account/:accountId" element={<KeyedRoute><ProfileByAccountPage /></KeyedRoute>} />
+      <Route path="/member/events/:registrationId/ticket" element={<KeyedRoute><MemberEventTicketPage /></KeyedRoute>} />
       <Route path="/member/events/history" element={<MemberEventHistoryPage />} />
-      <Route path="/member/events/:eventId/attendance" element={<AttendanceReplyPage />} />
-      <Route path="/member/events/:eventId/crew" element={<CrewSignupPage />} />
+      <Route path="/member/events/:eventId/attendance" element={<KeyedRoute><AttendanceReplyPage /></KeyedRoute>} />
+      <Route path="/member/events/:eventId/crew" element={<KeyedRoute><CrewSignupPage /></KeyedRoute>} />
       <Route path="/member/application-reviews" element={<ApplicationReviewsPage />} />
       <Route path="/member/speaker-claim" element={<SpeakerClaimPage />} />
       <Route path="/member/orders" element={<MemberOrdersPage />} />
-      <Route path="/member/orders/:orderId" element={<MemberOrdersPage />} />
-      <Route path="/member/series/:seriesId/passes" element={<MemberSeriesPassPage />} />
-      <Route path="/member/ticket-claims/:token" element={<TicketClaimPage kind="claim" />} />
-      <Route path="/member/ticket-transfers/:token" element={<TicketClaimPage kind="transfer" />} />
-      <Route path="/member/:memberTab" element={<MemberTabRoute />} />
+      <Route path="/member/orders/:orderId" element={<KeyedRoute><MemberOrdersPage /></KeyedRoute>} />
+      <Route path="/member/series/:seriesId/passes" element={<KeyedRoute><MemberSeriesPassPage /></KeyedRoute>} />
+      <Route path="/member/ticket-claims/:token" element={<KeyedRoute><TicketClaimPage kind="claim" /></KeyedRoute>} />
+      <Route path="/member/ticket-transfers/:token" element={<KeyedRoute><TicketClaimPage kind="transfer" /></KeyedRoute>} />
+      <Route path="/member/:memberTab" element={<KeyedRoute><MemberTabRoute /></KeyedRoute>} />
       <Route path="/shop" element={<PublicShopPage />} />
-      <Route path="/shop/order/:token" element={<ShopOrderStatusPage />} />
-      <Route path="/shop/:productSlug" element={<PublicShopProductPage />} />
-      <Route path="/m/:slug/shop" element={<PublicShopPage />} />
-      <Route path="/m/:slug/shop/order/:token" element={<ShopOrderStatusPage />} />
-      <Route path="/m/:slug/shop/:productSlug" element={<PublicShopProductPage />} />
+      <Route path="/shop/order/:token" element={<KeyedRoute><ShopOrderStatusPage /></KeyedRoute>} />
+      <Route path="/shop/:productSlug" element={<KeyedRoute><PublicShopProductPage /></KeyedRoute>} />
+      <Route path="/m/:slug/shop" element={<KeyedRoute><PublicShopPage /></KeyedRoute>} />
+      <Route path="/m/:slug/shop/order/:token" element={<KeyedRoute><ShopOrderStatusPage /></KeyedRoute>} />
+      <Route path="/m/:slug/shop/:productSlug" element={<KeyedRoute><PublicShopProductPage /></KeyedRoute>} />
       <Route path="/member/shop-orders" element={<MemberShopOrdersPage />} />
-      <Route path="/member/shop-orders/:orderId" element={<MemberShopOrdersPage />} />
+      <Route path="/member/shop-orders/:orderId" element={<KeyedRoute><MemberShopOrdersPage /></KeyedRoute>} />
       <Route path="/stats" element={<PublicStatsPage />} />
       <Route path="/stats/tv" element={<PublicStatsTvPage />} />
       <Route path="/now" element={<PresenceNowPage />} />
       <Route path="/about" element={<AboutLandingGate landing={<HubLandingPage />} />} />
       <Route path="/features" element={<FeaturesPage />} />
-      <Route path="/features/:module" element={<FeatureModulePage />} />
+      <Route path="/features/:module" element={<KeyedRoute><FeatureModulePage /></KeyedRoute>} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/admin/*" element={<StaffApp />} />
       <Route path="/guest-admin/*" element={<StaffApp guestOnly />} />
       <Route path="/scanner" element={<ScannerPage />} />
       {kioskRoutes()}
       <Route path="/help" element={<HelpPage />} />
-      <Route path="/help/:sectionId" element={<HelpPage />} />
-      <Route path="/help/:sectionId/:articleSlug" element={<HelpPage />} />
+      <Route path="/help/:sectionId" element={<KeyedRoute><HelpPage /></KeyedRoute>} />
+      <Route path="/help/:sectionId/:articleSlug" element={<KeyedRoute><HelpPage /></KeyedRoute>} />
       <Route path="/docs/*" element={<DocsPage />} />
       {/* Public profiles: after every explicit route, before the catch-all. */}
-      <Route path="/:handle" element={<PublicHandlePage />} />
+      <Route path="/:handle" element={<KeyedRoute><PublicHandlePage /></KeyedRoute>} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>;
   } else {
@@ -203,73 +203,73 @@ export function AppRoutes({ mode, landing }: { mode: "single" | "central"; landi
       <Route path="/" element={landing} />
       <Route path="/about" element={<AboutLandingGate landing={<HubLandingPage />} />} />
       <Route path="/features" element={<FeaturesPage />} />
-      <Route path="/features/:module" element={<FeatureModulePage />} />
+      <Route path="/features/:module" element={<KeyedRoute><FeatureModulePage /></KeyedRoute>} />
       <Route path="/spaces" element={<SpacesPage />} />
       <Route path="/organizations" element={<PublicOrganizationDirectory />} />
-      <Route path="/o/:organizationSlug" element={<PublicOrganizationPage />} />
-      <Route path="/e/:publicToken" element={<PublicEventCodePage />} />
-      <Route path="/m/:slug" element={<FamilyHome />} />
-      <Route path="/m/:slug/inventory" element={<PublicInventoryRoute />} />
-      <Route path="/m/:slug/items/:itemId" element={<PublicItemPage />} />
-      <Route path="/m/:slug/checkout" element={<PublicSelfCheckoutPage />} />
-      <Route path="/m/:slug/events" element={<PublicEventsPage />} />
-      <Route path="/m/:slug/events/:publicToken" element={<PublicEventDetailPage />} />
-      <Route path="/m/:slug/events/:publicToken/schedule" element={<PublicWebsiteDetailPage view="schedule" />} />
-      <Route path="/m/:slug/events/:publicToken/sessions/:sessionSlug" element={<PublicWebsiteDetailPage view="session" />} />
-      <Route path="/m/:slug/events/:publicToken/speakers/:speakerSlug" element={<PublicWebsiteDetailPage view="speaker" />} />
-      <Route path="/m/:slug/events/:publicToken/feedback" element={<PublicEventFeedbackPage />} />
-      <Route path="/m/:slug/event-check-in/:stationToken" element={<EventCheckInStationPage />} />
-      <Route path="/m/:slug/machines" element={<PublicMachinesPage />} />
-      <Route path="/m/:slug/bookings" element={<PublicBookingsPage />} />
-      <Route path="/m/:slug/bookings/:resourceToken" element={<PublicBookingResourcePage />} />
-      <Route path="/m/:slug/admin/*" element={<StaffApp />} />
-      <Route path="/m/:slug/print" element={<PublicPrintRequestPage />} />
-      <Route path="/m/:slug/machine-service/requests/:publicToken" element={<PublicMachineServiceStatusPage />} />
-      <Route path="/m/:slug/machine-jobs/new" element={<JobRequestPage />} />
-      <Route path="/m/:slug/technician-opt-in/:token" element={<TechnicianOptInPage />} />
-      <Route path="/m/:slug/member/machine-jobs" element={<MyMachineJobsPage />} />
-      <Route path="/m/:slug/member/machine-jobs/:jobId" element={<MachineJobPage />} />
-      <Route path="/m/:slug/machines/:machineId/use" element={<UseMachinePage />} />
-      <Route path="/m/:slug/member/machine-sessions" element={<MySessionsPage />} />
-      <Route path="/m/:slug/machines/:machineId/supervise" element={<SupervisedSessionsPage />} />
-      <Route path="/m/:slug/member/supervised-sessions" element={<SupervisedSessionsPage />} />
-      <Route path="/m/:slug/member" element={<MemberArea />} />
-      <Route path="/m/:slug/member/loans/history" element={<MemberBorrowingHistoryPage />} />
-      <Route path="/m/:slug/member/account" element={<MemberAccountPage />} />
-      <Route path="/m/:slug/member/events/:registrationId/ticket" element={<MemberEventTicketPage />} />
-      <Route path="/m/:slug/member/events/history" element={<MemberEventHistoryPage />} />
-      <Route path="/m/:slug/member/events/:eventId/attendance" element={<AttendanceReplyPage />} />
-      <Route path="/m/:slug/member/events/:eventId/crew" element={<CrewSignupPage />} />
-      <Route path="/m/:slug/member/application-reviews" element={<ApplicationReviewsPage />} />
-      <Route path="/m/:slug/member/speaker-claim" element={<SpeakerClaimPage />} />
+      <Route path="/o/:organizationSlug" element={<KeyedRoute><PublicOrganizationPage /></KeyedRoute>} />
+      <Route path="/e/:publicToken" element={<KeyedRoute><PublicEventCodePage /></KeyedRoute>} />
+      <Route path="/m/:slug" element={<KeyedRoute><FamilyHome /></KeyedRoute>} />
+      <Route path="/m/:slug/inventory" element={<KeyedRoute><PublicInventoryRoute /></KeyedRoute>} />
+      <Route path="/m/:slug/items/:itemId" element={<KeyedRoute><PublicItemPage /></KeyedRoute>} />
+      <Route path="/m/:slug/checkout" element={<KeyedRoute><PublicSelfCheckoutPage /></KeyedRoute>} />
+      <Route path="/m/:slug/events" element={<KeyedRoute><PublicEventsPage /></KeyedRoute>} />
+      <Route path="/m/:slug/events/:publicToken" element={<KeyedRoute><PublicEventDetailPage /></KeyedRoute>} />
+      <Route path="/m/:slug/events/:publicToken/schedule" element={<KeyedRoute><PublicWebsiteDetailPage view="schedule" /></KeyedRoute>} />
+      <Route path="/m/:slug/events/:publicToken/sessions/:sessionSlug" element={<KeyedRoute><PublicWebsiteDetailPage view="session" /></KeyedRoute>} />
+      <Route path="/m/:slug/events/:publicToken/speakers/:speakerSlug" element={<KeyedRoute><PublicWebsiteDetailPage view="speaker" /></KeyedRoute>} />
+      <Route path="/m/:slug/events/:publicToken/feedback" element={<KeyedRoute><PublicEventFeedbackPage /></KeyedRoute>} />
+      <Route path="/m/:slug/event-check-in/:stationToken" element={<KeyedRoute><EventCheckInStationPage /></KeyedRoute>} />
+      <Route path="/m/:slug/machines" element={<KeyedRoute><PublicMachinesPage /></KeyedRoute>} />
+      <Route path="/m/:slug/bookings" element={<KeyedRoute><PublicBookingsPage /></KeyedRoute>} />
+      <Route path="/m/:slug/bookings/:resourceToken" element={<KeyedRoute><PublicBookingResourcePage /></KeyedRoute>} />
+      <Route path="/m/:slug/admin/*" element={<KeyedRoute><StaffApp /></KeyedRoute>} />
+      <Route path="/m/:slug/print" element={<KeyedRoute><PublicPrintRequestPage /></KeyedRoute>} />
+      <Route path="/m/:slug/machine-service/requests/:publicToken" element={<KeyedRoute><PublicMachineServiceStatusPage /></KeyedRoute>} />
+      <Route path="/m/:slug/machine-jobs/new" element={<KeyedRoute><JobRequestPage /></KeyedRoute>} />
+      <Route path="/m/:slug/technician-opt-in/:token" element={<KeyedRoute><TechnicianOptInPage /></KeyedRoute>} />
+      <Route path="/m/:slug/member/machine-jobs" element={<KeyedRoute><MyMachineJobsPage /></KeyedRoute>} />
+      <Route path="/m/:slug/member/machine-jobs/:jobId" element={<KeyedRoute><MachineJobPage /></KeyedRoute>} />
+      <Route path="/m/:slug/machines/:machineId/use" element={<KeyedRoute><UseMachinePage /></KeyedRoute>} />
+      <Route path="/m/:slug/member/machine-sessions" element={<KeyedRoute><MySessionsPage /></KeyedRoute>} />
+      <Route path="/m/:slug/machines/:machineId/supervise" element={<KeyedRoute><SupervisedSessionsPage /></KeyedRoute>} />
+      <Route path="/m/:slug/member/supervised-sessions" element={<KeyedRoute><SupervisedSessionsPage /></KeyedRoute>} />
+      <Route path="/m/:slug/member" element={<KeyedRoute><MemberArea /></KeyedRoute>} />
+      <Route path="/m/:slug/member/loans/history" element={<KeyedRoute><MemberBorrowingHistoryPage /></KeyedRoute>} />
+      <Route path="/m/:slug/member/account" element={<KeyedRoute><MemberAccountPage /></KeyedRoute>} />
+      <Route path="/m/:slug/member/events/:registrationId/ticket" element={<KeyedRoute><MemberEventTicketPage /></KeyedRoute>} />
+      <Route path="/m/:slug/member/events/history" element={<KeyedRoute><MemberEventHistoryPage /></KeyedRoute>} />
+      <Route path="/m/:slug/member/events/:eventId/attendance" element={<KeyedRoute><AttendanceReplyPage /></KeyedRoute>} />
+      <Route path="/m/:slug/member/events/:eventId/crew" element={<KeyedRoute><CrewSignupPage /></KeyedRoute>} />
+      <Route path="/m/:slug/member/application-reviews" element={<KeyedRoute><ApplicationReviewsPage /></KeyedRoute>} />
+      <Route path="/m/:slug/member/speaker-claim" element={<KeyedRoute><SpeakerClaimPage /></KeyedRoute>} />
       <Route path="/member" element={<MemberArea />} />
       <Route path="/member/account" element={<MemberAccountPage />} />
       <Route path="/member/profile" element={<MemberProfilePage />} />
-      <Route path="/profiles/by-account/:accountId" element={<ProfileByAccountPage />} />
-      <Route path="/member/events/:registrationId/ticket" element={<MemberEventTicketPage />} />
-      <Route path="/m/:slug/member/orders" element={<MemberOrdersPage />} />
-      <Route path="/m/:slug/member/orders/:orderId" element={<MemberOrdersPage />} />
-      <Route path="/m/:slug/member/series/:seriesId/passes" element={<MemberSeriesPassPage />} />
-      <Route path="/m/:slug/member/ticket-claims/:token" element={<TicketClaimPage kind="claim" />} />
-      <Route path="/m/:slug/member/ticket-transfers/:token" element={<TicketClaimPage kind="transfer" />} />
+      <Route path="/profiles/by-account/:accountId" element={<KeyedRoute><ProfileByAccountPage /></KeyedRoute>} />
+      <Route path="/member/events/:registrationId/ticket" element={<KeyedRoute><MemberEventTicketPage /></KeyedRoute>} />
+      <Route path="/m/:slug/member/orders" element={<KeyedRoute><MemberOrdersPage /></KeyedRoute>} />
+      <Route path="/m/:slug/member/orders/:orderId" element={<KeyedRoute><MemberOrdersPage /></KeyedRoute>} />
+      <Route path="/m/:slug/member/series/:seriesId/passes" element={<KeyedRoute><MemberSeriesPassPage /></KeyedRoute>} />
+      <Route path="/m/:slug/member/ticket-claims/:token" element={<KeyedRoute><TicketClaimPage kind="claim" /></KeyedRoute>} />
+      <Route path="/m/:slug/member/ticket-transfers/:token" element={<KeyedRoute><TicketClaimPage kind="transfer" /></KeyedRoute>} />
       <Route path="/member/orders" element={<MemberOrdersPage />} />
-      <Route path="/member/orders/:orderId" element={<MemberOrdersPage />} />
-      <Route path="/member/series/:seriesId/passes" element={<MemberSeriesPassPage />} />
-      <Route path="/member/ticket-claims/:token" element={<TicketClaimPage kind="claim" />} />
-      <Route path="/member/ticket-transfers/:token" element={<TicketClaimPage kind="transfer" />} />
-      <Route path="/m/:slug/member/:memberTab" element={<MemberTabRoute />} />
-      <Route path="/member/:memberTab" element={<MemberTabRoute />} />
-      <Route path="/m/:slug/shop" element={<PublicShopPage />} />
-      <Route path="/m/:slug/shop/order/:token" element={<ShopOrderStatusPage />} />
-      <Route path="/m/:slug/shop/:productSlug" element={<PublicShopProductPage />} />
-      <Route path="/m/:slug/member/shop-orders" element={<MemberShopOrdersPage />} />
-      <Route path="/m/:slug/member/shop-orders/:orderId" element={<MemberShopOrdersPage />} />
+      <Route path="/member/orders/:orderId" element={<KeyedRoute><MemberOrdersPage /></KeyedRoute>} />
+      <Route path="/member/series/:seriesId/passes" element={<KeyedRoute><MemberSeriesPassPage /></KeyedRoute>} />
+      <Route path="/member/ticket-claims/:token" element={<KeyedRoute><TicketClaimPage kind="claim" /></KeyedRoute>} />
+      <Route path="/member/ticket-transfers/:token" element={<KeyedRoute><TicketClaimPage kind="transfer" /></KeyedRoute>} />
+      <Route path="/m/:slug/member/:memberTab" element={<KeyedRoute><MemberTabRoute /></KeyedRoute>} />
+      <Route path="/member/:memberTab" element={<KeyedRoute><MemberTabRoute /></KeyedRoute>} />
+      <Route path="/m/:slug/shop" element={<KeyedRoute><PublicShopPage /></KeyedRoute>} />
+      <Route path="/m/:slug/shop/order/:token" element={<KeyedRoute><ShopOrderStatusPage /></KeyedRoute>} />
+      <Route path="/m/:slug/shop/:productSlug" element={<KeyedRoute><PublicShopProductPage /></KeyedRoute>} />
+      <Route path="/m/:slug/member/shop-orders" element={<KeyedRoute><MemberShopOrdersPage /></KeyedRoute>} />
+      <Route path="/m/:slug/member/shop-orders/:orderId" element={<KeyedRoute><MemberShopOrdersPage /></KeyedRoute>} />
       <Route path="/member/shop-orders" element={<MemberShopOrdersPage />} />
-      <Route path="/member/shop-orders/:orderId" element={<MemberShopOrdersPage />} />
-      <Route path="/m/:slug/stats" element={<PublicStatsPage />} />
-      <Route path="/m/:slug/stats/tv" element={<PublicStatsTvPage />} />
-      <Route path="/m/:slug/now" element={<PresenceNowPage />} />
-      <Route path="/m/:slug/scanner" element={<ScannerPage />} />
+      <Route path="/member/shop-orders/:orderId" element={<KeyedRoute><MemberShopOrdersPage /></KeyedRoute>} />
+      <Route path="/m/:slug/stats" element={<KeyedRoute><PublicStatsPage /></KeyedRoute>} />
+      <Route path="/m/:slug/stats/tv" element={<KeyedRoute><PublicStatsTvPage /></KeyedRoute>} />
+      <Route path="/m/:slug/now" element={<KeyedRoute><PresenceNowPage /></KeyedRoute>} />
+      <Route path="/m/:slug/scanner" element={<KeyedRoute><ScannerPage /></KeyedRoute>} />
       {kioskRoutes()}
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/admin/*" element={<StaffApp />} />
@@ -281,16 +281,16 @@ export function AppRoutes({ mode, landing }: { mode: "single" | "central"; landi
       <Route path="/hosting/invite" element={<HostingInvitePage />} />
       <Route path="/hosting/request" element={<HostingRequestStatusPage />} />
       <Route path="/help" element={<HelpPage />} />
-      <Route path="/help/:sectionId" element={<HelpPage />} />
-      <Route path="/help/:sectionId/:articleSlug" element={<HelpPage />} />
-      <Route path="/m/:slug/help" element={<HelpPage />} />
-      <Route path="/m/:slug/help/:sectionId" element={<HelpPage />} />
-      <Route path="/m/:slug/help/:sectionId/:articleSlug" element={<HelpPage />} />
-      <Route path="/m/:slug/privacy" element={<LegalPage slug="privacy" />} />
-      <Route path="/m/:slug/terms" element={<LegalPage slug="terms" />} />
+      <Route path="/help/:sectionId" element={<KeyedRoute><HelpPage /></KeyedRoute>} />
+      <Route path="/help/:sectionId/:articleSlug" element={<KeyedRoute><HelpPage /></KeyedRoute>} />
+      <Route path="/m/:slug/help" element={<KeyedRoute><HelpPage /></KeyedRoute>} />
+      <Route path="/m/:slug/help/:sectionId" element={<KeyedRoute><HelpPage /></KeyedRoute>} />
+      <Route path="/m/:slug/help/:sectionId/:articleSlug" element={<KeyedRoute><HelpPage /></KeyedRoute>} />
+      <Route path="/m/:slug/privacy" element={<KeyedRoute><LegalPage slug="privacy" /></KeyedRoute>} />
+      <Route path="/m/:slug/terms" element={<KeyedRoute><LegalPage slug="terms" /></KeyedRoute>} />
       <Route path="/docs/*" element={<DocsPage />} />
       {/* Public profiles: after every explicit route, before the catch-all. */}
-      <Route path="/:handle" element={<PublicHandlePage />} />
+      <Route path="/:handle" element={<KeyedRoute><PublicHandlePage /></KeyedRoute>} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>;
   }

@@ -31,7 +31,11 @@ export type HostingPlan = {
 };
 /** Decision 1132(c): what a plan edit leaves above its new limits (server lists up to 50 spaces). */
 export type OverLimitSpace = { makerspace_id: number; name: string; resources: { key: string; label: string; used: number; limit: number }[]; disallowed_modules: string[] };
-export type PlanSaveResult = HostingPlan & { over_limit?: OverLimitSpace[] };
+export type PlanSaveResult = HostingPlan & {
+  over_limit?: OverLimitSpace[];
+  over_limit_total?: number;
+  checked?: number;
+};
 export type PlanBody = Omit<HostingPlan, "id" | "space_count" | "created_at" | "updated_at">;
 export type PlanAssignment = { makerspace_id: number; plan: HostingPlan; assigned_at: string; trial_ends_at: string | null; trial_expired: boolean };
 export type InvoiceReceipt = { method: string; reference: string; received_on: string; amount_minor: number; recorded_at: string; recorded_by?: string | null; note: string };

@@ -41,7 +41,7 @@ export async function fetchPublicCategories(
   slug: string,
 ): Promise<PublicCategory[]> {
   return collectPublicPages(page => apiGet<PaginatedResponse<PublicCategory>>(
-    `/public/${slug}/inventory/categories/${page > 1 ? `?page=${page}` : ""}`,
+    `/public/${encodeURIComponent(slug)}/inventory/categories/${page > 1 ? `?page=${page}` : ""}`,
   ));
 }
 
@@ -68,7 +68,7 @@ export async function fetchPublicInventory(
 
   const suffix = params.toString() ? `?${params.toString()}` : "";
   return apiGet<PaginatedResponse<Product>>(
-    `/public/${slug}/inventory/${suffix}`,
+    `/public/${encodeURIComponent(slug)}/inventory/${suffix}`,
   );
 }
 
@@ -94,7 +94,7 @@ export async function submitPublicRequest(
 ): Promise<RequestSubmitResponse> {
   return tenantPublicRequest<RequestSubmitResponse>(
     slug,
-    `/public/${slug}/requests`,
+    `/public/${encodeURIComponent(slug)}/requests`,
     { method: "POST", body: JSON.stringify(payload),
       ...(idempotencyKey ? { headers: { "Idempotency-Key": idempotencyKey } } : {}) },
   );
@@ -102,7 +102,7 @@ export async function submitPublicRequest(
 
 /** Mail the one-time code an account-less borrow request needs (202, no delivery detail). */
 export async function requestContactCode(slug: string, email: string): Promise<void> {
-  await tenantPublicRequest<void>(slug, `/public/${slug}/requests/email-code`, {
+  await tenantPublicRequest<void>(slug, `/public/${encodeURIComponent(slug)}/requests/email-code`, {
     method: "POST", body: JSON.stringify({ email }),
   });
 }
@@ -118,7 +118,7 @@ export async function publicToolCheckout(
 ): Promise<PublicToolLoan> {
   return tenantPublicRequest<PublicToolLoan>(
     slug,
-    `/public/${slug}/tools/checkout`,
+    `/public/${encodeURIComponent(slug)}/tools/checkout`,
     {
       method: "POST",
       body: JSON.stringify(payload),
@@ -139,7 +139,7 @@ export async function publicToolReturn(
 ): Promise<PublicToolLoan> {
   return tenantPublicRequest<PublicToolLoan>(
     slug,
-    `/public/${slug}/tools/return`,
+    `/public/${encodeURIComponent(slug)}/tools/return`,
     {
       method: "POST",
       body: JSON.stringify(payload),
@@ -149,5 +149,5 @@ export async function publicToolReturn(
 
 /** The kit components a scanned tool must be counted against (empty for a plain tool). */
 export function publicToolChecklist(slug: string, body: object) {
-  return tenantPublicRequest<KitPreview>(slug, `/public/${slug}/tools/checklist`, { method: "POST", body: JSON.stringify(body) });
+  return tenantPublicRequest<KitPreview>(slug, `/public/${encodeURIComponent(slug)}/tools/checklist`, { method: "POST", body: JSON.stringify(body) });
 }

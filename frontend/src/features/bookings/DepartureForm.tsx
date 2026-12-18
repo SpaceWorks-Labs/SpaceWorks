@@ -4,10 +4,10 @@ import { useId, useState } from "react";
 
 import { ErrorText } from "../../components/ui";
 
-/** Hand-typed until the integrator regenerates the OpenAPI client. */
-export type DepartureOutcome = "all_good" | "issue" | "damaged" | "left_early";
-export type DepartureInput = { outcome: DepartureOutcome; remark: string };
-export type BookingDeparture = { outcome: DepartureOutcome; remark: string; source: "staff" | "member"; recorded_at: string; recorded_by: string };
+import type { BookingDeparture, BookingDepartureOutcomeEnum } from "../../generated/api";
+export type { BookingDeparture } from "../../generated/api";
+export type DepartureOutcome = BookingDepartureOutcomeEnum;
+export type DepartureInput = Pick<BookingDeparture, "outcome" | "remark">;
 
 export const OUTCOME_LABELS: Record<DepartureOutcome, string> = {
   all_good: t`All good`,

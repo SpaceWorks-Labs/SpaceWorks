@@ -1,4 +1,4 @@
-import { formatDateTime, formatNumber } from "../../lib/format";
+import { formatDate, formatDateTime, formatNumber } from "../../lib/format";
 import { t } from "@lingui/core/macro";
 import { StatusPill } from "../../components/ui";
 import type { UsageSample } from "./types";
@@ -52,12 +52,12 @@ export function QuotaCard({ label, sample }: { label: string; sample: UsageSampl
     </div>
     <p className="mt-3 text-ink">{formatUsage(sample.used, sample.unit)} / {formatUsage(sample.cap, sample.unit)}</p>
     <p className="mt-1 text-sm text-muted">{t`Uncertain or reserved: ${formatUsage(sample.uncertain, sample.unit)}. Included when evaluating the cap.`}</p>
-    <p className="mt-2 text-xs text-muted">{t`Usage source: ${quotaSourceLabel(sample.source)}. Cap source: ${quotaSourceLabel(sample.cap_source)}. Cap checked: ${dateLabel(sample.cap_verified_on)}. Sampled: ${dateLabel(sample.sampled_at)}.`}</p>
+    <p className="mt-2 text-xs text-muted">{t`Usage source: ${quotaSourceLabel(sample.source)}. Cap source: ${quotaSourceLabel(sample.cap_source)}. Cap checked: ${dateLabel(sample.cap_verified_on, "date")}. Sampled: ${dateLabel(sample.sampled_at)}.`}</p>
     {warning ? <p className="mt-2 text-sm text-ink">{level === "unknown" || level === "stale"
       ? t`Ask the operator to refresh usage and verify the provider account allowance.`
       : t`Review the provider account and pending work. Export, migrate or upgrade before reaching the limit; retain immutable history.`}</p> : null}
   </section>;
 }
-export function dateLabel(value: string | null) {
-  return value && Number.isFinite(Date.parse(value)) ? formatDateTime(value) : t`Unknown`;
+export function dateLabel(value: string | null, kind: "date" | "timestamp" = "timestamp") {
+  return value && Number.isFinite(Date.parse(value)) ? (kind === "date" ? formatDate(value) : formatDateTime(value)) : t`Unknown`;
 }

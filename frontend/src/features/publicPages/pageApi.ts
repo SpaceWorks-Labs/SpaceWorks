@@ -36,6 +36,13 @@ export function pageApiPath(value: string) {
   return `${path}${url.search}`;
 }
 
+export function publicContentSlug(segment: string) {
+  try {
+    const slug = decodeURIComponent(segment);
+    return /^[-a-zA-Z0-9_]+$/.test(slug) ? slug : undefined;
+  } catch { return undefined; }
+}
+
 export function usePageHandle(handle: string, enabled: boolean) {
   return useQuery({ queryKey: ["page-handle", hostScope(), handle], ...publicPagePolicy, enabled,
     queryFn: () => publicOrMissing(() => publicV1Request<HandleResolution>(`/public/page-handles/${encodeURIComponent(handle)}/`, { cache: "no-store" })),

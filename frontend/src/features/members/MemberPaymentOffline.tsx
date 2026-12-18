@@ -6,6 +6,8 @@ import writerWasmUrl from "zxing-wasm/writer/zxing_writer.wasm?url";
 
 import { ErrorText, Field } from "../../components/ui";
 import { isRetryable, placeFieldErrors, StructuredApiError } from "../../lib/api/errors";
+import { localDateIn } from "../../lib/format";
+import { useOptionalTenant } from "../../lib/tenant";
 import { memberRequest } from "../../lib/api";
 import { memberPaymentErrorText } from "./memberPaymentErrors";
 
@@ -42,13 +44,18 @@ export function useUpiQr(uri: string | null) {
 }
 
 /** UPI QR (exact amount) plus the "I've paid" claim; the space confirms or rejects it. */
-export function OfflinePayment({ offline, onClaim, pending, error }: {
-  offline: OfflineCollection; onClaim: (body: { reference: string; paid_on: string }) => void; pending: boolean; error: unknown;
+export function OfflinePayment({ offline, onClaim, pending, error, timeZone }: {
+  offline: OfflineCollection; onClaim: (body: { reference: string; paid_on: string }) => void; pending: boolean; error: unknown; timeZone?: string;
 }) {
   const qr = useUpiQr(offline.upi?.uri ?? null);
   const [reference, setReference] = useState("");
-  const [paidOn, setPaidOn] = useState(() => new Date().toISOString().slice(0, 10));
-  const [copied, setCopied] = useState(false);
+  const [paidOn, setPaidOn] = useState(() => localDateIn(timeZone));
+  const [copied, setCopied] = useState<"success" | "error" | null>(null);
+  async function copyUpiId(vpa: string) {
+    setCopied(null);
+    try { await navigator.clipboard.writeText(vpa); setCopied("success"); }
+    catch { setCopied("error"); }
+  }
   const message = error instanceof StructuredApiError && error.status === 404 && (error.code === "not_found" || !error.code) ? error.message : memberPaymentErrorText(error);
   const fields = placeFieldErrors(error, ["reference", "paid_on"], message);
   const referenceError = error instanceof StructuredApiError && error.code === "claim_reference_invalid";
@@ -62,8 +69,9 @@ export function OfflinePayment({ offline, onClaim, pending, error }: {
       <div className="grid gap-1 text-sm">
         <p>{t`Pay `}<strong>₹{offline.upi.amount}</strong> to <strong>{offline.upi.payee_name}</strong></p>
         <p className="flex flex-wrap items-center gap-2">{t`UPI ID `}<span className="code-text">{offline.upi.vpa}</span>
-          <button type="button" className="desk-button-ghost" onClick={() => { void navigator.clipboard?.writeText(offline.upi!.vpa); setCopied(true); }}>
-            <Copy aria-hidden="true" size={14} />{copied ? t`Copied` : t`Copy`}</button></p>
+          <button type="button" className="desk-button-ghost" onClick={() => { if (offline.upi) void copyUpiId(offline.upi.vpa); }}>
+            <Copy aria-hidden="true" size={14} />{copied === "success" ? t`Copied` : t`Copy`}</button></p>
+        {copied === "error" ? <ErrorText message={t`Could not copy the UPI ID. Select and copy it manually.`} /> : null}
         <p className="text-muted">{t`Add the note `}<span className="code-text">{offline.upi.reference}</span> {t` so the space can match it.`}</p>
         <a className="desk-button justify-self-start sm:hidden" href={offline.upi.uri}>{t`Open UPI app`}</a>
       </div>
@@ -84,10 +92,11 @@ export function OfflinePayment({ offline, onClaim, pending, error }: {
 }
 
 /** The member area's wiring: posts the claim for the caller's own pending charge. */
-export function MemberPaymentOffline({ makerspaceId, paymentId, offline }: {
-  makerspaceId: number; paymentId: number; offline: OfflineCollection;
+export function MemberPaymentOffline({ makerspaceId, paymentId, offline, timeZone }: {
+  makerspaceId: number; paymentId: number; offline: OfflineCollection; timeZone?: string;
 }) {
   const client = useQueryClient();
+  const tenant = useOptionalTenant();
   const claim = useMutation({
     mutationFn: (body: { reference: string; paid_on: string }) => memberRequest(
       `/member/makerspaces/${makerspaceId}/payments/${paymentId}/paid-claim`, { method: "POST", body: JSON.stringify(body) }),
@@ -97,5 +106,5 @@ export function MemberPaymentOffline({ makerspaceId, paymentId, offline }: {
     }),
   });
   if (!offline.upi && !offline.claim && !offline.claimable && !(offline.instructions_unit && offline.instructions)) return null;
-  return <OfflinePayment offline={offline} onClaim={body => claim.mutate(body)} pending={claim.isPending} error={claim.error} />;
+  return <OfflinePayment timeZone={timeZone ?? (tenant?.makerspaceId === makerspaceId ? tenant.bootstrap?.makerspace.timezone : undefined)} offline={offline} onClaim={body => claim.mutate(body)} pending={claim.isPending} error={claim.error} />;
 }

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Scale } from "lucide-react";
 
-import { ConfirmDialog, StatusPill } from "../../components/ui";
+import { ConfirmDialog, Field, Pagination, StatusPill } from "../../components/ui";
 import type { Tone } from "../../components/ui/types";
 import { formatMoney } from "../staff/paymentsApi";
 import { invalidateRefundViews } from "../staff/refunds/refundsApi";
@@ -24,12 +24,14 @@ const DISPUTE_TEXT: Record<Dispute["status"], string> = {
 export function FlagsSection({ makerspaceId }: { makerspaceId: number }) {
   const client = useQueryClient();
   const [done, setDone] = useState("");
+  const [page, setPage] = useState(1);
   const [confirm, setConfirm] = useState<{ flag: CaptureFlag; resolution: "issue_received" | "refund_case" } | null>(null);
-  const flags = useQuery({ queryKey: financeKeys.flags(makerspaceId), queryFn: () => financeApi.flags(makerspaceId) });
+  const flags = useQuery({ queryKey: [...financeKeys.flags(makerspaceId), page], queryFn: () => financeApi.flags(makerspaceId, page) });
   const resolve = useMutation({
     mutationFn: ({ flag, resolution, note }: { flag: CaptureFlag; resolution: string; note?: string }) =>
       financeApi.resolveFlag(makerspaceId, flag.id, { resolution, note }),
     onSuccess: (_data, { resolution }) => {
+      if (page > 1 && flags.data?.results.length === 1) setPage(page - 1);
       if (resolution === "refund_case") invalidateRefundViews(client, makerspaceId);
       else invalidateFinance(client, makerspaceId);
       setConfirm(null); setDone(t`Decision saved.`);
@@ -57,6 +59,7 @@ export function FlagsSection({ makerspaceId }: { makerspaceId: number }) {
         <button type="button" className="desk-button-ghost" disabled={resolve.isPending} onClick={() => acknowledge(flag)}>{t`Note what happened`}</button>
       </div>
     </li>)}</ul>
+    {flags.data && flags.data.count > 24 ? <Pagination page={page} totalPages={Math.ceil(flags.data.count / 24)} count={flags.data.count} pageSize={24} onChange={setPage} /> : null}
     <ConfirmDialog open={confirm !== null} pending={resolve.isPending}
       title={confirm?.resolution === "issue_received" ? t`Issue a receipt?` : t`Open a refund case?`}
       message={confirm?.resolution === "issue_received"
@@ -75,9 +78,14 @@ export function FlagsSection({ makerspaceId }: { makerspaceId: number }) {
 
 /** Chargebacks reported by Stripe or Razorpay: a record with its status, never an action. */
 export function DisputesSection({ makerspaceId }: { makerspaceId: number }) {
-  const disputes = useQuery({ queryKey: financeKeys.disputes(makerspaceId), queryFn: () => financeApi.disputes(makerspaceId) });
+  const [page, setPage] = useState(1);
+  const [status, setStatus] = useState("open");
+  const disputes = useQuery({ queryKey: [...financeKeys.disputes(makerspaceId), status, page], queryFn: () => financeApi.disputes(makerspaceId, page, status) });
   return <div className="grid min-w-0 gap-3">
     <p className="text-sm text-muted">{t`Respond in your provider's dashboard. A dispute never cancels a booking or ticket and never refunds by itself.`}</p>
+    <Field label={t`Show disputes`}><select className="desk-input" value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}>
+      <option value="open">{t`Needs response`}</option><option value="">{t`All disputes`}</option>
+    </select></Field>
     {disputes.error ? <p role="alert" className="text-sm text-danger">{financeError(disputes.error)}</p> : null}
     {disputes.data?.count === 0 ? <p className="text-sm text-muted">{t`No disputes.`}</p> : null}
     <ul className="grid gap-2">{(disputes.data?.results ?? []).map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-panel p-3">
@@ -88,5 +96,6 @@ export function DisputesSection({ makerspaceId }: { makerspaceId: number }) {
       </div>
       <StatusPill label={DISPUTE_TEXT[row.status]} tone={DISPUTE_TONE[row.status]} />
     </li>)}</ul>
+    {disputes.data && disputes.data.count > 24 ? <Pagination page={page} totalPages={Math.ceil(disputes.data.count / 24)} count={disputes.data.count} pageSize={24} onChange={setPage} /> : null}
   </div>;
 }

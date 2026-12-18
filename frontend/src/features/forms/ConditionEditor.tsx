@@ -1,4 +1,6 @@
 import { t } from "@lingui/core/macro";
+import { useState } from "react";
+import { Field } from "../../components/ui";
 import { conditionOpLabel } from "./questionLabels";
 import type { Condition, Question } from "./types";
 
@@ -13,16 +15,38 @@ export function ConditionEditor({ value, earlier, onChange }: { value?: Conditio
     {value ? <button className="desk-button justify-self-start" type="button" onClick={() => onChange(undefined)}>{t`Always show`}</button> : null}
   </fieldset>;
 }
+function conditionNumbers(raw: string, multiple: boolean) {
+  const parts = (multiple ? raw.split(",") : [raw]).map(part => part.trim());
+  return parts.every(part => /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(part) && Number.isFinite(Number(part))) ? parts.map(Number) : null;
+}
+
+function NumericValue({ value, multiple, onChange }: { value: unknown; multiple: boolean; onChange: (value: number | number[]) => void }) {
+  const formatted = Array.isArray(value) ? value.join(",") : String(value ?? "");
+  const [draft, setDraft] = useState<string>();
+  const raw = draft ?? formatted;
+  const parseable = conditionNumbers(raw, multiple) !== null;
+  const error = raw && !parseable ? t`Enter a valid number for each value.` : undefined;
+  return <Field label={multiple ? t`Values (comma separated)` : t`Value`} error={error}>
+    <input className="desk-input" inputMode={multiple ? "text" : "decimal"} value={raw} onChange={event => {
+      const next = event.target.value;
+      setDraft(next);
+      const values = conditionNumbers(next, multiple);
+      if (values) onChange(multiple ? values : values[0]);
+    }} onBlur={() => { if (parseable) setDraft(undefined); }} />
+  </Field>;
+}
+
 function countClauses(value: Condition): number { return "field_id" in value ? 1 : ("all" in value ? value.all : value.any).reduce((sum, child) => sum + countClauses(child), 0); }
 function ConditionNode({ value, earlier, depth, total, onChange }: { value: Condition; earlier: Question[]; depth: number; total: number; onChange: (value?: Condition) => void }) {
   if ("field_id" in value) {
     const type = earlier.find(q => q.id === value.field_id)?.type;
-    const parse = (input: string) => NUMERIC.includes(type ?? "") && input !== "" ? Number(input) : type === "yes_no" ? input === "true" : input;
+    const numeric = NUMERIC.includes(type ?? "");
+    const parse = (input: string) => type === "yes_no" ? input === "true" : input;
     const ops = ["eq", "ne", "in", "contains", "is_set", ...(ORDERED.includes(type ?? "") ? ["gt", "gte", "lt", "lte"] : [])];
     return <div className="grid gap-2 rounded-lg border border-line p-2 sm:grid-cols-3">
       <label className="grid gap-1 text-sm">{t`Earlier question`}<select className="desk-input" value={value.field_id} onChange={e => onChange({ field_id: e.target.value, op: "is_set" })}>{earlier.map(q => <option key={q.id} value={q.id}>{q.label}</option>)}</select></label>
       <label className="grid gap-1 text-sm">{t`Comparison`}<select className="desk-input" value={value.op} onChange={e => onChange({ ...value, op: e.target.value as typeof value.op, value: e.target.value === "is_set" ? true : e.target.value === "in" ? [] : "" })}>{ops.map(op => <option key={op} value={op}>{conditionOpLabel(op)}</option>)}</select></label>
-      {value.op === "is_set" ? <label className="grid gap-1 text-sm">{t`Answer state`}<select className="desk-input" value={value.value === false ? "false" : "true"} onChange={e => onChange({ ...value, value: e.target.value === "true" })}><option value="true">{t`Answered`}</option><option value="false">{t`Not answered`}</option></select></label> : <label className="grid gap-1 text-sm">{value.op === "in" ? t`Values (comma separated)` : t`Value`}<input className="desk-input" value={Array.isArray(value.value) ? value.value.join(",") : String(value.value ?? "")} onChange={e => onChange({ ...value, value: value.op === "in" ? e.target.value.split(",").map(item => parse(item.trim())) : parse(e.target.value) })} /></label>}
+      {value.op === "is_set" ? <label className="grid gap-1 text-sm">{t`Answer state`}<select className="desk-input" value={value.value === false ? "false" : "true"} onChange={e => onChange({ ...value, value: e.target.value === "true" })}><option value="true">{t`Answered`}</option><option value="false">{t`Not answered`}</option></select></label> : numeric ? <NumericValue key={`${value.field_id}:${value.op}`} value={value.value} multiple={value.op === "in"} onChange={next => onChange({ ...value, value: next })} /> : <label className="grid gap-1 text-sm">{value.op === "in" ? t`Values (comma separated)` : t`Value`}<input className="desk-input" value={Array.isArray(value.value) ? value.value.join(",") : String(value.value ?? "")} onChange={e => onChange({ ...value, value: value.op === "in" ? e.target.value.split(",").map(item => parse(item.trim())) : parse(e.target.value) })} /></label>}
       <button className="desk-button justify-self-start" type="button" onClick={() => onChange(undefined)}>{t`Remove condition`}</button>
     </div>;
   }

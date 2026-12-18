@@ -25,16 +25,18 @@ type TextFieldProps = {
   onChange: (value: string) => void;
   type?: string;
   autoComplete?: string;
+  inputMode?: "numeric";
   maxLength: number;
   placeholder?: string;
 };
 
-function TextField({ label, value, onChange, type = "text", autoComplete, maxLength, placeholder }: TextFieldProps) {
+function TextField({ label, value, onChange, type = "text", autoComplete, inputMode, maxLength, placeholder }: TextFieldProps) {
   return (
     <label className="block">
       <span className="mb-1 block text-sm font-semibold text-ink">{label}</span>
       <input
         autoComplete={autoComplete}
+        inputMode={inputMode}
         className="desk-input w-full"
         maxLength={maxLength}
         placeholder={placeholder}
@@ -66,7 +68,7 @@ export function ContactFields({ contact }: { contact: ContactDetails }) {
       ) : null}
       {contact.codeError ? <p role="alert" className="text-sm text-danger">{contact.codeError}</p> : null}
       <TextField label={t`Email code`} value={contact.code} onChange={contact.onCodeChange}
-        autoComplete="one-time-code" maxLength={6} placeholder="123456" />
+        autoComplete="one-time-code" inputMode="numeric" maxLength={6} placeholder="123456" />
     </div>
   );
 }

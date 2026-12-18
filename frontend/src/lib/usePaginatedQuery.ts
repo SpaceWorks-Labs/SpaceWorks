@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { hashKey, useQuery } from "@tanstack/react-query";
 
 import { staffRequest } from "./api";
 
@@ -57,11 +57,13 @@ export function usePaginatedQuery<T>(options: Options) {
   if (options.ordering) url += `&ordering=${encodeURIComponent(options.ordering)}`;
   if (options.id) url += `&id=${encodeURIComponent(options.id)}`;
 
+  const collectionKey = [...key, path, pageSize, trimmedSearch, options.ordering ?? "", options.id ?? ""];
   const query = useQuery({
-    queryKey: [...key, page, pageSize, trimmedSearch, options.ordering ?? "", options.id ?? ""],
+    queryKey: [...collectionKey, page],
     queryFn: () => staffRequest<Paginated<T>>(url),
     enabled,
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, previousQuery) =>
+      enabled && previousQuery && hashKey(previousQuery.queryKey.slice(0, -1)) === hashKey(collectionKey) ? previous : undefined,
   });
 
   const count = query.data?.count ?? 0;

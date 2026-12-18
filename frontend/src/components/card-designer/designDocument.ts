@@ -1,5 +1,6 @@
 // Pure edits of a CardDocument: every change returns a new document so undo can keep the old one.
 import { isQrKind } from "./qrKinds";
+import { DATA_FIELDS } from "./dataFields";
 import { t } from "@lingui/core/macro";
 import type { CardDocument, Layer, LayerKind, Side, SideName } from "./cardTypes";
 import { newLayerId, qrMinimum, round1, stockSize } from "./cardGeometry";
@@ -78,16 +79,6 @@ export function addLayer(document: CardDocument, side: SideName, layer: Layer) {
     current.layers.length >= MAX_LAYERS ? current : { ...current, layers: [...current.layers, layer] });
 }
 
-export function duplicateLayer(document: CardDocument, side: SideName, id: string) {
-  const source = document[side].layers.find((layer) => layer.id === id);
-  if (!source) return { document, id: null };
-  const copy: Layer = { ...source, id: newLayerId(), name: source.name ? `${source.name} copy`.slice(0, 40) : "",
-    x_mm: round1(Math.min(source.x_mm + 2, document[side].page_width_mm - source.w_mm)),
-    y_mm: round1(Math.min(source.y_mm + 2, document[side].page_height_mm - source.h_mm)) };
-  const next = addLayer(document, side, copy);
-  return { document: next, id: next === document ? null : copy.id };
-}
-
 /** Change the stock: both sides take the new size and layers scale to fit it. */
 export function applyStock(document: CardDocument, stock: string, width?: number, height?: number): CardDocument {
   const size = stockSize(stock, width, height);
@@ -118,7 +109,7 @@ const NAMES: Record<LayerKind, string> = {
 };
 
 export function layerName(layer: Layer) {
-  return layer.name || (layer.kind === "data_field" && layer.field ? `${NAMES.data_field}: ${layer.field}` : NAMES[layer.kind]);
+  return layer.name || (layer.kind === "data_field" && layer.field ? t`Data field: ${DATA_FIELDS.find(field => field.key === layer.field)?.label ?? t`Custom field`}` : NAMES[layer.kind]);
 }
 
 /** A new layer of `kind`, centred and sized for the side, with the server's defaults. */
@@ -167,3 +158,4 @@ export function newLayer(kind: LayerKind, side: Side, stock: string, extra: Part
 }
 
 export const LAYER_KIND_LABELS = NAMES;
+

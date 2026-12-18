@@ -153,3 +153,16 @@ describe("RegisterMachineAccessBar", () => {
     expect(onDone).not.toHaveBeenCalled();
   });
 });
+
+it("uses the current fixed machine type if the target changes before submission", async () => {
+  api.staffRequest.mockResolvedValue({ granted: [{ id: 1 }], failed: [] });
+  const client = new QueryClient();
+  const form = (fixed: string) => <MachineAccessGrantForm makerspaceId={4} targets={targets} fixed={fixed}
+    preselected={[{ user_id: 5, name: "Cy" }]} />;
+  const { rerender } = wrap(form("type:2"), client);
+  rerender(<QueryClientProvider client={client}>{form("type:3")}</QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Give access" }));
+  await waitFor(() => expect(api.staffRequest).toHaveBeenCalledWith("/admin/makerspaces/4/machine-access", {
+    method: "POST", body: JSON.stringify({ member_ids: [5], expires_at: null, note: "", machine_type_id: 3 }),
+  }));
+});

@@ -20,8 +20,12 @@ import { MemberShopOrderDetail } from "./MemberShopOrderDetail";
 
 /** My shop orders: newest first, each with its status and total; an unpaid one can be cancelled from its page. */
 export function MemberShopOrdersPage() {
-  const { orderId } = useParams();
   const space = useMemberSpace();
+  return <ShopOrders key={`${space.makerspaceSlug}:${space.makerspaceId}`} space={space} />;
+}
+
+function ShopOrders({ space }: { space: ReturnType<typeof useMemberSpace> }) {
+  const { orderId } = useParams();
   const tenantPath = useTenantPath(space.makerspaceSlug);
   const [page, setPage] = useState(1);
   const modules = space.bootstrap?.modules;

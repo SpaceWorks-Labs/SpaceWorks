@@ -56,9 +56,9 @@ export function DesignActions({ design, saveStatus, saveError, canEdit, flush, o
       <span className="rounded-full border border-line px-2 py-0.5 font-semibold text-ink">{STATUS_LABELS[design.status]}</span>
       <span aria-live="polite" className={saveStatus === "error" || saveStatus === "conflict" ? "text-danger" : "text-muted"}>
         {SAVE_STATUS_LABELS[saveStatus]}</span>
-      {design.published_at && !changed ? <span className="hidden text-muted min-[1800px]:inline">{t`Cards use this version.`}</span> : null}
-      {design.published_at && changed ? <span className="hidden text-muted min-[1800px]:inline">{t`Cards keep the last published version until you publish.`}</span> : null}
-      {!design.published_at ? <span className="hidden text-muted min-[1800px]:inline">{t`Cards use the built-in design until you publish.`}</span> : null}
+      {design.published_at && !changed ? <span className="basis-full text-xs text-muted">{t`Cards use this version.`}</span> : null}
+      {design.published_at && changed ? <span className="basis-full text-xs text-muted">{t`Cards keep the last published version until you publish.`}</span> : null}
+      {!design.published_at ? <span className="basis-full text-xs text-muted">{t`Cards use the built-in design until you publish.`}</span> : null}
     </div>
     {saveStatus === "error" ? <p role="alert" className="basis-full text-sm text-danger">{saveError}
       {" "}<button type="button" className="desk-button-ghost min-h-11 underline" onClick={onRetry}>{t`Try again`}</button></p> : null}

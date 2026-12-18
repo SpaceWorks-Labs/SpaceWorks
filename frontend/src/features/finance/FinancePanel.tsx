@@ -73,18 +73,18 @@ export function FinancePanel({ makerspace, canViewFinance, canRecordPayment }: {
         : t`No finance screens are switched on for this space. A Space Manager turns them on under Features.`}</p> : null}
     {sections.length ? <Tabs tabs={sections} activeKey={active ?? ""} label={t`Finance sections`} onChange={route.select} /> : null}
     {active ? <ScreenHelp screen={`finance.${active}`} /> : null}
-    {active === "overview" && access.data ? <FinanceOverview makerspaceId={makerspace.id} /> : null}
+    {active === "overview" && access.data ? <FinanceOverview makerspaceId={makerspace.id} timeZone={makerspace.timezone} /> : null}
     {active === "areas" && access.data ? <AreaOverview makerspaceId={makerspace.id} section="finance" /> : null}
-    {active === "entries" && access.data ? <LedgerEntriesSection makerspaceId={makerspace.id} access={access.data} /> : null}
+    {active === "entries" && access.data ? <LedgerEntriesSection makerspaceId={makerspace.id} timeZone={makerspace.timezone} access={access.data} /> : null}
     {active === "opening" && access.data ? <OpeningBalances makerspaceId={makerspace.id} access={access.data} timeZone={makerspace.timezone} /> : null}
-    {active === "accounting" && access.data?.everything ? <AccountingExport makerspaceId={makerspace.id} /> : null}
+    {active === "accounting" && access.data?.everything ? <AccountingExport makerspaceId={makerspace.id} timeZone={makerspace.timezone} /> : null}
     {active === "events" && access.data ? <EventMoneySection makerspaceId={makerspace.id} access={access.data} /> : null}
     {active === "queues" ? <MoneyQueues makerspaceId={makerspace.id}
       claimsOn={capabilityOn(makerspace, "billing.offline_claims")} /> : null}
     {active === "flags" ? <FlagsSection makerspaceId={makerspace.id} /> : null}
     {active === "disputes" ? <DisputesSection makerspaceId={makerspace.id} /> : null}
-    {active === "collection" ? <CollectionSheet makerspaceId={makerspace.id} makerChecker={capabilityOn(makerspace, "billing.maker_checker")} /> : null}
-    {active === "cash" ? <CashInHand makerspaceId={makerspace.id}
+    {active === "collection" ? <CollectionSheet makerspaceId={makerspace.id} timeZone={makerspace.timezone} makerChecker={capabilityOn(makerspace, "billing.maker_checker")} /> : null}
+    {active === "cash" ? <CashInHand makerspaceId={makerspace.id} timeZone={makerspace.timezone}
       canHandover={canRecordPayment && capabilityOn(makerspace, "billing.collection_sheet")} /> : null}
   </section>;
 }

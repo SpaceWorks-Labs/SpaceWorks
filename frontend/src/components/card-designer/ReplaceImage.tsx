@@ -21,6 +21,7 @@ export function ReplaceImage({ layer, designId, disabled, onChange, onAssetColou
     <button type="button" className="desk-button min-h-11" disabled={disabled || !url} onClick={() => setCropping(true)}>{t`Crop…`}</button>
     <p className="text-xs text-muted">{t`Replacing keeps the frame, shape and effects. Cropping changes only what shows inside the frame.`}</p>
     {cropping && url ? <ImageCropDialog source={url} mode="zoomFocal" aspect={layer.h_mm > 0 ? layer.w_mm / layer.h_mm : null} shape="rect"
+      initial={{ zoom: layer.zoom ?? 1, focal_x_pct: layer.focal_x_pct ?? 50, focal_y_pct: layer.focal_y_pct ?? 50 }}
       onCancel={() => setCropping(false)}
       onApply={(result) => {
         setCropping(false);

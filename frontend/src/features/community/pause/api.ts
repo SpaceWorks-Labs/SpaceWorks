@@ -1,6 +1,8 @@
 // Decision 980 (COMP-4): membership pause (freeze). Hand-typed like the neighbouring community api module.
 import { memberRequest, staffRequest } from "../../../lib/api";
 
+import { localDateIn } from "../../../lib/format";
+
 export type MembershipPause = {
   id: number; membership: number; member_name: string; status: "active" | "resumed"; starts_at: string; resume_at: string;
   resumed_at: string | null; shifted_seconds: number | null; reason: string; requested_by_member: boolean;
@@ -31,8 +33,7 @@ export const pauseMemberApi = {
 };
 
 /** The earliest resume day the form offers: tomorrow, as `YYYY-MM-DD`. The server decides in the space's own calendar. */
-export function tomorrowInput(now: Date = new Date()): string {
-  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}`;
+export function tomorrowInput(now: Date = new Date(), timeZone?: string): string {
+  const [year, month, day] = localDateIn(timeZone, now).split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
 }

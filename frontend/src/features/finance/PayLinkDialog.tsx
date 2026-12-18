@@ -25,7 +25,7 @@ export function PayLinkDialog({ makerspaceId, paymentId, label, onClose, createL
       setCopied(false);
     }
   }
-  return <Modal open onClose={onClose} title={t`Pay link`}>
+  return <Modal open busy={create.isPending} onClose={onClose} title={t`Pay link`}>
     {create.data ? <div className="grid gap-3">
       <p className="text-sm">{t`Anyone with this link can pay ${label} until ${formatDate(create.data.expires_at)}. It shows the amount, never who owes it. A new link replaces this one.`}</p>
       <p className="break-all rounded-md border border-line bg-panel p-2 code-text text-sm">{create.data.url}</p>
@@ -41,7 +41,7 @@ export function PayLinkDialog({ makerspaceId, paymentId, label, onClose, createL
       <Field label={t`Email it to (optional)`} hint={t`Sent once; the address is not stored.`}><input type="email" className="desk-input"
         value={email} onChange={event => setEmail(event.target.value)} /></Field>
       {create.error ? <p role="alert" className="text-sm text-danger">{financeError(create.error)}</p> : null}
-      <div className="flex justify-end gap-2"><button type="button" className="desk-button-ghost" onClick={onClose}>{t`Cancel`}</button>
+      <div className="flex justify-end gap-2"><button type="button" className="desk-button-ghost" disabled={create.isPending} onClick={onClose}>{t`Cancel`}</button>
         <button type="submit" className="desk-button" disabled={create.isPending}>{t`Create link`}</button></div>
     </form>}
   </Modal>;

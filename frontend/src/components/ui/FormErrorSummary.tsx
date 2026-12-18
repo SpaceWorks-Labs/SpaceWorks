@@ -34,7 +34,7 @@ export function FormErrorSummary({ error, fields, title = t`Check the highlighte
     control.focus();
     control.scrollIntoView?.({ block: "center" });
   };
-  return <div ref={ref} tabIndex={-1} aria-labelledby={titleId}
+  return <div ref={ref} role="group" tabIndex={-1} aria-labelledby={titleId}
     className="grid gap-2 rounded-control border border-danger-line bg-panel p-4 text-sm text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
     <p id={titleId} className="font-semibold">{title}</p>
     <ul className="grid gap-1">

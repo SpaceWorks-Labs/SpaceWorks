@@ -23,6 +23,30 @@ it("keeps transfer inputs and reason validation in the two-step dialog", async (
 });
 
 
+it("hides the first makerspace's transfers while the second makerspace is loading", async () => {
+  const forge = { id: 7, name: "Forge" } as Makerspace;
+  const studio = { id: 8, name: "Studio" } as Makerspace;
+  const transfer = { id: 30, makerspace: 7, source_container: null, destination_container: null,
+    source_makerspace: 7, destination_makerspace: 7, reason: "Forge restock", status: "completed",
+    created_at: "2026-12-01T00:00:00Z", lines: [{ id: 1, product: 2, asset: null, quantity: 4 }] };
+  let finish!: (value: unknown) => void;
+  request.mockImplementation(async (path: string) => {
+    if (path.startsWith("/admin/makerspace/7/stock-transfers?")) return { count: 1, results: [transfer] };
+    if (path.startsWith("/admin/makerspace/8/stock-transfers?")) return new Promise(resolve => { finish = resolve; });
+    return { count: 0, results: [] };
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}>
+    <StockTransferPanel makerspace={forge} makerspaces={[forge, studio]} isSuperadmin />
+  </QueryClientProvider>);
+  expect(await screen.findByText(/Forge restock/)).toBeVisible();
+  fireEvent.change(screen.getByRole("combobox", { name: "Show transfers for makerspace" }), { target: { value: "8" } });
+  expect(screen.queryByText(/Forge restock/)).toBeNull();
+  await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/makerspace/8/stock-transfers?page=1&page_size=24"));
+  finish({ count: 0, results: [] });
+  expect(await screen.findByText(/No transfers yet/)).toBeVisible();
+});
+
 it("reuses the submit key after a lost response for the same transfer", async () => {
   const bodies: { idempotency_key?: string }[] = [];
   request.mockImplementation(async (path, init) => {

@@ -11,7 +11,7 @@ import { onSessionCleared } from "../../lib/api/sessionContext";
 export function HubAccount() {
   const owner = useSyncExternalStore(onSessionCleared, () => getSessionOwner("person"), () => "");
   const client = useQueryClient();
-  const account = useQuery({ queryKey: ["hub-account", owner],
+  const account = useQuery({ queryKey: ["hub-account", owner], enabled: Boolean(owner),
     queryFn: () => memberRequest<{ id: number; display_name?: string; username?: string }>("/auth/me"), retry: false });
   if (!owner || !account.data || String(account.data.id) !== owner || account.isError) return <Link to="/member" className="desk-button whitespace-nowrap">{t`Sign in`}</Link>;
   return <UserMenu above={false} compact user={{ name: account.data.display_name || account.data.username || t`Account`,

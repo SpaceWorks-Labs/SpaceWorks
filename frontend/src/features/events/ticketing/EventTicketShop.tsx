@@ -1,7 +1,8 @@
 import { LogoLoader } from "../../../components/LogoLoader";
 import { t } from "@lingui/core/macro";
+import { safeExternalUrl } from "../../../lib/urlSafety";
 import { isRetryable } from "../../../lib/api/errors";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ErrorText } from "../../../components/ui";
@@ -53,6 +54,7 @@ export function EventTicketShop({ makerspaceSlug, makerspaceId, publicToken, ord
     queryFn: () => fetchShop(makerspaceSlug, publicToken) });
   const shop = unlocked ?? shopQuery.data;
   const eventId = shop?.event_id ?? 0;
+  const accessCodeId = useId();
   const unlock = useMutation({ mutationFn: () => unlockShop(makerspaceSlug, publicToken, emails(codes)), onSuccess: setUnlocked });
   const body = () => shop ? { ...basketRequest(basket, shop.ticket_types), promo_code: promo || undefined,
     access_codes: emails(codes), buyer_attends: buyerAttends, attendees: emails(others) } : { tickets: [] };
@@ -62,7 +64,8 @@ export function EventTicketShop({ makerspaceSlug, makerspaceId, publicToken, ord
     onSuccess: result => {
       attempt.current = null;
       void client.invalidateQueries({ queryKey: ticketingKeys.orders(makerspaceId) });
-      window.location.assign(result.checkout_url || ordersHref(result.order.id));
+      const url = safeExternalUrl(result.checkout_url);
+      window.location.assign(url ?? ordersHref(result.order.id));
     },
     onError: error => {
       if (error instanceof StructuredApiError && error.code === "price_changed") clearQuote();
@@ -91,10 +94,10 @@ export function EventTicketShop({ makerspaceSlug, makerspaceId, publicToken, ord
     <TicketShopPicker tickets={shop.ticket_types} addons={shop.addons} currency={shop.currency}
       orderMax={shop.max_tickets_per_order} basket={basket} onChange={change} free={free} />
     <details className="grid gap-2"><summary className="cursor-pointer text-sm font-semibold">{t`Have a code?`}</summary>
-      <label className="grid gap-1 text-sm">{t`Access code`}
-        <span className="flex gap-2"><input className="desk-input flex-1" value={codes} onChange={event => { setCodes(event.target.value); clearQuote(); }} />
+      <div className="grid gap-1 text-sm"><label htmlFor={accessCodeId}>{t`Access code`}</label>
+        <span className="flex gap-2"><input id={accessCodeId} className="desk-input flex-1" value={codes} onChange={event => { setCodes(event.target.value); clearQuote(); }} />
           <button type="button" className="desk-button" disabled={!codes.trim() || unlock.isPending} onClick={() => unlock.mutate()}>{t`Unlock`}</button></span>
-      </label>
+      </div>
       {shop.promo_codes_enabled && !free ? <label className="grid gap-1 text-sm">{t`Promo code`}
         <input className="desk-input" value={promo} onChange={event => { setPromo(event.target.value); clearQuote(); }} /></label> : null}
       {unlock.error ? <ErrorText message={shopError(unlock.error)} /> : null}

@@ -1,3 +1,4 @@
+import { StructuredApiError } from "../../lib/api/errors";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
@@ -93,13 +94,23 @@ describe("Event machine use section", () => {
 describe("Event link on a booking", () => {
   beforeEach(() => { Object.values(api).forEach(fn => fn.mockReset()); });
 
-  it("offers the area manager's editor on demand and explains a booking that cannot carry an event", async () => {
-    api.fetchLink.mockRejectedValue(new Error("not a machine booking"));
+  it("offers the area manager's editor on demand and preserves a concealed refusal", async () => {
+    api.fetchLink.mockRejectedValue(new StructuredApiError(404, { code: "not_found" }));
     wrap(<EventLinkToggle makerspaceId={1} kind="booking" id={11} statusUnknown />);
     expect(api.fetchLink).not.toHaveBeenCalled(); // lazy: a list of bookings fetches nothing until opened
     fireEvent.click(screen.getByRole("button", { name: "Event" }));
-    expect(await screen.findByText(/Only machine-time bookings, sessions and jobs/)).toBeVisible();
+    expect(await screen.findByRole("alert")).toHaveTextContent("This event link is unavailable for your access.");
+    expect(screen.queryByRole("button", { name: /retry|try again/i })).toBeNull();
     expect(api.fetchLink).toHaveBeenCalledWith(1, "booking", 11);
+  });
+
+  it("offers retry if the event link request returns 503", async () => {
+    api.fetchLink.mockRejectedValue(new StructuredApiError(503, { code: "service_unavailable" }));
+    wrap(<EventLinkToggle makerspaceId={1} kind="booking" id={11} statusUnknown />);
+    fireEvent.click(screen.getByRole("button", { name: "Event" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the event link. Try again.");
+    fireEvent.click(screen.getByRole("button", { name: /retry|try again/i }));
+    await waitFor(() => expect(api.fetchLink).toHaveBeenCalledTimes(2));
   });
 
   it("sets a booking's event through the same route", async () => {

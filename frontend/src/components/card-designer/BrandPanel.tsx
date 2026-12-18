@@ -1,7 +1,7 @@
 // The Brand rail panel (CARD-STUDIO-CANVA B1-B5): the space logo (upload with crop, or make one), colours drawn from it with AA
 // hints, saved colours, heading and body fonts, and "Apply brand to both sides". Saves carry `expected_revision`, so two
 // people editing the kit cannot silently overwrite each other (a 409 says so and the kit reloads).
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { BoxSpinner } from "../BoxSpinner";
@@ -31,7 +31,10 @@ export function BrandPanel({ design, document, update, readOnly }: PanelProps) {
   function applyBrand() {
     const result = applyBrandFonts(document, { heading: kit?.heading_font, body: kit?.body_font });
     if (result.changed) update(() => result.document);
-    setApplied(result.changed ? t`Brand fonts applied to ${result.changed} text layers on the front and back.` : t`Nothing to change: the text already uses the brand fonts.`);
+    setApplied(result.changed ? plural(result.changed, {
+      one: "Brand fonts applied to # text layer on the front and back.",
+      other: "Brand fonts applied to # text layers on the front and back.",
+    }) : t`Nothing to change: the text already uses the brand fonts.`);
   }
   return <div className="grid gap-4">
     <section className="grid gap-2" aria-label={t`Logo`}>
@@ -56,7 +59,7 @@ export function BrandPanel({ design, document, update, readOnly }: PanelProps) {
       <button type="button" className="desk-button-primary min-h-11" disabled={readOnly || (!kit.heading_font && !kit.body_font)} onClick={applyBrand}>
         {t`Apply brand to both sides`}</button>
       <p className="text-xs text-muted">{t`Larger text gets the heading font, the rest gets the body font, on the front and the back. One undo step.`}</p>
-      {applied ? <p role="status" className="text-sm text-muted">{applied}</p> : null}
+      <p role="status" className="text-sm text-muted empty:sr-only">{applied}</p>
     </section>
     {save.isError ? <ErrorText message={save.error instanceof Error ? save.error.message : t`The brand kit could not be saved.`} /> : null}
   </div>;

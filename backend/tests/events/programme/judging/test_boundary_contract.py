@@ -39,8 +39,10 @@ def test_fences_are_acquired_before_the_event_and_authority_rows(monkeypatch):
     event = SimpleNamespace(pk=42, makerspace_id=9)
     ports = Mock()
     @contextmanager
-    def write_boundary(target, *, actor, account_ids, command, capability_context, revalidate):
+    def write_boundary(target, *, actor, account_ids, command, capability_context, revalidate,
+                       lock_only_tenants, pii_tenants, write_tenants):
         assert (target, actor.pk, account_ids) == (event, 17, (5,))
+        assert (lock_only_tenants, pii_tenants, write_tenants) == ((), (9,), (9,))
         # 9bcdea0fb: the judging boundary names its capability command and its in-boundary revalidation.
         assert (command, capability_context, callable(revalidate)) == ("judging.boundary.mutation", None, True)
         observed.append("boundary")

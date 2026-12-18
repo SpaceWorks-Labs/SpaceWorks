@@ -9,12 +9,15 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.integrations.models_endpoints import ChannelConfiguration
 from apps.integrations.notification_proofs import consume, verified_callback
 from apps.integrations.notification_oauth_verification import verify_oauth
 from apps.integrations.notification_slack import complete_install, install_url, workspace_identity
 from apps.integrations.notification_slack_oauth import (
     state_for, read_state, verifier, pkce, install_challenge, redirect_uri,
 )
+
+from tests.lock_order_tracker import track_lock_order
 
 pytestmark = pytest.mark.django_db
 
@@ -86,12 +89,15 @@ def slack_oidc(c, monkeypatch, *, team="T123", nonce=None, bad_signature=False):
 def test_slack_oidc_signature_nonce_and_team_produce_proof(chat, monkeypatch):
     c = chat("slack")
     request, fake = slack_oidc(c, monkeypatch)
-    endpoint = verify_oauth(request.challenge, request)
+    with track_lock_order(pii=True, extra_levels={ChannelConfiguration._meta.db_table: 3}) as traces:
+        endpoint = verify_oauth(request.challenge, request)
+    assert [level for level, _ in traces[0]] == [0, 0, 2, 3]
     assert endpoint.destination == "U123"
     assert endpoint.provider_subject == "T123:U123"
     assert fake.call_args_list[0].kwargs["data"]["redirect_uri"] == redirect_uri("slack", c.space.pk, request.challenge.pk)
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as refused:
         verify_oauth(request.challenge, request)
+    assert (refused.value.status_code, refused.value.get_codes()) == (400, {"proof": "invalid"})
     assert fake.call_count == 2  # Replay rejected before token I/O.
 
 
@@ -125,20 +131,27 @@ def test_oauth_identity_is_fetched_from_provider_never_browser_ids(chat, channel
     assert fake.call_count == 2
 
 
+@pytest.mark.django_db(transaction=True)
 def test_slack_install_state_is_single_use_and_reinstall_advances_generation(chat, monkeypatch):
     c = chat("slack")
-    challenge, code = install_challenge(c.user, c.config)
+    levels = {ChannelConfiguration._meta.db_table: 3}
+    with track_lock_order(pii=True, extra_levels=levels) as traces:
+        challenge, code = install_challenge(c.user, c.config)
+    assert [[level for level, _ in trace] for trace in traces] == [[0, 0, 2, 3]]
     params = parse_qs(urlsplit(install_url(c.config, challenge, code)).query)
     assert params["code_challenge"] == [pkce(code)]
     fake = Mock(return_value={"ok": True, "access_token": "new-bot-token", "team": {"id": "TNEW"}})
     monkeypatch.setattr("apps.integrations.notification_slack.api", fake)
-    row = complete_install(c.config, {"state": params["state"][0], "code": "installation-code"})
+    with track_lock_order(pii=True, extra_levels=levels) as traces:
+        row = complete_install(c.config, {"state": params["state"][0], "code": "installation-code"})
+    assert [[level for level, _ in trace] for trace in traces] == [[0, 0, 2, 3], [0, 0, 2, 3]]
     assert row.generation == c.config.generation + 1 and row.integration_identity == workspace_identity("TNEW")
     assert row.get_credentials()["team_id"] == "TNEW"
     assert "new-bot-token" not in row.credentials
     assert "client_secret" not in fake.call_args.kwargs["data"]  # Slack's PKCE exchange.
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as refused:
         complete_install(c.config, {"state": params["state"][0], "code": "second-code"})
+    assert (refused.value.status_code, refused.value.get_codes()) == (400, {"proof": "invalid"})
     fake.assert_called_once()
 
 

@@ -61,7 +61,8 @@ def void_duplicate(invoke, case, patch):
         line = EventOrderLine.objects.create(order=order, kind="ticket", quantity=1, unit_amount=amount, line_total=amount)
         seat = EventOrderSeat.objects.create(makerspace=world.space, event=event, order=order, line=line)
         payment = Payment.objects.create(makerspace=world.space, subject_type="event_order", subject_id=order.pk,
-                                         member=world.actor, amount=amount, currency="usd", status="paid_offline")
+                                         member=world.actor, created_by=world.actor, amount=amount,
+                                         currency="usd", status="paid_offline")
         freeze(patch, at)
         with transaction.atomic():
             assert invoke(seat, actor=world.actor, payment=payment) is None
@@ -89,7 +90,8 @@ def paid_admission(invoke, case, patch):
         row.expires_at = end
         row.save(update_fields=["expires_at"])
         payment = Payment.objects.create(makerspace=world.space, subject_type="membership_request", subject_id=row.pk,
-                                         member=row.user, amount=Decimal("10"), currency="usd", status="paid_offline")
+                                         member=row.user, created_by=world.actor, amount=Decimal("10"),
+                                         currency="usd", status="paid_offline")
         advance.reset_mock()
         with transaction.atomic():
             assert invoke(row, payment, now=at).pk == row.pk

@@ -89,8 +89,11 @@ def test_unknown_transfer_bearer_keeps_its_exact_refusal_in_every_switch_state(
     field, original = disable(space, key)
     for enabled in (False, True):
         if enabled:
-            setattr(space, field, original)
-            space.save(update_fields=[field])
+            from apps.core.lock_order import makerspace_write_boundary
+
+            with makerspace_write_boundary((space.pk,), role="write", pii_tenants=()):
+                setattr(space, field, original)
+                space.save(update_fields=[field])
         before = retained(space)
         with monkeypatch.context() as blocked:
             calls = block_all_preparation(blocked)

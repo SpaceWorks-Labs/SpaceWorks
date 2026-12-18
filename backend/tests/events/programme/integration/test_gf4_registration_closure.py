@@ -74,7 +74,8 @@ def test_erased_historical_owner_does_not_block_event_but_nested_vault_write_ref
     event, owner = world
     row = services.register(event, member=owner, actor=owner, form_payload=payload())
     PiiAccountWriteFence.objects.update_or_create(user=owner, defaults={"state": "erased"})
-    with write_boundary(event):
+    with write_boundary(event, lock_only_tenants=(),
+        pii_tenants=(event.makerspace_id,), write_tenants=(event.makerspace_id,)):
         EventRegistration.objects.filter(pk=row.pk).update(calendar_sequence=1)
         with pytest.raises(AccountKeyChanged):
             with account_write(owner.pk):

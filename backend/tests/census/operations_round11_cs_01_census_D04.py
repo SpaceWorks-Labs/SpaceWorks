@@ -16,7 +16,7 @@ OPERATIONS = {
     "apps/card_designs/font_fetch.py::fetch_family": "2f3f38b45c357b95f873b4b19e108c15612aab7ff2cd10058f77fe0235560c98",
     "apps/card_designs/holders_member.py::fmt_date": "f191ab8e5357d13689da4b675aa3055c7be9eb3a44ecb08e9727b94644d7a966",
     "apps/card_designs/holders_member.py::live_terms": "02b17a33509a7685f86289da6020b61eae8d64754ab3c3f0141ad38382377c78",
-    "apps/card_designs/job_runner.py::_claim": "a943282ae444bfff0a6a0b4576bc23a32e4820783aa270f8b3bea0dca3fee396",
+    "apps/card_designs/job_runner.py::_claim": "a185a6e92f357d857130e26feae60999d54e5ffc3b9e711f55b0fe3461a0d6aa",
     "apps/card_designs/job_runner.py::_finish": "84068a2410f4d7137c223673c66e1a01743a5021eaa9027ae18a064872e924a0",
     "apps/card_designs/jobs.py::cancel": "b13589ab4a1594746bf9b66a64ee856fad0e07a967ab45eb64fe09691edbd53f",
     "apps/card_designs/jobs.py::enqueue": "564d0fa8e3524eefdd2493d09c1ddb2461c6ac62401fc6b27b62cc182ef0c8a9",

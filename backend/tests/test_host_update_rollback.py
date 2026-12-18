@@ -14,6 +14,8 @@ pytestmark = pytest.mark.skipif(not BASH, reason="requires Bash")
 
 def rollback(tmp_path, *, proof=True, readiness=True, tag=OLD):
     log = tmp_path / "commands"
+    helper = tmp_path / "update-rollback.sh"
+    shutil.copyfile(ROOT / "scripts/update-rollback.sh", helper)
     result = subprocess.run([BASH, "-c", '''set -euo pipefail
 say() { printf '%s\n' "$*"; }
 warn() { printf '%s\n' "$*" >&2; }
@@ -33,7 +35,7 @@ MAKERSPACE_BACKEND_IMAGE=example/backend
 source "$HELPER"
 rollback_application_images
 '''], env={**os.environ, "ROOT": tmp_path.as_posix(), "LOG": log.as_posix(),
-            "HELPER": (ROOT / "scripts/update-rollback.sh").as_posix(), "previous_version": tag,
+            "HELPER": helper.as_posix(), "previous_version": tag,
             "PROOF": "1" if proof else "0", "READY": "1" if readiness else "0"},
         capture_output=True, text=True, timeout=10)
     return result, log.read_text() if log.exists() else ""
@@ -68,5 +70,9 @@ def test_failed_readiness_never_records_successful_rollback_version(tmp_path):
 @pytest.mark.parametrize("tag", ["0.9.2-beta.1.aaaaaaaaaaaa", "latest", "0.9.2-main.1.bad", ""])
 def test_unproven_previous_tag_cannot_start_any_service(tmp_path, tag):
     result, log = rollback(tmp_path, tag=tag)
-    assert result.returncode == 0 and not log
+    assert result.returncode == 1
+    assert log == "stop backend worker beat live\n"
+    assert "previous release is unknown" in result.stdout
+    assert "backups/pre-update-fixture.sql.gz" in result.stdout
+    assert "bash scripts/update.sh --rollback" in result.stdout
     assert not (tmp_path / ".spaceworks-version").exists()

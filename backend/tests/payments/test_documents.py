@@ -123,6 +123,20 @@ def test_manual_refund_and_corrections_append_offsetting_documents():
     assert net == Decimal("6.00")
 
 
+@pytest.mark.django_db(transaction=True)
+def test_amendment_locks_makerspace_at_document_strength_before_payment():
+    from tests.lock_order_tracker import track_lock_order
+
+    space, staff, payment = settled("amendment-locks")
+    with track_lock_order(extra_levels={Payment._meta.db_table: 5}) as traces:
+        amendment = amend_settlement(actor=staff, makerspace_id=space.pk, payment_id=payment.pk,
+                                     settlement=settlement_details(method="upi"))
+    assert [(2, "makerspaces_makerspace"), (5, Payment._meta.db_table)] in traces
+    assert list(PaymentDocument.objects.filter(payment=payment).order_by("sequence")
+                .values_list("kind", "sequence")) == [("receipt", 1), ("credit_note", 2), ("receipt", 3)]
+    assert PaymentDocument.objects.get(settlement=amendment).settlement_method == "upi"
+
+
 def test_online_refund_succeeded_once_and_failed_attempt_gets_no_credit():
     space = make_space("online-credit")
     staff = make_member("online-credit-staff", space)

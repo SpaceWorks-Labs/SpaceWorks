@@ -33,7 +33,9 @@ def test_missing_key_is_published_under_locks_and_rolled_back_with_the_command(c
     original_email = registration.email
 
     def admitted():
-        return write_boundary(event, actor=actor,
+        return write_boundary(event, lock_only_tenants=(),
+            pii_tenants=(event.makerspace_id,), write_tenants=(event.makerspace_id,),
+            actor=actor,
             revalidate=lambda fresh: event_authority.require(actor, fresh, "manage_registrations"))
 
     with pytest.raises(ValueError, match="rollback"):

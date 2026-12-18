@@ -15,7 +15,7 @@ from apps.integrations.models_suppression import EmailSuppression
 from apps.integrations.models_endpoints import ChannelConfiguration, NotificationEndpoint, NotificationEndpointChallenge
 from apps.integrations.notification_proofs import digest
 from apps.payments.models import ProcessedStripeEvent
-from tests.census.defects_census_D02 import ReplayMismatch, replay_assertion
+from tests.census.defects_census_D02 import replay_assertion
 from tests.census.effects_census_D02 import effects, unchanged
 from tests.census.fixtures_census_D02 import no_network, seed_context
 from tests.census.settlement_world_census_D02 import settlement_world
@@ -181,8 +181,7 @@ def test_telegram_private_start_redelivery_links_the_account_exactly_once(webhoo
     unchanged(before)
 
 
-@pytest.mark.parametrize("proof_kind", [pytest.param("technician_start", marks=pytest.mark.xfail(strict=True, raises=ReplayMismatch,
-    reason="CENSUS-D02-6: Telegram technician opt-in retains its live code and audits every redelivery."))])
+@pytest.mark.parametrize("proof_kind", ["technician_start"])
 def test_telegram_technician_start_redelivery_is_an_exact_noop(webhook_world, settings, proof_kind):
     from datetime import timedelta
     from django.utils import timezone
@@ -205,6 +204,107 @@ def test_telegram_technician_start_redelivery_is_an_exact_noop(webhook_world, se
     assert AuditLog.objects.filter(action="technician.opted_in").count() == audits + 1
     before = effects()
     replay = browser.post(url, body, format="json", HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN="d02-telegram-secret")
-    with replay_assertion():
-        assert (replay.status_code, replay.data) == (200, first.data)
-        unchanged(before)
+    assert (replay.status_code, replay.data) == (200, first.data)
+    unchanged(before)
+
+    other_chat = {**body, "update_id": 57305, "message": {**body["message"],
+        "chat": {"id": 790, "type": "private"}, "from": {"id": 790, "is_bot": False}}}
+    refused = browser.post(url, other_chat, format="json", HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN="d02-telegram-secret")
+    assert (refused.status_code, refused.data) == (200, first.data)
+    unchanged(before)
+
+
+@pytest.mark.parametrize("legacy", [True, False], ids=["legacy-link", "consumed-link"])
+def test_delayed_technician_start_does_not_restore_withdrawn_consent(webhook_world, settings, legacy):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.maintenance.models import TechnicianContact
+    from apps.maintenance.repairs import optin, services_contacts
+    from tests.return_helpers import make_member
+
+    settings.TELEGRAM_WEBHOOK_SECRET = "d02-telegram-secret"
+    space = webhook_world[0]
+    manager = make_member("d02-technician-privacy-manager", space)
+    code, now = "d02_delayed_technician_proof", timezone.now()
+    digest_value = hashlib.sha256(code.encode()).hexdigest() if legacy else optin.digest(code)
+    setup = {"telegram_chat_id": "789", "telegram_opted_in_at": now, "channels": ["email", "telegram"]} if legacy else {}
+    contact = TechnicianContact.objects.create(makerspace=space, kind="external", name="D02 Technician",
+        opt_in_digest=digest_value, opt_in_expires_at=now + timedelta(days=1), **setup)
+    body = {"update_id": 57306, "message": {"text": "/start " + code,
+        "chat": {"id": 789, "type": "private"}, "from": {"id": 789, "is_bot": False}}}
+    browser, url = APIClient(), reverse("telegram-webhook")
+
+    def deliver_start():
+        return browser.post(url, body, format="json", HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN="d02-telegram-secret")
+
+    if not legacy:
+        first = deliver_start()
+        assert (first.status_code, first.data) == (200, {"detail": "Ignored."})
+        contact.refresh_from_db()
+        assert contact.telegram_chat_id == "789" and contact.telegram_opted_in_at is not None
+        assert contact.opt_in_digest != digest_value
+    withdrawn = services_contacts.withdraw_consent(manager, contact, "telegram")
+    assert (withdrawn.telegram_chat_id, withdrawn.telegram_opted_in_at) == ("", None)
+    assert optin.contact_for_token(code).pk == contact.pk
+    before = effects()
+    retry = deliver_start()
+    assert (retry.status_code, retry.data) == (200, {"detail": "Ignored."})
+    contact.refresh_from_db()
+    assert (contact.telegram_chat_id, contact.telegram_opted_in_at, contact.opt_in_digest) == (
+        "", None, withdrawn.opt_in_digest)
+    unchanged(before)
+
+
+def test_unused_legacy_technician_link_omits_telegram_command_but_accepts_web_consent(webhook_world):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.maintenance.models import TechnicianContact
+
+    space = webhook_world[0]
+    code = "d02_unused_legacy_technician_link"
+    contact = TechnicianContact.objects.create(makerspace=space, kind="external", name="D02 Technician",
+        phone="+12025550102", opt_in_digest=hashlib.sha256(code.encode()).hexdigest(),
+        opt_in_expires_at=timezone.now() + timedelta(days=1))
+    browser, url = APIClient(), reverse("public-technician-opt-in", args=[code])
+    expected = {"makerspace_name": space.name, "technician_name": contact.name,
+        "has_phone": True, "telegram_start": None,
+        "consent": {"email": True, "telegram": False, "whatsapp": False, "sms": False}}
+    before = effects()
+    page = browser.get(url)
+    assert (page.status_code, page.data) == (200, expected)
+    unchanged(before)
+
+    accepted = browser.post(url, {"channels": ["sms"]}, format="json")
+    assert (accepted.status_code, accepted.data) == (200, {**expected, "consent": {**expected["consent"], "sms": True}})
+    contact.refresh_from_db()
+    assert contact.sms_opted_in_at is not None and contact.telegram_opted_in_at is None
+    audit = AuditLog.objects.get(action="technician.opted_in", makerspace=space, target_id=str(contact.pk))
+    assert audit.meta == {"contact_id": contact.pk, "channels": ["sms"]}
+
+
+def test_legacy_link_reports_existing_telegram_consent_with_a_nullable_command(webhook_world):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.maintenance.models import TechnicianContact
+    from apps.maintenance.repairs.serializers_contacts import TechnicianOptInPageSerializer
+
+    space = webhook_world[0]
+    now = timezone.now()
+    code = "d02_legacy_technician_already_consented"
+    contact = TechnicianContact.objects.create(makerspace=space, kind="external", name="D02 Technician",
+        opt_in_digest=hashlib.sha256(code.encode()).hexdigest(), opt_in_expires_at=now + timedelta(days=1),
+        telegram_chat_id="789", telegram_opted_in_at=now, channels=["email", "telegram"])
+    assert TechnicianOptInPageSerializer().fields["telegram_start"].allow_null is True
+    before = effects()
+    page = APIClient().get(reverse("public-technician-opt-in", args=[code]))
+    assert (page.status_code, page.data.get("code"), page.data) == (200, None, {
+        "makerspace_name": space.name, "technician_name": contact.name, "has_phone": False, "telegram_start": None,
+        "consent": {"email": True, "telegram": True, "whatsapp": False, "sms": False},
+    })
+    unchanged(before)

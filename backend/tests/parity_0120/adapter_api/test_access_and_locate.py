@@ -89,11 +89,13 @@ def test_usage_log_is_idempotent_by_operation_id():
     now = int(time.time())
     body = {"operation_id": str(uuid.uuid4()), "binding_id": case["binding_id"], "started_at": now - 600,
             "ended_at": now, "active_minutes": 8, "idle_minutes": 2, "outcome": "completed"}
-    assert case["sim"].post("usage", body).data["result"] == "stored"
-    assert case["sim"].post("usage", body).data["result"] == "duplicate"
+    first = case["sim"].post("usage", body)
+    assert (first.status_code, first.data.get("code"), first.data["result"]) == (200, None, "stored")
+    retry = case["sim"].post("usage", body)
+    assert (retry.status_code, retry.data.get("code"), retry.content) == (200, None, first.content)
     assert AdapterUsageLog.objects.count() == 1
     bad = case["sim"].post("usage", {**body, "operation_id": str(uuid.uuid4()), "ended_at": now - 900})
-    assert bad.status_code == 400
+    assert (bad.status_code, bad.data.get("code")) == (400, "invalid_range")
 
 
 def _pointer_case(slug):

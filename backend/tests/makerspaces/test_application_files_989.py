@@ -468,6 +468,33 @@ def test_sweep_drops_abandoned_uploads_and_files_of_ended_applications_after_ret
     assert [f.pk for f in File.objects.all()] == [kept["asset_id"]]
 
 
+@pytest.mark.parametrize("state", ["quiesced", "read_only"])
+def test_sweep_skips_marking_and_deleting_files_in_a_gated_tenant(store, state):
+    from tests.write_admission_census.race import change_state
+
+    space, _, applicant = world()
+    other = make_space("application-files-sweep-open")
+    expired = timezone.now() - timedelta(minutes=1)
+    stale = File.objects.get(pk=upload(store, applicant, space)["asset_id"])
+    pending = File.objects.get(pk=upload(store, applicant, space)["asset_id"])
+    open_file = File.objects.get(pk=upload(store, applicant, other)["asset_id"])
+    File.objects.filter(pk__in=[stale.pk, open_file.pk]).update(expires_at=expired)
+    File.objects.filter(pk=pending.pk).update(state=File.State.DELETING)
+    space.refresh_from_db()
+    used = space.storage_bytes_used
+    change_state(space.pk, state)
+
+    assert erase.run_sweep()["marked"] == 1
+    stale.refresh_from_db()
+    pending.refresh_from_db()
+    assert (stale.state, pending.state) == (File.State.READY, File.State.DELETING)
+    assert set(store.objects) == {stale.object_key, pending.object_key}
+    space.refresh_from_db()
+    other.refresh_from_db()
+    assert (space.storage_bytes_used, other.storage_bytes_used) == (used, 0)
+    assert not File.objects.filter(pk=open_file.pk).exists()
+
+
 def test_the_application_builder_accepts_a_sensitive_application_file_and_refuses_others():
     from rest_framework import serializers
     from apps.forms_schema.serializers import CustomFormSchemaField

@@ -92,6 +92,9 @@ def test_database_rejects_negative_capacity_and_invalid_booking_intervals():
 
 
 def test_delete_cascades_and_creator_delete_sets_null():
+    from apps.core.lock_order import lock_makerspace
+    from apps.makerspaces.module_purge_collectors_single_model import lock_booking_parents, lock_booking_rows
+
     creator = User.objects.create_user(username="booking-creator")
     makerspace = make_makerspace("booking-delete-behavior")
     first_space = make_space(makerspace, created_by=creator)
@@ -103,7 +106,11 @@ def test_delete_cascades_and_creator_delete_sets_null():
     first_space.refresh_from_db()
     assert first_space.created_by is None
 
-    second_space.delete()
+    with transaction.atomic():
+        lock_makerspace(makerspace.pk, role="lock_only")
+        lock_booking_parents(makerspace)
+        lock_booking_rows(makerspace)
+        second_space.delete()
     assert not Booking.objects.filter(pk=second_booking.pk).exists()
 
     # H4's tenant fence intentionally has a PROTECT FK.  Normal deletion is
@@ -112,6 +119,9 @@ def test_delete_cascades_and_creator_delete_sets_null():
     from apps.encryption.models import PiiMakerspaceWriteFence
 
     with transaction.atomic(), connection.cursor() as cursor:
+        lock_makerspace(makerspace.pk, role="lock_only")
+        lock_booking_parents(makerspace)
+        lock_booking_rows(makerspace)
         cursor.execute("SET LOCAL app.allow_immutable_delete = 'on'")
         PiiMakerspaceWriteFence.objects.filter(makerspace=makerspace).delete()
         makerspace.delete()

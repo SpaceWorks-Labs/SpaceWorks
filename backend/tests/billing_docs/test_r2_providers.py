@@ -294,7 +294,7 @@ def test_twilio_media_grant_only_for_supported_document_attempt(monkeypatch, win
         assert result.accepted and grant.call_count == 1 and send.call_count == 1
         payload = send.call_args.args[1]
         assert ("MediaUrl" in payload) == window
-        assert send.call_args.args[2] == delivery.pk
+        assert send.call_args.args[2] is delivery
     else:
         assert result.error_code == "unsupported" and not result.retryable
         grant.assert_not_called()

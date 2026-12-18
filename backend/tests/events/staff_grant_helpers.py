@@ -33,13 +33,16 @@ def set_grant_permissions(grant, permissions):
     """
     from apps.events.contributions.grant_sources import write_union
     from apps.events.contributions.models_roles import EventGrantEntitlement
-    live = EventGrantEntitlement.objects.filter(grant=grant, source_kind="manual", revoked_at__isnull=True)
-    creator = live.values_list("created_by", flat=True).first() or grant.granted_by_id
-    live.update(revoked_at=timezone.now())
-    if permissions:
-        EventGrantEntitlement.objects.create(
-            event_id=grant.event_id, series_id=grant.series_id, makerspace_id=grant.makerspace_id,
-            grant=grant, source_kind="manual", permissions=sorted(permissions), created_by_id=creator,
-        )
-    write_union(grant)
+    from apps.core.lock_order import makerspace_write_boundary
+
+    with makerspace_write_boundary((grant.makerspace_id,), role="write", pii_tenants=()):
+        live = EventGrantEntitlement.objects.filter(grant=grant, source_kind="manual", revoked_at__isnull=True)
+        creator = live.values_list("created_by", flat=True).first() or grant.granted_by_id
+        live.update(revoked_at=timezone.now())
+        if permissions:
+            EventGrantEntitlement.objects.create(
+                event_id=grant.event_id, series_id=grant.series_id, makerspace_id=grant.makerspace_id,
+                grant=grant, source_kind="manual", permissions=sorted(permissions), created_by_id=creator,
+            )
+        write_union(grant)
     grant.refresh_from_db()

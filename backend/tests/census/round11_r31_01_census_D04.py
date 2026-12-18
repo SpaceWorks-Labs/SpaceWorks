@@ -4,7 +4,7 @@
 * ``downloads.download_response``                     the stream deadline is floored to whole seconds against the asset's authority limit: 200 with a full second left, 410 from one microsecond later
 * ``api_assets.resume_upload``                        a refresh stamps ``last_activity_at = now`` and re-bounds the upload deadline by the team cutoff to whole seconds (``uploads_closed`` 409 under a second)
 * ``judging/pairwise_workflow.select``                the in-view window is ``now - minutes_per_view`` ELAPSED minutes (never a calendar day)
-* ``mentoring/assignment_workflow.preview``           team eligibility is asked at the frozen ``now``
+* ``mentoring/assignment_workflow.require_preview_teams``           team eligibility is asked at the frozen ``now``
 * ``mentoring/views_office_hours.OfficeHoursListView.get`` team eligibility is asked at the frozen ``now``
 * ``services_series_templates._apply_template``      a template that unblocks an organisation audience promotes only while ``ends_at >= now`` (``services_core._may_promote`` runs for real)
 * ``services_registration_admission.transition_locked``  confirm is refused from the event end on (``now >= ends_at``); a cancel records the cancellation at the frozen ``now``
@@ -129,21 +129,23 @@ def _eligibility_probe(patch, at_log):
 
 
 def mentor_preview(case, patch):
-    from apps.events import event_authority
+    from unittest.mock import Mock, call
+
     from apps.events.mentoring import assignment_workflow as module
-    from apps.makerspaces import guards
-    end, logged = case.bounds[1], []
-    teams, _ = _eligibility_probe(patch, logged)
-    patch.setattr(event_authority, "require", lambda *a, **kw: None)
-    patch.setattr(guards, "require_feature", lambda *a, **kw: None)
+
+    end = case.bounds[1]
+    teams = Mock()
     patch.setattr(module, "ports", lambda: NS(teams=teams))
-    patch.setattr(module, "EventRoleAssignment", NS(objects=NS(filter=lambda **kw: NS(select_related=lambda *a: NS(order_by=lambda *b: [])))))
-    patch.setattr(module, "allocate", lambda **kw: "allocated")
     for at in (end - EDGE, end, end + EDGE):
-        del logged[:]
+        teams.reset_mock()
         freeze(patch, at)
-        assert module.preview(actor=NS(), event=NS(pk=1, makerspace=NS()), payload={"team_ids": [11], "mode": "manual"}) == "allocated"
-        assert logged == [at], (case.name, at)
+        assert module.require_preview_teams(NS(pk=1), [11, 12]) is None
+        assert teams.mock_calls == [
+            call.require_eligible(event_id=1, team_id=11, at=at),
+            call.require_practice(event_id=1, team_id=11, practice_run_id=None),
+            call.require_eligible(event_id=1, team_id=12, at=at),
+            call.require_practice(event_id=1, team_id=12, practice_run_id=None),
+        ]
 
 
 def office_hours(case, patch):
@@ -258,7 +260,7 @@ CASES = {
     key(_E + "submissions.downloads", "download_response"): download,
     key(_E + "submissions.api_assets", "resume_upload"): resume,
     key(_E + "judging.pairwise_workflow", "select"): pairwise_select,
-    key(_E + "mentoring.assignment_workflow", "preview"): mentor_preview,
+    key(_E + "mentoring.assignment_workflow", "require_preview_teams"): mentor_preview,
     key(_E + "mentoring.views_office_hours", "OfficeHoursListView.get"): office_hours,
     key(_E + "services_series_templates", "_apply_template"): apply_template,
     key(_E + "services_registration_admission", "transition_locked"): transition,

@@ -53,13 +53,15 @@ def test_closed_tenant_fence_wins_before_event_row_is_acquired(monkeypatch):
             connections.close_all()
     with ThreadPoolExecutor(max_workers=1) as executor:
         with transaction.atomic(), connection.cursor() as cursor:
-            cursor.execute("SELECT pg_advisory_xact_lock_shared(%s, 0)", [GLOBAL_LOCK_NAMESPACE])
+            cursor.execute("SELECT pg_advisory_xact_lock_shared(%s, %s)", [GLOBAL_LOCK_NAMESPACE, 0])
             cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", [TENANT_LOCK_NAMESPACE, space.pk])
             future = executor.submit(worker)
             assert entered.wait(timeout=5), "Writer did not reach the declared fence."
             # A writer that took Event first makes this NOWAIT fail: the regression
             # is observable without timing sleeps or a second pytest process.
-            Event.objects.select_for_update(nowait=True).get(pk=event.pk)
+            with transaction.atomic():
+                Event.objects.select_for_update(nowait=True).get(pk=event.pk)
+                transaction.set_rollback(True)
             close_makerspace(space.pk, PiiMakerspaceWriteFence.OperationKind.DECRYPT_ROLLBACK, manager.pk)
         with pytest.raises(PiiWriteFenced):
             future.result(timeout=10)

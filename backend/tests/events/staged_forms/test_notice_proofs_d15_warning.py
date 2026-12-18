@@ -2,6 +2,7 @@
 import pytest
 from django.db import transaction
 
+from apps.core.lock_order import lock_domain_parent
 from apps.events.models import Event
 from apps.events.staged_forms.definition_models import EventStageForm
 from apps.events.staged_forms.guards import require_complete_locked
@@ -15,7 +16,8 @@ pytestmark = [pytest.mark.django_db, pytest.mark.area_events, pytest.mark.area_n
 
 def guard(participant, action="claim_submit"):
     with transaction.atomic():
-        Event.objects.select_for_update().get(pk=participant.event.pk)
+        rows = lock_domain_parent((participant.event.makerspace_id,), Event.objects.all(), role="lock_only", strength="update")
+        rows.get(pk=participant.event.pk)
         return require_complete_locked(participant, action)
 
 

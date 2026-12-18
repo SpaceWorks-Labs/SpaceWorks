@@ -41,7 +41,9 @@ def test_shared_preparing_entrypoints_refuse_before_any_key_call(submission_worl
 
     def invoke():
         if entry == "shared":
-            with write_boundary(event, actor=owner):
+            with write_boundary(event, lock_only_tenants=(),
+                pii_tenants=(event.makerspace_id,), write_tenants=(event.makerspace_id,),
+                actor=owner):
                 raise AssertionError("A disabled event must never enter its domain boundary")
         elif entry == "website":
             callback = prepared_page_write(lambda target, *, actor: None)

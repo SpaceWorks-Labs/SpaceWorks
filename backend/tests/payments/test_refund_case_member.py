@@ -47,15 +47,23 @@ def test_request_then_duplicate_then_withdraw_and_history_tracks_it():
     assert not Refund.objects.exists()
 
 
+@pytest.mark.django_db(transaction=True)
 def test_due_assessment_absorbs_the_request_and_cannot_be_withdrawn():
+    from tests.lock_order_tracker import track_lock_order
+
     space = space_with_currency("mem-due")
     user = member("mem-due-m", space)
     payment = charge(space, user, subject_id=registration(paid_event(space), user).pk)
-    case = open_due_case(payment, reason_code="event_cancelled", actor=None)
-    response = ask(user, payment, "Please refund to card")
+    with track_lock_order(extra_levels={"payments_payment": 5}) as opening:
+        case = open_due_case(payment, reason_code="event_cancelled", actor=None)
+    with track_lock_order(extra_levels={"payments_payment": 5}) as joining:
+        response = ask(user, payment, "Please refund to card")
+    for traces in (opening, joining):
+        assert any(trace[:2] == [(2, "makerspaces_makerspace"), (5, "payments_payment")] for trace in traces)
     assert response.status_code == 201 and response.data["id"] == case.pk and response.data["kind"] == "due"
     assert RefundCase.objects.get().member_reason == "Please refund to card"
-    assert ask(user, payment).status_code == 409
+    duplicate = ask(user, payment)
+    assert (duplicate.status_code, duplicate.data["code"]) == (409, "refund_request_exists")
     blocked = withdraw(user, space, case.pk)
     assert blocked.status_code == 409 and blocked.data["code"] == "refund_case_not_withdrawable"
 

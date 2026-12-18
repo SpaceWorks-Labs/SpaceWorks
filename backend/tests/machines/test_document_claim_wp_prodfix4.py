@@ -6,6 +6,7 @@ from botocore.exceptions import EndpointConnectionError
 from django.db import close_old_connections, connection, connections, transaction
 
 from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from apps.core.lock_order import lock_makerspace
 from apps.machines import services, storage
 from apps.machines.models import MachineDocument
 from apps.makerspaces.models import Makerspace, StorageQuotaReservation
@@ -53,7 +54,7 @@ def test_stalled_provider_allows_same_space_locked_write_and_recompute_then_exac
                 cursor.execute("SELECT pg_backend_pid()")
                 pid = cursor.fetchone()[0]
             with transaction.atomic():
-                space = Makerspace.objects.select_for_update().get(pk=w.space.pk)
+                space = lock_makerspace(w.space.pk, role="lock_only")
                 space.name = "Unrelated same-space write completed"
                 space.save(update_fields=["name"])
             return pid
@@ -97,10 +98,10 @@ def test_recovered_receipt_fences_the_old_commit_identity(monkeypatch, settings)
 
     w, document, _, _ = setup(False, monkeypatch, settings)
     with transaction.atomic():
-        space = Makerspace.objects.select_for_update().get(pk=w.space.pk)
+        space = lock_makerspace(w.space.pk, role="lock_only")
         old, old_version = deletion_claim(space, document.object_key, document.size_bytes, charged=True)
     with transaction.atomic():
-        space = Makerspace.objects.select_for_update().get(pk=w.space.pk)
+        space = lock_makerspace(w.space.pk, role="lock_only")
         new, new_version = deletion_claim(space, document.object_key, document.size_bytes, charged=True)
     assert old.pk == new.pk
     assert old_version != new_version

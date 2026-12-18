@@ -18,6 +18,7 @@ from apps.backup.space_restore_apply import apply_space_restore
 from apps.backup.space_restore_plan import SpaceArchive, SpaceRestoreError
 from apps.backup.space_restore_preview import compute_preview
 from apps.backup.space_restore_staging import require_restorable
+from apps.core.lock_order import lock_makerspace
 from apps.hardware_requests.models import HardwareRequest
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
 from tests.accounts.account_factories import grant_staff_role, make_membership
@@ -29,7 +30,7 @@ pytestmark = pytest.mark.django_db(transaction=True)
 
 def _restore(space, archive):
     with transaction.atomic():
-        return apply_space_restore(Makerspace.objects.select_for_update().get(pk=space.pk), archive)
+        return apply_space_restore(lock_makerspace(space.pk, role="lock_only"), archive)
 
 
 def _rows(space):

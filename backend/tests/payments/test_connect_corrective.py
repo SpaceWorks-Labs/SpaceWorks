@@ -160,9 +160,14 @@ def test_callback_rechecks_authority_after_remote_exchange(settings, monkeypatch
     )
 
     def exchange(_code):
-        MakerspaceMembership.staff_tracks.filter(user=actor, makerspace=makerspace).update(
-            status="revoked"
-        )
+        from django.db import transaction
+        from apps.core.lock_order import lock_makerspaces
+
+        with transaction.atomic():
+            lock_makerspaces((makerspace.pk,), role="write")
+            assert MakerspaceMembership.staff_tracks.filter(user=actor, makerspace=makerspace).update(
+                status="revoked",
+            ) == 1
         return "acct_laterevocation"
 
     monkeypatch.setattr("apps.payments_rail.views_connect.exchange_oauth_code", exchange)

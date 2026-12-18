@@ -69,8 +69,11 @@ def test_recipient_switch_loss_precedes_encrypted_address_broker_preparation_and
     command = "transfers._accept" if operation == "transfer" else "orders_claims._claim"
     private_module, private_name = (transfers, "require_recipient") if operation == "transfer" else (orders_claims, "require_claimant")
     def change():
-        setattr(world.space, field, [item for item in original if item != key])
-        world.space.save(update_fields=[field])
+        from apps.core.lock_order import makerspace_write_boundary
+
+        with makerspace_write_boundary((world.space.pk,), role="write", pii_tenants=()):
+            setattr(world.space, field, [item for item in original if item != key])
+            world.space.save(update_fields=[field])
     def send():
         cache.clear()
         return clients[native].post(url, {}, format="json")

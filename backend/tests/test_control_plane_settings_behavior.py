@@ -175,3 +175,19 @@ def test_exported_current_setting_is_read_so_disabling_applies(questionnaire_ins
     assert "Current website access: on" in result.stdout
     assert "Allowed addresses: 10.0.0.0/8" in result.stdout
     assert_applied(questionnaire_installation, result, ["--control-plane", "off"])
+
+
+@pytest.mark.skipif(os.name == "nt", reason="requires POSIX process sessions")
+def test_without_controlling_terminal_gets_manual_command(questionnaire_installation):
+    root, env = questionnaire_installation
+    (root / ".env").write_text("SPACEWORKS_RUN_FRONTEND=yes\n", newline="\n")
+    (root / "scripts/control-plane-settings.sh").write_bytes(
+        (ROOT / "scripts/control-plane-settings.sh").read_bytes())
+    result = subprocess.run([BASH, "scripts/control-plane-settings.sh"], cwd=root, env=env,
+                            start_new_session=True, capture_output=True, text=True, timeout=15)
+    assert result.returncode == 64, result.stderr
+    assert result.stderr == (
+        "[Space Works control plane] ERROR: This question needs a terminal. Run it in an interactive "
+        "session, or use bash scripts/apply-settings.sh --control-plane with on or off.\n"
+    )
+    assert not (root / "apply-argv").exists()

@@ -48,7 +48,7 @@ def test_kiosk_start_opens_a_session_return_needs_remark_and_photo_and_end_close
     no_remark = call(case, "devices:device-adapter-kiosk-return", [sid], {"qr_payload": qr, "evidence_id": photo})
     assert no_remark.status_code == 400, no_remark.data
     returned = call(case, "devices:device-adapter-kiosk-return", [sid], {"qr_payload": qr, "evidence_id": photo, "remark": "All present."})
-    assert returned.status_code == 200, returned.data
+    assert (returned.status_code, returned.data.get("code")) == (200, None)
     ended = call(case, "devices:device-adapter-kiosk-end", [sid], method="DELETE")
     assert (ended.status_code, ended.data) == (200, {"ended": True})
     assert step(case, sid, "scan", {"qr_payload": qr}).status_code == 404
@@ -113,7 +113,11 @@ def test_offline_decisions_reconcile_idempotently_and_config_ack_closes_a_versio
                            "allowed": True, "decided_at": int(time.time()) - 600}]}
     first = call(case, "devices:device-adapter-offline-decisions", body=body)
     again = call(case, "devices:device-adapter-offline-decisions", body=body)
-    assert (first.data["results"][0]["result"], again.data["results"][0]["result"]) == ("stored", "duplicate"), first.data
+    assert first.data["results"][0]["result"] == "stored"
+    assert (first.status_code, first.data.get("code")) == (200, None)
+    assert (again.status_code, again.data) == (200, {"results": [
+        {"operation_id": body["decisions"][0]["operation_id"], "result": "duplicate"},
+    ]})
     row = AdapterAccessLog.objects.get(offline=True)
     assert (row.allowed, row.member_id, row.credential_type) == (True, member.pk, "nfc")
     future = {"decisions": [{**body["decisions"][0], "operation_id": str(uuid.uuid4()), "decided_at": int(time.time()) + 3600}]}
@@ -128,7 +132,10 @@ def test_offline_decisions_reconcile_idempotently_and_config_ack_closes_a_versio
 
 
 def test_session_stop_bills_an_honest_report_as_reported_and_a_second_stop_is_a_409():
-    case = adapter_case("mfin-stop")
+    case = adapter_case("mfin-stop", caps=("status", "session.stop"))
+    space = case["space"]
+    space.enabled_features = sorted(set(space.enabled_features) | {"machines.sessions"})
+    space.save(update_fields=["enabled_features"])
     member = plain_member("mfin-stop-m", case["space"])
     session = MachineSession.objects.create(
         makerspace=case["space"], machine=case["machine"], machine_type=case["machine"].machine_type, member=member,
@@ -139,5 +146,7 @@ def test_session_stop_bills_an_honest_report_as_reported_and_a_second_stop_is_a_
     session.refresh_from_db()
     assert (stopped.data["minutes"], session.duration_minutes, session.flagged) == (29, 29, False)
     again = call(case, "devices:device-adapter-session-stop", [session.pk], body)
-    assert again.status_code == 409, again.data
+    assert (again.status_code, again.data.get("code"), again.content) == (200, None, stopped.content)
+    changed = call(case, "devices:device-adapter-session-stop", [session.pk], {**body, "idle_minutes": 1})
+    assert (changed.status_code, changed.data.get("code")) == (409, "operation_conflict")
 

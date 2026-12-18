@@ -162,7 +162,7 @@ def test_real_provider_owner_boundary_accepts_security_receipt_and_rechecks_with
     assert (result.accepted, result.provider_id, result.error_code) == (True, "77", "")
     assert len(posts) == 1
     if w.channel == "telegram":
-        assert posts == [(w.endpoint.destination, policy.BODY)]
+        assert posts == [(w.endpoint.destination, policy.SUBJECT + "\n" + policy.BODY)]
     elif w.channel == "slack":
         assert (posts[0]["channel"], posts[0]["text"]) == ("D1", policy.SUBJECT + "\n" + policy.BODY)
     elif w.channel == "mattermost":

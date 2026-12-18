@@ -7,6 +7,7 @@ import pytest
 from django.db import close_old_connections, transaction, connection, connections
 from django.utils import timezone
 from apps.accounts.models import User
+from apps.core.lock_order import lock_domain_parent
 from apps.events.models import Event
 from apps.makerspaces.models import Makerspace
 from apps.event_reimbursements.models import (
@@ -52,7 +53,8 @@ def test_last_budget_cannot_be_reserved_twice(funded):
                     cursor.execute("SET lock_timeout = '5s'")
             barrier.wait(timeout=10)
             with transaction.atomic():
-                Event.objects.select_for_update().get(pk=event.pk)
+                rows = lock_domain_parent((event.makerspace_id,), Event.objects.all(), role="lock_only", strength="update")
+                rows.get(pk=event.pk)
                 locked = ReimbursementBudgetPool.objects.select_for_update().get(pk=pool.pk)
                 award = GrantAward.objects.select_for_update().get(pk=award_id)
                 reserve_locked(locked, award, 60, operation_id=uuid4(), actor=actor, reason_code="award")

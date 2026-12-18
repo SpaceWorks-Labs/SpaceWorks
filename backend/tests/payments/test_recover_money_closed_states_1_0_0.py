@@ -120,8 +120,10 @@ def test_issue_missing_bills_command_only_touches_the_space_it_is_given():
 
     from django.core.management import call_command
 
+    from apps.payments.models import Payment
     from apps.payments.services import create_payment
     from tests.billing_docs.test_r1_charge_hook import charge_inputs
+    from tests.lock_order_tracker import track_lock_order
 
     made = {}
     for tag in ("a", "b"):
@@ -130,7 +132,9 @@ def test_issue_missing_bills_command_only_touches_the_space_it_is_given():
     for payment in made.values():
         assert payment.documents.filter(kind="bill").count() == 0
     out = StringIO()
-    call_command("issue_missing_bills", makerspace_id=made["a"].makerspace_id, stdout=out)
+    with track_lock_order(extra_levels={Payment._meta.db_table: 5}) as traces:
+        call_command("issue_missing_bills", makerspace_id=made["a"].makerspace_id, stdout=out)
+    assert [(2, "makerspaces_makerspace"), (5, Payment._meta.db_table)] in traces
     assert "'issued': 1" in out.getvalue(), out.getvalue()
     assert made["a"].documents.filter(kind="bill").count() == 1
     assert made["b"].documents.filter(kind="bill").count() == 0

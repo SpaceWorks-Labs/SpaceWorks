@@ -341,7 +341,7 @@ def test_submission_sends_confirmation_email_to_contact(mailoutbox):
     assert response.status_code == 201
     assert len(mailoutbox) == 1
     assert mailoutbox[0].to == [requester.email]
-    assert "Use your email or phone" in mailoutbox[0].body
+    assert "If you have a member account, sign in to check the status of your request." in mailoutbox[0].body
 
 
 @override_settings(API_CLIENT_AUTH_REQUIRED=False)

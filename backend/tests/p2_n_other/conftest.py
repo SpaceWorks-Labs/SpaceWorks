@@ -39,6 +39,9 @@ def lane(monkeypatch, settings):
         Matrix.objects.create(makerspace=space, feature=feature, channel="telegram", enabled=True)
     @transaction.atomic
     def account(name, role=None):
+        from apps.core.lock_order import enter_pii_fence
+
+        enter_pii_fence((space.pk,))
         user = make_user(name, access_status=User.AccessStatus.ACTIVE)
         user.email_verified_at = timezone.now()
         user.save(update_fields=["email_verified_at"])

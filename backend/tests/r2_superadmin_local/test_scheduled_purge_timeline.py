@@ -3,6 +3,8 @@
 from datetime import timedelta
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
@@ -64,8 +66,15 @@ def test_full_timeline(world, django_capture_on_commit_callbacks):
         run_schedules(after.purge_due_at - timedelta(hours=12))
     assert state(world).reminders_sent == ["purge:30", "purge:7", "purge:1"]  # one mail, both marked
 
-    with django_capture_on_commit_callbacks(execute=True):
-        assert run_schedules(after.purge_due_at + timedelta(minutes=1))["purged"] == 1
+    with CaptureQueriesContext(connection) as captured, django_capture_on_commit_callbacks(execute=True):
+        result = run_schedules(after.purge_due_at + timedelta(minutes=1))
+    assert (result["purged"], result["failed"]) == (1, 0)
+    sql = [query["sql"] for query in captured]
+    fence = next(i for i, stmt in enumerate(sql) if f"pg_advisory_xact_lock_shared(734202, {world.lab.pk})" in stmt)
+    makerspace = next(i for i, stmt in enumerate(sql) if 'FROM "makerspaces_makerspace"' in stmt and "FOR UPDATE" in stmt)
+    control_row = next(i for i, stmt in enumerate(sql)
+                       if 'FROM "space_controls_spacecontrolstate"' in stmt and "FOR UPDATE" in stmt)
+    assert fence < makerspace < control_row
     assert not Makerspace.objects.filter(pk=world.lab.pk).exists()
     assert AuditLog.objects.filter(action="space_control.scheduled_purge_ran").exists()
 

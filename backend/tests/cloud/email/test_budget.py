@@ -4,7 +4,9 @@ from threading import Barrier
 import pytest
 from django.core.exceptions import ImproperlyConfigured
 from django.db import close_old_connections, connection, connections
+from django.test.utils import CaptureQueriesContext
 
+from apps.audit.models import AuditLog
 from apps.integrations.mail_providers.budget import BudgetDeferred, models, reserve, reset_at, settle, usage
 from apps.integrations.mail_providers.budget_config import AccountBudget, account_budget, credential_fingerprint
 from apps.integrations.mail_providers.config import validate_config
@@ -104,6 +106,34 @@ def test_uncertain_timeout_stays_charged_across_reset_until_reconciled(account):
     with pytest.raises(BudgetDeferred, match="daily_budget"):
         reserve(account, log=other, attempt_key="tomorrow-unknown", recipients=1,
                 now=datetime(2026, 10, 19, 18, tzinfo=timezone.utc))
+
+
+@pytest.mark.django_db
+def test_event_mail_budget_locks_makerspace_before_account_and_reservation(account):
+    from apps.makerspaces.models import Makerspace
+
+    space = Makerspace.objects.create(name="Budget ordering", slug="budget-ordering")
+    log = EmailLog.objects.create(makerspace=space, to_email="to@example.org", subject="Event notice",
+                                  source_kind="event_broadcast")
+    with CaptureQueriesContext(connection) as reservation_write:
+        receipt = reserve(account, log=log, attempt_key="event-attempt", recipients=1)
+    assert receipt.state == "reserved"
+    with CaptureQueriesContext(connection) as settlement_write:
+        settle(receipt, "accepted", log=log, provider_message_id="event-accepted")
+    receipt.refresh_from_db()
+    assert (receipt.state, receipt.provider_message_id) == ("accepted", "event-accepted")
+    assert set(AuditLog.objects.filter(makerspace=space, target_id=str(log.pk), action__startswith="email.budget_")
+               .values_list("action", flat=True)) == {"email.budget_reserved", "email.budget_settled"}
+
+    for captured, verb in ((reservation_write, 'INSERT INTO'), (settlement_write, 'FROM')):
+        sql = [query["sql"] for query in captured]
+        makerspace = next(i for i, stmt in enumerate(sql) if '"makerspaces_makerspace"' in stmt and "FOR KEY SHARE" in stmt)
+        account_lock = next(i for i, stmt in enumerate(sql)
+                            if 'FROM "operations_cloudemailbudgetaccount"' in stmt and "FOR UPDATE" in stmt)
+        reservation = next(i for i, stmt in enumerate(sql)
+                           if f'{verb} "operations_cloudemailreservation"' in stmt
+                           and (verb == "INSERT INTO" or "FOR UPDATE" in stmt))
+        assert makerspace < account_lock < reservation
 
 
 @pytest.mark.django_db(transaction=True)

@@ -139,6 +139,76 @@ def test_purge_rejected_unless_archived_and_superuser(monkeypatch):
         lifecycle.purge(archived, non_superuser)
 
 
+def test_archived_purge_cascades_through_warranty_documents_and_procurement_receipts(
+    monkeypatch, django_capture_on_commit_callbacks,
+):
+    from unittest.mock import Mock
+
+    from apps.makerspaces.models_purge_receipts import TenantPurgeObjectReceipt
+    from apps.procurement.models import ToBuyItem, ToBuyReceipt
+    from apps.warranty.models import WarrantyDocument
+    from tests.test_warranty import attach_asset_warranty, make_asset
+
+    actor = make_superadmin()
+    space = make_space("archived-storage-cascades", storage_bytes_used=30)
+    warranty = attach_asset_warranty(make_asset(space))
+    document = WarrantyDocument.objects.create(warranty=warranty, object_key=f"warranty/{space.pk}/bill.pdf",
+                                                original_filename="bill.pdf", content_type="application/pdf", size_bytes=10)
+    item = ToBuyItem.objects.create(makerspace=space, kind=ToBuyItem.Kind.HARDWARE, name="Parts")
+    receipt = ToBuyReceipt.objects.create(to_buy_item=item, object_key=f"to-buy/{space.pk}/receipt.pdf", size_bytes=20)
+    archived = archive_space(space, actor)
+    reconcile, delete_warranty, delete_receipt = Mock(), Mock(), Mock()
+    monkeypatch.setattr("apps.makerspaces.lifecycle_purge.reconcile_purge_objects", reconcile)
+    monkeypatch.setattr("apps.warranty.storage.delete_object", delete_warranty)
+    monkeypatch.setattr("apps.procurement.storage.delete_object", delete_receipt)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        lifecycle.purge(archived, actor)
+
+    assert not WarrantyDocument.objects.filter(pk=document.pk).exists()
+    assert not ToBuyReceipt.objects.filter(pk=receipt.pk).exists()
+    assert not Makerspace.objects.filter(pk=space.pk).exists()
+    keys = TenantPurgeObjectReceipt.objects.filter(source_makerspace_id_snapshot=space.pk).values_list(
+        "object_key", flat=True,
+    )
+    assert {document.object_key, receipt.object_key} <= set(keys)
+    reconcile.assert_called_once_with(makerspace_id=space.pk)
+    delete_warranty.assert_not_called()
+    delete_receipt.assert_not_called()
+
+
+@pytest.mark.parametrize("state,code", [("quiesced", "tenant_migration_quiesced"), ("read_only", "space_read_only")])
+def test_partner_purge_refuses_a_gated_series_host_without_removing_projections(state, code):
+    from apps.events import services_series_collaboration
+    from apps.events.models import EventCollaborator, EventSeriesCollaborator
+    from tests.events.test_event_series_collaboration import make_manager, make_series
+    from tests.events.test_event_series_collaboration import make_space as make_event_space
+    from tests.write_admission_census.race import change_state
+
+    host, partner = [make_event_space(f"purge-collaboration-{name}") for name in ("host", "partner")]
+    host_manager, partner_manager = [make_manager(space, f"{space.slug}-manager") for space in (host, partner)]
+    series, _ = make_series(host, host_manager)
+    invitation = services_series_collaboration.invite_collaborators(
+        series, actor=host_manager, slugs=[partner.slug],
+    ).get()
+    services_series_collaboration.respond(invitation, actor=partner_manager, accept=True)
+    projections = EventCollaborator.objects.filter(source_series_collaboration=invitation)
+    before = set(projections.values_list("pk", flat=True))
+    assert before
+    actor = make_superadmin()
+    archived = archive_space(partner, actor)
+    change_state(host.pk, state)
+
+    response = authenticated_client(actor).post(reverse("admin-space-purge", args=[archived.pk]),
+                                                 {"confirm_slug": archived.slug}, format="json")
+
+    assert (response.status_code, response.json()["code"]) == (423, code)
+    assert Makerspace.objects.filter(pk=archived.pk, archived_at__isnull=False).exists()
+    assert EventSeriesCollaborator.objects.filter(pk=invitation.pk).exists()
+    assert set(projections.values_list("pk", flat=True)) == before
+    assert not AuditLog.objects.filter(action="makerspace.purge_started", meta__makerspace_id=archived.pk).exists()
+
+
 def populate_full_purge_graph(makerspace, survivor, actor):
     MakerspaceArchiveRequest.objects.create(
         makerspace=makerspace,

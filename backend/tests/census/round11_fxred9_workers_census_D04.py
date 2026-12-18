@@ -50,6 +50,7 @@ def purge_receipts(invoke, case, patch, *, single):
     from apps.backup.models import DeploymentRecoveryState
     from apps.makerspaces import purge_object_receipts as module
     from apps.makerspaces.models_purge_receipts import TenantPurgeObjectReceipt
+    from tests.return_helpers import make_space
 
     DeploymentRecoveryState.objects.update_or_create(pk=1, defaults={"mode": "normal", "active_restore": None})
     end = case.bounds[1]
@@ -57,14 +58,23 @@ def purge_receipts(invoke, case, patch, *, single):
     delete = Mock(return_value=NS(absence_confirmed=True))
     patch.setattr(module.storage, "_client", lambda: client)
     patch.setattr(module, "delete_all_versions", delete)
+    space = make_space(f"d04-purge-{case.name}-{'row' if single else 'sweep'}")
+
+    def receipt(label):
+        return TenantPurgeObjectReceipt.objects.create(source_makerspace_id_snapshot=space.pk,
+            storage_endpoint=settings.AWS_S3_ENDPOINT_URL or "", bucket="test",
+            object_key=f"proof/{space.pk}/{label}", next_reconcile_at=end)
+
+    row = receipt("at-boundary")
     for at, due in ((end - EDGE, False), (end, True), (end + EDGE, True)):
-        row = TenantPurgeObjectReceipt.objects.create(source_makerspace_id_snapshot=11,
-            storage_endpoint=settings.AWS_S3_ENDPOINT_URL or "", bucket="test", object_key=f"proof/{at.isoformat()}",
-            next_reconcile_at=end)
+        if at > end:
+            row = receipt("after-boundary")
         delete.reset_mock()
         freeze(patch, at)
-        result = invoke(row.pk, at) if single else invoke(makerspace_id=11)
-        assert result == int(due)
+        if single:
+            assert invoke(row.pk, at) is due
+        else:
+            assert invoke(makerspace_id=space.pk) == int(due)
         row.refresh_from_db()
         if due:
             delete.assert_called_once_with(client, bucket="test", key=row.object_key)
@@ -72,15 +82,16 @@ def purge_receipts(invoke, case, patch, *, single):
         else:
             delete.assert_not_called()
             assert (row.last_reconciled_at, row.next_reconcile_at) == (None, end)
-        row.delete()
 
+    delete.reset_mock()
     delete.return_value = NS(absence_confirmed=False)
-    row = TenantPurgeObjectReceipt.objects.create(source_makerspace_id_snapshot=11,
-        storage_endpoint=settings.AWS_S3_ENDPOINT_URL or "", bucket="test", object_key="proof/unconfirmed",
-        next_reconcile_at=end)
+    row = receipt("unconfirmed")
     freeze(patch, end)
-    result = invoke(row.pk, end) if single else invoke(makerspace_id=11)
-    assert result == 0
+    if single:
+        assert invoke(row.pk, end) is False
+    else:
+        assert invoke(makerspace_id=space.pk) == 0
+    delete.assert_called_once_with(client, bucket="test", key=row.object_key)
     row.refresh_from_db()
     assert (row.last_reconciled_at, row.next_reconcile_at) == (None, end + timedelta(hours=1))
 
@@ -147,4 +158,6 @@ CASES = {
         ("shop.tasks", "_without_recent_failure", shop_sweep_failure),
     )
 }
-DATABASE_CASES = {operation for operation in CASES if "worker_liveness" not in operation}
+# The sale HTTP requests must start after the catalogue writes release the source-gate locks.
+TRANSACTIONAL_CASES = {key("shop.consumable_costs", "sweep_sale_costs"), key("shop.tasks", "_without_recent_failure")}
+DATABASE_CASES = {operation for operation in CASES if "worker_liveness" not in operation} - TRANSACTIONAL_CASES

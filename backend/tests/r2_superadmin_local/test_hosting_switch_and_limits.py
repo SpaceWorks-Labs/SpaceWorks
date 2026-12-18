@@ -81,15 +81,21 @@ def test_guest_pass_cap_refuses_at_the_limit(plain):
         check_quota(lab, "guest_passes", adding=1)
 
 
-def test_throttle_override_applies_and_default_returns(plain):
+def test_throttle_override_applies_and_default_returns(plain, django_capture_on_commit_callbacks):
     scope = "login"
     default = throttle_rates.defaults()[scope]
-    UserRateThrottle.scope = scope
-    assert UserRateThrottle().get_rate() == default
-    PlatformThrottleRate.objects.create(scope=scope, rate="20/min")
-    assert UserRateThrottle().get_rate() == "20/min"  # save cleared the cache
-    PlatformThrottleRate.objects.get(scope=scope).delete()
-    assert UserRateThrottle().get_rate() == default
+    class LoginThrottle(UserRateThrottle):
+        scope = "login"
+
+    assert LoginThrottle().get_rate() == default
+    with django_capture_on_commit_callbacks(execute=True):
+        override = PlatformThrottleRate.objects.create(scope=scope, rate="20/min")
+        assert LoginThrottle().get_rate() == default
+    assert LoginThrottle().get_rate() == "20/min"
+    with django_capture_on_commit_callbacks(execute=True):
+        override.delete()
+        assert LoginThrottle().get_rate() == "20/min"
+    assert LoginThrottle().get_rate() == default
 
 
 def test_throttle_bounds_and_audit_through_the_api(plain):

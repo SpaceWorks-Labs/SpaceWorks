@@ -54,11 +54,13 @@ def test_tenant_fence_blocks_before_any_event_lock(canonical_world, monkeypatch)
     entered = observe_fence(monkeypatch)
     with ThreadPoolExecutor(max_workers=1) as pool:
         with transaction.atomic(), connection.cursor() as cursor:
-            cursor.execute("SELECT pg_advisory_xact_lock_shared(%s, 0)", [GLOBAL_LOCK_NAMESPACE])
+            cursor.execute("SELECT pg_advisory_xact_lock_shared(%s, %s)", [GLOBAL_LOCK_NAMESPACE, 0])
             cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", [TENANT_LOCK_NAMESPACE, w.space.pk])
             future = pool.submit(edit_in_worker, w)
             assert entered.wait(5)
-            Event.objects.select_for_update(nowait=True).get(pk=w.event.pk)
+            with transaction.atomic():
+                Event.objects.select_for_update(nowait=True).get(pk=w.event.pk)
+                transaction.set_rollback(True)
             close_makerspace(w.space.pk, PiiMakerspaceWriteFence.OperationKind.DECRYPT_ROLLBACK, w.manager.pk)
         with pytest.raises(PiiWriteFenced):
             future.result(timeout=12)

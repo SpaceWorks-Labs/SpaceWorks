@@ -16,6 +16,7 @@ from tests.census.adapters.d04_callables import callable_case
 from tests.census.adapters.d04_world import seed_world
 from tests.census.round11_el_02_census_D04 import NY, UTC, check, code_of, edges, stamp
 from tests.census.scenarios_census_D04 import EDGE, key
+from apps.accounts.constants import VERIFICATION_CHALLENGE_MAX_ATTEMPTS
 
 
 def swap(patch, module, **names):
@@ -170,13 +171,12 @@ def stage_rank(case, invoke, patch):
 
 def challenge_liveness(case, invoke, patch):
     from apps.accounts.models_email import EmailVerificationChallenge
-    from apps.hardware_requests.contact_verification import MAX_ATTEMPTS
     world, stranger = seed_world(case.now), seed_world(case.now)
     end, mail = case.bounds[1], "member@example.test"
     base = dict(email=mail, code_digest="x", expires_at=end)
     live = EmailVerificationChallenge.objects.create(user=world.actor, **base)
     EmailVerificationChallenge.objects.create(user=world.actor, consumed_at=case.now, **base)
-    EmailVerificationChallenge.objects.create(user=world.actor, failed_attempts=MAX_ATTEMPTS, **base)
+    EmailVerificationChallenge.objects.create(user=world.actor, failed_attempts=VERIFICATION_CHALLENGE_MAX_ATTEMPTS, **base)
     EmailVerificationChallenge.objects.create(user=stranger.actor, **base)
     for at, rows in zip(edges(case), ([live.pk], [], []), strict=True):
         assert [row.pk for row in invoke(world.actor, mail, at)] == rows, at

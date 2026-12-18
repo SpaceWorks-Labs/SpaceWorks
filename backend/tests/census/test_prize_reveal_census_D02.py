@@ -8,7 +8,6 @@ from apps.events.judging.models_prize_money import HackathonPrizeClaim
 from tests.census.adapters.d02_http import request
 from tests.census.adapters.d02_judging_world import judging
 from tests.census.adapters.d02_workflow_worlds import envelope
-from tests.census.defects_census_D02 import ReplayMismatch, replay_assertion
 from tests.census.effects_census_D02 import unchanged
 from tests.census.fixtures_census_D02 import no_network, replay_world  # noqa: F401
 
@@ -57,13 +56,10 @@ def test_prize_reveal_retry_preserves_the_answer_with_one_exact_disclosure_audit
     assert after.callbacks == before.callbacks
 
 
-@pytest.mark.xfail(strict=True, raises=ReplayMismatch,
-                   reason="CENSUS-D02-17: prize disclosure ignores its operation key when the reason changes")
 def test_prize_reveal_changed_reason_under_the_same_key_is_a_typed_conflict(replay_world, settings):
     command, different, first, _claim = _reveal(replay_world, settings)
     assert first.status_code == 200
     before = command.effects()
     refused = different.send()
-    with replay_assertion():
-        assert (refused.status_code, refused.data.get("code")) == (409, "idempotency_conflict")
-        unchanged(before)
+    assert (refused.status_code, refused.data.get("code")) == (409, "idempotency_conflict")
+    unchanged(before)

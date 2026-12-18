@@ -124,13 +124,18 @@ def _live_session(case, minutes_ago=10):
 
 
 def test_stopping_a_session_twice_is_200_then_the_typed_409_and_a_foreign_session_is_the_missing_404():
-    case = adapter_case("gm3b-session-stop")
+    case = adapter_case("gm3b-session-stop", caps=("status", "session.stop"))
+    space = case["space"]
+    space.enabled_features = sorted(set(space.enabled_features) | {"machines.sessions"})
+    space.save(update_fields=["enabled_features"])
     session = _live_session(case)
     first = case["sim"].post(f"sessions/{session.pk}/stop", {"reason": "member"})
     assert response_pair(first) == (200, None) and first.data["stopped"] is True
     ended = MachineSession.objects.get(pk=session.pk).ended_at
     again = case["sim"].post(f"sessions/{session.pk}/stop", {"reason": "member"})
-    assert again.status_code == 409 and again.data["code"]
+    assert (response_pair(again), again.content) == ((200, None), first.content)
+    changed = case["sim"].post(f"sessions/{session.pk}/stop", {"reason": "device"})
+    assert response_pair(changed) == (409, "operation_conflict")
     assert MachineSession.objects.get(pk=session.pk).ended_at == ended
     assert AuditLog.objects.filter(makerspace=case["space"], action="devices.adapter_session_stopped").count() == 1
     other = MachineSession.objects.create(
@@ -144,6 +149,9 @@ def test_stopping_a_session_twice_is_200_then_the_typed_409_and_a_foreign_sessio
 
 def test_a_session_start_for_an_unbound_binding_and_an_unknown_credential_are_refused_without_a_session():
     case = adapter_case("gm3b-session-start", caps=("status", "access.authorize", "session.start", "session.stop"))
+    space = case["space"]
+    space.enabled_features = sorted(set(space.enabled_features) | {"machines.sessions"})
+    space.save(update_fields=["enabled_features"])
     body = {"binding_id": case["binding_id"], "credential": {"type": "nfc", "value": "04A1B2C3D4"}}
     denied = case["sim"].post("sessions/start", body)
     assert response_pair(denied) == (200, None) and denied.data["allowed"] is False

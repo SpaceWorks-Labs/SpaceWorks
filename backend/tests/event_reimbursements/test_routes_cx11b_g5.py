@@ -1,6 +1,9 @@
 """All thirty reimbursement route/methods; independently switch both modules and features."""
 
+from datetime import timedelta
+
 import pytest
+from apps.accounts.tokens import SpaceWorksAccessToken
 from tests.modules.test_switch_matrix_objects_rest_isolation import cx11b_isolated_phase, separate_on_case  # noqa: F401
 
 from tests.event_reimbursements.effects_cx11b_g5 import assertions
@@ -20,6 +23,10 @@ CASES = [(i, key, native) for i, op in enumerate(OPS)
     ids=[f"{OPS[i].name}:{OPS[i].method}:{key}:{'native' if native else 'browser'}" for i, key, native in CASES])
 def test_reimbursement_route_effect_standing_off_fence_and_restore(index, key, native, make_world, monkeypatch):
     op = OPS[index]
+    if native:
+        # The full row census can outlast a normal token. Keep real JWT authentication
+        # and native tenant selection active through every phase of this test.
+        monkeypatch.setattr(SpaceWorksAccessToken, "lifetime", timedelta(hours=2))
     space, client, objects, url, body = reimbursement_world(op, native, make_world, monkeypatch)
     event = objects["reimbursement"]
     event.is_public = False

@@ -111,7 +111,10 @@ def test_control_bulk_delete_is_audited(client):
     assert response.status_code in (200, 302)
     assert not Category.objects.filter(pk__in=[row.pk for row in rows]).exists()
     row = AuditLog.objects.get(action="control.objects_deleted")
-    assert row.meta == {"via": "control", "model": "inventory.category", "count": 2}
+    assert row.meta == {
+        "via": "control", "model": "inventory.category", "count": 2,
+        "object_ids": [str(pk) for pk in sorted(item.pk for item in rows)], "ids_truncated": False,
+    }
 
 
 def test_the_real_admin_log_methods_reach_the_audit_hook():

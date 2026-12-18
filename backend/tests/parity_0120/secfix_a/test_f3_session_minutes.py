@@ -20,6 +20,9 @@ pytestmark = pytest.mark.django_db(transaction=True)
 
 
 def _session(case, minutes_ago):
+    space = case["space"]
+    space.enabled_features = sorted(set(space.enabled_features) | {"machines.sessions"})
+    space.save(update_fields=["enabled_features"])
     member = plain_member(f"f3-min-{uuid.uuid4().hex[:6]}", case["space"])
     return MachineSession.objects.create(
         makerspace=case["space"], machine=case["machine"], machine_type=case["machine"].machine_type, member=member,
@@ -37,7 +40,7 @@ def _flag_audit(session):
 
 
 def test_an_honest_report_is_billed_as_reported_and_not_held():
-    case = adapter_case("f3-min-honest")
+    case = adapter_case("f3-min-honest", caps=("status", "session.stop"))
     session = _session(case, 30)
     response = _stop(case, session, active_minutes=27, idle_minutes=2)
     assert response.status_code == 200, response.data
@@ -48,7 +51,7 @@ def test_an_honest_report_is_billed_as_reported_and_not_held():
 
 
 def test_over_reporting_bills_the_wall_clock_and_holds_for_review():
-    case = adapter_case("f3-min-over")
+    case = adapter_case("f3-min-over", caps=("status", "session.stop"))
     session = _session(case, 30)
     response = _stop(case, session, active_minutes=100000, idle_minutes=100000)
     assert response.status_code == 200, response.data
@@ -60,7 +63,7 @@ def test_over_reporting_bills_the_wall_clock_and_holds_for_review():
 
 
 def test_under_reporting_cannot_give_use_away():
-    case = adapter_case("f3-min-under")
+    case = adapter_case("f3-min-under", caps=("status", "session.stop"))
     session = _session(case, 60)
     assert _stop(case, session, active_minutes=0, idle_minutes=0).status_code == 200
     session.refresh_from_db()
@@ -69,7 +72,7 @@ def test_under_reporting_cannot_give_use_away():
 
 
 def test_a_report_beyond_the_session_cap_is_bounded_by_the_cap():
-    case = adapter_case("f3-min-cap")
+    case = adapter_case("f3-min-cap", caps=("status", "session.stop"))
     configured = case["client"].put(reverse("devices:admin-adapter-binding-config", args=[case["binding_id"]]),
                                     {"max_session_minutes": 10}, format="json")
     assert configured.status_code == 200, configured.data
@@ -80,7 +83,7 @@ def test_a_report_beyond_the_session_cap_is_bounded_by_the_cap():
 
 
 def test_no_reported_minutes_keeps_the_wall_clock_unflagged():
-    case = adapter_case("f3-min-none")
+    case = adapter_case("f3-min-none", caps=("status", "session.stop"))
     session = _session(case, 15)
     assert _stop(case, session).status_code == 200
     session.refresh_from_db()

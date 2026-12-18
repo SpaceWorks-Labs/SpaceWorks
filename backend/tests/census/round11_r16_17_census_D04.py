@@ -11,7 +11,6 @@ from types import SimpleNamespace as NS
 from uuid import uuid4
 
 from tests.census.adapters.d04_callables import callable_case
-from tests.census.round11_mk_world_census_D04 import fill
 from tests.census.round11_r5_world_census_D04 import freeze
 from tests.census.scenarios_census_D04 import EDGE, key
 
@@ -25,18 +24,31 @@ def edges(case):
 
 
 def clean(invoke, case, patch):
-    from apps.backup.models import BackupArchive, DeploymentRecoveryState, RestoreOperation, RestoreRollbackObject
+    from unittest.mock import Mock
+
+    from django.conf import settings
+
+    from apps.backup import object_restore, storage
+    from apps.backup.models import DeploymentRecoveryState, RestoreRollbackObject
+    from tests.census.round11_fxred9_backup_census_D04 import recovery_rows
+
     end, probes = edges(case)
     DeploymentRecoveryState.objects.update_or_create(pk=1, defaults={"mode": DeploymentRecoveryState.Mode.NORMAL, "active_restore": None})
+    client = Mock()
+    patch.setattr(storage, "client", lambda: client)
+    delete = Mock()
+    patch.setattr(object_restore, "delete_all_versions", delete)
     for at, due in zip(probes, (False, True, True), strict=True):
-        archive = fill(BackupArchive, {}, scope="deployment", status="available", expires_at=end + LONG)
-        restore = fill(RestoreOperation, {}, archive=archive, kind="disaster", stage=RestoreOperation.Stage.COMPLETED)
-        row = fill(RestoreRollbackObject, {}, restore=restore, bucket_kind=RestoreRollbackObject.BucketKind.PRIVATE,
-                   source_key="census/" + uuid4().hex, copy_key="", source_version_id="", expires_at=end)
+        row = recovery_rows("completed", archive_expires_at=end + LONG, object_expires_at=end)
+        candidates = RestoreRollbackObject.objects.filter(pk=row.pk)
         freeze(patch, at)
-        assert invoke(10, None) == (1 if due else 0), (case.name, at)
-        assert RestoreRollbackObject.objects.filter(pk=row.pk).exists() is (not due), (case.name, at)
-        RestoreRollbackObject.objects.filter(pk=row.pk).update(expires_at=end + LONG)  # keep later probes clear of this row
+        delete.reset_mock()
+        assert invoke(candidates, limit=10, guard=GUARD, scheduled=True) == int(due)
+        assert candidates.exists() is (not due)
+        if due:
+            delete.assert_called_once_with(client, bucket=settings.AWS_STORAGE_BUCKET_NAME, key=row.copy_key)
+        else:
+            delete.assert_not_called()
 
 
 def request_reencryption(invoke, case, patch):

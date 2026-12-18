@@ -1,6 +1,7 @@
 """R20: the real admission callback repeats live owner eligibility before keys."""
 import pytest
 
+from apps.core.lock_order import makerspace_write_boundary
 from apps.events import services_capabilities
 from apps.events.models import EventCommandReceipt, EventRegistration
 from apps.events.staged_forms import views_member
@@ -37,15 +38,16 @@ def test_stage_owner_loss_at_preparation_admission_preserves_every_row_and_resto
     frozen, attempts, restore_rows = [], [], []
 
     def lose_standing():
-        if loss == "participation":
-            rows = EventRegistration.objects.filter(event=world.event, member=world.owner)
-            restore_rows.extend((EventRegistration, row["pk"], {"status": row["status"]}) for row in rows.values("pk", "status"))
-            rows.update(status="cancelled")
-            # The public programme is now closed independently of the events switch.
-            from apps.events.models import Event
-            Event.objects.filter(pk=world.event.pk).update(status="draft")
-        else:
-            MakerspaceMembership.objects.filter(pk=world.membership.pk).update(status=loss)
+        with makerspace_write_boundary((world.space.pk,), role="write", pii_tenants=()):
+            if loss == "participation":
+                rows = EventRegistration.objects.filter(event=world.event, member=world.owner)
+                restore_rows.extend((EventRegistration, row["pk"], {"status": row["status"]})
+                                    for row in rows.values("pk", "status"))
+                from apps.events.models import Event
+                Event.objects.filter(pk=world.event.pk).update(status="draft")
+                rows.update(status="cancelled")
+            else:
+                MakerspaceMembership.objects.filter(pk=world.membership.pk).update(status=loss)
         frozen.append(snapshot(world))
 
     def guarded(run, *args, **kwargs):
@@ -118,10 +120,11 @@ def test_canonical_participation_loss_at_real_draft_admission_refuses_before_key
     def lose_participation(target, key, **options):
         if key != "staged_forms.transactions.command" or frozen:
             return original(target, key, **options)
-        for cls in (EventRegistration, HackathonApplication):
-            rows = cls.objects.filter(event=world.event, member=world.owner)
-            moved.extend((cls, pk) for pk in rows.values_list("pk", flat=True))
-            rows.update(member=world.peer)
+        with makerspace_write_boundary((world.space.pk,), role="write", pii_tenants=()):
+            for cls in (EventRegistration, HackathonApplication):
+                rows = cls.objects.filter(event=world.event, member=world.owner)
+                moved.extend((cls, pk) for pk in rows.values_list("pk", flat=True))
+                rows.update(member=world.peer)
         frozen.append(snapshot(world))
         with monkeypatch.context() as blocked:
             calls = block_preparation(blocked, world)
@@ -132,13 +135,13 @@ def test_canonical_participation_loss_at_real_draft_admission_refuses_before_key
     with encrypted(world, False), monkeypatch.context() as timing:
         timing.setattr(services_capabilities, "admit_capabilities", lose_participation)
         denied = request(world, client, "draft", body=body)
-        assert response_pair(denied) == (409, "canonical_participation_required")
+        assert response_pair(denied) == (404, "not_found"), denied.data
         assert len(frozen) == 1 and attempts == [[]] and snapshot(world) == frozen[0]
         timing.setattr(services_capabilities, "admit_capabilities", original)
         for cls, pk in moved:
             cls.objects.filter(pk=pk).update(member=world.owner)
         restored = request(world, client, "draft", body=body)
-        assert response_pair(restored) == (200 if saved else 201, None)
+        assert response_pair(restored) == (201, None), restored.data
         if first:
             assert_same_result(restored.data, first.data)
         assert AuditLog.objects.filter(makerspace=world.space, actor=world.owner,
@@ -146,7 +149,7 @@ def test_canonical_participation_loss_at_real_draft_admission_refuses_before_key
         kept = snapshot(world)
         with no_writes(http=True):
             replay = request(world, client, "draft", body=body)
-        assert response_pair(replay) == (200, None) and replay.data == restored.data
+        assert response_pair(replay) == (201, None) and replay.data == restored.data
         assert snapshot(world) == kept
 
 

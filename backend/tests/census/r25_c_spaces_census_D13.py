@@ -58,6 +58,24 @@ def seed_registration(space):
     space._d13_r25c_registration = register(space._d13_event, person(space, 'attendee'))
 
 
+def seed_registration_consent(space):
+    from django.utils import timezone
+    from apps.makerspaces.models import MakerspaceWaiver
+
+    seed_registration(space)
+    waiver = MakerspaceWaiver.objects.create(makerspace=space, is_active=True, version='v1', body='Census waiver')
+    registration = space._d13_r25c_registration
+    registration.host_waiver = waiver
+    registration.host_waiver_version_accepted = waiver.version
+    registration.host_waiver_accepted_at = timezone.now()
+    registration.save(update_fields=['host_waiver', 'host_waiver_version_accepted', 'host_waiver_accepted_at'])
+
+
+def _registration_consent(space, key):
+    from apps.presence.guest_guard import registration_consent
+    return registration_consent(space._d13_r25c_registration.member, fresh(space))
+
+
 def _attendance(space, key):
     from django.db import connection
     from django.test.utils import CaptureQueriesContext
@@ -173,6 +191,9 @@ CASES = {
                                    seed=seed_member),
     'r25c_event_attendance': space_case(APPS + 'presence/event_attendance.py', 'event_attendance', EVENTS, _attendance,
                                         modules=('events', 'presence'), seed=seed_registration),
+    'r25c_registration_consent': value_case(APPS + 'presence/guest_guard.py', 'registration_consent', EVENTS,
+                                            _registration_consent, modules=('events', 'presence'),
+                                            seed=seed_registration_consent),
     'r25c_renewal_expiry': space_case(APPS + 'presence/renewal.py', 'renewal_expiry', EVENTS, _renewal,
                                       modules=('events', 'presence'), seed=seed_registration),
     'r25c_preauthorize_self': space_case(APPS + 'separability/equipment_context_bridge.py', 'preauthorize_self',

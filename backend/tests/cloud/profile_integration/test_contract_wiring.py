@@ -245,13 +245,32 @@ class ContractWiringTests(unittest.TestCase):
         self.assertEqual(set(components["schemas"]["TickResponse"]["required"]), set(TickResponse.__annotations__))
         self.assertEqual(components["securitySchemes"]["FreeTickSecret"]["name"], "X-Cron-Secret")
 
-    def test_pending_programmes_cannot_claim_complete(self):
-        fixture = json.loads((ROOT / "deploy/contracts/programmes.json").read_text())
+    def test_integrated_programmes_record_existing_packages_and_legacy_hooks(self):
+        fixture = json.loads((ROOT / "deploy/contracts/programmes.json").read_text(encoding="utf-8"))
         self.assertEqual(fixture["status"], "reviewed_current_tree")
+        self.assertEqual(fixture["integration_evidence"]["active_programmes"], [])
+        self.assertEqual(set(fixture["integration_evidence"]["required_packages"]), {
+            "backend/apps/events/submissions", "backend/apps/events/staged_forms",
+            "backend/apps/event_reimbursements", "backend/apps/payments/event_payouts",
+        })
+        for package in fixture["integration_evidence"]["required_packages"]:
+            self.assertTrue((ROOT / package).is_dir(), package)
+
+        module = ast.parse((BACKEND / "apps/operations/cloud_jobs/catalog.py").read_text(encoding="utf-8"))
+        entries = next(ast.literal_eval(node.value) for node in module.body
+                       if isinstance(node, ast.Assign)
+                       and any(isinstance(target, ast.Name) and target.id == "LEGACY_ENTRIES"
+                               for target in node.targets))
+        legacy = {key: (path, minutes * 60) for key, path, minutes in entries}
         paths = []
         for name in ("pages", "events", "reimbursement"):
-            self.assertEqual(fixture[name]["status"], "not_present_in_current_tree")
-            self.assertFalse(fixture[name]["actual_hooks"])
+            self.assertEqual(fixture[name]["status"], "integrated_in_current_tree")
+            self.assertTrue(fixture[name]["actual_hooks"])
+            for hook in fixture[name]["actual_hooks"]:
+                self.assertEqual(legacy[hook["key"]], (hook["path"], hook["interval_seconds"]))
+                module_name, _, target = hook["path"].rpartition(".")
+                source = BACKEND.joinpath(*module_name.split(".")).with_suffix(".py")
+                self.assertIn(target, source.read_text(encoding="utf-8"))
             paths.extend(item["path"] for item in fixture[name]["required_tasks"])
         self.assertEqual(len(paths), len(set(paths)))
 

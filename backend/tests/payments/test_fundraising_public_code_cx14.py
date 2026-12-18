@@ -13,8 +13,9 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import DailyOtpEmailCounter, EmailVerificationChallenge, User
-from apps.accounts.services_registration import GENERIC_CONFIRM_ERROR, _digest
+from apps.accounts.services_registration import _digest
 from apps.audit.models import AuditLog
+from apps.core.lock_order import lock_makerspace
 from apps.hardware_requests.contact_verification import email_key
 from apps.makerspaces.anonymous_requesters import get_or_create_anonymous_requester
 from apps.makerspaces.limits import reserve_platform_otp_quota
@@ -26,6 +27,7 @@ from tests.l18_local.helpers import CODE, setup, switch
 from tests.modules.switch_matrix_object_helpers import no_domain_writes
 from tests.money_modes.helpers import OFFLINE, set_mode
 from tests.payments.test_fundraising_mutations_cx14 import snapshot
+from apps.accounts.constants import INVALID_VERIFICATION_CODE
 
 pytestmark = pytest.mark.django_db
 EMAIL = "guest@example.test"
@@ -158,7 +160,7 @@ def wait_for_disable(space, api, url, body, key, monkeypatch):
     try:
         assert looked_up.wait(6), errors
         with transaction.atomic():
-            locked = Makerspace.objects.select_for_update().get(pk=space.pk)
+            locked = lock_makerspace(space.pk, role="lock_only")
             locked.enabled_features = sorted(set(locked.enabled_features) - {key})
             locked.save(update_fields=["enabled_features"])
             resume.set()
@@ -268,7 +270,7 @@ def test_enabled_guest_wrong_code_commits_exactly_one_failed_attempt_and_audit(k
     refused = api.post(url, {**body, "email_code": "000000"}, format="json")
     assert refused.status_code == 400, refused.content
     assert refused.data["email_code"].code == "invalid"
-    assert refused.json() == {"email_code": GENERIC_CONFIRM_ERROR}
+    assert refused.json() == {"email_code": INVALID_VERIFICATION_CODE}
     before[EmailVerificationChallenge._meta.label][0]["failed_attempts"] += 1
     audit = AuditLog.objects.get(makerspace=space, action="request.contact_code_failed")
     assert audit.actor_id is None

@@ -71,8 +71,11 @@ def disable(space, key):
             if children <= removed:
                 break
             removed |= children
-    setattr(space, field, sorted(set(original) - removed))
-    space.save(update_fields=[field])
+    from apps.core.lock_order import makerspace_write_boundary
+
+    with makerspace_write_boundary((space.pk,), role="write", pii_tenants=()):
+        setattr(space, field, sorted(set(original) - removed))
+        space.save(update_fields=[field])
     return field, original
 
 

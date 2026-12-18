@@ -16,6 +16,53 @@ class Proof:
 
 
 PROOFS = {
+    "apps.admin_api.views_machine_service_actions.MachineServiceReprintView:POST": Proof(
+        "test_staff_replay_commands_census_D02.py", "test_reprint_replays_one_child_and_refuses_another_authorized_source",
+        "test_reprint_replays_one_child_and_refuses_another_authorized_source", ("admin-machine-service-request-reprint",)),
+    "apps.admin_api.views_membership_desk.MembershipExtendView:POST": Proof(
+        "test_staff_replay_commands_census_D02.py", "test_membership_extension_replays_original_end_and_refuses_changed_days",
+        "test_membership_extension_replays_original_end_and_refuses_changed_days", ("admin-membership-extend",)),
+    "apps.card_designs.views_print_face.MemberCardPrintFaceView:POST": Proof(
+        "test_staff_replay_commands_census_D02.py", "test_card_print_replay_records_one_batch_and_refuses_another_card",
+        "test_card_print_replay_records_one_batch_and_refuses_another_card", ("admin-member-card-print-face",)),
+    "apps.card_designs.views_staff_card_output.StaffCardPrintFaceView:POST": Proof(
+        "test_staff_replay_commands_census_D02.py", "test_card_print_replay_records_one_batch_and_refuses_another_card",
+        "test_card_print_replay_records_one_batch_and_refuses_another_card", ("admin-staff-card-print-face",)),
+    "apps.forms_quiz.views_member.MemberAttemptsView:POST": Proof(
+        "test_account_replay_commands_census_D02.py", "test_quiz_attempt_replays_one_grade_and_refuses_changed_answers",
+        "test_quiz_attempt_replays_one_grade_and_refuses_changed_answers", ("member-quiz-attempts",)),
+    "apps.organizations.views_admin.OrganizationInvitationListCreateView:POST": Proof(
+        "test_account_replay_commands_census_D02.py",
+        "test_organization_invitation_replays_without_redisclosing_token_and_refuses_changed_expiry",
+        "test_organization_invitation_replays_without_redisclosing_token_and_refuses_changed_expiry",
+        ("admin-organization-invitations",)),
+    "apps.payments.donations.views_public.PledgeCreateView:POST": Proof(
+        "test_account_replay_commands_census_D02.py", "test_public_pledge_replays_one_schedule_and_refuses_changed_amount",
+        "test_public_pledge_replays_one_schedule_and_refuses_changed_amount", ("public-donation-pledges",)),
+    "apps.managed_hosting.views_platform.InvoiceListCreateView:POST": Proof(
+        "test_platform_replay_commands_census_D02.py", "test_platform_invoice_replays_the_first_number_and_issued_notice",
+        "test_platform_invoice_replays_the_first_number_and_issued_notice", ("admin-platform-hosting-invoices",)),
+    "apps.space_controls.views_announcements.AnnouncementListCreateView:POST": Proof(
+        "test_platform_replay_commands_census_D02.py", "test_platform_announcement_replays_one_start_and_refuses_changed_body",
+        "test_platform_announcement_replays_one_start_and_refuses_changed_body", ("admin-platform-announcements",)),
+    "apps.events.views_admin_event_list.EventListCreateView:POST": Proof(
+        "test_create_and_refund_census_D02.py", "test_event_draft_replay_keeps_the_first_draft_and_refuses_changed_title",
+        "test_event_draft_replay_keeps_the_first_draft_and_refuses_changed_title", ("admin-event-list-create",)),
+    "apps.payments.views_refunds.PaymentRefundView:POST": Proof(
+        "test_create_and_refund_census_D02.py", "test_online_refund_replay_keeps_one_provider_refund_and_refuses_changed_amount",
+        "test_online_refund_replay_keeps_one_provider_refund_and_refuses_changed_amount", ("payment-reconciliation-refund",)),
+    "apps.hardware_requests.public_request_views.RequestSubmitView:POST": Proof(
+        "test_public_submissions_census_D02.py", "test_public_loan_replay_keeps_one_request_and_refuses_changed_quantity",
+        "test_public_loan_replay_keeps_one_request_and_refuses_changed_quantity", ("request-submit",)),
+    "apps.machines.views_jobs.PublicJobSubmitView:POST": Proof(
+        "test_public_submissions_census_D02.py", "test_machine_intake_replay_keeps_one_job_and_refuses_changed_title",
+        "test_machine_intake_replay_keeps_one_job_and_refuses_changed_title", ("public-machine-job-submit",)),
+    "apps.machines.views_public_printer_service.PublicPrinterRequestView:POST": Proof(
+        "test_public_submissions_census_D02.py", "test_machine_intake_replay_keeps_one_job_and_refuses_changed_title",
+        "test_machine_intake_replay_keeps_one_job_and_refuses_changed_title", ("public-printer-service-request",)),
+    "apps.machines.views_public_service.PublicMachineServiceSubmitView:POST": Proof(
+        "test_public_submissions_census_D02.py", "test_machine_intake_replay_keeps_one_job_and_refuses_changed_title",
+        "test_machine_intake_replay_keeps_one_job_and_refuses_changed_title", ("public-machine-service-request-submit",)),
     "apps.procurement.views_items.ToBuyListCreateView:POST": Proof(
         "test_procurement_census_D02.py", "test_procurement_replay_preserves_one_draft_and_refuses_changed_quantity",
         "test_procurement_replay_preserves_one_draft_and_refuses_changed_quantity", ("to-buy-list",)),
@@ -166,7 +213,7 @@ PROOFS = {
         "CENSUS-D02-11"),
     "apps.devices.views_adapter_media.AdapterConfigAckView:POST": Proof("test_adapter_acks_census_D02.py",
         "test_config_ack_retry_returns_the_stored_acknowledgement",
-        "test_config_ack_changed_outcome_answers_the_stored_outcome_without_writing", ("device-adapter-config-ack",)),
+        "test_config_ack_changed_intent_conflicts_without_writing", ("device-adapter-config-ack",)),
     "apps.devices.views_adapter_more.AdapterJobAckView:POST": Proof("test_adapter_acks_census_D02.py",
         "test_job_ack_retry_is_a_no_op_on_the_bound_run",
         "test_job_ack_changed_external_run_is_a_typed_conflict", ("device-adapter-job-ack",)),
@@ -174,7 +221,7 @@ PROOFS = {
         "test_job_report_retry_is_a_no_op_on_the_claimed_report",
         "test_job_report_changed_report_under_the_same_key_is_a_typed_conflict", ("device-adapter-job-report",)),
     "apps.devices.views_adapter_media.AdapterOfflineDecisionsView:POST": Proof("test_adapter_acks_census_D02.py",
-        "test_offline_decision_retry_is_a_duplicate_with_one_access_log_row",
+        "test_offline_decision_retry_returns_duplicate_with_one_access_log_row",
         "test_offline_decision_changed_under_the_same_key_is_a_typed_conflict", ("device-adapter-offline-decisions",),
         "CENSUS-D02-10"),
     "apps.devices.views_adapter.AdapterStatusView:POST": Proof("test_adapter_state_census_D02.py",

@@ -103,15 +103,15 @@
       "reason": "Current boundary expressions: invite_expires_at__lte=now; verification_expires_at__lte=now; timezone.now()"
     },
     "apps/hosting_requests/verification.py::resend_expired_confirmation": {
-      "fingerprint": "9ada3e3b8715c5cf4e1a38ecc0290e681f9e6bfbdc6221fecfcd85533bcf372c",
+      "fingerprint": "bc008363d5a835e66cc9a859d1c21ee7ea2786ad053d37bccc1deac91a80fcba",
       "reason": "Current boundary expressions: now - RECOVERY_WINDOW < row.verification_expires_at <= now < deadline; timezone.now()"
     },
     "apps/hosting_requests/workflow.py::resend_link": {
-      "fingerprint": "0bdf2cc353c9ccc5a915fcc87a937ac8c1c2fcecf8cb14efb792eaf44b0136b7",
+      "fingerprint": "4758ff8d658aab27164acd12fb11a5b3a7fd454f935af17d1f984e8d137116f6",
       "reason": "Current boundary expressions: timezone.now()"
     },
     "apps/integrations/delivery_services.py::retry_delivery": {
-      "fingerprint": "b1ba72d8310147e3a41df0d117cf5c89d4beb7b5699f11d9f65c6c1841377b77",
+      "fingerprint": "f4accaf990727707f502e7d9ed82f11aa67a2017ff1a6b2926753d7d38bafd0d",
       "reason": "Current boundary expressions: timezone.now()"
     },
     "apps/integrations/delivery_tests.py::queue_destination_test": {
@@ -119,7 +119,7 @@
       "reason": "Current boundary expressions: timezone.now()"
     },
     "apps/integrations/dispatch_channels.py::dispatch_channel": {
-      "fingerprint": "921e9078148162825c7d191569a8c9ed80c0b27ea8e755b43ac58b68f1550b54",
+      "fingerprint": "5f91455c5b960c630b7a0fd88a9e7015a60c14babd734d146ebe9a731ffed252",
       "reason": "Current boundary expressions: timezone.now()"
     },
     "apps/integrations/messaging/consent.py::grant_consent": {

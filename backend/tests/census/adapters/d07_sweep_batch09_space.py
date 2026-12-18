@@ -1,4 +1,5 @@
 """Makerspace settings, media and member projections for the D07 home control."""
+from tests.census.adapters.d07_sweep_batch06_media import staging_locator
 
 
 ARCHIVE = ("admin-makerspace-archive-requests", "GET")
@@ -29,18 +30,6 @@ def image_command(case, world, objects):
         objects[staging_locator(key)] = (content, body["content_type"])
         body = {"object_key": key}
     return {}, body, world.space.pk
-
-
-def staging_locator(key):
-    # 1290 sweep: use the actual presign bucket and key in either storage configuration; backend/apps/inventory/public_image_cloud.py:12-19
-    from django.conf import settings
-    from apps.inventory.public_image_storage import staging_key
-    from apps.storage_capabilities.presigning import public_image_staging
-
-    if settings.STORAGE_CAPABILITIES_FILE:
-        locator = public_image_staging(key, private_bucket=settings.AWS_STORAGE_BUCKET_NAME)
-        return locator.bucket, locator.key
-    return settings.PUBLIC_IMAGE_BUCKET, staging_key(key)
 
 
 def command(case, world, objects):

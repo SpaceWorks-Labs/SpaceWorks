@@ -56,6 +56,27 @@ def test_an_existing_link_signs_the_same_member_in():
     assert (response.data["outcome"], response.data["user"]["username"]) == ("existing", "sb-linked")
 
 
+def test_existing_hosted_identity_prelocks_verified_email_imports():
+    from apps.makerspaces.models import Makerspace, PendingImportedMembership
+    from tests.lock_order_tracker import track_lock_order
+    from tests.return_helpers import make_space
+
+    supabase_row()
+    space = make_space("hosted-pending-import")
+    user = User.objects.create_user(username="hosted-import", email="hosted-import@example.test",
+        email_verified_at=timezone.now(), access_status=User.AccessStatus.ACTIVE)
+    SocialIdentity.objects.create(user=user, provider="oidc:supabase", provider_sub="hosted-import")
+    pending = PendingImportedMembership.objects.create(makerspace=space, email=user.email.upper(),
+        source_membership_id="hosted-import", archived_role_label="Space Manager", created_at=timezone.now())
+    with track_lock_order(extra_levels={User._meta.db_table: 4}) as traces:
+        response = exchange(browser(), "supabase", supabase_token(sub="hosted-import"))
+    assert (response.status_code, response.data["outcome"]) == (200, "existing")
+    assert any(trace[:2] == [(2, Makerspace._meta.db_table), (4, User._meta.db_table)] for trace in traces)
+    pending.refresh_from_db()
+    membership = pending.adopted_membership
+    assert (membership.makerspace_id, membership.user_id, membership.assigned_role.slug) == (space.pk, user.pk, "member")
+
+
 @pytest.mark.parametrize("make,slug", [
     (lambda: supabase_token(iss="https://other.supabase.co/auth/v1"), "supabase"),
     (lambda: supabase_token(aud="anon"), "supabase"),

@@ -90,7 +90,9 @@ def test_role_engine_refuses_a_switch_changed_after_outer_admission_then_restore
                 "reviewed_event_date_revision": event.event_date_revision,
                 "reviewed_as_of_date": event_date(event).isoformat()}}, visible_question_ids=("age",),
                 form_sha256="a" * 64, canonical_answer_sha256="b" * 64)
-            with write_boundary(event, actor=actor, account_ids=(actor.pk,)):
+            with write_boundary(event, lock_only_tenants=(),
+                pii_tenants=(event.makerspace_id,), write_tenants=(event.makerspace_id,),
+                actor=actor, account_ids=(actor.pk,)):
                 insert_prepared_locked(source, actor_id=actor.pk, subject=subject, locks=current_locks(event.pk),
                     form_sha256="a" * 64, canonical_answer_sha256="b" * 64)
                 row.answers = json.dumps({"version": 2, "answers": [

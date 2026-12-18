@@ -7,10 +7,13 @@ from uuid import uuid4
 import pytest
 
 from apps.audit.models import AuditLog
+from apps.card_designs import resolution
 from apps.card_designs.default_templates import build as template
 from apps.card_designs.models import CardDesign
 from tests.card_designs.flow_cd_world import (ABSENT, assert_role_families, build, override, pair, resolved_row,
                                               send)
+from tests.lock_order_tracker import assert_parent_order, track_lock_order
+from tests.parity_0120.e_b2.helpers import live_event
 
 pytestmark = pytest.mark.django_db
 
@@ -223,3 +226,22 @@ def test_submit_approve_and_reject_resume_after_unarchiving_an_event_design():
         assert design.status == "published"  # a rejected edit leaves the published version in force
         assert AuditLog.objects.filter(action__in=["card_design.approved", "card_design.rejected"],
                                        target_id=str(design.pk)).count() == 2
+
+
+def test_ticket_design_mutations_lock_makerspace_with_event_id_cards_off():
+    space, event, manager = live_event("ticket-design-locks", features=("events.ticket_designs",))
+    design, _ = resolution.get_or_create(space, "event_ticket", actor=manager, event=event)
+    for route, body, method in (
+        ("admin-card-design", {"document": design.document, "revision": design.revision}, "put"),
+        ("admin-card-design-archive", {}, "post"),
+        ("admin-card-design-unarchive", {}, "post"),
+        ("admin-card-design", None, "delete"),
+    ):
+        with track_lock_order(extra_levels={CardDesign._meta.db_table: 3}) as traces:
+            response = send(manager, route, {"pk": design.pk}, body, method)
+        assert_parent_order(traces, CardDesign)
+        if method == "delete":
+            assert (response.status_code, response.content) == (204, b"")
+        else:
+            assert pair(response) == (200, None), response.content
+    assert not CardDesign.objects.filter(pk=design.pk).exists()

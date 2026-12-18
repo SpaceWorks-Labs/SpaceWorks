@@ -7,7 +7,8 @@ import pytest
 from rest_framework.exceptions import ValidationError
 
 from apps.events.certificates.badge_designs import validate_design
-from apps.events.certificates.layout import DESIGN_STOCK_CHOICES, STOCKS
+from apps.events.certificates.layout import DESIGN_STOCK_CHOICES
+from apps.events.constants import EVENT_CERTIFICATE_STOCKS
 
 FIXTURES = Path(__file__).resolve().parents[1] / "events" / "programme" / "contracts" / "fixtures"
 
@@ -27,8 +28,8 @@ def _badge(width, height):
 
 
 def test_the_frozen_six_are_unchanged_and_the_design_choices_add_two():
-    assert set(STOCKS) == {"a6-portrait", "4x6", "3x4", "4x3", "cr80-portrait", "cr80-landscape"}
-    assert set(DESIGN_STOCK_CHOICES) == set(STOCKS) | {"a6-landscape", "custom"}
+    assert set(EVENT_CERTIFICATE_STOCKS) == {"a6-portrait", "4x6", "3x4", "4x3", "cr80-portrait", "cr80-landscape"}
+    assert set(DESIGN_STOCK_CHOICES) == set(EVENT_CERTIFICATE_STOCKS) | {"a6-landscape", "custom"}
 
 
 def test_a6_landscape_must_match_its_size():

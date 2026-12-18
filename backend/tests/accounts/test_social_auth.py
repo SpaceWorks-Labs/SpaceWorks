@@ -468,3 +468,26 @@ def test_device_social_login_reuses_attested_device_grant_format(monkeypatch):
     )
     assert claims["device_grant_id"] == str(grant.pk)
     assert claims["surface"] == "member" and claims["kind"] == "person"
+
+
+def test_verified_social_sign_in_adopts_pending_import(monkeypatch):
+    from apps.makerspaces.models import PendingImportedMembership
+
+    configure_google()
+    space = make_space("social-pending-import")
+    pending = PendingImportedMembership.objects.create(
+        makerspace=space, email="PERSON@example.test", source_membership_id="imported-member",
+        archived_role_label="Space Manager", created_at=timezone.now(),
+    )
+    mock_claims(monkeypatch)
+    client = APIClient()
+    challenge = nonce(client)
+    assert challenge.status_code == 200
+    response = login(client, challenge.data["nonce"])
+
+    assert (response.status_code, response.data["outcome"]) == (200, "created")
+    pending.refresh_from_db()
+    membership = pending.adopted_membership
+    assert (membership.makerspace_id, membership.user_id, membership.assigned_role.slug) == (
+        space.pk, SocialIdentity.objects.get(provider_sub="google-sub").user_id, "member",
+    )

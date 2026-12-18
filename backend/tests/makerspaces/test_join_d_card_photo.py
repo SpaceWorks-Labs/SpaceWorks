@@ -3,6 +3,8 @@ the Requests-hub `card_photo` source and scope refusals."""
 from io import BytesIO
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from PIL import Image
 
@@ -159,6 +161,23 @@ def test_a_staff_supplied_photo_needs_no_review_even_with_the_switch_on(world):
     member_card_storage.finalize_photo(boss, card, object_key=key, content_type="image/png", consent=True)
     card.refresh_from_db()
     assert card.photo_review_state == "none" and member_card_storage.photo_bytes(card)
+
+
+@pytest.mark.parametrize(("decision", "mode"), [("approve", "KEY SHARE"), ("reject", "NO KEY UPDATE")])
+def test_photo_decision_locks_the_makerspace_before_the_card(world, decision, mode):
+    makerspace, boss, holder, card, rows = world
+    switches(makerspace, on={review.APPROVAL})
+    uploaded = own_upload(holder, card, rows)
+    assert (uploaded.status_code, uploaded.data.get("code")) == (200, None)
+    card.refresh_from_db()
+    with CaptureQueriesContext(connection) as queries:
+        decided = review.decide(boss, card, decision, note="Photo is unclear")
+    assert decided.photo_review_state == ("approved" if decision == "approve" else "rejected")
+    locks = [query["sql"] for query in queries if " FOR " in query["sql"]]
+    tenant_lock = next(i for i, sql in enumerate(locks) if 'FROM "makerspaces_makerspace"' in sql)
+    card_lock = next(i for i, sql in enumerate(locks) if 'FROM "makerspaces_membercard"' in sql)
+    assert f"FOR {mode}" in locks[tenant_lock]
+    assert tenant_lock < card_lock
 
 
 def test_reject_needs_a_note_removes_the_bytes_and_shows_the_note_to_the_holder(world):

@@ -5,10 +5,10 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
-from apps.accounts.services_password_reset import GENERIC_CONFIRM_ERROR
 from tests.accounts.password_reset_helpers import issue_otp
 from tests.return_helpers import authenticated_client, make_member, make_space, make_user
 from tests.accounts.reauth_helpers import force_recent_control_login as force_mfa_login
+from apps.accounts.constants import INVALID_VERIFICATION_CODE_TEXT
 
 pytestmark = pytest.mark.django_db
 
@@ -31,7 +31,7 @@ def confirm(user, code):
 def assert_invalidated(user, code):
     response = confirm(user, code)
     assert response.status_code == 400
-    assert response.json() == {"detail": GENERIC_CONFIRM_ERROR, "code": "invalid"}
+    assert response.json() == {"detail": INVALID_VERIFICATION_CODE_TEXT, "code": "invalid"}
 
 
 def test_change_password_invalidates_an_issued_otp(monkeypatch):

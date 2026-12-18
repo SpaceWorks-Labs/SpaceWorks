@@ -62,3 +62,28 @@ def test_restore_and_import_use_the_verified_code_for_a_nonroot_install():
         helper.chmod(0o666)
         with pytest.raises(ValueError, match="protected root-owned paths"):
             api["recovery_command"](code, "restore", deployment, [])
+
+
+def test_current_recovery_launcher_accepts_a_protected_pre_scanner_generation():
+    api = runpy.run_path(str(TOOL))
+    with TemporaryDirectory(dir="/root") as directory:
+        base = Path(directory) / "recovery"
+        root = Path(directory) / "install"
+        root.mkdir()
+        generation = api["generation"](base, root, RELEASE)
+        for relative in api["FILES"] - {api["SCANNER_LAYER"]}:
+            target = generation / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("# verified previous release\n", encoding="utf-8")
+        (generation / "coordinates.json").write_text(
+            '{"MAKERSPACE_IMAGE_TAG": "' + RELEASE + '"}', encoding="utf-8"
+        )
+
+        selected, _ = api["verified_generation"](base, root, RELEASE)
+        assert selected == generation
+
+        (generation / "scripts/compose-deployment.sh").write_text(
+            "CONFIG_FILE=docker-compose.scanner.yml\n", encoding="utf-8"
+        )
+        with pytest.raises(FileNotFoundError, match=r"docker-compose\.scanner\.yml"):
+            api["verified_generation"](base, root, RELEASE)

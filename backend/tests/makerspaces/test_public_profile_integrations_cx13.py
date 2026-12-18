@@ -63,8 +63,7 @@ def test_every_caddy_config_maps_at_handle_and_keeps_legacy_alias(filename):
         assert re.fullmatch(expression, path) is None
     legacy = re.search(r"path_regexp profile_card (.+)", source).group(1)
     assert re.fullmatch(legacy, "/cx13.maker").group(1) == "cx13.maker"
-    target = "profiles" if filename == "Caddyfile" else "pages"
-    assert f"rewrite * /share/{target}/{{re.profile_card.1}}/" in source
+    assert "rewrite * /share/pages/{re.profile_card.1}/" in source
 
 
 def test_static_crawler_mapping_keeps_shared_alias_and_refuses_malformed_names():

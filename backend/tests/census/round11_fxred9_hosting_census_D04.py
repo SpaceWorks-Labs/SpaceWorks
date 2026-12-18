@@ -71,23 +71,39 @@ def recovery(invoke, case, patch):
 
 
 def admin_resend(invoke, case, patch):
-    from apps.hosting_requests import notifications, tokens
+    from django.conf import settings
+
+    from apps.hosting_requests import notifications, tokens, workflow
+    from tests.hosting_requests.conftest import MANAGED_SUFFIX
     from tests.hosting_requests.helpers import public_row, superadmin
 
+    patch.setattr(settings, "PLATFORM_DOMAIN_SUFFIX", MANAGED_SUFFIX)
     end = case.bounds[1]
-    actor = superadmin()
+    lifetime = timedelta(hours=48)
+    requested_at = end - lifetime
+    note = "Please clarify the workshop location."
+    actor = superadmin(f"d04-hosting-resend-{case.name}")
     for status, sender in (("pending_verification", "schedule_verify"), ("changes_requested", "schedule_changes_requested")):
         send = Mock()
         patch.setattr(notifications, sender, send)
         for at in (end - EDGE, end, end + EDGE):
-            row, raw = public_row(status, verification_expires_at=end)
+            freeze(patch, requested_at)
+            if status == "changes_requested":
+                row, _ = public_row()
+                row = workflow.request_changes(actor, row.pk, note)
+            else:
+                row, _ = public_row(status, verification_expires_at=end)
+            original = row.access_token_digest
+            assert row.verification_expires_at == end
             freeze(patch, at)
             send.reset_mock()
             assert invoke(actor, row.pk).pk == row.pk
             row.refresh_from_db()
             assert send.call_count == 1 and send.call_args.args[0].pk == row.pk
-            assert row.access_token_digest == tokens.digest(send.call_args.args[1]) != tokens.digest(raw)
-            assert row.verification_expires_at == at + timedelta(hours=48)
+            assert row.access_token_digest == tokens.digest(send.call_args.args[1]) != original
+            assert (row.status, row.verification_expires_at) == (status, at + lifetime)
+            if status == "changes_requested":
+                assert (row.changes_note, row.changes_requested_at) == (note, requested_at)
 
 
 CASES = {

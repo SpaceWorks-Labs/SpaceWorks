@@ -7,6 +7,7 @@ from cryptography.fernet import Fernet
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.core.lock_order import makerspace_write_boundary
 from apps.accounts.saved_details import intents
 from apps.accounts.saved_details.models import SavedDetailUpdateIntent
 from apps.encryption import account_services
@@ -88,7 +89,8 @@ def refuse_at_engine(world, invoke, module, name, key, monkeypatch):
         field = "enabled_features" if "." in key else "enabled_modules"
         before = list(getattr(world.space, field))
         setattr(world.space, field, [value for value in before if value != key])
-        world.space.save(update_fields=[field])
+        with makerspace_write_boundary((world.space.pk,), role="write", pii_tenants=()):
+            world.space.save(update_fields=[field])
         switched.append((field, before))
         frozen.append(snapshot(world))
         with monkeypatch.context() as blocked:

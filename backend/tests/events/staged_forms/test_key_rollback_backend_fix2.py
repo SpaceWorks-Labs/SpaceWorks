@@ -7,6 +7,7 @@ from cryptography.fernet import Fernet
 from django.db import connection, transaction
 from rest_framework.test import APIRequestFactory, force_authenticate
 
+from apps.core.lock_order import makerspace_write_boundary
 from apps.audit.models import AuditLog
 from apps.encryption import tenant_preparation
 from apps.encryption.account_models import PiiAccountWriteFence
@@ -84,7 +85,8 @@ def test_locked_module_refusal_attempts_no_write_then_retry_succeeds(stage_env, 
     def disable_after_preparation(*args, **kwargs):
         with original(*args, **kwargs) as publish:
             env.space.enabled_modules.remove("events")
-            env.space.save(update_fields=["enabled_modules"])
+            with makerspace_write_boundary((env.space.pk,), role="write", pii_tenants=()):
+                env.space.save(update_fields=["enabled_modules"])
             with no_writes():
                 yield publish
 

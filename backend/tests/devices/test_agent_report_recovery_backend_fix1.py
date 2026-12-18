@@ -10,6 +10,7 @@ from apps.audit.models import AuditLog
 from apps.devices import services_integration_reports as reports
 from apps.devices.models import PrinterJob
 from apps.devices.principal import DevicePrincipal
+from apps.devices.report_replay import INTEGRATION_ACK_PENDING
 from apps.devices.serializers_integrations import JobReportSerializer
 from apps.devices.services_printer_reports import claim_result
 from apps.machines.models import MachineSession
@@ -58,7 +59,7 @@ def test_retry_after_committed_claim_finishes_application_session_and_audit_once
     assert (started.status_code, started.data.get("code")) == (200, None)
     job = PrinterJob.objects.get(pk=started.data["id"])
     body = terminal()
-    claimed, changed = claim_result(principal, job.pk, serializer(body).result_payload())
+    claimed, changed = claim_result(principal, job.pk, serializer(body).result_payload(), pending_ack=INTEGRATION_ACK_PENDING)
     assert (claimed.state, changed) == ("reported", True)
     assert list(applied(row).values_list("meta__event", flat=True)) == ["started"]
     assert MachineSession.objects.get(service_request=row, source="device").ended_at is None
@@ -76,8 +77,8 @@ def test_retry_after_committed_claim_finishes_application_session_and_audit_once
 def test_retry_after_committed_attach_recovers_the_missing_session_and_integration_audit():
     _, row, principal = setup("r1-after-attach")
     # Simulate the old crash window: the attachment committed, integration work did not.
-    job, created = reports._attach(principal, row.pk, "r1-run")
-    assert created is True
+    job = reports._attach(principal, row.pk, "r1-run")
+    assert (job.service_request_id, job.external_job_id, job.state) == (row.pk, "r1-run", "awaiting")
     assert applied(row).count() == 0
     assert MachineSession.objects.filter(service_request=row).count() == 0
     body = {"event": "started", "external_job_id": "r1-run"}
@@ -121,13 +122,14 @@ def test_concurrent_pending_retries_finish_each_effect_once(pending):
     case, row, principal = setup("r1-concurrent-" + pending)
     body = {"event": "started", "external_job_id": "r1-run"}
     if pending == "attach":
-        job, _ = reports._attach(principal, row.pk, "r1-run")
+        job = reports._attach(principal, row.pk, "r1-run")
     else:
         first = case["agent"].report(row.pk, **body)
         assert (first.status_code, first.data.get("code")) == (200, None)
         job = PrinterJob.objects.get(pk=first.data["id"])
         body = terminal()
-        claimed, changed = claim_result(principal, job.pk, serializer(body).result_payload())
+        claimed, changed = claim_result(principal, job.pk, serializer(body).result_payload(),
+                                        pending_ack=INTEGRATION_ACK_PENDING)
         assert (claimed.state, changed) == ("reported", True)
     barrier = Barrier(2)
 

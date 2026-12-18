@@ -271,6 +271,8 @@ def test_global_user_projection_is_a_literal_non_growing_set():
                 "phone",
                 "date_joined",
                 "account_kind",
+                "access_status",
+                "restriction_reason",
                 "is_active",
                 "preferred_locale",
             }

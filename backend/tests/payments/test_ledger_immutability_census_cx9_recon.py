@@ -67,6 +67,8 @@ def _live_guards():
             assert _normal(body) == _normal(bodies[function]), (table, name, "protective function changed")
             assert "RAISE EXCEPTION" in bodies[function]
             assert "WHEN (" not in definition, (table, name, "conditional trigger no longer guards all rows")
+            if name == "payments_programme_generation_immutable":
+                assert "BEFORE UPDATE OF programme_generation ON " in definition
             actual = ({"update"} if kind & UPDATE else set()) | ({"delete"} if kind & DELETE else set())
             # PriceDiscount permits UPDATE explicitly (0034); its trigger still listens to it.
             declared = {"update", "delete"} if table == "payments_pricediscount" else set(protected)

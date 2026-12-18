@@ -55,8 +55,10 @@ def test_locked_inventory_and_machine_writes_hide_the_fence_when_the_module_is_o
         "admin-inventory-adjust-quantity": (bulk.pk, {"delta_available": 1, "reason": "Found one unit"}),
         "admin-machine-type-detail": (machine_type.pk, {"name": "Updated machine type"}),
     }[route]
-    url = reverse(route, args=[pk])
-    absent = reverse(route, args=[MISSING])
+    # The machine-type detail route is mounted under its makerspace; the inventory routes are not.
+    scope = [space.pk] if route == "admin-machine-type-detail" else []
+    url = reverse(route, args=[*scope, pk])
+    absent = reverse(route, args=[*scope, MISSING])
 
     def fenced_call():
         set_read_only(root, space.pk, "D13 admission proof")

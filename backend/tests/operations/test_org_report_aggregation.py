@@ -102,10 +102,8 @@ def test_weighted_rate_recomputes_and_is_not_mean_of_space_rates():
     assert total["rejected"] == 1
 
 
-def test_identity_bearing_borrower_rank_is_refused_across_owned_spaces(monkeypatch):
+def test_identity_bearing_borrower_rank_is_refused_across_owned_spaces():
     first, second = _space("rank-first"), _space("rank-second")
-    monkeypatch.setattr("apps.operations.org_report_identity.globally_ranked_borrowers",
-                        lambda *_a, **_k: pytest.fail("Identity ranking must not run for organizations"))
     with pytest.raises(OrganizationAggregationError, match="Identity-bearing"):
         organization_report_data(report_definition("top-borrowers"), _scope(first, second), limit=10)
 

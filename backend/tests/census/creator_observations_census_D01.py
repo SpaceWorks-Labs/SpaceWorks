@@ -71,7 +71,11 @@ GRANT_BOOKKEEPING_COLUMNS = {"accounts.DeviceGrant": ("last_used_at",)}
 # accounts.ChannelUsageDay is the same kind of row: per-channel API-call COUNTS (no person, session or path;
 # apps/accounts/models_activity.py:39-43) that apps/accounts/channel_usage.py:75-90 flushes from an in-process
 # buffer on a timer, so a flush can land inside a refused call on any channel (observed on android).
-ACTIVITY_BOOKKEEPING_TABLES = frozenset({"accounts.DeviceActivityDay", "accounts.ChannelUsageDay"})
+# accounts.WebSessionActivityDay records browser authentication even when the quota handler refuses.
+# channel_activity._record_web_session_day inserts at most one row per session, space and local day.
+ACTIVITY_BOOKKEEPING_TABLES = frozenset({
+    "accounts.DeviceActivityDay", "accounts.ChannelUsageDay", "accounts.WebSessionActivityDay",
+})
 
 
 def database_snapshot(*, settings_space=None, omit_audit=False):

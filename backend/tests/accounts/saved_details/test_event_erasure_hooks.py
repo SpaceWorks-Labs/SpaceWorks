@@ -3,12 +3,14 @@ import pytest
 from django.db import connection
 from django.utils import timezone
 
+from apps.accounts.models import User
 from apps.accounts.saved_details.lifecycle import erase_account_vault
 from apps.encryption.account_models import PiiAccountWriteFence
 from apps.encryption.account_write_fence import AccountKeyChanged, account_write
 from apps.events.answer_derivations.models import EventAnswerDerivation
 from apps.events.contracts.subjects import SubjectKind
 from tests.events.programme.answer_derivations.conftest import age_world, create_subject, insert, prepare
+from tests.lock_order_tracker import track_lock_order
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -23,7 +25,9 @@ def test_erasure_removes_unsubmitted_sources_but_retains_independently_submitted
     submitted.save(update_fields=["submitted_at"])
     retained = EventAnswerDerivation.objects.get(role_assignment=submitted)
     envelope = retained.source_dob_envelope
-    erase_account_vault(owner.pk, actor=owner)
+    with track_lock_order(pii=True, extra_levels={User._meta.db_table: 4}) as traces:
+        erase_account_vault(owner.pk, actor=owner)
+    assert [level for level, _ in traces[0]] == [0, 0, 0, 2, 3, 4]
     assert not EventAnswerDerivation.objects.filter(application=draft).exists()
     retained.refresh_from_db()
     assert retained.source_dob_envelope == envelope
@@ -58,7 +62,6 @@ def test_failed_domain_cleanup_rolls_back_vault_erasure_and_permanent_fence(age_
 
 
 def test_actual_user_deletion_removes_retained_fence_only_after_identity_is_gone(age_world):
-    from apps.accounts.models import User
     owner = age_world[0]
     owner_id = owner.pk
     # Host-authorized deletion has no audit actor edge to this test identity.

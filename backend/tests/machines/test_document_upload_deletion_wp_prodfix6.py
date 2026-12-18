@@ -10,6 +10,7 @@ from django.db import connection, transaction
 from django.urls import reverse
 
 from apps.audit.models import AuditLog
+from apps.core.lock_order import lock_makerspace
 from apps.machines import services, storage, type_documents
 from apps.machines.models import MachineDocument, MachineTypeDocument
 from apps.makerspaces import limits, storage_reservations as reservations
@@ -188,7 +189,7 @@ def test_default_claim_keeps_artifact_size_exact(monkeypatch, settings):
     storage.presigned_upload(key, "application/pdf", exact_bytes=80)
     debt = StorageQuotaReservation.objects.get(object_key=key)
     with transaction.atomic():
-        space = Makerspace.objects.select_for_update().get(pk=w.space.pk)
+        space = lock_makerspace(w.space.pk, role="lock_only")
         for charged in (False, True):
             with pytest.raises(ValueError, match="Storage claim size mismatch"):
                 reservations.deletion_claim(space, key, 10, charged=charged)

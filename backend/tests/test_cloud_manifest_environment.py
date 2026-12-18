@@ -96,3 +96,22 @@ def test_removed_single_box_shape_is_refused_instead_of_reading_a_deleted_manife
     assert result.returncode == 64
     assert "single-box install shape" in result.stderr and "CURRENTLY INSTALLED" in result.stderr
     assert not (ROOT / "docker/compose.single.yml").exists()
+
+
+def test_all_host_compose_interpolation_names_are_in_the_examples():
+    manifests = [*ROOT.glob("docker-compose*.yml"), *(ROOT / "docker").glob("compose*.yml")]
+    manifests = [path for path in manifests if path.name != "docker-compose.override.yml"]
+    examples = [
+        ROOT / ".env.example", ROOT / ".env.production.example", ROOT / "backend/.env.example",
+        ROOT / "frontend/.env.example", *(ROOT / "deploy/cloud").glob("*.env.example"),
+    ]
+    names = {
+        name for path in manifests
+        for name in re.findall(r"(?<!\$)\$\{([A-Z][A-Z0-9_]*)", path.read_text(encoding="utf-8"))
+    }
+    documented = {
+        name for path in examples
+        for name in re.findall(r"^\s*(?:#\s*)?([A-Z][A-Z0-9_]*)=", path.read_text(encoding="utf-8"), re.M)
+    }
+    assert {"DATABASE_URL", "SPACEWORKS_DB_POINTER_GENERATION", "DEV_UID"} <= names
+    assert names <= documented, sorted(names - documented)

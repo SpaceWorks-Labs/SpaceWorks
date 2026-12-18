@@ -82,13 +82,22 @@ def test_stage_callback_repeats_complete_current_admission_before_preparation_an
     command = source("staged_forms/transactions.py", "command")
     predicate = nested(command, "revalidate")
     assert [ast.unparse(arg) for arg in calls(predicate, "fresh_actor")[0].args] == ["actor"]
-    assert [ast.unparse(arg) for arg in calls(predicate, "owner_subject")[0].args] == ["fresh", "live", "action"]
-    assert [ast.unparse(arg) for arg in calls(predicate, "owner_admission")[0].args] == ["fresh", "live"]
-    assert {k.arg: ast.unparse(k.value) for k in calls(predicate, "owner_admission")[0].keywords} == {"virtual": "virtual"}
-    checks = calls(command, "owner_admission")
+    assert [ast.unparse(arg) for arg in calls(predicate, "admit_owner")[0].args] == ["fresh", "live"]
+    owner = nested(command, "admit_owner")
+    standing = calls(owner, "require_event_standing")[0]
+    subject = calls(owner, "owner_subject")[0]
+    admission = calls(owner, "owner_admission")[0]
+    assert [ast.unparse(arg) for arg in subject.args] == ["event", "actor", "action"]
+    assert [ast.unparse(arg) for arg in admission.args] == ["event", "actor"]
+    assert {k.arg: ast.unparse(k.value) for k in admission.keywords} == {
+        "virtual": "virtual", "draft_stage_id": "draft_stage_id", "operation_id": "data['operation_id']",
+    }
+    assert standing.lineno < subject.lineno < admission.lineno
+    checks = calls(command, "admit_owner")
     assert len(checks) == 3
-    assert checks[0].lineno < calls(command, "admit_capabilities")[0].lineno < calls(command, "prepared_keys")[0].lineno
-    assert calls(command, "lock_authority")[0].lineno < checks[-1].lineno < calls(command, "EventCommandReceipt.objects.filter")[0].lineno
+    early, locked = [check for check in checks if check.lineno != calls(predicate, "admit_owner")[0].lineno]
+    assert early.lineno < calls(command, "admit_capabilities")[0].lineno < calls(command, "prepared_keys")[0].lineno
+    assert calls(command, "lock_authority")[0].lineno < locked.lineno < calls(command, "EventCommandReceipt.objects.filter")[0].lineno
     hint = source("staged_forms/transactions.py", "replay_before_prepare")
     assert calls(hint, "fresh_actor")[0].lineno < calls(hint, "owner_admission")[0].lineno < calls(hint, "EventCommandReceipt.objects.filter")[0].lineno
 
@@ -121,6 +130,6 @@ def test_http_owner_predicate_precedes_optional_module_disclosure_at_actual_hand
         "StageFormAssignment.objects.filter(event=event, stage_form_id=target, owner_member=actor)",
         "StageFormAsset.objects.filter(event=event, pk=target, owner_member=actor)",
         "assets.filter(assignment__stage_form_id=stage_form_id)",
-        "EventStageForm.objects.filter(event=event, pk=target)",
+        "EventStageForm.objects.filter(event=event, pk=target, state='published')",
     ):
         assert predicate in subject

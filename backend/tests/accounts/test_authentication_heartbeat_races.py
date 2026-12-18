@@ -81,6 +81,7 @@ def test_heartbeat_waits_for_user_then_rechecks_revocation(kind, change, setting
 
 def test_heartbeat_refuses_member_deleted_while_waiting(settings, monkeypatch):
     from apps.accounts.account_deletion_credentials import revoke
+    from apps.accounts.authority_notice_signals import lock_access_user
 
     user, access, grant = session("member", settings, monkeypatch)
 
@@ -90,7 +91,7 @@ def test_heartbeat_refuses_member_deleted_while_waiting(settings, monkeypatch):
 
     with ThreadPoolExecutor(max_workers=1) as pool:
         with transaction.atomic():
-            User.objects.select_for_update(no_key=True).get(pk=user.pk)
+            user = lock_access_user(user.pk)
             future = waiting_worker(pool, heartbeat)
             bounded_lock_wait()
             revoke(user, timezone.now())

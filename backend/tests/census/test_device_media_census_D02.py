@@ -15,6 +15,7 @@ from tests.census.adapters.d02_telemetry import for_request
 from tests.census.effects_census_D02 import effects, unchanged
 from tests.census.fixtures_census_D02 import no_network  # noqa: F401
 from tests.census.inventory_census_D07 import answer
+from tests.parity_0120.adapter_api.adapter_case import adapter_case
 from tests.parity_0120.adapter_api.test_media_label_notify import watching
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_devices]
@@ -64,11 +65,14 @@ def test_snapshot_replay_keeps_one_command_and_refuses_a_different_watch(transpo
     unchanged(before)
 
 
-def test_signed_recording_allows_only_one_reservation_per_watch(monkeypatch, settings):
+@pytest.mark.parametrize("capability", ["media.stream", "media.snapshot"])
+def test_signed_recording_allows_only_one_reservation_per_watch(monkeypatch, settings, capability):
     settings.API_CLIENT_AUTH_REQUIRED = False
     signer = Mock(return_value={"url": "https://storage.example.test/upload", "fields": {}})
     monkeypatch.setattr("apps.devices.services_adapter_recording._presign", signer)
-    case, opened = watching("d02-watch-recording", record=True)
+    case = adapter_case("d02-watch-recording", caps=("status", capability))
+    opened = case["client"].post(reverse("devices:admin-adapter-watch-create", args=[case["binding_id"]]),
+                                 {"reason": "record", "record": True}, format="json")
     assert answer(opened) == (201, None) and opened.data["record"] is True
     watch_id = opened.data["id"]
     path = f"media/{watch_id}/recording"

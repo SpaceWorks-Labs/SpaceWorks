@@ -4,7 +4,8 @@ from django.core.cache import cache
 from django.urls import resolve
 
 from apps.audit.models import AuditLog
-from apps.devices.models import AdapterAccessLog
+from apps.devices.models import AdapterAccessLog, AdapterBinding
+from apps.devices.report_replay import binding_generation
 from apps.machines.models import MachineSession, MachineUsageEntry
 from apps.managed_hosting.extra_quota_counters import COUNTERS
 from apps.payments.models import Payment
@@ -59,8 +60,9 @@ def test_every_signed_start_obeys_zero_last_replay_next_and_exact_audits(setting
         assert response_pair(result) == (200, None), result.data
         assert (result.data["allowed"], result.data["decision"], result.data["reason"]) == (True, "allowed", "ok")
         row = MachineSession.objects.get(pk=result.data["session_id"])
+        binding = AdapterBinding.objects.get(pk=case["binding_id"], device=case["device"], machine=machine)
         assert (row.source, row.machine_id, row.member_id, row.device_job_ref) == (
-            "device", machine.pk, member.pk, "adapter:" + str(case["device"].pk))
+            "device", machine.pk, member.pk, binding_generation(binding, case["device"].key_version))
         assert COUNTERS["machine_sessions_monthly"](space) == 1
         assert list(AuditLog.objects.exclude(pk__in=audit_ids).order_by("pk").values_list("action", flat=True)) == [
             "machine_session.started", "devices.adapter_access_decided"]

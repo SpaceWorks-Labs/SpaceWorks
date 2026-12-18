@@ -7,6 +7,7 @@ from apps.integrations.models_contract import NotificationDelivery
 from apps.integrations.notification_delivery import apply_callback, ensure_deliveries, send
 from apps.integrations.notification_providers import CallbackEvent, ProviderResult
 from apps.notifications.models_preferences import NotificationPreference
+from apps.integrations.constants import ENVELOPE_DELIVERY_MAX_ATTEMPTS
 
 pytestmark = pytest.mark.django_db
 
@@ -129,13 +130,13 @@ def test_provider_budget_counts_attempt_day_and_recipient(contract, monkeypatch)
 
 
 def test_crashed_last_attempt_exhausts_instead_of_staying_retrying(contract):
-    from apps.integrations.notification_delivery import MAX_ATTEMPTS, claim
+    from apps.integrations.notification_delivery import claim
     c = contract
     row = delivery(c)
-    row.attempt_count = MAX_ATTEMPTS
+    row.attempt_count = ENVELOPE_DELIVERY_MAX_ATTEMPTS
     row.claim_until = timezone.now() - timedelta(seconds=1)
     row.save()
     assert claim(row.pk) is None
     row.refresh_from_db()
     assert (row.state, row.last_error, row.claim_until, row.attempt_count) == (
-        "held", "unknown_provider_outcome", None, MAX_ATTEMPTS)
+        "held", "unknown_provider_outcome", None, ENVELOPE_DELIVERY_MAX_ATTEMPTS)

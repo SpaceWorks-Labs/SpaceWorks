@@ -21,10 +21,12 @@ def outer(env):
     from apps.events import event_authority
     from apps.events.services_write_boundary import write_boundary
     from apps.events.programme_locks import current_locks
-    with write_boundary(env.event, actor=env.manager, account_ids=(env.owner.pk,),
-            command="staged_forms.transactions.command",
-            revalidate=lambda fresh: event_authority.require(env.manager, fresh, "edit_details")):
-        event = Event.objects.select_for_update().get(pk=env.event.pk)
+    with write_boundary(env.event, lock_only_tenants=(),
+        pii_tenants=(env.event.makerspace_id,), write_tenants=(env.event.makerspace_id,),
+        actor=env.manager, account_ids=(env.owner.pk,),
+        command="staged_forms.transactions.command",
+        revalidate=lambda fresh: event_authority.require(env.manager, fresh, "edit_details")):
+        event = Event.objects.get(pk=env.event.pk)
         yield event, current_locks(event.pk)
 
 

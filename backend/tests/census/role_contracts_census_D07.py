@@ -9,6 +9,10 @@ to return an empty list without its base action (593). No path-prefix inference.
 # (module, class, methods, clauses). Explicit verbs: inherited/new verbs never
 # acquire coverage silently. The matrix asserts that every exact key is live.
 ROWS = (
+    # The outer gate admits machine/printing staff. The control also exercises the
+    # built-in printer type scope, including refusal before that type is assigned.
+    ("apps.admin_api.views_machine_public_queue", "PublicPrinterQueueView", "GET POST",
+     (("any", ("manage_machines", "manage_printing")), ("machine", ("manage_machines",)))),
     # Staff can read and change their own screen preference in a space where they hold standing.
     ("apps.presence.views_screen_privacy", "StaffScreenPrivacyView", "GET PATCH", (("standing_only", ()),)),
     # Reviewed loans admit either handover action. The selected action also scopes the returned queue.

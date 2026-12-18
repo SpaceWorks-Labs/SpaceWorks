@@ -13,6 +13,7 @@ from apps.events import booking_decision_service as service
 from apps.events.models import Event
 from apps.events.models_booking_decision import EventBookingDecision
 from apps.encryption.preparation import prepare_tenants
+from apps.encryption.write_fence import exclusive_tenant_key_fence
 from apps.makerspaces.models import Makerspace
 from tests.encryption.conftest import enabled_encryption
 from tests.events.orders_helpers import l6_space, make_staff, verified
@@ -20,7 +21,8 @@ from tests.events.orders_helpers import l6_space, make_staff, verified
 pytestmark = pytest.mark.django_db(transaction=True)
 
 
-def test_maker_lock_conflict_unwinds_entire_decision_without_partial_write():
+@pytest.mark.parametrize("held_lock", ["makerspace", "pii_fence"])
+def test_lock_conflict_unwinds_entire_decision_without_partial_write(held_lock):
     maker = l6_space("decision-maker-lock")
     maker.enabled_modules = sorted(set(maker.enabled_modules) | {"bookings"})
     maker.save(update_fields=["enabled_modules"])
@@ -65,8 +67,11 @@ def test_maker_lock_conflict_unwinds_entire_decision_without_partial_write():
         try:
             assert prepared.wait(timeout=10)
             with transaction.atomic():
-                # NO KEY UPDATE conflicts with FOR UPDATE NOWAIT but permits FK key-shares.
-                Makerspace.objects.select_for_update(no_key=True).get(pk=maker.pk)
+                if held_lock == "pii_fence":
+                    exclusive_tenant_key_fence(maker.pk)
+                else:
+                    # NO KEY UPDATE conflicts with FOR UPDATE NOWAIT but permits FK key-shares.
+                    Makerspace.objects.select_for_update(no_key=True).get(pk=maker.pk)
                 decide.set()
                 assert future.result(timeout=10) == "lock_busy"
         finally:

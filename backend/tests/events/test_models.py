@@ -123,6 +123,8 @@ def test_makerspace_delete_cascades_and_creator_delete_sets_null():
     from apps.encryption.models import PiiMakerspaceWriteFence
 
     with transaction.atomic(), connection.cursor() as cursor:
+        Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        Event.objects.select_for_update().get(pk=event.pk)
         cursor.execute("SET LOCAL app.allow_immutable_delete = 'on'")
         PiiMakerspaceWriteFence.objects.filter(makerspace=makerspace).delete()
         makerspace.delete()

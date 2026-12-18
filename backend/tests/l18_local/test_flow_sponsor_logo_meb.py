@@ -44,7 +44,10 @@ def _audits(space, action):
     return AuditLog.objects.filter(makerspace=space, action=action).count()
 
 
+@pytest.mark.django_db(transaction=True)
 def test_an_archived_sponsors_logo_is_presigned_attached_and_cleared_and_stays_archived(monkeypatch):
+    from tests.lock_order_tracker import track_lock_order
+
     space, manager, _donor = setup("meb-logo", "finance.sponsors")
     sponsor = _archived(space, manager)
     presign = Mock(return_value={"url": "https://upload.example.test", "fields": {"key": "staging"}})
@@ -62,7 +65,9 @@ def test_an_archived_sponsors_logo_is_presigned_attached_and_cleared_and_stays_a
     assert key.startswith(f"sponsor/{space.pk}/") and key.endswith(".png") and presign.call_count == 1
     assert Sponsor.objects.get(pk=sponsor.pk).logo_key == ""  # a presign alone changes nothing
 
-    attached = api.put(url, {"object_key": key}, format="json")
+    with track_lock_order(extra_levels={Sponsor._meta.db_table: 5}) as traces:
+        attached = api.put(url, {"object_key": key}, format="json")
+    assert any(trace[:2] == [(2, "makerspaces_makerspace"), (5, Sponsor._meta.db_table)] for trace in traces)
     assert attached.status_code == 200
     sponsor.refresh_from_db()
     assert sponsor.logo_key == key and sponsor.archived_at is not None
@@ -73,7 +78,9 @@ def test_an_archived_sponsors_logo_is_presigned_attached_and_cleared_and_stays_a
     assert outside.status_code == 400 and set(outside.json()) >= {"object_key"}
     assert Sponsor.objects.get(pk=sponsor.pk).logo_key == key and _audits(space, "sponsor.logo_updated") == 1
 
-    cleared = api.delete(url)
+    with track_lock_order(extra_levels={Sponsor._meta.db_table: 5}) as traces:
+        cleared = api.delete(url)
+    assert any(trace[:2] == [(2, "makerspaces_makerspace"), (5, Sponsor._meta.db_table)] for trace in traces)
     assert cleared.status_code == 200
     sponsor.refresh_from_db()
     assert sponsor.logo_key == "" and sponsor.archived_at is not None

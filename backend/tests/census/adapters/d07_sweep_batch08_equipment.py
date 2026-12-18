@@ -132,7 +132,9 @@ def assert_control(op, prepared, response, witness):
         if method == "POST":
             key = data["object_key"]
             assert key.startswith(f"machine/{witness.makerspace_id}/") and key.endswith(".png")
-            staged = storage.staging_key(key)
+            from tests.census.adapters.d07_sweep_batch06_media import staging_locator
+
+            _, staged = staging_locator(key)
             assert data.get("fields", {}).get("key") == staged or data["url"].endswith("/" + staged)
         else:
             assert (data["id"], data["image_url"]) == (witness.pk, storage.public_url(body["object_key"]))

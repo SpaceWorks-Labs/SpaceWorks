@@ -25,10 +25,8 @@ def command_boundary(monkeypatch):
     monkeypatch.setattr("apps.events.services_write_boundary.write_boundary", write_boundary)
     monkeypatch.setattr(commands, "require_module_locked", lambda space, module: space)
     monkeypatch.setattr(commands, "lock_authority", lambda user, target: user)
-    events = Mock()
-    events.values_list.return_value.get.return_value = None
-    events.select_for_update.return_value.get.return_value = event
-    monkeypatch.setattr(commands.Event, "objects", events)
+    # The mocked boundary stands in for the lock; the command still checks authority twice.
+    monkeypatch.setattr("apps.events.services_core._locked_event", lambda event_id: event)
     receipts = Mock()
     receipts.filter.return_value.first.return_value = None
     monkeypatch.setattr(commands, "receipt_model", lambda: SimpleNamespace(objects=receipts))
@@ -57,7 +55,7 @@ def test_uuid_content_conflict_is_not_a_replay(command_boundary):
     with pytest.raises(commands.ProgrammeConflict) as error:
         commands.execute_command(event=event, actor=actor, command="publishing", payload={},
             expected_version=4, operation_id=uuid4(), execute=execute)
-    assert error.value.detail["code"] == "idempotency_conflict"
+    assert (error.value.status_code, error.value.detail["code"]) == (409, "idempotency_conflict")
     execute.assert_not_called()
 
 
@@ -67,7 +65,7 @@ def test_stale_version_never_invokes_callback_or_inserts_receipt(command_boundar
     with pytest.raises(commands.ProgrammeConflict) as error:
         commands.execute_command(event=event, actor=actor, command="publishing", payload={},
             expected_version=3, operation_id=uuid4(), execute=execute)
-    assert error.value.detail["code"] == "stale_version"
+    assert (error.value.status_code, error.value.detail["code"]) == (409, "stale_version")
     execute.assert_not_called()
     receipts.create.assert_not_called()
 

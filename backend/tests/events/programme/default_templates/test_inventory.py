@@ -15,7 +15,8 @@ from apps.events.default_templates import (
     BADGE_SEEDS, CERTIFICATE_SEEDS, badge_seed, certificate_seed,
     iter_badge_stock_seeds,
 )
-from apps.events.default_templates.manifest import ARTWORK, PALETTES, STOCKS
+from apps.events.default_templates.manifest import ARTWORK, PALETTES
+from apps.events.constants import EVENT_CERTIFICATE_STOCKS
 
 ROOT = Path(__file__).resolve().parents[5]
 TEMPLATES = ROOT / "backend/apps/events/default_templates"
@@ -36,7 +37,7 @@ def test_exact_inventory_and_checksums_have_no_unregistered_artwork():
     assert len(CERTIFICATE_SEEDS) == 6
     assert len(BADGE_SEEDS) == 6
     assert len(list(iter_badge_stock_seeds())) == 36
-    assert {k: list(v) for k, v in STOCKS.items()} == FROZEN["stocks"]
+    assert {k: list(v) for k, v in EVENT_CERTIFICATE_STOCKS.items()} == FROZEN["stocks"]
     for item in ARTWORK:
         data = (TEMPLATES / item["path"]).read_bytes()
         assert hashlib.sha256(data).hexdigest() == item["sha256"]

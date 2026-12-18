@@ -24,8 +24,12 @@ def io(case):
 
     if case == (adapters.ARTIFACT_URL, "GET"):
         # 1290 sweep: provide a private download URL at the storage boundary; backend/apps/devices/services_adapter_artifacts.py:216-237
-        def sign_download(key, content_type):
+        def sign_download(key, content_type, *, filename):
+            from apps.devices.models import AdapterArtifact
+
+            artifact = AdapterArtifact.objects.get(object_key=key)
             assert key.startswith("adapter-artifacts/") and content_type == "image/jpeg"
+            assert filename == f"thumbnail-{artifact.pk}.jpg"
             return f"{adapters.DOWNLOAD_ORIGIN}/{key}"
 
         with patch("apps.machines.service_storage.presigned_download_url", side_effect=sign_download):

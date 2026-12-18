@@ -43,6 +43,22 @@ EXPECTED.update({
 })
 
 
+# Bulk printing records metadata at completion. The stage acknowledgement reader
+# and the three preview handlers delegate to the reviewed command boundaries.
+EXPECTED.pop("badge_prints.record_bulk")
+EXPECTED.pop("id_cards_views.EventCardJobView.post")
+EXPECTED.update({
+    "hackathons.views_decisions.DecisionPreviewView.post": ("programme.commands.preview_command",),
+    "judging.views_results.ResultsPreview.post": ("programme.commands.preview_command",),
+    "mentoring.views_operations.AssignmentPreviewView.post": ("programme.commands.preview_command",),
+    "programme.commands.preview_command": ("services_write_boundary.write_boundary",),
+    "staged_forms.views_member.StageDraftView.post": (
+        "staged_forms.transactions.command", "staged_forms.views_member.read_signup_draft",
+    ),
+    "staged_forms.views_member.read_signup_draft": ("staged_forms.transactions.command",),
+})
+
+
 def test_no_unreviewed_key_preparation_entrypoints_or_wrappers():
     assert inventory() == EXPECTED
 
@@ -240,6 +256,7 @@ FORWARDED_DECLARATIONS = {
     # Fix pass 40: the canonical write boundary forwards its caller's declared command
     # into the shared admission (it never supplies a default of its own).
     ("services_write_boundary.py", "write_boundary"),
+    ("services_checkin_sync.py", "synchronize"),
 }
 
 
@@ -264,8 +281,13 @@ def test_every_source_boundary_and_decorator_declares_a_registered_command():
         else:
             assert (relative, function) in FORWARDED_DECLARATIONS, (relative, function, line, ast.unparse(value))
             node = source(relative, function)
-            expected_call = "admit_capabilities" if (relative, function) in {
-                ("services_write_boundary.py", "read_boundary"), ("services_write_boundary.py", "write_boundary")} else "write_boundary"
+            if (relative, function) == ("services_checkin_sync.py", "synchronize"):
+                assert any(isinstance(child, ast.Assign)
+                           and [ast.unparse(target) for target in child.targets] == ["command"]
+                           and isinstance(child.value, ast.Constant)
+                           and child.value.value == "services_checkin_sync.synchronize"
+                           for child in node.body)
+            expected_call = "admit_capabilities" if boundary.endswith("admit_capabilities") else "write_boundary"
             assert any(isinstance(call, ast.Call) and dotted(call.func) == expected_call
                        for call in ast.walk(node))
     assert set(declared) == used, ("stale or unenumerated command dependencies", sorted(set(declared) - used))

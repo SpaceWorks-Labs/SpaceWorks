@@ -6,7 +6,7 @@ from unittest.mock import Mock
 from tests.census.adapters.d04_callables import callable_case
 from tests.census.adapters.d04_world import seed_world
 from tests.census.round11_r5_world_census_D04 import freeze
-from tests.census.scenarios_census_D04 import EDGE, key
+from tests.census.scenarios_census_D04 import EDGE, SCENARIOS, key
 
 
 def font_retry(invoke, case, patch):
@@ -121,10 +121,12 @@ def messaging_consent(invoke, case, patch, *, public):
 
     end = case.bounds[1]
     for index, (at, lifted) in enumerate(((end - EDGE, False), (end, True), (end + EDGE, True))):
-        tenant = space(f"d04-consent-{index}")
+        fixture = f"d04-consent-{case.name}-{'public' if public else 'grant'}-{index}"
+        tenant = space(fixture)
+        phone_suffix = 60 + 6 * SCENARIOS.index(case) + (3 if public else 0) + index
         freeze(patch, end - timedelta(days=1))
-        user, _ = staff(tenant, f"d04-consent-{index}", "space_manager", access_status="active",
-                        phone_e164="+14155550123", phone_verified_at=end - timedelta(days=1))
+        user, _ = staff(tenant, fixture, "space_manager", access_status="active",
+                        phone_e164=f"+141555501{phone_suffix:02d}", phone_verified_at=end - timedelta(days=1))
         config = sms_config(tenant)
         config.sender_key = f"test-sender-{index}"
         config.save(update_fields=["sender_key"])

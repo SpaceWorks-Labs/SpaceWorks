@@ -1,7 +1,7 @@
 """D03 per-site review, lane A (apps a-l), decision 827: exact key -> (AST fingerprint, site-specific reason)."""
 EXEMPTIONS = {
     'apps/admin_api/api_client_views.py::ApiClientDetailView.perform_update::save#1': (
-        'cf108d52dc03872ad8be1e3e60dceebc1cff9e0e1a7423b19d854e62c000a67d',
+        '3c5fd8cba1ec162b48adc3044eeffe36694a8cf2e3d9dc79c513a2f6327ab565',
         'FIX-840: every PATCH now re-reads the row with ApiClient.objects.select_for_update().get(pk=...) inside the atomic block before serializer.save(), so a stale instance never overwrites a concurrent revoke or rename'),
     'apps/card_designs/font_fetch.py::request_family::update#1': (
         '0a2beb345cffe52c05db6dd8cdd642c88de89e6c9d65845545cc99448f2cccd8',
@@ -38,7 +38,7 @@ EXEMPTIONS = {
         '71380113f0d6556c1e0012baaf4ac0219588138749fe3018803e253554f3b3a0',
         '@transaction.atomic and the row comes from _locked (select_for_update) with the scope re-checked after the lock'),
     'apps/hosting_requests/workflow.py::create_invitation::save#1': (
-        '22e7a330740bffff1d2455b58b0f0b0ee9605ecd7e4a0f0fa3432c31aae31da4',
+        '497c47929951ea7e312d29ad059e2cb2d2019083d82840b01986cb0eb913871b',
         'inserts a brand-new HostingRequest row inside transaction.atomic with a freshly minted token digest; no existing row is read-modified'),
     'apps/hosting_requests/workflow.py::open_by_token::save#1': (
         'dbd0de7008140648a279d4854865bcbec28a694a27cffce9dc873a4ff132a684',
@@ -93,10 +93,10 @@ EXEMPTIONS = {
         '8366cb1e8bdb865e040b707a3ca99d45c223425b1771ed0f1b777be1164ad10e',
         'DocumentEmailIntent has UniqueConstraint(makerspace, document, recipient, intent_key) (integrations/models_document_email.py:22) so concurrent creators converge; the row is locked select_for_update at line 82 before any state transition, all inside tenant_write plus transaction.atomic'),
     'apps/integrations/email_provider_events.py::record_provider_event::get_or_create#2': (
-        'e29e352d61950f2bb8badfbdc3319d69b59733492856ea9064fe5471aca38dd2',
+        'a8d91e29b6bc6bd95d978e91183cbeeac7edc5dbfff0ce229bc2de22f1502167',
         'EmailSuppression has UniqueConstraint(makerspace, address_hash) (integrations/models_suppression.py:24-25) so concurrent get_or_create converge; the row is then re-read select_for_update at lines 33-34 before the conditional update'),
     'apps/integrations/email_provider_events.py::record_provider_event::update#1': (
-        'e29e352d61950f2bb8badfbdc3319d69b59733492856ea9064fe5471aca38dd2',
+        'a8d91e29b6bc6bd95d978e91183cbeeac7edc5dbfff0ce229bc2de22f1502167',
         'conditional UPDATE filtered by field__isnull=True (email_provider_events.py:29) is a database-side compare-and-set that stamps bounced_at/complained_at once with a timestamp constant; the quoted lock at line 33 is on EmailSuppression, not EmailLog'),
     'apps/integrations/mail_providers/budget.py::reserve::create#1': (
         '549565b20ff4f1f8f9b9f6b5726d6877eb76d6aa9bb8de30e7369f49d28ababd',
@@ -117,10 +117,10 @@ EXEMPTIONS = {
         '8e5531626bd7daf753ac164f2aa4f02d0646f81b94b2d63e04754582bb3bbb73',
         'the function takes select_for_update (row, created = MessagingRecipientCorrelation.objects.select_for_update().get_or_create() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/integrations/messaging/senders.py::reserve_sender::save#1': (
-        'ca35afad1498c959495074919c69b1684307357e563f2926a21dd26305701353',
+        '53b82d3600772439d787c72c83278d6f9809ae052e991f795418307aeabb6644',
         'the function takes select_for_update (identity = MessagingSenderIdentity.objects.select_for_update().get(pk=identity.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/integrations/notification_api_personal.py::PersonalSelectionView.put::update_or_create#1': (
-        'b6d8febe8d2f1afa72fbf6058ed1c20ccb2adc2dd447864d80e981aa37b84469',
+        'a59171688ed5f35dbfcc88a6706cf372ad737a25b817f90fa75a6d4c8c796e84',
         'notifications.NotificationPreference has UniqueConstraint(makerspace, user, category) (notifications/models_preferences.py:17) so update_or_create converges per cell and writes request-supplied constants under tenant_write; the quoted User lock at line 186 guards a different row'),
     'apps/integrations/notification_builtin.py::claim_email_attempt::save#1': (
         'c401eb5573878f218b854fe67e661545f703b7e9ad00800a085e0509700ae2b7',
@@ -165,16 +165,16 @@ EXEMPTIONS = {
         '0a387b6ba360a39dc2e6a862be7d63d21115588a16163f2d406467d55a71c565',
         'single UPDATE filtered revoked_at IS NULL (notification_privacy.py:51) writing constants (revoked_at, verification_state=revoked): database-side idempotent, a concurrent revoke only re-sets the same terminal state; the quoted envelope lock guards different rows'),
     'apps/integrations/notification_proofs.py::consume::create#1': (
-        '0f829371d03e8796228281a44b2de8561a6babe8a678e8d7698c9a22900ff3b6',
+        '194ce1c06660c503f4d6b875a8b45cdabc21359a56a339620093e30f8d75c0b4',
         'the function takes select_for_update (User.objects.select_for_update().get(pk=owner_id)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/integrations/notification_proofs.py::consume::save#1': (
-        '0f829371d03e8796228281a44b2de8561a6babe8a678e8d7698c9a22900ff3b6',
+        '194ce1c06660c503f4d6b875a8b45cdabc21359a56a339620093e30f8d75c0b4',
         'the function takes select_for_update (User.objects.select_for_update().get(pk=owner_id)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/integrations/notification_proofs.py::consume::update#1': (
-        '0f829371d03e8796228281a44b2de8561a6babe8a678e8d7698c9a22900ff3b6',
+        '194ce1c06660c503f4d6b875a8b45cdabc21359a56a339620093e30f8d75c0b4',
         'the function takes select_for_update (User.objects.select_for_update().get(pk=owner_id)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/integrations/notification_proofs.py::start::create#1': (
-        '8fdf7544f40fa6ad110c9014b026d1388bf1cf26a1f78e9b7337344856d53af8',
+        '71baeeffc5c9a4dfd536d78915c4d504f69a02e935de64b4f4842ea485505653',
         'the function takes select_for_update (user = User.objects.select_for_update().get(pk=user.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/integrations/notification_slack_oauth.py::install_challenge::create#1': (
         '43b258ae40d6cce987e9d3d78584701c95938de3c69f689e310e1584d686b025',
@@ -201,7 +201,7 @@ EXEMPTIONS = {
         '0a9a97d9e388bd9518dbdef06d06589657bcc6ec1d8bd32516e7ecc143d89ba1',
         'the function takes select_for_update (policy = NotificationTimingPolicy.objects.filter(makerspace=space).select_for_update().fir) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/integrations/views_push.py::PushDeviceListCreateView.post::save#1': (
-        '8ca20c5f1ae1240bd5ee499eeac834d5230913c18534d82aa29daee61ea797fe',
+        '90563b41bb324d33ddc8cf7a2efa82e3292fa02ace6277e847b0c896d4e0740d',
         'the function takes select_for_update (device = PushDevice.objects.select_for_update().filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/inventory/availability_assets.py::move_asset_status::save#1': ('9d3f86c05201b4ae795ccda48709afecab4f427edeb0a4291f9db015e40082e8', 'The caller holds the asset lock. The product lock covers reconciliation and ordinary moves refuse report-held assets.'),
     'apps/inventory/availability_quantities.py::adjust_quantities::create#1': (

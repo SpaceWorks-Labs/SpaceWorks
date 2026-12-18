@@ -8,6 +8,7 @@ from django.test import TestCase
 
 from apps.integrations.models_contract import NotificationEnvelope
 from tests.l3_local.helpers import card_space, manager, member
+from tests.lock_order_tracker import track_lock_order
 
 pytestmark = [pytest.mark.django_db, pytest.mark.area_notifications]
 
@@ -109,7 +110,11 @@ def test_event_design_publish_leaves_card_reconcile_due_for_an_unservable_host(a
 
     Makerspace.objects.filter(pk=space.pk).update(archived_at=None, lifecycle_state=Makerspace.LifecycleState.ACTIVE)
     with TestCase.captureOnCommitCallbacks(execute=True):
-        notifications.design_published(design.pk)
+        with track_lock_order(pii=True, extra_levels={design._meta.db_table: 3}) as traces:
+            notifications.design_published(design.pk)
+    assert [name for _, name in traces[0]] == [
+        "pii_global", f"pii_tenant:{space.pk}", "makerspaces_makerspace", "events_event", design._meta.db_table,
+    ]
     design.refresh_from_db()
     assert design.event_reconcile_due_at is None
     card = EventIdCard.objects.get(event=event)

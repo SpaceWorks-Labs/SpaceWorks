@@ -20,6 +20,11 @@
    "not_found",
    null
   ],
+  "GET /api/public/<slug:makerspace_slug>/inventory/<int:pk>/watch/": [
+   404,
+   "not_found",
+   null
+  ],
   "GET /api/public/<slug:makerspace_slug>/inventory/categories/": [
    200,
    null,
@@ -980,6 +985,16 @@
    "not_found",
    null
   ],
+  "GET /api/v1/admin/events/<int:pk>/sponsors/": [
+   404,
+   "not_found",
+   null
+  ],
+  "GET /api/v1/admin/events/<int:pk>/sponsors/<int:sponsor_id>/": [
+   404,
+   "not_found",
+   null
+  ],
   "GET /api/v1/admin/events/<int:pk>/sponsors/<int:sponsor_id>/resumes/<int:participant_asset_id>/": [
    404,
    "not_found",
@@ -1311,6 +1326,11 @@
    null
   ],
   "GET /api/v1/admin/machines/<int:pk>/publicity": [
+   404,
+   "not_found",
+   null
+  ],
+  "GET /api/v1/admin/machines/<int:pk>/required-quiz": [
    404,
    "not_found",
    null
@@ -1945,6 +1965,11 @@
    null,
    null
   ],
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/modules/uninstall": [
+   400,
+   null,
+   null
+  ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/notification-destinations": [
    200,
    null,
@@ -2050,6 +2075,11 @@
    null,
    null
   ],
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/presence-sessions/my-screen-privacy": [
+   404,
+   "not_found",
+   null
+  ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/presence-sessions/privacy": [
    200,
    null,
@@ -2143,6 +2173,26 @@
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export": [
    404,
    "report_not_found",
+   null
+  ],
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/estimate": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/jobs": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>": [
+   404,
+   "not_found",
+   null
+  ],
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download": [
+   404,
+   "not_found",
    null
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/reports/catalog": [
@@ -2261,6 +2311,11 @@
    null
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/sponsors/<int:pk>/charges": [
+   404,
+   "not_found",
+   null
+  ],
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/sponsors/<int:pk>/charges/event-options": [
    404,
    "not_found",
    null
@@ -2655,6 +2710,11 @@
    null,
    null
   ],
+  "GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/public-printer-queue": [
+   200,
+   null,
+   null
+  ],
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/requests": [
    200,
    null,
@@ -2910,6 +2970,11 @@
    "not_found",
    null
   ],
+  "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/attempts/export": [
+   404,
+   "not_found",
+   null
+  ],
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/results": [
    404,
    "not_found",
@@ -3033,6 +3098,11 @@
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/shop/settings/": [
    200,
    null,
+   null
+  ],
+  "GET /api/v1/admin/makerspaces/<int:makerspace_id>/showcase/hides/<int:pk>": [
+   404,
+   "not_found",
    null
   ],
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/showcase/projects": [
@@ -3415,6 +3485,26 @@
    "report_not_found",
    null
   ],
+  "GET /api/v1/admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/estimate": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "GET /api/v1/admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/jobs": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "GET /api/v1/admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>": [
+   404,
+   "not_found",
+   null
+  ],
+  "GET /api/v1/admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download": [
+   404,
+   "not_found",
+   null
+  ],
   "GET /api/v1/admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/catalog": [
    200,
    null,
@@ -3735,6 +3825,11 @@
    null,
    null
   ],
+  "GET /api/v1/admin/platform/spaces/<int:makerspace_id>/module-purge": [
+   200,
+   null,
+   null
+  ],
   "GET /api/v1/admin/platform/spaces/<int:makerspace_id>/plan": [
    404,
    "not_found",
@@ -3823,6 +3918,26 @@
   "GET /api/v1/admin/reports/<slug:report_key>/export": [
    404,
    "report_not_found",
+   null
+  ],
+  "GET /api/v1/admin/reports/<slug:report_key>/export/estimate": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "GET /api/v1/admin/reports/<slug:report_key>/export/jobs": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "GET /api/v1/admin/reports/<slug:report_key>/export/jobs/<uuid:job_id>": [
+   404,
+   "not_found",
+   null
+  ],
+  "GET /api/v1/admin/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download": [
+   404,
+   "not_found",
    null
   ],
   "GET /api/v1/admin/reports/catalog": [
@@ -4092,7 +4207,7 @@
   ],
   "GET /api/v1/backups/download/<uuid:archive_id>/<str:token>": [
    404,
-   null,
+   "not_found",
    null
   ],
   "GET /api/v1/backups/selfhost-moves/<uuid:pk>/<str:token>": [
@@ -4205,6 +4320,11 @@
    "permission_denied",
    null
   ],
+  "GET /api/v1/event-checkin-stations/<uuid:public_token>/session/": [
+   403,
+   "permission_denied",
+   null
+  ],
   "GET /api/v1/events/": [
    401,
    null,
@@ -4252,7 +4372,7 @@
   ],
   "GET /api/v1/health/readiness/": [
    503,
-   null,
+   "readiness_unavailable",
    null
   ],
   "GET /api/v1/integrations/makerspace/<int:makerspace_id>/channels": [
@@ -5031,8 +5151,8 @@
    null
   ],
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/profile/achievements": [
-   403,
-   "membership_required",
+   404,
+   "not_found",
    null
   ],
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/profile/project-import": [
@@ -5041,8 +5161,8 @@
    null
   ],
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/profile/timeline": [
-   403,
-   "membership_required",
+   404,
+   "not_found",
    null
   ],
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/profile/timeline/<int:pk>": [
@@ -5093,6 +5213,11 @@
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/supervised-sessions": [
    403,
    "member_account_required",
+   null
+  ],
+  "GET /api/v1/member/makerspaces/<int:makerspace_id>/verification": [
+   404,
+   "not_found",
    null
   ],
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/volunteer-credits": [
@@ -5171,6 +5296,11 @@
    null
   ],
   "GET /api/v1/member/projects/<int:pk>": [
+   403,
+   "member_account_required",
+   null
+  ],
+  "GET /api/v1/member/projects/<int:pk>/invitations": [
    403,
    "member_account_required",
    null
@@ -5266,6 +5396,16 @@
    null
   ],
   "GET /api/v1/notifications/broadcasts/<int:makerspace_id>": [
+   200,
+   null,
+   null
+  ],
+  "GET /api/v1/notifications/broadcasts/<int:makerspace_id>/history": [
+   200,
+   null,
+   null
+  ],
+  "GET /api/v1/notifications/broadcasts/<int:makerspace_id>/recipient-preview": [
    200,
    null,
    null
@@ -5526,6 +5666,11 @@
    null
   ],
   "GET /api/v1/public/<slug:makerspace_slug>/inventory/<int:pk>/": [
+   404,
+   "not_found",
+   null
+  ],
+  "GET /api/v1/public/<slug:makerspace_slug>/inventory/<int:pk>/watch/": [
    404,
    "not_found",
    null
@@ -5991,8 +6136,8 @@
    null
   ],
   "POST /api/v1/admin/adapter-bindings/<uuid:pk>/aim": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/adapter-bindings/<uuid:pk>/commands": [
@@ -6006,8 +6151,8 @@
    null
   ],
   "POST /api/v1/admin/adapter-bindings/<uuid:pk>/jobs": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/adapter-bindings/<uuid:pk>/jog": [
@@ -6036,8 +6181,8 @@
    null
   ],
   "POST /api/v1/admin/adapters/<uuid:pk>/config-versions": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/adapters/<uuid:pk>/webhook/rotate": [
@@ -6061,6 +6206,11 @@
    null
   ],
   "POST /api/v1/admin/assets/<int:pk>/qr": [
+   404,
+   "not_found",
+   null
+  ],
+  "POST /api/v1/admin/assets/<int:pk>/retire": [
    404,
    "not_found",
    null
@@ -6436,13 +6586,13 @@
    null
   ],
   "POST /api/v1/admin/event-series/<int:pk>/website/release/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/event-series/<int:pk>/website/sessions/<slug:slug>/delay/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/event-speakers/<int:pk>/remove/": [
@@ -6546,13 +6696,13 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/badges/designs/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/badges/print-jobs/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/badges/print-receipts": [
@@ -6631,18 +6781,18 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/certificates/<int:certificate_id>/reissue/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/certificates/<int:certificate_id>/revoke/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/certificates/bulk/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/certificates/issue-plan/": [
@@ -6676,8 +6826,8 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/certificates/verification-policy/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/check-in/card-scan": [
@@ -6751,13 +6901,13 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/deposits/settle/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/design-seeds/install/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/design-seeds/preview.pdf": [
@@ -6786,13 +6936,13 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/finalists/apply/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/finalists/publish/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/forms/<slug:form_key>/validate/": [
@@ -6801,23 +6951,23 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/gallery/amend/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/gallery/correct-result/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/gallery/entries/<int:entry_id>/hide/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/gallery/publish/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/help-types/": [
@@ -6886,73 +7036,73 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judge-assignments/<int:assignment_id>/rank/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judge-assignments/<int:assignment_id>/recuse/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judge-assignments/<int:assignment_id>/score/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judge-assignments/<int:assignment_id>/skip/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/assign/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/close/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/finalize/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/next-project/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/open/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/pairwise/compare/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/pairwise/next/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/pairwise/recuse/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/pairwise/skip/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/mentor-assignments/": [
@@ -7036,48 +7186,48 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/peoples-choice/payouts/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/peoples-choice/publish/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/peoples-choice/votes/<uuid:handle>/void/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prize-awards/<int:award_id>/forfeit/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prize-awards/<int:award_id>/fulfil/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prize-awards/<int:award_id>/split/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prize-outcomes/<int:outcome_id>/resolve/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prize-payouts/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prize-payouts/<int:payout_id>/reverse/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prize-shares/<int:share_id>/reveal/": [
@@ -7086,8 +7236,8 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prize-shares/<int:share_id>/verify/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prizes/": [
@@ -7116,13 +7266,13 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/registrations/<int:registration_id>/credential/revoke/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/registrations/<int:registration_id>/credential/rotate/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/registrations/<int:registration_id>/reaccept/": [
@@ -7186,33 +7336,33 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/results/correct/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/results/finalize/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/results/preview/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/results/publish/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/results/send-email/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/results/unpublish/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/roles/": [
@@ -7320,9 +7470,14 @@
    "not_found",
    null
   ],
+  "POST /api/v1/admin/events/<int:pk>/sponsors/": [
+   404,
+   "not_found",
+   null
+  ],
   "POST /api/v1/admin/events/<int:pk>/sponsors/<int:sponsor_id>/prizes/<int:prize_id>/propose/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/staff-invites/": [
@@ -7331,18 +7486,18 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-assignments/<int:assignment_id>/cancel/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-assignments/<int:assignment_id>/extend/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-assignments/<int:assignment_id>/reassign/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-assignments/<int:assignment_id>/reopen/": [
@@ -7351,28 +7506,28 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-forms/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-forms/<int:stage_form_id>/activate/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-forms/<int:stage_form_id>/publish/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-forms/<int:stage_form_id>/retire/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-milestones/shortlist/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/submission-stages/<int:stage_id>/extensions/": [
@@ -7421,8 +7576,8 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/team-charges/<int:team_id>/raise/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/teams-import/commit/": [
@@ -7461,8 +7616,8 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/tracks/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/venue-fee/charge/": [
@@ -7481,13 +7636,13 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/website/release/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/website/sessions/<slug:slug>/delay/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/guest-certification-grants/<int:pk>/revoke": [
@@ -7651,8 +7806,8 @@
    null
   ],
   "POST /api/v1/admin/kiosk-replays/<uuid:pk>/resolve/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/kiosk-stations/<int:pk>/reveal/": [
@@ -7876,8 +8031,8 @@
    null
   ],
   "POST /api/v1/admin/maintenance/schedules/<int:pk>/run": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/adapter-credentials": [
@@ -8096,13 +8251,13 @@
    null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/booking-link": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/booking-link/replacement": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/equipment-plan": [
@@ -8116,13 +8271,13 @@
    null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/workshop-machines": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/workshop-machines/<int:link_id>/replacement": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/with-room": [
@@ -8267,7 +8422,7 @@
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/payment-settings/connect/onboard": [
    404,
-   null,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/payments/<int:payment_id>/amend-settlement": [
@@ -8418,6 +8573,21 @@
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/reminder-messaging/preview": [
    400,
    null,
+   null
+  ],
+  "POST /api/v1/admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/jobs": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "POST /api/v1/admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download": [
+   401,
+   "report_download_ticket_invalid",
+   null
+  ],
+  "POST /api/v1/admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download-ticket": [
+   403,
+   "report_export_job_scope",
    null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/requests/<int:pk>/cancel": [
@@ -8917,6 +9087,11 @@
   ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/consumable-pools": [
    400,
+   null,
+   null
+  ],
+  "POST /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/public-printer-queue": [
+   200,
    null,
    null
   ],
@@ -9346,23 +9521,23 @@
    null
   ],
   "POST /api/v1/admin/makerspaces/<int:pk>/public-page/assets/": [
-   415,
-   "unsupported_media_type",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/makerspaces/<int:pk>/public-page/preview/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/makerspaces/<int:pk>/public-page/publish/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/makerspaces/<int:pk>/public-page/unpublish/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/member-cards/<int:pk>/email": [
@@ -9386,6 +9561,11 @@
    null
   ],
   "POST /api/v1/admin/member-cards/<int:pk>/photo-review": [
+   404,
+   "not_found",
+   null
+  ],
+  "POST /api/v1/admin/member-cards/<int:pk>/print-face": [
    404,
    "not_found",
    null
@@ -9550,12 +9730,32 @@
    "permission_denied",
    null
   ],
+  "POST /api/v1/admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/jobs": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "POST /api/v1/admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download": [
+   401,
+   "report_download_ticket_invalid",
+   null
+  ],
+  "POST /api/v1/admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download-ticket": [
+   403,
+   "report_export_job_scope",
+   null
+  ],
   "POST /api/v1/admin/platform/announcements": [
    403,
    "permission_denied",
    null
   ],
   "POST /api/v1/admin/platform/announcements/<int:pk>/cancel": [
+   403,
+   "permission_denied",
+   null
+  ],
+  "POST /api/v1/admin/platform/announcements/<int:pk>/retry-email": [
    403,
    "permission_denied",
    null
@@ -9651,6 +9851,11 @@
    null
   ],
   "POST /api/v1/admin/platform/hosting-requests/<int:pk>/request-changes": [
+   403,
+   "permission_denied",
+   null
+  ],
+  "POST /api/v1/admin/platform/hosting-requests/<int:pk>/resend-link": [
    403,
    "permission_denied",
    null
@@ -9761,6 +9966,11 @@
    null
   ],
   "POST /api/v1/admin/platform/spaces/<int:makerspace_id>/keys/rotate": [
+   403,
+   "permission_denied",
+   null
+  ],
+  "POST /api/v1/admin/platform/spaces/<int:makerspace_id>/module-purge": [
    403,
    "permission_denied",
    null
@@ -9896,8 +10106,8 @@
    null
   ],
   "POST /api/v1/admin/qr/<int:pk>/rebind-target": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/qr/<int:pk>/revoke": [
@@ -9940,6 +10150,21 @@
    "not_found",
    null
   ],
+  "POST /api/v1/admin/reports/<slug:report_key>/export/jobs": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "POST /api/v1/admin/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download": [
+   401,
+   "report_download_ticket_invalid",
+   null
+  ],
+  "POST /api/v1/admin/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download-ticket": [
+   403,
+   "report_export_job_scope",
+   null
+  ],
   "POST /api/v1/admin/requests/<int:pk>/accept": [
    404,
    "not_found",
@@ -9971,8 +10196,8 @@
    null
   ],
   "POST /api/v1/admin/shop/cash-sessions/<int:pk>/close/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/shop/cash-sessions/<int:pk>/confirm/": [
@@ -9986,8 +10211,8 @@
    null
   ],
   "POST /api/v1/admin/shop/orders/<int:pk>/collect/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/shop/orders/<int:pk>/move-pickup-to-space/": [
@@ -10130,6 +10355,11 @@
    "not_found",
    null
   ],
+  "POST /api/v1/admin/spaces/<int:pk>/reactivate/": [
+   404,
+   "not_found",
+   null
+  ],
   "POST /api/v1/admin/spaces/<int:pk>/recurring-bookings/": [
    404,
    "not_found",
@@ -10151,6 +10381,11 @@
    null
   ],
   "POST /api/v1/admin/staff-cards/<int:pk>/photo-cutout": [
+   404,
+   "not_found",
+   null
+  ],
+  "POST /api/v1/admin/staff-cards/<int:pk>/print-face": [
    404,
    "not_found",
    null
@@ -10191,13 +10426,13 @@
    null
   ],
   "POST /api/v1/admin/subject-maintenance/<int:pk>/run": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/technicians/<int:pk>/consent": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/technicians/<int:pk>/opt-in-link": [
@@ -11001,28 +11236,28 @@
    null
   ],
   "POST /api/v1/kiosk-stations/<uuid:public_token>/commands/online/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/kiosk-stations/<uuid:public_token>/evidence/prepare/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/kiosk-stations/<uuid:public_token>/operator-lease/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/kiosk-stations/<uuid:public_token>/replay/<uuid:client_command_id>/execute/": [
-   403,
-   "station_revoked",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/kiosk-stations/<uuid:public_token>/replay/prepare/": [
-   403,
-   "station_revoked",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/kiosk-stations/<uuid:public_token>/session/": [
@@ -11031,8 +11266,8 @@
    null
   ],
   "POST /api/v1/kiosk-stations/<uuid:public_token>/work-package/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/managed-hosting/webhooks/razorpay": [
@@ -11051,13 +11286,13 @@
    null
   ],
   "POST /api/v1/member/adapter-watch/<uuid:pk>/signal": [
-   400,
-   "invalid_payload",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/adapter-watch/<uuid:pk>/talk": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/adapter-watch/requests/<int:request_id>": [
@@ -11156,38 +11391,38 @@
    null
   ],
   "POST /api/v1/member/machine-jobs/<int:pk>/approve-quote": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/machine-jobs/<int:pk>/consumables": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/machine-jobs/<int:pk>/decline-quote": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/machine-jobs/<int:pk>/resubmit": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/machine-service/requests/<int:pk>/cancel": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/machine-sessions/<int:pk>/stop": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/machines/<int:machine_id>/sessions/start": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/machines/<int:machine_id>/supervised-sessions": [
@@ -11291,8 +11526,8 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/event-calendar-feed/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/event-registrations/<int:pk>/cancel/": [
@@ -11331,53 +11566,53 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/application/date-review/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/application/rsvp/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/application/submit/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/application/withdraw/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/help/": [
-   400,
-   "invalid_input",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/help/<int:help_id>/cancel/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/help/<int:help_id>/comments/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/help/<int:help_id>/reopen/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/office-hours/<int:slot_id>/bookings/": [
-   400,
-   "invalid_input",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/office-hours/bookings/<int:booking_id>/cancel/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/participant-resumes/": [
@@ -11406,28 +11641,28 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/prize-awards/<int:award_id>/claim/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/prize-awards/<int:award_id>/claim/remove/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/prize-awards/<int:award_id>/split/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/prize-shares/<int:share_id>/confirm/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/prize-shares/<int:share_id>/decline/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/reimbursement/": [
@@ -11476,88 +11711,88 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/resume-consents/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/resume-consents/<int:consent_id>/revoke/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/role-applications/<int:assignment_id>/date-review/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/role-applications/<int:assignment_id>/decline/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/role-applications/<int:assignment_id>/submit/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/role-applications/<int:assignment_id>/withdraw/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/role-postings/<int:posting_id>/application/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/shift-signups/<int:signup_id>/check-in/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/shift-signups/<int:signup_id>/check-out/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/shift-signups/<int:signup_id>/withdraw/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/shifts/<int:shift_id>/apply/": [
-   400,
-   "invalid_input",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/stage-forms/<int:stage_form_id>/draft/": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/stage-forms/<int:stage_form_id>/files/": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/stage-forms/<int:stage_form_id>/files/<int:asset_id>/complete/": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/stage-responses/<int:response_id>/submit/": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/accept/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/assets/": [
@@ -11586,8 +11821,8 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/cancel/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/charges/entry-fee/": [
@@ -11596,43 +11831,43 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/comments/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/decline-request/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/gallery-consent/grant/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/gallery-consent/withdraw/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/handover/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/invite/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/join-request/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/leave/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/lock/": [
@@ -11641,8 +11876,8 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/remove-member/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/submission/submit/": [
@@ -11706,8 +11941,8 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/member-card/photo/from-profile": [
-   403,
-   "membership_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/membership-pause": [
@@ -11761,13 +11996,13 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/profile/achievements": [
-   403,
-   "membership_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/profile/handle": [
-   403,
-   "membership_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/profile/image": [
@@ -11781,8 +12016,8 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/profile/timeline": [
-   403,
-   "membership_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/attempts": [
@@ -12265,6 +12500,11 @@
    "not_found",
    null
   ],
+  "POST /api/v1/public/hosting/requests/resend-confirmation": [
+   404,
+   "not_found",
+   null
+  ],
   "POST /api/v1/public/hosting/requests/resubmit": [
    404,
    "not_found",
@@ -12327,7 +12567,7 @@
   ],
   "POST /api/v1/space-displays/register/": [
    201,
-   "4ZUJJP",
+   "DT42DF",
    null
   ],
   "POST /api/v1/wallet/apple/v1/devices/<str:device>/registrations/<str:pass_type>/<str:serial>": [
@@ -12365,6 +12605,7 @@
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/accountability",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/adapter-credentials",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/adapters",
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/active-loans",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/booking-utilization",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/damaged-lost",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/damaged-missing",
@@ -12377,8 +12618,10 @@
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/payment-reconciliation",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/qr-scans",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/recently-added",
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/returns",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/summary",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/taken-items",
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/top-borrowers",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/anthias-players",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/containers",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/device-printer-bindings",
@@ -12391,6 +12634,7 @@
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/machine-service-report",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/machine-type-pricing",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/machine-types",
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/machine-types/<int:machine_type_id>/adapter-profile",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/machine-types/<int:machine_type_id>/policy",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/machine-use/<str:kind>/<int:pk>/event",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/machine-use/events",
@@ -12453,6 +12697,7 @@
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-materials/<int:pk>",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/board",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/consumable-pools",
+  "GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/public-printer-queue",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/requests",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/typed-manual-usage",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-sessions",
@@ -12493,6 +12738,7 @@
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/attempts",
+  "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/attempts/export",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/results",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/versions",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/versions/diff",
@@ -12510,6 +12756,7 @@
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/shop/products/",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/shop/report/",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/shop/settings/",
+  "GET /api/v1/admin/makerspaces/<int:makerspace_id>/showcase/hides/<int:pk>",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/showcase/projects",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/showcase/skills",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/smart-groups",
@@ -12547,6 +12794,8 @@
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/orders/<int:order_id>/",
   "GET /api/v1/notifications/announcements/<int:makerspace_id>",
   "GET /api/v1/notifications/broadcasts/<int:makerspace_id>",
+  "GET /api/v1/notifications/broadcasts/<int:makerspace_id>/history",
+  "GET /api/v1/notifications/broadcasts/<int:makerspace_id>/recipient-preview",
   "GET /api/v1/notifications/browser-alerts/<int:makerspace_id>",
   "GET /api/v1/notifications/browser-firebase/<int:makerspace_id>/config",
   "GET /api/v1/notifications/inbox/<int:makerspace_id>",
@@ -12601,6 +12850,10 @@
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/containers",
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/device-printer-bindings",
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/devices",
+  "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/booking-link",
+  "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/booking-link/replacement",
+  "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/workshop-machines",
+  "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/workshop-machines/<int:link_id>/replacement",
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/with-room",
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/inventory/import/apply",
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/inventory/import/jobs",
@@ -12625,7 +12878,10 @@
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/day-pass-products/<int:product_id>/archive",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-categories/",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/",
+  "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/<int:template_id>/artwork/",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/<int:template_id>/artwork/<int:artwork_id>/finalize/",
+  "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/<int:template_id>/copy-to-event/",
+  "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/from-event/",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-series/",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/events/",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/grafana/test",
@@ -12651,6 +12907,7 @@
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/machine-materials",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/batches",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/consumable-pools",
+  "POST /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/public-printer-queue",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/requests",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/typed-manual-usage",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/machine-sessions",
@@ -12786,6 +13043,11 @@
    null
   ],
   "GET /api/public/<slug:makerspace_slug>/inventory/<int:pk>/": [
+   404,
+   "not_found",
+   null
+  ],
+  "GET /api/public/<slug:makerspace_slug>/inventory/<int:pk>/watch/": [
    404,
    "not_found",
    null
@@ -13750,6 +14012,16 @@
    "not_found",
    null
   ],
+  "GET /api/v1/admin/events/<int:pk>/sponsors/": [
+   404,
+   "not_found",
+   null
+  ],
+  "GET /api/v1/admin/events/<int:pk>/sponsors/<int:sponsor_id>/": [
+   404,
+   "not_found",
+   null
+  ],
   "GET /api/v1/admin/events/<int:pk>/sponsors/<int:sponsor_id>/resumes/<int:participant_asset_id>/": [
    404,
    "not_found",
@@ -14085,6 +14357,11 @@
    "not_found",
    null
   ],
+  "GET /api/v1/admin/machines/<int:pk>/required-quiz": [
+   404,
+   "not_found",
+   null
+  ],
   "GET /api/v1/admin/machines/<int:pk>/tagout": [
    404,
    "not_found",
@@ -14156,9 +14433,9 @@
    null
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/active-loans": [
-   403,
-   "pii_access_required",
-   null
+   404,
+   "module_disabled",
+   "reports"
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/booking-utilization": [
    404,
@@ -14221,9 +14498,9 @@
    "reports"
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/returns": [
-   403,
-   "pii_access_required",
-   null
+   404,
+   "module_disabled",
+   "reports"
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/summary": [
    404,
@@ -14236,9 +14513,9 @@
    "reports"
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/top-borrowers": [
-   403,
-   "pii_access_required",
-   null
+   404,
+   "module_disabled",
+   "reports"
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/anthias-players": [
    404,
@@ -14662,8 +14939,8 @@
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/machine-types/<int:machine_type_id>/adapter-profile": [
    404,
-   "not_found",
-   null
+   "module_disabled",
+   "devices"
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/machine-types/<int:machine_type_id>/policy": [
    404,
@@ -14712,6 +14989,11 @@
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/modules": [
    200,
+   null,
+   null
+  ],
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/modules/uninstall": [
+   400,
    null,
    null
   ],
@@ -14820,6 +15102,11 @@
    "not_found",
    null
   ],
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/presence-sessions/my-screen-privacy": [
+   404,
+   "not_found",
+   null
+  ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/presence-sessions/privacy": [
    404,
    "not_found",
@@ -14913,6 +15200,26 @@
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export": [
    404,
    "report_not_found",
+   null
+  ],
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/estimate": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/jobs": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>": [
+   404,
+   "not_found",
+   null
+  ],
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download": [
+   404,
+   "not_found",
    null
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/reports/catalog": [
@@ -15031,6 +15338,11 @@
    null
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/sponsors/<int:pk>/charges": [
+   404,
+   "not_found",
+   null
+  ],
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/sponsors/<int:pk>/charges/event-options": [
    404,
    "not_found",
    null
@@ -15425,6 +15737,11 @@
    "module_disabled",
    "machine_service"
   ],
+  "GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/public-printer-queue": [
+   404,
+   "module_disabled",
+   "machine_service"
+  ],
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/requests": [
    404,
    "module_disabled",
@@ -15680,6 +15997,11 @@
    "module_disabled",
    "membership"
   ],
+  "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/attempts/export": [
+   404,
+   "module_disabled",
+   "membership"
+  ],
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/results": [
    404,
    "module_disabled",
@@ -15804,6 +16126,11 @@
    404,
    "module_disabled",
    "shop"
+  ],
+  "GET /api/v1/admin/makerspaces/<int:makerspace_id>/showcase/hides/<int:pk>": [
+   404,
+   "module_disabled",
+   "membership"
   ],
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/showcase/projects": [
    404,
@@ -16185,6 +16512,26 @@
    "report_not_found",
    null
   ],
+  "GET /api/v1/admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/estimate": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "GET /api/v1/admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/jobs": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "GET /api/v1/admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>": [
+   404,
+   "not_found",
+   null
+  ],
+  "GET /api/v1/admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download": [
+   404,
+   "not_found",
+   null
+  ],
   "GET /api/v1/admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/catalog": [
    404,
    "module_disabled",
@@ -16505,6 +16852,11 @@
    null,
    null
   ],
+  "GET /api/v1/admin/platform/spaces/<int:makerspace_id>/module-purge": [
+   200,
+   null,
+   null
+  ],
   "GET /api/v1/admin/platform/spaces/<int:makerspace_id>/plan": [
    404,
    "not_found",
@@ -16593,6 +16945,26 @@
   "GET /api/v1/admin/reports/<slug:report_key>/export": [
    404,
    "report_not_found",
+   null
+  ],
+  "GET /api/v1/admin/reports/<slug:report_key>/export/estimate": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "GET /api/v1/admin/reports/<slug:report_key>/export/jobs": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "GET /api/v1/admin/reports/<slug:report_key>/export/jobs/<uuid:job_id>": [
+   404,
+   "not_found",
+   null
+  ],
+  "GET /api/v1/admin/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download": [
+   404,
+   "not_found",
    null
   ],
   "GET /api/v1/admin/reports/catalog": [
@@ -16862,7 +17234,7 @@
   ],
   "GET /api/v1/backups/download/<uuid:archive_id>/<str:token>": [
    404,
-   null,
+   "not_found",
    null
   ],
   "GET /api/v1/backups/selfhost-moves/<uuid:pk>/<str:token>": [
@@ -16975,6 +17347,11 @@
    "permission_denied",
    null
   ],
+  "GET /api/v1/event-checkin-stations/<uuid:public_token>/session/": [
+   403,
+   "permission_denied",
+   null
+  ],
   "GET /api/v1/events/": [
    401,
    null,
@@ -17022,7 +17399,7 @@
   ],
   "GET /api/v1/health/readiness/": [
    503,
-   null,
+   "readiness_unavailable",
    null
   ],
   "GET /api/v1/integrations/makerspace/<int:makerspace_id>/channels": [
@@ -17801,8 +18178,8 @@
    null
   ],
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/profile/achievements": [
-   403,
-   "membership_required",
+   404,
+   "not_found",
    null
   ],
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/profile/project-import": [
@@ -17811,8 +18188,8 @@
    null
   ],
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/profile/timeline": [
-   403,
-   "membership_required",
+   404,
+   "not_found",
    null
   ],
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/profile/timeline/<int:pk>": [
@@ -17863,6 +18240,11 @@
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/supervised-sessions": [
    403,
    "member_account_required",
+   null
+  ],
+  "GET /api/v1/member/makerspaces/<int:makerspace_id>/verification": [
+   404,
+   "not_found",
    null
   ],
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/volunteer-credits": [
@@ -17941,6 +18323,11 @@
    null
   ],
   "GET /api/v1/member/projects/<int:pk>": [
+   403,
+   "member_account_required",
+   null
+  ],
+  "GET /api/v1/member/projects/<int:pk>/invitations": [
    403,
    "member_account_required",
    null
@@ -18036,6 +18423,16 @@
    "notifications"
   ],
   "GET /api/v1/notifications/broadcasts/<int:makerspace_id>": [
+   404,
+   "module_disabled",
+   "membership"
+  ],
+  "GET /api/v1/notifications/broadcasts/<int:makerspace_id>/history": [
+   404,
+   "module_disabled",
+   "membership"
+  ],
+  "GET /api/v1/notifications/broadcasts/<int:makerspace_id>/recipient-preview": [
    404,
    "module_disabled",
    "membership"
@@ -18296,6 +18693,11 @@
    null
   ],
   "GET /api/v1/public/<slug:makerspace_slug>/inventory/<int:pk>/": [
+   404,
+   "not_found",
+   null
+  ],
+  "GET /api/v1/public/<slug:makerspace_slug>/inventory/<int:pk>/watch/": [
    404,
    "not_found",
    null
@@ -18611,8 +19013,8 @@
    null
   ],
   "GET /api/v1/public/makerspaces/<slug:makerspace_slug>/presence/now-config/": [
-   200,
-   null,
+   404,
+   "not_found",
    null
   ],
   "GET /api/v1/public/makerspaces/<slug:makerspace_slug>/presence/now/": [
@@ -18761,8 +19163,8 @@
    null
   ],
   "POST /api/v1/admin/adapter-bindings/<uuid:pk>/aim": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/adapter-bindings/<uuid:pk>/commands": [
@@ -18776,8 +19178,8 @@
    null
   ],
   "POST /api/v1/admin/adapter-bindings/<uuid:pk>/jobs": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/adapter-bindings/<uuid:pk>/jog": [
@@ -18806,8 +19208,8 @@
    null
   ],
   "POST /api/v1/admin/adapters/<uuid:pk>/config-versions": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/adapters/<uuid:pk>/webhook/rotate": [
@@ -18831,6 +19233,11 @@
    null
   ],
   "POST /api/v1/admin/assets/<int:pk>/qr": [
+   404,
+   "not_found",
+   null
+  ],
+  "POST /api/v1/admin/assets/<int:pk>/retire": [
    404,
    "not_found",
    null
@@ -19206,13 +19613,13 @@
    null
   ],
   "POST /api/v1/admin/event-series/<int:pk>/website/release/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/event-series/<int:pk>/website/sessions/<slug:slug>/delay/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/event-speakers/<int:pk>/remove/": [
@@ -19316,13 +19723,13 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/badges/designs/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/badges/print-jobs/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/badges/print-receipts": [
@@ -19401,18 +19808,18 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/certificates/<int:certificate_id>/reissue/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/certificates/<int:certificate_id>/revoke/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/certificates/bulk/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/certificates/issue-plan/": [
@@ -19446,8 +19853,8 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/certificates/verification-policy/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/check-in/card-scan": [
@@ -19521,13 +19928,13 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/deposits/settle/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/design-seeds/install/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/design-seeds/preview.pdf": [
@@ -19556,13 +19963,13 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/finalists/apply/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/finalists/publish/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/forms/<slug:form_key>/validate/": [
@@ -19571,23 +19978,23 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/gallery/amend/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/gallery/correct-result/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/gallery/entries/<int:entry_id>/hide/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/gallery/publish/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/help-types/": [
@@ -19656,73 +20063,73 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judge-assignments/<int:assignment_id>/rank/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judge-assignments/<int:assignment_id>/recuse/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judge-assignments/<int:assignment_id>/score/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judge-assignments/<int:assignment_id>/skip/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/assign/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/close/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/finalize/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/next-project/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/open/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/pairwise/compare/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/pairwise/next/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/pairwise/recuse/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/pairwise/skip/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/mentor-assignments/": [
@@ -19806,48 +20213,48 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/peoples-choice/payouts/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/peoples-choice/publish/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/peoples-choice/votes/<uuid:handle>/void/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prize-awards/<int:award_id>/forfeit/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prize-awards/<int:award_id>/fulfil/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prize-awards/<int:award_id>/split/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prize-outcomes/<int:outcome_id>/resolve/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prize-payouts/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prize-payouts/<int:payout_id>/reverse/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prize-shares/<int:share_id>/reveal/": [
@@ -19856,13 +20263,13 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prize-shares/<int:share_id>/verify/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prizes/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/promo-codes/": [
@@ -19886,13 +20293,13 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/registrations/<int:registration_id>/credential/revoke/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/registrations/<int:registration_id>/credential/rotate/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/registrations/<int:registration_id>/reaccept/": [
@@ -19956,33 +20363,33 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/results/correct/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/results/finalize/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/results/preview/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/results/publish/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/results/send-email/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/results/unpublish/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/roles/": [
@@ -20090,9 +20497,14 @@
    "not_found",
    null
   ],
+  "POST /api/v1/admin/events/<int:pk>/sponsors/": [
+   404,
+   "not_found",
+   null
+  ],
   "POST /api/v1/admin/events/<int:pk>/sponsors/<int:sponsor_id>/prizes/<int:prize_id>/propose/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/staff-invites/": [
@@ -20101,48 +20513,48 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-assignments/<int:assignment_id>/cancel/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-assignments/<int:assignment_id>/extend/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-assignments/<int:assignment_id>/reassign/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-assignments/<int:assignment_id>/reopen/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-forms/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-forms/<int:stage_form_id>/activate/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-forms/<int:stage_form_id>/publish/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-forms/<int:stage_form_id>/retire/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-milestones/shortlist/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/submission-stages/<int:stage_id>/extensions/": [
@@ -20191,8 +20603,8 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/team-charges/<int:team_id>/raise/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/teams-import/commit/": [
@@ -20231,8 +20643,8 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/tracks/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/venue-fee/charge/": [
@@ -20251,13 +20663,13 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/website/release/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/website/sessions/<slug:slug>/delay/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/guest-certification-grants/<int:pk>/revoke": [
@@ -20421,8 +20833,8 @@
    null
   ],
   "POST /api/v1/admin/kiosk-replays/<uuid:pk>/resolve/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/kiosk-stations/<int:pk>/reveal/": [
@@ -20646,8 +21058,8 @@
    null
   ],
   "POST /api/v1/admin/maintenance/schedules/<int:pk>/run": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/adapter-credentials": [
@@ -20866,14 +21278,14 @@
    null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/booking-link": [
-   400,
-   null,
-   null
+   404,
+   "module_disabled",
+   "events"
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/booking-link/replacement": [
-   400,
-   null,
-   null
+   404,
+   "module_disabled",
+   "events"
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/equipment-plan": [
    404,
@@ -20886,14 +21298,14 @@
    null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/workshop-machines": [
-   400,
-   null,
-   null
+   404,
+   "module_disabled",
+   "machines"
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/workshop-machines/<int:link_id>/replacement": [
-   400,
-   null,
-   null
+   404,
+   "module_disabled",
+   "machines"
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/with-room": [
    404,
@@ -21037,7 +21449,7 @@
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/payment-settings/connect/onboard": [
    404,
-   null,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/payments/<int:payment_id>/amend-settlement": [
@@ -21189,6 +21601,21 @@
    404,
    "module_disabled",
    "notifications"
+  ],
+  "POST /api/v1/admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/jobs": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "POST /api/v1/admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download": [
+   401,
+   "report_download_ticket_invalid",
+   null
+  ],
+  "POST /api/v1/admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download-ticket": [
+   403,
+   "report_export_job_scope",
+   null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/requests/<int:pk>/cancel": [
    404,
@@ -21426,9 +21853,9 @@
    "events"
   ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/<int:template_id>/artwork/": [
-   400,
-   null,
-   null
+   404,
+   "module_disabled",
+   "events"
   ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/<int:template_id>/artwork/<int:artwork_id>/finalize/": [
    404,
@@ -21436,14 +21863,14 @@
    "events"
   ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/<int:template_id>/copy-to-event/": [
-   400,
-   null,
-   null
+   404,
+   "module_disabled",
+   "events"
   ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/from-event/": [
-   400,
-   null,
-   null
+   404,
+   "module_disabled",
+   "events"
   ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-payouts/<uuid:obligation_id>/acknowledge-eligibility/": [
    404,
@@ -21686,6 +22113,11 @@
    "machine_service"
   ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/consumable-pools": [
+   404,
+   "module_disabled",
+   "machine_service"
+  ],
+  "POST /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/public-printer-queue": [
    404,
    "module_disabled",
    "machine_service"
@@ -22116,23 +22548,23 @@
    null
   ],
   "POST /api/v1/admin/makerspaces/<int:pk>/public-page/assets/": [
-   415,
-   "unsupported_media_type",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/makerspaces/<int:pk>/public-page/preview/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/makerspaces/<int:pk>/public-page/publish/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/makerspaces/<int:pk>/public-page/unpublish/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/member-cards/<int:pk>/email": [
@@ -22156,6 +22588,11 @@
    null
   ],
   "POST /api/v1/admin/member-cards/<int:pk>/photo-review": [
+   404,
+   "not_found",
+   null
+  ],
+  "POST /api/v1/admin/member-cards/<int:pk>/print-face": [
    404,
    "not_found",
    null
@@ -22320,12 +22757,32 @@
    "permission_denied",
    null
   ],
+  "POST /api/v1/admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/jobs": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "POST /api/v1/admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download": [
+   401,
+   "report_download_ticket_invalid",
+   null
+  ],
+  "POST /api/v1/admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download-ticket": [
+   403,
+   "report_export_job_scope",
+   null
+  ],
   "POST /api/v1/admin/platform/announcements": [
    403,
    "permission_denied",
    null
   ],
   "POST /api/v1/admin/platform/announcements/<int:pk>/cancel": [
+   403,
+   "permission_denied",
+   null
+  ],
+  "POST /api/v1/admin/platform/announcements/<int:pk>/retry-email": [
    403,
    "permission_denied",
    null
@@ -22421,6 +22878,11 @@
    null
   ],
   "POST /api/v1/admin/platform/hosting-requests/<int:pk>/request-changes": [
+   403,
+   "permission_denied",
+   null
+  ],
+  "POST /api/v1/admin/platform/hosting-requests/<int:pk>/resend-link": [
    403,
    "permission_denied",
    null
@@ -22531,6 +22993,11 @@
    null
   ],
   "POST /api/v1/admin/platform/spaces/<int:makerspace_id>/keys/rotate": [
+   403,
+   "permission_denied",
+   null
+  ],
+  "POST /api/v1/admin/platform/spaces/<int:makerspace_id>/module-purge": [
    403,
    "permission_denied",
    null
@@ -22666,8 +23133,8 @@
    null
   ],
   "POST /api/v1/admin/qr/<int:pk>/rebind-target": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/qr/<int:pk>/revoke": [
@@ -22710,6 +23177,21 @@
    "not_found",
    null
   ],
+  "POST /api/v1/admin/reports/<slug:report_key>/export/jobs": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "POST /api/v1/admin/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download": [
+   401,
+   "report_download_ticket_invalid",
+   null
+  ],
+  "POST /api/v1/admin/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download-ticket": [
+   403,
+   "report_export_job_scope",
+   null
+  ],
   "POST /api/v1/admin/requests/<int:pk>/accept": [
    404,
    "not_found",
@@ -22741,8 +23223,8 @@
    null
   ],
   "POST /api/v1/admin/shop/cash-sessions/<int:pk>/close/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/shop/cash-sessions/<int:pk>/confirm/": [
@@ -22756,8 +23238,8 @@
    null
   ],
   "POST /api/v1/admin/shop/orders/<int:pk>/collect/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/shop/orders/<int:pk>/move-pickup-to-space/": [
@@ -22900,6 +23382,11 @@
    "not_found",
    null
   ],
+  "POST /api/v1/admin/spaces/<int:pk>/reactivate/": [
+   404,
+   "not_found",
+   null
+  ],
   "POST /api/v1/admin/spaces/<int:pk>/recurring-bookings/": [
    404,
    "not_found",
@@ -22921,6 +23408,11 @@
    null
   ],
   "POST /api/v1/admin/staff-cards/<int:pk>/photo-cutout": [
+   404,
+   "not_found",
+   null
+  ],
+  "POST /api/v1/admin/staff-cards/<int:pk>/print-face": [
    404,
    "not_found",
    null
@@ -22961,13 +23453,13 @@
    null
   ],
   "POST /api/v1/admin/subject-maintenance/<int:pk>/run": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/technicians/<int:pk>/consent": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/technicians/<int:pk>/opt-in-link": [
@@ -23771,28 +24263,28 @@
    null
   ],
   "POST /api/v1/kiosk-stations/<uuid:public_token>/commands/online/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/kiosk-stations/<uuid:public_token>/evidence/prepare/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/kiosk-stations/<uuid:public_token>/operator-lease/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/kiosk-stations/<uuid:public_token>/replay/<uuid:client_command_id>/execute/": [
-   403,
-   "station_revoked",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/kiosk-stations/<uuid:public_token>/replay/prepare/": [
-   403,
-   "station_revoked",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/kiosk-stations/<uuid:public_token>/session/": [
@@ -23801,8 +24293,8 @@
    null
   ],
   "POST /api/v1/kiosk-stations/<uuid:public_token>/work-package/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/managed-hosting/webhooks/razorpay": [
@@ -23821,13 +24313,13 @@
    null
   ],
   "POST /api/v1/member/adapter-watch/<uuid:pk>/signal": [
-   400,
-   "invalid_payload",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/adapter-watch/<uuid:pk>/talk": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/adapter-watch/requests/<int:request_id>": [
@@ -23926,38 +24418,38 @@
    null
   ],
   "POST /api/v1/member/machine-jobs/<int:pk>/approve-quote": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/machine-jobs/<int:pk>/consumables": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/machine-jobs/<int:pk>/decline-quote": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/machine-jobs/<int:pk>/resubmit": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/machine-service/requests/<int:pk>/cancel": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/machine-sessions/<int:pk>/stop": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/machines/<int:machine_id>/sessions/start": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/machines/<int:machine_id>/supervised-sessions": [
@@ -24061,8 +24553,8 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/event-calendar-feed/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/event-registrations/<int:pk>/cancel/": [
@@ -24101,53 +24593,53 @@
    "events"
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/application/date-review/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/application/rsvp/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/application/submit/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/application/withdraw/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/help/": [
-   400,
-   "invalid_input",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/help/<int:help_id>/cancel/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/help/<int:help_id>/comments/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/help/<int:help_id>/reopen/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/office-hours/<int:slot_id>/bookings/": [
-   400,
-   "invalid_input",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/office-hours/bookings/<int:booking_id>/cancel/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/participant-resumes/": [
@@ -24176,28 +24668,28 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/prize-awards/<int:award_id>/claim/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/prize-awards/<int:award_id>/claim/remove/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/prize-awards/<int:award_id>/split/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/prize-shares/<int:share_id>/confirm/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/prize-shares/<int:share_id>/decline/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/reimbursement/": [
@@ -24246,88 +24738,88 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/resume-consents/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/resume-consents/<int:consent_id>/revoke/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/role-applications/<int:assignment_id>/date-review/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/role-applications/<int:assignment_id>/decline/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/role-applications/<int:assignment_id>/submit/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/role-applications/<int:assignment_id>/withdraw/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/role-postings/<int:posting_id>/application/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/shift-signups/<int:signup_id>/check-in/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/shift-signups/<int:signup_id>/check-out/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/shift-signups/<int:signup_id>/withdraw/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/shifts/<int:shift_id>/apply/": [
-   400,
-   "invalid_input",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/stage-forms/<int:stage_form_id>/draft/": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/stage-forms/<int:stage_form_id>/files/": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/stage-forms/<int:stage_form_id>/files/<int:asset_id>/complete/": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/stage-responses/<int:response_id>/submit/": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/accept/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/assets/": [
@@ -24356,8 +24848,8 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/cancel/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/charges/entry-fee/": [
@@ -24366,43 +24858,43 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/comments/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/decline-request/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/gallery-consent/grant/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/gallery-consent/withdraw/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/handover/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/invite/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/join-request/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/leave/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/lock/": [
@@ -24411,8 +24903,8 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/remove-member/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/submission/submit/": [
@@ -24476,8 +24968,8 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/member-card/photo/from-profile": [
-   403,
-   "membership_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/membership-pause": [
@@ -24531,13 +25023,13 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/profile/achievements": [
-   403,
-   "membership_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/profile/handle": [
-   403,
-   "membership_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/profile/image": [
@@ -24551,8 +25043,8 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/profile/timeline": [
-   403,
-   "membership_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/attempts": [
@@ -25035,6 +25527,11 @@
    "not_found",
    null
   ],
+  "POST /api/v1/public/hosting/requests/resend-confirmation": [
+   404,
+   "not_found",
+   null
+  ],
   "POST /api/v1/public/hosting/requests/resubmit": [
    404,
    "not_found",
@@ -25097,7 +25594,7 @@
   ],
   "POST /api/v1/space-displays/register/": [
    201,
-   "DF852W",
+   "V4Z2E8",
    null
   ],
   "POST /api/v1/wallet/apple/v1/devices/<str:device>/registrations/<str:pass_type>/<str:serial>": [
@@ -28394,9 +28891,12 @@
   "PATCH /api/v1/admin/makerspaces/<int:makerspace_id>/wallet-credentials"
  ],
  "features": {
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/adapter-credentials": "machines.integrations",
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/adapters": "machines.integrations",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/direct-loan-members": "inventory.self_checkout",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/direct-loans": "inventory.self_checkout",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/kiosk-stations/": "inventory.kiosk",
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/machine-types/<int:machine_type_id>/adapter-profile": "machines.integrations",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/organizations/<int:organization_id>/hours-bank/": "bookings.organization_bookings",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/organizations/<int:organization_id>/hours-bank/ledger/": "bookings.organization_bookings",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/space-pack": "packs.import",
@@ -28430,6 +28930,7 @@
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes": "membership.quizzes",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>": "membership.quizzes",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/attempts": "membership.quizzes",
+  "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/attempts/export": "membership.quizzes",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/results": "membership.quizzes",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/versions": "membership.quizzes",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/versions/diff": "membership.quizzes",
@@ -28438,6 +28939,7 @@
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/saved-report-views/<int:pk>": "reports.saved_views",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/shop/cash-sessions/": "shop.cash_up",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/shop/event-offers/": "shop.event_pickup",
+  "GET /api/v1/admin/makerspaces/<int:makerspace_id>/showcase/hides/<int:pk>": "membership.showcase",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/showcase/projects": "membership.showcase",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/showcase/skills": "membership.showcase",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/smart-groups": "membership.groupings",
@@ -28458,6 +28960,8 @@
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/account/exports/<uuid:job_id>": "membership.self_export",
   "GET /api/v1/notifications/announcements/<int:makerspace_id>": "membership.broadcasts",
   "GET /api/v1/notifications/broadcasts/<int:makerspace_id>": "membership.broadcasts",
+  "GET /api/v1/notifications/broadcasts/<int:makerspace_id>/history": "membership.broadcasts",
+  "GET /api/v1/notifications/broadcasts/<int:makerspace_id>/recipient-preview": "membership.broadcasts",
   "GET /api/v1/notifications/preferences/<int:makerspace_id>": "notifications.member_preferences",
   "GET /api/v1/public/<slug:makerspace_slug>/day-passes": "membership.guest_passes",
   "GET /api/v1/public/<slug:makerspace_slug>/machine-jobs/types": "machines.job_requests",
@@ -28482,7 +28986,10 @@
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/organizations/<int:organization_id>/hours-bank/ledger/": "bookings.organization_bookings",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/day-pass-products": "membership.day_passes",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/day-pass-products/<int:product_id>/archive": "membership.day_passes",
+  "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/<int:template_id>/artwork/": "events.certificate_designer",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/<int:template_id>/artwork/<int:artwork_id>/finalize/": "events.certificate_designer",
+  "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/<int:template_id>/copy-to-event/": "events.certificate_designer",
+  "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/from-event/": "events.certificate_designer",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/grouping-dimensions": "membership.groupings",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/grouping-dimensions/<int:pk>/archive": "membership.groupings",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/grouping-dimensions/<int:pk>/restore": "membership.groupings",
@@ -28578,6 +29085,7 @@
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/sponsors",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/sponsors/<int:pk>",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/sponsors/<int:pk>/charges",
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/sponsors/<int:pk>/charges/event-options",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/sponsors/<int:pk>/event-links",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/sponsors/event-sponsors",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/sponsors/perks",
@@ -28636,6 +29144,9 @@
    "machine_service",
    "machines"
   ],
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/active-loans": [
+   "reports"
+  ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/booking-utilization": [
    "bookings",
    "reports"
@@ -28678,10 +29189,16 @@
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/recently-added": [
    "reports"
   ],
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/returns": [
+   "reports"
+  ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/summary": [
    "reports"
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/taken-items": [
+   "reports"
+  ],
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/top-borrowers": [
    "reports"
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/anthias-players": [
@@ -28725,6 +29242,11 @@
    "machines"
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/machine-types": [
+   "machines"
+  ],
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/machine-types/<int:machine_type_id>/adapter-profile": [
+   "devices",
+   "machine_service",
    "machines"
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/machine-types/<int:machine_type_id>/policy": [
@@ -28926,6 +29448,9 @@
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/consumable-pools": [
    "machine_service"
   ],
+  "GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/public-printer-queue": [
+   "machine_service"
+  ],
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/requests": [
    "machine_service"
   ],
@@ -29070,6 +29595,10 @@
    "member_accounts",
    "membership"
   ],
+  "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/attempts/export": [
+   "member_accounts",
+   "membership"
+  ],
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/results": [
    "member_accounts",
    "membership"
@@ -29125,6 +29654,10 @@
   ],
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/shop/settings/": [
    "shop"
+  ],
+  "GET /api/v1/admin/makerspaces/<int:makerspace_id>/showcase/hides/<int:pk>": [
+   "member_accounts",
+   "membership"
   ],
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/showcase/projects": [
    "member_accounts",
@@ -29256,6 +29789,16 @@
    "notifications"
   ],
   "GET /api/v1/notifications/broadcasts/<int:makerspace_id>": [
+   "member_accounts",
+   "membership",
+   "notifications"
+  ],
+  "GET /api/v1/notifications/broadcasts/<int:makerspace_id>/history": [
+   "member_accounts",
+   "membership",
+   "notifications"
+  ],
+  "GET /api/v1/notifications/broadcasts/<int:makerspace_id>/recipient-preview": [
    "member_accounts",
    "membership",
    "notifications"
@@ -29429,6 +29972,24 @@
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/devices": [
    "devices"
   ],
+  "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/booking-link": [
+   "bookings",
+   "events"
+  ],
+  "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/booking-link/replacement": [
+   "bookings",
+   "events"
+  ],
+  "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/workshop-machines": [
+   "bookings",
+   "events",
+   "machines"
+  ],
+  "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/workshop-machines/<int:link_id>/replacement": [
+   "bookings",
+   "events",
+   "machines"
+  ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/with-room": [
    "events"
   ],
@@ -29508,7 +30069,16 @@
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/": [
    "events"
   ],
+  "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/<int:template_id>/artwork/": [
+   "events"
+  ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/<int:template_id>/artwork/<int:artwork_id>/finalize/": [
+   "events"
+  ],
+  "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/<int:template_id>/copy-to-event/": [
+   "events"
+  ],
+  "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/from-event/": [
    "events"
   ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-series/": [
@@ -29601,6 +30171,9 @@
    "machine_service"
   ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/consumable-pools": [
+   "machine_service"
+  ],
+  "POST /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/public-printer-queue": [
    "machine_service"
   ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/requests": [
@@ -30030,6 +30603,11 @@
    "public_inventory"
   ],
   "GET /api/public/<slug:makerspace_slug>/inventory/<int:pk>/": [
+   404,
+   "module_disabled",
+   "public_inventory"
+  ],
+  "GET /api/public/<slug:makerspace_slug>/inventory/<int:pk>/watch/": [
    404,
    "module_disabled",
    "public_inventory"
@@ -30994,6 +31572,16 @@
    "not_found",
    null
   ],
+  "GET /api/v1/admin/events/<int:pk>/sponsors/": [
+   404,
+   "not_found",
+   null
+  ],
+  "GET /api/v1/admin/events/<int:pk>/sponsors/<int:sponsor_id>/": [
+   404,
+   "not_found",
+   null
+  ],
   "GET /api/v1/admin/events/<int:pk>/sponsors/<int:sponsor_id>/resumes/<int:participant_asset_id>/": [
    404,
    "not_found",
@@ -31329,6 +31917,11 @@
    "not_found",
    null
   ],
+  "GET /api/v1/admin/machines/<int:pk>/required-quiz": [
+   404,
+   "not_found",
+   null
+  ],
   "GET /api/v1/admin/machines/<int:pk>/tagout": [
    404,
    "not_found",
@@ -31480,9 +32073,9 @@
    null
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/top-borrowers": [
-   403,
-   "pii_access_required",
-   null
+   404,
+   "module_disabled",
+   "request_workflow"
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/anthias-players": [
    200,
@@ -31906,8 +32499,8 @@
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/machine-types/<int:machine_type_id>/adapter-profile": [
    404,
-   "not_found",
-   null
+   "feature_disabled",
+   "machines.integrations"
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/machine-types/<int:machine_type_id>/policy": [
    404,
@@ -31956,6 +32549,11 @@
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/modules": [
    200,
+   null,
+   null
+  ],
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/modules/uninstall": [
+   400,
    null,
    null
   ],
@@ -32064,6 +32662,11 @@
    null,
    null
   ],
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/presence-sessions/my-screen-privacy": [
+   404,
+   "not_found",
+   null
+  ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/presence-sessions/privacy": [
    200,
    null,
@@ -32157,6 +32760,26 @@
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export": [
    404,
    "report_not_found",
+   null
+  ],
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/estimate": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/jobs": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>": [
+   404,
+   "not_found",
+   null
+  ],
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download": [
+   404,
+   "not_found",
    null
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/reports/catalog": [
@@ -32275,6 +32898,11 @@
    null
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/sponsors/<int:pk>/charges": [
+   404,
+   "feature_disabled",
+   null
+  ],
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/sponsors/<int:pk>/charges/event-options": [
    404,
    "feature_disabled",
    null
@@ -32669,6 +33297,11 @@
    null,
    null
   ],
+  "GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/public-printer-queue": [
+   200,
+   null,
+   null
+  ],
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/requests": [
    200,
    null,
@@ -32924,6 +33557,11 @@
    "feature_disabled",
    "membership.quizzes"
   ],
+  "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/attempts/export": [
+   404,
+   "feature_disabled",
+   "membership.quizzes"
+  ],
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/results": [
    404,
    "feature_disabled",
@@ -33048,6 +33686,11 @@
    200,
    null,
    null
+  ],
+  "GET /api/v1/admin/makerspaces/<int:makerspace_id>/showcase/hides/<int:pk>": [
+   404,
+   "feature_disabled",
+   "membership.showcase"
   ],
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/showcase/projects": [
    404,
@@ -33429,6 +34072,26 @@
    "report_not_found",
    null
   ],
+  "GET /api/v1/admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/estimate": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "GET /api/v1/admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/jobs": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "GET /api/v1/admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>": [
+   404,
+   "not_found",
+   null
+  ],
+  "GET /api/v1/admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download": [
+   404,
+   "not_found",
+   null
+  ],
   "GET /api/v1/admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/catalog": [
    200,
    null,
@@ -33749,6 +34412,11 @@
    null,
    null
   ],
+  "GET /api/v1/admin/platform/spaces/<int:makerspace_id>/module-purge": [
+   200,
+   null,
+   null
+  ],
   "GET /api/v1/admin/platform/spaces/<int:makerspace_id>/plan": [
    404,
    "not_found",
@@ -33837,6 +34505,26 @@
   "GET /api/v1/admin/reports/<slug:report_key>/export": [
    404,
    "report_not_found",
+   null
+  ],
+  "GET /api/v1/admin/reports/<slug:report_key>/export/estimate": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "GET /api/v1/admin/reports/<slug:report_key>/export/jobs": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "GET /api/v1/admin/reports/<slug:report_key>/export/jobs/<uuid:job_id>": [
+   404,
+   "not_found",
+   null
+  ],
+  "GET /api/v1/admin/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download": [
+   404,
+   "not_found",
    null
   ],
   "GET /api/v1/admin/reports/catalog": [
@@ -34106,7 +34794,7 @@
   ],
   "GET /api/v1/backups/download/<uuid:archive_id>/<str:token>": [
    404,
-   null,
+   "not_found",
    null
   ],
   "GET /api/v1/backups/selfhost-moves/<uuid:pk>/<str:token>": [
@@ -34219,6 +34907,11 @@
    "permission_denied",
    null
   ],
+  "GET /api/v1/event-checkin-stations/<uuid:public_token>/session/": [
+   403,
+   "permission_denied",
+   null
+  ],
   "GET /api/v1/events/": [
    401,
    null,
@@ -34266,7 +34959,7 @@
   ],
   "GET /api/v1/health/readiness/": [
    503,
-   null,
+   "readiness_unavailable",
    null
   ],
   "GET /api/v1/integrations/makerspace/<int:makerspace_id>/channels": [
@@ -34570,9 +35263,9 @@
    null
   ],
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/borrowing-history": [
-   404,
-   "module_disabled",
-   "request_workflow"
+   403,
+   "member_account_required",
+   null
   ],
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/calendar-feeds/<str:kind>/": [
    404,
@@ -35045,8 +35738,8 @@
    null
   ],
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/profile/achievements": [
-   403,
-   "membership_required",
+   404,
+   "not_found",
    null
   ],
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/profile/project-import": [
@@ -35055,8 +35748,8 @@
    null
   ],
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/profile/timeline": [
-   403,
-   "membership_required",
+   404,
+   "not_found",
    null
   ],
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/profile/timeline/<int:pk>": [
@@ -35107,6 +35800,11 @@
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/supervised-sessions": [
    403,
    "member_account_required",
+   null
+  ],
+  "GET /api/v1/member/makerspaces/<int:makerspace_id>/verification": [
+   404,
+   "not_found",
    null
   ],
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/volunteer-credits": [
@@ -35185,6 +35883,11 @@
    null
   ],
   "GET /api/v1/member/projects/<int:pk>": [
+   403,
+   "member_account_required",
+   null
+  ],
+  "GET /api/v1/member/projects/<int:pk>/invitations": [
    403,
    "member_account_required",
    null
@@ -35280,6 +35983,16 @@
    "membership.broadcasts"
   ],
   "GET /api/v1/notifications/broadcasts/<int:makerspace_id>": [
+   404,
+   "feature_disabled",
+   "membership.broadcasts"
+  ],
+  "GET /api/v1/notifications/broadcasts/<int:makerspace_id>/history": [
+   404,
+   "feature_disabled",
+   "membership.broadcasts"
+  ],
+  "GET /api/v1/notifications/broadcasts/<int:makerspace_id>/recipient-preview": [
    404,
    "feature_disabled",
    "membership.broadcasts"
@@ -35540,6 +36253,11 @@
    "public_inventory"
   ],
   "GET /api/v1/public/<slug:makerspace_slug>/inventory/<int:pk>/": [
+   404,
+   "module_disabled",
+   "public_inventory"
+  ],
+  "GET /api/v1/public/<slug:makerspace_slug>/inventory/<int:pk>/watch/": [
    404,
    "module_disabled",
    "public_inventory"
@@ -36005,8 +36723,8 @@
    "public_inventory"
   ],
   "POST /api/v1/admin/adapter-bindings/<uuid:pk>/aim": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/adapter-bindings/<uuid:pk>/commands": [
@@ -36020,8 +36738,8 @@
    null
   ],
   "POST /api/v1/admin/adapter-bindings/<uuid:pk>/jobs": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/adapter-bindings/<uuid:pk>/jog": [
@@ -36050,8 +36768,8 @@
    null
   ],
   "POST /api/v1/admin/adapters/<uuid:pk>/config-versions": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/adapters/<uuid:pk>/webhook/rotate": [
@@ -36075,6 +36793,11 @@
    null
   ],
   "POST /api/v1/admin/assets/<int:pk>/qr": [
+   404,
+   "not_found",
+   null
+  ],
+  "POST /api/v1/admin/assets/<int:pk>/retire": [
    404,
    "not_found",
    null
@@ -36450,13 +37173,13 @@
    null
   ],
   "POST /api/v1/admin/event-series/<int:pk>/website/release/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/event-series/<int:pk>/website/sessions/<slug:slug>/delay/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/event-speakers/<int:pk>/remove/": [
@@ -36560,13 +37283,13 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/badges/designs/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/badges/print-jobs/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/badges/print-receipts": [
@@ -36645,18 +37368,18 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/certificates/<int:certificate_id>/reissue/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/certificates/<int:certificate_id>/revoke/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/certificates/bulk/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/certificates/issue-plan/": [
@@ -36690,8 +37413,8 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/certificates/verification-policy/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/check-in/card-scan": [
@@ -36765,13 +37488,13 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/deposits/settle/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/design-seeds/install/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/design-seeds/preview.pdf": [
@@ -36800,13 +37523,13 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/finalists/apply/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/finalists/publish/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/forms/<slug:form_key>/validate/": [
@@ -36815,23 +37538,23 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/gallery/amend/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/gallery/correct-result/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/gallery/entries/<int:entry_id>/hide/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/gallery/publish/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/help-types/": [
@@ -36900,73 +37623,73 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judge-assignments/<int:assignment_id>/rank/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judge-assignments/<int:assignment_id>/recuse/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judge-assignments/<int:assignment_id>/score/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judge-assignments/<int:assignment_id>/skip/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/assign/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/close/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/finalize/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/next-project/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/open/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/pairwise/compare/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/pairwise/next/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/pairwise/recuse/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/judging-rounds/<int:round_id>/pairwise/skip/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/mentor-assignments/": [
@@ -37050,48 +37773,48 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/peoples-choice/payouts/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/peoples-choice/publish/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/peoples-choice/votes/<uuid:handle>/void/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prize-awards/<int:award_id>/forfeit/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prize-awards/<int:award_id>/fulfil/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prize-awards/<int:award_id>/split/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prize-outcomes/<int:outcome_id>/resolve/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prize-payouts/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prize-payouts/<int:payout_id>/reverse/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prize-shares/<int:share_id>/reveal/": [
@@ -37100,13 +37823,13 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prize-shares/<int:share_id>/verify/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prizes/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/promo-codes/": [
@@ -37130,13 +37853,13 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/registrations/<int:registration_id>/credential/revoke/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/registrations/<int:registration_id>/credential/rotate/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/registrations/<int:registration_id>/reaccept/": [
@@ -37200,33 +37923,33 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/results/correct/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/results/finalize/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/results/preview/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/results/publish/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/results/send-email/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/results/unpublish/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/roles/": [
@@ -37334,9 +38057,14 @@
    "not_found",
    null
   ],
+  "POST /api/v1/admin/events/<int:pk>/sponsors/": [
+   404,
+   "not_found",
+   null
+  ],
   "POST /api/v1/admin/events/<int:pk>/sponsors/<int:sponsor_id>/prizes/<int:prize_id>/propose/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/staff-invites/": [
@@ -37345,48 +38073,48 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-assignments/<int:assignment_id>/cancel/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-assignments/<int:assignment_id>/extend/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-assignments/<int:assignment_id>/reassign/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-assignments/<int:assignment_id>/reopen/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-forms/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-forms/<int:stage_form_id>/activate/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-forms/<int:stage_form_id>/publish/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-forms/<int:stage_form_id>/retire/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-milestones/shortlist/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/submission-stages/<int:stage_id>/extensions/": [
@@ -37435,8 +38163,8 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/team-charges/<int:team_id>/raise/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/teams-import/commit/": [
@@ -37475,8 +38203,8 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/tracks/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/venue-fee/charge/": [
@@ -37495,13 +38223,13 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/website/release/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/website/sessions/<slug:slug>/delay/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/guest-certification-grants/<int:pk>/revoke": [
@@ -37665,8 +38393,8 @@
    null
   ],
   "POST /api/v1/admin/kiosk-replays/<uuid:pk>/resolve/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/kiosk-stations/<int:pk>/reveal/": [
@@ -37890,8 +38618,8 @@
    null
   ],
   "POST /api/v1/admin/maintenance/schedules/<int:pk>/run": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/adapter-credentials": [
@@ -38110,13 +38838,13 @@
    null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/booking-link": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/booking-link/replacement": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/equipment-plan": [
@@ -38130,13 +38858,13 @@
    null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/workshop-machines": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/workshop-machines/<int:link_id>/replacement": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/with-room": [
@@ -38281,7 +39009,7 @@
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/payment-settings/connect/onboard": [
    404,
-   null,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/payments/<int:payment_id>/amend-settlement": [
@@ -38355,8 +39083,8 @@
    null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/presence-displays": [
-   400,
-   "[ErrorDetail(string='This field is required.', code='required')]",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/presence-displays/<int:pk>/link": [
@@ -38432,6 +39160,21 @@
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/reminder-messaging/preview": [
    400,
    null,
+   null
+  ],
+  "POST /api/v1/admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/jobs": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "POST /api/v1/admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download": [
+   401,
+   "report_download_ticket_invalid",
+   null
+  ],
+  "POST /api/v1/admin/makerspace/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download-ticket": [
+   403,
+   "report_export_job_scope",
    null
   ],
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/requests/<int:pk>/cancel": [
@@ -38670,9 +39413,9 @@
    null
   ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/<int:template_id>/artwork/": [
-   400,
-   null,
-   null
+   404,
+   "feature_disabled",
+   "events.certificate_designer"
   ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/<int:template_id>/artwork/<int:artwork_id>/finalize/": [
    404,
@@ -38680,14 +39423,14 @@
    "events.certificate_designer"
   ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/<int:template_id>/copy-to-event/": [
-   400,
-   null,
-   null
+   404,
+   "feature_disabled",
+   "events.certificate_designer"
   ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/from-event/": [
-   400,
-   null,
-   null
+   404,
+   "feature_disabled",
+   "events.certificate_designer"
   ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-payouts/<uuid:obligation_id>/acknowledge-eligibility/": [
    404,
@@ -38931,6 +39674,11 @@
   ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/consumable-pools": [
    400,
+   null,
+   null
+  ],
+  "POST /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/public-printer-queue": [
+   200,
    null,
    null
   ],
@@ -39360,23 +40108,23 @@
    null
   ],
   "POST /api/v1/admin/makerspaces/<int:pk>/public-page/assets/": [
-   415,
-   "unsupported_media_type",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/makerspaces/<int:pk>/public-page/preview/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/makerspaces/<int:pk>/public-page/publish/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/makerspaces/<int:pk>/public-page/unpublish/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/member-cards/<int:pk>/email": [
@@ -39400,6 +40148,11 @@
    null
   ],
   "POST /api/v1/admin/member-cards/<int:pk>/photo-review": [
+   404,
+   "not_found",
+   null
+  ],
+  "POST /api/v1/admin/member-cards/<int:pk>/print-face": [
    404,
    "not_found",
    null
@@ -39564,12 +40317,32 @@
    "permission_denied",
    null
   ],
+  "POST /api/v1/admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/jobs": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "POST /api/v1/admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download": [
+   401,
+   "report_download_ticket_invalid",
+   null
+  ],
+  "POST /api/v1/admin/platform/analytics/makerspaces/<int:makerspace_id>/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download-ticket": [
+   403,
+   "report_export_job_scope",
+   null
+  ],
   "POST /api/v1/admin/platform/announcements": [
    403,
    "permission_denied",
    null
   ],
   "POST /api/v1/admin/platform/announcements/<int:pk>/cancel": [
+   403,
+   "permission_denied",
+   null
+  ],
+  "POST /api/v1/admin/platform/announcements/<int:pk>/retry-email": [
    403,
    "permission_denied",
    null
@@ -39665,6 +40438,11 @@
    null
   ],
   "POST /api/v1/admin/platform/hosting-requests/<int:pk>/request-changes": [
+   403,
+   "permission_denied",
+   null
+  ],
+  "POST /api/v1/admin/platform/hosting-requests/<int:pk>/resend-link": [
    403,
    "permission_denied",
    null
@@ -39775,6 +40553,11 @@
    null
   ],
   "POST /api/v1/admin/platform/spaces/<int:makerspace_id>/keys/rotate": [
+   403,
+   "permission_denied",
+   null
+  ],
+  "POST /api/v1/admin/platform/spaces/<int:makerspace_id>/module-purge": [
    403,
    "permission_denied",
    null
@@ -39910,8 +40693,8 @@
    null
   ],
   "POST /api/v1/admin/qr/<int:pk>/rebind-target": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/qr/<int:pk>/revoke": [
@@ -39954,6 +40737,21 @@
    "not_found",
    null
   ],
+  "POST /api/v1/admin/reports/<slug:report_key>/export/jobs": [
+   404,
+   "report_not_found",
+   null
+  ],
+  "POST /api/v1/admin/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download": [
+   401,
+   "report_download_ticket_invalid",
+   null
+  ],
+  "POST /api/v1/admin/reports/<slug:report_key>/export/jobs/<uuid:job_id>/download-ticket": [
+   403,
+   "report_export_job_scope",
+   null
+  ],
   "POST /api/v1/admin/requests/<int:pk>/accept": [
    404,
    "not_found",
@@ -39985,8 +40783,8 @@
    null
   ],
   "POST /api/v1/admin/shop/cash-sessions/<int:pk>/close/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/shop/cash-sessions/<int:pk>/confirm/": [
@@ -40000,8 +40798,8 @@
    null
   ],
   "POST /api/v1/admin/shop/orders/<int:pk>/collect/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/shop/orders/<int:pk>/move-pickup-to-space/": [
@@ -40144,6 +40942,11 @@
    "not_found",
    null
   ],
+  "POST /api/v1/admin/spaces/<int:pk>/reactivate/": [
+   404,
+   "not_found",
+   null
+  ],
   "POST /api/v1/admin/spaces/<int:pk>/recurring-bookings/": [
    404,
    "not_found",
@@ -40165,6 +40968,11 @@
    null
   ],
   "POST /api/v1/admin/staff-cards/<int:pk>/photo-cutout": [
+   404,
+   "not_found",
+   null
+  ],
+  "POST /api/v1/admin/staff-cards/<int:pk>/print-face": [
    404,
    "not_found",
    null
@@ -40205,13 +41013,13 @@
    null
   ],
   "POST /api/v1/admin/subject-maintenance/<int:pk>/run": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/technicians/<int:pk>/consent": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/technicians/<int:pk>/opt-in-link": [
@@ -41015,28 +41823,28 @@
    null
   ],
   "POST /api/v1/kiosk-stations/<uuid:public_token>/commands/online/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/kiosk-stations/<uuid:public_token>/evidence/prepare/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/kiosk-stations/<uuid:public_token>/operator-lease/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/kiosk-stations/<uuid:public_token>/replay/<uuid:client_command_id>/execute/": [
-   403,
-   "station_revoked",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/kiosk-stations/<uuid:public_token>/replay/prepare/": [
-   403,
-   "station_revoked",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/kiosk-stations/<uuid:public_token>/session/": [
@@ -41045,8 +41853,8 @@
    null
   ],
   "POST /api/v1/kiosk-stations/<uuid:public_token>/work-package/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/managed-hosting/webhooks/razorpay": [
@@ -41065,13 +41873,13 @@
    null
   ],
   "POST /api/v1/member/adapter-watch/<uuid:pk>/signal": [
-   400,
-   "invalid_payload",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/adapter-watch/<uuid:pk>/talk": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/adapter-watch/requests/<int:request_id>": [
@@ -41170,38 +41978,38 @@
    null
   ],
   "POST /api/v1/member/machine-jobs/<int:pk>/approve-quote": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/machine-jobs/<int:pk>/consumables": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/machine-jobs/<int:pk>/decline-quote": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/machine-jobs/<int:pk>/resubmit": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/machine-service/requests/<int:pk>/cancel": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/machine-sessions/<int:pk>/stop": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/machines/<int:machine_id>/sessions/start": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/machines/<int:machine_id>/supervised-sessions": [
@@ -41305,8 +42113,8 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/event-calendar-feed/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/event-registrations/<int:pk>/cancel/": [
@@ -41345,53 +42153,53 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/application/date-review/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/application/rsvp/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/application/submit/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/application/withdraw/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/help/": [
-   400,
-   "invalid_input",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/help/<int:help_id>/cancel/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/help/<int:help_id>/comments/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/help/<int:help_id>/reopen/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/office-hours/<int:slot_id>/bookings/": [
-   400,
-   "invalid_input",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/office-hours/bookings/<int:booking_id>/cancel/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/participant-resumes/": [
@@ -41420,28 +42228,28 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/prize-awards/<int:award_id>/claim/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/prize-awards/<int:award_id>/claim/remove/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/prize-awards/<int:award_id>/split/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/prize-shares/<int:share_id>/confirm/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/prize-shares/<int:share_id>/decline/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/reimbursement/": [
@@ -41490,88 +42298,88 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/resume-consents/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/resume-consents/<int:consent_id>/revoke/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/role-applications/<int:assignment_id>/date-review/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/role-applications/<int:assignment_id>/decline/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/role-applications/<int:assignment_id>/submit/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/role-applications/<int:assignment_id>/withdraw/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/role-postings/<int:posting_id>/application/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/shift-signups/<int:signup_id>/check-in/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/shift-signups/<int:signup_id>/check-out/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/shift-signups/<int:signup_id>/withdraw/": [
-   403,
-   "member_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/shifts/<int:shift_id>/apply/": [
-   400,
-   "invalid_input",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/stage-forms/<int:stage_form_id>/draft/": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/stage-forms/<int:stage_form_id>/files/": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/stage-forms/<int:stage_form_id>/files/<int:asset_id>/complete/": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/stage-responses/<int:response_id>/submit/": [
-   403,
-   "member_account_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/accept/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/assets/": [
@@ -41600,8 +42408,8 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/cancel/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/charges/entry-fee/": [
@@ -41610,43 +42418,43 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/comments/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/decline-request/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/gallery-consent/grant/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/gallery-consent/withdraw/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/handover/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/invite/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/join-request/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/leave/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/lock/": [
@@ -41655,8 +42463,8 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/remove-member/": [
-   403,
-   "permission_denied",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/events/<int:pk>/teams/<int:team_id>/submission/submit/": [
@@ -41720,8 +42528,8 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/member-card/photo/from-profile": [
-   403,
-   "membership_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/membership-pause": [
@@ -41775,13 +42583,13 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/profile/achievements": [
-   403,
-   "membership_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/profile/handle": [
-   403,
-   "membership_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/profile/image": [
@@ -41795,8 +42603,8 @@
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/profile/timeline": [
-   403,
-   "membership_required",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/member/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/attempts": [
@@ -42279,6 +43087,11 @@
    "not_found",
    null
   ],
+  "POST /api/v1/public/hosting/requests/resend-confirmation": [
+   404,
+   "not_found",
+   null
+  ],
   "POST /api/v1/public/hosting/requests/resubmit": [
    404,
    "not_found",
@@ -42341,7 +43154,7 @@
   ],
   "POST /api/v1/space-displays/register/": [
    201,
-   "2YQHTZ",
+   "ZHK4TK",
    null
   ],
   "POST /api/v1/wallet/apple/v1/devices/<str:device>/registrations/<str:pass_type>/<str:serial>": [
@@ -42379,6 +43192,7 @@
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/accountability",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/adapter-credentials",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/adapters",
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/active-loans",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/booking-utilization",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/damaged-lost",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/damaged-missing",
@@ -42391,8 +43205,10 @@
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/payment-reconciliation",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/qr-scans",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/recently-added",
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/returns",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/summary",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/taken-items",
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/top-borrowers",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/containers",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/device-printer-bindings",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/devices",
@@ -42404,6 +43220,7 @@
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/machine-service-report",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/machine-type-pricing",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/machine-types",
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/machine-types/<int:machine_type_id>/adapter-profile",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/machine-types/<int:machine_type_id>/policy",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/machine-use/<str:kind>/<int:pk>/event",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/machine-use/events",
@@ -42458,6 +43275,7 @@
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-materials/<int:pk>",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/board",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/consumable-pools",
+  "GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/public-printer-queue",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/requests",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/typed-manual-usage",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-type-templates",
@@ -42496,6 +43314,7 @@
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/attempts",
+  "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/attempts/export",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/results",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/versions",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/versions/diff",
@@ -42511,6 +43330,7 @@
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/shop/products/",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/shop/report/",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/shop/settings/",
+  "GET /api/v1/admin/makerspaces/<int:makerspace_id>/showcase/hides/<int:pk>",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/showcase/projects",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/showcase/skills",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/smart-groups",
@@ -42547,6 +43367,8 @@
   "GET /api/v1/member/makerspaces/<int:makerspace_id>/orders/",
   "GET /api/v1/notifications/announcements/<int:makerspace_id>",
   "GET /api/v1/notifications/broadcasts/<int:makerspace_id>",
+  "GET /api/v1/notifications/broadcasts/<int:makerspace_id>/history",
+  "GET /api/v1/notifications/broadcasts/<int:makerspace_id>/recipient-preview",
   "GET /api/v1/notifications/browser-alerts/<int:makerspace_id>",
   "GET /api/v1/notifications/browser-firebase/<int:makerspace_id>/config",
   "GET /api/v1/notifications/inbox/<int:makerspace_id>",
@@ -42589,6 +43411,10 @@
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/containers",
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/device-printer-bindings",
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/devices",
+  "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/booking-link",
+  "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/booking-link/replacement",
+  "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/workshop-machines",
+  "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/workshop-machines/<int:link_id>/replacement",
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/events/with-room",
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/inventory/import/apply",
   "POST /api/v1/admin/makerspace/<int:makerspace_id>/inventory/import/jobs",
@@ -42608,7 +43434,10 @@
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/day-pass-products/<int:product_id>/archive",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-categories/",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/",
+  "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/<int:template_id>/artwork/",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/<int:template_id>/artwork/<int:artwork_id>/finalize/",
+  "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/<int:template_id>/copy-to-event/",
+  "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-certificate-library/from-event/",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/event-series/",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/events/",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/grafana/test",
@@ -42634,6 +43463,7 @@
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/machine-materials",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/batches",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/consumable-pools",
+  "POST /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/public-printer-queue",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/requests",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/machine-service/typed-manual-usage",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/machine-type-templates",

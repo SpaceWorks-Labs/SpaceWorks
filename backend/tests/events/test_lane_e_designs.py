@@ -219,9 +219,11 @@ def test_stale_editor_account_and_unservable_space_are_rechecked_under_locks(des
     type(editor).objects.filter(pk=editor.pk).update(access_status="active")
     space.archived_at = timezone.now()
     space.save(update_fields=["archived_at"])
-    # Decision 1204: an archived space is unservable, so the grantee holds no standing there either -> 404.
-    with pytest.raises(Http404):
+    from rest_framework.exceptions import NotFound
+    # Admission conceals the archived tenant before taking an event lock.
+    with pytest.raises(NotFound) as refusal:
         save_template(event, actor=editor, parameters={})
+    assert (refusal.value.status_code, refusal.value.get_codes()) == (404, "not_found")
     assert not EventCertificateTemplateRevision.objects.exists()
 
 

@@ -4,7 +4,7 @@ import json
 import pytest
 from rest_framework.exceptions import ValidationError
 
-from tests.census.build_creator_joins_map_census_D01 import build, join_id, passing_observations
+from tests.census.build_creator_joins_map_census_D01 import build, join_id, passing_observations, prune_proven_pins
 from tests.census.creator_observations_census_D01 import current_test, typed_refusal, explicit_batch
 
 pytestmark = [pytest.mark.area_api_contract, pytest.mark.area_platform]
@@ -80,6 +80,25 @@ def test_one_key_and_creator_proof_does_not_discharge_siblings():
     assert len(data["joins"]) == 4
     assert len(data["gaps"]) == 4  # even the credited tuple still needs admission AND last-slot
     assert all(not row["refused"] for identity, row in data["joins"].items() if identity != credited)
+
+
+def test_pruning_removes_only_pins_with_all_proof_phases(tmp_path):
+    complete = join_id(SITE, "analytics_connections", ROOT, "http")
+    incomplete = join_id(SITE, "devices", ROOT, "http")
+    unpinned = join_id(SITE, "boxes", ROOT, "http")
+    gone = join_id(SITE, "old_key", ROOT, "http")
+    log = [line("CJSPY2", observation()), line("CJSPY2", observation(phase="last_slot", refusal=None)),
+           line("CJSPY2", observation(key="devices", phase="admitted", refusal=None)), *complete_reports()]
+    data = build([("passing.log", log)], {SITE: ("analytics_connections", "devices", "boxes")}, lambda _: (ROOT,))
+    path = tmp_path / "open_gaps.json"
+    path.write_text(json.dumps({"pins": {"creator_join_gaps": list(map(json.dumps, (complete, incomplete, gone))),
+                                        "http_boundary_missing": ["untouched"]}}), encoding="utf-8")
+    assert set(data["gaps"]) == {incomplete, unpinned}
+    assert prune_proven_pins(data, path) == 1
+    assert json.loads(path.read_text(encoding="utf-8"))["pins"] == {
+        "creator_join_gaps": list(map(json.dumps, (incomplete, gone))),
+        "http_boundary_missing": ["untouched"],
+    }
 
 
 def test_teardown_failure_invalidates_call_observation():

@@ -26,6 +26,7 @@ from tests.census.reader_keys_census_D13 import BACKEND
 RULES = 'apps/events/services_capability_rules.py'
 TABLE = 'apps/events/services_capabilities.py'
 ROLE = 'apps/events/contributions/role_workflow.py'
+CHECKIN_SYNC = 'apps/events/services_checkin_sync.py'
 BRANCH = ("feature = context.get('feature')", 'if feature:', 'from apps.makerspaces.guards import require_feature',
           'require_feature(target.makerspace, feature)')
 FEATURE_FN = "def _feature(role):\n    return {'mentor': 'events.mentoring', 'volunteer': 'events.volunteering'}.get(role)"
@@ -184,6 +185,15 @@ def _external_uses_closed_command(call, commands):
     )
 
 
+def _closed_checkin_command(path, tree, call, argument, commands):
+    if path != CHECKIN_SYNC:
+        return False
+    function = _enclosing(tree, call)
+    return (function is not None and function.name == 'synchronize'
+            and _value(argument, function, None) == {'services_checkin_sync.synchronize'}
+            and 'services_checkin_sync.synchronize' not in commands)
+
+
 def _routes_closed(commands):
     """Every non-constant command argument is a pinned pass-through; decorated functions never reach `CMDS` or carry `feature`."""
     found, decorated = set(), []
@@ -201,11 +211,14 @@ def _routes_closed(commands):
         for node in ast.walk(tree):
             if isinstance(node, ast.Call):
                 callee = _callee(node)
-                if callee == 'admit_capabilities' and not (len(node.args) > 1 and isinstance(node.args[1], ast.Constant)) and rel != 'apps/events/services_write_boundary.py':
-                    return False
+                if callee == 'admit_capabilities' and rel != 'apps/events/services_write_boundary.py':
+                    command = node.args[1] if len(node.args) > 1 else None
+                    if not isinstance(command, ast.Constant) and not _closed_checkin_command(rel, tree, node, command, commands):
+                        return False
                 for keyword in node.keywords:
                     if keyword.arg in ('command', 'capability_command') and not isinstance(keyword.value, ast.Constant):
-                        found.add((rel, callee, 'command'))
+                        if callee != 'write_boundary' or not _closed_checkin_command(rel, tree, node, keyword.value, commands):
+                            found.add((rel, callee, 'command'))
                     if keyword.arg == 'feature' and callee == 'dict':
                         return False
             if isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Store) and ast.unparse(node.slice) == "'feature'":

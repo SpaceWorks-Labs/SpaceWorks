@@ -1,7 +1,9 @@
 """L17 superadmin capability purge (#128 C-8): per parent, switched off first, re-auth, preview."""
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import connection
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.accounts.models import User
@@ -39,7 +41,13 @@ def test_purging_machines_tobuy_never_deletes_inventory_rows(space):
     with pytest.raises(ValidationError):  # still switched on
         purge_capability(space, "machines.tobuy", root)
     off(space, "machines.tobuy")
-    counts = purge_capability(space, "machines.tobuy", root)
+    with CaptureQueriesContext(connection) as captured:
+        counts = purge_capability(space, "machines.tobuy", root)
+    sql = [query["sql"] for query in captured]
+    fence = next(i for i, stmt in enumerate(sql) if f"pg_advisory_xact_lock_shared(734202, {space.pk})" in stmt)
+    makerspace = next(i for i, stmt in enumerate(sql) if 'FROM "makerspaces_makerspace"' in stmt and "FOR UPDATE" in stmt)
+    actor = next(i for i, stmt in enumerate(sql) if 'FROM "accounts_user"' in stmt and "FOR NO KEY UPDATE" in stmt)
+    assert fence < makerspace < actor
     assert counts == {"to_buy_items": 1}
     assert list(ToBuyItem.objects.filter(makerspace=space).values_list("kind", flat=True)) == ["hardware"]
     row = AuditLog.objects.get(action="makerspace.capability_purged", makerspace=space)

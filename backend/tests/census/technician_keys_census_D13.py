@@ -2,10 +2,10 @@
 
 `send` hands every channel that is neither email nor telegram to `_messaging`. The only caller of `send` is the
 dispatch loop over `_plan`, and `_plan` evaluates `channels.consented(contact, channel)` for EVERY channel it plans
-(a missing one raises `no_consent`). `consented` reads `getattr(contact, f"{channel}_opted_in_at")` for any
-channel that is not email or telegram, so a channel with no such column on the contact row raises before a send.
-The vocabulary is therefore the `<name>_opted_in_at` columns of `TechnicianContact`, minus telegram (routed
-earlier). Each link of that chain is pinned by exact source text, so an edit turns the reader unresolved again.
+(a missing one raises `no_consent`). For messaging, `consented` allows only WhatsApp and SMS and requires a
+matching opt-in timestamp and phone number. The vocabulary is the messaging allowlist, cross-checked against
+the `<name>_opted_in_at` columns of `TechnicianContact` after excluding Telegram. Each link of that chain is
+pinned by exact source text, so an edit turns the reader unresolved again.
 """
 import re
 
@@ -17,7 +17,8 @@ MODEL = 'apps/maintenance/repairs/models_contacts.py'
 ROUTING = ('        if channel == "email":\n            return _email(space, contact, subject, text)\n'
            '        if channel == "telegram":\n            return _telegram(space, contact, text)\n'
            '        return _messaging(space, contact, channel, text, reference)\n')
-CONSENT = '    return bool(getattr(contact, f"{channel}_opted_in_at") and contact.phone)\n'
+CONSENT = ('    return channel in ("whatsapp", "sms") and '
+           'bool(getattr(contact, f"{channel}_opted_in_at") and contact.phone)\n')
 PLAN = ('        missing = [channel for channel in wanted if not channels.consented(contact, channel)]\n'
         '        if missing or not wanted:\n            raise errors.no_consent(')
 LOOP = '            for channel in wanted:\n                with transaction.atomic():\n                    outcome = channels.send('
@@ -35,4 +36,5 @@ def technician_channels():
             return None  # another caller of the repairs transport: its channel vocabulary is unknown
     columns = set(re.findall(r'^    (\w+)_opted_in_at = models\.DateTimeField', (BACKEND / MODEL).read_text(encoding='utf-8'),
                              re.MULTILINE))
-    return (columns - {'telegram'}) or None
+    messaging = columns - {'telegram'}
+    return messaging if messaging == {'sms', 'whatsapp'} else None

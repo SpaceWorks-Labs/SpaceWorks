@@ -59,7 +59,9 @@ def test_beat_slot_runs_scheduled_tasks_from_a_loop_and_never_enables_the_free_p
     command = overlay()["beat"]["command"]
     assert command[:2] == ["--role", "beat"] and command[2:4] == ["sh", "-c"]
     loop = command[4]
-    assert "run_scheduled_tasks --due-only --lane scheduler" in loop and "--lane worker" in loop and "sleep 60" in loop
+    assert "run_scheduled_tasks --due-only --lane scheduler" in loop and "--lane worker" in loop
+    assert 'sleep "$$CRON_INTERVAL_SECONDS"' in loop
+    assert overlay()["beat"]["environment"]["CRON_INTERVAL_SECONDS"] == "60"
     text = OVERLAY.read_text(encoding="utf-8")
     for forbidden in ("SPACEWORKS_DEPLOYMENT_PROFILE", "FREE_TICK", "SPACEWORKS_DEPLOYMENT_MODE", "CLOUD_SCHEDULER: tick"):
         assert forbidden not in text.replace("(decision 43)", ""), forbidden

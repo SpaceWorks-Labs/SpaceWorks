@@ -6,10 +6,12 @@ from types import SimpleNamespace
 import pytest
 from django.utils import timezone
 
-from apps.machines import sessions_device
+from apps.machines import sessions_device, sessions_service, sessions_sweep
 from apps.machines.models import MachineSession, MakerspaceMachineTypePolicy
 from apps.machines.sessions_sweep import due_stop, run_session_sweep
+from apps.makerspaces.models import Makerspace
 from apps.payments.models import Payment
+from tests.lock_order_tracker import track_lock_order
 from tests.machines.eta_helpers import running
 from tests.machines.session_helpers import check_in, features, open_session, session_world
 from tests.rbac_f6_helpers import community_member
@@ -56,10 +58,50 @@ def test_sweep_stops_at_max_length_and_flags():
     w = session_world("sweep-max")
     MakerspaceMachineTypePolicy.objects.create(makerspace=w.space, machine_type=w.kind, session_max_minutes=60)
     row = open_session(w, minutes_ago=150)
-    counts = run_session_sweep()
+    session_table = MachineSession._meta.db_table
+    with track_lock_order(pii=True, extra_levels={session_table: 5}) as traces:
+        counts = run_session_sweep()
+
+    assert [(2, Makerspace._meta.db_table), (5, session_table)] in [
+        [lock for lock in trace if lock[1] in {Makerspace._meta.db_table, session_table}][:2]
+        for trace in traces
+    ]
     row.refresh_from_db()
     assert counts["auto_stopped"] == 1
     assert (row.stop_reason, row.flagged, row.duration_minutes) == ("max_length", True, 60)
+
+
+def test_sweep_rechecks_archive_after_discovering_a_due_session(monkeypatch):
+    w = session_world("sweep-archived")
+    row = open_session(w, minutes_ago=300)
+
+    def archive_after_discovery(session, now):
+        due = due_stop(session, now)
+        assert session.pk == row.pk and due is not None
+        Makerspace.objects.filter(pk=w.space.pk).update(archived_at=now)
+        return due
+
+    monkeypatch.setattr(sessions_sweep, "due_stop", archive_after_discovery)
+    counts = run_session_sweep()
+
+    assert (counts["auto_stopped"], counts["skipped"]) == (0, 1)
+    row.refresh_from_db()
+    assert row.ended_at is None
+
+
+def test_staff_review_locks_makerspace_before_the_session():
+    w = session_world("review-lock-order", billing=False)
+    row = open_session(w, minutes_ago=60)
+    row = sessions_service.stop(row, actor=None, reason="max_length")
+    session_table = MachineSession._meta.db_table
+    with track_lock_order(pii=True, extra_levels={session_table: 5}) as traces:
+        sessions_service.amend(row, w.staff, minutes=30, reason="Correct measured duration")
+        sessions_service.confirm(row, w.staff)
+
+    assert [trace[:4] for trace in traces if (5, session_table) in trace] == [
+        [(0, "pii_global"), (0, f"pii_tenant:{w.space.pk}"), (2, Makerspace._meta.db_table), (5, session_table)],
+    ] * 2
+    assert list(row.amendments.values_list("kind", "minutes")) == [("correct", 30), ("confirm", 30)]
 
 
 def test_sweep_stops_at_check_out():

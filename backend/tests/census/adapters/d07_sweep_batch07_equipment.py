@@ -134,11 +134,11 @@ def assert_control(op, prepared, response, witness, actor):
         assert (data["id"], data["total_quantity"], data["available_quantity"]) == (
             witness.pk, witness.total_quantity + 2, witness.available_quantity + 2)
     elif case == (IMAGE, "POST"):
-        from apps.inventory.public_image_storage import staging_key
+        from tests.census.adapters.d07_sweep_batch06_media import staging_locator
 
         key = data["object_key"]
         assert key.startswith(f"items/{witness.makerspace_id}/") and key.endswith(".png")
-        staged = staging_key(key)
+        _, staged = staging_locator(key)
         assert data.get("fields", {}).get("key") == staged or data["url"].endswith("/" + staged)
     elif case == (IMAGE, "PUT"):
         from apps.inventory.public_image_storage import public_url

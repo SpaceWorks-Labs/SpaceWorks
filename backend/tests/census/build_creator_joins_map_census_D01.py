@@ -1,8 +1,9 @@
 """Build exact creator joins from v2 spy logs; untyped legacy observations earn no credit.
 
-Run from backend/: python tests/census/build_creator_joins_map_census_D01.py <log files>.
+Run from backend/: python tests/census/build_creator_joins_map_census_D01.py [--prune-proven] <log files>.
 Only an observation and passing call from the SAME log AND run may join.
 """
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -77,13 +78,33 @@ def build(logs, live=None, creators=None):
     return out
 
 
-def main(paths):
+def prune_proven_pins(out, path):
+    proven = out["joins"].keys() - out["gaps"].keys()
+    original = path.read_bytes().decode("utf-8")
+    pinned = json.loads(original)["pins"]["creator_join_gaps"]
+    remaining = [entry for entry in pinned if json.loads(entry) not in proven]
+    if remaining != pinned:
+        old = '"creator_join_gaps": ' + json.dumps(pinned)
+        new = '"creator_join_gaps": ' + json.dumps(remaining)
+        assert original.count(old) == 1, "Expected one unchanged creator gap pin list"
+        path.write_bytes(original.replace(old, new, 1).encode("utf-8"))
+    return len(pinned) - len(remaining)
+
+
+def main(paths, *, prune_proven=False):
     logs = [(path, Path(path).read_text(encoding="utf-8", errors="replace").splitlines()) for path in paths]
     out = build(logs)
     target = Path(__file__).with_name("creator_joins_census_D01.json")
     target.write_text(json.dumps(out, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     print("sites", len(out["sites"]), "joins", len(out["joins"]), "gaps", len(out["gaps"]))
+    if prune_proven:
+        pins = target.with_name("open_gaps_census_D01.json")
+        print("removed proven pins", prune_proven_pins(out, pins))
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--prune-proven", action="store_true", help="Remove pins backed by all proof phases")
+    parser.add_argument("logs", nargs="*")
+    args = parser.parse_args()
+    main(args.logs, prune_proven=args.prune_proven)

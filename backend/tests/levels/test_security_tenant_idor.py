@@ -12,7 +12,6 @@ import re
 import uuid
 
 import pytest
-from django.db import transaction
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
@@ -25,6 +24,7 @@ from django.urls import URLPattern, URLResolver, get_resolver
 from tests.accounts.reauth_helpers import force_recent_authenticate
 from tests.api_r2.route_sweep_246 import SKIP_FRAGMENTS, fill, space_routes
 from tests.fixed_roles.helpers import staff_account
+from tests.modules.switch_matrix_object_helpers import rolled_back
 from tests.return_helpers import make_accepted_request, make_product, make_space
 
 pytestmark = pytest.mark.django_db
@@ -86,11 +86,8 @@ def _client(user):
 def _call(client, verb, url):
     from django.core.cache import cache
     cache.clear()  # a throttle answering 429 to one of a pair would look like a difference
-    with transaction.atomic():
-        sid = transaction.savepoint()
-        response = client.get(url) if verb == "get" else getattr(client, verb)(url, {}, format="json")
-        transaction.savepoint_rollback(sid)
-    return response
+    with rolled_back():
+        return client.get(url) if verb == "get" else getattr(client, verb)(url, {}, format="json")
 
 
 def _answer(response):

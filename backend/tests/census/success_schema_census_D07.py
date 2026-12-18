@@ -125,6 +125,9 @@ SETTINGS_FIELDS = {
 
 
 PROJECTED_FIELDS = {
+    ("admin-event-certificate-template", "GET"): ("parameters", "event_version", "own_designs"),
+    ("admin-event-series-detail", "PATCH"): ("series", "created_occurrence_ids", "removed_occurrence_ids",
+                                             "affected_count"),
     # 1273 lane 5: without ?machine_type=3d_printer the report is MachineServiceReportSerializer; the polymorphic union's branches share no field; backend/apps/machines/service_reports_views.py:58-63
     ("admin-makerspace-machine-service-report", "GET"): ("status_totals", "machines", "consumption", "failure_summary"),
     # 1290 sweep: use the normalized template returned by both handlers; backend/apps/events/views_badges.py:35-50
@@ -147,6 +150,13 @@ def selected_success(op, declared):
     # 1290 sweep: no archive query selects the declared JSON bundle; backend/apps/analytics/grafana_api.py:97-115
     # The review-control fakes (test_review_control_census_D07) are bare namespaces without a route name.
     name = getattr(op, "bare_name", None)
+    if op.method == "GET":
+        media = {
+            "admin-event-certificate-template": "application/json",  # No font query selects the layout.
+            "admin-card-design-font-file": "font/ttf",  # Outfit/400 with no coverage query selects bytes.
+        }.get(name)
+        if media is not None and (200, media) in declared:
+            return {(200, media): declared[200, media]}
     # The control player has no linked remote assets. Delete returns the declared
     # 204; a 200 carries the count of remote cleanup failures.
     if (name, op.method) == ("admin-anthias-player", "DELETE") and 200 in declared and 204 in declared:

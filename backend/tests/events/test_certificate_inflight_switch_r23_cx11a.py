@@ -3,6 +3,7 @@ from contextlib import ExitStack, contextmanager
 
 import pytest
 
+from apps.core.lock_order import makerspace_write_boundary
 from apps.events import services_write_boundary
 from apps.events.certificates import library
 from apps.events.models_certificate_templates import EventCertificateArtwork, EventCertificateTemplateRevision
@@ -17,7 +18,8 @@ pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_events]
 
 def disable(world):
     world.space.enabled_features.remove(FEATURE)
-    world.space.save(update_fields=["enabled_features"])
+    with makerspace_write_boundary((world.space.pk,), role="write", pii_tenants=()):
+        world.space.save(update_fields=["enabled_features"])
 
 
 def restore(world):

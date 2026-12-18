@@ -170,15 +170,17 @@ def test_the_connector_is_pinned_outbound_only_and_takes_its_token_from_the_envi
     service = overlay()["services"]["cloudflared"]
     assert re.fullmatch(r"cloudflare/cloudflared:\d{4}\.\d+\.\d+", service["image"])
     assert service["restart"] == "unless-stopped" and "ports" not in service
-    assert service["depends_on"]["caddy"]["condition"] == "service_started"
+    assert service["depends_on"]["caddy"]["condition"] == "service_healthy"
     assert service["environment"]["TUNNEL_TOKEN"].startswith("${CLOUDFLARE_TUNNEL_TOKEN:?")
     assert "--token" not in " ".join(service["command"])  # never on a command line
     assert service["healthcheck"]["test"][0] == "CMD"
 
 
 def test_caddy_serves_plain_http_on_the_private_network_and_still_routes_everything():
-    caddy = overlay()["services"]["caddy"]
+    services = overlay()["services"]
+    caddy = services["caddy"]
     assert caddy["environment"]["PUBLIC_DOMAIN"].startswith("http://")  # explicit scheme: no ACME, no :443
+    assert caddy["ports"] == services["minio"]["ports"] == []
     raw = (ROOT / "docker/compose.cloudflared.yml").read_text(encoding="utf-8")
     assert "ports: !reset []" in raw and 'expose:\n      - "80"' in raw
     # /control/ stays whatever CONTROL_PLANE_PROXY says (the installer and wrapper pin it false).

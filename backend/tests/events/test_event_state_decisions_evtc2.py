@@ -42,9 +42,14 @@ def _item(application):
 def test_preview_writes_nothing_and_stage_then_cancel_apply_in_every_event_state(status):
     space, client, rows, event, application = _world(status)
     kwargs = {"pk": event.pk}
-    preview = send(client, "admin-application-decisions-preview", kwargs, command(0, decisions=[_item(application)]))
+    preview_body = command(0, decisions=[_item(application)])
+    preview = send(client, "admin-application-decisions-preview", kwargs, preview_body)
     assert response_pair(preview) == (200, None), preview.data
     assert set(preview.data) == {"counts", "selection"}
+    # The preview records its response for replay and leaves the decision batch untouched.
+    receipt = model("EventCommandReceipt").objects.get(
+        event=event, actor=rows["role"].member, operation_uuid=preview_body["operation_id"])
+    assert receipt.response_reference == preview.data
     assert not model("ApplicationDecisionBatch").objects.filter(event=event).exists()
     staged = send(client, "admin-application-decisions-stage", kwargs, command(0, decisions=[_item(application)]))
     assert response_pair(staged) == (201, None), staged.data

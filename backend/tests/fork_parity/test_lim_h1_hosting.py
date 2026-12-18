@@ -9,6 +9,7 @@ from apps.hosting_requests import retention, tokens
 from apps.hosting_requests.models import HostingRequest
 from tests.hosting_requests.conftest import managed  # noqa: F401
 from tests.hosting_requests.helpers import OPEN, anonymous, invited_row, last_token, public_row, space
+from tests.tenant_migration.source_gate_helpers import close_gate, make_actor
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("managed")]
 RESEND = "/api/v1/public/hosting/requests/resend-confirmation"
@@ -74,3 +75,25 @@ def test_an_invited_applicant_can_recover_confirmation_after_the_invitation_expi
     assert AuditLog.objects.get(action="hosting_request.link_resent", target_id=str(row.pk)).actor_id is None
     confirmed = anonymous().post(OPEN, {"token": last_token()}, format="json")
     assert (confirmed.status_code, confirmed.data.get("code"), confirmed.data["status"]) == (200, None, "submitted")
+
+
+def test_frozen_inviter_resend_acknowledges_without_rotating_or_emailing(django_capture_on_commit_callbacks):
+    inviter = space("frozen-hosting-inviter")
+    raw, digest = tokens.mint()
+    now = timezone.now()
+    row, _ = invited_row(
+        makerspace=inviter, status="pending_verification", invite_expires_at=now - timedelta(hours=2),
+        verification_expires_at=now - timedelta(hours=1), access_token_digest=digest,
+    )
+    close_gate(inviter, make_actor())
+    client = anonymous()
+    with django_capture_on_commit_callbacks(execute=True):
+        refused = client.post(RESEND, {"token": raw}, format="json")
+        unknown = client.post(RESEND, {"token": "x" * 43}, format="json")
+
+    assert (refused.status_code, refused.data.get("code"), refused.data) == (202, None, unknown.data)
+    assert (unknown.status_code, unknown.data.get("code")) == (202, None)
+    row.refresh_from_db()
+    assert (row.access_token_digest, row.verification_expires_at) == (digest, now - timedelta(hours=1))
+    assert not AuditLog.objects.filter(action="hosting_request.link_resent", target_id=str(row.pk)).exists()
+    assert not mail.outbox

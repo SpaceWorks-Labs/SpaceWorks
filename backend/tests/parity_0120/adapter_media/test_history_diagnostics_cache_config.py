@@ -185,7 +185,8 @@ def test_offline_decisions_are_reconciled_into_the_access_log_idempotently():
                            "allowed": True, "decided_at": int(time.time()) - 600}]}
     first = case["sim"].post("access/offline-decisions", body)
     again = case["sim"].post("access/offline-decisions", body)
-    assert first.data["results"][0]["result"] == "stored" and again.data["results"][0]["result"] == "duplicate"
+    assert first.data["results"][0]["result"] == "stored"
+    assert (first.status_code, again.status_code, again.content) == (200, 200, first.content)
     row = AdapterAccessLog.objects.get(offline=True)
     assert row.allowed is True and row.member_id == member.pk and row.credential_type == "nfc"
     future = {"decisions": [{**body["decisions"][0], "operation_id": str(uuid.uuid4()),

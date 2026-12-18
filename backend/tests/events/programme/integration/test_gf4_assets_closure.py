@@ -64,7 +64,7 @@ def test_print_cleanup_custody_survives_actual_tenant_delete_and_repeats(monkeyp
         assert not connection.in_atomic_block
         calls.append(key)
     monkeypatch.setattr(print_custody.print_storage, "delete", delete)
-    monkeypatch.setattr(print_custody.limits, "free_storage", Mock(side_effect=AssertionError("tenant already absent")))
+    monkeypatch.setattr(print_custody, "release_storage_locked", Mock(side_effect=AssertionError("tenant already absent")))
     assert print_custody.cleanup_receipt(row.pk)
     row.refresh_from_db()
     assert row.released and row.cleaned_at

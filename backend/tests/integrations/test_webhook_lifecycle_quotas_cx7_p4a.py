@@ -27,14 +27,17 @@ def test_webhook_disable_rotate_enable_stays_counted_and_delete_releases_capacit
     detail = reverse("admin-notification-destination-detail", args=[space.pk, row.pk])
     edit = {"channel": "webhook", "label": "Paused", "is_active": False}
     assert caller.put(detail, edit, format="json").status_code == 200
-    before = list(NotificationDestination.objects.order_by("pk").values())
+    before = list(NotificationDestination.objects.filter(makerspace=space).values())
     audits = list(AuditLog.objects.filter(makerspace=space).order_by("pk").values())
-    refused = caller.post(url, {**body, "label": "Excess"}, format="json")
-    assert (refused.status_code, refused.json()["code"]) == (409, "webhook_endpoints_quota_reached")
-    assert list(NotificationDestination.objects.order_by("pk").values()) == before
+    for active in (True, False):
+        refused = caller.post(url, {**body, "label": "Replacement", "is_active": active}, format="json")
+        assert (refused.status_code, refused.json()["code"]) == (409, "webhook_endpoints_quota_reached")
+    assert list(NotificationDestination.objects.filter(makerspace=space).values()) == before
     assert list(AuditLog.objects.filter(makerspace=space).order_by("pk").values()) == audits
     rotated = caller.post(reverse("admin-notification-destination-rotate-secret", args=[space.pk, row.pk]), {}, format="json")
     assert rotated.status_code == 200
+    row.refresh_from_db()
+    assert row.is_active is False
     assert caller.put(detail, {**edit, "is_active": True}, format="json").status_code == 200
     assert NotificationDestination.objects.filter(makerspace=space).count() == 1
     # Worker gate is behavioural: disabling delivery keeps the counted credential.

@@ -168,3 +168,25 @@ def test_validate_receipt_object_sniffs_pdf_and_rejects_html(monkeypatch):
     monkeypatch.setattr("apps.procurement.storage._client", lambda: FakeClient(b"<html>not a receipt</html>"))
     with pytest.raises(ValidationError):
         storage.validate_receipt_object("procurement/1/receipt.pdf")
+
+
+def test_deleting_an_open_to_buy_item_locks_storage_before_the_item(monkeypatch):
+    from apps.makerspaces import limits
+    from tests.lock_order_tracker import track_lock_order
+
+    mock_receipt_storage(monkeypatch)
+    space = make_space("proc-cascade-order")
+    manager = make_inventory_manager("proc-cascade-manager", space)
+    item = ToBuyItem.objects.create(makerspace=space, kind=ToBuyItem.Kind.HARDWARE, name="Crimp tool")
+    receipt = ToBuyReceipt.objects.create(
+        to_buy_item=item, object_key=f"procurement/{space.pk}/receipt.pdf", size_bytes=123,
+    )
+    limits.add_storage(space, 150)
+
+    with track_lock_order(storage=True, extra_levels={ToBuyItem._meta.db_table: 5}) as traces:
+        response = authenticated_client(manager).delete(detail_url(item))
+    assert (response.status_code, response.content) == (204, b"")
+    assert any((5, ToBuyItem._meta.db_table) in trace for trace in traces)
+    assert not ToBuyReceipt.objects.filter(pk=receipt.pk).exists()
+    space.refresh_from_db()
+    assert space.storage_bytes_used == 27

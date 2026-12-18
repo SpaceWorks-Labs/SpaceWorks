@@ -129,6 +129,7 @@ def test_restore_never_brings_staff_roles_back(monkeypatch):
     from django.db import transaction
 
     from apps.accounts.account_restore import restore_locked
+    from apps.accounts.authority_notice_signals import lock_access_user
 
     tenant = f.space()
     make_staff(tenant, username="del-keeper")
@@ -136,7 +137,7 @@ def test_restore_never_brings_staff_roles_back(monkeypatch):
     service.request_deletion(_proven(worker))
     monkeypatch.setattr("apps.accounts.account_restore.matches", lambda user, fingerprint: True)
     with transaction.atomic():
-        restore_locked(User.objects.select_for_update().get(pk=worker.pk), fingerprint="proof",
+        restore_locked(lock_access_user(worker.pk), fingerprint="proof",
                        new_password="Restored-Strong-Passphrase-4821")
     assert User.objects.get(pk=worker.pk).is_active
     assert MakerspaceMembership.staff_tracks.get(user=worker).status == "revoked"

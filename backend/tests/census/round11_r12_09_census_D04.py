@@ -31,7 +31,8 @@ def _accept(invoke, tenant, at, row):
     from rest_framework.exceptions import NotFound
     try:
         invoke(row.token, ["sms"])
-    except NotFound:
+    except NotFound as error:
+        assert (error.status_code, str(error.detail["code"])) == (404, "opt_in_invalid")
         return []
     return [row.pk]
 

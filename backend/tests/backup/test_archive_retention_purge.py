@@ -165,3 +165,33 @@ def test_rollback_cleanup_only_removes_the_exact_retained_source_version_after_s
         "Bucket": settings.AWS_STORAGE_BUCKET_NAME, "Key": "evidence/original",
         "VersionId": "retained-original-version",
     }] if should_delete_version else [])
+
+
+def test_rollback_cleanup_locks_tenant_before_refunding_the_receipt(monkeypatch):
+    from types import SimpleNamespace
+
+    from apps.backup import object_restore
+    from apps.makerspaces import limits
+    from tests.lock_order_tracker import track_lock_order
+    from tests.return_helpers import make_space
+
+    space = make_space("rollback-storage-order")
+    restore = _restore_for(stored_archive())
+    row = RestoreRollbackObject.objects.create(
+        restore=restore, makerspace=space, bucket_kind="private", copy_key="rollback/charged",
+        source_key="evidence/original", expires_at=_past(1), size_bytes=21,
+    )
+    limits.add_storage(space, 30)
+    monkeypatch.setattr(storage, "client", lambda: SimpleNamespace())
+    deleted = []
+    monkeypatch.setattr(object_restore, "delete_all_versions", lambda client, **kwargs: deleted.append(kwargs["key"]))
+
+    table = RestoreRollbackObject._meta.db_table
+    with track_lock_order(storage=True, extra_levels={table: 6}) as traces:
+        assert cleanup_expired_rollback_objects() == 1
+    assert any((6, table) in trace for trace in traces)
+    assert deleted == ["rollback/charged"]
+    assert not RestoreRollbackObject.objects.filter(pk=row.pk).exists()
+    assert AuditLog.objects.filter(makerspace=space, action="backup.rollback_object_pruned").count() == 1
+    space.refresh_from_db()
+    assert space.storage_bytes_used == 9

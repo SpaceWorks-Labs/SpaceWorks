@@ -18,9 +18,10 @@ from django.utils import timezone
 from apps.backup.space_restore_apply import apply_space_restore
 from apps.backup.space_restore_plan import SpaceRestoreError
 from apps.backup.space_restore_preview import compute_preview
+from apps.core.lock_order import lock_makerspace
 from apps.data_export.models import DataExportJob
 from apps.data_export.runner import build_archive
-from apps.makerspaces.models import Makerspace, MakerspaceMembership, MembershipAdditionalRole
+from apps.makerspaces.models import MakerspaceMembership, MembershipAdditionalRole
 from apps.tenant_migration.tenant_dump_source_projection import project_makerspace_source
 from tests.accounts.account_factories import grant_staff_role, make_membership
 from tests.backup.space_restore_helpers import build_space_archive, make_user, seed_space
@@ -51,7 +52,7 @@ def _tracks(space):
 
 def _restore(space, archive):
     with transaction.atomic():
-        return apply_space_restore(Makerspace.objects.select_for_update().get(pk=space.pk), archive)
+        return apply_space_restore(lock_makerspace(space.pk, role="lock_only"), archive)
 
 
 def test_per_space_archive_and_restore_keep_both_tracks(tmp_path):

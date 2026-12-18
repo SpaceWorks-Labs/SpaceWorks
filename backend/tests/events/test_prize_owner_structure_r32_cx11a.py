@@ -115,10 +115,15 @@ def test_tree_search_additional_owner_commands_recheck_addressed_metadata_before
     assert checks[0].lineno < calls(admission, "write_boundary")[0].lineno
     assert checks[-1].lineno < calls(admission, "receipt_model.objects.filter")[0].lineno
     stages = source("staged_forms/transactions.py", "command")
-    checks = calls(stages, "owner_subject")
+    checks = calls(stages, "admit_owner")
     assert len(checks) == 3
-    assert checks[0].lineno < calls(stages, "prepared_keys")[0].lineno
-    assert checks[-1].lineno < calls(stages, "EventCommandReceipt.objects.filter")[0].lineno
+    owner = next(n for n in stages.body if isinstance(n, ast.FunctionDef) and n.name == "admit_owner")
+    assert [ast.unparse(arg) for arg in calls(owner, "owner_subject")[0].args] == ["event", "actor", "action"]
+    predicate = next(n for n in stages.body if isinstance(n, ast.FunctionDef) and n.name == "revalidate")
+    callback = calls(predicate, "admit_owner")[0]
+    early, locked = [check for check in checks if check is not callback]
+    assert early.lineno < calls(stages, "prepared_keys")[0].lineno
+    assert calls(stages, "lock_authority")[0].lineno < locked.lineno < calls(stages, "EventCommandReceipt.objects.filter")[0].lineno
     for name in ("grant_command", "revoke_command"):
         node = source("judging/sponsor_consent_workflow.py", name)
         gate = next(n for n in node.body if isinstance(n, ast.FunctionDef) and n.name == "gate")

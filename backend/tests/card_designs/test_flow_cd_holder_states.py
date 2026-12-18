@@ -3,11 +3,13 @@ a programme card (the only kind with a holder photo upload besides event cards).
 import pytest
 
 from apps.audit.models import AuditLog
-from apps.card_designs import tokens
+from apps.card_designs import email, tokens
+from apps.integrations.models import EmailLog
 from apps.makerspaces import member_card_services
 from apps.makerspaces.models import MakerspaceMembership, MemberCardSettings
 from tests.card_designs.flow_cd_world import build, pair, send
 from tests.l3_local.helpers import issue, member
+from tests.lock_order_tracker import track_lock_order
 
 pytestmark = pytest.mark.django_db
 
@@ -44,13 +46,14 @@ def test_settings_patch_requires_a_valid_card():
 def test_email_me_is_queued_once_for_an_active_card_and_refused_for_a_revoked_one():
     w = _world("cdhs-email")
     active, revoked = _both(w)
-    sent = send(active[1], "member-card-email", active[2], {})
+    with track_lock_order(pii=True) as traces:
+        sent = send(active[1], "member-card-email", active[2], {})
+    assert [(level, label) for level, label in traces[0][:2]] == [(0, "pii_global"), (0, f"pii_tenant:{w.space.pk}")]
     assert pair(sent) == (202, None) and sent.json() == {"queued": True}
     again = send(active[1], "member-card-email", active[2], {})
     assert pair(again) == (400, "invalid")  # the cool-down stamp refuses a repeat
     refused = send(revoked[1], "member-card-email", revoked[2], {})
     assert pair(refused) == (400, "invalid")
-    from apps.integrations.models import EmailLog
     assert EmailLog.objects.filter(source_kind="card_designs.card").count() == 1
 
 
@@ -125,3 +128,15 @@ def test_holder_photo_routes_only_open_for_an_issued_programme_card():
     for method, body in (("post", {"content_type": "image/png"}), ("put", {}), ("delete", {})):
         hidden = send(w.fsm, "member-card-holder-photo", kw(revoked), body, method)
         assert pair(hidden) == (404, "not_found")
+
+
+def test_deferred_card_email_fences_before_reserving_the_log():
+    w = _world("cdhs-deferred-lock")
+    with track_lock_order(pii=True) as traces:
+        log = email._queue_card_email("member_card", w.card)
+    assert traces[0][:2] == [(0, "pii_global"), (0, f"pii_tenant:{w.space.pk}")]
+    # EmailLog now stores the source primary key as an integer.
+    log.refresh_from_db()
+    assert (log.makerspace_id, log.source_kind, log.source_id, log.status) == (
+        w.space.pk, "card_designs.card", w.card.pk, EmailLog.Status.PENDING,
+    )

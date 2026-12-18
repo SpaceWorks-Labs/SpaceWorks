@@ -89,3 +89,18 @@ def test_cross_makerspace_rebind_rejects_asset_source_qr():
     assert qr.makerspace_id == source_space.id
     assert qr.target_type == QrCode.TargetType.ASSET
     assert qr.target_id == source_asset.id
+
+
+def test_asset_rebind_missing_destination_outside_advisory_key_range():
+    space = make_space("qr-rebind-missing-destination")
+    actor = make_user("qr-rebind-missing-admin", role=User.Role.SUPERADMIN, access_status=User.AccessStatus.ACTIVE)
+    asset = InventoryAsset.objects.create(makerspace=space, product=make_product(space), asset_tag="MISSING-DEST")
+    qr = QrCode.objects.create(makerspace=space, target_type=QrCode.TargetType.ASSET, target_id=asset.pk)
+    response = authenticated_client(actor).post(f"/api/v1/admin/qr/{qr.pk}/rebind-target", {
+        "target_type": "asset", "target_id": asset.pk, "destination_makerspace_id": 2_147_483_648,
+    }, format="json")
+
+    assert (response.status_code, response.json()["code"]) == (404, "not_found")
+    asset.refresh_from_db()
+    qr.refresh_from_db()
+    assert (asset.makerspace_id, qr.makerspace_id, qr.target_id) == (space.pk, space.pk, asset.pk)

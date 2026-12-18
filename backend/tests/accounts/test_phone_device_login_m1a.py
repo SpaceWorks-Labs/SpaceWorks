@@ -11,7 +11,6 @@ from apps.accounts.attestation import AttestationRejected, AttestationUnavailabl
 from apps.accounts.mfa_crypto import totp
 from apps.accounts.models import DeviceGrant
 from apps.accounts.models_phone import PhoneVerificationChallenge
-from apps.accounts.services_phone import MAX_FAILED_ATTEMPTS
 from tests.accounts.mfa_helpers import enrolled
 from tests.accounts.native_helpers_m1d import configure_apple, mock_attestation
 from tests.accounts.test_phone_auth_p8 import (
@@ -21,6 +20,7 @@ from tests.accounts.test_phone_auth_p8 import (
 from tests.accounts.test_social_first_grant import issue_challenge
 from tests.fixed_roles.helpers import assign_builtin_roles
 from tests.return_helpers import make_space
+from apps.accounts.constants import VERIFICATION_CHALLENGE_MAX_ATTEMPTS
 
 pytestmark = pytest.mark.django_db
 
@@ -117,7 +117,7 @@ def test_wrong_codes_commit_attempts_before_attestation_and_exhaust_the_cap(
     verifier = Mock(side_effect=AttestationRejected("bad attestation"))
     monkeypatch.setattr("apps.accounts.services_phone_device.verify_attestation", verifier)
     otp = PhoneVerificationChallenge.objects.get(user=user)
-    for attempt in range(1, MAX_FAILED_ATTEMPTS + 1):
+    for attempt in range(1, VERIFICATION_CHALLENGE_MAX_ATTEMPTS + 1):
         assert confirm_device(APIClient(), challenge, wrong_code).status_code == 400
         otp.refresh_from_db()
         assert otp.failed_attempts == attempt

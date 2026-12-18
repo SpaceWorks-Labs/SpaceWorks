@@ -175,15 +175,97 @@ def test_cross_makerspace_asset_move_uses_explicit_destination_product():
     assert explicit_product.total_quantity == 4
 
 
-def test_cross_makerspace_asset_move_non_superadmin_is_denied():
+def test_cross_makerspace_asset_move_non_superadmin_is_denied_before_locking(monkeypatch):
+    from apps.core import lock_order
+
     source, dest, _, _, asset, qr = _move_setup("asset-move-denied")
     actor = make_member("asset-move-denied-manager", source)
     make_member("asset-move-denied-manager-dest", dest)
 
+    def lock_before_authorization(*args, **kwargs):
+        pytest.fail("An unauthorized transfer tried to lock a makerspace")
+
+    monkeypatch.setattr(lock_order, "_acquire_rows", lock_before_authorization)
     response = _move_response(actor, qr, _move_payload(asset, dest))
 
-    assert response.status_code == 403
+    assert (response.status_code, response.data["code"]) == (403, "permission_denied")
     asset.refresh_from_db()
     qr.refresh_from_db()
     assert asset.makerspace_id == source.id
     assert qr.makerspace_id == source.id
+
+
+def test_cross_makerspace_asset_move_rechecks_destination_authority(monkeypatch):
+    from apps.accounts import rbac
+    from apps.core import lock_order
+
+    source, dest, actor, _, asset, qr = _move_setup("asset-move-revoked")
+    can = rbac.can
+    lock = lock_order._acquire_rows
+    checks = []
+
+    def check(actor, action, makerspace_id=None):
+        if action == rbac.Action.TRANSFER_STOCK:
+            checks.append(makerspace_id)
+            if makerspace_id == dest.pk and "locked" in checks:
+                return False
+        return can(actor, action, makerspace_id)
+
+    def lock_spaces(rows, *, writes, **kwargs):
+        if set(writes) == {source.pk, dest.pk}:
+            checks.append("locked")
+        return lock(rows, writes=writes, **kwargs)
+
+    monkeypatch.setattr(rbac, "can", check)
+    monkeypatch.setattr(lock_order, "_acquire_rows", lock_spaces)
+    response = _move_response(actor, qr, _move_payload(asset, dest))
+
+    assert (response.status_code, response.data["code"]) == (403, "permission_denied")
+    assert checks == [source.pk, dest.pk, "locked", source.pk, dest.pk]
+    asset.refresh_from_db()
+    qr.refresh_from_db()
+    assert (asset.makerspace_id, qr.makerspace_id) == (source.pk, source.pk)
+
+
+@pytest.mark.parametrize("revoke_after_lock", [False, True])
+def test_cross_makerspace_product_rebind_checks_transfer_authority(monkeypatch, revoke_after_lock):
+    from apps.accounts import rbac
+    from apps.core import lock_order
+
+    source, dest = make_space("product-rebind-source"), make_space("product-rebind-dest")
+    product, target = make_product(source), make_product(dest)
+    if revoke_after_lock:
+        actor = make_user("product-rebind-admin", role=User.Role.SUPERADMIN, access_status=User.AccessStatus.ACTIVE)
+    else:
+        actor = make_member("product-rebind-manager", source, MakerspaceMembership.Role.INVENTORY_MANAGER)
+        MakerspaceMembership.staff_tracks.create(
+            user=actor, makerspace=dest, track="staff", role=MakerspaceMembership.Role.INVENTORY_MANAGER,
+            assigned_role=dest.roles.get(slug="inventory_manager"),
+        )
+    qr = QrCode.objects.create(makerspace=source, target_type=QrCode.TargetType.PRODUCT,
+                              target_id=product.pk, created_by=actor)
+    can = rbac.can
+    lock = lock_order._acquire_rows
+    checks = []
+
+    def check(actor, action, makerspace_id=None):
+        if action == rbac.Action.TRANSFER_STOCK:
+            checks.append(makerspace_id)
+            if makerspace_id == dest.pk and "locked" in checks:
+                return False
+        return can(actor, action, makerspace_id)
+
+    def lock_spaces(rows, *, writes, **kwargs):
+        if writes:
+            assert revoke_after_lock, "Unauthorized product rebind tried to lock a makerspace"
+            checks.append("locked")
+        return lock(rows, writes=writes, **kwargs)
+
+    monkeypatch.setattr(rbac, "can", check)
+    monkeypatch.setattr(lock_order, "_acquire_rows", lock_spaces)
+    response = _move_response(actor, qr, {"target_type": QrCode.TargetType.PRODUCT, "target_id": target.pk})
+
+    assert (response.status_code, response.data["code"]) == (403, "permission_denied")
+    assert checks == ([source.pk, dest.pk, "locked", source.pk, dest.pk] if revoke_after_lock else [source.pk])
+    qr.refresh_from_db()
+    assert (qr.makerspace_id, qr.target_id) == (source.pk, product.pk)

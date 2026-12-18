@@ -45,6 +45,27 @@ def test_a_valid_state_completes_the_install_without_any_session(chat, monkeypat
     assert _post(c.space.pk, state).status_code == 400  # single use: the consumed state is refused
 
 
+def test_browser_return_cannot_consume_install_state_in_a_read_only_space(chat, monkeypatch):
+    from apps.space_controls.models import SpaceControlState
+
+    c = chat("slack")
+    row, state = _install_state(c)
+    SpaceControlState.objects.update_or_create(makerspace=c.space, defaults={
+        "read_only_at": timezone.now(), "read_only_source": SpaceControlState.ReadOnlySource.MANUAL,
+    })
+    provider = Mock(side_effect=AssertionError("read-only installation reached the provider"))
+    monkeypatch.setattr("apps.integrations.notification_slack.api", provider)
+    response = APIClient().get(URL.format(id=c.space.pk), {"state": state, "code": "provider-code"})
+
+    assert (response.status_code, response.json()["code"]) == (423, "space_read_only")
+    provider.assert_not_called()
+    row.refresh_from_db()
+    assert row.consumed_at is None
+    snapshot = (c.config.generation, c.config.integration_identity, c.config.credentials)
+    c.config.refresh_from_db()
+    assert (c.config.generation, c.config.integration_identity, c.config.credentials) == snapshot
+
+
 def test_tampered_expired_and_other_space_states_are_refused_identically(chat, monkeypatch):
     c = chat("slack")
     _provider(monkeypatch)

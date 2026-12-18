@@ -52,7 +52,11 @@ def test_staff_picker_ignores_null_members_but_excludes_registered_accounts(null
         email="historical@example.test", phone="12345678",
     )
     if former:
-        former.delete()
+        from django.db import transaction
+
+        with transaction.atomic():
+            type(former).objects.select_for_update().get(pk=former.pk)
+            former.delete()
     historical.refresh_from_db()
     assert historical.member_id is None
 

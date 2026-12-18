@@ -7,7 +7,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIClient
 
 from apps.bookings.models import BookableSpace
-from apps.bookings.organization_booking import _validated
+from apps.bookings.organization_booking import FEATURE as ORGANIZATION_BOOKINGS, validate_organization_contact
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
 from apps.makerspaces.public_page_access import canonical_url
 from apps.makerspaces.space_kind import apply_kind_defaults
@@ -15,6 +15,15 @@ from apps.organizations.models import OrganizationMakerspace
 from tests.makerspaces.space_pack_helpers import person
 from tests.makerspaces.test_membership_j1 import member_role, user
 from tests.parity_0120.o_b6.helpers import workspace
+
+
+def _validated(room, organization, contact):
+    # Validation now also refuses when organization bookings are off (line-bookings); these
+    # tests are about who may be the contact, so the feature is switched on for the room's space.
+    space = room.makerspace
+    space.enabled_features = sorted(set(space.enabled_features) | {ORGANIZATION_BOOKINGS})
+    space.save(update_fields=["enabled_features"])
+    validate_organization_contact(room, organization, contact)
 
 pytestmark = pytest.mark.django_db
 

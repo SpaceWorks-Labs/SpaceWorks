@@ -31,7 +31,7 @@ def test_expired_print_cleanup_survives_module_disable_and_migrated_source_witho
         calls.append(key)
     free = Mock()
     monkeypatch.setattr(print_cleanup.print_storage, "delete", delete)
-    monkeypatch.setattr(print_cleanup.limits, "free_storage", free)
+    monkeypatch.setattr(print_cleanup, "release_storage_locked", free)
     assert print_cleanup.cleanup_job(job.pk)
     assert print_cleanup.cleanup_job(job.pk)
     assert calls == [job.object_key, job.object_key]

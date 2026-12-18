@@ -125,3 +125,26 @@ def test_purge_requires_recorded_project_and_independently_local_volumes(tmp_pat
     if case == "project":
         assert not calls
     assert (tmp_path / "setup.sh").exists()
+
+
+@pytest.mark.skipif(not BASH, reason="requires Bash")
+@pytest.mark.parametrize(("profiles", "expected"), [
+    ("clamav", ["/repo/docker-compose.scanner.yml", "-clamav"]),
+    ("debug,clamav", ["/repo/docker-compose.scanner.yml", "-clamav"]),
+    ("scanner-clamav", []),
+    ("", []),
+])
+def test_compose_wrapper_selects_the_scanner_overlay_for_the_saved_profile(tmp_path, profiles, expected):
+    (tmp_path / ".env").write_text(f"COMPOSE_PROFILES={profiles}\n", encoding="utf-8")
+    result = subprocess.run([BASH, "-c", """set -euo pipefail
+source "$HELPER"
+COMPOSE_FILES=()
+append_deployment_layers none /repo
+for file in "${COMPOSE_FILES[@]}"; do printf '%s\n' "$file"; done
+if [[ -n "$DEPLOYMENT_SUFFIX" ]]; then printf '%s\n' "$DEPLOYMENT_SUFFIX"; fi
+"""], env={**os.environ, "ROOT": tmp_path.as_posix(),
+            "STATIC_ENV": (tmp_path / ".env").as_posix(),
+            "HELPER": (ROOT / "scripts/compose-deployment.sh").as_posix()},
+        capture_output=True, text=True, timeout=10)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == expected

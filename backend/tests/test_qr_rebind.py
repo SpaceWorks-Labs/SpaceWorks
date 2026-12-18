@@ -14,6 +14,7 @@ from apps.inventory.models import TrackingMode
 from apps.makerspaces.models import MakerspaceMembership
 from apps.presence import services as presence
 from tests.return_helpers import authenticated_client, make_member, make_product, make_space, make_user
+from tests.tenant_rls.conftest import probe  # noqa: F401  (enforced RLS fixture)
 
 pytestmark = pytest.mark.django_db
 
@@ -96,7 +97,13 @@ def test_rebind_rejects_overlong_new_name():
     assert qr.target_id == source.id  # unchanged
 
 
-def test_cross_makerspace_rebind_by_superadmin_moves_qr_and_renames_target():
+@pytest.mark.django_db(transaction=True)
+def test_cross_makerspace_rebind_by_superadmin_moves_qr_and_renames_target(probe):
+    from django.db import connection
+    from apps.tenant_rls.context import tenant_context
+    from apps.tenant_rls.role_contract import statement_mode
+
+    assert not probe.failed and statement_mode(connection) == "enforce"
     source_space = make_space("qr-rebind-cross-source")
     destination_space = make_space("qr-rebind-cross-dest")
     actor = make_user(
@@ -108,13 +115,15 @@ def test_cross_makerspace_rebind_by_superadmin_moves_qr_and_renames_target():
     target = make_product(destination_space, name="Destination Product")
     qr = _qr(source, actor)
 
-    response = authenticated_client(actor).post(
-        f"/api/v1/admin/qr/{qr.id}/rebind-target",
-        _rebind_payload(target, "Moved Product"),
-        format="json",
-    )
+    with tenant_context(source_space.pk, label="tests.qr_source"):
+        assert not type(target).objects.filter(pk=target.pk).exists()
+        response = authenticated_client(actor).post(
+            f"/api/v1/admin/qr/{qr.id}/rebind-target",
+            _rebind_payload(target, "Moved Product"),
+            format="json",
+        )
 
-    assert response.status_code == 200
+    assert (response.status_code, response.json().get("code")) == (200, None)
     qr.refresh_from_db()
     target.refresh_from_db()
     assert qr.makerspace_id == destination_space.id
@@ -122,6 +131,50 @@ def test_cross_makerspace_rebind_by_superadmin_moves_qr_and_renames_target():
     assert target.name == "Moved Product"
     assert response.data["qr"]["makerspace"] == destination_space.id
     assert QrScanEvent.objects.get(qr_code=qr).makerspace_id == destination_space.id
+
+
+@pytest.mark.django_db(transaction=True)
+def test_cross_makerspace_rebind_refuses_quiesced_destination_before_row_locks(monkeypatch, probe):
+    from datetime import timedelta
+
+    from django.db import connection
+    from django.utils import timezone
+
+    from apps.core import lock_order
+    from apps.tenant_migration.models_source_gate import SourceMigrationGate
+    from apps.tenant_rls.context import tenant_context
+    from apps.tenant_rls.role_contract import statement_mode
+
+    assert not probe.failed and statement_mode(connection) == "enforce"
+    source_space = make_space("qr-rebind-open-source")
+    destination_space = make_space("qr-rebind-quiesced-dest")
+    actor = make_user("qr-rebind-gated-superadmin", role=User.Role.SUPERADMIN, access_status=User.AccessStatus.ACTIVE)
+    source = make_product(source_space, name="Source Product")
+    target = make_product(destination_space, name="Destination Product")
+    qr = _qr(source, actor)
+    now = timezone.now()
+    SourceMigrationGate.objects.update_or_create(makerspace=destination_space, defaults={
+        "state": SourceMigrationGate.State.QUIESCED, "owner_id": SourceMigrationGate.new_owner_id(),
+        "heartbeat_at": now, "lease_expires_at": now + timedelta(hours=1),
+    })
+    lock = lock_order.lock_makerspace_rows
+
+    def refuse_unexpected_lock(ids, **kwargs):
+        assert set(ids) != {source_space.pk, destination_space.pk}, "The frozen destination reached row locking"
+        return lock(ids, **kwargs)
+
+    monkeypatch.setattr(lock_order, "lock_makerspace_rows", refuse_unexpected_lock)
+    with tenant_context(source_space.pk, label="tests.qr_source"):
+        assert not type(target).objects.filter(pk=target.pk).exists()
+        response = authenticated_client(actor).post(f"/api/v1/admin/qr/{qr.pk}/rebind-target",
+                                                   _rebind_payload(target, "Moved Product"), format="json")
+
+    assert (response.status_code, response.json()["code"]) == (423, "tenant_migration_quiesced")
+    qr.refresh_from_db()
+    target.refresh_from_db()
+    assert (qr.makerspace_id, qr.target_id) == (source_space.pk, source.pk)
+    assert target.name == "Destination Product"
+    assert not QrScanEvent.objects.filter(qr_code=qr).exists()
 
 
 def test_cross_makerspace_rebind_by_non_superadmin_manager_is_denied():

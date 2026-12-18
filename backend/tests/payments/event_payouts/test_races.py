@@ -10,8 +10,8 @@ from types import SimpleNamespace
 from uuid import uuid4
 import pytest
 from django.db import close_old_connections, connection, transaction, connections
+from apps.core.lock_order import lock_domain_parent
 from apps.events.models import Event
-from apps.makerspaces.models import Makerspace
 from apps.payments.event_payouts import coordination, obligation_workflow, payout_workflow
 from apps.payments.event_payouts.decision_workflow import create_locked
 from apps.payments.event_payouts.errors import PayoutError
@@ -30,8 +30,8 @@ def attached_prefix(finance_bundle, monkeypatch):
     b = finance_bundle
     class Prefix:
         def lock_before_obligation(self, *, request, seed):
-            Event.objects.select_for_update().get(pk=b.event.pk)
-            space = Makerspace.objects.select_for_update().get(pk=b.space.pk)
+            event = lock_domain_parent((b.space.pk,), Event.objects.all(), role="lock_only", strength="update").get(pk=b.event.pk)
+            space = event.makerspace
             return space, lock_finance_authority(request.user, space)
 
         def recheck_locked(self, *, obligation, expected_pool_version):

@@ -8,7 +8,7 @@ def call(case, name, args=(), body=None, method="POST", sim=None):
     """One signed adapter request to ``reverse(name, args)``. POST sends ``{}`` when no body is given, like ``SimAdapter.post``."""
     sim = sim or case["sim"]
     target = reverse(name, args=list(args))
-    if method == "POST":
+    if body is not None or method == "POST":
         raw = json.dumps({} if body is None else body, separators=(",", ":")).encode()
     else:
         raw = b""

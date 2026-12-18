@@ -1,17 +1,17 @@
-"""Ledger settlement must not implicitly acquire admission's makerspace lock."""
+"""Ledger settlement locks its tenant before a payment scoped to that tenant."""
 
 from threading import Event, Thread
 from types import SimpleNamespace
 
 import pytest
-from django.db import close_old_connections, transaction, connection, connections
+from django.db import OperationalError, close_old_connections, transaction, connection, connections
 
-from apps.makerspaces.models import Makerspace
+from apps.core.lock_order import lock_makerspace
 from apps.payments import reconciliation
 from apps.payments import services_checkout
 from apps.payments.models import Payment
 from tests.payments.test_admission_settlement import admission_charge
-from tests.return_helpers import settlement_details
+from tests.return_helpers import make_space, settlement_details
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -28,8 +28,9 @@ def test_checkout_reexport_preserves_scheduled_checkout_patch(monkeypatch):
     assert calls == [(123, None)]
 
 
-def test_offline_settlement_leaves_joined_makerspace_unlocked(monkeypatch):
-    space, manager, request, payment = admission_charge()
+def test_offline_settlement_serializes_on_its_makerspace_only(monkeypatch):
+    space, manager, _, payment = admission_charge()
+    other_space = make_space("unrelated-settlement-lock")
     payment_locked = Event()
     release_payment = Event()
     results = {}
@@ -61,14 +62,17 @@ def test_offline_settlement_leaves_joined_makerspace_unlocked(monkeypatch):
         finally:
             connections.close_all()
 
-    worker = Thread(target=settle)
+    worker = Thread(target=settle, daemon=True)
     worker.start()
     try:
         assert payment_locked.wait(10)
+        # Receipt numbering and write admission serialize on this makerspace.
+        with pytest.raises(OperationalError) as blocked, transaction.atomic():
+            lock_makerspace(space.pk, role="lock_only", nowait=True)
+        driver_error = blocked.value.__cause__
+        assert (getattr(driver_error, "sqlstate", None) or driver_error.pgcode) == "55P03"
         with transaction.atomic():
-            # A generic FOR UPDATE on the payment's select_related join would lock
-            # Makerspace too. NOWAIT proves that the admission lock remains available.
-            Makerspace.objects.select_for_update(nowait=True).get(pk=space.pk)
+            lock_makerspace(other_space.pk, role="lock_only", nowait=True)
     finally:
         release_payment.set()
         worker.join(10)

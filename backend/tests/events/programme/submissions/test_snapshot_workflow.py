@@ -12,6 +12,7 @@ from django.apps import apps
 from django.db import transaction, DatabaseError
 from django.utils import timezone
 
+from apps.core.lock_order import lock_domain_parent
 from apps.events.models import Event
 from apps.events.submissions import ports
 from apps.events.submissions.errors import SubmissionError
@@ -42,7 +43,8 @@ def domain(monkeypatch):
             from apps.events.services_capabilities import admit_capabilities
             admit_capabilities(event, "submissions.boundary_runtime.locked", revalidate=lambda fresh: None)
             with transaction.atomic():
-                locked = Event.objects.select_for_update().get(pk=event.pk)
+                rows = lock_domain_parent((event.makerspace_id,), Event.objects.all(), role="lock_only", strength="update")
+                locked = rows.get(pk=event.pk)
                 yield SubmissionContext(event=locked, team_id=team.pk, member_ids=(user.pk,), leader_id=user.pk,
                     deadline=event.ends_at, late_policy="reject")
         def receipt(self, *, event_id, actor_id, operation_id, digest):

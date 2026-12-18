@@ -58,7 +58,11 @@ def test_offline_sync_repeats_lease_and_current_source_at_receipt_admission(
             role(world, "inventory_manager")
         else:
             StationCredential.objects.filter(pk=credential_row.pk).update(is_enabled=False)
-        before = frozen(world)
+        # The callback runs under dispatch RLS. Take both digests with the
+        # same visibility so the complete payments and ledger comparison holds.
+        from apps.tenant_rls.context import bind
+        with bind(None):
+            before = frozen(world)
         with monkeypatch.context() as blocked:
             calls = block_all_preparation(blocked)
             seen.append((before, calls))

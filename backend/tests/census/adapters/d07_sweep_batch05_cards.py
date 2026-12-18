@@ -166,13 +166,16 @@ def staged_photo(card, objects):
 
 def cutout(world, card, method, objects, *, kind="event_card"):
     # 1290 sweep: attach the original, configure a local eraser, and run the real worker before selecting or deleting its result; backend/apps/card_designs/cutouts.py:91-122,177-249 and image_adapter/provider.py:76-114
+    from apps.accounts.models import User
     from apps.card_designs import cutouts, photos
+    from apps.card_designs.holders import registered
     from apps.card_designs.image_adapter import provider
     from tests.census.adapters.d07_factory import public_dns
     from tests.census.adapters.d07_state_builders import png_bytes
 
     # 1290 sweep: use the same photo lifecycle for the actual holder kind; backend/apps/card_designs/views_cutout.py:92-104
-    card = photos.finalize(world.actor, kind, card, object_key=staged_photo(card, objects), consent=True)
+    holder = User.objects.get(pk=registered()[kind].account_id(card))
+    card = photos.finalize(holder, kind, card, object_key=staged_photo(card, objects), consent=True)
     row = provider.space_row(world.space, create=True)
     with patch("socket.getaddrinfo", side_effect=public_dns):
         provider.save(world.actor, row, {"provider_url": "https://eraser.example.test", "secret": "d07-fixture-secret"},

@@ -68,11 +68,24 @@ def test_failure_is_retryable_and_successful_work_is_not_replayed(settings, monk
     first, status = tick_service.run_tick()
     assert status == 503
     assert first["completed"] == 1 and first["failed"] == 1
+    assert first["reasons"] == {"chunk_failed": 1}
+    state = journal.model("CloudTaskState").objects.get(key=tasks[1].key)
+    assert state.status == "failed"
+    assert state.failure_code == "chunk_failed"
+    assert state.next_due_at > timezone.now()
+
     second, status = tick_service.run_tick()
-    assert status == 503
-    assert second["reasons"]["operator_reconciliation_required"] == 1
+    assert status == 200
+    assert second["reasons"] == {}
     assert success.call_count == failing.call_count == 1
-    assert "secret" not in str(first) + str(second)
+
+    journal.model("CloudTaskState").objects.filter(pk=state.pk).update(next_due_at=timezone.now())
+    third, status = tick_service.run_tick()
+    assert status == 503
+    assert third["reasons"] == {"chunk_failed": 1}
+    assert success.call_count == 1
+    assert failing.call_count == 2
+    assert "secret" not in str(first) + str(second) + str(third)
 
 
 @pytest.mark.django_db(transaction=True)

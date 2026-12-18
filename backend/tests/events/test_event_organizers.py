@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 import pytest
+from cryptography.fernet import Fernet
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -11,6 +12,7 @@ from apps.events import notification_envelopes, notifications
 from apps.events.models import Event, EventOrganizer, EventRegistration
 from apps.events.serializers_collaborators import CollaborativeEventSerializer
 from apps.events.serializers_public import PublicEventSerializer
+from apps.integrations import fanout_jobs
 from apps.integrations.models_contract import NotificationEnvelope
 from apps.makerspaces import lifecycle
 from apps.makerspaces.models import Makerspace
@@ -21,6 +23,7 @@ from apps.organizations.models import (
     OrganizationMembership,
 )
 from tests.events.collab_helpers import make_staff
+from tests.lock_order_tracker import track_lock_order
 
 
 pytestmark = pytest.mark.django_db
@@ -394,3 +397,335 @@ def test_a_deactivated_organization_stops_receiving_registration_notifications(m
     assert set(NotificationEnvelope.objects.filter(
         source_kind="events.lifecycle", source_id=f"r{later.pk}", audience="staff",
     ).values_list("makerspace_id", "recipient_id")) == {(venue.pk, venue_staff.pk)}
+
+
+@pytest.mark.django_db(transaction=True)
+def test_reciprocal_organizer_workers_lock_all_fences_before_the_first_makerspace(monkeypatch, settings):
+    settings.PII_ENCRYPTION_ENABLED = False
+    settings.PII_KEY_BROKER = "local"
+    settings.PII_MASTER_KEY = Fernet.generate_key().decode()
+    first, second = make_space("ordered-first"), make_space("ordered-second")
+    staff = {space.pk: make_staff(space).pk for space in (first, second)}
+    monkeypatch.setattr(notifications, "notify_lifecycle", lambda *args, **kwargs: None)
+    monkeypatch.setattr("apps.integrations.notification_outbox.enqueue", lambda *args: None)
+    for venue, organizer_space in ((second, first), (first, second)):
+        settings.PII_ENCRYPTION_ENABLED = False
+        event = make_event(venue)
+        organization = make_org(f"organizer-{venue.pk}")
+        EventOrganizer.objects.create(event=event, organization=organization)
+        link(organization, organizer_space)
+        registration = EventRegistration.objects.create(event=event, name="Guest", email="guest@example.test", phone="1")
+        job = fanout_jobs.enqueue_job(venue, "apps.events.notifications.notify_event_lifecycle",
+            (event, "registration_created", registration.pk), {}, feature="events", event="registration_created",
+            key=f"ordered-{event.pk}")
+        settings.PII_ENCRYPTION_ENABLED = True
+        with track_lock_order(pii=True) as traces:
+            assert fanout_jobs.run(job) is True
+        assert any(trace[:4] == [(0, "pii_global"), (0, f"pii_tenant:{first.pk}"),
+                                 (0, f"pii_tenant:{second.pk}"), (2, Makerspace._meta.db_table)]
+                   for trace in traces)
+        rows = NotificationEnvelope.objects.filter(
+            source_kind="events.lifecycle", source_id=f"r{registration.pk}", event="registration_created",
+        )
+        assert set(rows.values_list("makerspace_id", "recipient_id", "audience")) == {
+            (space_id, user_id, "staff") for space_id, user_id in staff.items()
+        }
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("start", ["inline", "inline_encrypted", "dropped_callback", "admission_failure",
+                                  "frozen_destination", "key_broker_failure", "personal_persistence_failure"])
+def test_registration_fanout_reopens_event_admission(monkeypatch, settings, start):
+    from contextlib import nullcontext
+
+    from django.db import transaction
+
+    from apps.audit.models import AuditLog
+    from apps.encryption.brokers.local import LocalMasterKeyBroker
+    from apps.encryption.crypto import PiiKeyUnavailable
+    from apps.encryption.events_admission import EventsAdmissionRequired
+    from apps.integrations.models_cutover import NotificationCutover
+    from apps.integrations.notification_tasks import sweep_notification_outbox
+    from apps.tenant_migration.models_source_gate import SourceMigrationGate
+    from tests.encryption.conftest import enabled_encryption
+    from tests.events.checkin_helpers import make_member
+
+    settings.CELERY_TASK_ALWAYS_EAGER = True
+    settings.NOTIFICATION_FANOUT_VIA_CELERY = False
+    settings.PII_ENCRYPTION_ENABLED = False
+    NotificationCutover.objects.update_or_create(pk=1, defaults={
+        "route": "canonical", "sending_enabled": True, "activated_at": timezone.now(),
+    })
+    venue, partner = make_space("recover-fanout-venue"), make_space("recover-fanout-partner")
+    event = make_event(venue)
+    org = make_org("recover-fanout-organizer")
+    EventOrganizer.objects.create(event=event, organization=org)
+    link(org, partner)
+    expected = {(space.pk, make_staff(space).pk) for space in (venue, partner)}
+    member = make_member(venue)
+    url = reverse("public-event-register", kwargs={"makerspace_slug": venue.slug, "public_token": event.public_token})
+    rendered_rooms = set()
+    schedule_room = notifications.notify_lifecycle
+
+    def capture_room(space, *, build, **kwargs):
+        assert build().context["registration"].name == "Ada Lovelace"
+        rendered_rooms.add(space.pk)
+        if start in {"inline_encrypted", "key_broker_failure", "personal_persistence_failure"}:
+            return schedule_room(space, build=build, **kwargs)
+
+    monkeypatch.setattr(notifications, "notify_lifecycle", capture_room)
+    monkeypatch.setattr("apps.integrations.notification_outbox.enqueue", lambda *args: None)
+    monkeypatch.setattr("apps.integrations.notification_legacy.dispatch", lambda *args, **kwargs: None)
+    encrypted = start in {"inline_encrypted", "key_broker_failure", "personal_persistence_failure"}
+    encryption = enabled_encryption() if encrypted else nullcontext()
+    with encryption:
+        gate = None
+        with monkeypatch.context() as dropped:
+            if start == "dropped_callback":
+                dropped.setattr(transaction, "on_commit", lambda *args, **kwargs: None)
+            elif start == "admission_failure":
+                staff_envelopes = notification_envelopes.staff_envelopes
+
+                def refuse_partner(space, *args):
+                    if space.pk == partner.pk:
+                        raise EventsAdmissionRequired()
+                    return staff_envelopes(space, *args)
+
+                dropped.setattr(notification_envelopes, "staff_envelopes", refuse_partner)
+            elif start == "frozen_destination":
+                gate = SourceMigrationGate.objects.create(makerspace=partner,
+                    state=SourceMigrationGate.State.QUIESCED, purpose=SourceMigrationGate.Purpose.COPY_CAPTURE,
+                    owner_id=SourceMigrationGate.new_owner_id(), heartbeat_at=timezone.now(),
+                    lease_expires_at=timezone.now() + timedelta(minutes=5))
+            elif start == "key_broker_failure":
+                create_dek = LocalMasterKeyBroker.create_dek
+
+                def fail_partner(broker, makerspace_id, version):
+                    if makerspace_id == partner.pk:
+                        raise PiiKeyUnavailable()
+                    return create_dek(broker, makerspace_id, version)
+
+                dropped.setattr(LocalMasterKeyBroker, "create_dek", fail_partner)
+            elif start == "personal_persistence_failure":
+                emit = notification_envelopes.emit
+
+                def fail_partner_envelope(**kwargs):
+                    if kwargs["makerspace"].pk == partner.pk:
+                        raise PiiKeyUnavailable()
+                    return emit(**kwargs)
+
+                dropped.setattr(notification_envelopes, "emit", fail_partner_envelope)
+            response = client_for(member).post(url, {}, format="json")
+
+        registration = EventRegistration.objects.get(event=event, member=member)
+        assert (response.status_code, response.data) == (
+            201, {"registration_id": registration.pk, "status": "registered"},
+        )
+        assert AuditLog.objects.filter(makerspace=venue, action="event.registration_created",
+                                       meta__registration_id=registration.pk).count() == 1
+        notices = NotificationEnvelope.objects.filter(source_kind="events.lifecycle", source_id=f"r{registration.pk}",
+                                                       event="registration_created", audience="staff")
+        shell = NotificationEnvelope.objects.get(makerspace=venue, source_kind=fanout_jobs.LEGACY_KIND,
+                                                 subject_id=str(event.pk), context__has_key="fanout")
+        rooms = NotificationEnvelope.objects.filter(source_kind=fanout_jobs.LEGACY_KIND,
+                                                     event="registration_created", context__has_key="occurred_at")
+        errors = {"admission_failure": "EventsAdmissionRequired", "frozen_destination": "SourceMigrationGateClosed",
+                  "key_broker_failure": "PiiKeyUnavailable", "personal_persistence_failure": "PiiKeyUnavailable"}
+        if start == "dropped_callback" or start in errors:
+            if start == "frozen_destination":
+                assert list(notices.values_list("makerspace_id", flat=True)) == [venue.pk]
+                assert (shell.context["fanout"]["attempts"], shell.context["fanout"]["destinations"]) == (0, {
+                    str(venue.pk): {"state": "complete"},
+                    str(partner.pk): {"state": "retry", "reason": "tenant_migration_quiesced"},
+                })
+            else:
+                assert notices.count() == rooms.count() == 0
+            expected_state = "queued" if start == "dropped_callback" else "failed"
+            assert (shell.context["fanout"]["state"], shell.processed_at) == (expected_state, None)
+            if start in errors:
+                assert shell.context["fanout"]["error"] == errors[start]
+                NotificationEnvelope.objects.filter(pk=shell.pk).update(available_at=timezone.now())
+        if gate is not None:
+            gate.delete()
+
+        sweep_notification_outbox()
+        sweep_notification_outbox()
+
+        if encrypted:
+            from apps.encryption.crypto import is_envelope
+
+            bodies = rooms.values_list("makerspace_id", "message_body")
+            assert {(space_id, is_envelope(body)) for space_id, body in bodies} == {(venue.pk, True), (partner.pk, True)}
+
+    assert set(notices.values_list("makerspace_id", "recipient_id")) == expected
+    assert notices.count() == len(expected)
+    assert rendered_rooms == {venue.pk, partner.pk}
+    shell.refresh_from_db()
+    assert (shell.context["fanout"]["state"], shell.context["fanout"]["attempts"]) == (
+        "done", 2 if start in errors and start != "frozen_destination" else 1,
+    )
+    assert shell.processed_at is not None
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("removed", ["migrated_out", "purged"])
+def test_retired_registration_destination_does_not_block_active_rooms(monkeypatch, settings, removed):
+    from apps.tenant_migration.models_source_gate import SourceMigrationGate
+
+    settings.SPACEWORKS_DEPLOYMENT_PROFILE = "full"
+    settings.CELERY_TASK_ALWAYS_EAGER = False
+    settings.NOTIFICATION_FANOUT_VIA_CELERY = True
+    monkeypatch.setattr("apps.integrations.notification_outbox.enqueue", lambda *args: None)
+    venue, destination, organizer = (make_space(f"retire-destination-{name}") for name in ("host", "via", "org"))
+    target_id = destination.pk
+    event = make_event(venue)
+    organization = make_org("retire-destination-organizer")
+    EventOrganizer.objects.create(event=event, organization=organization)
+    link(organization, organizer)
+    member = make_user("retired-destination-registrant")
+    registration = EventRegistration.objects.create(
+        event=event, member=member, name="Guest", email=member.email, phone="1",
+        registered_via_makerspace=destination,
+    )
+    expected_staff = {(space.pk, make_staff(space).pk) for space in (venue, organizer)}
+    notifications.notify_event_lifecycle(event, "registration_created", registration.pk)
+    job = NotificationEnvelope.objects.get(makerspace=venue, context__has_key="fanout", subject_id=str(event.pk))
+    assert job.context["fanout"]["state"] == "queued"
+    if removed == "migrated_out":
+        now = timezone.now()
+        SourceMigrationGate.objects.create(
+            makerspace=destination, state=SourceMigrationGate.State.MIGRATED_OUT,
+            owner_id=SourceMigrationGate.new_owner_id(), heartbeat_at=now, lease_expires_at=now + timedelta(minutes=5),
+        )
+        Makerspace.objects.filter(pk=target_id).update(archived_at=now)
+        reason = "migrated_out"
+    else:
+        from django.db import connection, transaction
+        from apps.encryption.models import PiiMakerspaceWriteFence
+
+        with transaction.atomic(), connection.cursor() as cursor:
+            cursor.execute("SET LOCAL app.allow_immutable_delete = 'on'")
+            PiiMakerspaceWriteFence.objects.filter(makerspace=destination).delete()
+            destination.delete()
+        reason = "destination_missing"
+
+    assert fanout_jobs.run(job) is True
+    job.refresh_from_db()
+    assert (job.context["fanout"]["state"], job.context["fanout"]["attempts"]) == ("done", 1)
+    assert job.context["fanout"]["destinations"] == {
+        str(venue.pk): {"state": "complete"},
+        str(organizer.pk): {"state": "complete"},
+        str(target_id): {"state": "retired", "reason": reason},
+    }
+    assert job.processed_at is not None
+    personal = NotificationEnvelope.objects.filter(source_kind="events.lifecycle", source_id=f"r{registration.pk}")
+    assert set(personal.values_list("makerspace_id", "recipient_id")) == expected_staff
+    rooms = NotificationEnvelope.objects.filter(event="registration_created", context__has_key="occurred_at")
+    assert sorted(rooms.values_list("makerspace_id", flat=True)) == sorted([venue.pk, organizer.pk])
+    assert fanout_jobs.run(job) is False
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("legacy_ordinal", [False, True])
+def test_room_replay_after_adding_lower_pk_organizer(monkeypatch, settings, legacy_ordinal):
+    from itertools import count
+    from uuid import NAMESPACE_URL, uuid5
+
+    from apps.integrations.models import NotificationDeliveryLog, NotificationDeliveryStatus, NotificationPreference
+    from apps.integrations.models_cutover import NotificationCutover
+
+    settings.SPACEWORKS_DEPLOYMENT_PROFILE = "full"
+    NotificationCutover.objects.update_or_create(pk=1, defaults={
+        "route": "canonical", "sending_enabled": True, "activated_at": timezone.now(),
+    })
+    monkeypatch.setattr("apps.integrations.notification_outbox.enqueue", lambda *args: None)
+    venue, added, original = (make_space(f"room-replay-{name}") for name in ("venue", "added", "original"))
+    for space in (venue, added, original):
+        space.enabled_modules = sorted({*space.enabled_modules, "events", "telegram"})
+        space.set_telegram_bot_token("test-token")
+        space.telegram_group_chat_id = f"-100{space.pk}"
+        space.save()
+        NotificationPreference.objects.create(makerspace=space, feature="events", channel="telegram", enabled=True)
+    monkeypatch.setattr("apps.integrations.telegram.send_message", lambda *args, **kwargs: True)
+    event = make_event(venue)
+    organization = make_org("room-replay-organizer")
+    EventOrganizer.objects.create(event=event, organization=organization)
+    link(organization, original)
+    registration = EventRegistration.objects.create(event=event, name="Guest", email="guest@example.test", phone="1")
+    job = fanout_jobs.enqueue_job(
+        venue, "apps.events.notifications.notify_event_lifecycle", (event, "registration_created", registration.pk),
+        {"sync": True}, feature="events", event="registration_created", key=f"room-replay-{event.pk}",
+    )
+    room_rows = NotificationEnvelope.objects.filter(event="registration_created", context__has_key="occurred_at")
+    sent = NotificationDeliveryLog.objects.filter(feature="events", event="registration_created", channel="telegram")
+    with monkeypatch.context() as first_attempt:
+        if legacy_ordinal:
+            ordinal = count(1)
+            first_attempt.setattr(fanout_jobs, "stable_event_key", lambda _destination_id: uuid5(
+                NAMESPACE_URL, f"spaceworks:fanout:{job.pk}:{next(ordinal)}",
+            ))
+        assert fanout_jobs.run(job) is True
+    before = room_rows.get(makerspace=original)
+    assert before.processed_at is not None
+    assert list(sent.filter(makerspace=original).values_list("status", "error")) == [
+        (NotificationDeliveryStatus.SENT, ""),
+    ]
+    job.refresh_from_db()
+    # Reconstruct a retained job from when room dispatch and job completion committed separately.
+    assert job.context["fanout"]["state"] == "done" and job.processed_at is not None
+    job.context["fanout"].pop("destinations")
+    job.context["fanout"].update(state="started", started_at=(timezone.now() - 2 * fanout_jobs.STALE_START).isoformat())
+    job.processed_at = None
+    job.save(update_fields=["context", "processed_at"])
+    assert added.pk < original.pk
+    link(organization, added)
+
+    assert fanout_jobs.run(job) is True
+    assert room_rows.get(makerspace=original).pk == before.pk
+    assert sorted(room_rows.values_list("makerspace_id", flat=True)) == sorted([venue.pk, added.pk, original.pk])
+    assert sorted(sent.values_list("makerspace_id", "status", "error", "payload__registration_id")) == sorted(
+        (space.pk, NotificationDeliveryStatus.SENT, "", registration.pk) for space in (venue, added, original)
+    )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_newly_paused_room_retries_after_the_destination_lock(monkeypatch, settings):
+    settings.SPACEWORKS_DEPLOYMENT_PROFILE = "full"
+    settings.CELERY_TASK_ALWAYS_EAGER = False
+    settings.NOTIFICATION_FANOUT_VIA_CELERY = True
+    monkeypatch.setattr("apps.integrations.notification_outbox.enqueue", lambda *args: None)
+    venue, partner = make_space("pause-race-venue"), make_space("pause-race-partner")
+    event = make_event(venue)
+    organization = make_org("pause-race-organizer")
+    EventOrganizer.objects.create(event=event, organization=organization)
+    link(organization, partner)
+    member = make_user("pause-race-member")
+    registration = EventRegistration.objects.create(event=event, member=member, name="Registrant",
+                                                    email=member.email, phone="1")
+    notifications.notify_event_lifecycle(event, "registration_created", registration.pk)
+    job = NotificationEnvelope.objects.get(context__has_key="fanout", subject_id=str(event.pk), makerspace=venue)
+
+    original = notifications.lock_makerspace_rows
+
+    def pause_before_lock(ids, **kwargs):
+        assert partner.pk in ids
+        Makerspace.objects.filter(pk=partner.pk).update(lifecycle_state=Makerspace.LifecycleState.SUSPENDED)
+        return original(ids, **kwargs)
+
+    with monkeypatch.context() as pausing:
+        pausing.setattr(notifications, "lock_makerspace_rows", pause_before_lock)
+        assert fanout_jobs.run(job) is False
+    job.refresh_from_db()
+    state = job.context["fanout"]
+    assert (state["state"], state["attempts"], state["destinations"]) == ("failed", 0, {
+        str(venue.pk): {"state": "complete"},
+        str(partner.pk): {"state": "retry", "reason": "space_suspended"},
+    })
+    rooms = NotificationEnvelope.objects.filter(event="registration_created", context__has_key="occurred_at")
+    assert list(rooms.values_list("makerspace_id", flat=True)) == [venue.pk]
+
+    Makerspace.objects.filter(pk=partner.pk).update(lifecycle_state=Makerspace.LifecycleState.ACTIVE)
+    assert fanout_jobs.run(job) is True
+    job.refresh_from_db()
+    assert job.context["fanout"]["destinations"][str(partner.pk)] == {"state": "complete"}
+    assert sorted(rooms.values_list("makerspace_id", flat=True)) == sorted([venue.pk, partner.pk])

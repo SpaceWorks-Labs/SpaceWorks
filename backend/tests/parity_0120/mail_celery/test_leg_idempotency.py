@@ -20,14 +20,8 @@ def _payload():
 
 
 def _run_in_job(space, job_id, capture):
-    """Reproduce what fanout_jobs.run does around an adapter: a job identity and a fresh call counter."""
-    tokens = fanout_jobs._job_id.set(job_id), fanout_jobs._calls.set(0)
-    try:
-        with capture(execute=True):
-            notify_lifecycle(space, feature="hardware_requests", event="issued", build=_payload)
-    finally:
-        fanout_jobs._job_id.reset(tokens[0])
-        fanout_jobs._calls.reset(tokens[1])
+    with fanout_jobs.attempt(job_id, {"attempts": 1}), capture(execute=True):
+        notify_lifecycle(space, feature="hardware_requests", event="issued", build=_payload)
 
 
 def _enabled(makerspace, feature, channel):
@@ -35,15 +29,15 @@ def _enabled(makerspace, feature, channel):
 
 
 def test_stable_event_key_is_identical_for_every_rerun_of_a_job():
+    all_keys = set()
     for job in (11, 12):
-        keys = []
-        for _ in range(2):  # a re-run of the job
-            tokens = fanout_jobs._job_id.set(job), fanout_jobs._calls.set(0)
-            keys.append((fanout_jobs.stable_event_key(), fanout_jobs.stable_event_key()))
-            fanout_jobs._job_id.reset(tokens[0])
-            fanout_jobs._calls.reset(tokens[1])
-        assert keys[0] == keys[1] and keys[0][0] != keys[0][1]
-    assert fanout_jobs.stable_event_key() != fanout_jobs.stable_event_key()  # outside a job: fresh uuid4
+        with fanout_jobs.attempt(job, {"attempts": 1}):
+            keys = {tenant_id: fanout_jobs.stable_event_key(tenant_id) for tenant_id in (1, 2)}
+        with fanout_jobs.attempt(job, {"attempts": 2}):
+            assert {tenant_id: fanout_jobs.stable_event_key(tenant_id) for tenant_id in (2, 1)} == keys
+        all_keys.update(keys.values())
+    assert len(all_keys) == 4
+    assert fanout_jobs.stable_event_key(1) != fanout_jobs.stable_event_key(1)
 
 
 def test_a_resumed_job_skips_every_leg_already_handed_to_the_mail_pipeline(django_capture_on_commit_callbacks):
@@ -90,3 +84,25 @@ def test_inline_calls_outside_a_job_are_unchanged(django_capture_on_commit_callb
             with django_capture_on_commit_callbacks(execute=True):
                 notify_lifecycle(space, feature="hardware_requests", event="issued", build=_payload)
     assert mail.call_count == 4  # two independent events, two recipients each
+
+
+def test_stale_room_shell_rechecks_the_telegram_marker_under_lock(monkeypatch, settings):
+    from uuid import uuid4
+
+    from apps.integrations import notification_legacy, notify
+
+    settings.SPACEWORKS_DEPLOYMENT_PROFILE = "full"
+    space = make_space("room-stale-marker")
+    shell = notification_legacy.persist(space, "hardware_requests", "issued", None, uuid4(), "now")
+    stale = NotificationEnvelope.objects.get(pk=shell.pk)
+    sends = []
+    monkeypatch.setattr(notify, "is_notification_enabled", lambda _space, _feature, channel: channel == "telegram")
+    monkeypatch.setattr(notify, "dispatch_channel", lambda **kwargs: sends.append(kwargs["channel"]) or [])
+
+    for copy in (shell, stale):
+        notify._run_guarded(space, "hardware_requests", "issued", lambda: LifecyclePayload(text="Issued"),
+                            sync=True, envelope=copy)
+
+    assert sends == ["telegram"]
+    stale.refresh_from_db()
+    assert stale.context["legs_done"] == ["room:telegram"]

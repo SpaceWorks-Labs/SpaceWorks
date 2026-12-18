@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "scripts"))
 from cloud_setup.database_probe import database_probe, lock_probe, validate_endpoint
 from cloud_setup.errors import SetupError
+from cloud_setup.service_probes import redis_probe
 from cloud_setup.validation import probe
 
 
@@ -80,6 +81,48 @@ class ProbeTests(unittest.TestCase):
             result = subprocess.run([sys.executable, "-S", str(ROOT / "scripts/init-cloud-environment.py"), *arguments], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertNotIn("django", result.stderr.lower())
+
+
+class RedisProbeTests(unittest.TestCase):
+    broker = "rediss://broker.example:6379/0"
+
+    def test_rejects_each_plaintext_optional_endpoint_before_connecting(self):
+        for name in ("CACHE_URL", "LIVE_REDIS_URL", "CELERY_RESULT_BACKEND"):
+            with self.subTest(name=name), patch("redis.Redis.from_url") as connect:
+                with self.assertRaises(SetupError) as raised:
+                    redis_probe({"CELERY_BROKER_URL": self.broker, name: "redis://other.example:6379/1"},
+                                {"task_profile": "redis"})
+                report = raised.exception.report()
+                self.assertEqual((report["status"], report["code"]), ("failed", "redis_tls_required"))
+                self.assertIn(name, report["action"])
+                connect.assert_not_called()
+
+    def test_pings_every_distinct_configured_endpoint_and_closes_each(self):
+        urls = [self.broker, "rediss://cache.example/1", "rediss://live.example/2", "rediss://result.example/3"]
+        keys = ("CELERY_BROKER_URL", "CACHE_URL", "LIVE_REDIS_URL", "CELERY_RESULT_BACKEND")
+        clients = [Mock(**{"ping.return_value": True}) for _ in urls]
+        with patch("redis.Redis.from_url", side_effect=clients) as connect:
+            self.assertEqual(redis_probe(dict(zip(keys, urls)), {"task_profile": "redis"})["status"], "passed")
+        self.assertEqual([call.args[0] for call in connect.call_args_list], urls)
+        self.assertTrue(all(call.kwargs["ssl_cert_reqs"] == "required" for call in connect.call_args_list))
+        for client in clients:
+            client.ping.assert_called_once()
+            client.close.assert_called_once()
+
+    def test_missing_cache_uses_the_broker_and_disabled_endpoints_make_no_connections(self):
+        client = Mock(**{"ping.return_value": True})
+        with patch("redis.Redis.from_url", return_value=client) as connect:
+            values = {"CELERY_BROKER_URL": self.broker}
+            self.assertEqual(redis_probe(values, {"task_profile": "redis"})["status"], "passed")
+        connect.assert_called_once_with(self.broker, socket_timeout=5, socket_connect_timeout=5,
+                                        ssl_cert_reqs="required")
+        client.close.assert_called_once()
+
+    def test_rejects_result_backend_under_brokerless_settings(self):
+        with self.assertRaises(SetupError) as raised:
+            redis_probe({"CELERY_RESULT_BACKEND": self.broker}, {"task_profile": "brokerless"})
+        report = raised.exception.report()
+        self.assertEqual((report["status"], report["code"]), ("failed", "brokerless_conflict"))
 
 
 if __name__ == "__main__":

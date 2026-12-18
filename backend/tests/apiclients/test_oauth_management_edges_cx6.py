@@ -161,6 +161,7 @@ def test_disconnect_is_owner_scoped_and_replay_emits_no_second_audit(manager):
     assert [row["application_id"] for row in listing.data] == [app.pk]
     path = f"/api/v1/auth/connected-apps/{app.pk}"
     assert api.delete(path).status_code == 204
-    assert api.delete(path).status_code == 204
+    replay = api.delete(path)
+    assert (replay.status_code, replay.data["code"]) == (404, "not_found")
     assert list(OAuthConsent.objects.values_list("user_id", flat=True)) == [other.pk]
     assert AuditLog.objects.filter(action="oauth_consent.revoked", actor=owner, target_id=str(app.pk)).count() == 1

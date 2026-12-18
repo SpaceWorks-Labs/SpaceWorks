@@ -119,19 +119,35 @@ def test_judging_round_and_result_replays_refuse_off_and_preserve_published_corr
         action__in=actions).order_by("pk").values_list("action", flat=True)) == actions
     assert apps.get_model("events", "EventCommandReceipt").objects.filter(event=event, actor=actor,
         operation_uuid__in=[body["operation_id"] for _, _, body in commands]).count() == 9
+    receipts = apps.get_model("events", "EventCommandReceipt").objects.order_by("pk")
+    receipt_label = receipts.model._meta.label
+    preview_body = command(expected_version=0, round_ids=[round_.pk])
+
+    def preview_with_receipt(body):
+        before_preview = domain_snapshot()
+        prior_receipts = list(receipts.values())
+        result = request(client, "results-preview", event_kwargs, body)
+        assert response_pair(result) == (200, None)
+        assert (result.data["event_id"], [row["id"] for row in result.data["rounds"]]) == (event.pk, [round_.pk])
+        saved = receipts.get(event=event, actor=actor, operation_uuid=body["operation_id"])
+        assert saved.response_reference == result.data
+        assert list(receipts.exclude(pk=saved.pk).values()) == prior_receipts
+        after_preview = domain_snapshot()
+        assert after_preview.pop(receipt_label)[0] == before_preview.pop(receipt_label)[0] + 1
+        assert after_preview == before_preview
+        return result.data
+
+    expected_preview = preview_with_receipt(preview_body)
     before = domain_snapshot()
-    reads = [("results-preview", event_kwargs, command(expected_version=0, round_ids=[round_.pk]), "post"),
+    reads = [("results-preview", event_kwargs, preview_body, "post"),
              ("judging-rounds-progress", round_kwargs, {}, "get")]
     for name, kwargs, body in commands:
         outsiders(foreign, native, name, kwargs, body)
     for name, kwargs, body, method in reads:
-        result = request(client, name, kwargs, body, method)
-        assert response_pair(result) == (200, None)
-        if name == "results-preview":
-            assert (result.data["event_id"], [row["id"] for row in result.data["rounds"]]) == (event.pk, [round_.pk])
-        else:
-            assert (result.data["round_id"], result.data["state"], result.data["target"]) == (round_.pk, "finalized", 3)
         outsiders(foreign, native, name, kwargs, body, method)
+    progress = request(client, "judging-rounds-progress", round_kwargs, method="get")
+    assert response_pair(progress) == (200, None)
+    assert (progress.data["round_id"], progress.data["state"], progress.data["target"]) == (round_.pk, "finalized", 3)
     assert domain_snapshot() == before
     switch_key = "events.hackathons" if key == "events.applications" else key
     field, original = disable(space, switch_key)
@@ -142,11 +158,11 @@ def test_judging_round_and_result_replays_refuse_off_and_preserve_published_corr
             assert response_pair(result) == (404, "module_disabled" if key == "events" else "not_found")
         outsiders(foreign, native, name, kwargs, body)
     for name, kwargs, body, method in reads:
-        if method == "post":
-            body = {**body, "operation_id": str(uuid4())}
-        with no_domain_writes():
-            result = request(client, name, kwargs, body, method)
-        assert response_pair(result) == (404, "module_disabled" if key == "events" else "not_found")
+        attempts = (body, {**body, "operation_id": str(uuid4())}) if method == "post" else (body,)
+        for attempt in attempts:
+            with no_domain_writes():
+                result = request(client, name, kwargs, attempt, method)
+            assert response_pair(result) == (404, "module_disabled" if key == "events" else "not_found")
     assert domain_snapshot() == before
     restore(space, field, original)
     for (name, kwargs, body), expected in zip(commands, responses, strict=True):
@@ -154,8 +170,10 @@ def test_judging_round_and_result_replays_refuse_off_and_preserve_published_corr
         assert response_pair(result) == (200, None)
         assert result.data == expected
     for name, kwargs, body, method in reads:
-        if method == "post":
-            body = {**body, "operation_id": str(uuid4())}
-        result = request(client, name, kwargs, body, method)
+        with no_domain_writes():
+            result = request(client, name, kwargs, body, method)
         assert response_pair(result) == (200, None)
+        if method == "post":
+            assert result.data == expected_preview
     assert domain_snapshot() == before
+    preview_with_receipt({**preview_body, "operation_id": str(uuid4())})

@@ -12,6 +12,8 @@ from apps.integrations.notification_ingress import accept_legacy, process
 from apps.integrations.notification_delivery import apply_callback, claim, record_result
 from apps.integrations.notification_providers import CallbackEvent, ProviderResult
 from apps.integrations.messaging.protections import recipient_hash
+from apps.makerspaces.models import Makerspace
+from tests.lock_order_tracker import track_lock_order
 from .reconciliation_helpers import account, delivery, space
 
 pytestmark = pytest.mark.django_db
@@ -57,6 +59,64 @@ def test_journal_survives_processing_failure_and_replay_is_idempotent(receipt_on
     assert process(row.pk) is True
     assert process(row.pk) is True
     assert apply.call_count == 2
+
+
+def test_whatsapp_protection_replay_locks_fence_sender_makerspace_and_receipt(receipt_only_cutover, monkeypatch):
+    tenant = space()
+    sender = "meta:replay-sender"
+    phone = recipient_hash("phone", "+14155550123")
+    receipt = NotificationIngress(makerspace=tenant, makerspace_reference=tenant.pk, channel="whatsapp",
+                                 provider="meta", sender_key=sender, transport="legacy", dedupe_key="wa-replay-stop")
+    receipt.set_payload({"stop": True, "phone_hash": phone})
+    receipt.save()
+    receipt_only_cutover.route = "canonical"
+    receipt_only_cutover.save(update_fields=["route"])
+    monkeypatch.setattr("apps.integrations.notification_ingress_apply.apply", lambda *args: True)
+
+    receipt_table = NotificationIngress._meta.db_table
+    with track_lock_order(pii=True, sender_keys=[sender], extra_levels={receipt_table: 6}) as traces:
+        assert process(receipt.pk) is True
+
+    assert traces[0][:5] == [
+        (0, "pii_global"), (0, f"pii_tenant:{tenant.pk}"), (1, "whatsapp_sender"),
+        (2, Makerspace._meta.db_table), (6, receipt_table),
+    ]
+    receipt.refresh_from_db()
+    assert receipt.protection_applied and receipt.state == "processed"
+    assert MessagingSuppression.objects.filter(sender_key=sender, recipient_hash=phone, lifted_at=None).exists()
+
+
+def test_platform_whatsapp_proof_retry_fences_stored_tenant_after_challenge_deletion(receipt_only_cutover):
+    from apps.integrations.models_endpoints import ChannelConfiguration, NotificationEndpointChallenge
+    from apps.integrations.notification_proofs import digest
+
+    tenant, user = space(), account()
+    sender, code = "meta:234:345", "x" * 43
+    config = ChannelConfiguration.objects.create(
+        makerspace=tenant, channel="whatsapp", provider="meta", sender_key=sender,
+        integration_identity="345", use_platform_sender=True,
+    )
+    challenge = NotificationEndpointChallenge.objects.create(
+        makerspace=tenant, user=user, configuration=config, integration_generation=config.generation,
+        integration_identity=config.integration_identity, code_digest=digest(code),
+        expires_at=timezone.now() + timedelta(minutes=10), consented_at=timezone.now(), consent_version="v1",
+    )
+    values = dict(provider="meta", channel="whatsapp", sender_key=sender, dedupe_id="platform-proof",
+                  kind="inbound", payload={"proof_code": code, "destination": "+14155550123"})
+    original = accept_legacy(**values)
+    assert (original.makerspace_id, original.signed_user_id) == (tenant.pk, user.pk)
+    challenge.delete()
+
+    receipt_table = NotificationIngress._meta.db_table
+    with track_lock_order(pii=True, sender_keys=[sender], extra_levels={receipt_table: 6}) as traces:
+        retry = accept_legacy(**values)
+
+    assert traces[0][:5] == [
+        (0, "pii_global"), (0, f"pii_tenant:{tenant.pk}"), (1, "whatsapp_sender"),
+        (2, Makerspace._meta.db_table), (6, receipt_table),
+    ]
+    assert (retry.pk, retry.makerspace_id, retry.signed_user_id) == (original.pk, tenant.pk, user.pk)
+    assert retry.protection_applied and NotificationIngress.objects.count() == 1
 
 
 @pytest.mark.parametrize("observations", [("delivered", "failed"), ("failed", "delivered")])

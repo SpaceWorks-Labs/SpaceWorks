@@ -1,8 +1,8 @@
 """Decision 336(c): every DRF route without its own throttle has a deployment-wide ceiling.
 
 One baseline counts each request: per signed device, per account, or per API client / client IP. Views with
-their own throttles keep exactly theirs; signature-verified provider webhooks opt out. The baseline never reads
-the database on the request path, and a `DevicePrincipal` (no `pk`) never crashes it.
+their own throttles keep exactly theirs; signature-verified provider webhooks opt out. An override cache miss
+loads from the database once, and a `DevicePrincipal` (no `pk`) never crashes the baseline.
 """
 from uuid import uuid4
 
@@ -104,15 +104,19 @@ def test_a_missing_rate_disables_that_baseline_instead_of_failing_every_request(
     assert all(call().status_code == 200 for _ in range(5))
 
 
-def test_the_baseline_reads_overrides_from_the_cache_only(tight):
+def test_the_baseline_reloads_overrides_once_after_a_cache_miss(tight):
     tight("deployment_anon", "100/min")
     cache.delete(throttle_rates.CACHE_KEY)
+    with CaptureQueriesContext(connection) as cold_queries:
+        assert call().status_code == 200
+    assert len([q for q in cold_queries.captured_queries if "platformthrottlerate" in q["sql"].lower()]) == 1
     with CaptureQueriesContext(connection) as queries:
         assert call().status_code == 200
     assert not [q for q in queries.captured_queries if "platformthrottlerate" in q["sql"].lower()]
     cache.set(throttle_rates.CACHE_KEY, {"deployment_anon": "1/min"}, 60)   # a superadmin override, once cached
     assert call(ip="192.0.2.50").status_code == 200
-    assert call(ip="192.0.2.50").status_code == 429
+    denied = call(ip="192.0.2.50")
+    assert (denied.status_code, denied.data["code"]) == (429, "throttled")
 
 
 def test_a_view_with_its_own_throttles_keeps_only_those():

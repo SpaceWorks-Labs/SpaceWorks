@@ -57,11 +57,15 @@ def test_usage_is_stored_once_a_repeat_is_a_duplicate_and_a_backwards_window_is_
     now = int(time.time())
     body = {"operation_id": str(uuid.uuid4()), "binding_id": case["binding_id"], "started_at": now - 600, "ended_at": now,
             "active_minutes": 8, "idle_minutes": 2, "outcome": "completed"}
-    assert call(case, "devices:device-adapter-usage", body=body).data["result"] == "stored"
-    assert call(case, "devices:device-adapter-usage", body=body).data["result"] == "duplicate"
+    first = call(case, "devices:device-adapter-usage", body=body)
+    assert (first.status_code, first.data.get("code"), first.data["result"]) == (200, None, "stored")
+    retry = call(case, "devices:device-adapter-usage", body=body)
+    assert (retry.status_code, retry.data) == (200, {"operation_id": body["operation_id"], "result": "duplicate"})
+    changed = call(case, "devices:device-adapter-usage", body={**body, "stop_reason": "member"})
+    assert (changed.status_code, changed.data.get("code")) == (409, "operation_conflict")
     assert AdapterUsageLog.objects.count() == 1
     bad = call(case, "devices:device-adapter-usage", body={**body, "operation_id": str(uuid.uuid4()), "ended_at": now - 900})
-    assert bad.status_code == 400
+    assert (bad.status_code, bad.data.get("code")) == (400, "invalid_range")
 
 
 def test_access_authorize_admits_an_active_member_and_names_the_reason_for_a_lapsed_one():
@@ -91,6 +95,7 @@ def test_job_lease_ack_and_progress_walk_a_dispatched_job():
     assert leased.status_code == 200 and leased.data["job"], leased.data
     job = leased.data["job"]
     wrong = call(case, "devices:device-adapter-job-ack", [job["job_id"]], {"lease_token": "x" * 40, "external_job_id": "v1"})
+    # 4b226822e services_adapter_jobs.py:97-103 delegates to the generic lease check.
     assert (wrong.status_code, wrong.data["code"]) == (409, "printer_conflict"), (wrong.status_code, wrong.data)
     acked = call(case, "devices:device-adapter-job-ack", [job["job_id"]],
                  {"lease_token": job["lease_token"], "external_job_id": "vendor-1"})

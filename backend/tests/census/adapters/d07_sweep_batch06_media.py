@@ -60,9 +60,16 @@ def cover_storage():
         yield objects
 
 
-def stage_cover(target, prefix, bucket_objects):
-    # 1290 sweep: upload decodable bytes to a freshly reserved, tenant-owned staging key; backend/apps/events/views_admin_image.py:53-73,97-120 and backend/apps/makerspaces/storage_reservations.py:72-109
+def staging_locator(key):
     from django.conf import settings
+    from apps.storage_capabilities.presigning import public_image_staging
+
+    locator = public_image_staging(key, private_bucket=settings.AWS_STORAGE_BUCKET_NAME)
+    return locator.bucket, locator.key
+
+
+def stage_cover(target, prefix, bucket_objects):
+    # Upload decodable bytes to the private locator returned by the public-image presigner.
     from apps.inventory import public_image_storage as storage
     from apps.tenant_migration.gate_runtime import boundary_tenant_write
     from tests.census.adapters.d07_state_builders import png_bytes
@@ -71,7 +78,7 @@ def stage_cover(target, prefix, bucket_objects):
     object_key = storage.build_object_key(prefix, target.makerspace_id, storage.ext_for("image/png", "d07-cover.png"))
     with boundary_tenant_write(target.makerspace_id):
         storage.presigned_upload(object_key, "image/png", exact_bytes=len(content))
-    bucket_objects[settings.PUBLIC_IMAGE_BUCKET, storage.staging_key(object_key)] = (content, "image/png")
+    bucket_objects[staging_locator(object_key)] = (content, "image/png")
     return {"object_key": object_key}
 
 
@@ -112,7 +119,7 @@ def assert_cover(op, prepared, response, target, objects):
     if op.method == "POST":
         key = data["object_key"]
         assert key.startswith(f"{COVER_PREFIXES[op.bare_name]}/{target.makerspace_id}/") and key.endswith(".png")
-        staged = storage.staging_key(key)
+        _, staged = staging_locator(key)
         assert data.get("fields", {}).get("key") == staged or data["url"].endswith("/" + staged)
     else:
         key = prepared.body["object_key"]
@@ -120,7 +127,7 @@ def assert_cover(op, prepared, response, target, objects):
         content, mime = objects[settings.PUBLIC_IMAGE_BUCKET, normalized]
         assert (data["id"], data["image_url"]) == (target.pk, storage.public_url(normalized))
         assert mime == "image/webp" and content[:4] == b"RIFF" and content[8:12] == b"WEBP"
-        assert (settings.PUBLIC_IMAGE_BUCKET, storage.staging_key(key)) not in objects
+        assert staging_locator(key) not in objects
 
 
 def assert_stage_file(op, response, content):

@@ -1,10 +1,8 @@
 """Round 7: natural-state Device Adapter writers (status register, artifact completion).
 
-- status (services_adapter_status.py:42-82): a latest-observation register per
-  binding ordered by ``observed_at``; an equal/older observation of ANY content
-  answers ``stale`` and stores nothing. Every status call is liveness (line 49-50:
-  ``record_activity_locked``), so exactly the device's ``last_seen_at`` heartbeat
-  moves - asserted as an exact, monotonic heartbeat, every other row unchanged.
+- Status is a latest-observation register per binding. An equal or older
+  observation answers ``stale``. A valid batch refreshes device liveness even
+  if every binding is unknown. A rejected batch leaves liveness untouched.
 - artifacts/<id>/complete (services_adapter_artifacts.py:162-163): bodyless; a
   ready artifact answers the same ``ready`` result without promoting or charging again.
 """
@@ -13,7 +11,8 @@ from uuid import uuid4
 
 import pytest
 
-from apps.devices.models import AdapterArtifact, AdapterStatus, Device
+from apps.devices.models import AdapterArtifact, AdapterBinding, AdapterStatus, Device
+from apps.devices.services_adapter_admin import unbind
 from tests.census.effects_census_D02 import effects, fresh_nonce, unchanged
 from tests.census.fixtures_census_D02 import no_network  # noqa: F401
 from tests.parity_0120.adapter_api.adapter_case import adapter_case
@@ -80,6 +79,30 @@ def test_status_changed_state_at_the_same_observation_is_stale_without_writing()
     result = _stale_retry(case, {"items": [{**item, "state": "running"}]}, first, stored)
     assert (result[0].status_code, result[1]["state"]) == (200, "idle")
     _assert_stale(case, first, stored, result)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_status_refreshes_liveness_for_an_unbound_target_only_after_batch_validation():
+    case, item, _first, _stored = _status_case()
+    device_id = case["device"].pk
+    unknown = {**item, "binding_id": str(uuid4())}
+    before = effects(signed=True)
+    invalid = case["sim"].post("status", {"items": [unknown, {**item, "observed_at": "invalid"}]})
+    assert (invalid.status_code, invalid.data.get("code")) == (400, "invalid_payload")
+    unchanged(before, signed=True)
+
+    unbind(case["manager"], AdapterBinding.objects.get(pk=case["binding_id"]))
+    seen, device = _device_rows(device_id)
+    before = effects(signed=True, device_heartbeat=device_id)
+    result = case["sim"].post("status", {"items": [item]})
+    assert (result.status_code, result.data.get("code"), result.data["results"]) == (
+        200, None, [{"binding_id": case["binding_id"], "result": "unknown_binding"}])
+    after_seen, after_device = _device_rows(device_id)
+    after = effects(signed=True, device_heartbeat=device_id)
+    assert after_device == device and seen < after_seen
+    assert before.observed_at <= after_seen <= after.observed_at
+    fresh_nonce(before, after)
+    assert after == before and after.callbacks == before.callbacks
 
 
 @pytest.mark.django_db(transaction=True)

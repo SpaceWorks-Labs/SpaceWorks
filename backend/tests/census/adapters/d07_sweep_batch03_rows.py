@@ -12,7 +12,8 @@ MEDIA_ROUTES = frozenset({
     "admin-bookable-space-photo-order", "admin-bookable-space-photos",
 })
 BOOKING_ROUTES = frozenset({
-    "admin-bookable-space-deactivate", "admin-booking-approve", "admin-booking-arrival-confirm",
+    "admin-bookable-space-deactivate", "admin-bookable-space-reactivate",
+    "admin-booking-approve", "admin-booking-arrival-confirm",
     "admin-booking-arrival-depart",
 })
 SPONSOR_RESUME = "events-programme-admin-sponsor-resume-download"
@@ -47,8 +48,19 @@ def booking_storage():
     def delete(_client, *, bucket, key):
         objects.pop(key, None)
 
+    def list_versions(*, Bucket, Prefix, MaxKeys):
+        return {"Versions": [{"Key": key, "VersionId": "null", "Size": len(data)}
+                             for key, data in objects.items() if key.startswith(Prefix)]}
+
+    def delete_versions(*, Bucket, Delete):
+        for row in Delete["Objects"]:
+            assert row["VersionId"] == "null"
+            objects.pop(row["Key"])
+        return {}
+
     client = Mock(get_object=Mock(side_effect=get), head_object=Mock(side_effect=head),
-                  put_object=Mock(side_effect=put))
+                  put_object=Mock(side_effect=put), list_object_versions=Mock(side_effect=list_versions),
+                  delete_objects=Mock(side_effect=delete_versions))
     with patch.multiple(storage, _client=lambda: client, delete_all_versions=delete):
         yield objects
 
@@ -71,7 +83,9 @@ def booking_command(world, name):
     with boundary_tenant_write(world.space.pk):
         pending = name == "admin-booking-approve"
         room = new_room(world, approval_mode="approve" if pending else "instant")
-        if name == "admin-bookable-space-deactivate":
+        if name == "admin-bookable-space-reactivate":
+            room = services.deactivate_space(room, actor=world.actor)
+        if name in {"admin-bookable-space-deactivate", "admin-bookable-space-reactivate"}:
             return {"pk": room.pk}, None
         if pending:
             starts = timezone.now() + timedelta(days=1)
@@ -232,6 +246,8 @@ def assert_control(op, prepared, response, witness):
         assert response.data["view"] == "finance"
     if name == "admin-event-broadcast-cancel":
         assert (response.data["id"], response.data["status"]) == (prepared.bindings["campaign_id"], "cancelled")
+    if name == "admin-bookable-space-reactivate":
+        assert (response.data["id"], response.data["is_active"]) == (prepared.bindings["pk"], True)
     if name == "admin-booking-approve":
         assert (response.data["id"], response.data["status"]) == (prepared.bindings["pk"], "confirmed")
     if name == "admin-booking-arrival-confirm":

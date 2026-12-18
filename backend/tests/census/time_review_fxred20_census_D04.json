@@ -1,0 +1,450 @@
+{
+  "decision": 1763,
+  "scope": "Current source fingerprints, reasons, and time expressions.",
+  "new": {
+    "apps/backup/object_restore_cleanup.py::_clean": {
+      "fingerprint": "bc9af7bb3918d726ef9f49e4d14351a08bf9aa5e1edbf37c340e9b01f1e45e6b",
+      "reason": "Restore cleanup forwards scheduled rows to _clean_row, which rechecks expiry under lock. The scanner now follows this reviewed call.",
+      "signals": [
+        "delegation:_clean_row"
+      ],
+      "boundary_expressions": [],
+      "proof": "round11_r16_17_census_D04.py"
+    },
+    "apps/backup/services_access.py::consume_download_token": {
+      "fingerprint": "5eea4dce786936337c5ed4e70d466ac44ff3e8f96817ea08d05f5faa1ea7cd33",
+      "reason": "The existing backup download proof enters the clock-free wrapper and exercises the shared archive and bearer expiry checks in _claim_download.",
+      "signals": [
+        "delegation:_claim_download"
+      ],
+      "boundary_expressions": [],
+      "proof": "round11_ad2_05_census_D04.py"
+    },
+    "apps/data_export/services.py::consume_download_token": {
+      "fingerprint": "a17e885e41b96613cc163dd1e89f9368ff07b907d2e2520c17d26d8050167ffa",
+      "reason": "The existing export download proof enters the clock-free wrapper and exercises bearer expiry and one-time consumption in _claim_download.",
+      "signals": [
+        "delegation:_claim_download"
+      ],
+      "boundary_expressions": [],
+      "proof": "round11_ad_01_census_D04.py"
+    },
+    "apps/events/mentoring/assignment_workflow.py::require_preview_teams": {
+      "fingerprint": "ad1dbd8b26542646de0101c92939d316ba3ac616b3cd11881ed8c18c9be4da25",
+      "reason": "Preview and replay share a check that passes one captured instant to the eligibility port and validates each team's practice context.",
+      "signals": [
+        "call:now"
+      ],
+      "boundary_expressions": [
+        "timezone.now()"
+      ],
+      "proof": "round11_r31_01_census_D04.py"
+    },
+    "apps/events/services_registration_receipts.py::require_replay_standing": {
+      "fingerprint": "9c6277daa85a329ee890faf7288cb077a021fac5f77bb2d6a0234f6f53422783",
+      "reason": "A self-registration receipt remains available through the published event's exact end only while the same member still has standing.",
+      "signals": [
+        "call:now",
+        "query:ends_at__gte"
+      ],
+      "boundary_expressions": [
+        "ends_at__gte=timezone.now()",
+        "timezone.now()"
+      ],
+      "proof": "round11_fxred20_receipts_census_D04.py"
+    },
+    "apps/integrations/messaging/correlation.py::_persist_probe_deadline": {
+      "fingerprint": "c217753f653a98f7cacea873cecc9d75219b71c36572559613f52527376f6548",
+      "reason": "The envelope stores the selected probe cutoff as an ISO timestamp, or null for an already confirmed identity, without dropping existing routing data.",
+      "signals": [
+        "name"
+      ],
+      "boundary_expressions": [],
+      "proof": "round11_fxred20_probes_census_D04.py"
+    },
+    "apps/integrations/messaging/correlation.py::preserve_legacy_probe_deadline": {
+      "fingerprint": "07a5a513007b90c96da0b825a0701f5d5e08376f4a1bb12ab70033091b18c7ad",
+      "reason": "A live claim persists the legacy cutoff before retryable preparation or quiet hours. Repeated reads preserve it after the correlation row disappears.",
+      "signals": [
+        "name",
+        "temporal-comparison"
+      ],
+      "boundary_expressions": [
+        "deadline == UNKNOWN_PROBE_DEADLINE"
+      ],
+      "proof": "round11_fxred20_probes_census_D04.py"
+    },
+    "apps/integrations/messaging/legacy_probe.py::legacy_probe_deadline": {
+      "fingerprint": "cbfdc7107006919af0d30d23f8b4b9f13b8eeed17a1c746dea56d1af1f3f7a82",
+      "reason": "The retained probe bounds a delivery enqueued during its window. A stale probe falls back to enqueue plus 72 hours, and a prior confirmation needs no deadline.",
+      "signals": [
+        "name",
+        "temporal-comparison"
+      ],
+      "boundary_expressions": [
+        "started <= enqueued < probe_deadline"
+      ],
+      "proof": "round11_fxred20_probes_census_D04.py"
+    },
+    "apps/integrations/messaging/legacy_probe.py::probe_deadline_passed": {
+      "fingerprint": "9d00bf7917a698c64c92a9c496e8b8563a6dda97c43dcc00745fdff9e752c0ca",
+      "reason": "A persisted cutoff expires at equality, and malformed or naive values fail closed.",
+      "signals": [
+        "call:now",
+        "name",
+        "temporal-comparison"
+      ],
+      "boundary_expressions": [
+        "deadline <= (now or timezone.now())",
+        "deadline is None",
+        "timezone.now()"
+      ],
+      "proof": "round11_fxred20_probes_census_D04.py"
+    },
+    "apps/maintenance/repairs/loan_handoff.py::_opening_product_name": {
+      "fingerprint": "3724d4e3cf3978a7c71c440d7c9a9e82526d1542f6cb0f6ecb71559fd6ef679d",
+      "reason": "The opening name match is lexical. The helper recovers the original product name from the description and matching suffix.",
+      "signals": [
+        "name"
+      ],
+      "boundary_expressions": [],
+      "proof": "round11_fxred20_receipts_census_D04.py"
+    },
+    "apps/maintenance/repairs/loan_handoff.py::_opening_receipt": {
+      "fingerprint": "a4e706a5ab234327c5c5461d62ee7b99537376413724ef1b384b534de6d241eb",
+      "reason": "The replay projects the opening work-order timestamp from audit metadata and keeps unrecoverable labels blank.",
+      "signals": [
+        "name"
+      ],
+      "boundary_expressions": [],
+      "proof": "round11_fxred20_receipts_census_D04.py"
+    },
+    "apps/maintenance/repairs/loan_handoff.py::_opening_suffix": {
+      "fingerprint": "a8dac20b48becaf3845f6a348a0d5c1889be12ac7ff53bd4568f3dddd02b44cb",
+      "reason": "The opening name match is lexical. The helper rebuilds the original description suffix without interpreting any timestamp in its text.",
+      "signals": [
+        "name"
+      ],
+      "boundary_expressions": [],
+      "proof": "round11_fxred20_receipts_census_D04.py"
+    },
+    "apps/maintenance/repairs/optin.py::_contacts_for_token": {
+      "fingerprint": "8ac1be117cd4c94b2bd1af24d4ba3e653ddcb31ef0a23fc51f53815fe553c017",
+      "reason": "The shared lookup enforces strict expiry and public servability. Legacy web links cannot prove Telegram consent.",
+      "signals": [
+        "call:now",
+        "query:opt_in_expires_at__gt"
+      ],
+      "boundary_expressions": [
+        "opt_in_expires_at__gt=timezone.now()",
+        "timezone.now()"
+      ],
+      "proof": "round11_mk_02_census_D04.py"
+    },
+    "apps/shop/tasks.py::sweep_shop_task": {
+      "fingerprint": "572a29ef32f882c7482d0726cc838374efc7912ba46a33de5122425f81c51162",
+      "reason": "The existing orchestration proof follows the shop selectors and sale-cost recovery. The scanner now follows the reviewed call to sweep_sale_costs.",
+      "signals": [
+        "delegation:sweep_sale_costs"
+      ],
+      "boundary_expressions": [],
+      "proof": "round11_r15b_03_census_D04.py"
+    }
+  },
+  "changed": {
+    "apps/devices/services_adapter_offline.py::reconcile": {
+      "previous": "75789a2251939d3b48b1c2c6a7fbcc4f9f28f3106d9146e9d3f221b060bbd5f7",
+      "fingerprint": "e5247312c8c244285642e74fdd3dacbb1585c05ea2233aacb761f0cd1400f6d3",
+      "reason": "Report admission and account scope change the inputs that reach reconciliation. The receive clock still bounds the accepted age of offline decisions.",
+      "signals": [
+        "call:now",
+        "call:timedelta",
+        "temporal-comparison"
+      ],
+      "boundary_expressions": [
+        "decided > now + timedelta(seconds=MAX_FUTURE_SECONDS)",
+        "timedelta(seconds=MAX_FUTURE_SECONDS)",
+        "timedelta(seconds=int(getattr(settings, 'ADAPTER_OFFLINE_MAX_AGE_SECONDS', DEFAULT_MAX_AGE)))",
+        "timezone.now()"
+      ],
+      "proof": "round11_r24a_04_census_D04.py"
+    },
+    "apps/devices/services_integration_reports.py::_attach": {
+      "previous": "e124bcb0f4223cbd175203837399c5b7dafcdd1bdb13450a743b6779e5d777b6",
+      "fingerprint": "698ff169429173b5e8f08c91fafa0506a4564264416123004881f87937b7d7e1",
+      "reason": "The acknowledged command is stamped only after the device, machine, request and external run are revalidated.",
+      "signals": [
+        "call:now"
+      ],
+      "boundary_expressions": [
+        "timezone.now()"
+      ],
+      "proof": "round11_fxred20_device_stamps_census_D04.py"
+    },
+    "apps/devices/services_printer_apply.py::_apply": {
+      "previous": "e71b17b14cad68a7039beed30b22610abf815f6691e295299d2cb99fcf6a4398",
+      "fingerprint": "54c86a6d206cb8c0d9b971a305b71b25f0f360f70ea28cf4e83de5f1a8a134b5",
+      "reason": "Claim provenance and the live target are checked before applying the report. The applied timestamp records the successful workflow transition.",
+      "signals": [
+        "call:now"
+      ],
+      "boundary_expressions": [
+        "timezone.now()"
+      ],
+      "proof": "round11_fxred20_device_stamps_census_D04.py"
+    },
+    "apps/devices/services_printer_reports.py::claim_result": {
+      "previous": "ca3f2c93b80c4e1dd4ce4c1ae3ce8d2b59fcb8c768a29e1b8472e2c2bbd3ad93",
+      "fingerprint": "294d9e7b54693f11e38fc197fc7a6f8410c09a21c54186014598e8b1b4dcb6a3",
+      "reason": "Operation IDs are checked against the live device and command scope. A first accepted report stamps the claim, and a matching retry keeps that timestamp.",
+      "signals": [
+        "call:now"
+      ],
+      "boundary_expressions": [
+        "timezone.now()"
+      ],
+      "proof": "round11_fxred20_device_stamps_census_D04.py"
+    },
+    "apps/devices/services_printer_reports.py::telemetry": {
+      "previous": "bc042135999fd25fe2ccbf1679ea1124950391e576bceb140347d5fff6f8911c",
+      "fingerprint": "7bb24b97625b5c71c82f4874bc24fc58ac92840c0a97a36f28044a5f14f36507",
+      "reason": "Telemetry still timestamps an acknowledged nonterminal job only after validating its live target and external run ID.",
+      "signals": [
+        "call:now"
+      ],
+      "boundary_expressions": [
+        "timezone.now()"
+      ],
+      "proof": "round11_fxred20_device_stamps_census_D04.py"
+    },
+    "apps/events/judging/results_workflow.py::finalize.run": {
+      "previous": "866f214d3dbc9ca795579b8816a490ccfeac27c3ad68594441df736844553a40",
+      "fingerprint": "1826edec38f648a4e064934352b9b2e3e592b2dda0443f3ad4f98b846fcdc1db",
+      "reason": "Round inputs and eligibility are checked before persisting a result revision. The finalized timestamp records the revision creation.",
+      "signals": [
+        "call:now"
+      ],
+      "boundary_expressions": [
+        "timezone.now()"
+      ],
+      "proof": "round11_fxred20_event_stamps_census_D04.py"
+    },
+    "apps/events/judging/results_workflow.py::publish.run": {
+      "previous": "8e9fad5870330a1b25441df386740cfe8918814c4a51f0796f2c6c9ce888ea02",
+      "fingerprint": "097d0baaed3eb99f6ac828672fac9ad8c854c245275a258260f3deb6b511f201",
+      "reason": "Publication revalidates sealed inputs and eligible awards. The first announcement supplies the retention clock, which a replay preserves.",
+      "signals": [
+        "call:now"
+      ],
+      "boundary_expressions": [
+        "timezone.now()"
+      ],
+      "proof": "round11_fxred20_event_stamps_census_D04.py"
+    },
+    "apps/events/services_checkin_sync.py::_registration_for": {
+      "previous": "9988c515908a7562912d519c25a9495bd89b82d0002bc569f5989e85cf98d707",
+      "fingerprint": "c99fb0d1b049e91f7807a5973faa720107cd2dd16fb2f2e747012cd11e78f5d8",
+      "reason": "The SWEC2 lookup keeps expiry strictly after the scan clock and checks the live badge-desk switch and credential mode.",
+      "signals": [
+        "call:now",
+        "query:expires_at__gt"
+      ],
+      "boundary_expressions": [
+        "expires_at__gt=timezone.now()",
+        "timezone.now()"
+      ],
+      "proof": "round11_r28_02_census_D04.py"
+    },
+    "apps/events/services_checkin_sync.py::synchronize": {
+      "previous": "9ec45be1bda7c9385ca37a0deb24323b8782c3bebea94ed9bfd43a7247e5204c",
+      "fingerprint": "51de16e5412250d5be3a62a8ccb6a53b67acac953b5a81679c7318614a07f4ce",
+      "reason": "Offline sync revalidates source authority and only stamps the batch response after processing its operations.",
+      "signals": [
+        "call:now"
+      ],
+      "boundary_expressions": [
+        "timezone.now()"
+      ],
+      "proof": "round11_fxred20_event_stamps_census_D04.py"
+    },
+    "apps/events/services_registration.py::register": {
+      "previous": "905c0650c77a0bd912723cab1f2d54fa1ded6e27c5410c4e9cf81ec8b0903b0a",
+      "fingerprint": "a11c13be487dacdb12106d0d01a392ccf8d20ad3ba914370147d89be45391f8f",
+      "reason": "The command receipt surface now distinguishes self-registration replay. Fresh admission still rejects registration at its cutoff.",
+      "signals": [
+        "call:month_start",
+        "call:now",
+        "temporal-comparison"
+      ],
+      "boundary_expressions": [
+        "month_start()",
+        "now < locked.ends_at",
+        "now >= cutoff",
+        "timezone.now()"
+      ],
+      "proof": "round11_r23_11_census_D04.py"
+    },
+    "apps/events/staged_forms/trigger_service.py::trigger_at": {
+      "previous": "1ef92eeb6b96e4e2d6785a48122f99e6fb1b7c48c0faad40d3ea8f6c59c64d6c",
+      "fingerprint": "b525b4f6a2964054f84afc44985c75fac1d27a8edc55ae2bffd245f46c229feb",
+      "reason": "Live participation and the stage's audience control whether an activation timestamp can be returned. Virtual application creation still uses the current instant.",
+      "signals": [
+        "call:now"
+      ],
+      "boundary_expressions": [
+        "timezone.now()"
+      ],
+      "proof": "round11_r28_08_census_D04.py"
+    },
+    "apps/integrations/messaging/correlation.py::claim_canonical_probe": {
+      "previous": "a3a3b94b43f955e76898b7dbc8f56064eb00a27cc03c13dd3180574d6a8666a2",
+      "fingerprint": "ff207f20b95c6dbc76ae123ba42635f94a2f43600a1e36007f72408054b108b5",
+      "reason": "The canonical claim uses the stored deadline to prevent replacement probes from extending waiters' original window.",
+      "signals": [
+        "call:now",
+        "temporal-comparison"
+      ],
+      "boundary_expressions": [
+        "deadline != enqueue_deadline.isoformat()",
+        "deadline is None",
+        "deadline is not None",
+        "row.probe_started_at <= now - PROBE_WINDOW",
+        "timezone.now()"
+      ],
+      "proof": "round11_r22a_06_census_D04.py"
+    },
+    "apps/integrations/messaging/correlation.py::claim_probe": {
+      "previous": "e62248b12b60d99742669b4990c48f935ee7b8d59fb09da8ce01867a29ef9b9a",
+      "fingerprint": "02c3d96d0238a5f67002ecfb5d826fb393339136d05118e7232a461221733c81",
+      "reason": "The legacy claim uses the shared 72-hour constant and keeps the inclusive stale-probe cutoff.",
+      "signals": [
+        "call:now",
+        "temporal-comparison"
+      ],
+      "boundary_expressions": [
+        "row.probe_started_at <= now - PROBE_WINDOW",
+        "timezone.now()"
+      ],
+      "proof": "round11_r22a_06_census_D04.py"
+    },
+    "apps/integrations/messaging/correlation.py::confirm_canonical_probe": {
+      "previous": "7593041c17edc189e7221d568944620fb206182103bdd299f090686bfb600a03",
+      "fingerprint": "e17ec43d8c4e93da819c8c0d17e892d1ff9d06f3689dd1100166cb3eadd03461",
+      "reason": "Canonical confirmation shares the new probe policy imports and preserves the first matching confirmation timestamp.",
+      "signals": [
+        "call:now"
+      ],
+      "boundary_expressions": [
+        "timezone.now()"
+      ],
+      "proof": "round11_r22a_06_census_D04.py"
+    },
+    "apps/integrations/messaging/correlation.py::confirm_probe": {
+      "previous": "30ff6eb8a0650773985c0b75e5535d419c95c23f8f981f66e052411c0ec1cfa2",
+      "fingerprint": "49c28acc69e5de379802b2fa37b2a6deaf326431089477f130546a5bd8d89132",
+      "reason": "The legacy confirmation shares the probe module imports and records the first eligible confirmation instant.",
+      "signals": [
+        "call:now"
+      ],
+      "boundary_expressions": [
+        "timezone.now()"
+      ],
+      "proof": "round11_r22a_06_census_D04.py"
+    },
+    "apps/integrations/notification_delivery.py::finish_skipped": {
+      "previous": "b064b6df81e1e45308c5ac3362d4643f4aba29a208ba59f87e2aca2048071845",
+      "fingerprint": "6b67dbd55b5aff9d6bf451b793ace964cb228670e51af01cc7c3ab0c59adedb4",
+      "reason": "The skip transition records the instant and preserves successful deliveries and, when requested, unknown-outcome holds.",
+      "signals": [
+        "call:now"
+      ],
+      "boundary_expressions": [
+        "timezone.now()"
+      ],
+      "proof": "round11_fxred20_probes_census_D04.py"
+    },
+    "apps/integrations/notification_delivery.py::record_result": {
+      "previous": "bccd301742022fcd20ebf141f2957c8d71564b0b38e1758e608bba4e6ec580a6",
+      "fingerprint": "6f7d0cbf9e326d5f83f666071b46979764dff23a2641c5312512535264d26adc",
+      "reason": "Provider results distinguish skipped or held delivery from retryable failure. Acceptance and retry still write the current instant and the elapsed next attempt.",
+      "signals": [
+        "call:now",
+        "call:timedelta"
+      ],
+      "boundary_expressions": [
+        "timedelta(minutes=10)",
+        "timedelta(seconds=delay)",
+        "timezone.now()"
+      ],
+      "proof": "round11_r22a_06_census_D04.py"
+    },
+    "apps/integrations/notification_wa_meta.py::MetaWhatsAppProvider.start_challenge": {
+      "previous": "f3f5897aa252455134ea93e62ea49837538175d1fc5050eba13ca06d0ae67b7d",
+      "fingerprint": "7db3606f2524f6f0d2252e189b8309d793edbf05ffc9d07514ce443c8df315b3",
+      "reason": "Meta checks current configuration and identity before a challenge is usable and refuses its exact expiry.",
+      "signals": [
+        "call:now",
+        "temporal-comparison"
+      ],
+      "boundary_expressions": [
+        "challenge.expires_at <= timezone.now()",
+        "timezone.now()"
+      ],
+      "proof": "round11_r22a_13_census_D04.py"
+    },
+    "apps/integrations/notification_wa_twilio.py::TwilioWhatsAppProvider.start_challenge": {
+      "previous": "ded6ebd88285720742b78e52b3426d3a7d034f0ad2ac6a8d8428ca392cc2451b",
+      "fingerprint": "539b24c1de669263a3e521567107170fbd14a8ec689e48645c6b04c0c52e6fd9",
+      "reason": "Twilio checks current configuration and identity before a challenge is usable and refuses its exact expiry.",
+      "signals": [
+        "call:now",
+        "temporal-comparison"
+      ],
+      "boundary_expressions": [
+        "challenge.expires_at <= timezone.now()",
+        "timezone.now()"
+      ],
+      "proof": "round11_r22a_13_census_D04.py"
+    },
+    "apps/maintenance/repairs/optin.py::accept": {
+      "previous": "f4ff681cdee5a8bbc0559bed203d3a3b1f549e713d00fba93c5ac6a8a9ffae43",
+      "fingerprint": "019f549872dca521aeda1161da9639dead80bd25b3fe8baf5c4ddc386a92caec",
+      "reason": "Web consent uses the shared strict-expiry lookup, preserves legacy web links and gives closed or unavailable source gates the same invalid-link 404.",
+      "signals": [
+        "call:now"
+      ],
+      "boundary_expressions": [
+        "timezone.now()"
+      ],
+      "proof": "round11_r12_09_census_D04.py"
+    },
+    "apps/maintenance/repairs/optin.py::create_link": {
+      "previous": "8aad4dc64d875f8f90603c8544489e7fb2d2bfbfe27bfea7c08bf466602f9441",
+      "fingerprint": "4584ed84f53ee6c979c7979b8fbd89ca02270f79ce46089aa51b7cc1c74150b4",
+      "reason": "The versioned opt-in digest keeps the seven-day elapsed expiry anchored to link creation.",
+      "signals": [
+        "call:now"
+      ],
+      "boundary_expressions": [
+        "timezone.now()"
+      ],
+      "proof": "round11_r12_09_census_D04.py"
+    },
+    "apps/maintenance/repairs/optin.py::telegram_start": {
+      "previous": "aa761a70a11cce2dbefe4edd1e508be3d7c5825d58bcd6170bc246f0fe6e824a",
+      "fingerprint": "c35de604c4c02bac4209741ed571bb1013810dd0b4fc7b511c0b0237412f2511",
+      "reason": "Telegram consumes its own proof under a lock and records the first chat consent instant. A replay cannot bind a different chat.",
+      "signals": [
+        "call:now"
+      ],
+      "boundary_expressions": [
+        "timezone.now()"
+      ],
+      "proof": "round11_fxred20_receipts_census_D04.py"
+    }
+  },
+  "retired": {
+    "apps/events/mentoring/assignment_workflow.py::preview": "The preview delegates its clock read and team checks to require_preview_teams. The proof now follows that helper.",
+    "apps/maintenance/repairs/optin.py::contact_for_token": "The public wrapper delegates its strict expiry query to _contacts_for_token. The new proof also checks the wrapper's 404 contract."
+  }
+}

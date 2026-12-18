@@ -10,9 +10,9 @@ import pytest
 from django.db import close_old_connections, connection, connections, transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspace
 from apps.integrations import fanout_jobs
 from apps.integrations.models_contract import NotificationEnvelope
-from apps.makerspaces.models import Makerspace
 from apps.payments.donations import notices
 from apps.payments.donations.models import Donation, DonationPledge, Sponsor, SponsorPerk
 from tests.l18_local.helpers import setup, switch
@@ -89,7 +89,7 @@ def dispatch_after_disable(space, dispatch, args, key, attempts):
             with connection.cursor() as cursor:
                 cursor.execute("SELECT pg_backend_pid()")
                 disabler_pid = cursor.fetchone()[0]
-            locked = Makerspace.objects.select_for_update().get(pk=space.pk)
+            locked = lock_makerspace(space.pk, role="lock_only")
             locked.enabled_features = sorted(set(locked.enabled_features) - {key})
             locked.save(update_fields=["enabled_features"])
             thread.start()

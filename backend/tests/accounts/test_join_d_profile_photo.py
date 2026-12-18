@@ -84,7 +84,7 @@ def test_finalize_needs_consent_strips_exif_and_stamps_the_row(person, objects):
     with Image.open(BytesIO(stored)) as image:
         assert not image.getexif()  # GPS, make and orientation dropped by the re-encode
         assert image.size == (1000, 1600) or max(image.size) <= photos.MAX_EDGE
-    assert (photo.content_type, photo.size_bytes, photo.consent_version) == ("image/png", len(stored), photos.CONSENT_VERSION)
+    assert (photo.content_type, photo.size_bytes, photo.consent_version) == ("image/png", len(stored), photos.PROFILE_PHOTO_CONSENT_VERSION)
     assert photo.consent_at and (photo.crop_x, photo.crop_width) == (0.1, 0.5)
     assert response.data["has_photo"] is True and response.data["crop"]["height"] == 0.6
     assert "object_key" not in response.data
@@ -163,7 +163,7 @@ def test_account_purge_erases_the_photo_and_the_export_names_it_without_the_key(
     client.put(reverse("member-profile-photo"), {"object_key": key, "consent": True}, format="json")
     from apps.data_export.subject_account_profile import account_profile_records
     exported = account_profile_records(person)["profile_photo"]
-    assert len(exported) == 1 and exported[0]["consent_version"] == photos.CONSENT_VERSION
+    assert len(exported) == 1 and exported[0]["consent_version"] == photos.PROFILE_PHOTO_CONSENT_VERSION
     assert "object_key" not in exported[0] and key not in str(exported)
     with django_capture_on_commit_callbacks(execute=True):
         assert photos.remove(person, audit_removal=False) is True

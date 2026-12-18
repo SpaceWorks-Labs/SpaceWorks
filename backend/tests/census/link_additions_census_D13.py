@@ -99,7 +99,7 @@ ADDITIONAL_GATE_IDS += ["integrations>feature:bookings.checkin",
 
 LOCKED_WRITES = "tests/census/test_connections_census_D13_write_routes.py::"
 LOCKED_MODULE_PROOF = LOCKED_WRITES + "test_locked_writer_module_changes_lock_notice_to_missing_target"
-LOCKED_PLEDGE_PROOF = LOCKED_WRITES + "test_locked_pledge_checks_recurring_donations_before_lock_notice"
+LOCKED_PLEDGE_PROOF = LOCKED_WRITES + "test_locked_pledge_conceals_the_lock_from_the_donor_and_checks_the_feature_for_admins"
 LOCKED_AUTHORITY = ("apps/tenant_migration/locked_request.py", "_check_target_authority")
 LOCKED_GATE_READS = {
     # 1290 sweep: _check_target_authority read added by 8463fb254; proof at test_connections_census_D13_write_routes.py::test_locked_writer_module_changes_lock_notice_to_missing_target[asset_units]; guard at backend/apps/tenant_migration/locked_request.py:82
@@ -114,7 +114,7 @@ LOCKED_GATE_READS = {
     (*LOCKED_AUTHORITY, "staff_admin"): LOCKED_MODULE_PROOF,
     # 1290 sweep: _check_target_authority read added by 8463fb254; proof at test_connections_census_D13_write_routes.py::test_locked_writer_module_changes_lock_notice_to_missing_target[stocktake]; guard at backend/apps/tenant_migration/locked_request.py:91
     (*LOCKED_AUTHORITY, "stocktake"): LOCKED_MODULE_PROOF,
-    # 1290 sweep: check_route_refusal read added by 8463fb254; proof at test_connections_census_D13_write_routes.py::test_locked_pledge_checks_recurring_donations_before_lock_notice; guard at backend/apps/tenant_migration/locked_targets.py:142
+    # The admin cycle traces the feature read in check_route_refusal under source freeze.
     ("apps/tenant_migration/locked_targets.py", "check_route_refusal", "feature:finance.recurring_donations"):
         LOCKED_PLEDGE_PROOF,
 }

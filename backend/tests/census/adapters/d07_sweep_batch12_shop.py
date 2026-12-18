@@ -97,7 +97,9 @@ def assert_control(case, prepared, response, witness):
         if case[1] == "POST":
             key = data["object_key"]
             assert key.startswith(f"shop/{witness.makerspace_id}/") and key.endswith(".png")
-            staged = public_image_storage.staging_key(key)
+            from tests.census.adapters.d07_sweep_batch06_media import staging_locator
+
+            _, staged = staging_locator(key)
             assert data.get("fields", {}).get("key") == staged or data["url"].endswith("/" + staged)
         else:
             assert (data["id"], data["image_url"]) == (

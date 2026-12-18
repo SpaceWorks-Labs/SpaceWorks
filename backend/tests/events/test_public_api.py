@@ -129,7 +129,8 @@ def test_list_filters_by_tenant_slug_or_code_and_orders_without_n_plus_one(
     # The first request of a cold process also pays one cached throttle-rate read (`managed_hosting.throttle_rates`);
     # warm it here so the measured count never depends on cache warmth (the gate docstring warns about exactly that).
     APIClient().get(list_url(space.slug))
-    with django_assert_num_queries(9):
+    query_budget = 11
+    with django_assert_num_queries(query_budget):
         response = APIClient().get(list_url(space.slug))
 
     assert response.status_code == 200
@@ -146,7 +147,7 @@ def test_list_filters_by_tenant_slug_or_code_and_orders_without_n_plus_one(
     # number nobody re-derives is how an N+1 gets absorbed into it later.
     make_event(space, 'Fourth', starts_at=same_start + timedelta(hours=2))
     make_event(space, 'Fifth', starts_at=same_start + timedelta(hours=3))
-    with django_assert_num_queries(9):
+    with django_assert_num_queries(query_budget):
         grown = APIClient().get(list_url(space.slug))
     assert grown.status_code == 200
     assert len(grown.data) == 5

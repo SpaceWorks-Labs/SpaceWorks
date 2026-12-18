@@ -60,8 +60,11 @@ def test_noop_sync_summary_rechecks_live_source_without_preparing_private_materi
             monkeypatch.setattr(timezone, "now", lambda: late)
         elif loss in {"events", "events.offline_checkin"}:
             field, values = ("enabled_modules", modules) if loss == "events" else ("enabled_features", features)
-            setattr(space, field, [value for value in values if value != loss])
-            space.save(update_fields=[field])
+            from apps.core.lock_order import makerspace_write_boundary
+
+            with makerspace_write_boundary((space.pk,), role="write", pii_tenants=()):
+                setattr(space, field, [value for value in values if value != loss])
+                space.save(update_fields=[field])
         elif source == "staff":
             role(world, "inventory_manager")
         else:

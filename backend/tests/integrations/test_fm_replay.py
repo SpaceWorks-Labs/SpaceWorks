@@ -18,6 +18,7 @@ from apps.integrations.notification_providers import CallbackEvent, EndpointProo
 from apps.integrations.notification_provider_references import remember
 from apps.integrations.notification_whatsapp_consent import proof_receipt
 from apps.integrations.messaging.protections import recipient_hash
+from tests.lock_order_tracker import track_lock_order
 from .reconciliation_helpers import account, delivery, space
 
 pytestmark = pytest.mark.django_db
@@ -111,6 +112,29 @@ def test_queued_proof_cannot_override_newer_withdrawal(monkeypatch, source):
     assert list(MessagingConsent.objects.values_list("pk", flat=True)) == [withdrawal.pk]
     challenge.refresh_from_db()
     assert challenge.attempts == 1 and challenge.consumed_at is None
+
+
+def test_legacy_proof_replay_fences_every_admitted_tenant_before_sender(monkeypatch):
+    from apps.integrations.notification_legacy_ingress import inbound
+
+    config, user, challenge, now = proof_case(monkeypatch)
+    other, other_user = space("legacy-proof-other"), account("legacy-proof-other")
+    other_config = ChannelConfiguration.objects.create(makerspace=other, channel="whatsapp",
+        provider="meta", sender_key=config.sender_key, integration_identity="other",
+        enabled=True, personal_enabled=True)
+    receipt = SimpleNamespace(channel="whatsapp", provider="meta", sender_key=config.sender_key,
+                              makerspace_reference=None, protection_applied=True, received_at=now)
+    data = {"destination": "+14155550123", "proof_code": "x" * 43}
+    with track_lock_order(pii=True, sender_keys=[config.sender_key],
+                          extra_levels={ChannelConfiguration._meta.db_table: 3}) as traces:
+        assert inbound(receipt, data) is True
+    tenants = sorted((config.makerspace_id, other.pk))
+    assert traces[0][:4] == [(0, "pii_global"), *((0, f"pii_tenant:{pk}") for pk in tenants),
+                             (1, "whatsapp_sender")]
+    challenge.refresh_from_db()
+    assert challenge.attempts == 1 and challenge.consumed_at is not None
+    assert NotificationEndpoint.objects.get(user=user, configuration=config).verification_state == "verified"
+    assert not NotificationEndpoint.objects.filter(user=other_user, configuration=other_config).exists()
 
 
 def test_new_signed_proof_after_withdrawal_can_connect(monkeypatch):

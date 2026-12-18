@@ -48,7 +48,7 @@ backup.views_offsite::BackupArchiveRehydrateView.post backup.views_offsite::Back
 backup.views_offsite::BackupDestinationListCreateView.post backup.views_offsite::BackupDestinationProbeView.post
 backup.views_offsite::BackupDestinationPushView.post backup.views_offsite::BackupDestinationRetireView.post
 backup.views_space_restore::SpaceRestoreConfirmView.post encryption.admin_keys::MakerspaceKeysAdminMixin.keys_view
-event_reimbursements.transactions::authorize events.judging.views_prize::PrizeClaimReveal.post
+event_reimbursements.transactions::authorize events.judging.views_prize::PrizeClaimReveal.require_reveal_session
 events.staged_forms.transactions::command events.staged_forms.transactions::command.revalidate
 hosting_requests.admin::HostingRequestAdmin.create_makerspace_view integrations.messaging.views_settings::MessagingSettingsView.patch
 integrations.notification_api_channels::ChannelSettingsView.patch integrations.notification_slack_views::ChatInstallationView.post
@@ -103,7 +103,7 @@ def _url(name, kwargs, space):
 
 
 def test_every_direct_proof_gate_is_pinned_and_cited():
-    _, calls = scan()
+    _, calls, _ = scan()
     live = {f"{m.removeprefix('apps.')}::{q}" for (module, name), callers in calls.items()
             if name == "require_recent_reauth" and module == "apps.accounts.reauthentication" for m, q in callers}
     assert live == DIRECT_SITES, "A new/removed require_recent_reauth gate must be reviewed here"

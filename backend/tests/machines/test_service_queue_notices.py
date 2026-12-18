@@ -159,6 +159,9 @@ def test_concurrent_head_reevaluations_reserve_one_intent():
     NotificationEnvelope.objects.filter(event="next").delete()
 
     def evaluate():
+        from apps.core.lock_order import lock_makerspaces
+
+        lock_makerspaces((w.space.pk,), role="write", for_pii=True)
         ServiceQueue.objects.select_for_update().get(pk=w.queue.pk)
         local = MachineServiceRequest.objects.select_related("queue__machine_type", "makerspace").get(pk=row.pk)
         return reevaluate_head(local, initiator="race")

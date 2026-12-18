@@ -1,6 +1,7 @@
 from tests.accounts.reauth_helpers import force_recent_authenticate
 from decimal import Decimal
 from threading import Event, Thread
+from unittest.mock import Mock
 
 import pytest
 from django.db import close_old_connections, connection, connections
@@ -55,6 +56,8 @@ def test_raw_rotation_cannot_commit_between_session_check_and_persist(monkeypatc
     monkeypatch.setattr(
         "apps.payments.services_checkout.stripe_client.create_checkout_session", create_session
     )
+    closed = Mock(return_value=False)
+    monkeypatch.setattr("apps.payments.stripe_client.checkout_session_is_closed", closed)
     update_settings = serializers_payments.update_payment_settings
 
     def signaled_update(*args, **kwargs):
@@ -94,8 +97,8 @@ def test_raw_rotation_cannot_commit_between_session_check_and_persist(monkeypatc
             rotation_finished.set()
             connections.close_all()
 
-    checkout_thread = Thread(target=checkout_worker)
-    rotation_thread = Thread(target=rotation_worker)
+    checkout_thread = Thread(target=checkout_worker, daemon=True)
+    rotation_thread = Thread(target=rotation_worker, daemon=True)
     checkout_thread.start()
     try:
         assert checkout_entered.wait(10)
@@ -112,7 +115,11 @@ def test_raw_rotation_cannot_commit_between_session_check_and_persist(monkeypatc
     assert not rotation_thread.is_alive()
     assert results["checkout_secret"] == "sk_old"
     assert results["checkout_url"] == "https://checkout.test/locked"
+    assert closed.call_count == 1
+    source, session_id = closed.call_args.args
+    assert (source.secret_key, session_id) == ("sk_old", "cs_rotation_lock")
     assert results["rotation_status"] == 400
+    assert results["rotation_data"]["stripe_secret_key"][0].code == "invalid"
     assert "pending" in str(results["rotation_data"]["stripe_secret_key"]).lower()
     payment_settings.refresh_from_db()
     assert payment_settings.get_stripe_secret_key() == "sk_old"
@@ -204,8 +211,8 @@ def test_connect_checkout_waits_for_platform_credential_commit(settings, monkeyp
         finally:
             connections.close_all()
 
-    rotation_thread = Thread(target=rotation_worker)
-    checkout_thread = Thread(target=checkout_worker)
+    rotation_thread = Thread(target=rotation_worker, daemon=True)
+    checkout_thread = Thread(target=checkout_worker, daemon=True)
     rotation_thread.start()
     try:
         assert validation_checked.wait(10)

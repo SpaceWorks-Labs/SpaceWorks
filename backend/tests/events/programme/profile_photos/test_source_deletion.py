@@ -2,11 +2,13 @@ from uuid import uuid4
 
 import pytest
 from django.db import connection, transaction
+from django.test.utils import CaptureQueriesContext
 
 from apps.events.profile_photos.models import EventMemberPresentation
 from apps.events.profile_photos.selection_workflow import select, source_revision
 from apps.makerspaces.models_profiles import MemberProfile
 from tests.events.programme.profile_photos.test_selection import setup
+from tests.lock_order_tracker import track_lock_order
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -59,6 +61,51 @@ def test_ordered_source_deletion_discovers_foreign_event_before_locks():
     from apps.events.profile_photos.deletion import delete_source
     profile, row = selected()
     delete_source("profile", profile.pk, actor=row.member)
+    assert_cleared(row)
+
+
+def test_tenant_purge_locks_source_and_host_before_the_foreign_event():
+    from apps.makerspaces.lifecycle_purge import tenant_purge_scope
+
+    profile, row = selected()
+    source = profile.membership.makerspace_id
+    host = row.event.makerspace_id
+    assert source != host
+    with CaptureQueriesContext(connection) as captured, tenant_purge_scope(source) as (locked, clear_presentations):
+        assert locked.pk == source
+        clear_presentations(None)
+
+    sql = [query["sql"] for query in captured]
+    spaces = next(i for i, stmt in enumerate(sql) if 'FROM "makerspaces_makerspace"' in stmt and "FOR UPDATE" in stmt)
+    event = next(i for i, stmt in enumerate(sql) if 'FROM "events_event"' in stmt and "FOR UPDATE" in stmt)
+    assert spaces < event
+    assert f'IN ({min(source, host)}, {max(source, host)})' in sql[spaces]
+    assert 'ORDER BY "makerspaces_makerspace"."id" ASC' in sql[spaces]
+    assert_cleared(row)
+
+
+def test_admin_confirmed_purge_discovers_cross_space_event_before_delete_transaction(client):
+    from django.urls import reverse
+    from django.utils import timezone
+    from apps.makerspaces.models import Makerspace
+    from tests.accounts.reauth_helpers import force_recent_control_login
+    from tests.governance.test_gov_lifecycle import platform
+
+    profile, row = selected()
+    source_id, host_id = profile.membership.makerspace_id, row.event.makerspace_id
+    assert source_id != host_id
+    Makerspace.objects.filter(pk=source_id).update(archived_at=timezone.now())
+    force_recent_control_login(client, platform())
+    url = reverse("admin:makerspaces_makerspace_delete", args=[source_id])
+    assert client.get(url).status_code == 200
+    assert Makerspace.objects.filter(pk=source_id).exists()
+    with track_lock_order(pii=True) as traces:
+        response = client.post(url, {"post": "yes"})
+    assert (response.status_code, response.url) == (302, reverse("admin:makerspaces_makerspace_changelist"))
+    expected = [(0, "pii_global"), *((0, f"pii_tenant:{pk}") for pk in sorted((source_id, host_id)))]
+    purge_trace = next(trace for trace in traces if (3, "events_event") in trace)
+    assert purge_trace[:3] == expected
+    assert not Makerspace.objects.filter(pk=source_id).exists()
     assert_cleared(row)
 
 

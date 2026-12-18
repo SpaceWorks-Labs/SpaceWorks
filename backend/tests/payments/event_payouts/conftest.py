@@ -13,6 +13,7 @@ from django.db import transaction
 from django.utils import timezone
 from apps.accounts.models import User
 from apps.accounts.reauthentication import stamp
+from apps.core.lock_order import lock_domain_parent
 from apps.encryption.account_write_fence import account_fences
 from apps.encryption.cache import dek_cache
 from apps.encryption.tenant_preparation import prepare_tenant_key, tenant_key_context
@@ -43,8 +44,7 @@ def domain_boundary(bundle):
     key = prepare_tenant_key(bundle.space.pk)
     accounts = tuple(sorted((bundle.actor.pk, bundle.owner.pk)))
     with boundary_tenant_write(bundle.space.pk), tenant_key_context(key), transaction.atomic(), account_fences(accounts, (bundle.space.pk,)):
-        Event.objects.select_for_update().get(pk=bundle.event.pk)
-        Makerspace.objects.select_for_update().get(pk=bundle.space.pk)
+        lock_domain_parent((bundle.space.pk,), Event.objects.all(), role="lock_only", strength="update").get(pk=bundle.event.pk)
         yield
 
 

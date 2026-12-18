@@ -59,7 +59,7 @@ def test_stale_failure_callback_observes_current_retry(
         assert log.status == campaign.status == delivery.status == "sent"
 
 
-def test_completion_locks_outbox_before_domain_rows(monkeypatch):
+def test_completion_locks_outbox_after_domain_rows(monkeypatch):
     space, actor, _, event, _ = fixture(monkeypatch)
     campaign, delivery, log = queued(event, actor, statuses=["registered"])
     send = smtp(monkeypatch)
@@ -71,8 +71,9 @@ def test_completion_locks_outbox_before_domain_rows(monkeypatch):
         _deliver(log)
     assert callback.call_count == 4
     locks = []
-    tables = [EmailLog._meta.db_table, Makerspace._meta.db_table,
-              type(campaign)._meta.db_table, type(delivery)._meta.db_table]
+    # Tenant, campaign and delivery precede the dependent outbox row in the shared hierarchy.
+    tables = [Makerspace._meta.db_table, type(campaign)._meta.db_table,
+              type(delivery)._meta.db_table, EmailLog._meta.db_table]
 
     def observe(execute, sql, params, many, context):
         if "FOR UPDATE" in sql:
@@ -82,7 +83,7 @@ def test_completion_locks_outbox_before_domain_rows(monkeypatch):
     with connection.execute_wrapper(observe):
         finished(log)
 
-    assert locks[:4] == tables
+    assert list(dict.fromkeys(locks)) == tables
     campaign.refresh_from_db(); delivery.refresh_from_db()
     assert campaign.status == delivery.status == "failed"
 

@@ -88,7 +88,7 @@ def test_every_email_identity_lookup_is_classified_and_linking_ones_are_proved()
 
 
 def test_every_contact_handover_seam_is_pinned():
-    _, calls = scan()
+    _, calls, _ = scan()
     live = set()
     for (module, name), callers in calls.items():
         if module == "apps.hardware_requests.contact_verification" and name in {"consume_code", "check_code"}:

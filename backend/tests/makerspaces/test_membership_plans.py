@@ -183,7 +183,10 @@ def test_renewal_sweep_charges_nothing_with_tracking_off_and_expires_past_terms(
     ).exists()
 
 
+@pytest.mark.django_db(transaction=True)
 def test_cancel_term_cancels_its_pending_renewal_charge():
+    from tests.lock_order_tracker import track_lock_order
+
     space = make_space("plan-cancel")
     enable_renewal_tracking(space)
     manager = make_member("plan-cancel-mgr", space)
@@ -194,7 +197,9 @@ def test_cancel_term_cancels_its_pending_renewal_charge():
     term.refresh_from_db()
     assert term.renewal_payment.status == Payment.Status.PENDING
 
-    cancel_term(manager, term)
+    with track_lock_order(extra_levels={"makerspaces_membershipterm": 5}) as traces:
+        cancel_term(manager, term)
+    assert any(trace[:2] == [(2, "makerspaces_makerspace"), (5, "makerspaces_membershipterm")] for trace in traces)
 
     term.refresh_from_db()
     assert term.status == "cancelled"

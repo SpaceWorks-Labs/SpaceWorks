@@ -36,11 +36,15 @@ REPORT_WINDOW_OPERATIONS = frozenset({
     "apps/operations/reports_completeness_ops.py::build_machine_jobs",
     "apps/operations/reports_completeness_people.py::build_guest_passes_export",
 })
-# Keep the reviewed request paths in the census after their clock reads moved to helpers.
-# Each stays discoverable only while it still makes the reviewed delegation.
-AUTH_TIME_DELEGATES = {
+# Keep reviewed entry points whose time checks live in helpers. A caller stays
+# discoverable only while it still makes the delegation its proof exercises.
+TIME_DELEGATES = {
     "apps/apiclients/person_auth.py::_throttle": "_budget_key",
     "apps/apiclients/person_auth.py::PersonalAccessTokenAuthentication.authenticate": "self._record_activity",
+    "apps/backup/object_restore_cleanup.py::_clean": "_clean_row",
+    "apps/backup/services_access.py::consume_download_token": "_claim_download",
+    "apps/data_export/services.py::consume_download_token": "_claim_download",
+    "apps/shop/tasks.py::sweep_shop_task": "sweep_sale_costs",
 }
 TIME_FIELD = re.compile(r"(?:due|expir|deadline|scheduled|starts_at|ends_at|not_after|next_run|\bnow\b|\btoday\b)")
 
@@ -130,7 +134,7 @@ class Inventory(ast.NodeVisitor):
     def visit_FunctionDef(self, node):
         self.owners.append(node.name)
         operation_key = self.path + "::" + ".".join(self.owners)
-        delegated = AUTH_TIME_DELEGATES.get(operation_key)
+        delegated = TIME_DELEGATES.get(operation_key)
         signals = set()
         # Do not attribute a nested function's clock to its enclosing function.
         pending = list(node.body) + list(node.decorator_list)

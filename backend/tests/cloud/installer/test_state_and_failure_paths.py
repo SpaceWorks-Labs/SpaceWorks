@@ -138,6 +138,9 @@ def test_storage_proxy_has_large_part_limit_and_api_limit_stays_separate(tmp_pat
         capture_output=True, text=True, timeout=10)
     assert result.returncode == 0, result.stderr
     api, storage = (tmp_path / "spaceworks-proxy.nginx.conf").read_text().split("server_name files.", 1)
+    assert api.count("access_log off;") == 3
+    assert api.count("error_log /dev/null;") == 3
+    assert "access_log off;" in storage and "error_log /dev/null;" in storage
     assert "client_max_body_size 128m;" in api
     assert "proxy_set_header Host $http_host;" in api and "proxy_set_header Host $host;" not in api
     assert "client_max_body_size 20481m;" in storage and "128m" not in storage

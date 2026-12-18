@@ -3,10 +3,10 @@ import pytest
 from django.db import transaction
 from apps.accounts.account_obligations import lock_obligation_owner
 from apps.audit.models import AuditLog
+from apps.core.lock_order import lock_makerspace
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.request_workflow import RequesterSnapshot, submit_request
 from apps.hardware_requests.request_submission_locked import submit_locked
-from apps.makerspaces.models import Makerspace
 from tests.return_helpers import make_product, make_space, make_user
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -39,7 +39,7 @@ def test_locked_seam_requires_atomic_and_rolls_back_request_and_audit():
         submit_locked(space, [{"product": product, "quantity": 1}], "", **args)
     with pytest.raises(ValueError, match="abort"):
         with transaction.atomic():
-            locked_space = Makerspace.objects.select_for_update().get(pk=space.pk)
+            locked_space = lock_makerspace(space.pk, role="lock_only")
             args["requester_principal"] = lock_obligation_owner(owner)
             result = submit_locked(locked_space, [{"product": product, "quantity": 1}], "", **args)
             request_id = result.pk

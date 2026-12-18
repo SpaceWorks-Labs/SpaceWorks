@@ -1,5 +1,7 @@
 """Control-plane edits must restore settings and topology together on failure."""
 import os
+from pathlib import Path
+import shutil
 import subprocess
 
 import pytest
@@ -56,7 +58,8 @@ def test_refresh_sees_only_new_control_settings_and_keeps_other_lines(installati
                 b"CONTROL_PLANE_ALLOW_CIDRS='10.0.0.0/8 192.0.2.1'\n")
     seen = root / "refresh-1.env"
     assert seen.read_bytes() == expected
-    assert (root / ".env.before-control-plane").read_bytes() == original
+    backup, = (root / "backups").glob("env-before-*")
+    assert backup.read_bytes() == original
     if os.name != "nt":
         assert seen.stat().st_mode & 0o777 == 0o600
 
@@ -77,7 +80,8 @@ def test_post_rewrite_preflight_restores_environment_without_applying(installati
     assert "previous .env was restored" in result.stderr
     assert "Applying failed" not in result.stderr
     assert (root / ".env").read_bytes() == original
-    assert (root / ".env.before-control-plane").read_bytes() == original
+    backup, = (root / "backups").glob("env-before-*")
+    assert backup.read_bytes() == original
     assert_no_refresh(root)
 
 
@@ -108,7 +112,8 @@ def test_rollback_refresh_failure_restores_env_and_prints_recovery_steps(install
     assert (root / "refresh-2.env").read_bytes() == ORIGINAL
     assert len((root / "compose.log").read_text().splitlines()) == 1
     assert "Rollback incomplete (refreshing topology records failed)" in result.stderr
-    assert "cp -p .env.before-control-plane .env" in result.stderr
+    backup, = (root / "backups").glob("env-before-*")
+    assert f"cp -p -- backups/{backup.name} .env" in result.stderr
     assert "bash scripts/apply-settings.sh" in result.stderr
     assert "scripts/spaceworks-compose.sh bundled up -d --pull never" in result.stderr
     assert "Rolled back to the previous control-plane settings." not in result.stderr
@@ -183,3 +188,36 @@ if record_compose_config compose-topology.json; then exit 0; else exit "$?"; fi
         capture_output=True, text=True, timeout=10)
     assert result.returncode == 64, result.stderr
     assert not (tmp_path / "docker-called").exists()
+
+
+def test_failed_restore_keeps_the_original_backup_across_retry(installation):
+    root, env = installation
+    record_refresh_and_compose(root)
+    # Fail the atomic rollback replace once, after .env already contains the new settings.
+    move = shutil.which("mv", path=env["PATH"])
+    assert move
+    write_script(root / "bin/mv", f'''
+if [[ "${{@: -1}}" == "$SPACEWORKS_UPDATE_INSTALL_DIR/.env" ]]; then
+  marker="$SPACEWORKS_UPDATE_INSTALL_DIR/replace-count"
+  count=0
+  [[ ! -f "$marker" ]] || count="$(cat "$marker")"
+  printf '%s\\n' "$((count + 1))" > "$marker"
+  [[ "$count" != 1 ]] || exit 73
+fi
+exec "{Path(move).as_posix()}" "$@"
+''')
+    failed = run_toggle(installation)
+    assert failed.returncode == 72, failed.stderr
+    assert "Rollback incomplete (restoring .env failed)" in failed.stderr
+    first, = (root / "backups").glob("env-before-*")
+    assert first.read_bytes() == ORIGINAL
+    failed_settings = (root / ".env").read_bytes()
+    assert failed_settings != ORIGINAL
+
+    write_script(root / "scripts/spaceworks-compose.sh", "exit 74\n")
+    retry = subprocess.run([BASH, "scripts/apply-settings.sh", *TOGGLE], cwd=root, env=env,
+                           capture_output=True, text=True, timeout=15)
+    assert retry.returncode == 74, retry.stderr
+    assert first.read_bytes() == ORIGINAL
+    second, = set((root / "backups").glob("env-before-*")) - {first}
+    assert second.read_bytes() == failed_settings

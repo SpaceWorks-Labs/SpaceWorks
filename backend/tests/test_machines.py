@@ -270,6 +270,26 @@ def make_machine(makerspace, *, name="Machine One", machine_type=None, created_b
     )
 
 
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("command,args,action", [
+    ("set_status", (Machine.Status.OFFLINE,), "machine.status_changed"),
+    ("log_usage", (Decimal("1.5"),), "machine.usage_logged"),
+    ("log_error", ("error", "Spindle stopped"), "machine.error_logged"),
+    ("retire_machine", (), "machine.retired"),
+])
+def test_audited_machine_writers_lock_makerspace_before_machine(command, args, action):
+    from apps.machines import services
+    from tests.lock_order_tracker import track_lock_order
+
+    space = make_space("audited-machine-lock")
+    actor = make_member("audited-machine-manager", space)
+    machine = make_machine(space)
+    with track_lock_order(extra_levels={Machine._meta.db_table: 5}) as traces:
+        getattr(services, command)(machine, actor, *args)
+    assert traces == [[(2, space._meta.db_table), (5, Machine._meta.db_table)]]
+    assert AuditLog.objects.filter(makerspace=space, actor=actor, action=action, target_id=str(machine.pk)).count() == 1
+
+
 def machine_payload(machine_type, **overrides):
     payload = {
         "machine_type_id": machine_type.id,
@@ -1038,6 +1058,27 @@ def test_publicity_scope_permission_and_module_checks_are_ordered():
     assert manager_module.status_code == 404  # typed module_disabled (the module gate answers 404)
     assert operator_permission.status_code == 403
     assert foreign_scope.status_code == 404
+
+
+def test_operator_assignment_and_removal_lock_the_makerspace_first():
+    from apps.makerspaces.models import Makerspace
+    from tests.lock_order_tracker import track_lock_order
+
+    space = enable_machines(make_space("machine-operator-lock-order"))
+    actor = make_member("machine-operator-lock-order-manager", space)
+    operator = make_handout_member("machine-operator-lock-order-user", space)
+    machine = make_machine(space)
+    client = authenticated_client(actor)
+    extra = {Machine._meta.db_table: 5}
+    expected = [(2, Makerspace._meta.db_table), (5, Machine._meta.db_table)]
+    with track_lock_order(extra_levels=extra) as grant_traces:
+        response = assign_operator(client, machine, operator, "manage")
+    assert (response.status_code, response.data["access_level"]) == (201, "manage")
+    with track_lock_order(extra_levels=extra) as revoke_traces:
+        removed = client.delete(reverse("admin-machine-operator-detail", kwargs={"pk": machine.pk, "user_pk": operator.pk}))
+    assert removed.status_code == 204
+    assert all(any(trace[:2] == expected for trace in traces) for traces in (grant_traces, revoke_traces))
+    assert not MachineOperator.objects.filter(machine=machine, user=operator).exists()
 
 
 def test_remove_operator_rejected_on_retired_machine():

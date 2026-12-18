@@ -117,7 +117,11 @@ def test_member_sees_only_live_undismissed_and_dismissal_is_personal(world):
     assert [row["title"] for row in listing.data] == ["Pinned", "Live"]  # pinned first
     assert all(row["label"] == "space_notice" for row in listing.data)
     assert member_client.post(member_url(space, live)).status_code == 204
-    assert member_client.post(member_url(space, live)).status_code == 404  # now hidden from them
+    assert member_client.post(member_url(space, live)).status_code == 204
+    removed = member_client.post(member_url(space, gone))
+    missing = member_client.post(member_url(space, gone + 1))
+    assert (removed.status_code, removed.data["code"]) == (404, "not_found")
+    assert (missing.status_code, missing.data) == (404, removed.data)
     assert [row["title"] for row in member_client.get(member_url(space)).data] == ["Pinned"]
     other = make_member(space, username="notice-member-two")
     assert len(authenticated_client(other).get(member_url(space)).data) == 2  # not dismissed for anyone else

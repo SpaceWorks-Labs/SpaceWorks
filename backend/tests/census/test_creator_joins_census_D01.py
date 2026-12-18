@@ -60,6 +60,22 @@ def test_creator_roots_match_the_pinned_map(record_property):
         record_property("D01_creator_join_" + transport, sum(transport_of(root) == transport for root in edges))
 
 
+def test_event_print_limit_is_reached_by_desk_station_and_event_bulk_jobs():
+    # jobs.enqueue also queues wallet, member, staff and programme jobs. Its
+    # quota branch requires both an event subject and a bulk print kind.
+    assert set(roots("events/badge_prints.py::check_print_start")) == {
+        "events.id_cards_views::EventCardJobView.post",
+        "events.views_badge_prints::EventBadgeDeskView.get",
+        "events.views_station_badges::EventStationBadgeView.get",
+    }
+
+
+def test_container_serializer_quota_is_observed_through_the_mounted_update_hook():
+    assert roots("boxes/serializers.py::BoxSerializer.update") == (
+        "operations.views_containers::ContainerDetailView.perform_update",
+    )
+
+
 def test_every_key_creator_transport_join_has_its_own_proofs_or_gap():
     data = load()
     assert data["version"] == 2, "Legacy site-only observations cannot certify creator joins"

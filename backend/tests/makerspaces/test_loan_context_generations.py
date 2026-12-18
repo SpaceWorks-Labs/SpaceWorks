@@ -1,6 +1,7 @@
 """Generation contract: no runtime claim until admitted isolated tests run."""
 import pytest
 from django.core.exceptions import ValidationError
+from apps.core.lock_order import lock_makerspace
 from apps.makerspaces.loan_context_generations import new_generations, validate_generations
 
 
@@ -26,7 +27,7 @@ def test_generation_rotation_is_domain_scoped_and_rollback_safe():
     before = dict(space.loan_context_generations)
     with pytest.raises(RuntimeError):
         with transaction.atomic():
-            row = Makerspace.objects.select_for_update().get(pk=space.pk)
+            row = lock_makerspace(space.pk, role="lock_only")
             rotate(row, {"events"})
             assert row.loan_context_generations["events"] != before["events"]
             assert row.loan_context_generations["bookings"] == before["bookings"]

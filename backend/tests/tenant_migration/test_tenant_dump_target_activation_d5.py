@@ -5,7 +5,6 @@ from apps.tenant_migration import cutover
 from apps.tenant_migration.models import MigrationReceipt
 from apps.tenant_migration.protocol_errors import TransitionConflictError
 from apps.tenant_migration.tenant_dump_errors import TenantDumpTargetError
-from apps.tenant_migration.tenant_dump_lineage import FORMAT
 from tests.tenant_migration.protocol_helpers import (
     bind_job_state,
     import_job,
@@ -13,6 +12,7 @@ from tests.tenant_migration.protocol_helpers import (
     superadmin,
     target_pairing,
 )
+from apps.tenant_migration.constants import TENANT_DUMP_FORMAT
 
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -25,7 +25,7 @@ def test_lane_d_readiness_failure_blocks_the_actual_activation_transition(
     pairing, source, source_private = target_pairing(actor)
     job = import_job(pairing)
     bind_job_state(monkeypatch, job)
-    job.verification_report = {"format": FORMAT, "d5_ready": False}
+    job.verification_report = {"format": TENANT_DUMP_FORMAT, "d5_ready": False}
     job.save(update_fields=("verification_report",))
     envelope = signed_envelope(
         pairing,

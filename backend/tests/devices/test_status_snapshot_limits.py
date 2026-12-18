@@ -5,7 +5,7 @@ from decimal import Decimal
 
 import pytest
 
-from apps.devices.models import PrinterStatusSnapshot
+from apps.devices.models import DeviceEvent, PrinterStatusSnapshot
 from tests.devices.sim_agent import integrated_case, snapshot
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -50,7 +50,13 @@ def test_an_older_or_repeated_snapshot_changes_nothing_and_bursts_are_throttled(
 
 def test_a_future_observation_is_refused_and_the_device_is_still_seen():
     case = integrated_case("snap-future")
-    assert case["agent"].heartbeat(snapshot(observed_at=int(time.time()) + 3600)).status_code == 400
+    device = case["device"]
+    seen = device.last_seen_at
+    reply = case["agent"].heartbeat(snapshot(observed_at=int(time.time()) + 3600))
+    assert (reply.status_code, reply.data["status_snapshot"]["observed_at"].code) == (400, "invalid")
+    device.refresh_from_db()
+    assert device.last_seen_at is not None and (seen is None or device.last_seen_at > seen)
+    assert DeviceEvent.objects.filter(device=device, event_type="heartbeat").count() == 1
     assert not PrinterStatusSnapshot.objects.exists()
 
 

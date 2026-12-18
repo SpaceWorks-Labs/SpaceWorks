@@ -153,4 +153,9 @@ CASES = {
         ("operations.report_delivery_retention", "_queue_expired_file", queue_expired_file),
     )
 }
-DATABASE_CASES = {key("operations.report_delivery_retention", name) for name in ("delete_schedule", "_queue_expired_file")}
+DATABASE_CASES = {
+    key("operations.report_delivery_retention", "delete_schedule"),
+    key("operations.report_delivery_retention", "_queue_expired_file"),
+    key("operations.tasks_report_schedules", "run_report_schedules_task"),
+    key("operations.tasks_report_schedules", "run_report_export_task"),
+}

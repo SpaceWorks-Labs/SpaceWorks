@@ -9,6 +9,7 @@ from tests.census.r18_support_census_D13 import (
     APPS, feat, actor, branch, event_row, fresh, gated, http_gated, member_row, ns, request_of, seed_member, seed_person,
     space_case, value_case,
 )
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 
 def seed_product(space):
@@ -59,7 +60,7 @@ def _template_live(space, key):
 
 def _renewal(space, key):
     from django.utils import timezone
-    from apps.hardware_requests.renewal_workflow import ACTIVE_LOAN_STATUSES, MakerspaceLoanPolicy, check_renewal
+    from apps.hardware_requests.renewal_workflow import MakerspaceLoanPolicy, check_renewal
     policy = MakerspaceLoanPolicy.for_makerspace(fresh(space))
     policy.loan_renewal_mode = MakerspaceLoanPolicy.RenewalMode.AUTO
     loan = ns(status=ACTIVE_LOAN_STATUSES[0], return_due_at=timezone.now(), requester=space._d13_person,

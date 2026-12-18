@@ -67,8 +67,13 @@ def test_imported_tuple_and_qualified_vendor_constant_are_resolved():
 
 def test_procurement_kind_readers_enumerate_the_real_registry():
     from tests.census.links_census_D13 import registry_keys
-    assert registry_keys("apps/procurement/views_items.py", "ToBuyListCreateView.perform_create",
-                         "feature", "tobuy_key(kind)") == {"machines.tobuy", "inventory.tobuy"}
+    reads_by_kind = (
+        ("apps/procurement/views_items.py", "ToBuyListCreateView.perform_create", "tobuy_key(kind)"),
+        ("apps/procurement/services.py", "_assert_move_allowed", "tobuy_key(item.kind)"),
+        ("apps/procurement/services_bought.py", "mark_bought", "tobuy_key(locked.kind)"),
+    )
+    for path, function, expression in reads_by_kind:
+        assert registry_keys(path, function, "feature", expression) == {"machines.tobuy", "inventory.tobuy"}
     assert registry_keys("apps/unreviewed/reader.py", "consumer", "feature", "key") is None
 
 
@@ -121,12 +126,14 @@ def test_conditional_feature_key_keeps_both_branch_obligations():
         ("feature", "events.mentoring"), ("feature", "events.hackathons")]
 
 
-@pytest.mark.parametrize("module,source", [
-    ("apps.backup.managed.staging", 'from apps.storage_capabilities.runtime import require_capability as check'),
-    ("apps.storage_capabilities.presigning", 'from .runtime import require_capability as check'),
+@pytest.mark.parametrize("module,source,check", [
+    ("apps.backup.managed.staging", 'from apps.storage_capabilities.runtime import require_capability as check', 'check'),
+    ("apps.storage_capabilities.presigning", 'from .runtime import require_capability as check', 'check'),
+    ("apps.devices.services_adapter_artifact_admission", 'from apps.storage_capabilities import runtime as storage',
+     'storage.require_capability'),
 ])
-def test_bucket_capability_is_not_a_tenant_feature_but_real_features_still_count(module, source):
-    source += '\ncheck(client, bucket, "conditional_create")\nfeature_enabled(space, "events.crew")'
+def test_bucket_capability_is_not_a_tenant_feature_but_real_features_still_count(module, source, check):
+    source += f'\n{check}(client, bucket, "conditional_create")\nfeature_enabled(space, "events.crew")'
     assert [(kind, key) for _, _, kind, key, _ in reads(source, module=module)] == [("feature", "events.crew")]
 
 

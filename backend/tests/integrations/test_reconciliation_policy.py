@@ -204,28 +204,41 @@ def test_removing_optional_inbox_cannot_erase_retained_personal_opt_outs(monkeyp
 
 
 def test_delayed_old_proof_cannot_lift_a_newer_alias_stop():
-    from apps.integrations.models_endpoints import ChannelConfiguration, NotificationEndpoint
-    from apps.integrations.notification_whatsapp_consent import proof_receipt, record_proof_consent
     from apps.integrations.messaging.stops import suppress_recipient
+    from apps.integrations.models_endpoints import ChannelConfiguration, NotificationEndpointChallenge
     from apps.integrations.models_messaging_consent import MessagingSuppression
-    tenant, user = space(), account()
+    from apps.integrations.notification_proofs import consume, digest, revoke
+    from apps.integrations.notification_providers import EndpointProof
+    from apps.integrations.notification_whatsapp_consent import proof_receipt
+
+    tenant, user = space(), account(access_status="active")
+    tenant.enabled_modules = sorted(set(tenant.enabled_modules) | {"whatsapp"})
+    tenant.save(update_fields=["enabled_modules"])
     config = ChannelConfiguration.objects.create(makerspace=tenant, channel="whatsapp", provider="meta",
         integration_identity="phone-id", sender_key="meta:waba:phone-id", enabled=True, personal_enabled=True)
-    endpoint = NotificationEndpoint.objects.create(makerspace=tenant, user=user, channel="whatsapp", provider="meta",
-        configuration=config, integration_identity=config.integration_identity, integration_generation=config.generation,
-        identity_digest="a" * 64, destination="+14155550123", provider_subject="+14155550123",
-        verified_at=timezone.now(), consented_at=timezone.now(), consent_version="v1")
+    destination = "+14155550123"
+
+    def challenge_for(code, consented_at):
+        return NotificationEndpointChallenge.objects.create(makerspace=tenant, user=user, configuration=config,
+            integration_identity=config.integration_identity, integration_generation=config.generation,
+            code_digest=digest(code), candidate_destination=destination, consented_at=consented_at,
+            expires_at=consented_at + timedelta(minutes=10), consent_version="v1")
+
     older = timezone.now() - timedelta(minutes=1)
-    with transaction.atomic():
-        lock_whatsapp_sender(config.sender_key)
-        suppress_recipient("whatsapp", config.sender_key, recipient_hash("alias", "new-stop"), kind="alias")
-        with proof_receipt(older):
-            record_proof_consent(config, endpoint)
+    issued_at = older - timedelta(minutes=1)
+    old_code = "x" * 43
+    old_challenge = challenge_for(old_code, issued_at)
+    NotificationEndpointChallenge.objects.filter(pk=old_challenge.pk).update(created_at=issued_at)
+    suppress_recipient("whatsapp", config.sender_key, recipient_hash("alias", "new-stop"), kind="alias")
+    with proof_receipt(older):
+        endpoint = consume(config, EndpointProof(old_code, destination, config.integration_identity,
+                                                 destination, private=True))
     assert MessagingRecipientCorrelation.objects.get().state == "blocked"
     assert MessagingSuppression.objects.get().lifted_at is None
-    with transaction.atomic():
-        lock_whatsapp_sender(config.sender_key)
-        with proof_receipt(timezone.now()):
-            record_proof_consent(config, endpoint)
+
+    revoke(endpoint, actor=user)
+    new_code = "y" * 43
+    challenge_for(new_code, timezone.now())
+    consume(config, EndpointProof(new_code, destination, config.integration_identity, destination, private=True))
     assert not MessagingRecipientCorrelation.objects.exists()
     assert MessagingSuppression.objects.get().lifted_at is None  # Never lift another unknown destination's alias.

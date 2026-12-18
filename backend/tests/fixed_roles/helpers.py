@@ -2,7 +2,8 @@
 from django.db import transaction
 
 from apps.accounts.models import User
-from apps.makerspaces.models import Makerspace, MakerspaceMembership, MakerspaceRole
+from apps.core.lock_order import lock_makerspace
+from apps.makerspaces.models import MakerspaceMembership, MakerspaceRole
 from apps.makerspaces.role_membership_writes import replace_membership_roles
 from apps.machines.models_membership_scope import MembershipMachineTypeScope
 
@@ -20,7 +21,7 @@ def assign_builtin_roles(user, makerspace, *slugs, machine_types=()):
     track = "community" if set(slugs) == {"member"} else "staff"
     manager = MakerspaceMembership.track_manager(track)
     with transaction.atomic():
-        Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        lock_makerspace(makerspace.pk, role="lock_only")
         membership, _ = manager.get_or_create(
             user=user, makerspace=makerspace, track=track,
             defaults={"assigned_role": roles[0], "role": roles[0].legacy_role or "custom"},

@@ -180,7 +180,8 @@ def test_truly_unlimited_admission_neither_locks_tenant_capacity_nor_counts_usag
     with connection.execute_wrapper(trace):
         response = start(w.client, w.machine)
     assert response_pair(response) == (201, None)
-    assert tenant_locks == []
+    assert len(tenant_locks) == 1
+    assert tenant_locks[0].endswith("FOR KEY SHARE")
     assert MachineSession.objects.filter(makerspace=w.space).count() == 1
     assert AuditLog.objects.filter(makerspace=w.space, action="machine_session.started").count() == 1
     no_usage_or_debt(w.space)

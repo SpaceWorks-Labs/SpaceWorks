@@ -47,6 +47,24 @@ def test_legacy_raw_main_install_sh_is_a_stub_for_the_release_asset():
     assert subprocess.run([SH, "-n", str(ROOT / "install.sh")]).returncode == 0
 
 
+@pytest.mark.parametrize("bad_repo", [
+    "../evil/repo", "owner/..", "owner/repo/extra", "owner/repo?x=1", "owner/repo#frag", "not a/repo", "-bad/repo",
+    "owner/repo\nx", "x\nowner/repo", "owner/.", "owner/", "/repo", "ow_ner/repo", "noslash",
+])
+def test_legacy_install_sh_refuses_unsafe_repository_slugs_before_network(tmp_path, bad_repo):
+    bins = tmp_path / "bin"
+    bins.mkdir()
+    curl = bins / "curl"
+    curl.write_text('#!/bin/sh\necho "$*" >> "$CURL_LOG"\nexit 22\n')
+    curl.chmod(0o755)
+    log = tmp_path / "curl.log"
+    env = {**os.environ, "PATH": f"{bins}{os.pathsep}{os.environ['PATH']}", "CURL_LOG": str(log),
+           "SPACEWORKS_REPOSITORY": bad_repo}
+    res = subprocess.run([SH, str(ROOT / "install.sh")], env=env, capture_output=True, text=True, timeout=10)
+    assert res.returncode == 64
+    assert not log.exists()
+
+
 def test_release_workflow_publishes_signed_installer_assets():
     workflow = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
     assets = workflow["jobs"]["assets"]
@@ -60,6 +78,7 @@ def test_release_workflow_publishes_signed_installer_assets():
     assert "assets" in release["needs"]
     create = next(step for step in release["steps"] if step.get("name") == "Create GitHub Release")
     assert create["with"]["files"] == "release-assets/*"
+    assert workflow["concurrency"] == {"group": "release-publication", "queue": "max"}
     assert "id-token" not in workflow["permissions"]  # only the signing job may mint OIDC tokens
 
 
@@ -143,6 +162,23 @@ def test_verified_bundle_is_handed_to_the_entry_with_its_facts(host):
     assert not list(host[0].glob(".spaceworks-stage.*"))
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX file modes are required")
+def test_the_verified_install_publishes_an_owner_only_log(host):
+    root = host[0] / "installed"
+    root.mkdir()
+    log = root / "install.log"
+    log.write_text("previous log")
+    log.chmod(0o644)
+
+    result = install(host)
+
+    assert result.returncode == 0, result.stderr
+    assert "sha256 ok: release.json" in log.read_text()
+    assert log.stat().st_mode & 0o777 == 0o600
+    assert list(root.glob(".install-log.*")) == []
+    assert list(host[0].glob("spaceworks-install.*")) == []
+
+
 def test_tampered_bundle_is_refused_before_anything_runs(host):
     (host[1] / f"spaceworks-{VERSION}.tar.gz").write_bytes(b"tampered")
     result = install(host)
@@ -203,3 +239,23 @@ def test_rehearsal_fixture_serves_installer_assets():
     text = (ROOT / "scripts/ci/install_rehearsal_fixture.py").read_text()
     assert "releases/latest/download/" in text and "releases/download/" in text
     assert re.search(r"release-assets\.sh", text)
+
+
+def test_release_assets_refuse_crlf_before_creating_output(tmp_path):
+    scripts = tmp_path / "scripts"
+    (scripts / "installer").mkdir(parents=True)
+    shutil.copyfile(ROOT / "scripts/release-assets.sh", scripts / "release-assets.sh")
+    (scripts / "install-host-bundle.sh").write_bytes(
+        b"host_bundle_files() { HOST_BUNDLE_FILES=(scripts/update.sh); }\n"
+    )
+    (scripts / "update.sh").write_bytes(b"#!/bin/sh\r\nexit 0\r\n")
+    (scripts / "installer/standalone-install.sh").write_bytes(b"#!/bin/sh\nexit 0\n")
+
+    out = tmp_path / "out"
+    result = subprocess.run(
+        [BASH, str(scripts / "release-assets.sh"), VERSION, COMMIT, str(out)],
+        capture_output=True, text=True, timeout=30,
+    )
+    assert result.returncode == 1
+    assert result.stderr.strip() == "Release bundle file uses CRLF: scripts/update.sh"
+    assert not out.exists()

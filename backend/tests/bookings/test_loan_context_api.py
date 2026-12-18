@@ -51,6 +51,11 @@ def test_booking_moved_to_another_space_after_snapshot_is_not_found(monkeypatch)
     real = services.assert_write_allowed
 
     def move_then_allow(makerspace_id):  # Runs after the unlocked snapshot, before the row locks.
+        from apps.core.lock_order import lock_domain_parent
+
+        rooms = BookableSpace.objects.filter(pk__in=(room.pk, other.pk))
+        list(lock_domain_parent((makerspace_id,), rooms, role="write"))
+        Booking.objects.select_for_update().get(pk=booking.pk)
         Booking.objects.filter(pk=booking.pk).update(space=other)
         return real(makerspace_id)
 

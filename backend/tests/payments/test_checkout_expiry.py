@@ -70,6 +70,22 @@ def _member_client(member):
     return client
 
 
+def test_hosted_checkout_locks_makerspace_before_merchant_and_payment(monkeypatch):
+    from apps.audit.models import AuditLog
+    from apps.payments.models import MakerspacePaymentSettings
+    from tests.lock_order_tracker import track_lock_order
+
+    space, member, payment = _space_with_debt("checkout-locks", monkeypatch)
+    minted = _sessions(monkeypatch)
+    merchant_table = MakerspacePaymentSettings._meta.db_table
+    with track_lock_order(extra_levels={merchant_table: 3, Payment._meta.db_table: 5}) as traces:
+        url = create_checkout_url(payment.pk, actor=member)
+    assert [(2, "makerspaces_makerspace"), (3, merchant_table), (5, Payment._meta.db_table)] in traces
+    assert url == "https://checkout.stripe.test/cs_gen_0" and len(minted) == 1
+    assert AuditLog.objects.filter(makerspace=space, action="payment.checkout_created",
+                                   target_id=str(payment.pk)).count() == 1
+
+
 def test_after_an_expiry_the_member_is_given_a_new_link_not_the_dead_one(monkeypatch):
     space, member, payment = _space_with_debt("expiry-regenerate", monkeypatch)
     minted = _sessions(monkeypatch)

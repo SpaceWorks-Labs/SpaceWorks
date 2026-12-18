@@ -179,6 +179,7 @@ def test_bulk_locks_later_event_before_overlapping_single_decision(monkeypatch, 
 def test_post_commit_registration_decision_enters_fresh_transaction_and_fences(monkeypatch, settings, encrypted):
     from apps.encryption import account_write_fence
     from apps.events import programme_locks, services_write_boundary as boundary
+    from apps.tenant_migration import gate_runtime
     from tests.encryption.conftest import enabled_encryption
 
     assert connection.vendor == "postgresql"
@@ -186,7 +187,7 @@ def test_post_commit_registration_decision_enters_fresh_transaction_and_fences(m
     with enabled_encryption() if encrypted else nullcontext():
         space, actor, rows, _ = _batch(same_event=True)
         entries, completed, declarations = [], [], []
-        original_fences, original_source = boundary.fences, boundary.boundary_tenant_write
+        original_fences, original_source = boundary.fences, gate_runtime.http_boundary_tenant_write
 
         @contextmanager
         def observed_source(tenant_id):
@@ -195,12 +196,12 @@ def test_post_commit_registration_decision_enters_fresh_transaction_and_fences(m
                 yield
 
         @contextmanager
-        def observed_fences(*, tenant_ids, account_ids):
+        def observed_fences(*, tenant_ids, account_ids, nowait=False):
             # Both entries must acquire the real fences, with no inherited ones.
             assert connection.in_atomic_block is True
             assert programme_locks._scopes.get() is None
             assert account_write_fence._held.get() is None
-            with original_fences(tenant_ids=tenant_ids, account_ids=account_ids):
+            with original_fences(tenant_ids=tenant_ids, account_ids=account_ids, nowait=nowait):
                 entries.append(("fences", tuple(tenant_ids), tuple(account_ids)))
                 for account_id in account_ids:
                     account_write_fence.assert_account_fence_held(account_id)
@@ -220,8 +221,10 @@ def test_post_commit_registration_decision_enters_fresh_transaction_and_fences(m
             assert boundary._held.get() is None
 
         monkeypatch.setattr(boundary, "fences", observed_fences)
-        monkeypatch.setattr(boundary, "boundary_tenant_write", observed_source)
-        with boundary.write_boundary(rows[0].event, actor=actor):
+        monkeypatch.setattr(gate_runtime, "http_boundary_tenant_write", observed_source)
+        with boundary.write_boundary(rows[0].event, lock_only_tenants=(),
+            pii_tenants=(rows[0].event.makerspace_id,), write_tenants=(rows[0].event.makerspace_id,),
+            actor=actor):
             declaration = boundary._held.get()
             state.approve_registration(rows[0], actor=actor)
             assert boundary._held.get() is declaration
@@ -229,8 +232,13 @@ def test_post_commit_registration_decision_enters_fresh_transaction_and_fences(m
             transaction.on_commit(decide_second)
             assert completed == []
         accounts = tuple(sorted([actor.pk, *(row.member_id for row in rows)]))
-        assert entries == [("source", space.pk), ("fences", (space.pk,), accounts)] * 2
-        assert declarations[0] == ({rows[0].event_id}, ((space.pk,), accounts))
+        fence_entry = ("fences", (space.pk,), accounts)
+        assert [entry for entry in entries if entry[0] == "fences"] == [fence_entry] * 2
+        # The outbox also enters the source gate. Only a domain entry acquires
+        # programme/account fences, preceded by its own source admission.
+        assert all(entries[index - 1] == ("source", space.pk)
+                   for index, entry in enumerate(entries) if entry == fence_entry)
+        assert declarations[0] == ({rows[0].event_id}, ((space.pk,), accounts), {space.pk}, {space.pk})
         assert completed == [(rows[1].pk, "registered", "v2")]
         assert list(EventRegistration.objects.order_by("pk").values_list("pk", "status", "credential_mode")) == [
             (row.pk, "registered", "v2") for row in rows]
@@ -257,6 +265,7 @@ def test_closed_second_event_fence_blames_affected_registration_and_restores(
         space, actor, rows, client = _batch()
         collaborator = _space("bulk-fenced-second-event-dependency")
         EventCollaborator.objects.create(event=rows[1].event, makerspace=collaborator, status="accepted")
+        EventRegistration.objects.filter(pk=rows[1].pk).update(registered_via_makerspace=collaborator)
         for tenant in (space, collaborator):
             get_or_create_active_dek(tenant.pk)
         if fence_kind == "account":
@@ -325,6 +334,7 @@ def test_preparation_failure_blames_only_second_events_dependency_and_restores(
         space, actor, rows, client = _batch()
         collaborator = _space("bulk-second-event-dependency")
         EventCollaborator.objects.create(event=rows[1].event, makerspace=collaborator, status="accepted")
+        EventRegistration.objects.filter(pk=rows[1].pk).update(registered_via_makerspace=collaborator)
         # Pre-existing keys isolate the failed command's snapshots from provisioning.
         for tenant in (space, collaborator):
             get_or_create_active_dek(tenant.pk)

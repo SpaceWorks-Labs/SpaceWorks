@@ -1,9 +1,9 @@
 """R1-3: a non-idempotent chat attempt is quarantined in every profile."""
-from concurrent.futures import ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from datetime import timedelta
 
 import pytest
-from django.db import close_old_connections
+from django.db import close_old_connections, connections
 from django.utils import timezone
 
 from apps.integrations.models_contract import NotificationDelivery
@@ -73,9 +73,9 @@ def test_dead_worker_lease_is_quarantined_by_concurrent_recovery(contract, setti
         try:
             return claim(row.pk)
         finally:
-            close_old_connections()
+            connections.close_all()
     with ThreadPoolExecutor(max_workers=2) as pool:
-        assert list(pool.map(lambda _: recover(), range(2))) == [None, None]
+        assert list(pool.map(lambda _: recover(), range(2), timeout=30)) == [None, None]
     row.refresh_from_db()
     assert (row.state, row.last_error, row.attempt_count, row.retryable, row.claim_until) == (
         "held", "unknown_provider_outcome", 1, False, None)

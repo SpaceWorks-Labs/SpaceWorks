@@ -1,4 +1,5 @@
 from datetime import timedelta
+from types import SimpleNamespace
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -14,6 +15,8 @@ from tests.messaging.canonical_helpers import (
     PLATFORM_WA_KEY, platform_sms, platform_whatsapp, sms_channel, verified_endpoint, whatsapp_channel,
 )
 
+from tests.lock_order_tracker import track_lock_order
+
 pytestmark = pytest.mark.django_db
 
 
@@ -26,6 +29,26 @@ def sms_sender(space):
 
 def grant(member, space, action="opted_in", channel="sms"):
     return grant_consent(user=member, makerspace_id=space.pk, channel=channel, action=action)
+
+
+def test_sms_consent_and_stop_ledger_fence_before_makerspace(member, space, sms_sender):
+    from apps.integrations.messaging.stops import append_stop_consents, suppress_recipient
+
+    expected = [(0, "pii_global"), (0, f"pii_tenant:{space.pk}"), (2, "makerspaces_makerspace")]
+    with track_lock_order(pii=True) as opted_in:
+        grant(member, space)
+    assert opted_in[0][:3] == expected
+    phone = recipient_hash("phone", member.phone_e164)
+    suppress_recipient("sms", sms_sender.sender_key, phone)
+    event = SimpleNamespace(channel="sms", sender_key=sms_sender.sender_key,
+                            payload={"stop": True, "phone_hash": phone})
+    with track_lock_order(pii=True) as stopped:
+        append_stop_consents(event)
+    assert stopped[0][:3] == expected
+    rows = MessagingConsent.objects.filter(makerspace=space, user=member, channel="sms").order_by("pk")
+    assert list(rows.values_list("action", "source")) == [
+        ("opted_in", "member_settings"), ("opted_out", "inbound_stop"),
+    ]
 
 
 def test_phone_a_b_a_needs_new_consent(member, space):

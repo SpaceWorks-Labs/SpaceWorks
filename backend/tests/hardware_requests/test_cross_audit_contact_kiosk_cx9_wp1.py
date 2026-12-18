@@ -7,7 +7,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.accounts.models import EmailVerificationChallenge
-from apps.accounts.services_registration import GENERIC_CONFIRM_ERROR, _digest
+from apps.accounts.services_registration import _digest
 from apps.audit.models import AuditLog
 from apps.hardware_requests.contact_verification import check_code, consume_code, email_key
 from apps.makerspaces.anonymous_requesters import get_or_create_anonymous_requester
@@ -16,6 +16,7 @@ from tests.modules.switch_matrix_object_helpers import response_pair
 from tests.modules.test_switch_matrix_objects_rest_support import no_domain_writes
 from tests.operations.route_support_cx11b_g4 import snapshot
 from tests.return_helpers import make_space
+from apps.accounts.constants import INVALID_VERIFICATION_CODE
 
 pytestmark = [pytest.mark.django_db, pytest.mark.area_lending, pytest.mark.area_guest_handover,
               pytest.mark.area_request_workflow]
@@ -42,7 +43,7 @@ def test_contact_proof_expiry_is_exclusive_and_preview_does_not_spend(offset, va
     with pytest.raises(ValidationError) as caught:
         consume_code(space, email, "123456")
     assert caught.value.status_code == 400
-    assert caught.value.detail == {"email_code": GENERIC_CONFIRM_ERROR}
+    assert caught.value.detail == {"email_code": INVALID_VERIFICATION_CODE}
     assert list(AuditLog.objects.order_by("pk").values_list("action", flat=True)[baseline:]) == ["request.contact_code_failed"]
     proof.refresh_from_db()
     assert proof.failed_attempts == 0

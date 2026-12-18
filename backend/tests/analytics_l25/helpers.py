@@ -7,6 +7,7 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import User
 from apps.makerspaces.models import MakerspaceMembership
+from tests.accounts.reauth_helpers import force_recent_authenticate
 from tests.return_helpers import make_member, make_space, make_user
 
 SECRET = "s" * 64
@@ -23,7 +24,7 @@ def space(prefix="an", *, analytics=True):
 
 def client_for(user):
     client = APIClient()
-    client.force_authenticate(user)
+    force_recent_authenticate(client, user)
     return client
 
 

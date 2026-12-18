@@ -12,6 +12,7 @@ from rest_framework.exceptions import ValidationError
 from apps.accounts import account_purge
 from apps.accounts.account_restore import identifier_fingerprint, restore_locked
 from apps.accounts.account_restore_email import confirm_email
+from apps.accounts.authority_notice_signals import lock_access_user
 from apps.accounts.models import User, PasswordResetEnvelope
 from apps.accounts.models_account_purge import AccountPurgeObject, AccountPurgeProgress
 from tests.accounts import deletion_factories as f
@@ -25,7 +26,7 @@ pytestmark = pytest.mark.django_db(transaction=True)
 def restore_outcome(user_id, fingerprint):
     try:
         with transaction.atomic():
-            user = User.objects.select_for_update(no_key=True).get(pk=user_id)
+            user = lock_access_user(user_id)
             restore_locked(user, fingerprint=fingerprint, new_password=PASSWORD)
         return "restored"
     except ValidationError:
@@ -106,7 +107,7 @@ def test_restore_holds_user_lock_until_commit_and_stale_purge_call_then_skips(mo
     monkeypatch.setattr(account_purge, "alias_tenant_ids", never_scrub)
     with ThreadPoolExecutor(max_workers=1) as pool:
         with transaction.atomic():
-            locked = User.objects.select_for_update(no_key=True).get(pk=user.pk)
+            locked = lock_access_user(user.pk)
             restore_locked(locked, fingerprint=fingerprint, new_password=PASSWORD)
             def stale_purge():
                 started.set()

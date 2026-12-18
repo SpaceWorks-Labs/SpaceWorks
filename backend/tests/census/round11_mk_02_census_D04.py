@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 from tests.census.adapters.d04_callables import callable_case
 from tests.census.round10_expiry_census_D04 import edges, freeze
-from tests.census.round11_mk_world_census_D04 import fill, mk_world, stamp
+from tests.census.round11_mk_world_census_D04 import fill, mk_world
 from tests.census.scenarios_census_D04 import EDGE, key
 
 
@@ -84,21 +84,34 @@ def contact_pending(case, invoke, patch):
 
 
 def contact_token(case, invoke, patch):
-    """``contact_for_token``: the digest lookup honours ``opt_in_expires_at__gt`` and ignores archived contacts."""
+    from uuid import uuid4
+
+    import pytest
+    from rest_framework.exceptions import NotFound
+
     from apps.maintenance.models import TechnicianContact
-    from apps.maintenance.repairs.optin import digest
+    from apps.maintenance.repairs.optin import _legacy_digest, contact_for_token, digest
+
     world, end = mk_world(case), case.bounds[1]
-    live = fill(TechnicianContact, world.ctx, makerspace=world.space, opt_in_digest=digest("census-token"),
+    current, legacy = uuid4().hex, uuid4().hex
+    live = fill(TechnicianContact, world.ctx, makerspace=world.space, opt_in_digest=digest(current),
                 opt_in_expires_at=end)
+    old = fill(TechnicianContact, world.ctx, makerspace=world.space, opt_in_digest=_legacy_digest(legacy),
+               opt_in_expires_at=end)
     for at, found in zip(edges(case), (True, False, False), strict=True):
         freeze(patch, at)
+        assert list(invoke(current).values_list("pk", flat=True)) == ([live.pk] if found else []), at
+        assert list(invoke(legacy).values_list("pk", flat=True)) == ([old.pk] if found else []), at
+        assert not invoke(legacy, telegram=True).exists()
         if found:
-            assert invoke("census-token").pk == live.pk, at
+            assert contact_for_token(current).pk == live.pk
         else:
-            assert raises_not_found(lambda: invoke("census-token")), at
+            with pytest.raises(NotFound) as refused:
+                contact_for_token(current)
+            assert (refused.value.status_code, str(refused.value.detail["code"])) == (404, "opt_in_invalid")
     freeze(patch, end - EDGE)
     TechnicianContact.objects.filter(pk=live.pk).update(is_archived=True)
-    assert raises_not_found(lambda: invoke("census-token"))
+    assert not invoke(current).exists()
 
 
 def outage_overlap(case, invoke, patch):
@@ -186,7 +199,7 @@ _WITNESSES = (
     ("makerspaces.public_page_access", "resolve_handle", page_handle),
     ("makerspaces.account_profile_access", "resolve_by_handle", profile_handle),
     ("maintenance.repairs.serializers_contacts", "TechnicianContactSerializer.get_opt_in_pending", contact_pending),
-    ("maintenance.repairs.optin", "contact_for_token", contact_token),
+    ("maintenance.repairs.optin", "_contacts_for_token", contact_token),
     ("maintenance.repairs.room_outages", "_overlaps", outage_overlap),
     ("maintenance.repairs.room_outages", "affected_bookings", affected),
     ("makerspaces.serializers_guest_passes", "effective_status", guest_effective),

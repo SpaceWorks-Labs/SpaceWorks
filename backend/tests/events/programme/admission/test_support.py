@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 import pytest
 from django.utils import timezone
+from apps.core.lock_order import lock_domain_parent
 from apps.events.models import Event, EventRegistration
 from apps.events.contracts.subjects import AnswerSubject
 from apps.events.hackathons import admission_ports, admission_transactions
@@ -86,7 +87,7 @@ def world(monkeypatch, settings):
     bridge, forms, notices, order = Bridge(), Forms(), [], []
     def lock_event(*, event_id, **kwargs):
         order.append("event")
-        return Event.objects.select_for_update().get(pk=event_id)
+        return lock_domain_parent((space.pk,), Event.objects.all(), role="lock_only", strength="update").get(pk=event_id)
     @contextmanager
     def fences(**kwargs):
         order.append("fences")

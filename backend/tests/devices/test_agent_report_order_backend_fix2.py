@@ -7,6 +7,7 @@ import pytest
 from django.db import close_old_connections, connection, connections
 
 from apps.audit.models import AuditLog
+from apps.audit.services import record
 from apps.devices import services_integration_reports as reports
 from apps.devices.models import PrinterJob
 from apps.devices.principal import DevicePrincipal
@@ -29,8 +30,8 @@ def retained(slug, event="completed", *, sessions=True):
     space.save(update_fields=["enabled_features"])
     row = started_request(case)
     principal = DevicePrincipal.from_device(case["device"])
-    job, created = reports._attach(principal, row.pk, "r2-run")
-    assert created is True
+    job = reports._attach(principal, row.pk, "r2-run")
+    assert (job.service_request_id, job.external_job_id, job.state) == (row.pk, "r2-run", "awaiting")
     assert (applied(row).count(), MachineSession.objects.filter(service_request=row).count()) == (0, 0)
     body = {"event": event, "external_job_id": "r2-run", "operation_id": str(uuid4()),
             "actual_minutes": 12, "consumptions": []}
@@ -67,8 +68,14 @@ def test_terminal_first_resolves_start_history_and_both_http_retries_are_inert(e
     for retry_body in (start_body, body, start_body, body):
         with no_writes(http=True):
             response = case["agent"].report(row.pk, **retry_body)
+        state = "awaiting" if retry_body["event"] == "started" else "needs_review"
         assert (response.status_code, response.data.get("code"), response.data["id"], response.data["state"]) == (
-            200, None, str(job.pk), "needs_review")
+            200, None, str(job.pk), state)
+        if retry_body["event"] == "started":
+            assert (response.data["terminal_operation_id"], response.data["reported_at"],
+                    response.data["actual_minutes"], response.data["failure_reason"]) == (None, None, None, "")
+        else:
+            assert response.data == terminal.data
     assert list(AuditLog.objects.order_by("pk").values()) == before
     assert list(MachineSession.objects.order_by("pk").values()) == session_rows
     assert_finished(row, event, sessions=sessions)
@@ -97,16 +104,27 @@ def test_terminal_first_session_failure_keeps_both_effects_pending_until_retry(m
     assert_replay_inert(principal, row, body, job)
 
 
-def test_legacy_terminal_receipt_recovers_missing_start_without_duplicating_completion():
+def test_legacy_terminal_replay_is_inert_and_explicit_start_recovers_missing_start():
     case, row, principal, job, body = retained("r2-legacy-terminal-receipt")
     from apps.devices.services_printer_reports import claim_result
     job, claimed = claim_result(principal, job.pk, serializer(body).result_payload())
     assert (claimed, job.state) == (True, "needs_review")
     # Reproduce the old terminal-first result without deleting append-only rows.
-    reports._audit_applied(principal, row.pk, "completed", job)
+    record(None, "machine_service.agent_report_applied", makerspace=job.makerspace, target=job, meta={
+        "device_id": str(principal.device_id), "service_request_id": row.pk, "event": "completed",
+        "printer_job_id": str(job.pk), "job_state": "needs_review",
+    })
     terminal_receipt = applied(row).get()
-    response = case["agent"].report(row.pk, **body)
+    assert "acknowledgement" not in terminal_receipt.meta
+    with no_writes(http=True):
+        response = case["agent"].report(row.pk, **body)
     assert (response.status_code, response.data.get("code"), response.data["state"]) == (200, None, "needs_review")
+    assert list(applied(row).values_list("pk", flat=True)) == [terminal_receipt.pk]
+    assert not MachineSession.objects.filter(service_request=row, source="device").exists()
+
+    start = {"event": "started", "external_job_id": "r2-run"}
+    started = case["agent"].report(row.pk, **start)
+    assert (started.status_code, started.data.get("code"), started.data["state"]) == (200, None, "awaiting")
     assert list(applied(row).values_list("meta__event", flat=True)) == ["completed", "started"]
     assert applied(row).filter(pk=terminal_receipt.pk).count() == 1
     session = MachineSession.objects.get(service_request=row, source="device")
@@ -115,7 +133,7 @@ def test_legacy_terminal_receipt_recovers_missing_start_without_duplicating_comp
     assert AuditLog.objects.filter(makerspace_id=row.makerspace_id, action="machine_session.started").count() == 1
     assert AuditLog.objects.filter(makerspace_id=row.makerspace_id, action="machine_session.stopped").count() == 1
     assert_replay_inert(principal, row, body, job)
-    assert_replay_inert(principal, row, {"event": "started", "external_job_id": "r2-run"}, job)
+    assert_replay_inert(principal, row, start, job)
 
 
 def test_concurrent_terminal_and_start_recovery_finish_history_exactly_once():

@@ -20,7 +20,9 @@ pytestmark = pytest.mark.django_db(transaction=True)
 def test_owner_draft_removal_deletes_only_omitted_unlocked_source(age_world):
     row, subject = create_subject(age_world, SubjectKind.APPLICATION)
     insert(age_world, subject, prepare(age_world, subject))
-    with write_boundary(age_world[3], account_ids=[subject.owner_member_id]):
+    with write_boundary(age_world[3], lock_only_tenants=(),
+        pii_tenants=(age_world[3].makerspace_id,), write_tenants=(age_world[3].makerspace_id,),
+        account_ids=[subject.owner_member_id]):
         assert prune_answer_sources_locked(subject=subject, snapshot={"answers": []},
             locks=current_locks(subject.event_id)) == 1
     assert not EventAnswerDerivation.objects.filter(application=row).exists()
@@ -31,7 +33,9 @@ def test_submitted_parent_retains_private_source_even_if_its_question_disappears
     insert(age_world, subject, prepare(age_world, subject))
     row.submitted_at = timezone.now()
     row.save(update_fields=["submitted_at"])
-    with write_boundary(age_world[3], account_ids=[subject.owner_member_id]):
+    with write_boundary(age_world[3], lock_only_tenants=(),
+        pii_tenants=(age_world[3].makerspace_id,), write_tenants=(age_world[3].makerspace_id,),
+        account_ids=[subject.owner_member_id]):
         assert prune_answer_sources_locked(subject=subject, snapshot={"answers": []},
             locks=current_locks(subject.event_id)) == 0
     assert EventAnswerDerivation.objects.filter(application=row).exists()
@@ -43,7 +47,9 @@ def test_form_definition_cleanup_does_not_leave_dangling_draft_answer_reference(
     source = EventAnswerDerivation.objects.get(application=row)
     row.answers_snapshot = json.dumps({"version": 2, "answers": [{"id": "age", "type": "age_at_event", "derivation_id": source.pk}]})
     row.save(update_fields=["answers_snapshot"])
-    with write_boundary(age_world[3], account_ids=[subject.owner_member_id]):
+    with write_boundary(age_world[3], lock_only_tenants=(),
+        pii_tenants=(age_world[3].makerspace_id,), write_tenants=(age_world[3].makerspace_id,),
+        account_ids=[subject.owner_member_id]):
         count = prune_definition_drafts_locked(event=age_world[3], key="application", target=None,
             previous={"questions": [{"id": "age", "type": "age_at_event"}]}, schema={"questions": []},
             actor=age_world[0], locks=current_locks(subject.event_id))

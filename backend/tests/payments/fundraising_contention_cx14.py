@@ -5,7 +5,7 @@ from time import monotonic, sleep
 
 from django.db import close_old_connections, connection, connections, transaction
 
-from apps.makerspaces.models import Makerspace
+from apps.core.lock_order import lock_makerspace
 from tests.modules.switch_matrix_object_helpers import no_domain_writes
 from tests.payments.test_fundraising_public_code_cx14 import code_snapshot
 
@@ -51,7 +51,7 @@ def refuse_after_disable(space, api, url, body, key, expected, monkeypatch, modu
     try:
         assert looked_up.wait(6), errors
         with transaction.atomic():
-            locked = Makerspace.objects.select_for_update().get(pk=space.pk)
+            locked = lock_makerspace(space.pk, role="lock_only")
             locked.enabled_features = sorted(set(locked.enabled_features) - {key})
             locked.save(update_fields=["enabled_features"])
             resume.set()

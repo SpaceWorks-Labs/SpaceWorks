@@ -6,6 +6,7 @@ from django.core.cache import cache
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.core.lock_order import makerspace_write_boundary
 from apps.audit.models import AuditLog
 from apps.events.models import EventOrderSeat
 from tests.events.admission_support_r37_cx11a import loss_at
@@ -32,7 +33,8 @@ def test_attendee_commands_recheck_switches_before_any_subsequent_private_work(
     original = list(getattr(world.space, field))
     def change():
         setattr(world.space, field, [value for value in original if value != key])
-        world.space.save(update_fields=[field])
+        with makerspace_write_boundary((world.space.pk,), role="write", pii_tenants=()):
+            world.space.save(update_fields=[field])
     url = reverse("member-order-attendees" if operation == "assign_attendees" else "member-order-chase",
         kwargs={"makerspace_id": world.space.pk, "order_id": seat.order_id})
     body = {"assignments": {str(seat.pk): "new-attendee@example.test"}} if operation == "assign_attendees" else {}

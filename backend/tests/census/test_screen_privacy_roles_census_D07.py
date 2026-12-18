@@ -3,8 +3,10 @@ from functools import partial
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.audit.models import AuditLog
+from apps.makerspaces.models import Makerspace
 from apps.presence.models import PresencePreference
 from tests.census.guard_census_D07 import no_domain_writes
 from tests.census.inventory_census_D07 import MISSING, answer, clients_for
@@ -41,7 +43,8 @@ def test_screen_privacy_writes_only_the_local_staff_members_own_preference(role,
         with no_domain_writes(route_name=ROUTE):
             for call in (client.get, change):
                 response = call(url)
-                assert answer(response) == (404, "not_found"), response.data
+                # A community member has tenant standing and no staff admission.
+                assert answer(response) == (403, "permission_denied"), response.data
         assert list(PresencePreference.objects.order_by("pk").values()) == before
         assert not audits.exists()
         return
@@ -70,3 +73,11 @@ def test_screen_privacy_writes_only_the_local_staff_members_own_preference(role,
         assert answer(readback) == (200, None) and readback.data == HIDDEN
         assert readback["Cache-Control"] == "private, no-store"
     assert list(PresencePreference.objects.exclude(pk=row.pk).order_by("pk").values()) == before
+
+    if transport == "browser":
+        Makerspace.objects.filter(pk=home.pk).update(archived_at=timezone.now())
+        with no_domain_writes(route_name=ROUTE):
+            for call in (client.get, change):
+                archived, absent = (call(reverse(ROUTE, args=[pk])) for pk in (home.pk, MISSING))
+                assert answer(archived) == answer(absent) == (404, "not_found")
+                assert archived.data == absent.data

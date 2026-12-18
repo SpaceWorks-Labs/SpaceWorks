@@ -23,6 +23,7 @@ from apps.makerspaces.membership_plan_services import create_term
 from apps.makerspaces.models import InvitationRequest, Makerspace, MakerspaceMembership, MembershipPlan
 from tests.return_helpers import authenticated_client, make_member, make_space
 from tests.r2_superadmin_local.helpers import api, member
+from apps.makerspaces.constants import KIOSK_FEATURE
 
 pytestmark = pytest.mark.django_db
 HERE = Path(__file__).parent
@@ -92,7 +93,7 @@ def _world():
     plan = MembershipPlan.objects.create(makerspace=space, name="Monthly", interval="custom_days", custom_days=30,
                                          amount=Decimal("0"), currency="usd", renewal_requires_approval=True)
     term = create_term(manager, plain, plan, starts_at=datetime(2026, 10, 21, 12, tzinfo=UTC), price=Decimal("0"))
-    from apps.makerspaces.kiosk_station_services import KIOSK_FEATURE, create_station
+    from apps.makerspaces.kiosk_station_services import create_station
     from apps.makerspaces.member_card_services import issue_card
     space.enabled_features = sorted({*space.enabled_features, KIOSK_FEATURE})
     space.save(update_fields=["enabled_features"])

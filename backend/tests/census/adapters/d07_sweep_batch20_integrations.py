@@ -34,7 +34,8 @@ def control(case, world, settings):
     if case == TELEGRAM:
         # 1290 sweep: provide the body-scoped tenant and an activated local bot configuration; backend/apps/integrations/views.py:96-123 and backend/apps/makerspaces/origin_scope_routes.py:133-137
         row, _ = ChannelConfiguration.objects.update_or_create(makerspace=space, channel="telegram",
-                                                               defaults={"provider": "telegram"})
+                                                               defaults={"provider": "telegram", "enabled": True,
+                                                                         "room_enabled": True})
         row.set_credentials({"bot_token": "d07-telegram-token"})
         row.save(update_fields=["credentials", "updated_at"])
         space.telegram_group_chat_id = CHAT_ID

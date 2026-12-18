@@ -94,10 +94,21 @@ def test_auto_apply_completes_but_a_failure_is_always_held_for_staff():
 def test_terminal_reports_need_a_started_run_and_a_complete_body():
     case = integrated_case("rep-terminal")
     row = started_request(case)
-    assert case["agent"].report(row.pk, **_terminal()).data["code"] == "job_not_reported_started"
-    assert case["agent"].report(row.pk, event="completed", external_job_id="run-1").status_code == 400
-    assert case["agent"].report(row.pk, event="started", external_job_id="run-1", actual_minutes=3).status_code == 400
-    assert case["agent"].report(row.pk, **_terminal(amount="5.00")).status_code == 400
+    report = case["agent"].report
+    refused = report(row.pk, **_terminal())
+    # 4b226822e views_integrations.py:50-54 validates before services_integration_reports.py:145-148.
+    assert (refused.status_code, refused.data.get("code")) == (409, "job_not_reported_started")
+    incomplete = report(row.pk, event="completed", external_job_id="run-1")
+    assert (incomplete.status_code, incomplete.data["non_field_errors"][0].code) == (400, "invalid")
+    invalid_start = report(row.pk, event="started", external_job_id="run-1", actual_minutes=3)
+    assert (invalid_start.status_code, invalid_start.data["non_field_errors"][0].code) == (400, "invalid")
+    started = report(row.pk, event="started", external_job_id="run-1")
+    assert (started.status_code, started.data.get("code")) == (200, None)
+    incomplete = report(row.pk, event="completed", external_job_id="run-1")
+    assert (incomplete.status_code, incomplete.data) == (
+        400, {"non_field_errors": ["A terminal report needs operation_id, actual_minutes and consumptions."]})
+    unknown = report(row.pk, **_terminal(amount="5.00"))
+    assert (unknown.status_code, unknown.data) == (400, {"amount": ["Unknown field."]})
 
 
 def test_measured_material_goes_through_the_cost_seam(monkeypatch):

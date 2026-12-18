@@ -5,12 +5,12 @@ from apps.backup.age_recipients import fingerprint_for
 from apps.backup.recipients_bech32 import convert_bits, encode
 from apps.makerspaces.models import Makerspace
 from apps.tenant_migration.tenant_dump_envelope import TENANT_DEKS_MEMBER
-from apps.tenant_migration.tenant_dump_lineage import FORMAT
 from apps.tenant_migration.tenant_dump_target_deks import (
     TARGET_IMPORT_RECOVERY_MODE,
     TargetInstallSafety,
 )
 from apps.tenant_migration.tenant_dump_target_identities import TargetTenantIdentity
+from apps.tenant_migration.constants import TENANT_DUMP_FORMAT
 
 
 def age_recipient(seed):
@@ -53,7 +53,7 @@ def key_inventory(makerspace_id, *, versions=((3, "rotated"), (7, "active"))):
 
 def target_manifest(makerspace_id, *, recipient_seeds=(11,), inventory=None):
     return {
-        "format": FORMAT,
+        "format": TENANT_DUMP_FORMAT,
         "source_pii_mode": "encrypted",
         "source": {
             "makerspace_id": makerspace_id,

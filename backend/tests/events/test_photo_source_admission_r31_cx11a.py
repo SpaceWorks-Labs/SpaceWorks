@@ -55,12 +55,15 @@ def selection_body(profile, version=0):
 
 
 def change_source(source, membership, change, *, restore=False):
-    if change == "module":
-        modules = set(source.enabled_modules)
-        modules.add("membership") if restore else modules.discard("membership")
-        type(source).objects.filter(pk=source.pk).update(enabled_modules=sorted(modules))
-    else:
-        MakerspaceMembership.objects.filter(pk=membership.pk).update(status="active" if restore else "revoked")
+    from apps.core.lock_order import makerspace_write_boundary
+
+    with makerspace_write_boundary((source.pk,), role="write", pii_tenants=()):
+        if change == "module":
+            modules = set(source.enabled_modules)
+            modules.add("membership") if restore else modules.discard("membership")
+            type(source).objects.filter(pk=source.pk).update(enabled_modules=sorted(modules))
+        else:
+            MakerspaceMembership.objects.filter(pk=membership.pk).update(status="active" if restore else "revoked")
 
 
 @pytest.mark.parametrize("native", [False, True], ids=["browser", "native"])

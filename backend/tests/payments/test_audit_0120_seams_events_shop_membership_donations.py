@@ -135,11 +135,14 @@ def test_parallel_double_submit_raises_one_debt():
         finally:
             connections.close_all()
 
-    threads = [threading.Thread(target=give) for _ in range(2)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(timeout=30)
+    threads = [threading.Thread(target=give, daemon=True) for _ in range(2)]
+    try:
+        for thread in threads:
+            thread.start()
+    finally:
+        for thread in threads:
+            if thread.ident is not None:
+                thread.join(timeout=30)
     assert all(not thread.is_alive() for thread in threads)
     assert errors == []
     assert len(set(results)) == 1

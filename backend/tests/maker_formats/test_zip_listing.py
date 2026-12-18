@@ -10,7 +10,11 @@ from apps.maker_formats.zip_listing import list_zip
 from .samples import archive
 
 
-@pytest.mark.parametrize("name", ["../x", "/etc/x", "a\\b", "C:x", "\\\\host\\x", "a/../x", "a//x", "a/./x"])
+@pytest.mark.parametrize("name", [
+    "../x", "/etc/x", "a\\b", "C:x", "\\\\host\\x", "a/../x", "a//x", "a/./x",
+    "..\uff3cx", "a\uff3cb", "C\uff1ax", "\uff3c\uff3chost\uff3cx", "\uff0fetc\uff0fx",
+    "a/.. /x", "a/... /x", "a/ /x",
+])
 def test_unsafe_paths(name):
     with pytest.raises(FormatError):
         list_zip(BytesReader(archive({name: b"x"})))

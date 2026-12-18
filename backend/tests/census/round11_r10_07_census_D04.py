@@ -74,8 +74,10 @@ def _bounded(call, command):
         from apps.events.services_write_boundary import write_boundary
 
         def attempt():
-            with write_boundary(row.parent, actor=tenant.actor, account_ids=(tenant.member.pk,),
-                                command=command, revalidate=lambda fresh: None):
+            with write_boundary(row.parent, lock_only_tenants=(),
+                pii_tenants=(row.parent.makerspace_id,), write_tenants=(row.parent.makerspace_id,),
+                actor=tenant.actor, account_ids=(tenant.member.pk,),
+                command=command, revalidate=lambda fresh: None):
                 return call(invoke, tenant, at, row)
         return [row.pk] if _live(attempt) else []
     return run

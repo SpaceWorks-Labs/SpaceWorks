@@ -134,4 +134,4 @@ CASES = {
         ("payments.tasks", "rebuild_refund_cases_task", recovery_task),
     )
 }
-DATABASE_CASES = set(CASES) - {key("payments.tasks", "rebuild_refund_cases_task")}
+DATABASE_CASES = set(CASES)

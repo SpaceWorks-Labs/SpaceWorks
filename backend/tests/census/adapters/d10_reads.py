@@ -4,6 +4,7 @@ import pytest
 from apps.audit.models import AuditLog
 from tests.census.support_census_D10 import snapshot
 from tests.modules.switch_matrix_object_helpers import response_pair
+from apps.tenant_rls.constants import RLS_SAMPLE_EVERY
 
 
 class NativePublicReadAdmissionError(AssertionError):
@@ -51,13 +52,13 @@ def seed_read_boundary(route):
     List cases make at most 14 subsequent calls, below the next sample boundary.
     """
     from apps.tenant_rls.capabilities import (
-        ROUTE_CAPABILITIES, SAMPLE_EVERY, capability_binding, reset_sampling,
+        ROUTE_CAPABILITIES, capability_binding, reset_sampling,
     )
 
     capability = ROUTE_CAPABILITIES.get(route)
     if capability is None:
         return
-    assert SAMPLE_EVERY == 500
+    assert RLS_SAMPLE_EVERY == 500
     reset_sampling()
     offset = AuditLog.objects.count()
     binding = capability_binding(capability, label=route, actor_kind="anonymous")

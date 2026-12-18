@@ -8,6 +8,7 @@ from apps.accounts.saved_details.models import SavedDetailUpdateIntent
 from apps.audit.models import AuditLog
 from apps.encryption import account_services
 from apps.encryption.models import AccountPiiKey, MakerspaceEncryptionKey
+from apps.core.lock_order import makerspace_write_boundary
 from apps.events import services_capabilities
 from apps.events.models import Event, EventCommandReceipt, EventRegistration
 from apps.events.staged_forms import prefill_provider, response_workflow
@@ -56,13 +57,14 @@ def test_standalone_profile_submit_rechecks_owner_at_real_prepare_then_saves_onc
     def admission(target, key, **options):
         if key != "staged_forms.response_workflow.prepare" or frozen:
             return original(target, key, **options)
-        if loss == "participation":
-            EventRegistration.objects.filter(event=world.event, member=world.owner).update(status="cancelled")
-            Event.objects.filter(pk=world.event.pk).update(status="draft")
-        elif loss == "ownership":
-            type(world.response).objects.filter(pk=world.response.pk).update(owner_member=world.peer)
-        else:
-            MakerspaceMembership.objects.filter(pk=world.membership.pk).update(status=loss)
+        with makerspace_write_boundary((world.space.pk,), role="write", pii_tenants=()):
+            if loss == "participation":
+                Event.objects.filter(pk=world.event.pk).update(status="draft")
+                EventRegistration.objects.filter(event=world.event, member=world.owner).update(status="cancelled")
+            elif loss == "ownership":
+                type(world.response).objects.filter(pk=world.response.pk).update(owner_member=world.peer)
+            else:
+                MakerspaceMembership.objects.filter(pk=world.membership.pk).update(status=loss)
         frozen.append(snapshot(world))
         with monkeypatch.context() as blocked:
             calls = block_preparation(blocked, world)

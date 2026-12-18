@@ -33,6 +33,12 @@ REFUSAL_VALUES = {
     "channel_refusal": lambda value: value is not None,
     "rail_refusal": lambda value: value is not None,
 }
+# The view converts this gate's False result to a typed HTTP response. The
+# attempt must still verify the actual response and unchanged domain rows.
+RETURN_REFUSAL_CONTRACTS = {
+    ("reserve_notification_quota", "integrations/views.py::TelegramTestAlertView.post", "telegram"):
+        (400, "notification_quota_exceeded"),
+}
 MODULES = (
     "apps.makerspaces.limits_check", "apps.makerspaces.limits_reservations", "apps.makerspaces.limits_uploads",
     "apps.makerspaces.storage_reservations", "apps.managed_hosting.extra_quotas",
@@ -66,7 +72,7 @@ def _key(code, frame):
     return implied[0] if len(implied) == 1 else None
 
 
-def _observe(code, exception=None):
+def _observe(code, exception=None, *, refused_return=False):
     frame = sys._getframe(2)
     while frame is not None and frame.f_code is not code:
         frame = frame.f_back
@@ -89,14 +95,20 @@ def _observe(code, exception=None):
             elif site is None and rel not in WRAPPER_FILES:
                 site = (rel, _qual(walker.f_code))
             qual = _qual(walker.f_code)
-            # HTTP middleware wraps the mounted creator without being a creator itself.
+            # Middleware and the notification cutover decorator wrap the creator.
             if (not rel.endswith(("middleware.py", "urls.py")) and "/middleware" not in rel
-                    and not qual.split(".", 1)[0].endswith("Middleware")):
+                    and not qual.split(".", 1)[0].endswith("Middleware")
+                    and (rel, qual) != ("integrations/notification_cutover.py", "guarded.decorate.wrapped")):
                 root = (rel[:-3].replace("/", ".").removesuffix(".__init__"), qual)
         walker = walker.f_back
     if site is not None:
         root = "::".join(root or (site[0][:-3].replace("/", "."), site[1]))
-        record = {"site": "::".join(site), "key": key, "root": root,
+        site = "::".join(site)
+        if refused_return:
+            refusal = RETURN_REFUSAL_CONTRACTS.get((code.co_name, site, key))
+            if refusal is None:
+                return
+        record = {"site": site, "key": key, "root": root,
                   "transport": transport_of(root), "refusal": list(refusal) if refusal else None,
                   **candidate_state(frame, key)}
         if record not in candidates:
@@ -112,9 +124,7 @@ def _on_return(code, offset, value):
         return
     if code in _codes:
         predicate = REFUSAL_VALUES.get(code.co_name)
-        # Untyped false/message returns need a typed outer creator response; never invent one here.
-        if not predicate or not predicate(value):
-            _observe(code)
+        _observe(code, refused_return=predicate is not None and predicate(value))
 
 
 def _on_unwind(code, offset, exception):

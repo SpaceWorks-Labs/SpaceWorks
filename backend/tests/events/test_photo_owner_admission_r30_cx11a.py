@@ -54,7 +54,10 @@ def test_photo_selection_repeats_owner_standing_before_any_key_preparation_and_r
     @contextmanager
     def changed(*args, **kwargs):
         if change == "participation":
-            type(registration).objects.filter(pk=registration.pk).update(status="cancelled")
+            from apps.core.lock_order import makerspace_write_boundary
+
+            with makerspace_write_boundary((space.pk,), role="write", pii_tenants=()):
+                type(registration).objects.filter(pk=registration.pk).update(status="cancelled")
         else:
             User.objects.filter(pk=owner.pk).update(is_active=False)
         snapshots.append(snapshot(space))

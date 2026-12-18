@@ -14,6 +14,7 @@ from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
 from apps.accounts.account_deletion_credentials import revoke
 from apps.accounts.account_restore import identifier_fingerprint, restore_locked
 from apps.accounts.attestation import VerifiedAttestation, challenge_digest
+from apps.accounts.authority_notice_signals import lock_access_user
 from apps.accounts.models import User
 from apps.accounts.models_devices import DeviceAttestationChallenge, DeviceGrant
 from apps.accounts.models_phone import PhoneVerificationChallenge
@@ -71,7 +72,7 @@ def test_browser_login_rechecks_authenticated_snapshot_after_waiting_for_user(ch
 
     with ThreadPoolExecutor(max_workers=1) as pool:
         with transaction.atomic():
-            locked = User.objects.select_for_update(no_key=True).get(pk=user.pk)
+            locked = lock_access_user(user.pk)
             future = waiting_worker(pool, login)
             bounded_lock_wait()
             revoke(locked, timezone.now())

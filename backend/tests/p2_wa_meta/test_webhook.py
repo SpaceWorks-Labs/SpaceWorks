@@ -5,15 +5,38 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
+from cryptography.fernet import Fernet
 from django.utils import timezone
 from rest_framework.test import APIRequestFactory
 
-from apps.integrations.models_endpoints import ChannelConfiguration, NotificationEndpoint
+from apps.integrations.models_endpoints import ChannelConfiguration, NotificationEndpoint, NotificationEndpointChallenge
 from apps.integrations.notification_wa_meta_callbacks import callback_event
 from apps.integrations.notification_wa_meta_views import MetaWebhookView
+from tests.lock_order_tracker import track_lock_order
 from tests.return_helpers import make_space, make_user
 
 pytestmark = pytest.mark.django_db
+
+
+def test_proof_start_locks_makerspace_for_key_creation_before_configuration(wa, settings, monkeypatch):
+    from apps.encryption.crypto import is_envelope
+    from apps.integrations.notification_proofs import start
+
+    wa.space.enabled_modules = sorted(set(wa.space.enabled_modules) | {"whatsapp", "member_accounts"})
+    wa.space.save(update_fields=["enabled_modules"])
+    settings.PII_ENCRYPTION_ENABLED = True
+    settings.PII_KEY_BROKER = "local"
+    settings.PII_MASTER_KEY = Fernet.generate_key().decode()
+    monkeypatch.setattr(type(wa.provider), "start_challenge",
+                        lambda self, challenge, code: {"instructions": "provider accepted"})
+    phone = "+15551234567"
+    with track_lock_order(pii=True, extra_levels={ChannelConfiguration._meta.db_table: 3}) as traces:
+        challenge, result = start(wa.user, wa.config, "v1", phone_number=phone)
+    assert [level for level, _ in traces[0]] == [0, 0, 2, 3]
+    assert result == {"instructions": "provider accepted"}
+    assert challenge.candidate_destination == phone
+    stored = NotificationEndpointChallenge.objects.values_list("candidate_destination", flat=True).get(pk=challenge.pk)
+    assert is_envelope(stored)
 
 
 def test_handshake_echoes_plain_challenge(wa):

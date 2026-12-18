@@ -8,13 +8,13 @@ from rest_framework.test import APIClient
 from apps.accounts.tokens import SpaceWorksRefreshToken
 
 from apps.accounts.models import PasswordResetEnvelope, PasswordResetEnvelopeStatus, User
-from apps.accounts.services_password_reset import GENERIC_CONFIRM_ERROR, MAX_ATTEMPTS
 from apps.accounts.services_password_reset_drain import (
     claim_pending_envelopes,
     prepare_delivery,
 )
 from apps.audit.models import AuditLog
 from tests.accounts.password_reset_helpers import issue_otp
+from apps.accounts.constants import INVALID_VERIFICATION_CODE_TEXT, PASSWORD_RESET_MAX_ATTEMPTS
 
 pytestmark = pytest.mark.django_db
 
@@ -166,7 +166,7 @@ def test_all_otp_failures_are_byte_identical_and_unknown_has_no_envelope(monkeyp
 
     exhausted = make_user("failure-exhausted")
     exhausted_code = issue_otp(exhausted, monkeypatch, now=now)
-    PasswordResetEnvelope.objects.filter(user=exhausted).update(attempts=MAX_ATTEMPTS)
+    PasswordResetEnvelope.objects.filter(user=exhausted).update(attempts=PASSWORD_RESET_MAX_ATTEMPTS)
     cases.append((exhausted.email, exhausted_code, RECOVERED_PASSWORD))
 
     suspended = make_user("failure-suspended")
@@ -202,7 +202,7 @@ def test_all_otp_failures_are_byte_identical_and_unknown_has_no_envelope(monkeyp
     assert len(set(results)) == 1
     assert results[0][0] == 400
     assert results[0][1] == (
-        f'{{"detail":"{GENERIC_CONFIRM_ERROR}","code":"invalid"}}'.encode()
+        f'{{"detail":"{INVALID_VERIFICATION_CODE_TEXT}","code":"invalid"}}'.encode()
     )
     assert not PasswordResetEnvelope.objects.filter(
         email_normalized=unknown_email
@@ -233,7 +233,7 @@ def test_walk_in_confirmation_is_refused_with_or_without_bearer(monkeypatch, wit
     )
 
     assert response.status_code == 400
-    assert response.json() == {"detail": GENERIC_CONFIRM_ERROR, "code": "invalid"}
+    assert response.json() == {"detail": INVALID_VERIFICATION_CODE_TEXT, "code": "invalid"}
     user.refresh_from_db()
     assert user.check_password(STARTING_PASSWORD)
 

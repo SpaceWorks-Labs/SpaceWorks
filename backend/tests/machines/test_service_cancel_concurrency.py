@@ -68,9 +68,8 @@ def test_cancel_versus_start_capacity_and_a_machine_flagged_idle_while_running(c
     no_deadlock(first, second)
     started = second if cancel_first else first
     assert fresh(running).status == "cancelled"
-    if capacity == 1 or not cancel_first:
-        # The running job still held its queue slot / its machine when start counted or looked:
-        # the count may over-count (C13) and the flag never wins over a running row (C8).
+    if not cancel_first:
+        # The idle flag cannot override the job that was still running when start checked.
         assert isinstance(started, ServiceMachineUnavailable)
         start(fresh(waiting), staff(w), role_scope.EXEMPT, machine_id=w.machines[0].pk)
     else:

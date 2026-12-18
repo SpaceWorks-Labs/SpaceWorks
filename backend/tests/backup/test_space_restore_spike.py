@@ -13,6 +13,7 @@ from django.db import transaction
 from apps.backup.space_restore_apply import apply_space_restore
 from apps.backup.space_restore_objects import restore_objects
 from apps.boxes.models import QrCode
+from apps.core.lock_order import lock_makerspace
 from apps.hardware_requests.models import HardwareRequest
 from apps.makerspaces.models import Makerspace
 from apps.payments.models import Payment
@@ -55,7 +56,7 @@ def test_space_round_trips_with_identity_ids_and_other_spaces_untouched(tmp_path
                                                    object_key="evidence/spike-newer.jpg")
 
         with transaction.atomic():
-            locked = Makerspace.objects.select_for_update().get(pk=space.pk)
+            locked = lock_makerspace(space.pk, role="lock_only")
             report = apply_space_restore(locked, archive)
         objects = restore_objects(archive, uuid.uuid4())
 

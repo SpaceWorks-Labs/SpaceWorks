@@ -151,8 +151,10 @@ def test_missing_bounded_adapter_is_visible_failure(task, monkeypatch):
 
 def test_scheduled_pg_dump_is_refused_before_task_resolution(task):
     disabled = replace(task, free_policy="disabled_in_free_profile")
+    rows = journal.model("CloudTaskState").objects.filter(key=task.key)
+    before = rows.values().get()
     assert tick_service._attempt(disabled, time.monotonic()+15) == ("deferred", "disabled_in_free_profile")
-    assert journal.model("CloudTaskState").objects.get(key=task.key).status == "disabled"
+    assert rows.values().get() == before
 
 
 def test_fairness_rotates_incomplete_work_without_starving_outbox(task):

@@ -101,10 +101,13 @@ def test_submission_rechecks_module_switch_at_makerspace_lock(storage, monkeypat
 
     # A module writer can commit before submit_job locks the space row.
     def disable_presence(request, data, *, surface):
-        from apps.makerspaces.models import Makerspace
-        space = Makerspace.objects.get(pk=w.space.pk)
-        space.enabled_modules = [key for key in space.enabled_modules if key != "presence"]
-        space.save(update_fields=["enabled_modules"])
+        from django.db import transaction
+        from apps.core.lock_order import lock_makerspace
+
+        with transaction.atomic():
+            space = lock_makerspace(w.space.pk, role="write", no_key=True)
+            space.enabled_modules = [key for key in space.enabled_modules if key != "presence"]
+            space.save(update_fields=["enabled_modules"])
         return original(request, data, surface=surface)
 
     monkeypatch.setattr(job_intake, "submission_key", disable_presence)

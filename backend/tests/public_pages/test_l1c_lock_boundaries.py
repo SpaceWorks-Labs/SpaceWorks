@@ -7,13 +7,14 @@ from django.http import Http404
 from rest_framework.exceptions import ValidationError
 from apps.accounts.models import User
 from apps.audit.models import AuditLog
+from apps.core.lock_order import lock_domain_parent
 from apps.events.models import Event, EventSeries
 from apps.events.models_website import EventPage, EventPageAsset
 from apps.events.services_clone import duplicate_event
 from apps.events.services_website import save_content
 from apps.events.website_projection import project
 from apps.makerspaces import limits, website_assets
-from apps.makerspaces.models import Makerspace, MakerspaceMembership
+from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.models_page_cleanup import PublicPageObjectCleanup as Cleanup
 from tests.events.website_helpers import section
 from tests.public_pages.l1b_threads import database_worker
@@ -27,9 +28,10 @@ def available_locks(space, actor, event):
     """NOWAIT makes accidentally retained locks fail immediately, rather than hang."""
     with transaction.atomic():
         if event.series_id:
-            EventSeries.objects.select_for_update(nowait=True).get(pk=event.series_id)
-        Event.objects.select_for_update(nowait=True).get(pk=event.pk)
-        Makerspace.objects.select_for_update(nowait=True).get(pk=space.pk)
+            series = lock_domain_parent((space.pk,), EventSeries.objects.all(), role="lock_only", strength="update", nowait=True)
+            series.get(pk=event.series_id)
+        events = lock_domain_parent((space.pk,), Event.objects.all(), role="lock_only", strength="update", nowait=True)
+        events.get(pk=event.pk)
         User.objects.select_for_update(nowait=True).get(pk=actor.pk)
         list(MakerspaceMembership.staff_tracks.select_for_update(nowait=True).filter(user=actor, makerspace=space))
         list(EventPage.objects.select_for_update(nowait=True).filter(makerspace=space))

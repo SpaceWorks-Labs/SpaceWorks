@@ -97,7 +97,8 @@ def test_a_machine_job_that_loses_the_race_returns_the_winning_charge(monkeypatc
     monkeypatch.setattr(service_payments, "offer_checkout", lambda payment, job_id: offered.append(payment))
     job = SimpleNamespace(pk=11, makerspace=space, member=None, requester=None, accepted_by=None, handled_by=None)
     quote = Quote(domain="machines", currency="usd")
-    assert job_charges._raise_frozen(job, None, quote) is winner
+    # Frozen charges carry the lifecycle stage for failure attribution.
+    assert job_charges._raise_frozen(job, None, quote, stage="completed_frozen") is winner
     assert offered == [winner]
 
 

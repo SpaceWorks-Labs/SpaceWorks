@@ -8,6 +8,7 @@ import pytest
 from django.db import transaction
 
 from apps.accounts.models import User
+from apps.core.lock_order import lock_domain_parent
 from apps.encryption.services import get_or_create_active_dek
 from apps.events.answer_derivations.preparation import prepare_derivations
 from apps.events.answer_derivations.subjects import binding_for, subject_model
@@ -59,7 +60,7 @@ def locked(world, subject):
     _, _, space, event = world
     from apps.events.programme_locks import fences
     with transaction.atomic(), fences(account_ids=[subject.owner_member_id], tenant_ids=[space.pk]):
-        Event.objects.select_for_update().get(pk=event.pk)
+        lock_domain_parent((space.pk,), Event.objects.all(), role="lock_only", strength="update").get(pk=event.pk)
         yield LockedContext(event_id=event.pk, tenant_ids=(space.pk,), account_ids=(subject.owner_member_id,))
 
 

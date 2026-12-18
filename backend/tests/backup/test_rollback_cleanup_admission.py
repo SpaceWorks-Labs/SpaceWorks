@@ -54,3 +54,35 @@ def test_terminal_cleanup_requires_no_active_recovery_and_deletes_once(monkeypat
     assert cleanup.cleanup_expired_rollback_objects() == 0
     assert deleted == [{"bucket": settings.AWS_STORAGE_BUCKET_NAME, "key": row.copy_key}]
     assert not RestoreRollbackObject.objects.filter(pk=row.pk).exists()
+
+
+def test_archived_rollback_cleanup_holds_authority_through_accounting(monkeypatch, settings, tmp_path):
+    from apps.backup import storage
+    from apps.makerspaces.models import Makerspace
+    from apps.tenant_migration.models_source_gate import SourceMigrationGate
+    from tests.write_admission_census.race import change_state
+
+    settings.BACKUP_OPS_DIR = tmp_path / "ops" / "work"
+    space = Makerspace.objects.create(slug="archived-rollback-cleanup", name="Archived cleanup",
+                                      archived_at=timezone.now(), storage_bytes_used=23)
+    _, row = recovery_row(RestoreOperation.Stage.COMPLETED)
+    row.makerspace, row.size_bytes = space, 13
+    row.save(update_fields=["makerspace", "size_bytes"])
+    DeploymentRecoveryState.objects.update_or_create(pk=1, defaults={"mode": "normal", "active_restore": None})
+    deleted = []
+    monkeypatch.setattr(storage, "client", lambda: SimpleNamespace())
+    monkeypatch.setattr("apps.backup.object_restore.delete_all_versions", lambda _client, **values: deleted.append(values))
+
+    change_state(space.pk, "quiesced")
+    assert cleanup.cleanup_expired_rollback_objects() == 0
+    space.refresh_from_db()
+    assert space.storage_bytes_used == 23 and not deleted
+    assert RestoreRollbackObject.objects.filter(pk=row.pk).exists()
+
+    SourceMigrationGate.objects.filter(makerspace=space).delete()
+    assert cleanup.cleanup_expired_rollback_objects() == 1
+    assert cleanup.cleanup_expired_rollback_objects() == 0
+    assert deleted == [{"bucket": settings.AWS_STORAGE_BUCKET_NAME, "key": row.copy_key}]
+    space.refresh_from_db()
+    assert space.storage_bytes_used == 10
+    assert not RestoreRollbackObject.objects.filter(pk=row.pk).exists()

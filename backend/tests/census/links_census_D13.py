@@ -77,12 +77,19 @@ def registry_keys(path, function, kind, expression):
     if kind == "feature" and (path, function, expression) in {
         ("apps/procurement/auto_drafts.py", "_procurement_live", "key"),
         ("apps/procurement/views_common.py", "require_item_switch", "tobuy_key(item.kind)"),
+        ("apps/procurement/services.py", "_assert_move_allowed", "tobuy_key(item.kind)"),
+        ("apps/procurement/services_bought.py", "mark_bought", "tobuy_key(locked.kind)"),
         ("apps/procurement/views_common.py", "refuse_without_stream", "tobuy_key(kind)"),
         ("apps/procurement/views_items.py", "ToBuyListCreateView.perform_create", "tobuy_key(kind)"),
         ("apps/procurement/views_items.py", "ToBuyDetailView.get_object", "tobuy_key(item.kind)"),  # 1290 sweep (1472)
         ("apps/machines/notifications_p2_stock.py", "eligible", "tobuy_key(item.kind)"),
     }:
         return set(imported_constants(APPS / "procurement/views_common.py")["TOBUY_KEYS"])
+    if (path, function, kind, expression) == (
+        "apps/events/mentoring/views_operations.py", "AssignmentPreviewView.post.authorize", "feature", "self.feature"
+    ):
+        from apps.events.mentoring.views_operations import AssignmentPreviewView
+        return {AssignmentPreviewView.feature}
     if expression == "key" and (path, function) in {
         ("apps/hardware_requests/kiosk_command_policy.py", "capabilities_live"),
         ("apps/hardware_requests/replay_authorization.py", "ReplayIdentity.live"),

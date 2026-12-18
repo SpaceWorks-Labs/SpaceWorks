@@ -13,6 +13,8 @@ from apps.devices.models_commands import DeviceCommand
 from apps.devices.errors_printers import LeaseExpired, PrinterConflict
 from apps.devices.services_commands import acknowledge, lease_command
 from apps.devices.services_label_results import report_result
+from apps.operations.models import QrPrintBatch
+from tests.census.effects_census_D02 import effects, unchanged
 from tests.devices.helpers_labels import label_case, signed_call
 
 pytestmark = pytest.mark.django_db
@@ -59,6 +61,28 @@ def test_acknowledged_long_print_survives_short_delivery_lease_expiry():
     DeviceCommand.objects.filter(pk=case["label"].command_id).update(lease_expires_at=timezone.now()-timedelta(hours=1))
     assert signed_call(case, CONTENT, method="GET").status_code == 200
     assert signed_call(case, RESULT, body=payload()).status_code == 200
+
+
+@pytest.mark.parametrize("printed", [False, True])
+def test_archived_label_ack_and_content_match_unknown_commands(printed):
+    case = label_case("label-archive-admission", acknowledged=True)
+    if printed:
+        response = signed_call(case, RESULT, body=payload())
+        assert (response.status_code, response.data.get("code")) == (200, None)
+    QrPrintBatch.objects.filter(pk=case["batch"].pk).update(status=QrPrintBatch.Status.ARCHIVED)
+    label = case["label"]
+    for name, verb, pk, body in (
+        ("devices:device-command-ack", "POST", label.command_id, {"lease_token": "a" * 40}),
+        (CONTENT, "GET", label.pk, None),
+    ):
+        before = effects(signed=True)
+        archived = signed_call(case, name, method=verb, pk=pk, body=body)
+        assert (archived.status_code, archived.data.get("code")) == (404, "not_found")
+        unchanged(before, signed=True)
+        before = effects(signed=True)
+        unknown = signed_call(case, name, method=verb, pk=uuid4(), body=body)
+        assert (unknown.status_code, unknown.data.get("code"), unknown.content) == (404, "not_found", archived.content)
+        unchanged(before, signed=True)
 
 
 def test_success_replay_is_identical_and_conflicting_operation_cannot_finish_twice():
@@ -121,8 +145,10 @@ def test_key_rotation_cannot_reuse_a_previously_acknowledged_label_command():
     case = label_case("label-rotated", acknowledged=True)
     Device.objects.filter(pk=case["device"].pk).update(key_version=case["device"].key_version+1)
     case["device"].refresh_from_db()
-    assert signed_call(case, CONTENT, method="GET").status_code == 403
-    assert signed_call(case, RESULT, body=payload()).status_code == 403
+    content = signed_call(case, CONTENT, method="GET")
+    assert (content.status_code, content.data.get("code")) == (404, "not_found")
+    refused = signed_call(case, RESULT, body=payload())
+    assert (refused.status_code, refused.data.get("code")) == (404, "not_found")
     assert not LabelPrintResult.objects.exists()
 
 
@@ -269,7 +295,8 @@ def test_rotated_device_cannot_replay_a_receipt_from_its_previous_key():
                   operation_id=operation_id, outcome="succeeded", result_code="ok")
     Device.objects.filter(pk=case["device"].pk).update(key_version=case["device"].key_version + 1)
     case["device"].refresh_from_db()
-    with pytest.raises(PermissionDenied):
+    with pytest.raises(PermissionDenied) as refused:
         report_result(DevicePrincipal.from_device(case["device"]), case["label"].pk,
                       operation_id=operation_id, outcome="succeeded", result_code="ok")
+    assert (refused.value.status_code, refused.value.get_codes()) == (403, "permission_denied")
     assert LabelPrintResult.objects.count() == 1

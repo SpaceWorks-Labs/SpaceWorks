@@ -27,8 +27,11 @@ pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_events]
 
 def role(world, slug):
     assigned = world.space.roles.get(slug=slug)
-    MakerspaceMembership.staff_tracks.filter(user=world.actor, makerspace=world.space).update(
-        assigned_role=assigned, role=assigned.legacy_role)
+    from apps.core.lock_order import makerspace_write_boundary
+
+    with makerspace_write_boundary((world.space.pk,), role="write", pii_tenants=()):
+        MakerspaceMembership.staff_tracks.filter(user=world.actor, makerspace=world.space).update(
+            assigned_role=assigned, role=assigned.legacy_role)
 
 
 def frozen(world):

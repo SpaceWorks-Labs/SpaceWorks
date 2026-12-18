@@ -136,8 +136,13 @@ def module_clock(invoke, case, patch):
 
 
 def expire_appeal(invoke, case, patch):
+    from apps.encryption.events_admission import grant_scope, strict_scope
     from apps.event_reimbursements.budget_service import reserve_locked
-    from apps.event_reimbursements.models import ClaimAppeal, ClaimDecision, ClaimRevision
+    from apps.event_reimbursements.models import ClaimAppeal, ClaimDecision, ClaimRevision, GrantRequest
+    from apps.events.runtime_admission import declare_private_scope
+    from apps.events.services_capabilities import admit_capabilities
+    from apps.makerspaces.guards import require_module
+    from apps.payments.event_payouts.errors import require
 
     end = case.bounds[1]
     for at in (end - EDGE, end, end + EDGE):
@@ -153,8 +158,18 @@ def expire_appeal(invoke, case, patch):
         appeal = ClaimAppeal.objects.create(claim=claim, submitted_by=ctx.member, submitted_at=submitted_at + EDGE,
                                             statement="Please review", original_decision=prior)
         command = NS(actor=actor, event=ctx.event, data={"operation_id": uuid4()}, audit=Mock())
+
+        def revalidate(event):
+            require_module(event.makerspace, "event_reimbursements")
+            require(GrantRequest.objects.filter(pk=ctx.award.request_id, event=event,
+                member=ctx.member, programme__enabled=True, programme__imported_paused=False,
+                programme__approved_by=actor).exists(), "not_found", status=404)
+
         freeze(patch, at)
-        with transaction.atomic():
+        with transaction.atomic(), strict_scope(ctx.event.pk, fresh=True), grant_scope():
+            admit_capabilities(ctx.event, "staged_forms.transactions.command", revalidate=revalidate,
+                               context={"owner_member_id": ctx.member.pk})
+            declare_private_scope((ctx.event.pk,), (ctx.event.makerspace_id,), (ctx.member.pk, actor.pk))
             reservation = reserve_locked(ctx.pool, ctx.award, 60, operation_id=uuid4(), actor=actor, reason_code="award")
             values = dict(pool=ctx.pool, award=ctx.award, claim=claim, obligation=None,
                           reservation=reservation, reason="claim_deadline")

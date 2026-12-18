@@ -71,6 +71,19 @@ def test_same_filters_deduplicate_and_different_filters_are_busy():
     assert other.status_code == 409 and other.data["code"] == "audit_verification_busy"
 
 
+@pytest.mark.django_db(transaction=True)
+def test_verification_locks_audit_scope_before_makerspace():
+    from tests.lock_order_tracker import track_lock_order
+
+    makerspace = space("vapi-lock-order")
+    reader = member_with(makerspace, "vapi-lock-sm", MakerspaceMembership.Role.SPACE_MANAGER)
+    with track_lock_order(pii=False) as traces:
+        run, deduplicated = runs.request_run(reader, makerspace.pk, {"action": "audit.page"})
+    assert deduplicated is False and run.makerspace_id == makerspace.pk
+    assert [(0, "audit_scope"), (2, "makerspaces_makerspace")] in traces
+    assert runs.latest_event(run).state == State.QUEUED
+
+
 def test_a_stale_active_run_is_timed_out_before_admission():
     makerspace = space("vapi-stale")
     client = client_for(member_with(makerspace, "vapi-st", MakerspaceMembership.Role.SPACE_MANAGER))
@@ -188,3 +201,24 @@ def test_expanded_leaf_bound_refuses_one_row_inside_a_huge_batch(monkeypatch, se
     response = _post(client, makerspace, {"action": "audit.page"})
     assert response.status_code == 400
     assert response.data["code"] == "audit_verification_scope_too_large"
+
+
+def test_stale_sweep_rechecks_after_the_run_lock(monkeypatch):
+    makerspace = space("vapi-stale-recheck")
+    reader = member_with(makerspace, "vapi-stale-recheck-reader", MakerspaceMembership.Role.SPACE_MANAGER)
+    run, _ = runs.request_run(reader, makerspace.pk, {})
+    queued = runs.latest_event(run)
+    cutoff = queued.created_at + timedelta(seconds=1)
+    now = cutoff + timedelta(seconds=runs.HARD_TIME_LIMIT + runs.STALE_GRACE_SECONDS)
+    original = runs.lock_run
+
+    def start_before_lock(rows):
+        monkeypatch.setattr(timezone, "now", lambda: cutoff + timedelta(seconds=1))
+        runs.append_event(run, State.RUNNING, 1)
+        return original(rows)
+
+    monkeypatch.setattr(runs, "lock_run", start_before_lock)
+    runs.close_stale_runs(makerspace.pk, now=now)
+    event = runs.latest_event(run)
+    assert (event.state, event.attempt, event.failure_code) == (State.RUNNING, 1, "")
+    assert AuditLog.objects.filter(makerspace=makerspace, action="audit.verification_finished").count() == 0

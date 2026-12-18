@@ -221,7 +221,7 @@ CASES = {
                                           ('feature:charges.discounts',), _discount_candidates),
     'r17_receipts_available': value_case(APPS + 'payments/donations/nonprofit.py', 'receipts_available',
                                          ('feature:finance.tax_exempt_receipts',), _receipts_available),
-    'r17_submitted_digest': space_case(APPS + 'payments/pricing/submit_guard.py', 'check_submitted_digest',
+    'r17_submitted_digest': space_case(APPS + 'payments/pricing/submit_guard.py', 'check_quote_digest',
                                        ('feature:charges.pricing',), _submitted_digest),
     'r17_admission_payments': value_case(APPS + 'payments/admission_access.py', 'admission_payment_queryset',
                                          ('membership',), _admission_payments),

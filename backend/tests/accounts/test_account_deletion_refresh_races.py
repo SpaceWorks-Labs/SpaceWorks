@@ -12,6 +12,7 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
 
 from apps.accounts.account_deletion_credentials import revoke
+from apps.accounts.authority_notice_signals import lock_access_user
 from apps.accounts.models import User
 from apps.accounts.models_devices import DeviceRefreshFamily
 from apps.accounts.serializers_refresh import SpaceWorksTokenRefreshSerializer
@@ -76,7 +77,7 @@ def test_deletion_revokes_credentials_while_refresh_waits_without_deadlock(kind)
             connections.close_all()
     with ThreadPoolExecutor(max_workers=1) as pool:
         with transaction.atomic():
-            locked = User.objects.select_for_update(no_key=True).get(pk=user.pk)
+            locked = lock_access_user(user.pk)
             future = pool.submit(run)
             assert ready.wait(timeout=5)
             _wait_until_blocked(pids[0], future)

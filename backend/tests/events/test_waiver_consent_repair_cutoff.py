@@ -79,7 +79,9 @@ def test_queued_self_consent_after_cutoff_preserves_state_then_allows_admission(
     if operation == "automatic":
         # An internal step of locked commands: run it inside the shared write boundary.
         from apps.events.services_write_boundary import write_boundary
-        with write_boundary(event, actor=manager):
+        with write_boundary(event, lock_only_tenants=(),
+            pii_tenants=(event.makerspace_id,), write_tenants=(event.makerspace_id,),
+            actor=manager):
             assert services.promote_automatically(event, manager) == []
     else:
         with pytest.raises(HostWaiverRequired):
@@ -114,7 +116,9 @@ def test_queued_self_consent_after_cutoff_preserves_state_then_allows_admission(
         event.save(update_fields=["capacity"])
     if operation == "automatic":
         from apps.events.services_write_boundary import write_boundary
-        with write_boundary(event, actor=manager):
+        with write_boundary(event, lock_only_tenants=(),
+            pii_tenants=(event.makerspace_id,), write_tenants=(event.makerspace_id,),
+            actor=manager):
             assert [item.pk for item in services.promote_automatically(event, manager)] == [row.pk]
     else:
         assert decide[operation](row, actor=manager).status == "registered"

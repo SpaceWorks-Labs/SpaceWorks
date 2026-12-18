@@ -74,7 +74,8 @@ PROTECTIVE = {
                          ("payments_due_date_guard", "payments_due_date_guard", frozenset({"update"})),
                          ("payments_payment_l5_guard", "payments_payment_l5_guard", frozenset({"update"})),
                          ("payments_payment_l15_guard", "payments_payment_l15_guard", frozenset({"update"})),
-                         ("payments_event_snapshot_immutable", "payments_event_snapshot_immutable", frozenset({"update"}))),
+                         ("payments_event_snapshot_immutable", "payments_event_snapshot_immutable", frozenset({"update"})),
+                         ("payments_programme_generation_immutable", "payments_guard_programme_generation", frozenset({"update"}))),
     "payments_manualsettlement": (("payments_manual_settlement_guard", "payments_manual_settlement_guard", UD),),
     "payments_refund": (("payments_manual_refund_guard", "payments_manual_refund_guard", UD),),
     "payments_paymentdocument": (("payments_document_guard", "payments_document_guard", UD),),
@@ -116,7 +117,8 @@ def migration_bodies():
              ("0032_l5_ledger_guards", "APPEND_ONLY_SQL"),
              ("0034_l15_pricing_guards", "GUARD_SQL"),
              ("0053_capture_refund_balances", "GUARD"),
-             ("0055_event_money_snapshots", "IMMUTABLE"))
+             ("0055_event_money_snapshots", "IMMUTABLE"),
+             ("0057_programme_charge_generation", "GUARD"))
     texts = []
     for module, attr in specs:
         sql = getattr(import_module(prefix + module), attr)

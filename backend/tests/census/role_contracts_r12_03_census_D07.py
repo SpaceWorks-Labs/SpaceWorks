@@ -23,7 +23,7 @@ Each row below was read from the handler and the helper it calls; nothing is inf
   `scope_by_action(manage_members)`; a hidden row is refused 403 (`deny_local`) for staff. Same row as its derived DELETE.
 * `settings_authority_views.EffectiveSettingsAuthorityView.get`: `visible_modules` = Space Manager (`can(manage_makerspace)`)
   or `can` of any module-manager action (events, bookings, machines, inventory, shop); none -> 403.
-* `showcase_views_space` Admin{Skill,Project}ListView GET, AdminHideListView POST, AdminHideDetailView DELETE: `_space` =
+* `showcase_views_space` Admin{Skill,Project}ListView GET, AdminHideListView POST, AdminHideDetailView GET/DELETE: `_space` =
   `staff_space(..., "showcase", MANAGE)` = `_makerspace(actor, id, manage_members)` (a recorded `can(manage_members)`).
 """
 _MACHINE_ISSUE_ANY = ("manage_machines", "edit_inventory", "manage_bookings", "work_repairs")
@@ -50,5 +50,5 @@ ROWS = (
     (_M, "AdminSkillListView", "GET", _SHOWCASE),
     (_M, "AdminProjectListView", "GET", _SHOWCASE),
     (_M, "AdminHideListView", "POST", _SHOWCASE),
-    (_M, "AdminHideDetailView", "DELETE", _SHOWCASE),
+    (_M, "AdminHideDetailView", "GET DELETE", _SHOWCASE),
 )

@@ -203,3 +203,26 @@ def test_invalid_toggle_arguments_leave_environment_and_records_untouched(instal
     assert not (root / ".env.before-control-plane").exists()
     assert not (root / "docker.log").exists()
     assert_no_refresh(root)
+
+
+def test_settings_backup_retention_counts_both_types_and_preserves_operator_files(installation):
+    root, _ = installation
+    backups = root / "backups"
+    backups.mkdir()
+    unrelated = backups / "env-applied-manual"
+    unrelated.write_bytes(b"operator copy")
+    for index in range(5):
+        kind = "before" if index % 2 else "applied"
+        existing = backups / f"env-{kind}-20260101T00000{index}Z-1234"
+        existing.write_bytes(str(index).encode())
+        existing.chmod(0o600)
+    result = apply(installation)
+    assert result.returncode == 96, result.stderr
+    retained = set(backups.iterdir()) - {unrelated}
+    assert len(retained) == 5
+    assert {path.read_bytes() for path in retained} == {
+        b"1", b"2", b"3", b"4", (root / ".env").read_bytes(),
+    }
+    assert unrelated.read_bytes() == b"operator copy"
+    if os.name != "nt":
+        assert {path.stat().st_mode & 0o777 for path in retained} == {0o600}

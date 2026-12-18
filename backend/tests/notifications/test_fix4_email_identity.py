@@ -1,12 +1,12 @@
 """R1-4: canonical mail has one log/key and never repeats unknown acceptance."""
-from concurrent.futures import ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from datetime import timedelta
 import smtplib
 
 import pytest
 from django.core import mail
 from django.core.mail import get_connection
-from django.db import close_old_connections, IntegrityError, transaction
+from django.db import close_old_connections, connections, IntegrityError, transaction
 from django.utils import timezone
 
 from apps.integrations import dispatch_delivery
@@ -15,6 +15,7 @@ from apps.integrations.models_email import EmailLog
 from apps.integrations.notification_builtin import send_builtin
 from apps.integrations.notification_delivery import claim, ensure_deliveries, send
 from apps.notifications.models_preferences import NotificationPreference
+from tests.lock_order_tracker import track_lock_order
 from tests.notifications_contract.conftest import contract  # noqa: F401
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_notifications]
@@ -138,9 +139,9 @@ def test_duplicate_workers_and_database_uniqueness_keep_one_log(email_delivery):
         try:
             send(row.pk)
         finally:
-            close_old_connections()
+            connections.close_all()
     with ThreadPoolExecutor(max_workers=2) as pool:
-        list(pool.map(worker, range(2)))
+        list(pool.map(worker, range(2), timeout=30))
     row.refresh_from_db()
     log = EmailLog.objects.get(source_kind="notification.envelope")
     assert (row.state, row.attempt_count, log.status, len(mail.outbox)) == ("sent", 1, "sent", 1)
@@ -149,6 +150,19 @@ def test_duplicate_workers_and_database_uniqueness_keep_one_log(email_delivery):
             source_metadata={"delivery_id": row.pk}, makerspace=log.makerspace,
             recipient=log.recipient, to_email="", subject="Duplicate")
     assert EmailLog.objects.filter(source_kind="notification.envelope").count() == 1
+
+
+def test_direct_email_reservation_enters_fence_before_quota_lock(email_delivery):
+    from apps.integrations.dispatch_outbox import _reserve_email
+
+    contract, _, _ = email_delivery
+    values = {"makerspace": contract.space, "connection_kind": "makerspace",
+              "to_email": contract.user.email, "subject": "Direct mail", "source_metadata": {}}
+    with track_lock_order(pii=True) as traces:
+        log = _reserve_email(values)
+    assert traces[0][:3] == [(0, "pii_global"), (0, f"pii_tenant:{contract.space.pk}"),
+                             (2, "makerspaces_makerspace")]
+    assert (log.status, log.error) == ("pending", "")
 
 
 def test_quota_recovery_reserves_again_without_a_second_log(email_delivery, monkeypatch):
@@ -162,11 +176,22 @@ def test_quota_recovery_reserves_again_without_a_second_log(email_delivery, monk
             return dispatch_outbox._create_email_log(**values, status="failed", error="limit_reached")
         return original(values)
     monkeypatch.setattr(dispatch_outbox, "_reserve_email", quota)
-    send(row.pk)
+    from apps.integrations.models_contract import NotificationEnvelope
+    levels = {NotificationEnvelope._meta.db_table: 5, NotificationDelivery._meta.db_table: 5}
+    with track_lock_order(pii=True, extra_levels=levels) as admission:
+        send(row.pk)
     log = EmailLog.objects.get(source_kind="notification.envelope")
-    assert (log.status, log.source_metadata["canonical_admission"], len(mail.outbox)) == ("failed", "held", 0)
+    assert (log.status, log.error, log.source_metadata["canonical_admission"], len(mail.outbox)) == (
+        "failed", "limit_reached", "held", 0,
+    )
     NotificationDelivery.objects.filter(pk=row.pk).update(next_attempt_at=None)
-    send(row.pk)
+    with track_lock_order(pii=True, extra_levels=levels) as readmission:
+        send(row.pk)
+    for traces in (admission, readmission):
+        reservations_under_fence = [trace for trace in traces if (0, f"pii_tenant:{row.makerspace_id}") in trace
+                                    and (5, NotificationDelivery._meta.db_table) in trace]
+        assert reservations_under_fence
+        assert reservations_under_fence[0][0] == (0, "pii_global")
     log.refresh_from_db(); row.refresh_from_db()
     assert reservations[0] is None and reservations[1].pk == log.pk
     assert (log.status, row.state, len(mail.outbox)) == ("sent", "sent", 1)

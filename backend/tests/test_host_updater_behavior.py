@@ -220,7 +220,9 @@ def test_success_finishes_and_releases_both_locks(host):
     assert log.index("stop backend") < log.index("rollback-state.py compare-backup")
     assert log.index("rollback-state.py compare-backup") < log.index("up -d orchestration-ready")
     assert log.index("up -d orchestration-ready") < log.index("rollback-state.py arm")
-    assert log.index("rollback-state.py arm") < log.index("up -d --no-deps --remove-orphans")
+    start = next(line for line in log.splitlines() if line.startswith("bundled up -d --no-deps --remove-orphans"))
+    assert start == "bundled up -d --no-deps --remove-orphans --wait --wait-timeout 300 backend live worker beat frontend"
+    assert log.index("rollback-state.py arm") < log.index(start)
     assert "rollback-state.py backup spaceworks_after_restore 16384 1b4e28ba-2fa1-4d2e-8f1c-3d7a1e0f9b21" in log
     assert "rm -f -s orchestration-init migrate orchestration-ready createbuckets" in log
     assert "update_control" not in log

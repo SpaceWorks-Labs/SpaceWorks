@@ -43,7 +43,9 @@ def test_missing_claim_subject_precedes_every_finance_preparation_and_restores(
     assert response_pair(first) == (200, None)
     action = "event.prize.claim_" + ("verified" if operation == "verify" else "revealed")
     assert audits(space, actor, action).count() == 1
-    assert model("EventCommandReceipt").objects.filter(event=rows["event"], actor=actor).count() == int(operation == "verify")
+    receipts = model("EventCommandReceipt").objects.filter(event=rows["event"], actor=actor)
+    assert receipts.count() == 1
+    receipt = receipts.get(operation_uuid=body["operation_id"])
     kept = snapshot(space)
     if operation == "verify":
         with no_writes(http=True):
@@ -51,9 +53,11 @@ def test_missing_claim_subject_precedes_every_finance_preparation_and_restores(
         assert response_pair(replay) == (200, None) and replay.data == first.data
         assert snapshot(space) == kept
     else:
+        claim = model("HackathonPrizeClaim").objects.get(share=share)
         again = send(client, "admin-prize-claim-reveal", kwargs, body)
         assert response_pair(again) == (200, None) and again.data == first.data
         assert audits(space, actor, action).count() == 2
+        assert list(receipts.values_list("pk", "response_reference")) == [(receipt.pk, {"claim_id": claim.pk})]
     no_custody(space)
 
 

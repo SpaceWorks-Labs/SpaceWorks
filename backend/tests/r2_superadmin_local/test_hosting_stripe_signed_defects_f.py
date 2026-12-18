@@ -74,17 +74,18 @@ def test_real_signed_paid_hosting_event_settles_once_with_one_receipt_and_audit(
 
 
 @pytest.mark.parametrize("switch", ["MANAGED_PLANS_ENABLED", "MANAGED_BILLING_ONLINE_ENABLED"])
-def test_signed_hosting_event_is_refused_while_either_switch_is_off_then_settles(settings, switch):
+def test_signed_hosting_event_settles_with_either_checkout_switch_off(settings, switch):
     invoice = _invoice(settings)
     raw, signature = _payload(invoice)
-    audits = AuditLog.objects.count()
+    paid_audits = AuditLog.objects.filter(action="managed_hosting.invoice_paid")
+    before = paid_audits.count()
     setattr(settings, switch, False)
-    refused = _send(raw, signature)
-    assert (refused.status_code, refused.data["code"]) == (404, "not_found")
+    settled = _send(raw, signature)
+    assert (settled.status_code, settled.data) == (200, {"received": True})
     invoice.refresh_from_db()
-    assert (invoice.status, invoice.receipts.count(), AuditLog.objects.count()) == ("open", 0, audits)
+    assert (invoice.status, invoice.receipts.count(), paid_audits.count()) == ("paid", 1, before + 1)
     setattr(settings, switch, True)
-    restored = _send(raw, signature)
-    assert (restored.status_code, restored.data) == (200, {"received": True})
+    replay = _send(raw, signature)
+    assert (replay.status_code, replay.data) == (200, {"received": True})
     invoice.refresh_from_db()
-    assert (invoice.status, invoice.receipts.count()) == ("paid", 1)
+    assert (invoice.status, invoice.receipts.count(), paid_audits.count()) == ("paid", 1, before + 1)

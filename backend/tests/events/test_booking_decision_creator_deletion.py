@@ -6,7 +6,7 @@ import pytest
 from django.db import DatabaseError, connection, transaction
 from django.utils import timezone
 
-from apps.accounts.booking_decision_deletion import clear_booking_decision_creators
+from apps.accounts.booking_decision_deletion import admit_creator_cleanup, clear_booking_decision_creators
 from apps.accounts.models import User
 from apps.events.models import Event
 from apps.events.models_booking_decision import EventBookingDecision
@@ -29,8 +29,9 @@ def decision(label="decision"):
 def test_authorized_creator_clear_and_user_delete_preserve_the_decision():
     actor, row = decision()
     with transaction.atomic():
+        tenant_ids = admit_creator_cleanup([actor.pk])
         User.objects.select_for_update().get(pk=actor.pk)
-        clear_booking_decision_creators([actor.pk])
+        clear_booking_decision_creators([actor.pk], tenant_ids)
         actor.delete()
     row.refresh_from_db()
     assert row.creator_id is None and row.billing_owner == "booking" and row.revision == 1

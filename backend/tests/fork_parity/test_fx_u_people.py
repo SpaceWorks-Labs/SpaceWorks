@@ -241,35 +241,62 @@ def test_concurrent_token_issuance_claims_the_last_slot_once():
     assert PersonalAccessToken.objects.filter(user=user, revoked_at=None).count() == MAX_ACTIVE_TOKENS
 
 
-def test_frozen_outbox_work_keeps_its_intent_and_does_not_starve_another_space(monkeypatch):
+@pytest.mark.parametrize(("suspended", "quiesced", "refusal_code"), [
+    pytest.param(True, False, "space_suspended", id="suspended"),
+    pytest.param(False, True, "tenant_migration_quiesced", id="quiesced"),
+    pytest.param(True, True, "tenant_migration_quiesced", id="suspended-and-quiesced"),
+])
+def test_blocked_outbox_work_keeps_its_intent_and_does_not_starve_another_space(
+    monkeypatch, suspended, quiesced, refusal_code,
+):
+    from django.db import transaction
+
+    from apps.core.lock_order import lock_makerspaces
     from apps.integrations import notification_tasks
     from apps.integrations.models_contract import NotificationDelivery, NotificationEnvelope
     from apps.tenant_migration.gate_runtime import boundary_tenant_write
+    from tests.tenant_migration.source_gate_helpers import close_gate
 
-    frozen = Makerspace.objects.create(name="Frozen", slug="fx-u-outbox-frozen")
+    blocked = Makerspace.objects.create(name="Blocked", slug="fx-u-outbox-blocked")
     online = Makerspace.objects.create(name="Online", slug="fx-u-outbox-online")
     person = User.objects.create_user("fx-u-outbox-person")
+    now = timezone.now()
+    monkeypatch.setattr(timezone, "now", lambda: now)
+    original_schedule = now - timedelta(minutes=1)
 
-    def envelope(space, number):
+    def envelope(space, number, *, available_at=None):
         return NotificationEnvelope(makerspace=space, recipient=person, feature="members", event="test",
-                                    audience="member", source_kind="fx-u.test", dedup_key=f"fx-u:{number}")
+                                    audience="member", source_kind="fx-u.test", dedup_key=f"fx-u:{number}",
+                                    available_at=available_at)
 
-    frozen_rows = NotificationEnvelope.objects.bulk_create([envelope(frozen, number) for number in range(201)])
+    blocked_rows = NotificationEnvelope.objects.bulk_create([
+        envelope(blocked, number, available_at=original_schedule) for number in range(201)
+    ])
     active = envelope(online, 201)
     active.save()
-    Makerspace.objects.filter(pk=frozen.pk).update(lifecycle_state=Makerspace.LifecycleState.SUSPENDED)
+    if suspended:
+        Makerspace.objects.filter(pk=blocked.pk).update(lifecycle_state=Makerspace.LifecycleState.SUSPENDED)
+    if quiesced:
+        close_gate(blocked, _operator())
     transport = Mock()
+    defer = Mock(wraps=notification_tasks._defer_failed_envelope)
 
     def ensure(row):
-        NotificationDelivery.objects.get_or_create(
-            envelope=row, makerspace_id=row.makerspace_id, channel="in_app", target_key="in_app",
-        )
+        with transaction.atomic():
+            lock_makerspaces((row.makerspace_id,), role="write", pii_tenants=())
+            NotificationDelivery.objects.get_or_create(
+                envelope=row, makerspace_id=row.makerspace_id, channel="in_app", target_key="in_app",
+            )
 
     def send(pk):
         row = NotificationDelivery.objects.get(pk=pk)
         with boundary_tenant_write(row.makerspace_id):
             transport(row.makerspace_id)
-            NotificationDelivery.objects.filter(pk=pk).update(state="delivered", attempt_count=1)
+            with transaction.atomic():
+                lock_makerspaces((row.makerspace_id,), role="write", pii_tenants=())
+                NotificationDelivery.objects.filter(pk=pk, makerspace_id=row.makerspace_id).update(
+                    state="delivered", attempt_count=1,
+                )
 
     monkeypatch.setattr("apps.integrations.notification_cutover.sending_allowed", lambda: True)
     monkeypatch.setattr("apps.integrations.notification_outbox.ready", lambda _: True)
@@ -279,16 +306,21 @@ def test_frozen_outbox_work_keeps_its_intent_and_does_not_starve_another_space(m
     monkeypatch.setattr("apps.integrations.operation_failure_policy.sweep", lambda: None)
     monkeypatch.setattr("apps.integrations.notification_ingress.recover", lambda: None)
     monkeypatch.setattr("apps.integrations.notification_media.cleanup_grants", lambda: None)
+    monkeypatch.setattr(notification_tasks, "_defer_failed_envelope", defer)
     monkeypatch.setattr(notification_tasks.deliver_envelope, "delay", notification_tasks.deliver_envelope.run)
-    notification_tasks.deliver_envelope(frozen_rows[0].pk)
+    notification_tasks.deliver_envelope(blocked_rows[0].pk)
     notification_tasks.sweep_notification_outbox()
     notification_tasks.sweep_notification_outbox()
+    defer.assert_called_once()
+    attempted, refusal = defer.call_args.args
+    assert (attempted.pk, refusal.code) == (blocked_rows[0].pk, refusal_code)
     transport.assert_called_once_with(online.pk)
     active.refresh_from_db()
-    frozen_rows[0].refresh_from_db()
-    assert active.processed_at is not None
-    assert frozen_rows[0].available_at > timezone.now()
-    assert NotificationEnvelope.objects.filter(makerspace=frozen, processed_at=None).count() == 201
+    blocked_rows[0].refresh_from_db()
+    assert active.processed_at == now
+    assert blocked_rows[0].available_at == (original_schedule if quiesced else now + timedelta(minutes=5))
+    assert NotificationEnvelope.objects.filter(makerspace=blocked, processed_at=None).count() == 201
+    assert NotificationDelivery.objects.filter(makerspace=blocked).count() == 0
 
 
 def test_overdue_rechecks_after_discovery_and_repairs_stale_restrictions(billing_world, monkeypatch):

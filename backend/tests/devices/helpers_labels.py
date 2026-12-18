@@ -47,6 +47,24 @@ def label_case(slug, *, count=2, sent=False, acknowledged=False):
     return case
 
 
+def adapter_label_case(slug):
+    from tests.parity_0120.adapter_api.adapter_case import adapter_case
+
+    case = adapter_case(slug, caps=("status", "events"), extra=("label.print",))
+    space, actor, device = case["space"], case["manager"], case["device"]
+    space.enabled_modules = sorted(set(space.enabled_modules) | {"qr_print_batches"})
+    space.save(update_fields=["enabled_modules"])
+    binding = case["client"].post(reverse("devices:admin-adapter-binding-create", args=[device.pk]), {
+        "target_type": "space", "external_ref": "labels", "capabilities": ["label.print"],
+    }, format="json")
+    assert (binding.status_code, binding.data.get("code")) == (201, None), binding.content
+    batch = batch_fixture(space, actor)
+    label, created = create_label_command(actor, batch.pk, device_id=device.pk, request_id=uuid4())
+    assert created
+    return {**case, "actor": actor, "batch": batch, "label": label, "label_binding_id": binding.data["id"],
+            "principal": DevicePrincipal.from_device(device), "private": case["sim"].private}
+
+
 def staff_path(case):
     return reverse("devices:admin-label-command-list", args=[case["batch"].pk])
 

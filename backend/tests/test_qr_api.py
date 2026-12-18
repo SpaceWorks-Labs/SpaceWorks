@@ -97,18 +97,93 @@ def test_admin_can_create_scan_and_revoke_box_qr():
         {"payload": qr.payload, "context": QrScanEvent.Context.INVENTORY_CHECK},
         format="json",
     )
-    revoked = client.post(f"/api/v1/admin/qr/{qr.id}/revoke")
+    from apps.encryption.write_fence import TENANT_LOCK_NAMESPACE
+
+    order = []
+
+    def observe_locks(execute, sql, params, many, context):
+        if 'FROM "boxes_qrcode"' in sql and "FOR UPDATE" not in sql:
+            order.append("QR discovery")
+        if "pg_advisory_xact_lock_shared" in sql and tuple(params) == (TENANT_LOCK_NAMESPACE, makerspace.pk):
+            order.append("tenant fence")
+        if 'FROM "makerspaces_makerspace"' in sql and "FOR NO KEY UPDATE" in sql:
+            order.append("makerspace lock")
+        if 'FROM "boxes_qrcode"' in sql and "FOR UPDATE" in sql:
+            order.append("QR lock")
+        return execute(sql, params, many, context)
+
+    with connection.execute_wrapper(observe_locks):
+        revoked = client.post(f"/api/v1/admin/qr/{qr.id}/revoke")
 
     assert created.status_code == 201
     assert scanned.status_code == 201
     assert scanned.data["target"]["type"] == "box"
-    assert revoked.status_code == 200
+    assert (revoked.status_code, revoked.data.get("code")) == (200, None)
     assert revoked.data["status"] == QrCode.Status.REVOKED
+    assert order.index("QR discovery") < order.index("tenant fence") < order.index("makerspace lock") < order.index("QR lock")
+    assert order.count("QR lock") == 1
     qr.refresh_from_db()
     assert qr.status == QrCode.Status.REVOKED
     from apps.audit.models import AuditLog
     assert AuditLog.objects.filter(action="qr.revoked", actor=admin, makerspace=makerspace, target_id=str(qr.pk)).count() == 1
 
+
+@pytest.mark.django_db(transaction=True)
+def test_revoke_rechecks_the_qr_makerspace_after_locking(monkeypatch):
+    from apps.core import lock_order
+
+    source, destination = make_space("qr-revoke-source"), make_space("qr-revoke-destination")
+    actor = make_member("qr-revoke-source-admin", source)
+    qr = QrCode.objects.create(makerspace=source, target_type=QrCode.TargetType.PRODUCT,
+                               target_id=make_product(source).pk)
+    target = make_product(destination)
+    lock_space = lock_order.lock_makerspace_rows
+    moves = []
+
+    def simulate_rebind_before_lock(ids, **kwargs):
+        assert set(ids) == {source.pk}
+        moves.append(QrCode.objects.filter(pk=qr.pk).update(makerspace=destination, target_id=target.pk))
+        return lock_space(ids, **kwargs)
+
+    monkeypatch.setattr(lock_order, "lock_makerspace_rows", simulate_rebind_before_lock)
+    response = authenticated_client(actor).post(f"/api/v1/admin/qr/{qr.pk}/revoke")
+
+    assert moves == [1]
+    assert (response.status_code, response.json()["code"]) == (404, "not_found")
+    qr.refresh_from_db()
+    assert qr.status == QrCode.Status.ACTIVE and qr.revoked_at is None
+
+
+@pytest.mark.django_db(transaction=True)
+def test_revoke_rechecks_read_only_after_makerspace_lock(monkeypatch):
+    from django.utils import timezone
+
+    from apps.audit.models import AuditLog
+    from apps.core import lock_order
+    from apps.space_controls.models import SpaceControlState
+
+    space = make_space("qr-revoke-read-only-race")
+    actor = make_member("qr-revoke-read-only-manager", space)
+    qr = QrCode.objects.create(makerspace=space, target_type=QrCode.TargetType.PRODUCT,
+                               target_id=make_product(space).pk)
+    lock = lock_order.lock_makerspace_rows
+    changes = []
+
+    def switch_before_lock(ids, **kwargs):
+        changes.append(set(ids))
+        SpaceControlState.objects.update_or_create(makerspace=space, defaults={
+            "read_only_at": timezone.now(), "read_only_source": SpaceControlState.ReadOnlySource.MANUAL,
+        })
+        return lock(ids, **kwargs)
+
+    monkeypatch.setattr(lock_order, "lock_makerspace_rows", switch_before_lock)
+    response = authenticated_client(actor).post(f"/api/v1/admin/qr/{qr.pk}/revoke")
+
+    assert changes == [{space.pk}]
+    assert (response.status_code, response.json()["code"]) == (423, "space_read_only")
+    qr.refresh_from_db()
+    assert (qr.status, qr.revoked_at) == (QrCode.Status.ACTIVE, None)
+    assert not AuditLog.objects.filter(action="qr.revoked", target_id=str(qr.pk)).exists()
 
 
 @pytest.mark.django_db(transaction=True)

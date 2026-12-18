@@ -107,7 +107,11 @@ def test_sales_settings_get_defaults_put_saves_and_audits_the_sorted_field_names
     assert (row.booking_fee_fixed, row.booking_fee_bps, row.max_tickets_per_order, row.transfers_allowed,
             row.transfer_cutoff_hours, row.updated_by_id) == (Decimal("1.250"), 250, 4, True, 6, staff.pk)
     audit = AuditLog.objects.get(action="event.sales_settings_updated", target_id=str(event.pk))
-    assert audit.meta == {"fields": sorted(body)}
+    assert audit.meta == {
+        "fields": sorted(body),
+        "before": {key: got.json()[key] for key in body},
+        "after": {key: put.json()[key] for key in body},
+    }
 
 
 @pytest.mark.parametrize(("field", "bad", "good"), [

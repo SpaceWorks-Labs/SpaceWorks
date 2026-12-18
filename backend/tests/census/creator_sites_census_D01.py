@@ -43,6 +43,8 @@ IMPLIED_KEYS = {
     "presign_reservation": ("storage",), "reserved_presign": ("storage",),
 }
 STORAGE_KEYS = frozenset({"storage", "upload_bytes", "storage_evidence_bytes", "storage_public_images_bytes"})
+BADGE_PRINT_SITE = "events/badge_prints.py::check_print_start"
+CARD_JOB_ENQUEUE = ("apps.card_designs.jobs", "enqueue")
 
 
 def _module(path):
@@ -128,10 +130,59 @@ def _key_of(call, helper, constants, imports):
     return ("<dynamic>",)
 
 
+def _assigned(node, name):
+    for statement in node.body:
+        if isinstance(statement, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == name for target in statement.targets
+        ):
+            return statement.value
+    return None
+
+
+@lru_cache(maxsize=1)
+def _card_job_kinds():
+    model = ast.parse((APPS / "card_designs/models_jobs.py").read_text(encoding="utf-8"))
+    card_job = next(node for node in model.body if isinstance(node, ast.ClassDef) and node.name == "CardJob")
+    kind = next(node for node in card_job.body if isinstance(node, ast.ClassDef) and node.name == "Kind")
+    choices = {item.targets[0].id: item.value.elts[0].value for item in kind.body
+               if isinstance(item, ast.Assign) and isinstance(item.targets[0], ast.Name)
+               and isinstance(item.value, ast.Tuple) and isinstance(item.value.elts[0], ast.Constant)}
+    return set(ast.literal_eval(_assigned(model, "BULK_KINDS"))), choices
+
+
+def _may_print_event_badges(call):
+    """Card jobs reach the admission only for a bulk kind with scope='event'."""
+    keywords = {keyword.arg: keyword.value for keyword in call.keywords}
+    scope = keywords.get("scope")
+    if isinstance(scope, ast.Constant) and scope.value != "event":
+        return False
+    kind = call.args[2] if len(call.args) > 2 else keywords.get("kind")
+    bulk, choices = _card_job_kinds()
+    if isinstance(kind, ast.Constant):
+        return kind.value in bulk
+    if isinstance(kind, ast.Attribute) and ast.unparse(kind.value) == "CardJob.Kind" and kind.attr in choices:
+        return choices[kind.attr] in bulk
+    return True  # A variable subject or kind remains a proof obligation.
+
+
+def _serializer_hook(call, stack, serializers):
+    if len(stack) != 2 or stack[0] not in serializers:
+        return None
+    action = {"perform_create": "create", "perform_update": "update"}.get(stack[1])
+    function = call.func
+    if action and isinstance(function, ast.Attribute) and function.attr == "save" and isinstance(
+        function.value, ast.Name
+    ) and function.value.id == "serializer":
+        module, serializer_class = serializers[stack[0]]
+        return module, f"{serializer_class}.{action}"
+    return None
+
+
 @lru_cache(maxsize=1)
 def scan():
-    """Return ``(sites, calls)``: site -> sorted keys, and callee -> callers."""
+    """Collect site keys, reverse caller edges and possible callers of the event print branch."""
     sites, calls = defaultdict(set), defaultdict(set)
+    event_print_callers = set()
     for path in sorted(APPS.rglob("*.py")):
         rel = _rel(path)
         if "/migrations/" in rel or "/tests/" in rel:
@@ -140,6 +191,13 @@ def scan():
         tree = ast.parse(path.read_text(encoding="utf-8"))
         names = _imports(tree, module, path.name == "__init__.py")
         constants = _literal_strings(tree)
+        serializers = {}
+        for node in tree.body:
+            if isinstance(node, ast.ClassDef):
+                value = _assigned(node, "serializer_class")
+                target = _target(value, names, module, [])
+                if target is not None:
+                    serializers[node.name] = target
 
         def visit(node, stack):
             for child in ast.iter_child_nodes(node):
@@ -154,14 +212,16 @@ def scan():
                     continue
                 if isinstance(child, ast.Call):
                     caller = (module, ".".join(stack) or "<module>")
-                    target = _target(child.func, names, module, stack)
+                    target = _target(child.func, names, module, stack) or _serializer_hook(child, stack, serializers)
                     if target:
                         calls[target].add(caller)
+                        if target == CARD_JOB_ENQUEUE and _may_print_event_badges(child):
+                            event_print_callers.add(caller)
                         if target[1] in HELPERS and target[0] in HELPER_MODULES and rel not in WRAPPER_FILES:
                             sites[f"{rel}::{caller[1]}"].update(_key_of(child, target[1], constants, names))
                 visit(child, stack)
         visit(tree, [])
-    return {site: tuple(sorted(keys)) for site, keys in sites.items()}, calls
+    return {site: tuple(sorted(keys)) for site, keys in sites.items()}, calls, event_print_callers
 
 
 def sites():
@@ -170,7 +230,7 @@ def sites():
 
 def roots(site, depth=8):
     """Outermost callers reaching ``site`` (itself when nothing calls it)."""
-    _, calls = scan()
+    _, calls, event_print_callers = scan()
     rel, qual = site.split("::")
     start = ("apps." + rel[:-3].replace("/", ".").removesuffix(".__init__"), qual)
     seen, frontier, found = set(), [start], set()
@@ -181,8 +241,8 @@ def roots(site, depth=8):
                 continue
             seen.add(node)
             callers = set(calls.get(node, ()))
-            if "." not in node[1]:
-                callers |= calls.get((node[0], node[1]), set())
+            if site == BADGE_PRINT_SITE and node == CARD_JOB_ENQUEUE:
+                callers.intersection_update(event_print_callers)
             callers.discard(node)
             if not callers:
                 found.add(node)

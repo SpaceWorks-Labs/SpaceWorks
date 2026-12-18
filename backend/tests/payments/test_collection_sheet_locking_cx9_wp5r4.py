@@ -1,4 +1,4 @@
-"""Collection sheets preserve receipt numbering's Payment-before-space lock order."""
+"""Collection sheets and single settlements use the same tenant-first lock order."""
 from threading import Event
 
 import pytest
@@ -16,7 +16,7 @@ from tests.payments.test_collection_sheet_cx9_wp5r3a import KEY, row, setup
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_payments_ledger]
 
 
-def test_sheet_and_single_settlement_keep_payment_before_numbering_lock_order():
+def test_sheet_and_single_settlement_lock_tenant_before_payment():
     if connection.vendor != "postgresql":
         pytest.skip("Requires PostgreSQL independent connections")
     s = setup(limit=1)
@@ -24,22 +24,29 @@ def test_sheet_and_single_settlement_keep_payment_before_numbering_lock_order():
     s.space.save(update_fields=["enabled_features"])
     payment_locked, sheet_started = Event(), Event()
     observed = {}
+    locks = {"single": [], "sheet": []}
+
+    def capture(writer, sql):
+        if "FOR UPDATE" not in sql and "FOR NO KEY UPDATE" not in sql:
+            return None
+        for table in ("makerspaces_makerspace", "payments_payment"):
+            if f'FROM "{table}"' in sql:
+                locks[writer].append(table)
+                return table
+        return None
 
     def single_lock(execute, sql, params, many, context):
+        target = capture("single", sql)
         result = execute(sql, params, many, context)
-        if "PAYMENTS_PAYMENT" in sql.upper() and "FOR UPDATE" in sql.upper() and not payment_locked.is_set():
+        if target == "payments_payment" and not payment_locked.is_set():
             payment_locked.set()
             assert sheet_started.wait(timeout=15), "The sheet did not reach admission"
         return result
 
     def sheet_lock(execute, sql, params, many, context):
-        upper = sql.upper()
-        if "PAYMENTS_PAYMENT" in upper and "FOR UPDATE" in upper:
-            sheet_started.set()  # Correct order: wait for the payment before taking the space.
-        result = execute(sql, params, many, context)
-        if "MAKERSPACES_MAKERSPACE" in upper and "FOR UPDATE" in upper:
-            sheet_started.set()  # Old order: space is held while the payment is still locked.
-        return result
+        if capture("sheet", sql) == "makerspaces_makerspace":
+            sheet_started.set()
+        return execute(sql, params, many, context)
 
     def create(index):
         if index == 0:
@@ -53,6 +60,8 @@ def test_sheet_and_single_settlement_keep_payment_before_numbering_lock_order():
                 observed["sheet"] = record_sheet(actor=s.actor, space=s.space, rows=[row(s.payment)])
 
     assert race_creators(create) == [(201, "created"), (201, "created")]
+    for trace in locks.values():
+        assert list(dict.fromkeys(trace)) == ["makerspaces_makerspace", "payments_payment"]
     assert observed["sheet"]["summary"] == {
         "rows": 1, "recorded": 0, "awaiting_confirmation": 0, "failed": 1,
     }

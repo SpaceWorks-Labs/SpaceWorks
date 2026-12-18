@@ -61,8 +61,10 @@ def outer(w):
     from apps.events.programme_locks import current_locks
     from apps.events.services_write_boundary import write_boundary
     from apps.events.staged_forms.trigger_service import Participant
-    with write_boundary(w.event, actor=w.manager, account_ids=(w.owner.pk,), command="staged_forms.transactions.command",
-                        revalidate=lambda fresh: event_authority.require(w.manager, fresh, "edit_details")):
+    with write_boundary(w.event, lock_only_tenants=(),
+        pii_tenants=(w.event.makerspace_id,), write_tenants=(w.event.makerspace_id,),
+        actor=w.manager, account_ids=(w.owner.pk,), command="staged_forms.transactions.command",
+        revalidate=lambda fresh: event_authority.require(w.manager, fresh, "edit_details")):
         event = Event.objects.select_for_update().get(pk=w.event.pk)
         w.subject = Participant(event, w.owner.pk, w.registration, w.application)
         yield event, current_locks(event.pk)

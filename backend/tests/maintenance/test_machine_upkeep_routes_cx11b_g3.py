@@ -120,7 +120,9 @@ def test_machine_upkeep_effect_standing_and_switch(op, key, native, monkeypatch)
             mocks["validate_log_document_object"].assert_called_with(new_key)
         elif op == "url":
             assert data == {"url": "https://storage.example.test/private"}
-            mocks["presigned_get_url"].assert_called_with(object_key)
+            mocks["presigned_get_url"].assert_called_with(
+                object_key, filename=doc.original_filename or f"maintenance-log-{log.pk}-doc-{doc.pk}",
+            )
         else:
             assert not MaintenanceLogDocument.objects.filter(pk=doc.pk).exists()
             w.space.refresh_from_db()

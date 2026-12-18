@@ -13,7 +13,7 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 from tests.census.guard_census_D07 import no_domain_writes
-from tests.census.inventory_census_D07 import answer, clients_for
+from tests.census.inventory_census_D07 import MISSING, answer, clients_for
 from tests.fixed_roles.helpers import staff_account
 from tests.fixed_roles.test_role_access_matrix import STORED
 from tests.fork_parity.test_lim_h2_report_exports import _render, _stream
@@ -22,6 +22,7 @@ from tests.modules.switch_matrix_helpers import MODULE_KEYS, live_space
 
 from apps.accounts.tokens import SpaceWorksAccessToken
 from apps.audit.models import AuditLog
+from apps.makerspaces.models import Makerspace
 from tests.rbac_f6_helpers import community_member
 from tests.return_helpers import make_product
 
@@ -163,3 +164,27 @@ def test_report_export_roles_recheck_the_live_action_and_own_the_job(role, stora
                 .order_by("pk").values_list("action", flat=True)) == [
         "report.export_queued", "report.downloaded", "report.export_download_authorized", "report.downloaded",
     ]
+
+    # An issued ticket must still undergo live tenant admission when the browser redeems it.
+    issued_before_archive = browser.post(ticket)
+    assert answer(issued_before_archive) == (200, None)
+    job.refresh_from_db()
+    retained_tickets = job.download_tickets.copy()
+    absent_space = Makerspace(pk=MISSING)
+    Makerspace.objects.filter(pk=space.pk).update(archived_at=timezone.now())
+    for route, call, job_id in ((ESTIMATE, browser.get, None), (JOBS, browser.get, None),
+                                (JOBS, browser.post, None), (DETAIL, browser.get, job.pk),
+                                (TICKET, browser.post, job.pk), (DOWNLOAD, browser.get, job.pk)):
+        archived_path = report_url(route, space, job_id)
+        absent_path = report_url(route, absent_space, job_id)
+        archived = refused(route, partial(call, archived_path), (404, "not_found"))
+        absent = refused(route, partial(call, absent_path), (404, "not_found"))
+        assert archived.data == absent.data
+    absent_path = report_url(DOWNLOAD, absent_space, job.pk)
+    archived = refused(DOWNLOAD, partial(redeem, browser, download, issued_before_archive.data["ticket"]),
+                       (404, "not_found"))
+    absent = refused(DOWNLOAD, partial(redeem, browser, absent_path, str(ticket_for(browser, absent_path))),
+                     (404, "not_found"))
+    assert archived.data == absent.data
+    job.refresh_from_db()
+    assert job.download_tickets == retained_tickets

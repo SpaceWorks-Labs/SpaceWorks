@@ -187,3 +187,24 @@ def test_membership_purge_revokes_qrs_and_deletes_cards(monkeypatch):
     plan.delete(space, None)
     assert not MemberCard.objects.filter(pk=card.pk).exists()
     assert QrCode.objects.filter(target_type="member_card", target_id=card.pk, status="revoked").exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_batch_print_locks_both_makerspaces_before_the_first_card():
+    from tests.lock_order_tracker import track_lock_order
+
+    low, high = make_space("batch-print-low"), make_space("batch-print-high")
+    low_manager = make_member("batch-print-low-manager", low)
+    high_manager = make_member("batch-print-high-manager", high)
+    high_card = services.issue_card(high_manager, _member(high, "batch-print-high-card"))
+    low_card = services.issue_card(low_manager, _member(low, "batch-print-low-card"))
+
+    with track_lock_order(extra_levels={"makerspaces_membercard": 5}) as traces:
+        services.record_print(None, [low_card, high_card])
+
+    assert any(trace[:2] == [(2, "makerspaces_makerspace"), (5, "makerspaces_membercard")] for trace in traces)
+    assert list(MemberCard.objects.filter(pk__in=[low_card.pk, high_card.pk]).order_by("pk")
+                .values_list("print_count", flat=True)) == [1, 1]
+    assert set(AuditLog.objects.filter(action="member_card.printed").values_list("makerspace_id", "target_id")) == {
+        (low.pk, str(low_card.pk)), (high.pk, str(high_card.pk)),
+    }

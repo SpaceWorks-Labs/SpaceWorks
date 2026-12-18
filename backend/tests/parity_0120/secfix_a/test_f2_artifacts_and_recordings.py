@@ -4,6 +4,8 @@ import uuid
 from datetime import timedelta
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -187,6 +189,37 @@ def test_a_recording_is_marked_purged_only_after_both_keys_are_confirmed_gone(mo
     row = AdapterWatch.objects.get(pk=watch)
     assert row.recording_purged_at is not None
     assert set(deleted) == {row.recording_key, f"staging/{row.recording_key}"}
+
+
+def test_recording_retention_prelocks_the_tenant_and_still_expires_when_devices_is_off(monkeypatch):
+    from apps.devices.services_adapter_retention import sweep_recordings
+    from apps.makerspaces.platform import module_enabled
+
+    case, watch = _recording_watch("f2-rec-off-retention")
+    accepted = case["sim"].post(f"media/{watch}/recording", {"content_type": "video/webm", "size_bytes": 1024})
+    assert (accepted.status_code, accepted.data.get("code")) == (201, None)
+    row = AdapterWatch.objects.get(pk=watch)
+    space = case["space"]
+    space.enabled_modules = sorted(set(space.enabled_modules) - {"devices"})
+    space.save(update_fields=["enabled_modules"])
+    assert not module_enabled(space, "devices")
+
+    deleted = []
+    monkeypatch.setattr("apps.machines.service_storage.purge_object", deleted.append)
+    expiry = row.recording_expires_at
+    assert sweep_recordings(now=expiry - timedelta(seconds=1)) == {"purged": 0, "skipped": 0}
+    assert not deleted
+    with CaptureQueriesContext(connection) as queries:
+        assert sweep_recordings(now=expiry) == {"purged": 1, "skipped": 0}
+    statements = [query["sql"] for query in queries]
+    tenant = next(i for i, sql in enumerate(statements) if 'FROM "makerspaces_makerspace"' in sql and "FOR KEY SHARE" in sql)
+    watch_write = next(i for i, sql in enumerate(statements) if sql.startswith('UPDATE "devices_adapterwatch"'))
+    reservation = next(i for i, sql in enumerate(statements) if sql.startswith('UPDATE "makerspaces_storagequotareservation"'))
+    assert tenant < watch_write < reservation
+    assert set(deleted) == {row.recording_key, f"staging/{row.recording_key}"}
+    row.refresh_from_db()
+    assert row.recording_purged_at == expiry
+    assert StorageQuotaReservation.objects.get(makerspace=space, object_key=row.recording_key).released
 
 
 # --- M3: module purge collects every artifact and recording object ----------------------------------------------

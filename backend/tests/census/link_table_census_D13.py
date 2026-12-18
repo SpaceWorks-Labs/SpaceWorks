@@ -68,7 +68,8 @@ integrations>feature:notifications.member_preferences integrations>feature:notif
 integrations>notifications inventory>bookings inventory>bulk_import inventory>events inventory>feature:loans.enabled
 inventory>feature:loans.limits inventory>feature:shop.online inventory>machine_service inventory>machines
 inventory>membership inventory>presence inventory>request_workflow inventory>shop inventory>staff_admin
-machines>events machines>feature:machines.warranty machines>membership machines>presence machines>reports
+machines>events machines>feature:machines.warranty machines>feature:membership.quizzes machines>membership
+machines>presence machines>reports
 maintenance>bookings maintenance>feature:maintenance.calendar_feed maintenance>feature:maintenance.meters
 maintenance>telegram makerspaces>analytics makerspaces>bookings makerspaces>events makerspaces>feature:events.crew
 makerspaces>feature:loans.enabled makerspaces>feature:loans.renewals makerspaces>feature:packs.import
@@ -78,9 +79,11 @@ managed_hosting>notifications notifications>email notifications>feature:membersh
 notifications>feature:mobile.push notifications>machines notifications>membership notifications>sms
 notifications>whatsapp operations>asset_units operations>bookings operations>devices operations>email
 operations>events operations>feature:bookings.checkin operations>feature:bookings.room_maintenance
-operations>feature:inventory.tobuy operations>feature:inventory.warranty operations>feature:loans.enabled
+operations>feature:inventory.self_checkout operations>feature:inventory.tobuy
+operations>feature:inventory.warranty operations>feature:loans.enabled
 operations>feature:machines.maintenance operations>feature:machines.sessions operations>feature:machines.tobuy
-operations>feature:machines.warranty operations>feature:membership.guest_passes
+operations>feature:machines.warranty operations>feature:membership.grouping_scoped_staff
+operations>feature:membership.guest_passes operations>feature:membership.unit_scoped_staff
 operations>feature:membership.volunteer_credit operations>guest_handover operations>machine_service
 operations>machines operations>member_accounts operations>membership operations>mobile operations>notifications
 operations>payments operations>public_inventory operations>qr_management operations>request_workflow
@@ -90,6 +93,10 @@ payments>feature:billing.reminders payments>feature:events.refund_cancels_ticket
 payments>feature:loans.fee_waivers payments>feature:payments.enabled payments>membership
 payments>payments presence>bookings presence>events presence>machines procurement>machine_service
 procurement>machines procurement>staff_admin separability>bookings separability>events shop>events
+tenant_migration>feature:events.offline_checkin tenant_migration>feature:inventory.kiosk
+tenant_migration>feature:inventory.self_checkout tenant_migration>feature:loans.enabled
+tenant_migration>feature:loans.renewals tenant_migration>feature:loans.waitlist
+tenant_migration>feature:loans.withdrawals tenant_migration>machines tenant_migration>request_workflow
 warranty>staff_admin
 """.split()
 
@@ -197,6 +204,25 @@ def _parse(kind, ids):
 from tests.census.link_additions_census_D13 import ADDITIONAL_GATE_IDS, LOCKED_GATE_READS
 
 GATE_PROOFS.update({f"tenant_migration>{key}": (proof,) for (_, _, key), proof in LOCKED_GATE_READS.items()})
+GATE_PROOFS.update({
+    f"tenant_migration>{key}": (
+        "tests/census/test_connections_census_D13_station_admission.py::"
+        "test_station_pin_fence_admission_conceals_the_lock_when_the_capability_is_off",
+    )
+    for key in ("feature:events.offline_checkin", "feature:inventory.kiosk")
+})
+GATE_PROOFS.update({
+    f"tenant_migration>{key}": (
+        "tests/census/test_connections_census_D13_locked_loans.py::"
+        "test_locked_loan_commands_hide_the_fence_when_the_lending_switch_is_off",
+    )
+    for key in ("feature:inventory.self_checkout", "feature:loans.enabled", "feature:loans.renewals",
+                "feature:loans.waitlist", "feature:loans.withdrawals", "request_workflow")
+})
+GATE_PROOFS["tenant_migration>machines"] = (
+    "tests/census/test_connections_census_D13_locked_inventory.py::"
+    "test_locked_inventory_and_machine_writes_hide_the_fence_when_the_module_is_off",
+)
 
 REQUIRES_LINKS = _parse("requires", REQUIRES_IDS)
 CAPABILITY_LINKS = _parse("capability", CAPABILITY_IDS)

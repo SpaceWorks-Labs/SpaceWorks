@@ -59,8 +59,10 @@ def open_window(invoke, case, patch):
     registration = _registration(own, case.now)
     freeze(patch, case.bounds[1])
     from apps.events.services_write_boundary import write_boundary
-    with write_boundary(registration.event, actor=own.actor, account_ids=(own.member.pk,), command="services_registration_state.promote_registration",
-                        revalidate=lambda fresh: None):  # the notice writes private event rows: callers always hold the boundary
+    with write_boundary(registration.event, lock_only_tenants=(),
+        pii_tenants=(registration.event.makerspace_id,), write_tenants=(registration.event.makerspace_id,),
+        actor=own.actor, account_ids=(own.member.pk,), command="services_registration_state.promote_registration",
+        revalidate=lambda fresh: None):  # the notice writes private event rows: callers always hold the boundary
         deadline = invoke(registration, NS(status="pending"), own.actor)
     assert deadline == case.bounds[1] + WINDOW, case.name
     registration.refresh_from_db()

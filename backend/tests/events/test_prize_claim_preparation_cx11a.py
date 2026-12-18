@@ -106,11 +106,10 @@ def test_http_claim_prepares_before_write_boundary_and_preserves_replay(finance_
         assert boundary._held.get() is None
         assert credentials._held.get() is None
         assert not pii_preparation.active_preparation() and not holds_tenant_key(space.pk)
-        # Verify is receipted once; every sensitive reveal is authorised/audited again.
+        # The receipt binds the operation; every sensitive reveal is authorised and audited again.
         assert audits(space, actor, action).count() == (attempt if operation == "reveal" else 1)
-        assert receipt.count() == (0 if operation == "reveal" else 1)
-        if operation == "verify":
-            assert receipt.get().response_reference == expected
+        assert receipt.count() == 1
+        assert receipt.get().response_reference == ({"claim_id": claim.pk} if operation == "reveal" else expected)
         saved = type(claim).objects.values("version", "verified_by_id", "verified_at", "cleared_at").get(pk=claim.pk)
         assert saved["version"] == (1 if operation == "reveal" else 2)
         assert saved["verified_by_id"] == (None if operation == "reveal" else actor.pk)
@@ -183,11 +182,11 @@ def test_claim_commit_callback_acquires_fresh_boundary_and_fences(finance_world,
         completed.append(True)
 
     @contextmanager
-    def fresh_fences(*, tenant_ids, account_ids):
+    def fresh_fences(*, tenant_ids, account_ids, nowait=False):
         assert connection.in_atomic_block
         assert programme_locks._scopes.get() is None
         assert account_write_fence._held.get() is None
-        with real_fences(tenant_ids=tenant_ids, account_ids=account_ids):
+        with real_fences(tenant_ids=tenant_ids, account_ids=account_ids, nowait=nowait):
             for account_id in account_ids:
                 account_write_fence.assert_account_fence_held(account_id)
             entries.append(("fences", tuple(tenant_ids)))

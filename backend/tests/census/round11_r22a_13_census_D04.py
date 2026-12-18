@@ -29,8 +29,12 @@ def _start(provider, credentials, error):
             if usable:
                 assert "instructions" in invoke(challenge, "r22a-code"), (case.name, at)
             else:
-                with pytest.raises(error):
+                with pytest.raises(error) as refused:
                     invoke(challenge, "r22a-code")  # strict: AT expires_at the proof challenge is dead
+                if provider == "twilio":
+                    assert (refused.value.status_code, refused.value.get_codes()) == (400, {"channel": "invalid"})
+                else:
+                    assert refused.value.args == ("not_configured",)
     return run
 
 

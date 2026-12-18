@@ -13,6 +13,7 @@ from django.apps import apps
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_domain_parent
 from apps.events.models import Event
 from apps.events.submissions import ports
 from apps.events.submissions.errors import SubmissionError
@@ -36,7 +37,8 @@ class FakeBoundary:
         from apps.events.services_capabilities import admit_capabilities
         admit_capabilities(self.event, "submissions.boundary_runtime.locked", revalidate=lambda fresh: None)
         with transaction.atomic():
-            locked = Event.objects.select_for_update().get(pk=self.event.pk)
+            rows = lock_domain_parent((self.event.makerspace_id,), Event.objects.all(), role="lock_only", strength="update")
+            locked = rows.get(pk=self.event.pk)
             leader = self.teams[team_id].leader_id if team_id in self.teams else None
             members = (leader,) if leader else ()
             yield SubmissionContext(event=locked, team_id=team_id, member_ids=members, leader_id=leader,

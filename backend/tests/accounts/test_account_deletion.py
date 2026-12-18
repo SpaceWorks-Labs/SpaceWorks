@@ -7,6 +7,8 @@ import pytest
 from cryptography.fernet import Fernet
 from django.contrib.sessions.backends.db import SessionStore
 from django.contrib.sessions.models import Session
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.test import APIClient
@@ -44,6 +46,44 @@ def proven(actor):
 def membership(user, space):
     return MakerspaceMembership.objects.create(user=user, makerspace=space, role="custom",
         assigned_role=MakerspaceRole.objects.get(makerspace=space, slug="member"))
+
+
+@pytest.mark.parametrize("phase", ["departure", "purge", "standalone"])
+def test_account_scrub_takes_pii_fence_before_makerspace_row(actor, phase):
+    from apps.encryption.write_fence import TENANT_LOCK_NAMESPACE
+    from apps.integrations.notification_privacy import scrub_account
+    from tests.accounts.test_support_m1d import due, purge
+    from tests.integrations.reconciliation_helpers import delivery
+
+    space = make_space("account-scrub")
+    membership(actor, space)
+    leg = delivery(space, actor)
+    envelope = leg.envelope
+    envelope.message_body = "Private message"
+    envelope.save(update_fields=["message_body"])
+    req = proven(actor) if phase == "departure" else None
+    if phase == "purge":
+        due(actor)
+
+    with CaptureQueriesContext(connection) as captured:
+        if phase == "departure":
+            assert service.request_deletion(req)["deleted_at"]
+        elif phase == "purge":
+            assert purge(actor) == {"purged": 1, "skipped": 0, "failed": 0}
+        else:
+            scrub_account(actor)
+
+    sql = [query["sql"] for query in captured]
+    fence = next(i for i, stmt in enumerate(sql)
+                 if f"pg_advisory_xact_lock_shared({TENANT_LOCK_NAMESPACE}, {space.pk})" in stmt)
+    makerspace = next(i for i, stmt in enumerate(sql)
+                      if 'FROM "makerspaces_makerspace"' in stmt and ("FOR UPDATE" in stmt or "FOR KEY SHARE" in stmt))
+    body = next(i for i, stmt in enumerate(sql) if stmt.startswith('UPDATE "integrations_notificationenvelope"'))
+    assert fence < makerspace < body
+    envelope.refresh_from_db()
+    leg.refresh_from_db()
+    assert envelope.message_body == ""
+    assert (leg.state, leg.last_error) == ("skipped", "account_removed")
 
 
 def test_empty_account_preview_requires_proof_and_never_offers_email(actor):

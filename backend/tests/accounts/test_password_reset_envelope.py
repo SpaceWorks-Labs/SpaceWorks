@@ -7,7 +7,6 @@ from rest_framework import serializers
 from apps.accounts.models import PasswordResetEnvelope, PasswordResetEnvelopeStatus, User
 from apps.accounts.password_reset_crypto import otp_digest
 from apps.accounts.services_password_reset import (
-    GENERIC_CONFIRM_ERROR,
     PasswordResetCooldown,
     confirm_password_reset,
     request_password_reset,
@@ -20,6 +19,7 @@ from apps.accounts.services_password_reset_drain import (
     finalize_delivery,
     prepare_delivery,
 )
+from apps.accounts.constants import INVALID_VERIFICATION_CODE_TEXT
 
 pytestmark = pytest.mark.django_db
 
@@ -234,7 +234,7 @@ def test_current_password_change_invalidates_a_correct_code(monkeypatch):
     with pytest.raises(serializers.ValidationError) as exc:
         confirm_password_reset(EMAIL, attempt.code, STRONG_PASSWORD, now=NOW)
 
-    assert exc.value.detail["detail"] == GENERIC_CONFIRM_ERROR
+    assert exc.value.detail["detail"] == INVALID_VERIFICATION_CODE_TEXT
     envelope = PasswordResetEnvelope.objects.get(pk=envelope_claim.envelope_id)
     assert envelope.status == PasswordResetEnvelopeStatus.DISCARDED
     assert envelope.digest_is_live is False

@@ -32,7 +32,7 @@ from tests.messaging.canonical_helpers import (
 
 pytestmark = pytest.mark.django_db
 BASE = "https://callbacks.example.test"
-INGRESS_WRITE = "apps.integrations.notification_ingress.NotificationIngress.objects.get_or_create"
+INGRESS_WRITE = "apps.integrations.notification_ingress.NotificationIngress.objects.get_queryset"
 
 
 @pytest.fixture
@@ -150,7 +150,9 @@ def test_start_never_lifts_application_suppression(pipeline, client):
 
 def test_webhook_database_failure_returns_500(pipeline, client):
     with patch(INGRESS_WRITE, side_effect=DatabaseError):
-        assert twilio_post(client, pipeline).status_code == 500
+        response = twilio_post(client, pipeline)
+    assert (response.status_code, response.data["code"]) == (500, "webhook_unavailable")
+    assert not NotificationIngress.objects.exists()
 
 
 def test_meta_challenge_signature_and_foreign_phone_id(pipeline, client):
@@ -170,7 +172,9 @@ def test_meta_challenge_signature_and_foreign_phone_id(pipeline, client):
 def test_meta_db_failure_returns_500(pipeline, client):
     doc = meta_document(statuses=[{"id": "wamid.db", "status": "sent"}])
     with patch(INGRESS_WRITE, side_effect=DatabaseError):
-        assert meta_post(client, doc).status_code == 500
+        response = meta_post(client, doc)
+    assert (response.status_code, response.data["code"]) == (500, "webhook_unavailable")
+    assert not NotificationIngress.objects.exists()
 
 
 def test_retired_credentials_window_and_wipe(pipeline, client):

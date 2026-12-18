@@ -14,13 +14,24 @@ from tests.census.round11_r5_world_census_D04 import freeze
 from tests.census.scenarios_census_D04 import EDGE, key
 
 
+def recovery_rows(stage, *, archive_expires_at, object_expires_at, terminal=True):
+    from apps.backup.models import BackupArchive, RestoreOperation, RestoreRollbackObject
+
+    prefix = f"d04/{uuid4().hex}"
+    archive = BackupArchive.objects.create(scope="deployment", status="available",
+                                           object_key=f"{prefix}/archive", expires_at=archive_expires_at)
+    restore = RestoreOperation.objects.create(archive=archive, kind=RestoreOperation.Kind.ROLLBACK_IN_PLACE,
+                                              stage=stage, completed_at=object_expires_at - timedelta(days=1) if terminal else None)
+    return RestoreRollbackObject.objects.create(restore=restore, bucket_kind="private",
+                                                source_key=f"{prefix}/source", copy_key=f"{prefix}/rollback",
+                                                expires_at=object_expires_at)
+
+
 def prunable(invoke, case, patch):
     from apps.backup.models import BackupArchive, RestoreOperation
-    from tests.backup.test_rollback_cleanup_admission import recovery_row
 
     end = case.bounds[1]
-    _, held = recovery_row("rolling_back", terminal=False)
-    BackupArchive.objects.filter(pk=held.restore.archive_id).update(status="available", expires_at=end - EDGE)
+    held = recovery_rows("rolling_back", archive_expires_at=end - EDGE, object_expires_at=end, terminal=False)
     ready = BackupArchive.objects.create(scope="deployment", status="available", object_key=f"d04/{uuid4()}", expires_at=end)
     frozen = BackupArchive.objects.create(scope="deployment", status="running", object_key=f"d04/{uuid4()}", expires_at=end - EDGE)
     for at, expected in ((end - EDGE, set()), (end, {ready.pk}), (end + EDGE, {ready.pk})):
@@ -35,7 +46,6 @@ def rollback(invoke, case, patch, *, single):
 
     from apps.backup import object_restore, object_restore_cleanup, storage
     from apps.backup.models import DeploymentRecoveryState, RestoreRollbackObject
-    from tests.backup.test_rollback_cleanup_admission import recovery_row
 
     DeploymentRecoveryState.objects.update_or_create(pk=1, defaults={"mode": "normal", "active_restore": None})
     patch.setattr(object_restore_cleanup, "deployment_operation_lock", lambda **kwargs: nullcontext())
@@ -44,19 +54,21 @@ def rollback(invoke, case, patch, *, single):
     patch.setattr(storage, "client", lambda: client)
     patch.setattr(object_restore, "delete_all_versions", delete)
     end = case.bounds[1]
+    row = recovery_rows("completed", archive_expires_at=end + timedelta(days=1), object_expires_at=end)
     for at, due in ((end - EDGE, False), (end, True), (end + EDGE, True)):
-        _, row = recovery_row("completed")
-        RestoreRollbackObject.objects.filter(pk=row.pk).update(expires_at=end)
+        if at > end:
+            row = recovery_rows("completed", archive_expires_at=end + timedelta(days=1), object_expires_at=end)
         freeze(patch, at)
         delete.reset_mock()
-        result = invoke(row.pk, None, guard=None, scheduled=True) if single else invoke()
-        assert result == int(due)
+        if single:
+            assert invoke(row.pk, None, guard=None, scheduled=True) is due
+        else:
+            assert invoke() == int(due)
         assert RestoreRollbackObject.objects.filter(pk=row.pk).exists() is (not due)
         if due:
             delete.assert_called_once_with(client, bucket=settings.AWS_STORAGE_BUCKET_NAME, key=row.copy_key)
         else:
             delete.assert_not_called()
-            row.delete()
 
 
 def read_expired(invoke, case, patch):

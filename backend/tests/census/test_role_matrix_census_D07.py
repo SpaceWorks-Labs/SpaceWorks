@@ -27,6 +27,7 @@ from django.db import transaction
 pytest.register_assert_rewrite("tests.census.adapters", "tests.census.assertions_census_D07")
 
 from apps.makerspaces.role_catalog import ROLE_CATALOG
+from tests.census.adapters import d07_round10_controls as round10
 from tests.census.adapters import d07_sweep_batch02_rows as batch02
 from tests.census.adapters import d07_sweep_batch03_rows as batch03  # 1290 sweep: register booking and admin witnesses; backend/apps/bookings/services_arrival.py:46-62 and backend/apps/admin_api/api_client_views.py:85-95
 from tests.census.adapters import d07_sweep_batch04_bookings as batch04_bookings  # 1290 sweep: register reservation and website fixture builders; backend/apps/bookings/views_arrival.py:40-73 and views_website_admin.py:65-109
@@ -93,12 +94,14 @@ BATCH06_CASES = (batch06_events.CASES | batch06_series.CASES | batch06_reimburse
 
 
 def matrix_operations():
+    from tests.census.test_badge_print_roles_census_D07 import BADGE_PRINT_ROLE_CASES
     from tests.census.test_event_sponsor_roles_census_D07 import SPONSOR_ROLE_CASES
     from tests.census.test_machine_quiz_roles_census_D07 import MACHINE_QUIZ_ROLE_CASES
     from tests.census.test_related_census_D07 import ROLE_HTTP_CASES
     from tests.census.test_report_export_roles_census_D07 import REPORT_ROLE_CASES
     from tests.census.test_screen_privacy_roles_census_D07 import SCREEN_PRIVACY_ROLE_CASES
-    dedicated = REPORT_ROLE_CASES | MACHINE_QUIZ_ROLE_CASES | SPONSOR_ROLE_CASES | SCREEN_PRIVACY_ROLE_CASES
+    dedicated = (REPORT_ROLE_CASES | MACHINE_QUIZ_ROLE_CASES | SPONSOR_ROLE_CASES
+                 | SCREEN_PRIVACY_ROLE_CASES | BADGE_PRINT_ROLE_CASES)
     return [op for op in operations() if role_subject(op) and op.key not in ROLE_HTTP_CASES
             and (op.bare_name, op.method) not in dedicated]
 
@@ -373,6 +376,8 @@ def seed_sweep_control(op, local, transport, *, fixture_storage=None, event_edit
     # 1290 sweep: build the exact live subject and request before either transport dispatches; backend/apps/bookings/views_staff_tools.py:62-90 and views_website_admin.py:68-109, backend/apps/card_designs/views_designs.py:52-70, backend/apps/payments/donations/views_staff_area.py:79-94
     case = name, op.method
     query = None
+    if case in round10.CASES:
+        return round10.prepare_control(op, local, transport, settings)
     if name in MACHINE_PAYMENT_ROUTES or name in JUDGE_WITHDRAWALS or case in {ROLE_DETAIL, INCLUDED_HOURS}:
         return seed_role_control(op, local, transport)
     if case in batch04_bookings.CASES and name in batch04_bookings.BOOKINGS:
@@ -926,7 +931,7 @@ def assert_role_matrix(op, world, settings, transport, *, committed=False):
                 stack.enter_context(patch.dict(pair[transport].defaults, {"HTTP_HOST": "testserver"}))
         if not committed and (op.bare_name in batch03.FIXTURE_ROUTES
                               or op.bare_name in MACHINE_PAYMENT_ROUTES | JUDGE_WITHDRAWALS
-                              or case in {ROLE_DETAIL, INCLUDED_HOURS}
+                              or case in {ROLE_DETAIL, INCLUDED_HOURS} | round10.CASES
                               or case in BATCH04_CASES | batch05_events.CASES | batch05_cards.CASES | BATCH06_CASES
                               or case in batch07.CASES | batch08.CASES | batch09.CASES | batch10.CASES
                               or case in batch13.CASES  # 1290 sweep: isolate form edits, channel state and tenant fixtures across transports; backend/apps/makerspaces/membership_admission_settings.py:102-150 and backend/apps/integrations/notification_configuration.py:20-82
@@ -1171,6 +1176,9 @@ def _assert_role_matrix(op, world, settings, transport, *, committed=False, fixt
             assert answer(response) == early, (op.key, role.slug, answer(response), early)
         return
     if superadmin_only(op):
+        if case == ("report-export-job-download-aggregate", "POST"):
+            round10.assert_aggregate_download_refused(op, world, ROLE_CATALOG, transport)
+            return
         # Refused at check_permissions before any lookup or body, like test_related's platform cases.
         for role in ROLE_CATALOG:
             response = refused_request(clients[role.slug], SimpleNamespace(operation=op, body=None,
@@ -1269,6 +1277,8 @@ def _assert_role_matrix(op, world, settings, transport, *, committed=False, fixt
     verify_policy(clauses, log)
     # 1290 sweep: confirm exactly which booking, image order, broadcast or private file was returned; backend/apps/bookings/views_arrival.py:50-57, views_gallery.py:116-127 and backend/apps/events/views_broadcasts.py:79-92
     assert_matrix_witness(op, prepared, control, witness)
+    if case in round10.CASES:
+        round10.assert_control(op, prepared, control, witness)
     # 1290 sweep: bind each existing success witness to the row or private bytes created for the control; backend/apps/bookings/views_arrival.py:44-48,64-73 and backend/apps/card_designs/views_history.py:78-84
     batch04_bookings.assert_control(op, prepared, control, witness)
     batch04_cards.assert_control(op, prepared, control, witness)
@@ -1322,6 +1332,9 @@ def _assert_role_matrix(op, world, settings, transport, *, committed=False, fixt
         if role.slug == control_slug:
             continue
         decided = verdict(clauses, role.slug, held(role.slug))
+        if op.bare_name == round10.PRINTER_QUEUE and role.slug == "machine_manager":
+            assert decided == ADMITTED
+            round10.grant_printer_type(world, prepared, clients[role.slug], refused_request)
         # 1290 sweep: the approver can publish directly and must not queue an approval; backend/apps/card_designs/approval.py:68-74 and designs.py:118-125
         if is_card_submit and "approve_card_designs" in held(role.slug):
             assert decided == ADMITTED
@@ -1440,6 +1453,8 @@ def _assert_role_matrix(op, world, settings, transport, *, committed=False, fixt
             assert_uncovered_schedule(prepared, response, clients[role.slug], world, transport)
         if decided == ADMITTED:
             require_success(op, response, contract)
+            if case in round10.CASES:
+                round10.assert_control(op, role_prepared, response, role_witness)
             if (op.bare_name in JUDGE_WITHDRAWALS | MACHINE_PAYMENT_ROUTES
                     or case in {ROLE_DETAIL, INCLUDED_HOURS}):
                 assert_matrix_witness(op, role_prepared, response, role_witness)

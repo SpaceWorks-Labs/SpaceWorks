@@ -1,4 +1,6 @@
 """Staff bind an integration kind to a machine type (created disabled), audited, scoped."""
+import time
+
 import pytest
 from django.urls import reverse
 from rest_framework.test import APIClient
@@ -68,6 +70,30 @@ def test_the_status_list_shows_the_latest_snapshot_read_only():
     assert len(rows) == 1 and rows[0]["device_id"] == str(case["device"].pk)
     assert rows[0]["snapshot"]["state"] == "printing" and rows[0]["snapshot"]["progress_percent"] == 42
     assert case["client"].post(url, {}, format="json").status_code == 405
+
+
+def test_rebinding_hides_the_previous_snapshot_and_resets_freshness():
+    from apps.devices.services_printer_bindings import create_binding, delete_binding
+    from apps.machines.models import Machine
+
+    case = integrated_case("int-status-rebound")
+    now = int(time.time())
+    first = case["agent"].heartbeat(snapshot(observed_at=now))
+    assert (first.status_code, first.data.get("code"), first.data["status_snapshot"]) == (200, None, "stored")
+    machine = Machine.objects.create(makerspace=case["space"], machine_type=case["machine"].machine_type,
+                                     name="Replacement printer")
+    delete_binding(case["actor"], case["binding"].pk)
+    binding = create_binding(case["actor"], case["space"].pk, device_id=case["device"].pk, machine_id=machine.pk)
+    assert binding.pk != case["binding"].pk
+
+    url = reverse("devices:admin-machine-type-integration-status", args=[case["space"].pk, machine.machine_type_id])
+    status = case["client"].get(url)
+    assert (status.status_code, status.data[0].get("code")) == (200, None)
+    assert [(row["machine_id"], row["snapshot"]) for row in status.data] == [(machine.pk, None)]
+    fresh = case["agent"].heartbeat(snapshot(observed_at=now - 1, state="idle"))
+    assert (fresh.status_code, fresh.data.get("code"), fresh.data["status_snapshot"]) == (200, None, "stored")
+    status = case["client"].get(url)
+    assert (status.status_code, status.data[0].get("code"), status.data[0]["snapshot"]["state"]) == (200, None, "idle")
 
 
 def test_another_spaces_type_is_not_reachable():

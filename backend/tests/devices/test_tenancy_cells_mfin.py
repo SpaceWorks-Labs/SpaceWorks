@@ -41,6 +41,10 @@ def _named(foreign, home, name, body_for, home_id, control=True):
 
 def test_session_start_naming_a_home_binding_is_the_missing_answer_and_the_home_adapter_gets_through():
     home, foreign = adapter_case("mfin-ss-h", caps=SESSION_CAPS), adapter_case("mfin-ss-f", caps=SESSION_CAPS)
+    for case in (home, foreign):
+        space = case["space"]
+        space.enabled_features = sorted(set(space.enabled_features) | {"machines.sessions"})
+        space.save(update_fields=["enabled_features"])
     _named(foreign, home, "devices:device-adapter-session-start",
            lambda b: {"binding_id": b, "credential": CRED}, home["binding_id"])
 
@@ -91,13 +95,18 @@ def test_shelf_show_on_a_foreign_space_is_the_missing_answer_and_a_calibrated_ho
 
 
 def test_a_foreign_agent_reporting_a_home_job_gets_the_missing_answer_and_the_home_agent_attaches_the_run():
+    from apps.audit.models import AuditLog
+
     home, foreign = integrated_case("mfin-ir-h"), integrated_case("mfin-ir-f")
     row = started_request(home)
     path = lambda pk: reverse("devices:device-integration-job-report", args=[pk])  # noqa: E731
     body = {"event": "started", "external_job_id": "run-1"}
+    audits = AuditLog.objects.count()
     bad, gone = foreign["agent"].post(path(row.pk), body), foreign["agent"].post(path(row.pk + 90_000), body)
     assert (bad.status_code, bad.content) == (gone.status_code, gone.content), (bad.content, gone.content)
+    # 4b226822e services_integration_reports.py:114-117 uses this reply for an unknown request.
     assert (bad.status_code, str(bad.data["code"])) == (409, "job_unknown"), (bad.status_code, bad.data)
+    assert AuditLog.objects.count() == audits
     attached = home["agent"].post(path(row.pk), body)
     assert (attached.status_code, attached.data["state"]) == (200, "awaiting"), attached.data
     early = home["agent"].post(path(row.pk), {"event": "completed", "external_job_id": "other-run", "actual_minutes": 3,

@@ -5,6 +5,7 @@ from uuid import uuid4
 import pytest
 from django.db import transaction
 
+from apps.core.lock_order import lock_domain_parent
 from apps.events.models import Event
 from apps.events.services_capabilities import admit_capabilities
 from apps.events.submissions.errors import SubmissionError
@@ -34,7 +35,8 @@ def w(monkeypatch):
         # Each command starts a fresh strict scope, so the fixture boundary admits it there.
         admit_capabilities(row.event, "submissions.boundary_runtime.locked", actor=actor, revalidate=revalidate)
         with prepare_documents(event_id), transaction.atomic():
-            event = Event.objects.select_for_update().get(pk=event_id)
+            rows = lock_domain_parent((row.event.makerspace_id,), Event.objects.all(), role="lock_only", strength="update")
+            event = rows.get(pk=event_id)
             yield SubmissionContext(event=event, team_id=team_id, member_ids=members,
                                     leader_id=leader.pk, deadline=event.ends_at, late_policy="reject")
     boundary.locked = locked

@@ -12,42 +12,16 @@ import sys
 from tests.census.registry_census_D02 import (ASPECT_EXEMPTIONS, EXEMPTIONS, PROOFS, HERE, Proof,
     assertion_lines, declared_cases)
 from tests.census.routes_census_D02 import declarations
-from tests.census.source_census_D02 import BACKEND, index
-
-DEFECTS = {
-    "CENSUS-D02-1": ("apps.devices.services_adapter_status._append", "except IntegrityError",
-        "Changed event type/binding/data/time under an existing device operation UUID is acknowledged as duplicate.",
-        "On the exact event uniqueness collision, load the existing device/operation row, compare the canonical request fields, and return 409 operation_conflict on any difference before calling handlers."),
-    "CENSUS-D02-2": ("apps.devices.services_adapter_sessions.log_usage", "except IntegrityError",
-        "Changed measured usage under an existing operation UUID is acknowledged as duplicate.",
-        "Compare binding/session/times/minutes/outcome/error/consumptions with the original immutable usage receipt; 409 operation_conflict on mismatch, with no new audit or charge."),
-    "CENSUS-D02-3": ("apps.shop.checkout._prior_order", "return prior, order_payment",
-        "Shop replay validates the buyer but ignores changed basket/pickup intent.",
-        "Freeze a canonical request fingerprint on ShopOrder and compare it in _prior_order before returning the prior result; mismatch is 409 idempotency_key_reused. Do not hash a newly repriced quote on replay."),
-    "CENSUS-D02-4": ("apps.events.badge_prints.record_receipts", "if operation_id in known",
-        "Badge receipt replay skips changed print stock/content without a conflict; the station shares this writer.",
-        "Load the stored receipt by event/operation UUID, compare registration/method/stock/role/printed_at (and intra-batch duplicates), and reject mismatches atomically with 409 operation_conflict."),
-    "CENSUS-D02-5": ("apps.makerspaces.minors.sign_consent", "if replay is not None",
-        "Guardian consent replay compares the dependent only, accepting a changed signature on both HTTP surfaces.",
-        "Bind the operation receipt to actor, dependent, normalized signed_name, method and accepted terms intent; compare before returning it and raise CommunityError operation_id_reused with status 409 on mismatch."),
-    "CENSUS-D02-6": ("apps.maintenance.repairs.optin.telegram_start", "contact.telegram_chat_id, contact.telegram_opted_in_at",
-        "A redelivered Telegram technician /start re-stamps consent and appends technician.opted_in again because its code remains live.",
-        "Under the existing contact lock, make a repeated same-chat proof return without saving or auditing; preserve the original consent time and bind/consume the proof so it cannot be rebound to another chat."),
-    "CENSUS-D02-7": ("apps.makerspaces.guest_pass_issue.replay_pass", "if existing.holder_id",
-        "Guest-pass receipts compare holder only, accepting a changed day; the priced desk path also ignores changed product intent.",
-        "Persist and compare a canonical issuing intent including holder/day/sponsor/product/actor/operation kind in both free and priced callers; raise GuestPassError operation_id_reused with status 409 before returning any prior pass/payment."),
-}
+from tests.census.source_census_D02 import index
 
 
-def location(symbol, needle=None):
-    source = index()
-    module = source.module_for(symbol)
-    node = source.symbols[symbol]
-    line = node.lineno
-    if needle:
-        lines = (BACKEND / source.paths[module]).read_text(encoding="utf-8-sig").splitlines()
-        line = next(i + 1 for i in range(node.lineno - 1, node.end_lineno) if needle in lines[i])
-    return f"backend/{source.paths[module]}:{line}"
+def active_defects():
+    # Read the same ledger the xfail guard checks without importing its test module.
+    path = HERE / "test_xfail_audit_census_D02.py"
+    tree = ast.parse(path.read_text(encoding="utf-8-sig"))
+    assignment = next(node for node in tree.body if isinstance(node, ast.Assign)
+                      and any(isinstance(name, ast.Name) and name.id == "DEFECTS" for name in node.targets))
+    return ast.literal_eval(assignment.value)
 
 
 def citation(proof, kind):
@@ -65,6 +39,7 @@ def citation(proof, kind):
 
 def render(audit_path):
     source, rows = index(), declarations()
+    defects = active_defects()
     groups = defaultdict(list)
     for row in rows:
         groups[row.key].append(row)
@@ -106,7 +81,8 @@ def render(audit_path):
         "| Contract | Same request response/effect witness | Changed body witness | Product defect |",
         "| --- | --- | --- | --- |"]
     for key, proof in PROOFS.items():
-        text.append(f"| `{key}` | {citation(proof, 'replay')} | {citation(proof, 'conflict')} | {proof.defect or 'None identified by source review'} |")
+        defect = proof.defect if proof.defect in defects else "None carried as a strict xfail"
+        text.append(f"| `{key}` | {citation(proof, 'replay')} | {citation(proof, 'conflict')} | {defect} |")
     text += ["", "Shared exact effect assertion: " + citation(Proof(
         "effects_census_D02.py", "unchanged", "", ()), "replay") + ". "
         "The preceding assertion in that helper also refuses extra on_commit callbacks.", "",
@@ -125,49 +101,46 @@ def render(audit_path):
     text += [f"| `{key}` | {reason} |" for key, reason in EXEMPTIONS.items()]
     text += ["", "Aspect exclusions retain their same-request replay obligation:", "", "| Key/aspect | Reason |", "| --- | --- |"]
     text += [f"| `{key}` | {reason} |" for key, reason in ASPECT_EXEMPTIONS.items()]
-    text += ["", "## Product defects: strict xfails, product unchanged", "",
-        "These are source-confirmed defects, not observed runtime failures. The strict assertions remain; the owning product lane must fix them. "
-        "Ten parameter instances across seven defect IDs are strict xfails. Missing fixtures remain ordinary census failures.", "",
-        "| Xfail ID | Product location | Defect | Exact requested fix |", "| --- | --- | --- | --- |"]
-    for key, (symbol, needle, problem, fix) in DEFECTS.items():
-        text.append(f"| {key} | {location(symbol, needle)} | {problem} | {fix} |")
-    text += ["", "**Proposed vocabulary for review:** 409 operation_conflict for adapter/badge content collisions follows the existing "
-        "event-command vocabulary; shop retains idempotency_key_reused, consent/guest permits retain operation_id_reused. "
-        "No product decision or ledger entry was edited.", "", "## CX9 reconciliation: area x C-column", "",
+    text += ["", "## Product defects carried as strict xfails", "",
+        f"The D02 xfail ledger carries {len(defects)} product defects. "
+        "Coverage gaps and missing fixtures remain ordinary census failures.", ""]
+    if defects:
+        text += ["| Xfail ID | Product location | Required fix |", "| --- | --- | --- |"]
+        for key, entry in defects.items():
+            text.append(f"| {key} | backend/{entry['product']} | {entry['fix']} |")
+    text += ["", "## CX9 reconciliation: area x C-column", "",
         "**No universal CX9 cell is discharged.** C1 requires all applicable dimensions, and even D02 remains incomplete. "
         "The table credits only named source-level scenarios; it never promotes a whole area from a few examples. "
         "C2/C3/C4/C5/C6/C7 retain their existing obligations; money/audit/chat witnesses are partial D02 evidence only.", "",
         "| Area | CX9 cell | D02 credit from this census | Discharged |", "| --- | --- | --- | --- |"]
-    credits = {"devices": "Signed event/usage replay; conflicts held by D02-1/2; other device operations missing.",
-        "events": "Credential rotate/revoke and short-link replay; badge conflict held by D02-4; many event commands missing.",
-        "membership": "Free/priced passes and two guardian surfaces; conflicts held by D02-5/7; other commands missing.",
+    credits = {"devices": "Signed event/usage, offline decision and agent report replay.",
+        "events": "Credential, short-link, badge, registration, preview and prize disclosure replay witnesses.",
+        "membership": "Free/priced passes and two guardian surfaces.",
         "member_accounts": "Guardian owner signature; saved-detail commands missing.",
         "staff_admin": "Guardian recording and pass desk only; all other applicable commands require reconciliation.",
-        "shop": "Zero/debt orders replay once; changed baskets/pickup held by D02-3.",
+        "shop": "Zero/debt order replay and changed basket/pickup conflict.",
         "payments": "Signed Stripe/Razorpay settlement redelivery; Connect/hosting callbacks and other keyed commands missing.",
         "payments_ledger": "Settlement plus pass/shop debt preserved on replay; payout commands missing.",
         "notifications": "Bounce, SMS/Meta status and STOP redelivery; native/other provider handlers missing.",
         "email": "Signed generic bounce/complaint replay; native provider webhook missing.",
         "sms": "Platform/tenant status and STOP replay; other producer/worker retries are outside these seeds.",
         "whatsapp": "Platform/tenant Meta status replay; canonical Meta/Twilio installation handlers missing.",
-        "telegram": "Callback inertness/account proof; technician redelivery held by D02-6."}
+        "telegram": "Callback inertness, account-proof replay and technician redelivery."}
     import re
     areas = re.findall(r"^\| \*\*([a-z_]+)\*\*", audit_path.read_text(encoding="utf-8-sig"), flags=re.M)[:50]
     for area in areas:
         text.append(f"| {area} | G-{area}-C1 (D02 only) | {credits.get(area, 'No complete D02 behavioral reconciliation for this area; retain GAP.')} | No |")
     text += ["", "## Files and limitations", "",
-        "Only new *_census_D02.py files in backend/tests/census and this report are written. Product files and other lanes are untouched. "
-        "The source AST and all new files were parsed/compiled without executing tests. Runtime validity, exact resolver totals and speed are unverified. "
-        "The required program-wide proof remains unfinished: add genuine fixtures/HTTP witnesses for every GAP below, "
-        "then fix strict product defects in the owning lane and run the full census. This lane has not discharged the requested universal dimension.", "",
-        "| New file under backend/tests/census | Responsibility |", "| --- | --- |"]
+        "This report inspects source only. Runtime validity, exact resolver totals and speed require the full census. "
+        "Program-wide coverage still requires fixtures and HTTP witnesses for every GAP below.", "",
+        "| File under backend/tests/census | Responsibility |", "| --- | --- |"]
     responsibilities = {
         "source": "AST import/serializer/schema/mixin index.", "routes": "Static URL/router discovery plus live resolver join.",
         "registry": "Explicit behavioral witness and exemption ledger.", "effects": "All-product row fingerprints and queued callback comparison.",
         "fixtures": "Module rollback seeds and zero-network assertion.", "report": "Source-only report generation.",
         "test_coverage": "Missing-operation, alias, exemption and dynamic-template drift assertions.",
         "test_discovery": "Nested/inherited serializers, schema metadata and URL expression regressions.",
-        "test_adapter": "Signed event/usage replay and strict changed-content defects.",
+        "test_adapter": "Signed event/usage replay and changed-content conflicts.",
         "test_shop": "Free/debt order replay, stock/money/outbox preservation and key conflicts.",
         "test_events": "Badge receipts, short links, credential rotate/revoke and conflicts.",
         "test_guardian": "Staff/member guardian signature replay and changed-signature conflict.",
@@ -176,7 +149,8 @@ def render(audit_path):
         "test_messaging": "Platform/tenant SMS and Meta status plus STOP redelivery.",
     }
     for path in sorted(HERE.glob("*_census_D02.py")):
-        text.append(f"| {path.name} | {responsibilities[path.stem.removesuffix('_census_D02')]} |")
+        responsibility = responsibilities.get(path.stem.removesuffix("_census_D02"), "D02 census support or behavioral witness.")
+        text.append(f"| {path.name} | {responsibility} |")
     text += ["",
         "## Code-derived complete candidate appendix", "",
         "CASE means a written behavioral witness, not runtime PASS or complete branch certification. DEFECT means strict xfail. "
@@ -186,7 +160,13 @@ def render(audit_path):
         owner, verb = key.rsplit(":", 1)
         module, node = source.handler(owner, verb.lower())
         where = f"backend/{source.paths[module]}:{node.lineno}" if node else "runtime/generated handler"
-        status = "EXCLUDED" if key in EXEMPTIONS else PROOFS[key].defect or "CASE" if key in PROOFS else "GAP"
+        if key in EXEMPTIONS:
+            status = "EXCLUDED"
+        elif key in PROOFS:
+            defect = PROOFS[key].defect
+            status = defect if defect in defects else "CASE"
+        else:
+            status = "GAP"
         text.append(f"| `{key}` | {', '.join(sorted({row.name for row in mounts}))} | {where} | {status} |")
     return "\n".join(text) + "\n"
 

@@ -25,7 +25,7 @@ EXEMPTIONS = {
         'Only call:shared_task; selects one profile, delegates to verify_ownership / refresh_calendar and invalidates a cache; no clock, comparison or window in this body (round 32 lane B).'),
     'apps/makerspaces/tasks_membership.py::run_membership_renewals_task': ('bb897c10ac240412d0b9f44da5ada611c935683658a0ee89fedab07d8499532f',
         'Only call:shared_task and name matches; the body is a sequence of sweep callees (run_membership_renewals, guest-pass, application-file, freeze sweeps ...) that each own their clock; none is read here (round 32 lane B).'),
-    'apps/admin_api/tasks.py::process_bulk_import_job':('10fc67050f6f8aa60903a7b13b012cfd1da931bf1e459a4d86867d990273f3c3',
+    'apps/admin_api/tasks.py::process_bulk_import_job':('b89ee9c85be9ad7f4282a7a470d48bcefa501b9cc7d06f3772eee7fa51ceebc1',
         'Only call:now stamps completed_at on the failure path (plus the shared_task decorator); no comparison, window or boundary decision (round 32 lane B).'),
     "apps/events/judging/peoples_choice_payouts.py::payable": (
         "74b7b386e8bf0c980535630f9db5386fbba6eb6e0478c4aefec9505aef11daf2",

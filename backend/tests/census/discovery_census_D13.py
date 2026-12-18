@@ -115,9 +115,12 @@ def constructor_keys(path, constructor, field, position):
     backend = Path(__file__).resolve().parents[2]
     module = ".".join(path.relative_to(backend).with_suffix("").parts)
     tree = _tree(path)
-    constants = {target.id: _constant(module, target.id, backend, frozenset())
-                 for node in tree.body if isinstance(node, ast.Assign)
-                 for target in node.targets if isinstance(target, ast.Name)}
+    # Shared constants modules (decision 2001) are followed through their imports; a local
+    # literal still wins, and a name that resolves to nothing still fails the assertion below.
+    constants = dict(imported_constants(path))
+    constants.update({target.id: value for node in tree.body if isinstance(node, ast.Assign)
+                      for target in node.targets if isinstance(target, ast.Name)
+                      if (value := _constant(module, target.id, backend, frozenset())) is not None})
     definition = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == constructor)
     default = next((node.value for node in definition.body if isinstance(node, ast.AnnAssign)
                     and isinstance(node.target, ast.Name) and node.target.id == field), None)
@@ -144,6 +147,9 @@ def reads(source, imported=None, *, module=""):
     imports = _imports(tree, module, False)
     storage_calls = {alias for alias, (owner, name) in imports.items()
                      if owner == "apps.storage_capabilities.runtime" and name == "require_capability"}
+    storage_modules = {alias for alias, (owner, name) in imports.items()
+                       if (owner, name) in {("apps.storage_capabilities", "runtime"),
+                                            ("apps.storage_capabilities.runtime", None)}}
     if module == "apps.storage_capabilities.runtime":
         storage_calls.add("require_capability")
     constants = dict(imported or {})
@@ -219,7 +225,12 @@ def reads(source, imported=None, *, module=""):
         if isinstance(node, ast.Call):
             raw = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
             name = aliases.get(raw, raw)
-            if name in MODULE_GATES | FEATURE_GATES | MEMBERSHIP_GATES and raw not in storage_calls:
+            storage_read = (
+                isinstance(node.func, ast.Name) and raw in storage_calls
+                or isinstance(node.func, ast.Attribute) and raw == "require_capability"
+                and isinstance(node.func.value, ast.Name) and node.func.value.id in storage_modules
+            )
+            if name in MODULE_GATES | FEATURE_GATES | MEMBERSHIP_GATES and not storage_read:
                 kind = "module" if name in MODULE_GATES else "feature"
                 # module_available takes the key first; tenant-aware helpers take it second.
                 index = 0 if name == "module_available" else 1

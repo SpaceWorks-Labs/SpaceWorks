@@ -22,14 +22,16 @@ def test_offline_replay_refuses_changed_intent_without_any_other_effect(field):
     unchanged(before, signed=True)
 
 
-def test_offline_identical_replay_remains_duplicate_after_the_age_window(settings):
+def test_offline_identical_replay_returns_duplicate_after_the_age_window(settings):
     case, item = _offline()
     first = case["sim"].post("access/offline-decisions", {"decisions": [item]})
     assert (first.status_code, first.data) == (200, {"results": [{"operation_id": item["operation_id"], "result": "stored"}]})
     settings.ADAPTER_OFFLINE_MAX_AGE_SECONDS = 1
     before = effects(signed=True)
     replay = case["sim"].post("access/offline-decisions", {"decisions": [item]})
-    assert (replay.status_code, replay.data) == (200, {"results": [{"operation_id": item["operation_id"], "result": "duplicate"}]})
+    assert (replay.status_code, replay.data) == (200, {"results": [
+        {"operation_id": item["operation_id"], "result": "duplicate"},
+    ]})
     unchanged(before, signed=True)
 
 

@@ -62,14 +62,20 @@ def test_switch_off_is_404_everywhere():
     assert not CardPhotoCutout.objects.exists()
 
 
+@pytest.mark.django_db(transaction=True)
 def test_staff_queue_run_and_choose(monkeypatch, store, original_photo):
+    from tests.lock_order_tracker import track_lock_order
+
     _space, sm, _user, card = _setup("co-staff")
     _answer(monkeypatch)
     response = client(sm).post(_staff_url(card), {}, format="json")
     assert response.status_code == 202 and response.json()["state"] == "queued"
     row = CardPhotoCutout.objects.get()
     assert row.requested_by == sm and not row.by_holder and row.source_key == PHOTO_KEY
-    assert cutouts.run(row.pk) is None
+    table = CardPhotoCutout._meta.db_table
+    with track_lock_order(extra_levels={table: 5}) as traces:
+        assert cutouts.run(row.pk) is None
+    assert sum(trace[:2] == [(2, "makerspaces_makerspace"), (5, table)] for trace in traces) >= 2
     row.refresh_from_db()
     assert row.state == "done" and row.cutout_key in store and row.provider_scope == "platform"
     assert row.cutout_key.startswith("card-cutouts/") and row.cutout_key != PHOTO_KEY
@@ -144,11 +150,17 @@ def test_retryable_failures_back_off_then_fail_typed(monkeypatch, store, origina
     assert AuditLog.objects.filter(action="card.photo_cutout_failed", meta__error_code="unavailable").exists()
 
 
+@pytest.mark.django_db(transaction=True)
 def test_a_final_provider_error_fails_at_once_and_a_rerun_replaces_the_row(monkeypatch, store, original_photo):
+    from tests.lock_order_tracker import track_lock_order
+
     _space, sm, _user, card = _setup("co-final")
     _answer(monkeypatch, error=AdapterError("no_subject_found"))
     row = cutouts.request(sm, "member_card", card)
-    assert cutouts.run(row.pk) is None
+    table = CardPhotoCutout._meta.db_table
+    with track_lock_order(extra_levels={table: 5}) as traces:
+        assert cutouts.run(row.pk) is None
+    assert sum(trace[:2] == [(2, "makerspaces_makerspace"), (5, table)] for trace in traces) >= 2
     row.refresh_from_db()
     assert row.state == "failed" and row.error_code == "no_subject_found" and row.attempts == 1
     _answer(monkeypatch)

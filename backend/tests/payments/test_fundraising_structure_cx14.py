@@ -104,7 +104,9 @@ def test_fence_locks_fresh_before_all_checks_and_yields_that_row():
     functions, _ = inventory()
     node = functions[FENCE][1]
     source = ast.unparse(node)
-    assert "space = require_feature_locked(space, DONATIONS)" in source
+    assert "space = require_feature_locked(space, DONATIONS, no_key=no_key)" in source
+    assert source.index("require_feature_locked(space, DONATIONS") < source.index("feature_enabled(space, key)")
+    assert isinstance(node.body[-1], ast.Return) and ast.unparse(node.body[-1].value) == "space"
     assert "if not feature_enabled(space, key):\n            raise feature_off(key)" in source
     assert "if not feature_enabled(space, feature):\n            raise feature_off(feature)" in source
     assert "if money:\n        require_tracking(space)" in source

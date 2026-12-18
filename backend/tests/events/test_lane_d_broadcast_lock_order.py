@@ -7,6 +7,9 @@ import pytest
 from django.db import close_old_connections, connection, transaction, connections
 
 from apps.audit.models import AuditLog
+from apps.core.lock_order import enter_pii_fence
+from apps.encryption.account_write_fence import account_fences
+from apps.events.programme_locks import event_scopes
 from apps.events.services_broadcasts import change, compose
 from apps.integrations.broadcasts_worker import broadcast_batch, reconcile
 from apps.integrations.delivery_services import retry_delivery
@@ -60,10 +63,12 @@ def test_cancellation_and_worker_use_tenant_before_campaign(monkeypatch, worker)
             with transaction.atomic():
                 with connection.cursor() as cursor:
                     cursor.execute("SET LOCAL lock_timeout = '5s'")
-                Makerspace.objects.select_for_update().get(pk=space.pk)
-                future = pool.submit(run_worker)
-                assert lock_reached.wait(timeout=10), "Worker did not reach its row lock"
-                change(campaign, actor, "cancel")
+                tenants, accounts = event_scopes(event_id=event.pk, account_ids=(actor.pk,))
+                with account_fences(accounts, tenants):
+                    Makerspace.objects.select_for_update().get(pk=space.pk)
+                    future = pool.submit(run_worker)
+                    assert lock_reached.wait(timeout=10), "Worker did not reach its row lock"
+                    change(campaign, actor, "cancel")
             future.result(timeout=10)
 
     campaign.refresh_from_db()
@@ -111,6 +116,7 @@ def test_manual_retry_and_reconciliation_use_tenant_before_campaign(monkeypatch,
         with transaction.atomic():
             with connection.cursor() as cursor:
                 cursor.execute("SET LOCAL lock_timeout = '5s'")
+            enter_pii_fence((space.pk,))
             Makerspace.objects.select_for_update().get(pk=space.pk)
             future = pool.submit(run_retry)
             assert lock_reached.wait(timeout=10), "Retry did not reach its row lock"

@@ -33,14 +33,8 @@ EXEMPTIONS = {
     'apps/card_designs/job_runner.py::_finish::update#1': (
         'cf2fa5a913cd1a2817b6c042757db54671f133b8245a06cce5e5a930c1e55c54',
         'compare-and-set on pk, state=RUNNING and lease_until=job.lease_until (apps/card_designs/job_runner.py:51); a superseded worker writes 0 rows and records no audit or schedules part cleanup; race test tests/card_designs/test_job_runner_lease_cas.py::test_reclaimed_lease_rejects_stale_failure'),
-    'apps/card_designs/job_runner.py::_process_chunk::update#1': (
-        '8d62368ab43d386b21cc4a3c2842d8f605e99cd0e5839a3b42d85f5644b1aafd',
-        'compare-and-set on pk, state=RUNNING and lease_until=<claimed lease> (apps/card_designs/job_runner.py:148); a superseded worker writes 0 rows and discards only its new part; race test tests/card_designs/test_job_runner_lease_cas.py::test_reclaimed_lease_rejects_stale_progress_and_discards_its_part'),
-    # 1290 sweep: remove progress save superseded by _process_chunk::update#1; reviewed guard still holds at apps/card_designs/job_runner.py:148 (compare-and-set on job ID, running state and claimed lease)
-    # 1290 sweep: remove retry save superseded by run_chunk::update#1; reviewed guard still holds at apps/card_designs/job_runner.py:139 (compare-and-set on job ID, running state and claimed lease)
-    'apps/card_designs/job_runner.py::run_chunk::update#1': (
-        '9bc799b25a8a8c25b11d685c4a967a8d80a8e85f5cbaab84900571f2197655d6',
-        'compare-and-set on pk, state=RUNNING and lease_until=claimed_lease (apps/card_designs/job_runner.py:139); a superseded worker leaves attempts and the new lease intact and records no audit; race test tests/card_designs/test_job_runner_lease_cas.py::test_reclaimed_lease_rejects_stale_failure'),
+    'apps/card_designs/job_runner.py::_update_owned::update#1': ('0cc171ce9b33bee0f627792254c072892f2e6223feca634c4977407997c62eb6', "Admits the job's tenant and updates only the running row whose lease still matches. A superseded worker leaves the current claim alone and discards only its new part."),
+    'apps/card_designs/job_runner.py::_claim::save#1': ('012bdc5708691345d7b7086f1a4b93ad23e4d3111e50ce1527f6318acfba27b8', 'Locks the tenant and takes a skip-locked row lock before judging job state and lease expiry. The writer sets the lease only while holding that exact row lock.'),
     # 1290 sweep: re-pin card job enqueue; reviewed guard still holds at apps/card_designs/models_jobs.py:65 (makerspace, kind and idempotency key uniqueness)
     'apps/card_designs/jobs.py::enqueue::create#1': (
         'b74dc367929c40fc8b8750696e435bd34af5a1ff419175ba3b8c907312f0f2fc',
@@ -55,6 +49,9 @@ EXEMPTIONS = {
     'apps/card_designs/photo_cleanup.py::accept::update#1': (
         '876043075e44c112f09a62a3d4ea5c08c24d814ec5baa7f319d0d8913db724fe',
         '@transaction.atomic; the CardJob update sets constants (result_key empty, size 0) and is idempotent'),
+    'apps/card_designs/photo_cleanup.py::_delete_consumed_candidate::save#1': (
+        '104e6f84fc76ca827f603dd49a5c6265855bc9ae424c29e47f371d425e219903',
+        'The post-commit cleanup admits the tenant, locks the still-consumed job with the matching result key, and holds the lock through deletion and the column-limited save.'),
     'apps/card_designs/photo_cleanup.py::discard::update#1': (
         '07a3568c7708c60fb3c2b2715959670ac77e4221b17d7c68321b0ad2491edfbb',
         'sets the constants result_key="" and result_size=0 by pk; idempotent and no value derived from a read'),

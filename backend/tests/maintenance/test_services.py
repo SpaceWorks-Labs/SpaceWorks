@@ -21,6 +21,27 @@ from tests.maintenance.helpers import make_machine_setup
 pytestmark = pytest.mark.django_db
 
 
+@pytest.mark.django_db(transaction=True)
+def test_scheduling_locks_only_the_scoped_target_makerspace():
+    import psycopg2
+    from django.db import connection, transaction
+
+    other, _, _, _ = make_machine_setup("schedule-unrelated-machine")
+    space, manager, machine, _ = make_machine_setup("schedule-target-machine")
+    holder = psycopg2.connect(**connection.get_connection_params())
+    try:
+        with holder.cursor() as cursor:
+            cursor.execute('SELECT "id" FROM "makerspaces_makerspace" WHERE "id" = %s FOR UPDATE', [other.pk])
+        with transaction.atomic(), connection.cursor() as cursor:
+            cursor.execute("SET LOCAL lock_timeout = '1s'")
+            schedule = services.create_schedule(
+                machine, actor=manager, description="Calibrate", interval_days=30, next_due=timezone.localdate(),
+            )
+    finally:
+        holder.close()
+    assert (schedule.machine.makerspace_id, schedule.machine_id) == (space.pk, machine.pk)
+
+
 def test_access_reuses_machine_operate_and_manage_tiers():
     _, manager, machine, operator = make_machine_setup(
         "maintenance-service-access",

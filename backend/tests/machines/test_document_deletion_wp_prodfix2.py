@@ -92,15 +92,20 @@ def setup(native, monkeypatch, settings):
     return w, document, provider, reverse("admin-machine-document-detail", args=[document.pk])
 
 
-def recompute(space, expected):
-    output = StringIO()
-    call_command("recompute_storage", str(space.pk), stdout=output)
-    assert used(space) == expected
-    assert f"{space.slug}: total={expected} bytes" in output.getvalue()
+@pytest.fixture
+def recompute(django_capture_on_commit_callbacks):
+    def run(space, expected):
+        output = StringIO()
+        with django_capture_on_commit_callbacks(execute=True):
+            call_command("recompute_storage", str(space.pk), stdout=output)
+        assert used(space) == expected
+        assert f"{space.slug}: total={expected} bytes" in output.getvalue()
+
+    return run
 
 
 @pytest.mark.parametrize("native", [False, True], ids=["web", "native"])
-def test_confirmed_deletion_releases_recorded_size_once_and_recompute_converges(native, monkeypatch, settings):
+def test_confirmed_deletion_releases_recorded_size_once_and_recompute_converges(native, monkeypatch, settings, recompute):
     w, document, provider, url = setup(native, monkeypatch, settings)
     stale = MachineDocument.objects.get(pk=document.pk)
     # Never trust the caller's possibly stale size or a provider's version total.
@@ -127,7 +132,7 @@ def test_confirmed_deletion_releases_recorded_size_once_and_recompute_converges(
 
 @pytest.mark.parametrize("native", [False, True], ids=["web", "native"])
 @pytest.mark.parametrize("failure", ["transport", "denied", "partial"])
-def test_provider_failure_keeps_debt_and_retry_releases_exactly_once(native, failure, monkeypatch, settings):
+def test_provider_failure_keeps_debt_and_retry_releases_exactly_once(native, failure, monkeypatch, settings, recompute):
     w, document, provider, url = setup(native, monkeypatch, settings)
     before = MachineDocument.objects.filter(pk=document.pk).values().get()
     provider.mode = failure
@@ -237,7 +242,7 @@ def test_type_document_failure_retains_charge_until_confirmed_retry(failure, mon
     assert AuditLog.objects.filter(makerspace=w.space, action="machine_type_document.removed").count() == 1
 
 
-def test_audit_rollback_keeps_charge_and_absent_object_retry_releases_once(monkeypatch, settings):
+def test_audit_rollback_keeps_charge_and_absent_object_retry_releases_once(monkeypatch, settings, recompute):
     w, document, provider, url = setup(False, monkeypatch, settings)
     original_audit = services._audit
 
@@ -259,7 +264,7 @@ def test_audit_rollback_keeps_charge_and_absent_object_retry_releases_once(monke
 
 
 @pytest.mark.django_db(transaction=True)
-def test_two_stale_document_deletions_release_one_charge(monkeypatch, settings):
+def test_two_stale_document_deletions_release_one_charge(monkeypatch, settings, recompute):
     from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
     from threading import Barrier
     from django.db import close_old_connections, connection, connections

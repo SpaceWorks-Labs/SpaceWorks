@@ -12,7 +12,6 @@ from apps.tenant_migration.tenant_dump_envelope import (
     build_outer_manifest,
     write_outer_artifact,
 )
-from apps.tenant_migration.tenant_dump_lineage import FORMAT
 from apps.tenant_migration.tenant_dump_model_catalog import FIRST_PARTY_MODEL_RULES
 from apps.tenant_migration.tenant_dump_publication import register_unpublished_artifact
 from apps.tenant_migration.tenant_dump_recipients import recipient_sets
@@ -22,6 +21,7 @@ from tests.tenant_migration.tenant_dump_d3_helpers import (
     manager,
     recipient,
 )
+from apps.tenant_migration.constants import TENANT_DUMP_FORMAT
 
 
 pytestmark = pytest.mark.django_db
@@ -114,7 +114,7 @@ def test_failed_artifact_registration_journals_an_undeletable_upload(
         payload,
         artifact,
         build_outer_manifest(
-            format=FORMAT,
+            format=TENANT_DUMP_FORMAT,
             version=1,
             artifact_id=capture.pk,
             capture_id=capture.pk,

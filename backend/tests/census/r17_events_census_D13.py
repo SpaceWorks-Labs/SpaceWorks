@@ -27,11 +27,6 @@ def _events_section(space, key):
     return sentinel(lambda: events_section(fresh(space), object()), None)
 
 
-def _public_events(space, key):
-    from apps.makerspaces.public_profile_projection import public_events
-    return empty_list(lambda: public_events(ns(show_events=True, membership=ns(makerspace=fresh(space)))))
-
-
 def _scope_badges(space, key):
     from apps.makerspaces.profile_history_public import _scope_badges
     return quiet(lambda: _scope_badges(ns(membership=ns(makerspace=fresh(space))), {}))
@@ -163,8 +158,6 @@ CASES = {
     'r17_event_labels': space_case(APPS + 'bookings/event_labels.py', 'event_labels', ('events',), _event_labels),
     'r17_events_section': space_case(APPS + 'inventory/public_stats_events.py', 'events_section', ('events',),
                                      _events_section),
-    'r17_public_events': space_case(APPS + 'makerspaces/public_profile_projection.py', 'public_events', ('events',),
-                                    _public_events),
     'r17_scope_badges': space_case(APPS + 'makerspaces/profile_history_public.py', '_scope_badges', ('events',),
                                    _scope_badges),
     'r17_included_hours': space_case(APPS + 'makerspaces/member_allowances.py', '_included_hours', ('bookings',),

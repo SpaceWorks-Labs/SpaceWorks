@@ -15,7 +15,8 @@ ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "scripts"))
 from cloud_setup.environment import effective_environment
 from cloud_setup.recipes import render_blueprint
-from cloud_setup.native import cloud_run, render_provider
+from cloud_setup.native import cloud_run, digitalocean, render_provider
+from cloud_setup.errors import SetupError
 
 
 def answers(free=False, provider="render"):
@@ -235,6 +236,14 @@ class RecipeTests(unittest.TestCase):
         self.assertIn("python, manage.py, migrate, --noinput", result.stdout)
         self.assertIn("spaceworks-backend:legacy-release", result.stdout)
         self.assertNotIn("spaceworks-release", result.stdout)
+
+
+class DigitalOceanRegistryTests(unittest.TestCase):
+    def test_a_bare_image_name_gets_the_registry_error(self):
+        with self.assertRaises(SetupError) as raised:
+            digitalocean({}, {}, {"backend_image": "spaceworks-backend@sha256:" + "a" * 64})
+        report = raised.exception.report()
+        self.assertEqual((report["status"], report["code"]), ("failed", "digitalocean_registry"))
 
 
 if __name__ == "__main__":

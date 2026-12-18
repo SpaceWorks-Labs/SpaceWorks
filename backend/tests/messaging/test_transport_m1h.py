@@ -1,13 +1,14 @@
 import io
 import json
 import socket
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 from urllib.error import HTTPError, URLError
 from urllib.request import Request
 
 import pytest
 
-from apps.integrations.messaging.segments import count_segments, prepare_sms
+from apps.integrations.messaging.segments import _units, count_segments, prepare_sms
 from apps.integrations.messaging.transport import send_request
 
 OPENER = "apps.integrations.messaging.transport.request.build_opener"
@@ -20,13 +21,19 @@ def provider_http(**kwargs):
     return patch(OPENER, return_value=opener), opener.open
 
 
-@pytest.mark.parametrize("body,expected", [
-    ("", 0), ("a" * 160, 1), ("a" * 161, 2), ("a" * 304, 2), ("a" * 305, 3),
-    ("^" * 80, 1), ("^" * 81, 2), ("€{}[]~|\\", 1), ("界" * 70, 1), ("界" * 71, 2),
-    ("😀" * 35, 1), ("😀" * 36, 2), ("界" * 133, 3),
-])
-def test_segment_vectors(body, expected):
-    assert count_segments(body) == expected
+SMS_VECTOR_PATH = (
+    Path(__file__).resolve().parents[3] / "frontend/src/features/notifications/smsSegmentVectors.test.json"
+)
+SMS_VECTORS = json.loads(SMS_VECTOR_PATH.read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("vector", SMS_VECTORS)
+def test_segment_vectors(vector):
+    body = vector["text"] * vector["repeat"]
+    result = prepare_sms(body)
+    assert result.encoding == vector["encoding"]
+    assert count_segments(body) == vector["segments"]
+    assert _units(body, result.encoding) == vector["units"]
 
 
 @pytest.mark.parametrize("body", ["a" * 1000, "^" * 1000, "界" * 1000, "😀" * 1000])

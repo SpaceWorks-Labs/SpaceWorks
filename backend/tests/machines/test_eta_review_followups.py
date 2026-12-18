@@ -48,14 +48,19 @@ def test_quota_and_feature_fences_take_no_key_update(monkeypatch):
     from apps.makerspaces import limits
     monkeypatch.setattr(limits, "resource_limit", lambda makerspace, key: 100)
     w = world("followup-fence")
-    with CaptureQueriesContext(connection) as ctx:
+    w.space.enabled_features = sorted(set(w.space.enabled_features or []) - {"machines.material_catalogue"})
+    w.space.save(update_fields=["enabled_features"])
+    from apps.makerspaces.guards import SurfaceOff
+
+    with CaptureQueriesContext(connection) as quota_queries:
         limits_usage.check_quota(w.space, "machine_service_open", adding=1)
-        try:
+    with CaptureQueriesContext(connection) as feature_queries:
+        with pytest.raises(SurfaceOff) as refused:
             guards.require_feature_locked(w.space, "machines.material_catalogue")
-        except Exception:
-            pass
-    locks = [q["sql"] for q in ctx.captured_queries if 'FROM "makerspaces_makerspace"' in q["sql"] and " FOR " in q["sql"]]
-    assert len(locks) == 2 and all("FOR NO KEY UPDATE" in sql for sql in locks)
+        assert (refused.value.status_code, refused.value.detail["code"]) == (404, "feature_disabled")
+    for queries in (quota_queries, feature_queries):
+        locks = [q["sql"] for q in queries if 'FROM "makerspaces_makerspace"' in q["sql"] and " FOR " in q["sql"]]
+        assert locks and all("FOR NO KEY UPDATE" in sql for sql in locks)
 
 
 def test_public_stats_serializer_keeps_the_cancelled_count():

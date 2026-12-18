@@ -7,8 +7,9 @@ from django.db import close_old_connections, connection, connections, transactio
 
 from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from apps.audit.models import AuditLog
+from apps.core.lock_order import lock_makerspace
 from apps.devices.models import AdapterArtifact
-from apps.makerspaces.models import Makerspace, StorageQuotaReservation as Reservation
+from apps.makerspaces.models import StorageQuotaReservation as Reservation
 from apps.makerspaces.storage_reservations import completion_claim, reserved_bytes
 from apps.operations.models import CloudObjectReservation
 from tests.devices.test_artifact_reserved_signer_wp_prodfix1 import real_artifact
@@ -51,7 +52,7 @@ def test_disable_only_artifacts_while_promoting_refuses_commit_then_restores_onc
         try:
             assert entered.wait(timeout=5)
             with transaction.atomic():
-                space = Makerspace.objects.select_for_update(nowait=True).get(pk=case["space"].pk)
+                space = lock_makerspace(case["space"].pk, role="lock_only", nowait=True)
                 features = list(space.enabled_features)
                 space.enabled_features = [key for key in features if key != "machines.integrations.artifacts"]
                 space.save(update_fields=["enabled_features"])
@@ -91,7 +92,7 @@ def test_failed_completion_replay_keeps_original_live_authorizations_and_then_ch
     else:
         # A worker died after its durable claim committed, releasing its fence.
         with transaction.atomic():
-            space = Makerspace.objects.select_for_update().get(pk=case["space"].pk)
+            space = lock_makerspace(case["space"].pk, role="lock_only")
             claimed, _ = completion_claim(space, row)
         assert claimed.cleaning is True
     if failure != "abandoned":
@@ -180,10 +181,10 @@ def test_failure_release_does_not_clear_a_replacement_claim(settings, monkeypatc
     from apps.makerspaces.storage_reservation_cleanup import release_artifact_claim
     case, _, _, row, debt, _, _, _ = real_artifact(settings, monkeypatch, ready=False)
     with transaction.atomic():
-        space = Makerspace.objects.select_for_update().get(pk=case["space"].pk)
+        space = lock_makerspace(case["space"].pk, role="lock_only")
         old, version = completion_claim(space, row)
     with transaction.atomic():
-        space = Makerspace.objects.select_for_update().get(pk=space.pk)
+        space = lock_makerspace(space.pk, role="lock_only")
         current, current_version = completion_claim(space, row)
     assert (old.pk == current.pk, version != current_version) == (True, True)
     release_artifact_claim(row, old, version)

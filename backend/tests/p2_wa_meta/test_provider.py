@@ -107,7 +107,7 @@ def test_free_text_outside_window_requires_binding(wa, monkeypatch, hours, accep
     calls = http(monkeypatch)
     delivery = accepted_delivery(wa.endpoint(last_inbound_at=timezone.now() - timedelta(hours=hours)))
     result = wa.provider.send(delivery, {"text": "Private rendered body"})
-    assert result == ProviderResult(False, error_code="template_required", sanitized_error="template_required")
+    assert result == ProviderResult(False, error_code="template_required", sanitized_error="template_required", dispatched=False)
     assert [method for method, _, _ in calls] == ["GET"]
 
 

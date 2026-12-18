@@ -5,8 +5,10 @@ import pytest
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
-from apps.events.models import EventBadgePrint
+from apps.events.models import Event, EventBadgePrint, EventSeries
 from tests.l3_local.helpers import client
+from tests.lock_order_tracker import assert_parent_order, track_lock_order
+from tests.parity_0120.e_b5.helpers import attach_series
 from tests.parity_0120.e_b2.helpers import FEATURES, issue_cards, live_event, publish_badge, register
 
 pytestmark = pytest.mark.django_db
@@ -82,8 +84,11 @@ def test_a_bulk_job_records_receipts_after_success_and_is_refused_over_the_limit
     from apps.card_designs.models import CardJob
 
     space, event, sm, _registration = _desk("e2-bulk")
+    attach_series(event, space)
     url = f"/api/v1/admin/events/{event.pk}/card-jobs"
-    first = client(sm).post(url, {"kind": "bulk_per_person"}, format="json")
+    with track_lock_order() as traces:
+        first = client(sm).post(url, {"kind": "bulk_per_person"}, format="json")
+    assert_parent_order(traces, EventSeries, Event)
     assert (first.status_code, first.json().get("code")) == (201, None)
     assert not EventBadgePrint.objects.filter(event=event, method="bulk").exists()
     assert run_chunk(first.json()["id"]) is False

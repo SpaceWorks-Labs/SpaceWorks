@@ -17,8 +17,8 @@ from apps.backup.models import (
 from apps.backup.restore_services import request_restore
 from apps.tenant_migration import archive_envelope, tenant_dump_envelope
 from apps.tenant_migration.tenant_dump_errors import TenantDumpVerificationError
-from apps.tenant_migration.tenant_dump_lineage import FORMAT
 from apps.tenant_migration.tenant_dump_manifest import _valid_key_inventory
+from apps.tenant_migration.constants import TENANT_DUMP_FORMAT
 
 
 pytestmark = pytest.mark.django_db
@@ -31,10 +31,10 @@ def _superuser():
 
 
 def test_lane_d_format_is_disjoint_from_deployment_and_obsolete_formats():
-    assert FORMAT == "spaceworks-tenant-dump-v1"
-    assert FORMAT not in SUPPORTED_ARCHIVE_FORMATS
+    assert TENANT_DUMP_FORMAT == "spaceworks-tenant-dump-v1"
+    assert TENANT_DUMP_FORMAT not in SUPPORTED_ARCHIVE_FORMATS
     assert all(value.startswith("spaceworks-phase5a-") for value in SUPPORTED_ARCHIVE_FORMATS)
-    assert FORMAT != archive_envelope.FORMAT
+    assert TENANT_DUMP_FORMAT != archive_envelope.FORMAT
     assert archive_envelope.FORMAT == "spaceworks-tenant-migration-v1"
 
 
@@ -52,7 +52,7 @@ def test_host_import_rejects_lane_d_before_storage_or_database_mutation(
             artifact,
             {
                 "archive_id": str(uuid.uuid4()),
-                "format": FORMAT,
+                "format": TENANT_DUMP_FORMAT,
                 "scope": "deployment",
                 "age_encrypted": True,
             },
@@ -72,7 +72,7 @@ def test_ordinary_restore_request_rejects_lane_d_before_state_mutation():
         requested_by=actor,
         status=BackupArchive.Status.AVAILABLE,
         object_key=f"tenant-dumps/{uuid.uuid4()}.age",
-        manifest={"format": FORMAT},
+        manifest={"format": TENANT_DUMP_FORMAT},
         age_encrypted=True,
         expires_at=timezone.now(),
     )
@@ -129,7 +129,7 @@ def test_lane_d_outer_manifest_has_a_strict_pre_decryption_allowlist():
     builder = getattr(tenant_dump_envelope, "build_outer_manifest", None)
     assert callable(builder), "Lane D needs a separately readable outer-manifest builder."
     manifest = builder(
-        format=FORMAT,
+        format=TENANT_DUMP_FORMAT,
         version=1,
         artifact_id="artifact",
         capture_id="capture",
@@ -154,7 +154,7 @@ def test_lane_d_outer_manifest_is_readable_and_bound_to_ciphertext(tmp_path):
     payload.write_bytes(b"sealed-ciphertext")
     artifact = tmp_path / "tenant-dump.tar.age"
     manifest = tenant_dump_envelope.build_outer_manifest(
-        format=FORMAT,
+        format=TENANT_DUMP_FORMAT,
         version=1,
         artifact_id="artifact",
         capture_id="capture",

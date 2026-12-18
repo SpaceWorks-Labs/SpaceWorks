@@ -14,6 +14,7 @@ from django.conf import settings
 from tests.census.round11_ad2_world_census_D04 import (
     DAY, EDGE, ORIGIN, edges, freeze, mk_world, password_envelope, register, seed_world, stamp, web_request,
 )
+from apps.accounts.constants import PASSWORD_RESET_MAX_ATTEMPTS
 
 
 def ceremony_consume(case, patch):
@@ -149,7 +150,6 @@ def lease_sweep(case, patch):
 
 def issued_sweep(case, patch):
     from apps.accounts.models import PasswordResetEnvelope, PasswordResetEnvelopeStatus
-    from apps.accounts.services_password_reset import MAX_ATTEMPTS
 
     end = case.bounds[1]
     for at, changed in zip(edges(case), (0, 1, 1), strict=True):
@@ -159,7 +159,7 @@ def issued_sweep(case, patch):
         assert (stored.status, stored.terminal_at) == ((PasswordResetEnvelopeStatus.DISCARDED, at) if changed
                                                        else (PasswordResetEnvelopeStatus.ISSUED, None))
         PasswordResetEnvelope.objects.all().delete()
-    exhausted = password_envelope(PasswordResetEnvelopeStatus.ISSUED, expires_at=end + DAY, attempts=MAX_ATTEMPTS)
+    exhausted = password_envelope(PasswordResetEnvelopeStatus.ISSUED, expires_at=end + DAY, attempts=PASSWORD_RESET_MAX_ATTEMPTS)
     yield (), {"now": end - EDGE}, 1, None  # an attempt-exhausted challenge goes at once, whatever its expiry
     assert PasswordResetEnvelope.objects.get(pk=exhausted.pk).status == PasswordResetEnvelopeStatus.DISCARDED
 

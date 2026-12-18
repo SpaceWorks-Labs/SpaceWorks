@@ -116,6 +116,13 @@ def _remind(space, key):
     return bool(notice.called)
 
 
+def _order_notice_is_current(space, key):
+    from apps.events.models import EventOrder
+    from apps.events.notices_r2_l6 import _current
+    order = ns(makerspace=fresh(space), status=EventOrder.Status.PENDING)
+    return _current(order, 'order_payment_reminder')
+
+
 SHADOW_PAIRS = (('r25b_equipment_public', 'public_inventory'),)
 
 CASES = {
@@ -137,7 +144,11 @@ CASES = {
                                           lambda key, on: 'ok' if on else 'MemberPresenceRequired',
                                           modules=('events', 'membership'), features=('events.transfers',),
                                           seed=seed_transfer),
-    'r25b_order_reminder': value_case(EV + 'reminders_payments.py', 'remind', ('feature:billing.reminders',), _remind,
-                                      lambda key, on: not on, modules=('events',), features=('billing.reminders',),
+    'r25b_order_reminder': value_case(EV + 'reminders_payments.py', 'remind.stamp_and_emit',
+                                      ('feature:billing.reminders',), _remind, lambda key, on: not on,
+                                      modules=('events',), features=('events.orders', 'billing.reminders'),
                                       seed=seed_order_world),
+    'r25b_order_notice_current': value_case(EV + 'notices_r2_l6.py', '_current', ('feature:billing.reminders',),
+                                            _order_notice_is_current, lambda key, on: not on,
+                                            modules=('events',), features=('events.orders', 'billing.reminders')),
 }

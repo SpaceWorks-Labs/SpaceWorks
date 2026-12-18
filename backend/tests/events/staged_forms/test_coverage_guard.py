@@ -4,6 +4,7 @@ import pytest
 from django.db import transaction
 from django.utils import timezone
 from apps.accounts.models import User
+from apps.core.lock_order import lock_domain_parent
 from apps.makerspaces.models import Makerspace
 from apps.events.models import Event, EventRegistration
 from apps.events.programme.form_models import EventFormRevision
@@ -38,7 +39,8 @@ def subject(settings):
 def test_published_blocking_definition_refuses_when_worker_created_nothing(subject):
     participant, definition = subject
     with pytest.raises(PayoutError) as caught, transaction.atomic():
-        Event.objects.select_for_update().get(pk=participant.event.pk)
+        rows = lock_domain_parent((participant.event.makerspace_id,), Event.objects.all(), role="lock_only", strength="update")
+        rows.get(pk=participant.event.pk)
         require_complete_locked(participant, "claim_submit")
     assert str(caught.value.detail["code"]) == "stage_incomplete"
     assert readiness(participant, "claim_submit")["stage_form_ids"] == [definition.pk]

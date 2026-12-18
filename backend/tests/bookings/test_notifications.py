@@ -233,6 +233,7 @@ def test_booker_and_staff_envelopes_share_one_fanout(monkeypatch):
     from apps.integrations.models_contract import NotificationEnvelope
     from apps.integrations.notification_sources import render
     from tests.bookings.staff_grant_helpers import grant_fixture
+    from tests.lock_order_tracker import track_lock_order
 
     tenant, manager, grantee, target, grant, owner = grant_fixture("check_in", "booking-shared-envelope")
     monkeypatch.setattr("apps.integrations.notification_outbox.enqueue", lambda pk: None)
@@ -245,7 +246,9 @@ def test_booker_and_staff_envelopes_share_one_fanout(monkeypatch):
     monkeypatch.setattr(notifications, "notify_lifecycle", capture)
     row = book(target, member=owner)
     captured.clear()
-    notifications.notify_booking_status(row, "confirmed", sync=True)
+    with track_lock_order(pii=True) as traces:
+        notifications.notify_booking_status(row, "confirmed", sync=True)
+    assert traces[0][:2] == [(0, "pii_global"), (0, f"pii_tenant:{tenant.pk}")]
     envelopes = NotificationEnvelope.objects.filter(makerspace=tenant, event="confirmed")
     assert set(envelopes.values_list("recipient_id", "audience")) == {
         (owner.pk, "requester"), (manager.pk, "staff"),

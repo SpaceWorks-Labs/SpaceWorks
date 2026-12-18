@@ -122,8 +122,12 @@ def eligible(envelope):
     if envelope.event not in EVENTS:
         return False
     model = SponsorPerk if envelope.event == "perk_due" else Donation
-    row = model.objects.select_related("makerspace").filter(
-        pk=envelope.context.get("row_id"), makerspace_id=envelope.makerspace_id).first()
+    rows = model.objects.select_related("makerspace").filter(
+        pk=envelope.context.get("row_id"), makerspace_id=envelope.makerspace_id)
+    if envelope.event == "perk_due":
+        rows = rows.filter(sponsor__isnull=False, sponsor__archived_at__isnull=True,
+                           fulfilled_at__isnull=True, due_on__isnull=False)
+    row = rows.first()
     if row is None or not is_servable(row.makerspace):
         return False
     if envelope.event == "perk_due":

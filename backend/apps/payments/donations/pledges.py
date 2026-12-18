@@ -10,9 +10,10 @@ from django.utils.translation import gettext
 import logging
 
 from dateutil.relativedelta import relativedelta
-from django.db import IntegrityError, transaction
+from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_related_makerspaces
 from apps.makerspaces.local_time import to_local
 from .gates import PLEDGES, DonationRefused, require_fundraising_locked
 
@@ -111,7 +112,10 @@ def raise_period(pledge, today):
 
     with transaction.atomic():
         require_fundraising_locked(pledge.makerspace_id, PLEDGES, money=True)
-        locked = DonationPledge.objects.select_for_update().select_related("makerspace").get(pk=pledge.pk)
+        locked = lock_related_makerspaces(
+            DonationPledge.objects.select_related('makerspace')
+            .filter(pk=pledge.pk, makerspace_id=pledge.makerspace_id), role="write", no_key=True,
+        ).select_for_update(of=('self',)).get()
         if (locked.status != DonationPledge.Status.ACTIVE or locked.next_due_on > today
                 or (locked.ends_on and locked.next_due_on > locked.ends_on)):
             return None
@@ -126,14 +130,10 @@ def raise_period(pledge, today):
                       actor=locked.created_by)
         gift = None
         if not Donation.objects.filter(pledge=locked, period_start=period).exists():
-            try:
-                with transaction.atomic():
-                    gift, _payment = create_gift(
-                        locked.makerspace, donor, amount=locked.amount, campaign=locked.campaign,
-                        tax=(locked.wants_tax_receipt, "", ""), tax_detail=locked.tax_detail,
-                        source=Donation.Source.PLEDGE, pledge=locked, period_start=period, actor=locked.created_by)
-            except IntegrityError:
-                gift = None
+            gift, _payment = create_gift(
+                locked.makerspace, donor, amount=locked.amount, campaign=locked.campaign,
+                tax=(locked.wants_tax_receipt, "", ""), tax_detail=locked.tax_detail,
+                source=Donation.Source.PLEDGE, pledge=locked, period_start=period, actor=locked.created_by)
         locked.next_due_on = next_period(period, locked.interval)
         locked.last_reminded_on = today if gift else locked.last_reminded_on
         locked.save(update_fields=["next_due_on", "last_reminded_on", "updated_at"])

@@ -17,6 +17,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext
 
+from apps.core.lock_order import lock_related_makerspaces
 from apps.audit import services as audit
 from apps.makerspaces.platform import feature_enabled
 
@@ -54,8 +55,14 @@ def _settle(payment, actor, settlement):
     return apply_reconciliation(locked, actor, Payment.Status.PAID_OFFLINE, settlement)
 
 
-def _receipt(payment, method, reference, received_at):
-    return {"method": method, "reference": (reference or "")[:64], "received_at": received_at or timezone.now()}
+def _receipt(method, reference, received_at):
+    from apps.payments.serializers_reconciliation import ManualSettlementSerializer
+
+    receipt = ManualSettlementSerializer(data={
+        "method": method, "reference": (reference or "")[:64], "received_at": received_at or timezone.now(),
+    })
+    receipt.is_valid(raise_exception=True)
+    return receipt.validated_data
 
 
 def _paid_and_collected(order, actor):
@@ -107,7 +114,7 @@ def pos_sale(space, *, actor, lines, member=None, method="cash", reference="", r
         record_sale_costs(order, actor=actor)
         _paid_and_collected(order, actor)
         if payment is not None:
-            _settle(payment, actor, _receipt(payment, method, reference, received_at))
+            _settle(payment, actor, _receipt(method, reference, received_at))
         if session is not None:
             ShopOrder.objects.filter(pk=order.pk).update(cash_session=session)
         audit.record(actor, "shop.pos_sale", makerspace=space, target=order, meta={
@@ -126,7 +133,10 @@ def collect_payment(order, *, actor, method="cash", reference="", received_at=No
     if method not in DESK_METHODS:
         raise ShopRefused("order_not_payable", gettext("Choose cash, UPI or card."))
     with transaction.atomic():
-        order = ShopOrder.objects.select_for_update().select_related("makerspace").get(pk=order.pk)
+        order = lock_related_makerspaces(
+            ShopOrder.objects.select_related('makerspace')
+            .filter(pk=order.pk), role="write",
+        ).select_for_update(of=('self',)).get()
         write_allowed(order.makerspace)
         if order.status not in ShopOrder.OPEN_STATUSES:
             raise ShopRefused("order_not_payable", gettext("This order is not waiting for payment."), status=order.status)
@@ -143,7 +153,7 @@ def collect_payment(order, *, actor, method="cash", reference="", received_at=No
             raise ShopRefused("order_not_payable", gettext("This charge is already settled."))
         session = _session_for(order.makerspace, method, payment.currency)
         settle_locked(order, actor=actor, collect=hand_over, reject_shortage=True)
-        _settle(payment, actor, _receipt(payment, method, reference, received_at))
+        _settle(payment, actor, _receipt(method, reference, received_at))
         if session is not None:
             ShopOrder.objects.filter(pk=order.pk).update(cash_session=session)
         audit.record(actor, "shop.order_paid_at_desk", makerspace=order.makerspace, target=order, meta={

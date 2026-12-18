@@ -8,6 +8,7 @@ from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.lock_order import lock_makerspace_rows, lock_makerspaces
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.audit import services as audit
@@ -50,7 +51,7 @@ def _plan(space, plan_id):
 
 
 def _save(request, space, area, plan=None):
-    space = servable_queryset().select_for_update().get(pk=space.pk)
+    space = lock_makerspace_rows((space.pk,), role="write", rows=servable_queryset()).get()
     policy = RefundPolicy.objects.filter(makerspace=space, area=area, plan=plan).first() or RefundPolicy(
         makerspace=space, area=area, plan=plan)
     serializer = RefundPolicySerializer(policy, data=request.data, context=_context(space, area))
@@ -62,6 +63,7 @@ def _save(request, space, area, plan=None):
 
 
 def _remove(request, space, area, plan=None):
+    lock_makerspaces((space.pk,), role="write")
     policy = get_object_or_404(RefundPolicy.objects.select_for_update(), makerspace=space, area=area, plan=plan)
     policy.delete()
     audit.record(request.user, "payment.refund_policy_updated", makerspace=space, target=space,

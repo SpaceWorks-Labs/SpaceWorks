@@ -37,8 +37,5 @@ def set_opening_balance(*, actor, makerspace, fy_start_date, currency, cash_amou
 def opening_balances(makerspace_id, fy_start_date):
     """The effective (newest) balance per currency for one financial year."""
     rows = OpeningBalance.objects.filter(makerspace_id=makerspace_id, fy_start=fy_start_date).order_by(
-        "currency", "-set_at", "-pk")
-    effective = {}
-    for row in rows:
-        effective.setdefault(row.currency, row)
-    return list(effective.values())
+        "currency", "-set_at", "-pk").distinct("currency")
+    return list(rows)

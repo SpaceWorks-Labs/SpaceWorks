@@ -107,9 +107,11 @@ def raw_credential_is_unreadable(payment_settings, field):
 
 def update_payment_settings(payment_settings, changes):
     """Validate and persist settings while holding the checkout coordination lock."""
+    from apps.core.lock_order import lock_makerspaces
     from apps.payments.models import MakerspacePaymentSettings
 
     with transaction.atomic():
+        lock_makerspaces((payment_settings.makerspace_id,), role="write")
         if payment_settings.pk:
             # Lock order matches checkout: settings first, then any Payment query.
             # Holding this row through validation and save closes the gap where a
@@ -117,7 +119,7 @@ def update_payment_settings(payment_settings, changes):
             locked = (
                 MakerspacePaymentSettings.objects.select_for_update(of=("self",))
                 .select_related("makerspace")
-                .get(pk=payment_settings.pk)
+                .get(pk=payment_settings.pk, makerspace_id=payment_settings.makerspace_id)
             )
         else:
             locked = payment_settings
@@ -147,7 +149,13 @@ def _potentially_live_sessions_exist(
     if makerspace is not None:
         sessions = sessions.filter(makerspace=makerspace)
     if persist_closed:
-        sessions = sessions.select_for_update()
+        from apps.core.lock_order import lock_makerspaces
+        from apps.space_controls.write_policy import ARCHIVED_SETTLEMENT, permitted
+
+        tenants = set(sessions.order_by().values_list("makerspace_id", flat=True))
+        with permitted({ARCHIVED_SETTLEMENT}):
+            lock_makerspaces(tenants, role="write")
+        sessions = sessions.filter(makerspace_id__in=tenants).select_for_update()
 
     confirmed_closed = []
     for payment in sessions:

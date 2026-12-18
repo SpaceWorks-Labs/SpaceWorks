@@ -73,10 +73,7 @@ class StaffPayLinkView(APIView):
 
 
 def live_link(token):
-    link = pay_links.resolve(token)
-    if link is None or not feature_enabled(link.payment.makerspace, "billing.pay_links"):
-        raise NotFound({"detail": gettext("This payment link is not valid."), "code": "pay_link_invalid"})
-    return link
+    return pay_links.require_live_link(token)
 
 
 class PublicPayLinkView(APIView):

@@ -70,20 +70,27 @@ def _variants(space, variant_ids):
 
 def set_offers(space, event_id, variant_ids, *, actor):
     """Replace one event's offer list (order = the given order). Returns the saved variant ids."""
+    from apps.core.lock_order import lock_domain_parent
+    from apps.events.models import EventSeries
     from apps.makerspaces.guards import require_module_locked
 
     with transaction.atomic():
         space = require_module_locked(space, "shop")
         write_allowed(space)
         require_offers(space)
-        event = _staff_events(space, actor).filter(pk=event_id).select_for_update().first()
+        events = _staff_events(space, actor).filter(pk=event_id)
+        seed = events.first()
+        if seed is not None and seed.series_id is not None:
+            lock_domain_parent((space.pk,), EventSeries.objects.all(), role="write").get(pk=seed.series_id)
+        event = (lock_domain_parent((space.pk,), events, role="write").filter(series_id=seed.series_id).first()
+                 if seed is not None else None)
         if event is None:
             raise ShopRefused("pickup_event_invalid", gettext("Choose one of this space's upcoming events."))
         ids = _variants(space, variant_ids)
         current = {row.variant_id: row for row in ShopEventOffer.objects.filter(event=event)}
         removed = [pk for pk in current if pk not in ids]
         ShopEventOffer.objects.filter(event=event, variant_id__in=removed).delete()
-        added = 0
+        added, reordered = 0, 0
         for index, variant_id in enumerate(ids):
             row = current.get(variant_id)
             if row is None:
@@ -92,9 +99,11 @@ def set_offers(space, event_id, variant_ids, *, actor):
             elif row.sort_order != index:
                 row.sort_order = index
                 row.save(update_fields=["sort_order"])
-        if added or removed:
+                reordered += 1
+        if added or removed or reordered:
             audit.record(actor, "shop.event_offers_set", makerspace=space, target=event, meta={
-                "event_id": event.pk, "variant_count": len(ids), "added": added, "removed": len(removed)})
+                "event_id": event.pk, "variant_count": len(ids), "added": added, "removed": len(removed),
+                "reordered": reordered})
     return ids
 
 

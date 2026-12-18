@@ -3,6 +3,7 @@ from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.response import Response
 from apps.accounts.account_kind_guards import require_member_account
 from apps.makerspaces.servability import servable_q
+from .authority import require_payout_session
 from .http import PrivateView, obligation, body, paginate
 from . import serializers as s
 from . import serializers_responses as r
@@ -13,17 +14,16 @@ from .retention_policy import payee_purge_days
 
 
 class MemberPayoutListView(PrivateView):
-    @extend_schema(tags=["Event payouts"], responses={200: r.PayoutPage, **s.ERRORS})
+    @extend_schema(tags=["Event payouts"], summary="List my event payouts", responses={200: r.PayoutPage, **s.ERRORS})
     def get(self, request):
-        from apps.accounts.reauthentication import binding
-        binding(request)
-        require_member_account(request.user)
-        rows = EventPayoutObligation.objects.filter(servable_q("makerspace"), owner_member=request.user).order_by("-created_at", "pk")
+        actor = require_payout_session(request)
+        require_member_account(actor)
+        rows = EventPayoutObligation.objects.filter(servable_q("makerspace"), owner_member=actor).order_by("-created_at", "pk")
         return paginate(request, rows, lambda row: summary(obligation(request, row.pk, owner=True), request=request, owner=True))
 
 
 class MemberPayoutDetailView(PrivateView):
-    @extend_schema(tags=["Event payouts"], responses={200: r.MemberPayoutDetail, **s.ERRORS})
+    @extend_schema(tags=["Event payouts"], summary="Get my event payout", responses={200: r.MemberPayoutDetail, **s.ERRORS})
     def get(self, request, obligation_id):
         row = obligation(request, obligation_id, owner=True)
         return Response({**summary(row, request=request, owner=True), "payee": payee_workflow.projection(payee_workflow.current(row)),
@@ -31,7 +31,8 @@ class MemberPayoutDetailView(PrivateView):
 
 
 class MemberPayeeView(PrivateView):
-    @extend_schema(tags=["Event payouts"], responses={200: r.OwnerPayeeContext, **s.ERRORS})
+    @extend_schema(tags=["Event payouts"], summary="Get my payee details and routing options",
+                   responses={200: r.OwnerPayeeContext, **s.ERRORS})
     def get(self, request, obligation_id):
         from .templates import configured_templates, template_descriptors
         row = obligation(request, obligation_id, owner=True)
@@ -43,12 +44,13 @@ class MemberPayeeView(PrivateView):
                 f"Details and routing documents are purged {payee_purge_days()} days after full payment or finance cancellation, unless a finance hold applies. "
                 "They are not saved to Saved details."})
 
-    @extend_schema(tags=["Event payouts"], request=s.OwnerPayeeCommand, responses={200: s.PayoutResultSerializer, **s.ERRORS})
+    @extend_schema(tags=["Event payouts"], summary="Submit my payee details",
+                   request=s.OwnerPayeeCommand, responses={200: s.PayoutResultSerializer, **s.ERRORS})
     def put(self, request, obligation_id):
         obligation(request, obligation_id, owner=True)
         return Response(payee_workflow.put(request=request, obligation_id=obligation_id, data=body(request, s.OwnerPayeeCommand)))
 
-    @extend_schema(tags=["Event payouts"], request=s.OwnerPayeeDeleteCommand,
+    @extend_schema(tags=["Event payouts"], summary="Delete my eligible payee details", request=s.OwnerPayeeDeleteCommand,
                    responses={200: s.PayoutResultSerializer, **s.ERRORS, 423: OpenApiResponse(s.ErrorSerializer, description=(
                        "payee_retained_for_unpaid_obligation: money is still owed, so the details are kept; "
                        "payee_retention_active: the post-payment retention window has not elapsed (1226)."))})
@@ -59,7 +61,8 @@ class MemberPayeeView(PrivateView):
 
 
 class MemberPayeeRevealView(PrivateView):
-    @extend_schema(tags=["Event payouts"], request=s.PayeeRevealCommand, responses={200: s.RevealSerializer, **s.ERRORS})
+    @extend_schema(tags=["Event payouts"], summary="Reveal my payee details",
+                   request=s.PayeeRevealCommand, responses={200: s.RevealSerializer, **s.ERRORS})
     def post(self, request, obligation_id):
         obligation(request, obligation_id, owner=True)
         return Response(payee_workflow.reveal(request=request, obligation_id=obligation_id,

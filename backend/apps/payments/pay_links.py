@@ -15,9 +15,12 @@ from datetime import timedelta
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
+from rest_framework.exceptions import NotFound
 
+from apps.core.lock_order import lock_makerspaces
 from apps.accounts import rbac
 from apps.audit import services as audit
+from apps.makerspaces.platform import feature_enabled
 from apps.payments.models import Payment, PaymentPayLink
 from apps.payments.reconciliation import PaymentConflict
 
@@ -58,6 +61,7 @@ def _raised_by_staff(payment):
 def create_link(*, actor, makerspace_id, payment_id, days=DEFAULT_DAYS, email=""):
     from apps.payments.reconciliation import _require_record_authority
 
+    lock_makerspaces((makerspace_id,), role="write")
     payment = Payment.objects.select_for_update(of=("self",)).select_related("makerspace", "created_by").filter(
         pk=payment_id, makerspace_id=makerspace_id).first()
     if payment is None:
@@ -97,18 +101,35 @@ def _send(payment, token, email, link):
                               audience="requester", feature="", persist_body=False, address_owner=False)
 
 
-def resolve(token):
-    """The live link for a token, or None. Expired, revoked or settled links resolve to None."""
+def resolve(token, *, payment=None):
+    """Resolve a live token for an account-less charge, including settled charges."""
     if not token or len(token) > 128:
         return None
-    link = PaymentPayLink.objects.select_related("payment__makerspace").filter(
-        token_digest=digest(token), revoked_at__isnull=True, expires_at__gt=timezone.now()).first()
-    if link is None or link.payment.member_id is not None:
-        return None
+    links = PaymentPayLink.objects.select_related("payment__makerspace").filter(
+        token_digest=digest(token), revoked_at__isnull=True, expires_at__gt=timezone.now(),
+        payment__member_id__isnull=True,
+    )
+    if payment is not None:
+        links = links.filter(payment=payment, payment__makerspace_id=payment.makerspace_id)
+    return links.first()
+
+
+def require_live_link(token, *, payment=None):
+    link = resolve(token, payment=payment)
+    if link is None or not feature_enabled(link.payment.makerspace, "billing.pay_links"):
+        raise NotFound({"detail": gettext("This payment link is not valid."), "code": "pay_link_invalid"})
     return link
 
 
+@transaction.atomic
 def mark_used(link):
+    lock_makerspaces((link.payment.makerspace_id,), role="write")
+    link = PaymentPayLink.objects.select_for_update(of=("self",)).filter(
+        pk=link.pk, payment__makerspace_id=link.payment.makerspace_id,
+        revoked_at__isnull=True, expires_at__gt=timezone.now(),
+    ).first()
+    if link is None:
+        raise NotFound({"detail": gettext("This payment link is not valid."), "code": "pay_link_invalid"})
     first = link.last_used_at is None
     PaymentPayLink.objects.filter(pk=link.pk).update(last_used_at=timezone.now())
     if first:

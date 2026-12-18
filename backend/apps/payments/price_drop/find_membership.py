@@ -2,9 +2,9 @@
 
 Two kinds of paid-but-unused term, both on the plan whose price was saved:
 
-* an UPCOMING term (starts later) paid by its admission charge or by the renewal charge
-  of the term before it -- its frozen `price` against the plan's price for that kind of
-  term today;
+* an UPCOMING term (starts later) paid at admission, by renewal of the previous term,
+  or by a staff-opened term charge -- its frozen `price` against the plan's price for
+  that kind of term today;
 * a RENEWAL already paid while the current term still runs, whose next term has not
   been opened yet -- the renewal amount charged against the plan's renewal price today.
 
@@ -18,10 +18,12 @@ from decimal import Decimal
 from django.utils import timezone
 
 from apps.payments.models import Payment
-from apps.payments.price_drop.shares import SETTLED, Affected, by_total
+from apps.payments.price_drop.shares import Affected, by_total
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 MT = Payment.SubjectType.MEMBERSHIP_TERM
 MR = Payment.SubjectType.MEMBERSHIP_REQUEST
+MS = Payment.SubjectType.MEMBERSHIP_TERM_START
 
 
 def _charge_for(term):
@@ -29,12 +31,12 @@ def _charge_for(term):
         return MT, term.renewed_from_id
     if term.admission_request_id:
         return MR, term.admission_request_id
-    return None, None
+    return MS, term.pk
 
 
 def _paid(makerspace, subject_type, subject_id):
     return (Payment.objects.filter(makerspace=makerspace, subject_type=subject_type, subject_id=subject_id,
-                                   status__in=SETTLED).prefetch_related("refund_cases").first())
+                                   status__in=PAID_PAYMENT_STATUSES).prefetch_related("refund_cases").first())
 
 
 def _affected(plan, payment, before, after, starts_at, term_id):
@@ -56,7 +58,7 @@ def find_membership(plan):
                                              price__isnull=False).order_by("starts_at", "pk")
     for term in upcoming:
         subject_type, subject_id = _charge_for(term)
-        payment = _paid(makerspace, subject_type, subject_id) if subject_type else None
+        payment = _paid(makerspace, subject_type, subject_id)
         if payment is None or payment.currency != plan.currency or payment.currency != (term.currency or payment.currency):
             continue
         row = _affected(plan, payment, term.price, price_for(plan, term.kind), term.starts_at, term.pk)

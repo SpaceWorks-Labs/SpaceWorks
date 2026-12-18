@@ -4,6 +4,7 @@ from django.db import models
 
 from apps.payments.models_settings import currency_validator
 from apps.payments.money_model import MoneyDecimalField
+from apps.payments import constants
 
 
 class Payment(models.Model):
@@ -64,9 +65,9 @@ class Payment(models.Model):
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
-        PAID_ONLINE = "paid_online", gettext_noop("Paid online")
-        PAID_OFFLINE = "paid_offline", gettext_noop("Paid offline")
-        WAIVED = "waived", "Waived"
+        PAID_ONLINE = constants.PAYMENT_PAID_ONLINE, gettext_noop("Paid online")
+        PAID_OFFLINE = constants.PAYMENT_PAID_OFFLINE, gettext_noop("Paid offline")
+        WAIVED = constants.PAYMENT_WAIVED, "Waived"
         CANCELED = "canceled", "Canceled"
 
     class StripeProvider(models.TextChoices):
@@ -80,15 +81,15 @@ class Payment(models.Model):
         resolved (raw vs Connect) and is meaningless for any other vendor.
         """
 
-        STRIPE = "stripe", "Stripe"
-        RAZORPAY = "razorpay", "Razorpay"
+        STRIPE = constants.STRIPE, "Stripe"
+        RAZORPAY = constants.RAZORPAY, "Razorpay"
         # A debt raised while the space had no gateway configured. It is real money owed
         # and fully reconcilable offline; it simply has no rail behind it yet. The first
         # checkout that reaches a provider claims the row (services._claim_provider), and
         # a DB trigger permits that transition exactly once. Without this state such a row
         # would be stamped `stripe` and could never be claimed by a gateway configured
         # later, because provider provenance is immutable.
-        UNCLAIMED = "unclaimed", gettext_noop("No online rail")
+        UNCLAIMED = constants.UNCLAIMED, gettext_noop("No online rail")
 
     class OnlineRail(models.TextChoices):
         CHECKOUT = 'checkout', gettext_noop('Stripe Checkout')

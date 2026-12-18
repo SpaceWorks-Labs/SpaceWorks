@@ -13,6 +13,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from apps.payments.exceptions_refunds import RefundCaseConflict
 from apps.payments.models import Payment, RefundCase
@@ -154,6 +155,8 @@ def resolve_flag(*, actor, makerspace_id, flag_id, resolution, note="", amount=N
     flag = Flag.objects.filter(pk=flag_id, makerspace_id=makerspace_id).first()
     if flag is None:
         raise NotFound(gettext("Capture flag not found."))
+    issue_document = resolution == Flag.Resolution.ISSUE_RECEIVED
+    lock_makerspaces((makerspace_id,), role="write", serialize=issue_document)
     payment = Payment.objects.select_for_update(of=("self",)).select_related("makerspace").get(pk=flag.payment_id)
     flag = Flag.objects.select_for_update().get(pk=flag.pk)
     if not flag.is_open:
@@ -164,7 +167,7 @@ def resolve_flag(*, actor, makerspace_id, flag_id, resolution, note="", amount=N
             flag.refund_case = _open_flag_case(payment, flag, actor, amount)
     else:
         _require_record_authority(actor, [payment])
-    if resolution == Flag.Resolution.ISSUE_RECEIVED:
+    if issue_document:
         if flag.kind not in Flag.HOLDS_RECEIPT or flag.captured_amount is None:
             raise FlagConflict(gettext("This capture cannot be receipted; open a refund case instead."), "document_held")
     elif resolution == Flag.Resolution.ACKNOWLEDGED and not (note or "").strip():
@@ -176,8 +179,9 @@ def resolve_flag(*, actor, makerspace_id, flag_id, resolution, note="", amount=N
                  meta={"flag_id": flag.pk, "kind": flag.kind, "resolution": resolution})
     if flag.kind in Flag.HOLDS_RECEIPT and not receipt_held(payment):
         from apps.payments.documents import issue_receipt
-        received = flag.captured_amount if resolution == Flag.Resolution.ISSUE_RECEIVED else None
-        document = issue_receipt(payment, actor=actor, received_amount=received) if received else None
+        document = None
+        if issue_document and flag.captured_amount:
+            document = issue_receipt(payment, actor=actor, received_amount=flag.captured_amount)
         audit.record(actor, "payment.document_released", makerspace=payment.makerspace, target=payment,
                      meta={"flag_id": flag.pk, "document_id": document.pk if document else None})
     return flag

@@ -9,17 +9,17 @@ bounds is used, so either end convention (inclusive or exclusive) reads the same
 """
 
 from datetime import date
+from apps.makerspaces.constants import DEFAULT_FINANCIAL_YEAR_START_MONTH
 
 try:  # pragma: no cover - exercised once L4 is merged
     from apps.makerspaces.financial_year import fy_bounds as _l4_bounds
 except ImportError:  # pragma: no cover - until L4 merges
     _l4_bounds = None
 
-DEFAULT_START_MONTH = 4
 
 
 def _fallback_start(makerspace, on_date):
-    month = int(getattr(makerspace, "financial_year_start_month", 0) or DEFAULT_START_MONTH)
+    month = int(getattr(makerspace, "financial_year_start_month", 0) or DEFAULT_FINANCIAL_YEAR_START_MONTH)
     year = on_date.year if on_date.month >= month else on_date.year - 1
     return date(year, month, 1)
 

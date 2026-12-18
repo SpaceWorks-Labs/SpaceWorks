@@ -103,13 +103,17 @@ def _loans(card, request, params):
 
 def _machines(card, service_request, params):
     if service_request is not None:
-        machine = service_request.assigned_machine
-        params.setdefault("machine", machine)
-        params.setdefault("pool", service_request.run_consumable_pool)
-        params.setdefault("minutes", service_request.actual_minutes)
-        params.setdefault("quantity", build_machines.service_request_quantity(service_request))
-        from apps.machines.consumable_usage import ACTUAL, priced_items
-        params.setdefault("consumables", priced_items(service_request, ACTUAL))
+        if "machine" not in params:
+            params["machine"] = service_request.assigned_machine
+        if "pool" not in params:
+            params["pool"] = service_request.run_consumable_pool
+        if "minutes" not in params:
+            params["minutes"] = service_request.actual_minutes
+        if "quantity" not in params:
+            params["quantity"] = build_machines.service_request_quantity(service_request)
+        if "consumables" not in params:
+            from apps.machines.consumable_usage import ACTUAL, priced_items
+            params["consumables"] = priced_items(service_request, ACTUAL)
     return build_machines.lines(
         card, machine=params.get("machine"), machine_type=params.get("machine_type"), pool=params.get("pool"),
         minutes=params.get("minutes") or 0, quantity=params.get("quantity") or 0,

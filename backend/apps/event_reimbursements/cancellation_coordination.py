@@ -1,7 +1,7 @@
 """Retained-data cancellation prefix installed by G, including runtime-off mode."""
 from dataclasses import dataclass
+from apps.core.lock_order import lock_domain_parent, lock_makerspace
 from apps.events.models import Event, EventSeries
-from apps.makerspaces.models import Makerspace
 from apps.payments.event_payouts.authority import authorize
 from apps.payments.event_payouts.errors import require
 from apps.payments.event_payouts.transactions import lock_finance_authority
@@ -26,11 +26,12 @@ class CancellationPrefix:
     reservation: object = None
 
     def lock_before_obligation(self, *, request, seed):
+        space = lock_makerspace(seed.makerspace_id, role="lock_only")
+        tenants = (space.pk,)
         if self.series_id:
-            EventSeries.objects.select_for_update().get(pk=self.series_id)
-        event = Event.objects.select_for_update().get(pk=self.event_id)
+            lock_domain_parent(tenants, EventSeries.objects.all(), role="lock_only").get(pk=self.series_id)
+        event = lock_domain_parent(tenants, Event.objects.all(), role="lock_only").get(pk=self.event_id)
         require(event.series_id == self.series_id and event.makerspace_id == seed.makerspace_id, "payout_coordination_changed")
-        space = Makerspace.objects.select_for_update().get(pk=seed.makerspace_id)
         actor = lock_finance_authority(request.user, space)
         request.user = actor
         authorize(request, space, mutation=True)

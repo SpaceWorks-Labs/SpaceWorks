@@ -19,14 +19,15 @@ from django.db import transaction
 
 from apps.payments.models import RefundCase
 from apps.payments.refund_policy import area_for, refundable_balance, round_down
-from apps.payments.services_refund_cases import SETTLED, _active, _lock_payment, _notify, record_case
+from apps.payments.services_refund_cases import _active, _lock_payment, _notify, record_case
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 
 @transaction.atomic
 def add_due_share(payment, *, amount, reason_code, actor, snapshot=None):
     """Grow (or open) the refund entitlement on `payment` by `amount`. Returns the case or None."""
     locked = _lock_payment(payment.pk)
-    if locked.status not in SETTLED:
+    if locked.status not in PAID_PAYMENT_STATUSES:
         return None
     owed = round_down(min(Decimal(amount), refundable_balance(locked)), locked.currency)
     if owed <= 0:

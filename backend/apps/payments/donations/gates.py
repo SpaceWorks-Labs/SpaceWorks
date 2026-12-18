@@ -12,6 +12,7 @@ from contextlib import contextmanager
 from django.utils.translation import gettext
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts import rbac
 from apps.makerspaces.platform import feature_enabled
 
@@ -81,7 +82,7 @@ def may_record(actor, makerspace_id):
                for action in (rbac.Action.MANAGE_DONATIONS, rbac.Action.RECORD_PAYMENT))
 
 
-def require_fundraising_locked(space, key=DONATIONS, *, money=False, tax=None, tax_request=None, features=()):
+def require_fundraising_locked(space, key=DONATIONS, *, money=False, tax=None, tax_request=None, features=(), no_key=True):
     """One fresh switch fence, inside an atomic block, before any side effect.
 
     Lock order is makerspace before donor/pledge/payment. `key=None` only locks:
@@ -90,12 +91,11 @@ def require_fundraising_locked(space, key=DONATIONS, *, money=False, tax=None, t
     Tax admission applies to NEW details, never a period reusing stored details.
     """
     from apps.makerspaces.guards import feature_off, require_feature_locked
-    from apps.makerspaces.models import Makerspace
 
     if key is None:
-        space = Makerspace.objects.select_for_update(no_key=True).get(pk=getattr(space, "pk", space))
+        space = lock_makerspace(getattr(space, "pk", space), role="write", no_key=no_key)
     else:
-        space = require_feature_locked(space, DONATIONS)
+        space = require_feature_locked(space, DONATIONS, no_key=no_key)
         if not feature_enabled(space, key):
             raise feature_off(key)
     for feature in features:

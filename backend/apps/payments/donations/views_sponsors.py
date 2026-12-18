@@ -231,11 +231,11 @@ class ChargeReturnView(APIView):
                    request=ChargeReturnSerializer, responses={200: s.ChargeSerializer, **ERRORS})
     def post(self, request, makerspace_id, pk):
         from apps.payments.models import Payment
-
         from .refunds import open_return_case
 
         charge = _row(request, SponsorshipCharge, makerspace_id, pk, record=True, label="Charge not found.")
-        payment = Payment.objects.get(makerspace_id=makerspace_id, subject_type="sponsorship", subject_id=charge.pk)
+        payment = Payment.objects.filter(makerspace_id=makerspace_id, subject_id=charge.pk,
+                                         subject_type=Payment.SubjectType.SPONSORSHIP).first()
         with tenant_write(charge.makerspace_id, key=SPONSORS):
             body = ChargeReturnSerializer(data=request.data)
             body.is_valid(raise_exception=True)

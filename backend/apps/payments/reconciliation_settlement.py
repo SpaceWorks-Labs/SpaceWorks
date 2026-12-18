@@ -4,9 +4,12 @@ from django.utils.translation import gettext
 from django.db import transaction
 from rest_framework.exceptions import NotFound
 
+from apps.accounts import rbac
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from apps.payments.models import Payment
 from apps.payments.reconciliation_authority import _require_record_authority
+from apps.payments.unit_payer_scope import narrow_payments
 
 
 @transaction.atomic
@@ -21,13 +24,13 @@ def amend_settlement(*, actor, makerspace_id, payment_id, settlement):
     """
     from apps.payments.models import ManualSettlement
 
-    payment = (
-        Payment.objects.select_for_update(of=("self",))
+    lock_makerspaces((makerspace_id,), role="write", serialize=True)
+    rows = (Payment.objects.select_for_update(of=("self",))
         .select_related("makerspace")
-        .filter(makerspace_id=makerspace_id, pk=payment_id)
-        .first()
+        .filter(makerspace_id=makerspace_id, pk=payment_id, status=Payment.Status.PAID_OFFLINE)
     )
-    if payment is None or payment.status != Payment.Status.PAID_OFFLINE:
+    payment = narrow_payments(rows, actor, makerspace_id, rbac.Action.RECORD_PAYMENT).first()
+    if payment is None:
         raise NotFound(gettext("Settled payment not found."))
     _require_record_authority(actor, [payment])
     current = ManualSettlement.effective_for(payment)

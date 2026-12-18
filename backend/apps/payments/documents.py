@@ -2,16 +2,19 @@
 
 from django.db import transaction
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
-from apps.makerspaces.models import Makerspace
 from apps.makerspaces.platform import feature_enabled
 from apps.payments.models import MakerspaceBillingSettings, ManualSettlement, Payment, PaymentDocument, Refund
+from apps.space_controls.write_policy import ARCHIVED_SETTLEMENT, permitted
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 
 @transaction.atomic
 def issue_bill(payment, *, actor=None):
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(payment.makerspace_id)
+    lock_makerspace(payment.makerspace_id, role="write", no_key=True)
     payment = Payment.objects.select_for_update().get(pk=payment.pk)
     existing = PaymentDocument.objects.filter(payment=payment, kind="bill").first()
     if existing:
@@ -25,8 +28,10 @@ def issue_bill(payment, *, actor=None):
 @transaction.atomic
 def issue_receipt(payment, *, actor=None, settlement=None, received_amount=None):
     """`received_amount` is set only by a staff release of a held receipt (capture flag)."""
+    with permitted({ARCHIVED_SETTLEMENT}):
+        lock_makerspace(payment.makerspace_id, role="write", no_key=True)
     payment = Payment.objects.select_for_update().get(pk=payment.pk)
-    if payment.status not in (Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE):
+    if payment.status not in PAID_PAYMENT_STATUSES:
         raise ValueError("Only collected payments receive a receipt.")
     from apps.payments.capture_flags import receipt_held
     if received_amount is None and receipt_held(payment):
@@ -52,7 +57,8 @@ def issue_receipt(payment, *, actor=None, settlement=None, received_amount=None)
 
 @transaction.atomic
 def issue_credit_note(refund, *, actor=None):
-    # Same lock order as refunds and settlements: Payment before the tenant counter.
+    with permitted({ARCHIVED_SETTLEMENT}):
+        lock_makerspace(refund.payment.makerspace_id, role="write", no_key=True)
     payment = Payment.objects.select_for_update().get(pk=refund.payment_id)
     refund = Refund.objects.get(pk=refund.pk)
     if refund.status != Refund.Status.SUCCEEDED:
@@ -85,9 +91,8 @@ def _issue(payment, *, kind, actor, money_at, method, reference, amount,
     space = payment.makerspace
     if not feature_enabled(space, "billing.documents") and (kind == "bill" or not payment.documents.exists()):
         return None
-    # The parent row exists even before billing policy is configured. Locking it also
-    # serializes concurrent first-use get_or_create and prefix edits through the API.
-    Makerspace.objects.select_for_update().get(pk=space.pk)
+    # The caller holds the tenant write lock, which serializes first-use policy
+    # creation and prefix edits while still allowing foreign-key checks.
     policy, _ = MakerspaceBillingSettings.objects.get_or_create(makerspace=space)
     policy = MakerspaceBillingSettings.objects.select_for_update().get(pk=policy.pk)
     from .tax.document_tax import plan_for

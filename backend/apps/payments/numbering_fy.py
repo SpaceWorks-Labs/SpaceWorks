@@ -13,6 +13,7 @@ the law does not allow.
 
 from dataclasses import dataclass
 
+from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.local_time import local_now
 from apps.payments.tax.fy import fy_short, fy_start
 from apps.payments.tax.models_tax import DocumentNumberCounter
@@ -57,6 +58,7 @@ def allocate(space, policy, kind, *, taken):
 
 def allocate_in_series(space, series, prefix, *, taken):
     """The same locked, gapless allocation for any counter series (parity O-B3 adds `receipt`)."""
+    lock_makerspaces((space.pk,), role="lock_only", serialize=True)
     start = fy_start(space, local_now(space).date())
     counter, _ = DocumentNumberCounter.objects.get_or_create(makerspace=space, series=series, fy_start=start)
     counter = DocumentNumberCounter.objects.select_for_update().get(pk=counter.pk)

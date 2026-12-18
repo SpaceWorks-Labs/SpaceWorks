@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 
 from apps.admin_api.list_options import StaffListPagination
 from apps.admin_api.permissions import IsActiveStaff
+from apps.core.ascii_int import ascii_int
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.local_time import local_now
 from apps.payments import ledger_api, ledger_entries
@@ -70,8 +71,10 @@ class LedgerEntryListView(APIView):
             rows = rows.filter(kind=params["kind"])
         if params.get("domain") in LedgerEntry.Domain.values:
             rows = rows.filter(domain=params["domain"])
-        if (params.get("event") or "").isdigit():
-            rows = rows.filter(event_id=int(params["event"]))
+        raw_event = params.get("event") or ""
+        if raw_event.isdigit():
+            event_id = ascii_int(raw_event)
+            rows = rows.filter(event_id=event_id) if event_id is not None else rows.none()
         if params.get("include_void", "true").lower() == "false":
             rows = rows.filter(voided_at__isnull=True)
         pager = StaffListPagination()

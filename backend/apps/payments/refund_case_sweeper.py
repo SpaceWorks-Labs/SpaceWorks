@@ -18,6 +18,7 @@ from apps.payments.models import Payment, RefundCase
 from apps.payments.reconciliation import cancel_pending
 from apps.payments.refund_cancellation import record_pending_release_failure
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 logger = logging.getLogger(__name__)
 LOOKBACK = timedelta(days=7)
@@ -41,7 +42,6 @@ def deploy_watermark():
 def sweep_since(now):
     watermark = deploy_watermark()
     return None if watermark is None else max(now - LOOKBACK, watermark)
-PAID = (Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE)
 
 
 def missed_registration_cases(space, *, since, limit):
@@ -61,7 +61,7 @@ def missed_registration_cases(space, *, since, limit):
         cancelled = dict(rows.values_list("pk", "cancelled_at"))
         payments = (Payment.objects.filter(
             makerspace=space, subject_type=Payment.SubjectType.EVENT_REGISTRATION,
-            subject_id__in=list(cancelled), status__in=PAID,
+            subject_id__in=list(cancelled), status__in=PAID_PAYMENT_STATUSES,
         ).exclude(refund_cases__kind=RefundCase.Kind.DUE).order_by("pk")[:limit])
         found.extend((payment, reason, cancelled[payment.subject_id]) for payment in payments)
     return found
@@ -90,7 +90,7 @@ def missed_membership_cases(space, *, since, limit):
     payments = (Payment.objects.filter(
         Q(subject_type=Payment.SubjectType.MEMBERSHIP_TERM, subject_id__in=list(subjects))
         | Q(subject_type=Payment.SubjectType.MEMBERSHIP_TERM_START, subject_id__in=started),
-        makerspace=space, status__in=PAID,
+        makerspace=space, status__in=PAID_PAYMENT_STATUSES,
     ).exclude(refund_cases__kind=RefundCase.Kind.DUE).order_by("pk")[:limit])
     return [(payment, RefundCase.ReasonCode.MEMBERSHIP_CANCELLED, subjects[payment.subject_id]) for payment in payments]
 
@@ -105,7 +105,7 @@ def missed_admission_cases(space, *, since, limit):
     return Payment.objects.filter(
         Q(updated_at__gte=since) | Q(pk__in=admissions.filter(updated_at__gte=since).values("admission_payment_id")),
         makerspace=space, pk__in=admissions.values("admission_payment_id"),
-        subject_type=Payment.SubjectType.MEMBERSHIP_REQUEST, status__in=PAID,
+        subject_type=Payment.SubjectType.MEMBERSHIP_REQUEST, status__in=PAID_PAYMENT_STATUSES,
     ).exclude(refund_cases__policy_snapshot__shares__contains=[
         {"reason_code": "membership_cancelled", "unfulfilled_admission": True},
     ]).order_by("pk")[:limit]

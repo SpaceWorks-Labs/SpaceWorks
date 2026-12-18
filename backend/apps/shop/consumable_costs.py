@@ -103,6 +103,8 @@ def sweep_sale_costs(*, limit):
                 from .models import ShopOrder
 
                 with transaction.atomic():
+                    from apps.core.lock_order import lock_makerspaces
+                    lock_makerspaces((move.makerspace_id,), role="write")
                     order = ShopOrder.objects.select_for_update().filter(pk=move.order_id, makerspace_id=move.makerspace_id).first()
                     if order is not None and _record_sale_cost(move, move.snapshot["price"], actor=None) is not None:
                         reverse_return_costs(order, actor=None)

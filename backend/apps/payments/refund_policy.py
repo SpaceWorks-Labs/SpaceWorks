@@ -12,8 +12,8 @@ money. The order is fixed so two staff screens can never disagree:
 5. the result is floored at zero and rounded DOWN to the stored precision, so a policy
    can never owe a fraction of a minor unit more than the space agreed to.
 
-Amounts are stored at two decimal places, so a three-decimal currency rounds to two and
-a zero-decimal one to whole units: min(ISO exponent, 2) (R10).
+Amounts are stored to three decimal places. The currency's exponent determines
+whether a refund rounds down to whole units, hundredths or thousandths.
 """
 
 from decimal import ROUND_DOWN, Decimal
@@ -119,11 +119,15 @@ def reference_time(payment):
     """When the thing being paid for starts. None means no window applies."""
     if payment.subject_type in (Payment.SubjectType.EVENT_REGISTRATION, Payment.SubjectType.EVENT_DEPOSIT):
         from apps.events.models import EventRegistration
-        row = EventRegistration.objects.filter(pk=payment.subject_id).values("event__starts_at").first()
+        row = EventRegistration.objects.filter(
+            pk=payment.subject_id, event__makerspace_id=payment.makerspace_id,
+        ).values("event__starts_at").first()
         return row["event__starts_at"] if row else None
     if payment.subject_type == Payment.SubjectType.BOOKING:
         from apps.bookings.models import Booking
-        return Booking.objects.filter(pk=payment.subject_id).values_list("starts_at", flat=True).first()
+        return Booking.objects.filter(
+            pk=payment.subject_id, space__makerspace_id=payment.makerspace_id,
+        ).values_list("starts_at", flat=True).first()
     if payment.subject_type in (Payment.SubjectType.EVENT_ORDER, Payment.SubjectType.EVENT_VENUE_FEE):
         from apps.events.cancellation_policy import subject_starts_at
         return subject_starts_at(payment)

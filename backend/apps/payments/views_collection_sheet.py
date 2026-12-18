@@ -58,12 +58,15 @@ class CashHandoverView(APIView):
         payload = CashHandoverSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
-        collector = get_object_or_404(User, pk=data["collector_id"], is_active=True)
         from apps.makerspaces.member_unit_scope import unit_paths_for
 
-        if collector.pk != request.user.pk and unit_paths_for(
+        collector_id = data["collector_id"]
+        if collector_id != request.user.pk and unit_paths_for(
                 request.user, space.pk, rbac.Action.RECORD_PAYMENT) is not None:
             raise Http404()  # parity O-B3: a unit-scoped collector records only their own hand-overs
+        collector = get_object_or_404(User, pk=collector_id, is_active=True)
+        if not rbac.can(collector, rbac.Action.RECORD_PAYMENT, space.pk):
+            raise Http404()
         entry = cash_handover.record_cash_handover(
             actor=request.user, space=space, collector=collector, amount=data["amount"],
             currency=data["currency"], entry_date=data.get("entry_date"), note=data["note"])

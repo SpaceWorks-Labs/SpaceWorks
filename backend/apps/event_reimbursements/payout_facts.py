@@ -7,9 +7,10 @@ from apps.payments.event_payouts.preflight import Facts
 
 
 def facts_for(*, claim, programme, obligation):
+    from .accepted_policy import project_required
     from .payout_preflight import current_evidence
     value = current_evidence(claim=claim, programme=programme)
-    project_ok = not programme.require_project_submission or bool(value.get("project_snapshot_ref"))
+    project_ok = not project_required(claim.award, programme) or bool(value.get("project_snapshot_ref"))
     evidence = {"registration_id": value["registration_id"], "attendance_revision": value["attendance_revision"],
         "checkin_event_id": value["checkin_ids"][-1] if value["checkin_ids"] else None,
         "correction_watermark": value["invalidated_through_checkin_id"], "attestation_uuid": value["attestation_uuid"],

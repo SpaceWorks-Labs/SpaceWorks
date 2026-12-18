@@ -10,7 +10,8 @@ from apps.encryption.events_admission import grant_scope, require_admitted, stri
 from apps.events.runtime_admission import declare_private_scope
 from apps.events.services_capabilities import admit_capabilities
 from apps.events.contracts.providers import LockedContext
-from apps.events.models import Event, EventSeries
+from apps.events.models import Event
+from apps.events.services_core import lock_event_parent
 from apps.events.programme_locks import fences
 from apps.events.tasks_sweeps import batch
 from apps.operations.cloud_jobs import bounded
@@ -66,10 +67,8 @@ def sweep_admitted(seed, grant_seed, programme_seed, accounts, revalidate, conte
     with prepared_boundary(seed.makerspace_id) as publish, transaction.atomic(), fences(
         tenant_ids=(seed.makerspace_id,), account_ids=accounts,
     ):
-        if seed.series_id:
-            EventSeries.objects.select_for_update().get(pk=seed.series_id)
-        event = Event.objects.select_for_update().get(pk=seed.pk)
-        if (event.makerspace_id, event.series_id) != (seed.makerspace_id, seed.series_id):
+        event = lock_event_parent(seed).first()
+        if event is None:
             return False
         event.makerspace = require_module_locked(event.makerspace_id, "events")
         require_module_locked(event.makerspace, "event_reimbursements")
@@ -182,9 +181,7 @@ def defer_failed_work(work_id):
         with boundary_tenant_write(seed.event.makerspace_id), transaction.atomic(), fences(
             tenant_ids=(seed.event.makerspace_id,), account_ids=(),
         ):
-            if seed.event.series_id:
-                EventSeries.objects.select_for_update().get(pk=seed.event.series_id)
-            event = Event.objects.select_for_update().get(pk=seed.event_id)
+            event = lock_event_parent(seed.event).get()
             require_module_locked(event.makerspace_id, "event_reimbursements")
             work = ReimbursementWorkItem.objects.select_for_update().filter(pk=work_id, state="pending").first()
             if work:
@@ -210,9 +207,7 @@ def defer_failed_grant(request_id):
         with boundary_tenant_write(seed.event.makerspace_id), transaction.atomic(), fences(
             tenant_ids=(seed.event.makerspace_id,), account_ids=(seed.member_id,),
         ):
-            if seed.event.series_id:
-                EventSeries.objects.select_for_update().get(pk=seed.event.series_id)
-            event = Event.objects.select_for_update().get(pk=seed.event_id)
+            event = lock_event_parent(seed.event).get()
             require_module_locked(event.makerspace_id, "event_reimbursements")
             from apps.audit.models import AuditLog
             from apps.audit.services import record

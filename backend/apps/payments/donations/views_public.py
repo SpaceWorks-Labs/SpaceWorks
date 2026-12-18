@@ -31,6 +31,7 @@ from . import serializers_public as s
 from .gates import DONATIONS, PLEDGES, SPONSORS, DonationRefused, donation_write, public_space, require_feature, tax_key
 from .identity import PLEDGE_SALT, STATUS_SALT, _person, donor_for, link_token, send_code
 from .models import DonationCampaign, DonationPledge, DonationSettings
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 
 ERRORS = {400: OpenApiResponse(ErrorSerializer), 404: OpenApiResponse(ErrorSerializer),
           429: OpenApiResponse(ErrorSerializer)}
@@ -53,7 +54,7 @@ class _Give:
 def _locked_donor(request, space, data, key):
     """Fence identity writes, committing enabled-path failed guesses before raising."""
     verification_error = None
-    with donation_write(space.pk, key, money=True, tax_request=data) as space:
+    with donation_write(space.pk, key, money=True, tax_request=data, no_key=False) as space:
         try:
             donor = donor_for(request, space, data)
         except ValidationError as exc:
@@ -130,7 +131,7 @@ class DonationEmailCodeView(_Give, APIView):
         space = public_space(makerspace_slug)
         payload = s.EmailCodeSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
-        with donation_write(space.pk):
+        with donation_write(space.pk, no_key=False):
             send_code(space, payload.validated_data["donor_email"])
         return Response(status=202)
 
@@ -165,7 +166,7 @@ class DonationCreateView(_Give, APIView):
             checkout = checkout_url(payment)
         token = link_token(donation, "access_secret", STATUS_SALT) if donor.is_guest else ""
         return Response(s.GiftStatusSerializer(s.gift_status(donation, token=token, checkout=checkout)).data,
-                        status=201)
+                        status=201, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class PledgeCreateView(_Give, APIView):
@@ -201,7 +202,7 @@ class PledgeCreateView(_Give, APIView):
                     return _pledge_response(prior, replay=True)
         tax = clean_request(space, data)
         verification_error = None
-        with tax_key(space, tax), donation_write(space.pk, PLEDGES, money=True) as space:
+        with tax_key(space, tax), donation_write(space.pk, PLEDGES, money=True, no_key=False) as space:
             pledge = _prior_pledge(space, key, fingerprint) if key else None
             replay = pledge is not None
             if pledge is None:
@@ -233,7 +234,7 @@ def _pledge_response(pledge, *, replay):
 
     token = link_token(pledge, "manage_secret", PLEDGE_SALT) if pledge.donor_id is None else ""
     return Response(s.PledgeStatusSerializer(pledge_status(pledge, token=token)).data,
-                    status=200 if replay else 201, headers={"Cache-Control": "private, no-store"})
+                    status=200 if replay else 201, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 def _pledge_fingerprint(request, data):

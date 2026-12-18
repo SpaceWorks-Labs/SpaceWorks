@@ -13,17 +13,18 @@ import logging
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_related_makerspaces
 from apps.audit import services as audit
 
 from .models import ShopOrder
 from .orders_core import order_payment
+from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES
 
 logger = logging.getLogger(__name__)
-SETTLED = ("paid_online", "paid_offline", "waived")
 
 
 def after_settlement(payment):
-    if payment.status not in SETTLED:
+    if payment.status not in PAID_OR_WAIVED_PAYMENT_STATUSES:
         return
     order_id = payment.subject_id
 
@@ -39,11 +40,14 @@ def after_settlement(payment):
 
 def settle_paid_order(order_id):
     with transaction.atomic():
-        order = ShopOrder.objects.select_for_update().select_related("makerspace").filter(pk=order_id).first()
+        order = lock_related_makerspaces(
+            ShopOrder.objects.select_related('makerspace')
+            .filter(pk=order_id), role="lock_only",
+        ).select_for_update(of=('self',)).first()
         if order is None or order.status not in ShopOrder.OPEN_STATUSES:
             return order
         payment = order_payment(order)
-        if payment is None or payment.status not in SETTLED:
+        if payment is None or payment.status not in PAID_OR_WAIVED_PAYMENT_STATUSES:
             return order
         return settle_locked(order, actor=None)
 
@@ -54,12 +58,15 @@ def order_pairs(order, *, remaining=False):
     `remaining` leaves out units a return already took back (restocked or written off)."""
     from apps.inventory.availability import shop_stock_units
 
-    from .services_returns import returned_quantity
+    from .services_returns import with_return_totals
 
     bundles = bool((order.pricing_snapshot or {}).get("bundles"))
     pairs = []
-    for line in order.lines.select_related("variant__product"):
-        quantity = line.quantity - (returned_quantity(line) if remaining else 0)
+    lines = order.lines.select_related("variant__product")
+    if remaining:
+        lines = with_return_totals(lines)
+    for line in lines:
+        quantity = line.quantity - (line.returned_quantity if remaining else 0)
         if quantity > 0:
             pairs += shop_stock_units(line.variant, quantity, bundles=bundles)
     return pairs

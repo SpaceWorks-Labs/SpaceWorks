@@ -5,6 +5,7 @@ Split out of `reconciliation.py` at the 300-line ceiling. Import through the
 from there, so the name must keep resolving at its old path.
 """
 
+from django.db.models import Q
 from django.utils.translation import gettext
 from rest_framework.exceptions import PermissionDenied
 
@@ -147,19 +148,24 @@ def _require_machine_scope(actor, payments):
         for payment in payments
         if payment.subject_type == Payment.SubjectType.MACHINE_SERVICE_REQUEST
     ]
-    subject_ids = {payment.subject_id for payment in machine_payments}
-    if not subject_ids:
+    by_space = {}
+    for payment in machine_payments:
+        by_space.setdefault(payment.makerspace_id, set()).add(payment.subject_id)
+    if not by_space:
         return
-    requests = MachineServiceRequest.objects.filter(pk__in=subject_ids)
-    live_ids = set(requests.values_list("pk", flat=True))
+    subjects = Q(pk__in=[])
+    for space_id, ids in by_space.items():
+        subjects |= Q(makerspace_id=space_id, pk__in=ids)
+    requests = MachineServiceRequest.objects.filter(subjects)
+    live_keys = set(requests.values_list("makerspace_id", "pk"))
     covered = set(
         scoped_service_requests(
             actor,
             requests,
-            set(requests.values_list("makerspace_id", flat=True)),
-        ).values_list("pk", flat=True)
+            set(by_space),
+        ).values_list("makerspace_id", "pk")
     )
-    if covered != live_ids:
+    if covered != live_keys:
         raise PermissionDenied(gettext("Payment action is not permitted."))
 
     # A charge whose service request was purged names no machine, type or team, so there is
@@ -171,14 +177,12 @@ def _require_machine_scope(actor, payments):
     # orphan is actionable only by the actor machine scoping already exempts -- a space
     # manager, a superadmin, or the null-`assigned_role` legacy fallback -- all of whom are
     # unscoped everywhere else in this mechanism.
-    orphaned = subject_ids - live_ids
-    if not orphaned:
-        return
     orphan_makerspace_ids = {
-        payment.makerspace_id
-        for payment in machine_payments
-        if payment.subject_id in orphaned
+        space_id for space_id, ids in by_space.items()
+        if any((space_id, job_id) not in live_keys for job_id in ids)
     }
+    if not orphan_makerspace_ids:
+        return
     scopes = manage_scopes_for(actor, orphan_makerspace_ids)
     if any(scopes.get(ms_id) is not EXEMPT for ms_id in orphan_makerspace_ids):
         raise PermissionDenied(gettext("Payment action is not permitted."))

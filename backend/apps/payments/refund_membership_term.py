@@ -51,6 +51,8 @@ def finish_term_end(case, term_id, actor):
     statuses = _term_end_log(space_id, str(case.pk))
     try:
         with tenant_write(space_id), transaction.atomic():
+            from apps.core.lock_order import lock_makerspaces
+            lock_makerspaces((space_id,), role="write")
             term = MembershipTerm.objects.select_for_update().filter(pk=term_id, membership__makerspace_id=space_id).first()
             if statuses.filter(action="payment.refund_case_term_end_completed").exists():
                 return False

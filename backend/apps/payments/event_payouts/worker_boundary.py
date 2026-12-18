@@ -1,8 +1,8 @@
 """Core worker locks. No runtime Events/R/module or interactive finance bypass."""
 from contextlib import contextmanager
 from django.db import transaction
+from apps.core.lock_order import lock_makerspace
 from apps.encryption.account_write_fence import account_fences
-from apps.makerspaces.models import Makerspace
 from .obligation_models import EventPayoutObligation
 from .attachment_models import FinanceAttachment
 from .errors import require
@@ -27,7 +27,7 @@ def locked_asset(asset_id):
     with prepared_scope(seed.makerspace_id), transaction.atomic(), account_fences(
         accounts, (seed.makerspace_id,),
     ):
-        Makerspace.objects.select_for_update().get(pk=seed.makerspace_id)
+        lock_makerspace(seed.makerspace_id, role="write")
         obligation = EventPayoutObligation.objects.select_for_update().filter(pk=seed.obligation_id).first() if seed.obligation_id else None
         if obligation:
             list(obligation.payee_revisions.select_for_update().order_by("pk"))
@@ -44,7 +44,7 @@ def locked_obligation(obligation_id):
     with prepared_scope(seed.makerspace_id), transaction.atomic(), account_fences(
         accounts, (seed.makerspace_id,),
     ):
-        Makerspace.objects.select_for_update().get(pk=seed.makerspace_id)
+        lock_makerspace(seed.makerspace_id, role="lock_only")
         row = EventPayoutObligation.objects.select_for_update().get(pk=seed.pk)
         require(row.owner_member_id == seed.owner_member_id and row.makerspace_id == seed.makerspace_id, "scope_changed")
         yield row

@@ -24,6 +24,7 @@ from apps.payments.serializers_l5 import (
     DecisionNoteSerializer, OwnClaimSerializer, StaffClaimSerializer,
 )
 from apps.payments.throttles_l5 import PaymentClaimThrottle
+from apps.payments.unit_payer_scope import payer_user_ids
 
 ERRORS = {401: OpenApiResponse(ErrorSerializer), 403: OpenApiResponse(ErrorSerializer),
           404: OpenApiResponse(ErrorSerializer)}
@@ -69,6 +70,9 @@ class StaffClaimListView(APIView):
         finance_space(request, makerspace_id, feature="billing.offline_claims")
         rows = rbac.scope_by_action(request.user, rbac.Action.RECORD_PAYMENT, PaymentClaim.objects.all()).filter(
             makerspace_id=makerspace_id).select_related("payment")
+        payers = payer_user_ids(request.user, makerspace_id, rbac.Action.RECORD_PAYMENT)
+        if payers is not None:
+            rows = rows.filter(payment__member_id__in=payers)
         if request.query_params.get("status") in PaymentClaim.Status.values:
             rows = rows.filter(status=request.query_params["status"])
         pager = StaffListPagination()
@@ -116,8 +120,6 @@ class SettlementConfirmationListView(APIView):
         rows = rbac.scope_by_action(request.user, rbac.Action.RECORD_PAYMENT, SettlementConfirmation.objects.all(),
                                     field="payment__makerspace_id").filter(
             payment__makerspace_id=makerspace_id).select_related("payment")
-        from apps.payments.unit_payer_scope import payer_user_ids
-
         payers = payer_user_ids(request.user, makerspace_id, rbac.Action.RECORD_PAYMENT)
         if payers is not None:  # parity O-B3 (rule 261): a unit-scoped checker sees only their members' proposals
             rows = rows.filter(payment__member_id__in=payers)

@@ -12,6 +12,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.audit import services as audit
@@ -36,7 +37,7 @@ def _space(request, makerspace_id, *, lock=False):
     gate_local_action(request.user, rbac.Action.VIEW_FINANCE, servable_queryset(), field="pk", pk=makerspace_id)  # 593
     spaces = rbac.scope_by_action(request.user, rbac.Action.VIEW_FINANCE, servable_queryset(), field="pk")
     if lock:
-        spaces = spaces.select_for_update()
+        spaces = lock_makerspace_rows((makerspace_id,), role="write", rows=spaces)
     return get_object_or_404(spaces, pk=makerspace_id)
 
 
@@ -133,7 +134,8 @@ class Gstr1JsonView(APIView):
                                "breakdown of each tax document issued in the month; review it in the offline "
                                "tool before filing. `month` is YYYY-MM (default: last month).",
                    parameters=[OpenApiParameter("month", OpenApiTypes.STR)],
-                   responses={200: OpenApiTypes.OBJECT, 409: OpenApiResponse(ErrorSerializer), **ERRORS})
+                   responses={200: OpenApiTypes.OBJECT, 400: OpenApiResponse(ErrorSerializer),
+                              409: OpenApiResponse(ErrorSerializer), **ERRORS})
     def get(self, request, makerspace_id):
         from datetime import date
 
@@ -150,10 +152,10 @@ class Gstr1JsonView(APIView):
         today = local_now(space).date()
         try:
             first = date.fromisoformat(f"{raw}-01") if raw else (today.replace(day=1) - timedelta(days=1)).replace(day=1)
-        except ValueError:
+            following = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
+            bounds = (local_day_bounds(space, first)[0], local_day_bounds(space, following)[0])
+        except (ValueError, OverflowError):
             return Response({"detail": gettext("Use YYYY-MM."), "code": "month_invalid"}, status=status.HTTP_400_BAD_REQUEST)
-        following = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
-        bounds = (local_day_bounds(space, first)[0], local_day_bounds(space, following)[0])
         tables = gstr1_tables(space, bounds)
         response = Response(gstr1_json(policy.gstin, first.strftime("%m%Y"), tables))
         response["Content-Disposition"] = f'attachment; filename="GSTR1_{policy.gstin}_{first:%m%Y}.json"'

@@ -11,6 +11,8 @@ from datetime import datetime, timezone
 from django.db import transaction
 
 from apps.accounts import rbac
+from apps.core.lock_order import lock_makerspaces
+from apps.space_controls.write_policy import ARCHIVED_SETTLEMENT, BOTH, permitted
 from apps.payments.method_labels import stripe_label
 from apps.payments.models import Payment
 from apps.payments.online_settlement import fill_method_label
@@ -19,11 +21,22 @@ from apps.payments.services_refund_webhooks import _record_once, _value, claim_r
 
 
 def _locked(makerspace, **lookup):
+    lock_makerspaces((makerspace.pk,), role="write")
     return rbac.scope_notification_policy(
         Payment.objects.select_for_update(), makerspace_id=makerspace.pk,
     ).filter(**lookup).first()
 
 
+def _evidence_deadline(value):
+    if type(value) is not int or value <= 0:
+        return None
+    try:
+        return datetime.fromtimestamp(value, tz=timezone.utc)
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
+@permitted(BOTH | {ARCHIVED_SETTLEMENT})
 def apply_stripe_side_event(makerspace, event, *, provider, connected_account_id=None):
     event_id, event_type = _value(event, "id"), _value(event, "type") or ""
     obj = _value(_value(event, "data") or {}, "object") or {}
@@ -45,9 +58,10 @@ def apply_stripe_side_event(makerspace, event, *, provider, connected_account_id
             payment, provider="stripe", dispute_id=_value(obj, "id") or "", raw_status=_value(obj, "status"),
             event_id=event_id, minor=_value(obj, "amount") or 0, currency=_value(obj, "currency") or "",
             reason=_value(obj, "reason") or "",
-            evidence_due_at=datetime.fromtimestamp(due, tz=timezone.utc) if isinstance(due, int) else None)
+            evidence_due_at=_evidence_deadline(due))
 
 
+@permitted(BOTH | {ARCHIVED_SETTLEMENT})
 def apply_razorpay_dispute_event(makerspace, event):
     if not event.payment_id:
         return None

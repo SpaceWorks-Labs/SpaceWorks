@@ -41,7 +41,8 @@ def effective_budgets(makerspace_id, event_ids=None):
     rows = EventFinanceBudget.objects.filter(makerspace_id=makerspace_id)
     if event_ids is not None:
         rows = rows.filter(event_id_snapshot__in=list(event_ids))
-    budgets = {}
-    for row in rows.order_by("-set_at", "-pk").values_list("event_id_snapshot", "currency", "amount"):
-        budgets.setdefault((row[0], row[1]), row[2])
-    return budgets
+    latest = rows.order_by("event_id_snapshot", "currency", "-set_at", "-pk").distinct(
+        "event_id_snapshot", "currency",
+    ).values_list("event_id_snapshot", "currency", "amount", "set_at", "pk")
+    newest_first = sorted(latest, key=lambda row: row[3:], reverse=True)
+    return {(event_id, currency): amount for event_id, currency, amount, _, _ in newest_first}

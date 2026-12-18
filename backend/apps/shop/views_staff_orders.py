@@ -5,15 +5,17 @@ No route here moves money by itself: a return or a cancelled paid order opens a 
 case that staff approve in the refund queue (#59).
 """
 
-from django.db.models import Count, Q
+from django.db.models import Count, OuterRef, Q, Subquery
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.accounts.pii_presentation import mask_data, pii_visible
 from apps.admin_api.permissions import IsActiveStaff
 from apps.core.ascii_int import ascii_int
+from apps.payments.models import Payment
 
 from .gates import MANAGE, SELL, VIEW, object_space, require_feature, staff_space
 from .models import ShopOrder
@@ -51,7 +53,8 @@ def _out(request, order):
 class ShopOrderListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, parameters=FILTERS, responses={200: ShopStaffOrderPageSerializer, **ERRORS},
+    @extend_schema(tags=TAGS, summary="List shop orders", parameters=FILTERS,
+                   responses={200: ShopStaffOrderPageSerializer, **ERRORS},
                    description="Paged queue. `status_counts` counts every status under the OTHER filters, so the "
                                "desk's status tabs show how many orders each queue holds.")
     def get(self, request, makerspace_id):
@@ -80,6 +83,10 @@ class ShopOrderListView(APIView):
         counts = {row["status"]: row["n"] for row in rows.order_by().values("status").annotate(n=Count("id", distinct=True))}
         if query.get("status") in ShopOrder.Status.values:
             rows = rows.filter(status=query["status"])
+        payment_status = Payment.objects.filter(makerspace_id=OuterRef("makerspace_id"),
+                                                subject_type=Payment.SubjectType.SHOP_ORDER,
+                                                subject_id=OuterRef("pk")).values("status")[:1]
+        rows = rows.annotate(payment_status_for_list=Subquery(payment_status))
         response = page(request, rows, ShopStaffOrderSerializer)
         response.data["status_counts"] = {value: counts.get(value, 0) for value in ShopOrder.Status.values}
         return response
@@ -88,7 +95,7 @@ class ShopOrderListView(APIView):
 class ShopOrderDetailView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, responses={200: ShopStaffOrderSerializer, **ERRORS})
+    @extend_schema(tags=TAGS, summary="Read a shop order", responses={200: ShopStaffOrderSerializer, **ERRORS})
     def get(self, request, pk):
         return _out(request, order_for(request, pk))
 
@@ -189,7 +196,10 @@ class ShopOrderReceiptView(APIView):
         from .receipts import receipt_payload
         order = order_for(request, pk, VIEW)
         require_feature(order.makerspace, "shop.receipts")
-        return Response(ShopReceiptSerializer(receipt_payload(order)).data)
+        payload = receipt_payload(order)
+        if not pii_visible(request.user, order.makerspace_id):
+            mask_data(payload, ("buyer_name",))
+        return Response(ShopReceiptSerializer(payload).data)
 
     @extend_schema(tags=TAGS, request=ShopReceiptEmailSerializer, responses={204: None, **ERRORS},
                    summary="Email the receipt to the buyer")

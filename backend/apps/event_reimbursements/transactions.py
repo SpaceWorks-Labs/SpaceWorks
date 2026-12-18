@@ -1,6 +1,8 @@
-"""Source → PII fences → series/event → host → authority → domain parents."""
+"""Reimbursement command locks follow the repository order in apps.core.lock_order."""
 from contextlib import contextmanager
 from django.db import transaction
+from apps.core.lock_order import lock_domain_parent, lock_makerspace_rows
+from apps.core.makerspace_admission import tenant_roles
 from apps.accounts.staff_identity import is_person, is_platform
 from apps.accounts import rbac
 from apps.accounts.account_kind_guards import require_member_account
@@ -114,8 +116,11 @@ def command(*, event_id, actor, data, action, permission=None, owner=False,
     with prepared_boundary(seed.makerspace_id) as publish, transaction.atomic(), fences(
         tenant_ids=tenants, account_ids=accounts,
     ):
-        list(EventSeries.objects.select_for_update().filter(pk__in=series_ids).order_by("pk"))
-        locked_events = {row.pk: row for row in Event.objects.select_for_update(of=("self",)).filter(pk__in=event_ids).order_by("pk")}
+        roles = tenant_roles(tenants, write_tenants=(seed.makerspace_id,), pii_tenants=tenants)
+        spaces = {row.pk: row for row in lock_makerspace_rows(tenants, role=roles)}
+        list(lock_domain_parent(tenants, EventSeries.objects.filter(pk__in=series_ids), role="lock_only", strength="update"))
+        locked_events = {row.pk: row for row in lock_domain_parent(
+            tenants, Event.objects.filter(pk__in=event_ids), role="lock_only", strength="update")}
         require(all(row.pk in locked_events and locked_events[row.pk].makerspace_id == seed.makerspace_id
             and locked_events[row.pk].series_id == row.series_id for row in seeds), "scope_changed")
         event = locked_events[seed.pk]
@@ -123,7 +128,6 @@ def command(*, event_id, actor, data, action, permission=None, owner=False,
         current_tenants = tuple(sorted({event.makerspace_id, *EventCollaborator.objects.filter(event_id__in=event_ids,
             status="accepted").values_list("makerspace_id", flat=True)}))
         require(current_tenants == tenants, "scope_changed")
-        spaces = {row.pk: row for row in Makerspace.objects.select_for_update().filter(pk__in=tenants).order_by("pk")}
         space = spaces[event.makerspace_id]
         event.makerspace = require_module_locked(space, "events")
         if not extend_clock:

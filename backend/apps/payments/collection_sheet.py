@@ -18,6 +18,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.payments.models import Payment
 
@@ -55,8 +56,8 @@ def record_sheet(*, actor, space, rows):
     from apps.tenant_migration.gate_runtime import assert_write_allowed
 
     assert_write_allowed(space.pk)
-    # Receipt numbering also locks Payment before Makerspace. Take all local debts
-    # in ID order so overlapping sheets and ordinary settlements keep that order.
+    # Reserve the lock used by quotas and receipt numbering before locking debts.
+    lock_makerspace(space.pk, role="write")
     list(Payment.objects.select_for_update().filter(
         makerspace_id=space.pk, pk__in=[row["payment_id"] for row in rows],
     ).order_by("pk").values_list("pk", flat=True))
@@ -71,11 +72,14 @@ def record_sheet(*, actor, space, rows):
             seen.add(row["payment_id"])
             try:
                 result["outcome"] = _record_row(actor, space, row)
-            except (APIException, DjangoValidationError, ValueError, IntegrityError) as exc:
+            except (APIException, DjangoValidationError, ValueError) as exc:
                 result["code"], result["detail"] = _failure(exc)
-            except Exception:  # noqa: BLE001 - one broken row must not lose the rest of the sheet
-                logger.exception("collection sheet row failed", extra={"makerspace_id": space.pk})
-                result.update(code="error", detail="This row could not be recorded.")
+            except Exception as exc:  # noqa: BLE001 - one broken row must not lose the rest of the sheet
+                integrity_error = isinstance(exc, IntegrityError)
+                logger.error("collection sheet row failed", exc_info=not integrity_error, extra={
+                    "makerspace_id": space.pk, "failure_type": type(exc).__name__,
+                })
+                result.update(code="invalid" if integrity_error else "error", detail="This row could not be recorded.")
         results.append(result)
     summary = {"rows": len(results), **{key: sum(r["outcome"] == key for r in results)
                                        for key in (RECORDED, AWAITING, FAILED)}}

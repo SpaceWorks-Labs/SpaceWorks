@@ -14,14 +14,14 @@ per-area visibility of #100 filters rows here rather than in each report.
 """
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from apps.payments.finance_scope import PAYMENT_DOMAINS
+from apps.payments.constants import ONLINE_PAYMENT_PROVIDERS
 
 COLUMNS = ("income", "refunds", "other_income", "expenses", "payouts")
 MONEY_IN = ("income", "other_income")
-ONLINE = ("stripe", "razorpay")
 
 
 @dataclass(frozen=True)
@@ -44,36 +44,39 @@ class MoneyRow:
     subject_id: int | None = None
 
 
-def _machine_types(payment_subjects):
+def _machine_types(makerspace_id, payment_subjects):
     """Machine type id per machine-service request id (assigned machine, bucket, then queue)."""
     if not payment_subjects:
         return {}
     from apps.machines.models import MachineServiceRequest
 
-    rows = MachineServiceRequest.objects.filter(pk__in=payment_subjects).values_list(
+    rows = MachineServiceRequest.objects.filter(makerspace_id=makerspace_id, pk__in=payment_subjects).values_list(
         "pk", "assigned_machine__machine_type_id", "bucket__machine__machine_type_id", "queue__machine_type_id")
     return {pk: next((value for value in types if value), None) for pk, *types in rows}
 
 
-def _session_types(session_ids):
+def _session_types(makerspace_id, session_ids):
     """Lane L23: machine type id per machine session id (frozen on the session)."""
     if not session_ids:
         return {}
     from apps.machines.models import MachineSession
 
-    return dict(MachineSession.objects.filter(pk__in=session_ids).values_list("pk", "machine_type_id"))
+    return dict(MachineSession.objects.filter(makerspace_id=makerspace_id, pk__in=session_ids)
+                .values_list("pk", "machine_type_id"))
 
 
 def _account(method):
     return "cash" if method == "cash" else "bank"
 
 
-def money_rows(space, date_range=None):
+def money_rows(space, date_range=None, *, payer_ids=None):
     """Yield `MoneyRow`s for one space inside `date_range` (the report window)."""
     from apps.operations.reports_finance_sources import finance_sources
 
     collected, refunded = [], []
     for _space, row in finance_sources(space.pk, date_range=date_range):
+        if payer_ids is not None and row["payer_id"] not in payer_ids:
+            continue
         if row.get("collected_amount"):
             collected.append(row)
         elif row.get("refunded_amount"):
@@ -89,8 +92,8 @@ def money_rows(space, date_range=None):
     for pk, kind, subject_id, snapshot in payment_rows:
         payments[pk] = kind, subject_id
         snapshots[pk] = snapshot
-    machine = _machine_types([sid for kind, sid in payments.values() if kind == "machine_service_request"])
-    sessions = _session_types([sid for kind, sid in payments.values() if kind == "machine_session"])
+    machine = _machine_types(space.pk, [sid for kind, sid in payments.values() if kind == "machine_service_request"])
+    sessions = _session_types(space.pk, [sid for kind, sid in payments.values() if kind == "machine_session"])
     from apps.events.orders_finance import subject_event_ids
     event_money = subject_event_ids(
         (subject for pk, subject in payments.items() if snapshots[pk] is None), makerspace_id=space.pk,
@@ -106,15 +109,16 @@ def money_rows(space, date_range=None):
                              else sessions.get(subject_id) if subject_type == "machine_session" else None),
             event_id=snapshots.get(row["payment_id"]) or event_money.get((subject_type, subject_id)),
             category=subject_type, account=_account(method),
-            provider=method if row["row_kind"] in ("online_settlement", "refund") and method in ONLINE else "",
+            provider=method if row["row_kind"] in ("online_settlement", "refund") and method in ONLINE_PAYMENT_PROVIDERS else "",
             method=method, subject_type=subject_type, row_id=f"{row['row_kind']}:{row['row_id']}",
             subject_id=subject_id)
-    yield from _ledger_rows(space, date_range)
-    yield from _payout_rows(space, date_range)
+    if payer_ids is None:
+        yield from _ledger_rows(space, date_range)
+        yield from _payout_rows(space, date_range)
 
 
 def _ledger_rows(space, date_range):
-    from apps.makerspaces.local_time import local_day_bounds, to_local
+    from apps.makerspaces.local_time import local_wall_to_utc, to_local
     from apps.operations.reports_finance_sources import finance_window, in_window
     from apps.payments.models_ledger_entries import LedgerEntry
 
@@ -125,11 +129,13 @@ def _ledger_rows(space, date_range):
     # exact instant test below stays authoritative. Cost follows the window, not the whole history (REVIEW-984).
     start, end = bounds
     if start is not None:
-        live = live.filter(entry_date__gte=to_local(space, start).date() - timedelta(days=1))
+        first = to_local(space, start).date()
+        live = live.filter(entry_date__gte=first - timedelta(days=1) if first > date.min else first)
     if end is not None:
-        live = live.filter(entry_date__lte=to_local(space, end).date() + timedelta(days=1))
+        last = to_local(space, end).date()
+        live = live.filter(entry_date__lte=last + timedelta(days=1) if last < date.max else last)
     for entry in live.iterator(chunk_size=1000):
-        at = local_day_bounds(space, entry.entry_date)[0]
+        at = local_wall_to_utc(space, datetime.combine(entry.entry_date, time.min))
         if not in_window(at, bounds):
             continue
         yield MoneyRow(at=at, column="other_income" if entry.kind == "receipt" else "expenses",

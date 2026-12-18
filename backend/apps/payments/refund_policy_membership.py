@@ -28,8 +28,9 @@ ZERO = Decimal("0.00")
 def covered_term(payment):
     """The MembershipTerm a MEMBERSHIP_TERM payment paid for, or None."""
     from apps.makerspaces.models import MembershipTerm
-    return (MembershipTerm.objects.select_related("plan").filter(renewed_from_id=payment.subject_id)
-            .order_by("pk").first())
+    return MembershipTerm.objects.select_related("plan").filter(
+        renewed_from_id=payment.subject_id, membership__makerspace_id=payment.makerspace_id,
+    ).order_by("pk").first()
 
 
 def term_for_payment(payment):
@@ -39,11 +40,14 @@ def term_for_payment(payment):
         return covered_term(payment)
     if payment.subject_type == Payment.SubjectType.MEMBERSHIP_TERM_START:  # #184: the term itself
         from apps.makerspaces.models import MembershipTerm
-        return MembershipTerm.objects.select_related("plan").filter(pk=payment.subject_id).first()
+        return MembershipTerm.objects.select_related("plan").filter(
+            pk=payment.subject_id, membership__makerspace_id=payment.makerspace_id,
+        ).first()
     if payment.subject_type == Payment.SubjectType.MEMBERSHIP_REQUEST:
         from apps.makerspaces.models import MembershipTerm
-        return (MembershipTerm.objects.select_related("plan").filter(admission_request_id=payment.subject_id)
-                .order_by("pk").first())
+        return MembershipTerm.objects.select_related("plan").filter(
+            admission_request_id=payment.subject_id, membership__makerspace_id=payment.makerspace_id,
+        ).order_by("pk").first()
     return None
 
 

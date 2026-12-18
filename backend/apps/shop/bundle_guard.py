@@ -15,7 +15,7 @@ from django.utils.translation import gettext
 from .errors import ShopRefused
 from .models import ShopOrder, ShopOrderLine, ShopSettings
 
-LIVE = (ShopOrder.Status.HELD, ShopOrder.Status.AWAITING_PAYMENT, ShopOrder.Status.PAID, ShopOrder.Status.READY)
+BUNDLE_HOLD_ORDER_STATUSES = (ShopOrder.Status.HELD, ShopOrder.Status.AWAITING_PAYMENT, ShopOrder.Status.PAID, ShopOrder.Status.READY)
 
 
 def _shape_changes(product, values, components):
@@ -34,7 +34,7 @@ def require_bundle_shape_free(space, product, values, components):
     returnable = Q(order__status=ShopOrder.Status.COLLECTED, order__paid_at__gte=timezone.now() - timedelta(days=window)) \
         if window > 0 else Q(pk__in=[])
     busy = ShopOrderLine.objects.filter(variant__product=product, order__pricing_snapshot__bundles=True).filter(
-        Q(order__status__in=LIVE) | returnable).values("order_id").distinct().count()
+        Q(order__status__in=BUNDLE_HOLD_ORDER_STATUSES) | returnable).values("order_id").distinct().count()
     if busy:
         raise ShopRefused("bundle_in_use", gettext("Orders that took this kit's parts are still open or returnable. "
                                                    "Change its parts or bundle mode once they are closed."), orders=busy)

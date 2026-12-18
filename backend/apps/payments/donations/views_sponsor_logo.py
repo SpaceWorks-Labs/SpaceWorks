@@ -13,6 +13,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.lock_order import lock_related_makerspaces
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_inventory import (
     PublicImageAttachRequestSerializer,
@@ -89,7 +90,10 @@ class SponsorLogoView(APIView):
                 raise ValidationError({"object_key": gettext("Uploaded file is not a valid image.")})
         except StorageUnavailable:
             return storage_unavailable_response()
-        sponsor = Sponsor.objects.select_for_update().select_related("makerspace").get(pk=sponsor.pk)
+        sponsor = lock_related_makerspaces(
+            Sponsor.objects.select_related('makerspace')
+            .filter(pk=sponsor.pk, makerspace_id=makerspace_id), role="write", no_key=True,
+        ).select_for_update(of=('self',)).get()
         if key != sponsor.logo_key:
             charge_upload(sponsor.makerspace, result.size, object_key=key)
             if sponsor.logo_key:
@@ -106,7 +110,10 @@ class SponsorLogoView(APIView):
     def delete(self, request, makerspace_id, pk):
         sponsor = _row(request, Sponsor, makerspace_id, pk, record=True)
         require_fundraising_locked(makerspace_id, SPONSORS)
-        sponsor = Sponsor.objects.select_for_update().select_related("makerspace").get(pk=sponsor.pk)
+        sponsor = lock_related_makerspaces(
+            Sponsor.objects.select_related('makerspace')
+            .filter(pk=sponsor.pk, makerspace_id=makerspace_id), role="write", no_key=True,
+        ).select_for_update(of=('self',)).get()
         if sponsor.logo_key:
             images.release_public_image_on_commit(sponsor.makerspace, sponsor.logo_key)
             sponsor.logo_key = ""

@@ -13,6 +13,7 @@ import logging
 from django.db import transaction
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_audited_rows
 
 logger = logging.getLogger(__name__)
 
@@ -49,8 +50,8 @@ def stock_fell(variant_id):
     try:
         with transaction.atomic():
             # fix839: lock the variant row so two concurrent stock falls serialize on the open-draft exists check.
-            variant = ShopVariant.objects.select_related("makerspace", "product").select_for_update(
-                of=("self",)).get(pk=variant_id)
+            rows = ShopVariant.objects.select_related("makerspace", "product").filter(pk=variant_id)
+            variant = lock_audited_rows(rows, role="write", of=("self",)).get()
             space = variant.makerspace
             if (not is_servable(space) or not feature_enabled(space, "shop.reorder")
                     or variant.on_hand > variant.reorder_point

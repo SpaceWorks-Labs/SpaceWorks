@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.staff_identity import actor_ids_for
+from apps.core.ascii_int import ascii_int
 
 from .models import ShopOrder
 from .buyer_history import buyer_returns_prefetch
@@ -44,13 +45,16 @@ def my_orders(user):
 class MemberShopOrderListView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=TAGS, parameters=[OpenApiParameter("makerspace_id", int, OpenApiParameter.QUERY),
+    @extend_schema(tags=TAGS, summary="List my shop orders",
+                   parameters=[OpenApiParameter("makerspace_id", int, OpenApiParameter.QUERY),
                                           OpenApiParameter("page", int, OpenApiParameter.QUERY)],
                    responses={200: ShopBuyerOrderPageSerializer, **ERRORS})
     def get(self, request):
         rows = my_orders(request.user)
-        if request.query_params.get("makerspace_id", "").isdigit():
-            rows = rows.filter(makerspace_id=int(request.query_params["makerspace_id"]))
+        raw_space_id = request.query_params.get("makerspace_id", "")
+        if raw_space_id.isdigit():
+            space_id = ascii_int(raw_space_id)
+            rows = rows.filter(makerspace_id=space_id) if space_id is not None else rows.none()
         paginator = PageNumberPagination()
         paginator.page_size = 24
         page = paginator.paginate_queryset(rows.order_by("-created_at", "-pk"), request)
@@ -60,7 +64,7 @@ class MemberShopOrderListView(APIView):
 class MemberShopOrderDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=TAGS, responses={200: ShopBuyerOrderSerializer, **ERRORS})
+    @extend_schema(tags=TAGS, summary="Read one of my shop orders", responses={200: ShopBuyerOrderSerializer, **ERRORS})
     def get(self, request, pk):
         return Response(ShopBuyerOrderSerializer(get_object_or_404(my_orders(request.user), pk=pk)).data)
 

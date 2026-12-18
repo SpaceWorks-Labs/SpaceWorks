@@ -9,15 +9,18 @@ back here -- a staff approval does that.
 from django.db import transaction
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 
 from apps.payments.models import Payment
 from apps.payments.reconciliation import cancel_pending
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 
 @transaction.atomic
 def cancel_or_hold(*, makerspace, subject_type, subject_id, actor, reason_code, cancelled_at=None):
+    lock_makerspaces((makerspace.pk,), role="write", serialize=True)
     payment = cancel_pending(makerspace=makerspace, subject_type=subject_type, subject_id=subject_id, actor=actor)
-    if payment is None or payment.status not in (Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE):
+    if payment is None or payment.status not in PAID_PAYMENT_STATUSES:
         return payment
     from apps.payments.services_refund_cases import open_due_case
     open_due_case(payment, reason_code=reason_code, actor=actor, cancelled_at=cancelled_at)
@@ -26,6 +29,7 @@ def cancel_or_hold(*, makerspace, subject_type, subject_id, actor, reason_code, 
 
 @transaction.atomic
 def record_pending_release_failure(*, makerspace, subject_type, subject_id, actor):
+    lock_makerspaces((makerspace.pk,), role="write")
     payment = Payment.objects.select_for_update().filter(
         makerspace=makerspace, subject_type=subject_type, subject_id=subject_id,
         status=Payment.Status.PENDING,
@@ -49,7 +53,7 @@ def hold_settled(*, makerspace, subject_type, subject_id, actor, reason_code, ca
     membership term, whose own subject (the previous term) is not what was cancelled."""
     payment = Payment.objects.filter(makerspace=makerspace, subject_type=subject_type,
                                      subject_id=subject_id).first()
-    if payment is None or payment.status not in (Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE):
+    if payment is None or payment.status not in PAID_PAYMENT_STATUSES:
         return None
     from apps.payments.services_refund_cases import open_due_case
     return open_due_case(payment, reason_code=reason_code, actor=actor, cancelled_at=cancelled_at)

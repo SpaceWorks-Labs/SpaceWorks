@@ -18,14 +18,17 @@ from django.utils.translation import gettext
 from dataclasses import replace
 
 from django.db import transaction
+from django.db.models import Q
 from rest_framework.exceptions import PermissionDenied
 
+from apps.core.lock_order import lock_makerspaces
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.payments.models_pricing_rules import LoanFeeWaiver
 from apps.payments.pricing.components import WAIVER_SUBJECTS
 from apps.payments.pricing.errors import WaiverExists, WaiverReasonRequired
 from apps.payments.pricing.quotes import ZERO
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 SUBJECT_WAIVER = {subject: key for key, subject in WAIVER_SUBJECTS.items()}
 WAIVERS_FEATURE = "loans.fee_waivers"
@@ -65,7 +68,7 @@ def apply_waivers(quote, request):
                    waiver={"id": first.pk, "ids": sorted(used), "components": sorted(covered)})
 
 
-def loan_charges(request, subject_types):
+def loan_charges(request, subject_types, *, lock=False):
     """The Payment rows of one loan for the given subject types (rental/late by request,
     damage/lost by its accountability rows)."""
     from apps.hardware_requests.models import RequesterAccountability
@@ -73,13 +76,14 @@ def loan_charges(request, subject_types):
 
     by_request = [subject for subject in subject_types if subject in Payment.LOAN_SUBJECT_TYPES]
     by_row = [subject for subject in subject_types if subject in Payment.LOAN_ACCOUNTABILITY_SUBJECT_TYPES]
-    rows = list(Payment.objects.filter(makerspace_id=request.makerspace_id, subject_type__in=by_request,
-                                       subject_id=request.pk))
+    subjects = Q(subject_type__in=by_request, subject_id=request.pk)
     if by_row:
-        ids = list(RequesterAccountability.objects.filter(request=request).values_list("pk", flat=True))
-        rows += list(Payment.objects.filter(makerspace_id=request.makerspace_id, subject_type__in=by_row,
-                                            subject_id__in=ids))
-    return rows
+        ids = RequesterAccountability.objects.filter(request=request).values("pk")
+        subjects |= Q(subject_type__in=by_row, subject_id__in=ids)
+    rows = Payment.objects.filter(subjects, makerspace_id=request.makerspace_id).order_by("pk")
+    if lock:
+        rows = rows.select_for_update(of=("self",))
+    return list(rows)
 
 
 def _authorize(actor, request):
@@ -96,6 +100,7 @@ def waive_loan(request, actor, *, components=(), reason=""):
     from apps.tenant_migration.gate_runtime import assert_write_allowed
 
     assert_write_allowed(request.makerspace_id)
+    lock_makerspaces((request.makerspace_id,), role="write")
     request = HardwareRequest.objects.select_for_update().get(pk=request.pk)
     _authorize(actor, request)
     reason = (reason or "").strip()
@@ -109,11 +114,11 @@ def waive_loan(request, actor, *, components=(), reason=""):
     waiver = LoanFeeWaiver.objects.create(makerspace_id=request.makerspace_id, request=request,
                                           components=components, reason=reason[:500], created_by=actor)
     waived, cases = [], []
-    for payment in loan_charges(request, [WAIVER_SUBJECTS[key] for key in sorted(wanted)]):
+    for payment in loan_charges(request, [WAIVER_SUBJECTS[key] for key in sorted(wanted)], lock=True):
         if payment.status == Payment.Status.PENDING:
             waive(payment, actor)
             waived.append(payment.pk)
-        elif payment.status in (Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE):
+        elif payment.status in PAID_PAYMENT_STATUSES:
             case = open_waiver_case(payment, waiver, actor)
             if case is not None:
                 cases.append(case.pk)
@@ -132,6 +137,7 @@ def revoke_waiver(waiver, actor, *, reason=""):
     from apps.tenant_migration.gate_runtime import assert_write_allowed
 
     assert_write_allowed(waiver.makerspace_id)
+    lock_makerspaces((waiver.request.makerspace_id,), role="write")
     request = HardwareRequest.objects.select_for_update().get(pk=waiver.request_id)
     _authorize(actor, request)
     reason = (reason or "").strip()

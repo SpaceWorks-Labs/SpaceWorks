@@ -3,6 +3,7 @@ from django import forms
 from django.contrib import admin
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.http import Http404
 from unfold.admin import ModelAdmin
 
 from apps.audit import services as audit
@@ -20,6 +21,13 @@ from apps.payments.models import (
 )
 from apps.separability.tombstones import app_is_tombstoned
 from config.admin_access import SuperuserOnlyModelAdmin
+
+
+def _lock_settings_row(model, object_id):
+    try:
+        model.objects.select_for_update().get(pk=object_id)
+    except (model.DoesNotExist, ValidationError, ValueError) as exc:
+        raise Http404 from exc
 
 
 class MakerspacePaymentSettingsAdminForm(forms.ModelForm):
@@ -113,7 +121,7 @@ class MakerspacePaymentSettingsAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
             return super().changeform_view(request, object_id, form_url, extra_context)
         with transaction.atomic():
             # Hold the same settings-first lock across form validation and save.
-            self.model.objects.select_for_update().get(pk=object_id)
+            _lock_settings_row(self.model, object_id)
             return super().changeform_view(
                 request, object_id, form_url, extra_context
             )
@@ -216,7 +224,7 @@ class PlatformStripeConnectSettingsAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
             return super().changeform_view(request, object_id, form_url, extra_context)
         with transaction.atomic():
             # Hold the shared platform-first lock across form validation and save.
-            self.model.objects.select_for_update().get(pk=object_id)
+            _lock_settings_row(self.model, object_id)
             return super().changeform_view(
                 request, object_id, form_url, extra_context
             )

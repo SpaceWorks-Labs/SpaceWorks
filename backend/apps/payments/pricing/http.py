@@ -8,6 +8,7 @@ none of the named actions in is 404 unless the caller has standing there, then e
 
 from django.http import Http404
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.accounts import rbac
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.makerspaces.servability import servable_queryset
@@ -28,7 +29,7 @@ def space_for(actor, makerspace_id, *actions, lock=False, before=None):
     spaces = servable_queryset()
     allowed = spaces if scope is rbac.ALL else spaces.filter(pk__in=scope)
     if lock:
-        allowed = allowed.select_for_update()
+        allowed = lock_makerspace_rows((makerspace_id,), role="write", rows=allowed)
     space = allowed.filter(pk=makerspace_id).first()
     if space is None:
         hidden = spaces.filter(pk=makerspace_id).first()

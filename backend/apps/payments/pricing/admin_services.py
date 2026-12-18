@@ -19,6 +19,7 @@ from decimal import Decimal
 from django.db import transaction
 from rest_framework.exceptions import NotFound, PermissionDenied
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.payments.models_pricing import PriceOverride, PricingDefault, PricingDefaultLine
 from apps.payments.pricing import components as registry
@@ -31,11 +32,10 @@ LINE_FIELDS = ("amount", "cap", "grace_units", "billing_increment", "minimum")
 
 
 def _lock_space(makerspace):
-    from apps.makerspaces.models import Makerspace
     from apps.tenant_migration.gate_runtime import assert_write_allowed
 
     assert_write_allowed(makerspace.pk)
-    return Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+    return lock_makerspace(makerspace.pk, role="write")
 
 
 def setting_key(domain):

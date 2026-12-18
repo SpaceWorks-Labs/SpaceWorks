@@ -29,8 +29,7 @@ def close_binding_locked(*, makerspace_id, binding_kind=None, binding_uuid=None,
             continue
         row.terminal_financial_at, row.closure_reason_code = terminal_at, reason_code
         row.closure_operation_id = operation_id
-        days = 30 if row.purpose == "reimbursement_payee_document" else row.retention_days_snapshot
-        row.expires_at = terminal_at + timedelta(days=days)
+        row.expires_at = terminal_at + timedelta(days=row.retention_days_snapshot)
         row.version += 1
         row.save(update_fields=["terminal_financial_at", "closure_reason_code", "closure_operation_id",
                                 "expires_at", "version"])

@@ -13,7 +13,6 @@ The export is a READ of the ledger: it never writes money rows.
 """
 
 from dataclasses import dataclass
-from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from apps.makerspaces.local_time import local_day_bounds, to_local
@@ -78,7 +77,7 @@ def _counter_account(codes, row):
 
 def date_window(space, first, last):
     """UTC [start, end) covering the inclusive local dates `first`..`last`."""
-    return local_day_bounds(space, first)[0], local_day_bounds(space, last + timedelta(days=1))[0]
+    return local_day_bounds(space, first)[0], local_day_bounds(space, last)[1]
 
 
 def build_journal(space, first, last, currency=None):

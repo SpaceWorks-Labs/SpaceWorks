@@ -3,8 +3,11 @@ from decimal import Decimal, InvalidOperation
 import re
 from apps.payments.event_payouts.errors import require
 from apps.payments.event_payouts.validation import minor
+from apps.event_reimbursements.constants import TRAVEL_REIMBURSEMENT_CATEGORIES
 
-CATEGORIES = ("rail", "air", "bus", "ground_transport", "lodging")
+# The OpenAPI enum-name registry resolves this module attribute by dotted path.
+CATEGORIES = TRAVEL_REIMBURSEMENT_CATEGORIES
+
 VENUE_SOURCES = ("qr", "venue_station", "offline_sync")
 POLICY_FIELDS = frozenset({"enabled", "request_phase", "request_opens_at", "request_closes_at",
     "award_mode", "tier_rules", "allowed_categories", "exclusions", "min_distance_km",
@@ -89,12 +92,12 @@ def validate_policy(value, *, event):
                 "invalid_distance", status=400)
         value["min_distance_km"] = distance.quantize(Decimal("0.001"))
     if "allowed_categories" in value:
-        value["allowed_categories"] = identifiers(value["allowed_categories"], "|".join(CATEGORIES), 5)
+        value["allowed_categories"] = identifiers(value["allowed_categories"], "|".join(TRAVEL_REIMBURSEMENT_CATEGORIES), 5)
         require(bool(value["allowed_categories"]), "invalid_categories", status=400)
-        value["allowed_categories"] = [category for category in CATEGORIES if category in value["allowed_categories"]]
+        value["allowed_categories"] = [category for category in TRAVEL_REIMBURSEMENT_CATEGORIES if category in value["allowed_categories"]]
     if "exclusions" in value:
         value["exclusions"] = identifiers(value["exclusions"], r"[a-z][a-z0-9_]{0,31}", 30)
-        require(set(value["exclusions"]) <= set(CATEGORIES) | {"meals", "visa", "insurance", "baggage", "upgrades", "fees"},
+        require(set(value["exclusions"]) <= set(TRAVEL_REIMBURSEMENT_CATEGORIES) | {"meals", "visa", "insurance", "baggage", "upgrades", "fees"},
                 "invalid_exclusions", status=400)
     if "eligible_countries" in value:
         value["eligible_countries"] = identifiers(value["eligible_countries"], r"[A-Z]{2}")
@@ -109,7 +112,7 @@ def validate_policy(value, *, event):
     if "permitted_venue_sources" in value:
         value["permitted_venue_sources"] = identifiers(value["permitted_venue_sources"], "|".join(VENUE_SOURCES), 3)
     limits = value.get("category_limits", {})
-    require(isinstance(limits, dict) and not set(limits) - set(CATEGORIES), "invalid_category_limits", status=400)
+    require(isinstance(limits, dict) and not set(limits) - set(TRAVEL_REIMBURSEMENT_CATEGORIES), "invalid_category_limits", status=400)
     for limit in limits.values():
         minor(limit, zero=True)
     if "tier_rules" in value:

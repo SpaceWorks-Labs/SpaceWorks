@@ -15,7 +15,7 @@ from .award_models import GrantAward
 
 
 class ReimbursementView(PrivateView):
-    @extend_schema(tags=TAGS, parameters=[OpenApiParameter("creation_operation_id", UUID)],
+    @extend_schema(tags=TAGS, summary="Read my travel support", parameters=[OpenApiParameter("creation_operation_id", UUID)],
                    responses={200: reads.MemberSummary, **ERRORS})
     def get(self, request, makerspace_id, pk):
         event = member_event(request, pk, makerspace_id)
@@ -26,7 +26,7 @@ class ReimbursementView(PrivateView):
                 require(False, "invalid_operation_id", status=400)
         return Response(member_summary(event, request.user))
 
-    @extend_schema(tags=TAGS, parameters=IDEMPOTENCY, request=s.Command, responses={201: s.CommandResult, **ERRORS})
+    @extend_schema(tags=TAGS, summary="Create a travel support draft", parameters=IDEMPOTENCY, request=s.Command, responses={201: s.CommandResult, **ERRORS})
     def post(self, request, makerspace_id, pk):
         member_event(request, pk, makerspace_id)
         return Response(request_workflow.create_draft(event_id=pk, actor=request.user, request=request,
@@ -34,7 +34,7 @@ class ReimbursementView(PrivateView):
 
 
 class RequestSubmitView(PrivateView):
-    @extend_schema(tags=TAGS, parameters=IDEMPOTENCY, request=s.RequestSubmitCommand, responses={200: s.CommandResult, **ERRORS})
+    @extend_schema(tags=TAGS, summary="Submit a travel support request", parameters=IDEMPOTENCY, request=s.RequestSubmitCommand, responses={200: s.CommandResult, **ERRORS})
     def post(self, request, makerspace_id, pk):
         member_event(request, pk, makerspace_id)
         return Response(request_workflow.submit(event_id=pk, actor=request.user, request=request,
@@ -42,7 +42,7 @@ class RequestSubmitView(PrivateView):
 
 
 class RequestWithdrawView(PrivateView):
-    @extend_schema(tags=TAGS, parameters=IDEMPOTENCY, request=s.Command, responses={200: s.CommandResult, **ERRORS})
+    @extend_schema(tags=TAGS, summary="Withdraw a travel support request", parameters=IDEMPOTENCY, request=s.Command, responses={200: s.CommandResult, **ERRORS})
     def post(self, request, makerspace_id, pk):
         member_event(request, pk, makerspace_id, owner_lookup=lambda event:
             GrantRequest.objects.filter(event=event, member=request.user).exists())
@@ -50,7 +50,7 @@ class RequestWithdrawView(PrivateView):
 
 
 class AwardAcceptView(PrivateView):
-    @extend_schema(tags=TAGS, parameters=IDEMPOTENCY, request=s.AwardResponseCommand, responses={200: s.CommandResult, **ERRORS})
+    @extend_schema(tags=TAGS, summary="Accept a travel support award", parameters=IDEMPOTENCY, request=s.AwardResponseCommand, responses={200: s.CommandResult, **ERRORS})
     def post(self, request, makerspace_id, pk):
         member_event(request, pk, makerspace_id, owner_lookup=lambda event:
             GrantAward.objects.filter(request__event=event, request__member=request.user).exists())
@@ -59,7 +59,7 @@ class AwardAcceptView(PrivateView):
 
 
 class AwardDeclineView(PrivateView):
-    @extend_schema(tags=TAGS, parameters=IDEMPOTENCY, request=s.AwardResponseCommand, responses={200: s.CommandResult, **ERRORS})
+    @extend_schema(tags=TAGS, summary="Decline a travel support award", parameters=IDEMPOTENCY, request=s.AwardResponseCommand, responses={200: s.CommandResult, **ERRORS})
     def post(self, request, makerspace_id, pk):
         member_event(request, pk, makerspace_id, owner_lookup=lambda event:
             GrantAward.objects.filter(request__event=event, request__member=request.user).exists())
@@ -68,14 +68,14 @@ class AwardDeclineView(PrivateView):
 
 
 class ClaimView(PrivateView):
-    @extend_schema(tags=TAGS, responses={200: reads.ClaimFinanceDetail, **ERRORS})
+    @extend_schema(tags=TAGS, summary="Read my reimbursement claim", responses={200: reads.ClaimFinanceDetail, **ERRORS})
     def get(self, request, makerspace_id, pk):
         event = member_event(request, pk, makerspace_id, owner_lookup=lambda event:
             ReimbursementClaim.objects.filter(event=event, member=request.user).exists())
         row = get_object_or_404(ReimbursementClaim, event=event, member=request.user)
         return Response(claim_detail(row, owner=True))
 
-    @extend_schema(tags=TAGS, parameters=IDEMPOTENCY, request=s.ClaimDraftCommand, responses={200: s.CommandResult, **ERRORS})
+    @extend_schema(tags=TAGS, summary="Save a reimbursement claim draft", parameters=IDEMPOTENCY, request=s.ClaimDraftCommand, responses={200: s.CommandResult, **ERRORS})
     def put(self, request, makerspace_id, pk):
         # PUT also creates the first draft; its owner standing then comes from the award.
         member_event(request, pk, makerspace_id, owner_lookup=lambda event:
@@ -86,7 +86,7 @@ class ClaimView(PrivateView):
 
 
 class ClaimSubmitView(PrivateView):
-    @extend_schema(tags=TAGS, parameters=IDEMPOTENCY, request=s.ClaimSubmitCommand, responses={200: s.CommandResult, **ERRORS})
+    @extend_schema(tags=TAGS, summary="Submit a reimbursement claim", parameters=IDEMPOTENCY, request=s.ClaimSubmitCommand, responses={200: s.CommandResult, **ERRORS})
     def post(self, request, makerspace_id, pk):
         member_event(request, pk, makerspace_id, owner_lookup=lambda event:
             ReimbursementClaim.objects.filter(event=event, member=request.user).exists())
@@ -95,7 +95,7 @@ class ClaimSubmitView(PrivateView):
 
 
 class ClaimAppealView(PrivateView):
-    @extend_schema(tags=TAGS, parameters=IDEMPOTENCY, request=s.ClaimAppealCommand, responses={200: s.CommandResult, **ERRORS})
+    @extend_schema(tags=TAGS, summary="Appeal a reimbursement decision", parameters=IDEMPOTENCY, request=s.ClaimAppealCommand, responses={200: s.CommandResult, **ERRORS})
     def post(self, request, makerspace_id, pk):
         member_event(request, pk, makerspace_id, owner_lookup=lambda event:
             ReimbursementClaim.objects.filter(event=event, member=request.user).exists())

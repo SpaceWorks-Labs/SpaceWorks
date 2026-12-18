@@ -13,6 +13,7 @@ from django.utils import timezone
 from rest_framework.exceptions import APIException, NotFound
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspace
 from apps.payments.models import Payment, SettlementConfirmation
 
 
@@ -56,6 +57,8 @@ def _locked(actor, makerspace_id, confirmation_id):
     row = SettlementConfirmation.objects.filter(pk=confirmation_id, payment__makerspace_id=makerspace_id).first()
     if row is None:
         raise NotFound(gettext("Settlement confirmation not found."))
+    # Confirmation may issue a numbered receipt in the same transaction.
+    lock_makerspace(makerspace_id, role="write")
     payment = Payment.objects.select_for_update(of=("self",)).select_related("makerspace").get(pk=row.payment_id)
     from apps.payments.unit_payer_scope import payer_user_ids
 

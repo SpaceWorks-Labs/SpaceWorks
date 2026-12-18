@@ -9,13 +9,12 @@ then RefundCase.
 from apps.payments.models import RefundCase
 from apps.payments.refund_policy import area_for, refundable_balance
 from apps.payments.services_refund_cases import _active, _lock_payment, _notify, record_case
-
-SETTLED = ("paid_online", "paid_offline")
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 
 def open_waiver_case(payment, waiver, actor):
     locked = _lock_payment(payment.pk)
-    if locked.status not in SETTLED:
+    if locked.status not in PAID_PAYMENT_STATUSES:
         return None
     balance = refundable_balance(locked)
     if balance <= 0:

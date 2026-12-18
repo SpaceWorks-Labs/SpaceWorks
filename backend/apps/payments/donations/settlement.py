@@ -10,11 +10,12 @@ import logging
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from .gates import donation_write, require_fundraising_locked
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 logger = logging.getLogger(__name__)
-SETTLED = ("paid_online", "paid_offline")
 
 
 def after_settlement(payment):
@@ -50,10 +51,11 @@ def mark_gift(donation_id, status):
         if space_id is None:
             return None
         require_fundraising_locked(space_id, key=None)  # Core money received always settles.
-        donation = Donation.objects.select_for_update().select_related("makerspace").filter(pk=donation_id).first()
+        donation = (Donation.objects.select_related("makerspace").select_for_update(of=("self",))
+                    .filter(pk=donation_id, makerspace_id=space_id).first())
         if donation is None or donation.status != Donation.Status.PENDING:
             return donation
-        if status in SETTLED:
+        if status in PAID_PAYMENT_STATUSES:
             donation.status, donation.paid_at = Donation.Status.PAID, timezone.now()
             donation.save(update_fields=["status", "paid_at"])
             receipt = freeze(donation)
@@ -75,8 +77,9 @@ def mark_sponsorship(payment_id, charge_id, status):
     from apps.audit.models import AuditLog
 
     charge = SponsorshipCharge.objects.select_related("makerspace").filter(pk=charge_id).first()
-    if charge is not None and status in SETTLED:
+    if charge is not None and status in PAID_PAYMENT_STATUSES:
         require_fundraising_locked(charge.makerspace_id, key=None)
+        lock_makerspaces((charge.makerspace_id,), role="lock_only")
         charge = SponsorshipCharge.objects.select_for_update().filter(pk=charge_id, makerspace_id=charge.makerspace_id).first()
         if charge is None or AuditLog.objects.filter(
             makerspace_id=charge.makerspace_id, target_type=charge._meta.label_lower, target_id=str(charge_id),

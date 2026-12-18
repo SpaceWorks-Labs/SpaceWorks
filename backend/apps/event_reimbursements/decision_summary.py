@@ -1,22 +1,42 @@
 """Build the G1 closed core-evidence shape from locked, trusted domain records."""
 from datetime import timezone
+
+from django.db.models import Q
+
 from apps.payments.currencies import supported_minor_unit_exponent
 from apps.payments.event_payouts.errors import require
-from apps.payments.event_payouts.receipt_models import ReceiptUse
+from apps.payments.event_payouts.receipt_models import ReceiptAllocation, ReceiptUse
 
 
 def utc(value):
     return value.astimezone(timezone.utc).isoformat(timespec="microseconds" if value.microsecond else "seconds").replace("+00:00", "Z")
 
 
+def _receipt_evidence(claim, line_decisions):
+    if not line_decisions:
+        return {}, {}
+    digests = {row.line.receipt_hash for row in line_decisions}
+    uses = {row.sha256: row for row in ReceiptUse.objects.filter(makerspace_id=claim.event.makerspace_id, sha256__in=digests)}
+    require(uses.keys() == digests, "not_found", status=404)
+    matches = Q()
+    for row in line_decisions:
+        line = row.line
+        matches |= Q(receipt_use_id=uses[line.receipt_hash].pk, line_uuid=line.line_uuid, amount_minor=line.original_amount_minor)
+    key = ("receipt_use_id", "line_uuid", "amount_minor")
+    rows = ReceiptAllocation.objects.filter(matches, claim_uuid=claim.uuid).select_related("override").order_by(
+        *key, "-use_version").distinct(*key)
+    allocations = {(row.receipt_use_id, row.line_uuid, row.amount_minor): row for row in rows}
+    return uses, allocations
+
+
 def build(*, claim, decision, line_decisions, attendance, eligibility_revision):
     award = claim.award
+    uses, allocations = _receipt_evidence(claim, line_decisions)
     lines = []
     for row in line_decisions:
         line, asset = row.line, row.line.finance_asset
-        use = ReceiptUse.objects.get(makerspace_id=claim.event.makerspace_id, sha256=line.receipt_hash)
-        allocation = use.allocations.filter(claim_uuid=claim.uuid, line_uuid=line.line_uuid,
-            amount_minor=line.original_amount_minor).order_by("-use_version").first()
+        use = uses[line.receipt_hash]
+        allocation = allocations.get((use.pk, line.line_uuid, line.original_amount_minor))
         require(allocation is not None, "receipt_allocation_missing")
         override = allocation.override
         lines.append({"line_uuid": str(line.line_uuid), "category": line.category,
@@ -44,8 +64,9 @@ def build(*, claim, decision, line_decisions, attendance, eligibility_revision):
             # The frozen G1 shape carries only the per-category caps the decision applied.
             "rule_revision": award.rule_revision,
             "applied_rules": {"category_caps": dict(award.calculation_snapshot.get("category_caps", {}))}},
-        "totals": {"claimed_minor": decision.revision.total_minor, "eligible_minor": sum(l.converted_minor for l in
-            decision.revision.lines.all()), "approved_minor": decision.approved_total_minor}, "lines": lines,
+        "totals": {"claimed_minor": decision.revision.total_minor,
+            "eligible_minor": sum(line["converted_minor"] for line in lines),
+            "approved_minor": decision.approved_total_minor}, "lines": lines,
         "eligibility": {"registration_id": attendance["registration_id"], "attendance_revision": attendance["attendance_revision"],
             "checkin_event_id": decision.attendance_checkin_event_id, "correction_watermark": attendance["invalidated_through_checkin_id"],
             "attestation_uuid": attendance["attestation_uuid"], "project_snapshot_ref": str(decision.project_snapshot_ref)

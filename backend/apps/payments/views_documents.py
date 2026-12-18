@@ -21,6 +21,7 @@ from apps.payments.member_access import member_may_see_own_charges
 from apps.payments.member_scope import member_payment_queryset
 from apps.payments.models import PaymentDocument
 from apps.makerspaces.origin_scope import object_in_staff_origin_scope
+from apps.constants import PRIVATE_NO_STORE
 
 
 class PaymentDocumentSerializer(serializers.ModelSerializer):
@@ -151,5 +152,5 @@ class DocumentDownloadView(APIView):
             raise DocumentPdfUnavailable() from exc
         response = HttpResponse(payload, content_type="application/pdf")
         response["Content-Disposition"] = f'attachment; filename="payment-document-{document.pk}.pdf"'
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response

@@ -22,6 +22,7 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.makerspaces.platform import feature_enabled
+from apps.tenant_migration.gate_errors import SourceMigrationGateError
 
 from .errors import ShopRefused, out_of_stock
 from .gates import online_rail, require_feature, require_selling, write_allowed
@@ -75,10 +76,9 @@ def pickup_choice(space, data):
     if (data.get("pickup_at") or "space") != "event":
         return ShopOrder.Pickup.SPACE, None
     require_feature(space, "shop.event_pickup")
-    from apps.events.models import Event
+    from apps.events.website_visibility import public_events
 
-    event = Event.objects.filter(pk=data.get("pickup_event_id"), makerspace=space, status=Event.Status.PUBLISHED,
-                                 ends_at__gt=timezone.now()).first()
+    event = public_events(space).filter(pk=data.get("pickup_event_id"), ends_at__gt=timezone.now()).first()
     if event is None:
         raise ShopRefused("pickup_event_invalid", gettext("Choose one of this space's upcoming events."))
     return ShopOrder.Pickup.EVENT, event
@@ -189,7 +189,11 @@ def _place_online_order(space, buyer, data, key):
                     if shop_sellable(variant, bundles=basket.bundles) < _quantity:
                         raise OutOfStock(variant.pk, shop_sellable(variant, bundles=basket.bundles))
         except OutOfStock as exc:
-            raise out_of_stock(exc, basket.labels) from None
+            public_variant = next((variant for variant, _ in basket.items if variant.pk == exc.variant_id), None)
+            exact = (public_variant is not None and public_variant.product.show_exact_stock
+                     and feature_enabled(space, "shop.public_stock"))
+            raise out_of_stock(exc, basket.labels, disclose_count=exact,
+                               disclose_variant=public_variant is not None) from None
         payment = raise_charge(order, basket, actor=buyer.actor)
         audit.record(buyer.account, "shop.order_placed", makerspace=space, target=order, meta={
             "order_id": order.pk, "channel": "online", "total": str(order.amount_due), "currency": order.currency,
@@ -203,7 +207,7 @@ def _place_online_order(space, buyer, data, key):
     return order, payment
 
 
-def checkout_url(payment):
+def checkout_url(payment, *, propagate_gate_refusal=False):
     """The hosted checkout for the order's charge, or "" (pay at the desk; the debt is kept)."""
     from apps.payments.services import create_checkout_url
 
@@ -211,6 +215,10 @@ def checkout_url(payment):
         return ""
     try:
         return create_checkout_url(payment.pk) or ""
+    except SourceMigrationGateError:
+        if propagate_gate_refusal:
+            raise
     except Exception:  # noqa: BLE001 - a provider failure never loses the recorded order
-        logger.warning("shop_checkout_failed", extra={"payment_id": payment.pk})
-        return ""
+        pass
+    logger.warning("shop_checkout_failed", extra={"payment_id": payment.pk})
+    return ""

@@ -22,7 +22,6 @@ from urllib.parse import quote, urlencode
 
 from apps.payments.method_labels import razorpay_label
 from apps.payments.providers.base import (
-    RAZORPAY,
     CheckoutRequest,
     CheckoutResult,
     PaymentsUnavailable,
@@ -32,6 +31,7 @@ from apps.payments.providers.base import (
     WebhookEvent,
     WebhookVerificationError,
 )
+from apps.payments.constants import RAZORPAY
 
 logger = logging.getLogger(__name__)
 
@@ -248,17 +248,16 @@ class RazorpayProvider:
         if not signature:
             raise WebhookVerificationError("Missing Razorpay signature header.")
         expected = hmac.new(secret.encode(), payload, hashlib.sha256).hexdigest()
-        # compare_digest, not ==: a short-circuiting comparison leaks the correct prefix
-        # through timing, which is enough to forge a signature given enough attempts.
-        # Compared as bytes: on str arguments compare_digest raises TypeError for any
-        # non-ASCII header character, turning a forged signature into a 500 (and a retry).
+        # Compare bytes in constant time, including when a signature contains non-ASCII characters.
         if not hmac.compare_digest(expected.encode(), signature.encode("utf-8", "replace")):
             raise WebhookVerificationError("Razorpay signature mismatch.")
         try:
-            body = json.loads(payload.decode() or "{}")
-        except ValueError as exc:
+            return self._read_event(payload, headers)
+        except (AttributeError, OverflowError, TypeError, ValueError) as exc:
             raise WebhookVerificationError("Razorpay sent an unparseable body.") from exc
 
+    def _read_event(self, payload, headers):
+        body = json.loads(payload.decode() or "{}")
         event_type = body.get("event") or ""
         entities = body.get("payload") or {}
         link = (entities.get("payment_link") or {}).get("entity") or {}
@@ -266,17 +265,16 @@ class RazorpayProvider:
         order = (entities.get("order") or {}).get("entity") or {}
         refund = (entities.get("refund") or {}).get("entity") or {}
         dispute = (entities.get("dispute") or {}).get("entity") or {}
-
-        # Razorpay does not send a top-level event id, so the delivery id header is the
-        # idempotency anchor. Falling back to the entity id keeps the record unique per
-        # charge when a proxy strips the header, which is worse than the header but far
-        # better than treating every delivery as new.
+        metadata = link.get("notes") or payment.get("notes") or order.get("notes") or {}
+        if not isinstance(event_type, str) or not isinstance(metadata, dict):
+            raise ValueError("Expected a webhook event name and notes object.")
+        # Use the delivery header for deduplication, or fall back to the event type and entity id.
         event_id = (
             headers.get("X-Razorpay-Event-Id")
             or headers.get("HTTP_X_RAZORPAY_EVENT_ID")
             or f"{event_type}:{refund.get('id') or link.get('id') or payment.get('id') or order.get('id') or ''}"
         )
-        return WebhookEvent(
+        event = WebhookEvent(
             event_id=event_id,
             is_paid=event_type in PAID_EVENTS,
             is_failed=event_type == "payment.failed",
@@ -284,10 +282,11 @@ class RazorpayProvider:
             currency=payment.get("currency") or order.get("currency") or link.get("currency") or "",
             order_id=link.get("id") or order.get("id") or payment.get("order_id") or "",
             payment_id=payment.get("id") or refund.get("payment_id") or dispute.get("payment_id") or "",
-            metadata=link.get("notes") or payment.get("notes") or order.get("notes") or {},
+            metadata=metadata,
             refund_id=refund.get("id") or "",
             refund_status=REFUND_STATUSES.get(refund.get("status") or "", ""),
             refund_amount_minor=int(refund.get("amount") or 0),
+            refund_metadata=refund.get("notes") if isinstance(refund.get("notes"), dict) else None,
             method_label=razorpay_label(payment),
             dispute_id=dispute.get("id") or "",
             dispute_status=str(dispute.get("status") or event_type.rpartition(".")[2] or "")[:32],
@@ -295,3 +294,7 @@ class RazorpayProvider:
             dispute_amount_minor=int(dispute.get("amount") or 0),
             event_type=event_type, body_sha256=hashlib.sha256(payload).hexdigest(),
         )
+        if any(not isinstance(value, str) for value in
+               (event.event_id, event.order_id, event.payment_id, event.currency, event.refund_id, event.dispute_id)):
+            raise ValueError("Expected string identifiers and currency.")
+        return event

@@ -1,5 +1,6 @@
 from django.db import transaction
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from apps.payments import stripe_client
 from apps.payments.checkout_subject import require_payable_subject
@@ -42,6 +43,7 @@ def create_mobile_intent(payment_id, *, actor):
                 raise stripe_client.PaymentsUnavailable(
                     'Stripe Connect is not configured.'
                 )
+        lock_makerspaces((snapshot.makerspace_id,), role="write")
         merchant = (
             MakerspacePaymentSettings.objects.select_for_update()
             .filter(makerspace_id=snapshot.makerspace_id)
@@ -110,10 +112,12 @@ def create_mobile_intent(payment_id, *, actor):
         if payment.stripe_payment_intent_id is None:
             payment.online_rail = Payment.OnlineRail.NATIVE_PAYMENT_INTENT
             payment.stripe_payment_intent_id = intent_id
+            payment.stripe_checkout_session_expired_at = None
             payment.save(
                 update_fields=[
                     'online_rail',
                     'stripe_payment_intent_id',
+                    'stripe_checkout_session_expired_at',
                     'updated_at',
                 ]
             )

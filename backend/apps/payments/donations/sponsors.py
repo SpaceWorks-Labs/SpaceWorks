@@ -10,6 +10,7 @@ from django.db import transaction
 from django.utils import timezone
 from .gates import SPONSORS, DonationRefused, require_fundraising_locked
 
+from apps.core.lock_order import lock_related_makerspaces
 from apps.audit import services as audit
 
 from .models import Sponsor, SponsorEventLink, SponsorPerk, SponsorshipCharge, SponsorTier
@@ -49,7 +50,10 @@ def save_sponsor(space, *, actor, data, sponsor=None):
 @transaction.atomic
 def archive_sponsor(sponsor, *, actor, archived=True):
     require_fundraising_locked(sponsor.makerspace_id, SPONSORS)
-    sponsor = Sponsor.objects.select_for_update().select_related("makerspace").get(pk=sponsor.pk)
+    sponsor = lock_related_makerspaces(
+        Sponsor.objects.select_related('makerspace')
+        .filter(pk=sponsor.pk, makerspace_id=sponsor.makerspace_id), role="write", no_key=True,
+    ).select_for_update(of=('self',)).get()
     if (sponsor.archived_at is not None) == archived:  # flow audit FLOW-MONEY: a repeat archive/restore is a no-op (keeps the first stamp, one audit)
         return sponsor
     sponsor.archived_at = timezone.now() if archived else None
@@ -83,9 +87,6 @@ def copy_tier_perks(sponsor, *, actor):
 @transaction.atomic
 def save_perk(space, *, actor, data, perk=None):
     require_fundraising_locked(space, SPONSORS)
-    owner = data.get("sponsor") or data.get("tier") or (perk.sponsor if perk else None) or (perk.tier if perk else None)
-    if owner is None or owner.makerspace_id != space.pk:
-        raise DonationRefused(gettext("A perk belongs to one sponsor or one tier in this space."), "perk_owner_invalid")
     creating = perk is None
     if creating:
         perk = SponsorPerk(makerspace=space)
@@ -93,6 +94,9 @@ def save_perk(space, *, actor, data, perk=None):
         perk = SponsorPerk.objects.select_for_update().get(pk=perk.pk)
     for key, value in data.items():
         setattr(perk, key, value)
+    owner = perk.sponsor or perk.tier
+    if owner is None or (perk.sponsor_id and perk.tier_id) or owner.makerspace_id != space.pk:
+        raise DonationRefused(gettext("A perk belongs to one sponsor or one tier in this space."), "perk_owner_invalid")
     if creating:
         perk.save()
     else:

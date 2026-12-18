@@ -7,6 +7,7 @@ import logging
 from django.db import transaction
 
 from apps.accounts import rbac
+from apps.core.lock_order import lock_makerspace
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.platform import feature_enabled
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
@@ -36,8 +37,9 @@ def issue_missing_bills(*, makerspace_id=None, limit=200):
                 for pk in bounded.items(ids):
                     try:
                         with transaction.atomic():
+                            lock_makerspace(space.pk, role="write", no_key=True)
                             # Lock before checking pending: settlement may have won the race.
-                            payment = Payment.objects.select_for_update().get(pk=pk)
+                            payment = Payment.objects.select_for_update().get(pk=pk, makerspace=space)
                             if payment.status != "pending" or payment.documents.filter(kind="bill").exists():
                                 counts["skipped"] += 1
                                 continue

@@ -36,7 +36,9 @@ def _expire_appeal_locked(ctx, *, pool, award, claim, obligation, reservation, r
 
 
 def close_award_locked(ctx, *, pool, award, claim, reason):
-    if award.reason_code == "direct_booking":
+    from .direct_booking import is_direct_booking
+
+    if is_direct_booking(award):
         return False  # G12: booked travel is money already spent; only finance cancels it, by hand.
     reservation = BudgetReservation.objects.select_for_update().get(award=award, pool=pool)
     obligation = EventPayoutObligation.objects.select_for_update().filter(source_kind="event_reimbursement",

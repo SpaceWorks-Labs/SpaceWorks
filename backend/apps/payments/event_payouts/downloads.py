@@ -1,5 +1,6 @@
 """Finance-only originals, no reusable download URL or owner byte-read route."""
 from pathlib import PurePath
+from unicodedata import normalize
 from urllib.parse import quote
 from django.http import HttpResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404
@@ -14,6 +15,7 @@ from .attachment_policy import EXTENSION_MIMES, MIME_EXTENSIONS, PURPOSES
 from .attachment_storage import FinanceStorage, asset_bucket
 from .authority import authorize
 from .errors import require
+from apps.constants import PRIVATE_NO_STORE
 
 
 def authorized(request, *, makerspace_id, asset_id):
@@ -71,10 +73,13 @@ def response(*, request, makerspace_id, asset_id, storage=None):
         suffix = PurePath(name).suffix
         if EXTENSION_MIMES.get(suffix.lower()) != row.canonical_mime:
             name = (PurePath(name).stem or "finance-document") + extension
-        result["Content-Disposition"] = (
-            f"attachment; filename=finance-document{extension}; filename*=UTF-8''" + quote(name, safe="")
-        )
-    result["Cache-Control"] = "private, no-store"
+        disposition = f"attachment; filename=finance-document{extension}"
+        normalized = normalize("NFKC", name)
+        if (normalized.strip(" .") and name.isprintable() and normalized.isprintable()
+                and not any(char in normalized for char in "/\\:")):
+            disposition += "; filename*=UTF-8''" + quote(name, safe="")
+        result["Content-Disposition"] = disposition
+    result["Cache-Control"] = PRIVATE_NO_STORE
     result["X-Content-Type-Options"] = "nosniff"
     result["Content-Security-Policy"] = "sandbox; default-src 'none'"
     return result

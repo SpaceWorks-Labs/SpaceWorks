@@ -5,8 +5,6 @@ by someone who has read what it does, rather than by dropping a file into a dire
 """
 
 from apps.payments.providers.base import (  # noqa: F401  (re-exported for callers)
-    RAZORPAY,
-    STRIPE,
     CheckoutRequest,
     CheckoutResult,
     PaymentProvider,
@@ -18,6 +16,7 @@ from apps.payments.providers.base import (  # noqa: F401  (re-exported for calle
 )
 from apps.payments.providers.razorpay import RazorpayProvider
 from apps.payments.providers.stripe import StripeProvider
+from apps.payments.constants import RAZORPAY, STRIPE
 
 PROVIDERS = {
     STRIPE: StripeProvider(),

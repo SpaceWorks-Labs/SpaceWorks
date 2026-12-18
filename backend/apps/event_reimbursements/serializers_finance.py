@@ -105,11 +105,11 @@ class ClaimDecisionCommand(Command):
 class ClaimReviewCommand(s.Serializer):
     """OpenAPI uses a oneOf; runtime selects a closed variant before validation."""
     def to_internal_value(self, data):
-        target = {"recommend": ClaimRecommendationCommand, "decide": ClaimDecisionCommand}.get(
-            data.get("mode") if isinstance(data, dict) else None)
-        if target is None:
+        mode = data.get("mode") if isinstance(data, dict) else None
+        commands = {"recommend": ClaimRecommendationCommand, "decide": ClaimDecisionCommand}
+        if not isinstance(mode, str) or mode not in commands:
             raise s.ValidationError({"code": "review_mode_required"})
-        serializer = target(data=data)
+        serializer = commands[mode](data=data)
         serializer.is_valid(raise_exception=True)
         return serializer.validated_data
 

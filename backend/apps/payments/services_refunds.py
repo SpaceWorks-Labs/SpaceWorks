@@ -11,17 +11,17 @@ from django.utils import timezone
 from django.utils.translation import gettext
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspace, lock_makerspaces
 from apps.payments.exceptions_refunds import RefundCaseConflict, RefundNotAllowed, RefundProviderFailure
 from apps.payments.models import Payment, Refund
 from apps.payments.money import AmountNotCapturable, quantize_money, to_provider_minor_units
 from apps.payments.providers import PaymentsUnavailable, RefundRequest, get_provider
 from apps.payments.resolution import source_for_payment
-
+from apps.tenant_migration.gate_errors import SourceMigrationGateError
 logger = logging.getLogger(__name__)
 DISPATCH_LEASE = timedelta(minutes=5)
 # Stripe can prune idempotency keys after 24 hours. Stop automatic retries well before that.
 DISPATCH_RETRY_WINDOW = timedelta(hours=23)
-
 
 def refund_payment(payment, *, amount, reason, actor, idempotency_key=""):
     refund = _open_refund(payment, amount=amount, reason=reason, actor=actor, idempotency_key=idempotency_key)
@@ -29,7 +29,6 @@ def refund_payment(payment, *, amount, reason, actor, idempotency_key=""):
     if failed:
         raise RefundProviderFailure(refund)
     return refund
-
 
 def dispatch_refund(refund, *, actor, now=None):
     """Look up or send a provider refund outside row locks, then return (refund, failed)."""
@@ -71,17 +70,22 @@ def dispatch_refund(refund, *, actor, now=None):
     result, failed = sent
     if failed is None or (failed and last_attempt is not None):
         # Keep ambiguous outcomes pending and reserved so a new key cannot refund the same money.
-        refund = Refund.objects.select_related("payment__makerspace").get(pk=refund.pk)
-        audit.record(actor, "payment.refund_requested", makerspace=refund.payment.makerspace,
-                     target=refund.payment, meta={"payment_id": refund.payment_id, "refund_id": refund.pk,
-                                                  "amount": str(refund.amount), "outcome_unknown": True})
-        return refund, False
+        return _record_unknown_outcome(refund.pk, actor), False
     if failed:
         refund = settle_refund(refund, external_refund_id=None, status=Refund.Status.FAILED, actor=actor,
                                only_current_attempt=True)
     else:
         refund = settle_refund(refund, external_refund_id=result.refund_id, status=result.status, actor=actor)
     return refund, failed and refund.status == Refund.Status.FAILED
+
+
+def _record_unknown_outcome(refund_id, actor):
+    """An in-flight provider refund needs its receipt even if the tenant freezes."""
+    refund = Refund.objects.select_related("payment__makerspace").get(pk=refund_id)
+    audit.record(actor, "payment.refund_requested", makerspace=refund.payment.makerspace, target=refund.payment,
+                 meta={"payment_id": refund.payment_id, "refund_id": refund.pk,
+                       "amount": str(refund.amount), "outcome_unknown": True})
+    return refund
 
 
 def _open_refund(payment, *, amount, reason, actor, idempotency_key=""):
@@ -100,7 +104,9 @@ def _open_refund(payment, *, amount, reason, actor, idempotency_key=""):
     key_hash = sha256(key.encode()).hexdigest() if key else ""
     reason = (reason or "")[:255]
     with transaction.atomic():
-        locked = Payment.objects.select_for_update(of=("self",)).select_related("makerspace").get(pk=payment.pk)
+        lock_makerspaces((payment.makerspace_id,), role="write")
+        locked = (Payment.objects.select_for_update(of=("self",)).select_related("makerspace")
+                  .get(pk=payment.pk, makerspace_id=payment.makerspace_id))
         if key_hash:
             prior = locked.refunds.filter(request_key_hash=key_hash).first()
             if prior is not None:
@@ -120,10 +126,8 @@ def open_refund_locked(locked, *, amount, reason, actor, capture=None, request_k
     if capture is None and locked.status != Payment.Status.PAID_ONLINE:
         # Offline charges are refunded through the core manual receipt service;
         # a provider cannot send back money it did not collect.
-        raise RefundNotAllowed(
-            gettext("Only payments settled online can be refunded through the provider."),
-            "refund_not_online",
-        )
+        raise RefundNotAllowed(gettext("Only payments settled online can be refunded through the provider."),
+                               "refund_not_online")
     from apps.payments.refund_policy import capture_payment_key, precision_ok, refundable_balance
     if not precision_ok(amount, locked.currency):
         # Audit 0.12.0 C-2: JPY 0.50 passed the two-place check and was sent as 1 yen.
@@ -147,7 +151,6 @@ def open_refund_locked(locked, *, amount, reason, actor, capture=None, request_k
     if capture is None:
         void_exhausted_cases(locked, actor=actor)
     return refund
-
 
 def _minor(refund):
     try:
@@ -186,8 +189,8 @@ def _send_to_provider(refund, now):
         attempt_at = max(now, timezone.now())
         if refund.dispatch_attempted_at and attempt_at - refund.created_at >= DISPATCH_RETRY_WINDOW:
             return None
-        # Recheck the refund after lookup and validate the balance before recording a send.
         with transaction.atomic():
+            lock_makerspaces((payment.makerspace_id,), role="write")
             locked = Refund.objects.select_for_update().filter(
                 pk=refund.pk, dispatch_requested=True, status=Refund.Status.PENDING,
                 external_refund_id=refund.external_refund_id, dispatch_attempted_at=refund.dispatch_attempted_at,
@@ -198,7 +201,7 @@ def _send_to_provider(refund, now):
             locked.save(update_fields=["dispatch_attempted_at"])
         refund.dispatch_attempted_at = attempt_at
         return provider.create_refund(source, request), False
-    except (DatabaseError, ValidationError):
+    except (DatabaseError, ValidationError, SourceMigrationGateError):
         raise
     except Exception as exc:
         if outcome_unknown(exc):
@@ -244,15 +247,11 @@ def outcome_unknown(exc):
 
 
 def settle_refund(refund, *, external_refund_id, status, actor, only_current_attempt=False):
-    """Move a PENDING refund to its final state exactly once; later calls are no-ops.
-
-    Shared by the synchronous path and the webhook path so both write the same audit
-    entries with the same meta, whichever one gets there first.
-    """
+    """Settle a PENDING refund once, with the same receipt from dispatch or webhook."""
     from apps.payments.services_refund_cases import approved_cases_for_refund, mark_approval_failed, notify_approved
     with transaction.atomic():
-        Payment.objects.select_for_update().get(pk=refund.payment_id)
-        # Lock order Payment -> RefundCase -> Refund, as everywhere a case is touched.
+        space = lock_makerspace(refund.payment.makerspace_id, role="write")
+        Payment.objects.select_for_update().get(pk=refund.payment_id, makerspace=space)
         cases = approved_cases_for_refund(refund.pk)
         locked = Refund.objects.select_for_update(of=("self",)).select_related("payment__makerspace").get(pk=refund.pk)
         if only_current_attempt and (locked.dispatch_attempted_at != refund.dispatch_attempted_at
@@ -267,15 +266,15 @@ def settle_refund(refund, *, external_refund_id, status, actor, only_current_att
                 locked.save(update_fields=fields)
             return locked
         if status == Refund.Status.PENDING:
-            if fields:
-                locked.save(update_fields=fields)
+            if not fields:
+                return locked
+            locked.save(update_fields=fields)
             audit.record(
                 actor, "payment.refund_requested",
                 makerspace=locked.payment.makerspace, target=locked.payment,
                 meta={"payment_id": locked.payment_id, "refund_id": locked.pk, "amount": str(locked.amount)},
             )
-            if locked.external_refund_id:
-                notify_approved(cases)  # the provider accepted it; settlement follows by webhook
+            notify_approved(cases)  # the provider accepted it; settlement follows by webhook
             return locked
         locked.status = status
         locked.settled_at = timezone.now()

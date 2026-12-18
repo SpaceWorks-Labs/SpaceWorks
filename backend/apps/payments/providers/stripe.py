@@ -9,7 +9,6 @@ back in the generic shape.
 
 from apps.payments import stripe_client
 from apps.payments.providers.base import (
-    STRIPE,
     CheckoutRequest,
     CheckoutResult,
     PaymentsUnavailable,
@@ -19,6 +18,7 @@ from apps.payments.providers.base import (
     WebhookEvent,
     WebhookVerificationError,
 )
+from apps.payments.constants import STRIPE
 
 # Stripe refund statuses, normalised to the three the Refund row knows.
 REFUND_STATUSES = {

@@ -68,12 +68,12 @@ def frozen_tax(space, rows, total, currency):
     uniform = rates.pop() if len(rates) == 1 else 0
     taxable = sum((row["taxable"] for row in rows), Decimal("0"))
     tax = sum((row["tax"] for row in rows), Decimal("0"))
-    half = {"cgst", "sgst", "utgst"}
+    split_rates = {"cgst": uniform // 2, "sgst": uniform - uniform // 2, "utgst": uniform - uniform // 2}
     snapshot.update({
         "rate_bps": uniform, "inclusive": True, "entered_amount": str(q(total, currency)),
         "figures": {"gross": str(q(total, currency)), "taxable": str(taxable), "tax": str(tax), "components": [
             {"code": code, "label": label, "amount": str(amount),
-             "rate_bps": (uniform // 2 if code in half else uniform)} for code, (label, amount) in components.items()]},
+             "rate_bps": split_rates.get(code, uniform)} for code, (label, amount) in components.items()]},
         "lines": [{"hsn_code": row["hsn_code"], "rate_bps": row["rate_bps"], "taxable": str(row["taxable"]),
                    "tax": str(row["tax"])} for row in rows],
         "source": "shop_tax_classes",

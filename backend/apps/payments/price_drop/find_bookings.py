@@ -27,8 +27,11 @@ def find_bookings(makerspace, *, space_ids=None):
         payment = payments.get(booking.pk)
         if payment is None:
             continue
+        quote = booking_quote(booking)
+        if quote.currency.lower() != payment.currency:
+            continue
         before = frozen_total(payment)
-        after = booking_quote(booking).total
+        after = quote.total
         result = by_total(payment, f"booking:{booking.pk}", before=before, after=after)
         if result is None:
             continue

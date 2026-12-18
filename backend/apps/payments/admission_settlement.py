@@ -10,6 +10,7 @@ import logging
 from django.db import transaction
 
 from apps.payments.models import Payment
+from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES
 
 logger = logging.getLogger(__name__)
 
@@ -29,9 +30,7 @@ def resume_admission_after_settlement(payment):
 
         after_settlement(payment)
         return
-    if payment.subject_type != Payment.SubjectType.MEMBERSHIP_REQUEST or payment.status not in {
-        Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE, Payment.Status.WAIVED,
-    }:
+    if payment.subject_type != Payment.SubjectType.MEMBERSHIP_REQUEST or payment.status not in set(PAID_OR_WAIVED_PAYMENT_STATUSES):
         return
     payment_id = payment.pk
 
@@ -50,7 +49,7 @@ def resume_admission_after_settlement(payment):
 
 def _resume_event_order(payment):
     """Lane L6: a paid ticket order seats its attendees after the payment lock is released."""
-    if payment.status not in {Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE, Payment.Status.WAIVED}:
+    if payment.status not in set(PAID_OR_WAIVED_PAYMENT_STATUSES):
         return
     order_id = payment.subject_id
 

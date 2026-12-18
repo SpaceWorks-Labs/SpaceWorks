@@ -35,6 +35,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_audited_rows, lock_makerspaces
 from apps.makerspaces.local_time import local_now
 from apps.payments.exceptions_ledger import LedgerConflict
 from apps.payments.models_ledger_entries import LedgerEntry
@@ -100,24 +101,33 @@ def account_for(method):
     return LedgerEntry.Account.CASH if method == LedgerEntry.Method.CASH else LedgerEntry.Account.BANK
 
 
+def _existing_source(rows, amount, currency):
+    existing = rows.first()
+    if existing is not None and (existing.amount, existing.currency) != (amount, currency):
+        raise LedgerConflict(gettext("This source already has a different live ledger entry; void it first."),
+                             "ledger_source_conflict")
+    return existing
+
+
 @transaction.atomic
 def _record(kind, makerspace, domain, machine_type, amount, currency, method, reference, receipt, source_kind,
             source_id, actor, *, category, description, entry_date, counterparty, event):
     from apps.tenant_migration.gate_runtime import assert_write_allowed
 
     assert_write_allowed(makerspace.pk)
+    attach_receipt = receipt[0] is not None
+    lock_makerspaces((makerspace.pk,), role="write", serialize=attach_receipt)
     source_id = str(source_id or "")
     currency = (currency or "").lower()
     amount = Decimal(amount)
+    source_rows = LedgerEntry.objects.none()
     if source_id:
-        existing = LedgerEntry.objects.select_for_update().filter(
-            makerspace=makerspace, kind=kind, source_kind=source_kind, source_id=source_id,
-            voided_at__isnull=True).first()
-        if existing is not None:
-            if existing.amount == amount and existing.currency == currency:
-                return existing
-            raise LedgerConflict(gettext("This source already has a different live ledger entry; void it first."),
-                                 "ledger_source_conflict")
+        source_rows = LedgerEntry.objects.select_for_update().filter(
+            makerspace=makerspace, kind=kind, source_kind=source_kind, source_id=source_id, voided_at__isnull=True,
+        )
+    existing = _existing_source(source_rows, amount, currency)
+    if existing is not None:
+        return existing
     machine_type = _machine_type(machine_type)
     if machine_type is not None and domain != LedgerEntry.Domain.MACHINES:
         raise LedgerConflict(gettext("A machine type belongs on a machines entry."), "machine_type_invalid")
@@ -132,11 +142,15 @@ def _record(kind, makerspace, domain, machine_type, amount, currency, method, re
                 description=(description or "")[:300] or category.replace("_", " ").capitalize(),
                 counterparty=(counterparty or "")[:150],
                 reference=(reference or "")[:64], source_kind=source_kind, source_id=source_id,
-                receipt=_attach_receipt(*receipt), created_by=actor)
-    except ValidationError as exc:
-        raise LedgerConflict("; ".join(exc.messages), "ledger_entry_invalid")
-    except IntegrityError:
-        raise LedgerConflict(gettext("This source already has a live ledger entry."), "ledger_source_conflict")
+                receipt=_attach_receipt(*receipt) if attach_receipt else None, created_by=actor)
+    except (ValidationError, IntegrityError) as exc:
+        # Model validation or the unique constraint can observe a concurrent insert.
+        existing = _existing_source(source_rows, amount, currency)
+        if existing is not None:
+            return existing
+        if isinstance(exc, ValidationError):
+            raise LedgerConflict("; ".join(exc.messages), "ledger_entry_invalid") from exc
+        raise LedgerConflict(gettext("This source already has a live ledger entry."), "ledger_source_conflict") from exc
     if kind == LedgerEntry.Kind.EXPENSE:
         audit.record(actor, "ledger.expense_recorded", makerspace=makerspace, target=entry, meta={
             "domain": domain, "machine_type_id": entry.machine_type_id, "category": category,
@@ -171,7 +185,7 @@ def record_receipt(makerspace, domain, machine_type, amount, currency, method, r
 @transaction.atomic
 def void(entry, actor, reason):
     """Void a live entry with a reason. The row stays; it drops out of every total."""
-    entry = LedgerEntry.objects.select_for_update().get(pk=getattr(entry, "pk", entry))
+    entry = lock_audited_rows(LedgerEntry.objects.filter(pk=getattr(entry, "pk", entry)), role="write").get()
     if entry.voided_at is not None:
         raise LedgerConflict(gettext("This entry is already void."), "ledger_entry_voided")
     reason = (reason or "").strip()[:300]

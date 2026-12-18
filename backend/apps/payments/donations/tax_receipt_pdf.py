@@ -10,7 +10,9 @@ from decimal import Decimal
 from functools import partial
 from io import BytesIO
 
+from apps.accounts.pii_presentation import MASK
 from .tax_receipts import mask_pan, payment_for
+from apps.constants import PRIVATE_NO_STORE
 
 
 def returned_amount(donation):
@@ -77,7 +79,12 @@ def _render(donation, *, show_pan):
                   text(f"Received on {receipt.get('received_on', '')}", small), Spacer(1, 5 * mm)])
     detail = donation.tax_detail
     pan = (detail.pan if show_pan else mask_pan(detail.pan)) if detail else ""
-    rows = [("Received from", donation.donor_name), ("Address", detail.address if detail else "")]
+    donor_name = donation.donor_name
+    donor_address = detail.address if detail else ""
+    if not show_pan:
+        donor_name = MASK if donor_name else ""
+        donor_address = MASK if donor_address else ""
+    rows = [("Received from", donor_name), ("Address", donor_address)]
     rows += [("PAN", pan)] if pan else []
     rows += [("Amount", f"{donation.currency.upper()} {receipt.get('amount', donation.amount)}")]
     returned = returned_amount(donation)
@@ -116,5 +123,5 @@ def pdf_response(donation, *, show_pan=True):
     response = HttpResponse(render_tax_receipt(donation, show_pan=show_pan), content_type="application/pdf")
     number = (donation.tax_receipt or {}).get("number", f"donation-{donation.pk}").replace("/", "-")
     response["Content-Disposition"] = f'attachment; filename="{number}.pdf"'
-    response["Cache-Control"] = "private, no-store"
+    response["Cache-Control"] = PRIVATE_NO_STORE
     return response

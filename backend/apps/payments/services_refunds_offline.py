@@ -10,6 +10,7 @@ from rest_framework.exceptions import NotFound
 
 from apps.accounts import rbac
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspace_rows
 from apps.payments.exceptions_refunds import RefundCaseConflict, RefundNotAllowed
 from apps.payments.models import Payment, Refund
 from apps.payments.serializers_refunds_offline import PaymentOfflineRefundSerializer
@@ -38,6 +39,7 @@ def record_offline_refund(payment, *, amount, reason, receipt, actor, release_de
     })
     payload.is_valid(raise_exception=True)
     data = payload.validated_data
+    list(lock_makerspace_rows((payment.makerspace_id,), role="write").values_list("pk", flat=True))
     locked = (
         offline_refund_queryset(actor).select_for_update(of=("self",)).select_related("makerspace")
         .filter(pk=payment.pk, makerspace_id=payment.makerspace_id).first()
@@ -115,6 +117,7 @@ def amend_offline_refund(payment, *, refund_id, receipt, actor):
     from apps.payments.serializers_refunds_offline import ManualRefundReceiptSerializer
     payload = ManualRefundReceiptSerializer(data=receipt)
     payload.is_valid(raise_exception=True)
+    list(lock_makerspace_rows((payment.makerspace_id,), role="write").values_list("pk", flat=True))
     locked = offline_refund_queryset(actor).select_for_update().filter(
         pk=payment.pk, makerspace_id=payment.makerspace_id,
     ).first()

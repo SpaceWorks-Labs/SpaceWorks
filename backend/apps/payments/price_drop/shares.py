@@ -17,9 +17,9 @@ from decimal import Decimal
 from apps.payments.models import Payment
 from apps.payments.price_drop import SOURCES
 from apps.payments.refund_policy import refundable_balance, round_down
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 ZERO = Decimal("0")
-SETTLED = (Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE)
 
 
 @dataclass
@@ -52,7 +52,7 @@ class Affected:
 def settled_payments(makerspace, subject_type, subject_ids):
     """`{subject_id: Payment}` for the settled charges among `subject_ids`."""
     rows = Payment.objects.filter(makerspace=makerspace, subject_type=subject_type, subject_id__in=list(subject_ids),
-                                  status__in=SETTLED).prefetch_related("refund_cases")
+                                  status__in=PAID_PAYMENT_STATUSES).prefetch_related("refund_cases")
     return {row.subject_id: row for row in rows}
 
 

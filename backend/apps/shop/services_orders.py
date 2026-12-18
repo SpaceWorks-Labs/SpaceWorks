@@ -22,16 +22,21 @@ from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 
+from apps.core.lock_order import lock_related_makerspaces
 from apps.audit import services as audit
 
 from .errors import ShopRefused
 from .models import ShopCheckoutHold, ShopOrder, ShopSettings
+from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES
 
 
 def _locked(order):
     from .gates import write_allowed
 
-    locked = ShopOrder.objects.select_for_update().select_related("makerspace").get(pk=order.pk)
+    locked = lock_related_makerspaces(
+        ShopOrder.objects.select_related('makerspace')
+        .filter(pk=order.pk), role="write",
+    ).select_for_update(of=('self',)).get()
     write_allowed(locked.makerspace)
     return locked
 
@@ -118,15 +123,15 @@ def _close_unpaid(order, actor, reason):
     from apps.payments.reconciliation import cancel_pending
 
     from apps.payments.models import Payment
-    from .settlement import SETTLED, settle_locked
+    from .settlement import settle_locked
 
     payment = Payment.objects.select_for_update().filter(
         makerspace_id=order.makerspace_id, subject_type=Payment.SubjectType.SHOP_ORDER, subject_id=order.pk,
     ).first()
-    if payment is not None and payment.status not in SETTLED:
+    if payment is not None and payment.status not in PAID_OR_WAIVED_PAYMENT_STATUSES:
         payment = cancel_pending(makerspace=order.makerspace, subject_type=Payment.SubjectType.SHOP_ORDER,
                                  subject_id=order.pk, actor=actor)
-    if payment is not None and payment.status in SETTLED:
+    if payment is not None and payment.status in PAID_OR_WAIVED_PAYMENT_STATUSES:
         return settle_locked(order, actor=actor)  # the money arrived after all: sell instead
     release_shop_hold(order, ShopCheckoutHold.Reason.EXPIRED if reason == "expired"
                       else ShopCheckoutHold.Reason.CANCELLED)

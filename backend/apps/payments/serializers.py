@@ -9,6 +9,7 @@ from apps.payments.subjects import subject_label
 from apps.payments.serializers_reconciliation import refunded_total
 from apps.payments.serializers_refund_cases import MemberRefundCaseSerializer
 from apps.payments.serializers_l5 import OfflineCollectionSerializer
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 
 class MemberSettlementSerializer(serializers.Serializer):
@@ -81,7 +82,7 @@ class MemberPaymentSerializer(serializers.ModelSerializer):
 
     def get_refund_requestable(self, payment) -> bool:
         from apps.payments.models import Refund, RefundCase
-        if payment.status not in (Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE):
+        if payment.status not in PAID_PAYMENT_STATUSES:
             return False
         if payment.subject_type == Payment.SubjectType.LOAN_DEPOSIT:
             return False

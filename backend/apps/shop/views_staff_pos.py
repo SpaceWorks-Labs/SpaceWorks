@@ -47,7 +47,8 @@ def _member(space, member_id, actor=None):
 class ShopPosQuoteView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, request=ShopPosQuoteSerializer, responses={200: ShopQuoteSerializer, **ERRORS})
+    @extend_schema(tags=TAGS, summary="Quote a front-desk sale", request=ShopPosQuoteSerializer,
+                   responses={200: ShopQuoteSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         from .pricing import priced_basket, quote_payload
         space = staff_space(request.user, makerspace_id, SELL)
@@ -106,7 +107,8 @@ class ShopMemberLookupView(APIView):
 class ShopCashSessionListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, parameters=PAGE, responses={200: ShopCashSessionSerializer(many=True), **ERRORS})
+    @extend_schema(tags=TAGS, summary="List cash drawer sessions", parameters=PAGE,
+                   responses={200: ShopCashSessionSerializer(many=True), **ERRORS})
     def get(self, request, makerspace_id):
         space = require_feature(staff_space(request.user, makerspace_id, SELL), "shop.cash_up")
         rows = ShopCashSession.objects.filter(makerspace=space)
@@ -164,9 +166,13 @@ class ShopReportView(APIView):
     def get(self, request, makerspace_id):
         from apps.makerspaces.local_time import local_day_bounds
         from apps.operations.reports_shop import shop_summary
-        from django.utils.dateparse import parse_date
+        from datetime import date
+
         space = staff_space(request.user, makerspace_id, MANAGE)
-        start, end = (parse_date(request.query_params.get(key) or "") for key in ("from", "to"))
-        start = local_day_bounds(space, start)[0] if start else None
-        end = local_day_bounds(space, end)[1] if end else None
+        raw_start, raw_end = request.query_params.get("from"), request.query_params.get("to")
+        try:
+            start = local_day_bounds(space, date.fromisoformat(raw_start))[0] if raw_start else None
+            end = local_day_bounds(space, date.fromisoformat(raw_end))[1] if raw_end else None
+        except (ValueError, OverflowError):
+            return Response({"detail": gettext("Use YYYY-MM-DD."), "code": "invalid_date"}, status=400)
         return Response(ShopReportSerializer(shop_summary(space, start, end)).data)

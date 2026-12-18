@@ -13,6 +13,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.lock_order import lock_related_makerspaces
 from apps.accounts import rbac
 from apps.admin_api.permissions import active_user
 from apps.audit import services as audit
@@ -36,6 +37,7 @@ from apps.payments.models import (
     StripeConnectOAuthState,
 )
 from apps.payments.services import apply_connect_webhook_event
+from apps.space_controls.write_policy import ARCHIVED_SETTLEMENT, permitted
 from apps.payments.views import WEBHOOK_RESPONSES
 from apps.payments.stripe_client import (
     PaymentsUnavailable,
@@ -68,12 +70,15 @@ class StripeConnectCallbackView(APIView):
         raw_state = request.query_params.get("state", "")
         digest = state_digest(raw_state)
         with transaction.atomic():
-            oauth_state = (
-                StripeConnectOAuthState.objects.select_for_update()
-                .select_related("makerspace", "initiated_by")
-                .filter(state_digest=digest)
-                .first()
-            )
+            # Retire an outstanding state even if its space archived after issuance.
+            # The fresh servability check below still refuses the provider exchange.
+            with permitted({ARCHIVED_SETTLEMENT}):
+                oauth_state = (
+                    lock_related_makerspaces(
+                        StripeConnectOAuthState.objects.select_related("makerspace", "initiated_by")
+                        .filter(state_digest=digest), role="write",
+                    ).select_for_update(of=("self", "initiated_by")).first()
+                )
             if not (
                 oauth_state
                 and hmac.compare_digest(oauth_state.state_digest, digest)

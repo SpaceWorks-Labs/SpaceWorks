@@ -19,6 +19,7 @@ from apps.audit import services as audit
 from apps.payments.money import quantize_money
 
 from .models import Donation, DonationCampaign, DonationSettings
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 logger = logging.getLogger(__name__)
 
@@ -183,7 +184,7 @@ def cancel_gift(donation, *, actor, reason=""):
     if locked.status != Donation.Status.PENDING:
         raise DonationRefused(gettext("Only a gift waiting for payment can be cancelled."), "donation_not_pending")
     payment = cancel_pending(makerspace=locked.makerspace, subject_type="donation", subject_id=locked.pk, actor=actor)
-    if payment is not None and payment.status in ("paid_online", "paid_offline"):
+    if payment is not None and payment.status in PAID_PAYMENT_STATUSES:
         from apps.payments.models import RefundCase
         from apps.payments.services_refund_partial import add_due_share
         from .settlement import mark_gift

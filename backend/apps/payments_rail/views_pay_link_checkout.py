@@ -7,6 +7,7 @@ completion page, because an account-less payer has no member area to come back t
 from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
+from rest_framework.exceptions import NotFound
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -51,8 +52,8 @@ class PublicPayLinkCheckoutView(APIView):
 
         try:
             with tenant_write(payment.makerspace_id):
-                checkout_url = create_checkout_url(payment.pk, actor=link.created_by)
-        except PaymentSubjectCancelled:
+                checkout_url = create_checkout_url(payment.pk, actor=link.created_by, pay_link_token=token)
+        except (NotFound, PaymentSubjectCancelled):
             raise
         except PaymentSettlementPending:
             # An open offline claim or proposal: paying online too would pay twice.

@@ -3,6 +3,7 @@ from django.db.models import Q
 
 from apps.accounts import rbac
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspace
 from apps.payments.checkout_expiry import forget_closed_checkout
 from apps.payments.models import Payment
 from apps.payments.services_refund_webhooks import (  # noqa: F401  (_record_once re-exported)
@@ -18,6 +19,7 @@ from apps.payments.terminal_settlement import (
     handle_stripe_paid_after_terminal,
 )
 from apps.makerspaces.servability import is_servable
+from apps.space_controls.write_policy import ARCHIVED_SETTLEMENT, BOTH, permitted
 from apps.payments.method_labels import stripe_label
 from apps.payments.online_settlement import flag_terminal_capture, settle_capture
 
@@ -37,6 +39,7 @@ def _stripe_amount(obj, event_type):
     return (int(minor) if isinstance(minor, int) and not isinstance(minor, bool) else 0), str(currency).lower()
 
 
+@permitted(BOTH | {ARCHIVED_SETTLEMENT})
 def apply_webhook_event(
     makerspace,
     event,
@@ -89,6 +92,7 @@ def apply_webhook_event(
     if not session_id and not intent_id:
         return None
     with transaction.atomic():
+        lock_makerspace(makerspace.pk, role="write")
         identifiers = Q()
         if session_id:
             identifiers |= Q(stripe_checkout_session_id=session_id)
@@ -136,6 +140,7 @@ def apply_webhook_event(
                               event_id=event_id, minor=minor, currency=currency, method_label=stripe_label(obj))
 
 
+@permitted(BOTH | {ARCHIVED_SETTLEMENT})
 def apply_razorpay_webhook_event(makerspace, event):
     """Settle a VERIFIED Razorpay event. `event` is a providers.base.WebhookEvent.
 
@@ -167,6 +172,7 @@ def apply_razorpay_webhook_event(makerspace, event):
             identifiers |= Q(external_payment_id=event.payment_id)
         if not identifiers:
             return None
+        lock_makerspace(makerspace.pk, role="write")
         payment = (
             rbac.scope_notification_policy(Payment.objects.select_for_update(), makerspace_id=makerspace.pk)
             .filter(provider=Payment.Provider.RAZORPAY)

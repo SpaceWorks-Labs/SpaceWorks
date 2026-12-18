@@ -13,6 +13,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspace
 # Re-exported, not used here: tests and callers reach it through this barrel.
 from apps.makerspaces.platform import member_payment_return_url  # noqa: F401
 from apps.payments.models import Payment
@@ -49,6 +50,7 @@ def create_payment(
     # Lanes L18 and L22: a guest's donation or shop order and a sponsor organisation's payment belong to no account.
     if member is not None or subject_type not in Payment.ACCOUNTLESS_SUBJECT_TYPES:
         require_member_account(member)
+    lock_makerspace(makerspace.pk, role="write", no_key=True)
     # Tax is frozen once, here, the single seam every domain raises charges through. With
     # `billing.tax` off this returns the amount unchanged and no snapshot (release 1).
     # Lane L22: a shop order with per-product tax classes hands in its own frozen

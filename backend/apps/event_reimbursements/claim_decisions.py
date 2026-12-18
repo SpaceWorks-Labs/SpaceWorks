@@ -3,7 +3,6 @@ from datetime import timedelta
 from uuid import uuid4
 from django.utils import timezone
 from apps.payments.event_payouts.errors import require
-from .award_models import GrantAward
 from .budget_models import BudgetReservation
 from .budget_service import commit_locked
 from .claim_decision_models import ClaimDecision, ClaimLineDecision, ClaimAppeal
@@ -37,7 +36,7 @@ def decide(*, request, event_id, claim_id, data, correction=False):
         require(ctx.event.status != "cancelled", "event_cancelled")
         require(data["outcome"] in (*terminal, "returned_for_info") and
                 (not correction or data["outcome"] in terminal), "invalid_outcome", status=400)
-        lines = list(claim.current_revision.lines.order_by("line_uuid"))
+        lines = list(claim.current_revision.lines.select_related("finance_asset").order_by("line_uuid"))
         reservation = BudgetReservation.objects.select_for_update().get(award=award, pool=pool)
         attendance = evidence(claim=claim, programme=programme, enforce=data["outcome"] not in ("rejected", "returned_for_info"))
         require(data["eligibility_revision"] == attendance["attendance_revision"], "eligibility_changed")

@@ -4,6 +4,8 @@ The staff console needs a person label, the amounts in play and the exact versio
 command checks (pool, decision sequence, obligation, attendance). These are read-only additions to
 ``projections``: nothing here writes, and finance-only values stay finance-only.
 """
+from django.db.models import Exists, OuterRef, Subquery
+
 from apps.payments.event_payouts.errors import PayoutError
 
 REQUEST_DECIDABLE = ("requested", "waitlisted", "awarded")
@@ -44,8 +46,7 @@ def claim_extras(row, *, finance, detail):
     from .claim_decision_models import ClaimAppeal
     appeal = ClaimAppeal.objects.filter(claim=row, resolution_at__isnull=True).first() if finance else None
     value["appeal_statement"] = appeal.statement if appeal else None
-    value["review_lines"] = [_line(row, line, finance) for line in (revision.lines.select_related("finance_asset")
-                             .order_by("line_uuid") if revision else [])]
+    value["review_lines"] = [_line(line, finance) for line in _review_lines(row, revision)] if revision else []
     return value
 
 
@@ -60,16 +61,24 @@ def _attendance(row):
             "eligibility_revision": facts["attendance_revision"], "attendance_eligible": bool(facts["eligible"])}
 
 
-def _line(claim, line, finance):
+def _review_lines(claim, revision):
     from apps.payments.event_payouts.receipt_models import ReceiptUse
     from .claim_revision_models import ClaimLine
-    shared = (ClaimLine.objects.filter(receipt_hash=line.receipt_hash, revision__claim__event__makerspace_id=claim.event.makerspace_id)
-              .exclude(revision__claim=claim).exists())
-    use = ReceiptUse.objects.filter(makerspace_id=claim.event.makerspace_id, sha256=line.receipt_hash).first()
+
+    makerspace_id = claim.event.makerspace_id
+    other_lines = ClaimLine.objects.filter(receipt_hash=OuterRef("receipt_hash"),
+        revision__claim__event__makerspace_id=makerspace_id).exclude(revision__claim=claim)
+    receipt_use = ReceiptUse.objects.filter(makerspace_id=makerspace_id, sha256=OuterRef("receipt_hash"))
+    return revision.lines.annotate(duplicate_receipt=Exists(other_lines),
+        receipt_use_version=Subquery(receipt_use.values("version")[:1])).order_by("line_uuid")
+
+
+def _line(line, finance):
+    use_version = line.receipt_use_version
     value = {"line_uuid": str(line.line_uuid), "category": line.category, "original_amount_minor": line.original_amount_minor,
              "original_currency": line.original_currency, "converted_minor": line.converted_minor,
-             "receipt_present": bool(line.receipt_hash), "duplicate_receipt": shared,
-             "receipt_use_version": use.version if use else 1}
+             "receipt_present": bool(line.receipt_hash), "duplicate_receipt": line.duplicate_receipt,
+             "receipt_use_version": use_version if use_version is not None else 1}
     if finance:
         value.update(receipt_asset_id=line.finance_asset_id, vendor=line.vendor, description=line.description,
                      expense_date=line.expense_date, fx_rate=str(line.fx_rate))

@@ -7,6 +7,7 @@ from apps.integrations.notification_sources import NotificationSource, register_
 from apps.operations.notifications_p2 import body, direct_mail_unless_routed, fanout, revision, safe_notification, scoped, staff_link, template
 from .models import Payment, PaymentDocument, Refund
 from .notification_projections import payment_subject
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 PAYMENT_SOURCE = "payments.ledger"
 DOCUMENT_SOURCE = "payments.document"
@@ -48,7 +49,7 @@ def eligible(envelope):
         return False
     if envelope.event in OWNER_ONLY | {"charge_raised"} and payment.status != "pending":
         return False
-    if envelope.event in {"payment_received", "refund_issued"} and payment.status not in {"paid_online", "paid_offline"}:
+    if envelope.event in {"payment_received", "refund_issued"} and payment.status not in set(PAID_PAYMENT_STATUSES):
         return False
     refund = _refund(envelope, payment)
     if envelope.event == "refund_issued" and refund is None:

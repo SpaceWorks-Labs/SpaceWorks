@@ -115,7 +115,7 @@ class DonationExportView(APIView):
         rows = rows.filter(status=status) if status else rows
         rows = rows.filter(campaign_id=int(campaign)) if campaign.isdigit() else rows
         rows = list(rows[:20000])
-        payments = payments_by_gift(rows)
+        payments = payments_by_gift(rows, makerspace_id)
         table = [EXPORT_FIELDS] + [(
             gift.pk, gift.created_at.isoformat(), gift.paid_at.isoformat() if gift.paid_at else "", gift.status,
             gift.source, str(gift.amount), gift.currency, gift.campaign.name if gift.campaign_id else "",
@@ -149,7 +149,7 @@ class ReceiptReissueView(APIView):
                          target=donation, meta={"donation_id": donation.pk, "tax_receipt": bool(receipt)})
             notify_receipt(donation, marker=timezone.now().isoformat())
         return Response(DonationSerializer(donation, context={"request": request,
-                                                              "payments": payments_by_gift([donation])}).data)
+                                                              "payments": payments_by_gift([donation], makerspace_id)}).data)
 
 
 class GiftClaimDecisionView(APIView):
@@ -176,7 +176,7 @@ class GiftClaimDecisionView(APIView):
             raise NotFound({"detail": gettext("This gift has no open paid claim."), "code": "no_open_claim"})
         payload = ClaimDecisionSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
-        with tenant_write(makerspace_id, features=("billing.offline_claims",)):
+        with tenant_write(makerspace_id, features=("billing.offline_claims",), no_key=False):
             if self.confirm:
                 claim = offline_claims.confirm_claim(actor=request.user, makerspace_id=makerspace_id, claim_id=claim.pk)
             else:

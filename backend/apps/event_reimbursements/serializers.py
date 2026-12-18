@@ -93,11 +93,13 @@ class ReceiptUploadResult(s.Serializer):
     asset_id = s.IntegerField()
     generation = s.IntegerField()
     state = s.CharField()
-    upload = Upload()
+    upload = Upload(allow_null=True)
 
 
 class ReceiptCompleteResult(s.Serializer):
+    id = s.IntegerField()
     asset_id = s.IntegerField()
+    version = s.IntegerField()
     generation = s.IntegerField()
     state = s.CharField()
     status_url = s.CharField()

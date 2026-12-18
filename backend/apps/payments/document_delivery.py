@@ -6,12 +6,12 @@ from urllib.parse import urlencode
 from django.core import signing
 from django.urls import reverse
 from apps.integrations.notification_attachment_sources import DocumentDeliveryError
+from apps.payments.constants import MAX_BILLING_PDF_BYTES
 
 logger = logging.getLogger(__name__)
 DOWNLOAD_TTL = 300
 SALT = "payments.document.download.v1"
 DOCUMENT_KINDS = {"receipt", "credit_note", "bill"}
-MAX_PDF_BYTES = 5 * 1024 * 1024
 
 
 def attachment_references(envelope):
@@ -64,7 +64,7 @@ def render_attachment(reference, *, makerspace_id, recipient_id):
         raise DocumentDeliveryError("document_render_failed") from None
     if not isinstance(pdf, bytes):
         raise DocumentDeliveryError("document_render_failed")
-    if len(pdf) > MAX_PDF_BYTES:
+    if len(pdf) > MAX_BILLING_PDF_BYTES:
         raise DocumentDeliveryError("document_size_exceeded")
     if not pdf.startswith(b"%PDF-"):
         raise DocumentDeliveryError("document_render_failed")

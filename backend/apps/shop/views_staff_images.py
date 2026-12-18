@@ -47,7 +47,7 @@ def _reject(object_key, message):
 class ShopProductImageView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, request=PublicImageUploadRequestSerializer,
+    @extend_schema(tags=TAGS, summary="Get a product image upload URL", request=PublicImageUploadRequestSerializer,
                    responses={201: PublicImageUploadResponseSerializer, **ERRORS})
     def post(self, request, pk):
         product = product_for(request, pk, MANAGE)
@@ -63,7 +63,8 @@ class ShopProductImageView(APIView):
         return Response(PublicImageUploadResponseSerializer({"object_key": object_key, **upload}).data,
                         status=status.HTTP_201_CREATED)
 
-    @extend_schema(tags=TAGS, request=PublicImageAttachRequestSerializer, responses={200: ShopProductSerializer, **ERRORS})
+    @extend_schema(tags=TAGS, summary="Attach an uploaded product image", request=PublicImageAttachRequestSerializer,
+                   responses={200: ShopProductSerializer, **ERRORS})
     @transaction.atomic
     def put(self, request, pk):
         product = product_for(request, pk, MANAGE)
@@ -95,7 +96,8 @@ class ShopProductImageView(APIView):
                      meta={"product_id": product.pk})
         return Response(ShopProductSerializer(product, context={"request": request}).data)
 
-    @extend_schema(tags=TAGS, request=None, responses={200: ShopProductSerializer, **ERRORS})
+    @extend_schema(tags=TAGS, summary="Clear a product image", request=None,
+                   responses={200: ShopProductSerializer, **ERRORS})
     def delete(self, request, pk):
         product = product_for(request, pk, MANAGE)
         if product.image_key:

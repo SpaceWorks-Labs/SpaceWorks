@@ -144,6 +144,8 @@ class ShopStaffOrderSerializer(PiiMaskingSerializerMixin, serializers.ModelSeria
         return (order.buyer.email or "") if order.buyer_id else order.guest_email
 
     def get_payment_status(self, order) -> str:
+        if hasattr(order, "payment_status_for_list"):
+            return order.payment_status_for_list or "none"
         from .orders_core import order_payment
         payment = order_payment(order)
         return payment.status if payment else "none"

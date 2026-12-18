@@ -8,9 +8,11 @@ needs record_payment. The direct staff refund routes refuse these subjects
 
 from django.utils.translation import gettext
 from django.db import transaction
+from rest_framework.exceptions import NotFound
 
 from apps.payments.exceptions_refunds import RefundCaseConflict, RefundNotAllowed
 from .gates import DONATIONS, SPONSORS, require_fundraising_locked
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 CASE_ONLY_SUBJECTS = ("donation", "sponsorship")
 
@@ -23,6 +25,8 @@ def refuse_direct_refund(payment):
 
 @transaction.atomic
 def open_return_case(payment, *, actor, reason=""):
+    if payment is None:
+        raise NotFound(gettext("Payment not found."))
     from apps.payments.models import Payment, RefundCase
     from apps.payments.refund_policy import refundable_balance
     from apps.payments.services_refund_cases import _active, _lock_payment, _notify, record_case
@@ -32,7 +36,7 @@ def open_return_case(payment, *, actor, reason=""):
     locked = _lock_payment(payment.pk)
     if locked.subject_type not in CASE_ONLY_SUBJECTS:
         raise RefundNotAllowed(gettext("Not a gift or sponsor payment."), "refund_request_not_allowed")
-    if locked.status not in (Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE):
+    if locked.status not in PAID_PAYMENT_STATUSES:
         raise RefundNotAllowed(gettext("Only a received payment can be returned."), "refund_not_settled")
     if refundable_balance(locked) <= 0:
         raise RefundNotAllowed(gettext("This payment has already been returned in full."), "refund_exceeds_balance")

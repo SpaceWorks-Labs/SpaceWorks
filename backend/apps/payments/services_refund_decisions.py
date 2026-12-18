@@ -18,22 +18,26 @@ from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 from django.utils import timezone
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import NotFound, PermissionDenied
 
-from apps.accounts import rbac
+from apps.core.lock_order import lock_makerspace, lock_makerspaces
 from apps.payments.exceptions_refunds import RefundCaseConflict, RefundNotAllowed
 from apps.payments.models import Payment, RefundCase
 from apps.payments.price_drop.approval import is_difference_case, require_decider
-from apps.payments.reconciliation_authority import _require_subject_authority, may_record_cash
+from apps.payments.reconciliation_authority import may_record_cash
 from apps.payments.money import quantize_money
+from apps.payments.refund_case_access import visible_cases
 from apps.payments.refund_policy import case_capture, has_local_capture_rail, precision_ok, refundable_balance
 from apps.payments.services_refund_cases import _lock_payment, _notify, record_case
 
 
 def _lock_case(case, actor):
-    payment = _lock_payment(case.payment_id)
+    lock_makerspaces((case.payment.makerspace_id,), role="write", serialize=True)
+    payment = _lock_payment(case.payment_id, makerspace_id=case.payment.makerspace_id)
     locked = RefundCase.objects.select_for_update(of=("self",)).get(pk=case.pk)
     locked.payment = payment
+    if not visible_cases(actor, payment.makerspace_id).filter(pk=locked.pk).exists():
+        raise NotFound(gettext("Refund case not found."))
     require_decider(actor, payment, locked)
     if locked.status not in RefundCase.ACTIVE_STATUSES:
         raise RefundCaseConflict(gettext("This refund case is already closed."), "refund_case_closed", status=locked.status)
@@ -45,9 +49,10 @@ def _amount(raw, case, payment, balance):
         raw = min(case.due_amount, balance)
     try:
         amount = Decimal(str(raw))
+        valid = amount.is_finite() and amount > 0 and precision_ok(amount, payment.currency)
     except (InvalidOperation, TypeError, ValueError):
         raise RefundNotAllowed(gettext("Refund amount is invalid."), "refund_amount_invalid")
-    if amount <= 0 or not precision_ok(amount, payment.currency):
+    if not valid:
         raise RefundNotAllowed(gettext("Refund amount is invalid for this currency."), "refund_amount_invalid")
     if amount > balance:
         raise RefundCaseConflict(gettext("Refund exceeds the refundable balance."), "refund_exceeds_balance",
@@ -63,6 +68,8 @@ def approve_case(case, *, actor, amount=None, reason="", note="", receipt=None, 
     exhausted = False
     term_to_end = None
     with transaction.atomic():
+        # Cash approval can issue a numbered credit note under this same lock.
+        lock_makerspace(case.payment.makerspace_id, role="write")
         payment, locked = _lock_case(case, actor)
         if locked.area == RefundCase.Area.MEMBERSHIP and keep_membership is None:
             raise RefundNotAllowed(gettext("Choose whether to keep the membership when approving these refunds."),

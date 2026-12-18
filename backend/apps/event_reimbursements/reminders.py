@@ -1,5 +1,8 @@
 """Existing reminder sweep supplies deduplication and bounded due-time discovery."""
+from datetime import timedelta
+from django.db.models import F
 from django.utils import timezone
+from apps.integrations.recipients_owners import eligible_owner
 from apps.integrations.notify import NotificationResult
 from apps.operations.reminder_types import ReminderSource, ReminderSubject, ReminderMessage
 from .award_models import GrantAward
@@ -9,7 +12,7 @@ from .decision_summary import utc
 from apps.integrations.notification_money_timing import offsets as reminder_offsets
 
 
-def undiscovered(rows, *, space, award):
+def undiscovered(rows, *, space, award, offsets, due_field, activation_field):
     from django.db.models import Exists, OuterRef, Value, CharField
     from django.db.models.functions import Cast, Concat
     from apps.operations.models_reminders import ReminderSchedule
@@ -20,14 +23,13 @@ def undiscovered(rows, *, space, award):
         source="event_reimbursements.award_accept" if award else "event_reimbursements.claim_due")
     scheduled = scheduled.filter(subject__startswith=prefix) if award else scheduled.filter(subject=prefix)
     from django.db.models import Q
-    configured = reminder_offsets(space, "reimbursement.award_reminder" if award else "reimbursement.claim_reminder")
-    if not configured:
+    if not offsets:
         return rows.none()
     missing = Q()
-    for index, offset in enumerate(configured):
+    for index, offset in enumerate(offsets):
         name = "notice_offset_" + str(index)
         rows = rows.annotate(**{name: Exists(scheduled.filter(offset_seconds=offset))})
-        missing |= Q(**{name: False})
+        missing |= Q(**{name: False, f"{due_field}__gt": F(activation_field) - timedelta(seconds=offset)})
     return rows.filter(missing)
 
 
@@ -41,29 +43,28 @@ def claim_identity(row):
 
 def discover_awards(space, now, limit, local_tz):
     rows = GrantAward.objects.filter(request__event__makerspace=space, state="offered", accept_by__gt=now)
-    from datetime import timedelta
-    from django.db.models import F
     rows = rows.exclude(request__event__status="cancelled")
-    for row in undiscovered(rows, space=space, award=True).order_by("accept_by", "pk")[:min(limit, 100)]:
-        offsets = tuple(offset for offset in reminder_offsets(space, "reimbursement.award_reminder")
-                        if row.accept_by.timestamp() + offset > row.offered_at.timestamp())
-        if offsets:
-            yield ReminderSubject(award_identity(row), "award_accept", row.accept_by, offsets)
+    configured = reminder_offsets(space, "reimbursement.award_reminder")
+    candidates = undiscovered(rows, space=space, award=True, offsets=configured,
+                              due_field="accept_by", activation_field="offered_at")
+    for row in candidates.order_by("accept_by", "pk")[:min(limit, 100)]:
+        offsets = tuple(offset for offset in configured if row.accept_by + timedelta(seconds=offset) > row.offered_at)
+        yield ReminderSubject(award_identity(row), "award_accept", row.accept_by, offsets)
 
 
 def discover_claims(space, now, limit, local_tz):
-    from django.db.models import Case, When, F, DateTimeField
+    from django.db.models import Case, When, DateTimeField
     rows = ReimbursementClaim.objects.filter(event__makerspace=space, state__in=("draft", "open", "returned_for_info"))
     rows = rows.exclude(event__status="cancelled").annotate(due=Case(When(state="returned_for_info", then=F("info_due_at")),
         default=F("effective_due_at"), output_field=DateTimeField()), activation=Case(
             When(state="returned_for_info", then=F("current_decision__decided_at")), default=F("created_at"),
             output_field=DateTimeField())).filter(due__gt=now)
-    from datetime import timedelta
-    for row in undiscovered(rows, space=space, award=False).order_by("due", "pk")[:min(limit, 100)]:
-        offsets = tuple(offset for offset in reminder_offsets(space, "reimbursement.claim_reminder")
-                        if row.due.timestamp() + offset > row.activation.timestamp())
-        if offsets:
-            yield ReminderSubject(claim_identity(row), "claim_due", row.due, offsets)
+    configured = reminder_offsets(space, "reimbursement.claim_reminder")
+    candidates = undiscovered(rows, space=space, award=False, offsets=configured,
+                              due_field="due", activation_field="activation")
+    for row in candidates.order_by("due", "pk")[:min(limit, 100)]:
+        offsets = tuple(offset for offset in configured if row.due + timedelta(seconds=offset) > row.activation)
+        yield ReminderSubject(claim_identity(row), "claim_due", row.due, offsets)
 
 
 def resolve(space, schedule, now, *, award):
@@ -88,12 +89,10 @@ def resolve(space, schedule, now, *, award):
         activation = row.current_decision.decided_at if row.state == "returned_for_info" else row.created_at
     if event.status == "cancelled" or due != schedule.due_at or now >= due or schedule.offset_seconds not in offsets:
         return None
-    from datetime import timedelta
     if due + timedelta(seconds=schedule.offset_seconds) <= activation:
         return None
     from apps.makerspaces.platform import module_enabled
     from apps.makerspaces.servability import is_servable
-    from apps.notifications.inbox import eligible_owner
     owner_id = row.request.member_id if award else row.member_id
     return row if is_servable(space) and eligible_owner(space, owner_id) and all(
         module_enabled(space, key) for key in ("events", "event_reimbursements")) else None

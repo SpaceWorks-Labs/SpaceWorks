@@ -5,6 +5,7 @@ Held captures stay decidable whatever `billing.capture_flags` says now, because 
 receipt must always be releasable.
 """
 
+from django.db.models import F
 from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
@@ -71,7 +72,8 @@ class DisputeListView(APIView):
 
     @extend_schema(tags=["Payments"], summary="List payment disputes (chargebacks)",
                    description="Requires view_finance. A record only: disputes never cancel or refund anything.",
-                   parameters=[OpenApiParameter("status", OpenApiTypes.STR, enum=PaymentDispute.Status.values)],
+                   parameters=[OpenApiParameter("status", OpenApiTypes.STR, enum=PaymentDispute.Status.values),
+                               OpenApiParameter("page", OpenApiTypes.INT)],
                    responses={200: DisputePageSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         finance_space(request, makerspace_id, rbac.Action.VIEW_FINANCE, "billing.disputes")
@@ -79,6 +81,8 @@ class DisputeListView(APIView):
             makerspace_id=makerspace_id).select_related("payment")
         if request.query_params.get("status") in PaymentDispute.Status.values:
             rows = rows.filter(status=request.query_params["status"])
+        if request.query_params.get("status") == PaymentDispute.Status.OPEN:
+            rows = rows.order_by(F("evidence_due_at").asc(nulls_last=True), "pk")
         pager = StaffListPagination()
         from apps.payments.serializers_l5 import DisputeSerializer
         return pager.get_paginated_response(DisputeSerializer(pager.paginate_queryset(rows, request, view=self),

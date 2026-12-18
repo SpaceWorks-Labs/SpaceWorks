@@ -10,6 +10,7 @@ from decimal import Decimal
 from django.db import transaction
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
+from apps.core.lock_order import lock_makerspaces
 from apps.payments.money_fields import MoneyField
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -90,6 +91,7 @@ class EventMoneySettingsView(APIView):
         values = EventMoneySettingsInput(data=request.data)
         values.is_valid(raise_exception=True)
         data = values.validated_data
+        lock_makerspaces((space.pk,), role="write")
         row = EventMoneySettings.objects.select_for_update().filter(makerspace=space).first()
         require((row.version if row else 0) == data["expected_version"], "stale_version")
         row = row or EventMoneySettings(makerspace=space, version=0)

@@ -27,6 +27,7 @@ from apps.payments.reconciliation import with_refunds
 from apps.payments.serializers_l5 import ClaimPageSerializer, DecisionNoteSerializer, StaffClaimSerializer
 from apps.payments.serializers_reconciliation import PaymentReconciliationSerializer
 from apps.payments.subjects import resolve_subject_labels
+from apps.payments.unit_payer_scope import narrow_payments
 from apps.payments.views_pay_links import PayLinkCreateSerializer, PayLinkSerializer
 
 ERRORS = {code: OpenApiResponse(ErrorSerializer) for code in (400, 401, 403, 404, 409)}
@@ -133,7 +134,8 @@ class AreaClaimListView(APIView):
         space = _space(request, makerspace_id)
         require_capability(space, "billing.offline_claims")
         area = request.query_params.get("area")
-        mine = area_queue.area_payments(request.user, space.pk, area=area if area in area_queue.AREAS else None).values("pk")
+        mine = area_queue.area_payments(request.user, space.pk, area=area if area in area_queue.AREAS else None)
+        mine = narrow_payments(mine, request.user, space.pk, rbac.Action.RECORD_PAYMENT).values("pk")
         rows = PaymentClaim.objects.filter(makerspace_id=space.pk, payment__in=mine).select_related("payment")
         status = request.query_params.get("status")
         rows = rows.filter(status=status) if status in PaymentClaim.Status.values else rows.filter(

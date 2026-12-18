@@ -32,12 +32,12 @@ def _text(value):
     return "" if value is None else str(value)
 
 
-def payments_by_gift(rows):
+def payments_by_gift(rows, makerspace_id):
     from apps.payments.models import Payment
 
     ids = [row.pk for row in rows]
-    return {payment.subject_id: payment for payment in Payment.objects.filter(subject_type="donation",
-                                                                               subject_id__in=ids)}
+    return {payment.subject_id: payment for payment in Payment.objects.filter(
+        makerspace_id=makerspace_id, subject_type=Payment.SubjectType.DONATION, subject_id__in=ids)}
 
 
 def claims_by_gift(payments):
@@ -110,7 +110,7 @@ class CampaignListView(APIView):
         payload = s.CampaignSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         from apps.managed_hosting.extra_quotas import check_extra_quota_locked
-        with tenant_write(space.pk):
+        with tenant_write(space.pk, no_key=False):
             check_extra_quota_locked(space, "donation_campaigns")  # decision 284: typed 409; gifts to existing ones never read it
             row = payload.save(makerspace=space, currency=space_currency(space), created_by=request.user)
             audit.record(request.user, "donation.campaign_created", makerspace=space, target=row,
@@ -157,7 +157,7 @@ class DonationListView(APIView):
         if str(request.query_params.get("campaign") or "").isdigit():
             rows = rows.filter(campaign_id=int(request.query_params["campaign"]))
         rows = list(rows[:500])
-        payments = payments_by_gift(rows)
+        payments = payments_by_gift(rows, makerspace_id)
         context = {"request": request, "payments": payments, "claims": claims_by_gift(payments)}
         return Response(s.DonationSerializer(rows, many=True, context=context).data)
 
@@ -176,7 +176,7 @@ class DonationListView(APIView):
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
         tax = clean_request(space, data)
-        with tax_key(space, tax), tenant_write(space.pk, money=True, tax=tax) as space:
+        with tax_key(space, tax), tenant_write(space.pk, money=True, tax=tax, no_key=False) as space:
             from apps.makerspaces.anonymous_requesters import get_or_create_anonymous_requester
 
             donor = Donor(account=None, name=data["donor_name"].strip(), email=data["donor_email"].strip().lower(),
@@ -185,7 +185,7 @@ class DonationListView(APIView):
                                         settlement=data["settlement"], campaign=open_campaign(
                                             space, data["campaign"], staff=True), note=data["note"],
                                         tax=tax, recognize=data["recognize_publicly"])
-        context = {"request": request, "payments": payments_by_gift([donation])}
+        context = {"request": request, "payments": payments_by_gift([donation], makerspace_id)}
         return Response(s.DonationSerializer(donation, context=context).data, status=201)
 
 
@@ -216,7 +216,7 @@ class DonationActionView(APIView):
         if self.action == "cancel" and donation.status == Donation.Status.PAID:
             return Response({"detail": gettext("This gift has already been paid."), "code": "donation_already_paid"},
                             status=409)
-        context = {"request": request, "payments": payments_by_gift([donation])}
+        context = {"request": request, "payments": payments_by_gift([donation], makerspace_id)}
         return Response(s.DonationSerializer(donation, context=context).data)
 
 
@@ -224,7 +224,7 @@ class StaffTaxReceiptView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=TAG, summary="Download a gift's 80G receipt (PDF)",
-                   description="The PAN is printed masked for a superadmin without a PII window.",
+                   description="Donor identity fields are masked for a superadmin without a PII window.",
                    responses={(200, "application/pdf"): OpenApiResponse(OpenApiTypes.BINARY), **ERRORS})
     def get(self, request, makerspace_id, pk):
         from apps.accounts.pii_presentation import pii_visible

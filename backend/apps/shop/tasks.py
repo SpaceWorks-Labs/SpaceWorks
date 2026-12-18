@@ -13,13 +13,15 @@ import logging
 from datetime import timedelta
 
 from celery import shared_task
-from django.db.models import CharField, Exists, F, OuterRef
-from django.db.models.functions import Cast
+from django.db import transaction
+from django.db.models import Case, CharField, DurationField, Exists, ExpressionWrapper, OuterRef, When
+from django.db.models.functions import Cast, Coalesce
 from django.utils import timezone
 
 from apps.operations.cloud_jobs import bounded
 
 from .models import ShopOrder, ShopSettings
+from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES
 
 logger = logging.getLogger(__name__)
 
@@ -53,32 +55,44 @@ def due_lapses(limit):
 def missed_settlements(limit):
     from apps.payments.models import Payment
 
-    from .settlement import SETTLED
 
-    paid = Payment.objects.filter(subject_type="shop_order", status__in=SETTLED).values("subject_id")
+    paid = Payment.objects.filter(subject_type="shop_order", status__in=PAID_OR_WAIVED_PAYMENT_STATUSES).values("subject_id")
     rows = _live(ShopOrder.objects.filter(status__in=ShopOrder.OPEN_STATUSES, pk__in=paid))
     return list(_without_recent_failure(rows, "settle").order_by("pk").values_list("pk", flat=True)[:limit])
 
 
 def due_reminders(limit):
-    return list(_live(ShopOrder.objects.filter(status__in=ShopOrder.PAID_STATUSES, paid_at__isnull=False,
-                                               reminders_sent__lt=2))
-                .order_by("paid_at").values_list("pk", flat=True)[:limit])
+    defaults = ShopSettings()
+    days = Case(
+        When(reminders_sent=0, then=Coalesce("makerspace__shop_settings__first_reminder_days", defaults.first_reminder_days)),
+        default=Coalesce("makerspace__shop_settings__second_reminder_days", defaults.second_reminder_days),
+    )
+    delay = ExpressionWrapper(days * timedelta(days=1), output_field=DurationField())
+    rows = _live(ShopOrder.objects.filter(status__in=ShopOrder.PAID_STATUSES, reminders_sent__lt=2,
+                                          paid_at__lte=timezone.now() - delay))
+    return list(_without_recent_failure(rows, "remind").order_by("paid_at", "pk").values_list("pk", flat=True)[:limit])
 
 
+@transaction.atomic
 def remind(order_id):
+    from apps.core.lock_order import lock_related_makerspaces
+
     from .notices import buyer_notice
 
-    order = ShopOrder.objects.select_related("makerspace").get(pk=order_id)
+    rows = _live(ShopOrder.objects.select_related("makerspace").filter(
+        pk=order_id, status__in=ShopOrder.PAID_STATUSES, paid_at__isnull=False, reminders_sent__lt=2,
+    ))
+    order = lock_related_makerspaces(rows, role="write").select_for_update(of=("self",)).first()
+    if order is None:
+        return False
     row = ShopSettings.for_makerspace(order.makerspace)
     days = (row.first_reminder_days, row.second_reminder_days)[order.reminders_sent]
     if timezone.now() < order.paid_at + timedelta(days=days):
         return False
-    stamped = ShopOrder.objects.filter(pk=order.pk, reminders_sent=order.reminders_sent).update(
-        reminders_sent=F("reminders_sent") + 1)
-    if stamped:
-        buyer_notice(order, "shop_order_reminder", marker=f"reminder-{order.reminders_sent + 1}")
-    return bool(stamped)
+    order.reminders_sent += 1
+    order.save(update_fields=["reminders_sent"])
+    buyer_notice(order, "shop_order_reminder", marker=f"reminder-{order.reminders_sent}")
+    return True
 
 
 @shared_task

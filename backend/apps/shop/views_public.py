@@ -32,14 +32,16 @@ class _Public(APIView):
 
 
 class PublicShopView(_Public):
-    @extend_schema(tags=TAGS, auth=[], responses={200: ShopSummarySerializer, **ERRORS})
+    @extend_schema(tags=TAGS, summary="Read the shop's policy and pickup options", auth=[],
+                   responses={200: ShopSummarySerializer, **ERRORS})
     def get(self, request, makerspace_slug):
         from .public import shop_summary
         return Response(ShopSummarySerializer(shop_summary(public_space(makerspace_slug))).data)
 
 
 class PublicProductListView(_Public):
-    @extend_schema(tags=TAGS, auth=[], parameters=PAGE, responses={200: ShopPublicProductSerializer(many=True), **ERRORS})
+    @extend_schema(tags=TAGS, summary="Browse products in the shop", auth=[], parameters=PAGE,
+                   responses={200: ShopPublicProductSerializer(many=True), **ERRORS})
     def get(self, request, makerspace_slug):
         from .public import product_payload, public_products
         space = public_space(makerspace_slug)
@@ -53,7 +55,8 @@ class PublicProductListView(_Public):
 
 
 class PublicProductDetailView(_Public):
-    @extend_schema(tags=TAGS, auth=[], responses={200: ShopPublicProductSerializer, **ERRORS})
+    @extend_schema(tags=TAGS, summary="Read a product and its variants", auth=[],
+                   responses={200: ShopPublicProductSerializer, **ERRORS})
     def get(self, request, makerspace_slug, product_slug):
         from .public import product_payload, public_products
         space = public_space(makerspace_slug)

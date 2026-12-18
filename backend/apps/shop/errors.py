@@ -38,9 +38,10 @@ class ShopQuoteChargesOff(ChargesOff):
     message = gettext_lazy("This shop is not taking orders right now.")
 
 
-def out_of_stock(error, labels=None):
-    """An availability `OutOfStock` as a typed 409 naming the variant and what is left."""
+def out_of_stock(error, labels=None, *, disclose_count=True, disclose_variant=True):
+    """Translate an availability refusal under the caller's stock visibility rules."""
     variant_id = getattr(error, "variant_id", None)
     label = (labels or {}).get(variant_id, "An item")
     return ShopRefused("out_of_stock", gettext("%(label)s does not have enough stock left.") % {"label": label},
-                       variant_id=variant_id, available=getattr(error, "available", 0))
+                       variant_id=variant_id if disclose_variant else None,
+                       available=getattr(error, "available", 0) if disclose_count else None)

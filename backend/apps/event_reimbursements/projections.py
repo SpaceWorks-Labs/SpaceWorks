@@ -46,9 +46,8 @@ def request_detail(row, *, sensitive=False, screening=False):
             distance_km=str(row.distance_km) if row.distance_km is not None else None, reason=row.reason)
     if screening:
         from .pools import read_pool
-        award_row = GrantAward.objects.filter(request=row).select_related("pool").first()
-        pool = award_row.pool if award_row else read_pool(row.programme, row.kind)  # G14
-        award = GrantAward.objects.filter(request=row).first()
+        award = GrantAward.objects.filter(request=row).select_related("pool").first()
+        pool = award.pool if award else read_pool(row.programme, row.kind)  # G14
         value.update(budget={"pool_id": pool.pk, "pool_version": pool.version,
             "available_minor": pool.total_minor - pool.reserved_minor - pool.committed_minor},
             award=award_detail(award) if award else None)
@@ -98,7 +97,8 @@ def claim_detail(row, *, owner=False, finance=False, detail=True):
         value["draft"] = owner_draft(row) if owner else None
         value["revisions"] = [{"id": revision.pk, "revision": revision.revision, "submitted_at": revision.submitted_at,
             "currency": revision.currency, "total_minor": revision.total_minor,
-            "lines": [line_detail(line) for line in revision.lines.order_by("line_uuid")]} for revision in row.revisions.order_by("revision")]
+            "lines": [line_detail(line) for line in revision.lines.select_related("finance_asset").order_by("line_uuid")]}
+            for revision in row.revisions.order_by("revision")]
         value["decisions"] = [{"id": d.pk, "sequence": d.sequence, "outcome": d.outcome,
             "approved_total_minor": d.approved_total_minor, "currency": d.currency, "reason_code": d.reason_code,
             "reason": d.reason, "decided_at": d.decided_at, "lines": [{"line_uuid": str(l.line.line_uuid),
@@ -162,6 +162,7 @@ def member_actions(event, programme, row, award, claim, available):
     """The owner's next steps the member page offers (decision 296): submit/withdraw a request, start a claim."""
     from .accepted_policy import claim_due
     from .attendance import participating
+    from .direct_booking import is_direct_booking
     now, actions = timezone.now(), []
     window = (programme is not None and programme.request_phase in ("after_acceptance", "both")
               and (programme.request_opens_at is None or programme.request_opens_at <= now)
@@ -171,7 +172,7 @@ def member_actions(event, programme, row, award, claim, available):
     if row is not None and row.state in ("draft", "requested", "waitlisted"):
         actions.append("withdraw_request")
     due = claim_due(award, programme) if award is not None and programme is not None else None
-    if (award is not None and claim is None and award.state in ("accepted", "closed") and award.reason_code != "direct_booking"
+    if (award is not None and claim is None and award.state in ("accepted", "closed") and not is_direct_booking(award)
             and event.ends_at <= now and event.status != "cancelled" and due is not None and now < due
             and participating(award.request)):
         actions.append("create_claim")

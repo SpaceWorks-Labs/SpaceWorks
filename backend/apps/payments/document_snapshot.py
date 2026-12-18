@@ -6,6 +6,7 @@ from django.utils.translation import gettext
 
 from apps.makerspaces.platform import member_payment_return_url
 from apps.makerspaces.theme_validation import HEX_COLOR
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 DEFAULT_ACCENT = "#FF7447"
 
@@ -45,7 +46,7 @@ def bill_tax_note(payment):
 
 def payment_navigation(payment):
     url = member_payment_return_url(payment.via_makerspace or payment.makerspace)
-    return url if url.endswith("/archived") else url.rstrip("/") + "/payments"
+    return url if not url or url.endswith("/archived") else url.rstrip("/") + "/payments"
 
 
 def local_date(document, value):
@@ -69,7 +70,7 @@ def bill_status(document):
     status = getattr(document, "live_payment_status", None)
     if status is None:
         status = Payment.objects.values_list("status", flat=True).get(pk=document.payment_id)
-    if status in ("paid_online", "paid_offline"):
+    if status in PAID_PAYMENT_STATUSES:
         if hasattr(document, "live_receipt_number"):
             number = document.live_receipt_number
         else:

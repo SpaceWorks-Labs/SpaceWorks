@@ -7,8 +7,9 @@ from decimal import Decimal
 from django.db import transaction
 from django.db.models import DecimalField, Q, Sum, Value
 from django.db.models.functions import Coalesce
-from rest_framework.exceptions import APIException, NotFound
+from rest_framework.exceptions import APIException, NotFound, ValidationError
 
+from apps.core.lock_order import lock_makerspace_rows, lock_makerspaces
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.payments.models import Payment
@@ -25,6 +26,7 @@ from apps.payments.reconciliation_authority import (  # noqa: F401
 )
 from apps.payments.reconciliation_rail import _expire_checkout_best_effort  # noqa: F401
 from apps.payments.reconciliation_settlement import _record_settlement, amend_settlement  # noqa: F401
+from apps.audit.constants import PAYMENT_PAID_OFFLINE_ACTION, PAYMENT_WAIVED_ACTION
 
 logger = logging.getLogger(__name__)
 
@@ -106,6 +108,7 @@ def waive(payment, actor):
 def cancel_pending(*, makerspace, subject_type, subject_id, actor, pending_only=False, payment_id=None,
                    may_cancel=None, require_checkout_closed=False):
     """Cancel a pending charge. Strict callers can retry if the rail cannot confirm closure."""
+    lock_makerspaces((makerspace.pk,), role="write")
     charges = Payment.objects.select_for_update().filter(
         makerspace=makerspace, subject_type=subject_type, subject_id=subject_id,
     )
@@ -187,6 +190,12 @@ def reconcile_payments(
         raise ValueError("Marking a payment paid offline requires settlement details.")
 
     requested_ids = list(payment_ids)
+    if not requested_ids:
+        raise ValidationError({"detail": gettext("This field is required."), "code": "payment_ids_required"})
+    if target_status == Payment.Status.PAID_OFFLINE:
+        list(lock_makerspace_rows((makerspace_id,), role="write").values_list("pk", flat=True))
+    else:
+        lock_makerspaces((makerspace_id,), role="write")
     locked = list(
         Payment.objects.select_for_update(of=("self",))
         .select_related("makerspace")
@@ -224,7 +233,7 @@ def reconcile_payments(
 
 def apply_reconciliation(payment, actor, target_status, settlement=None, *, recorded_by=None):
     """Flip one LOCKED pending charge, writing its receipt in the same transaction."""
-    action = "payment.paid_offline" if target_status == Payment.Status.PAID_OFFLINE else "payment.waived"
+    action = PAYMENT_PAID_OFFLINE_ACTION if target_status == Payment.Status.PAID_OFFLINE else PAYMENT_WAIVED_ACTION
     _expire_checkout_best_effort(payment)
     payment.status = target_status
     payment.save(update_fields=["status", "stripe_checkout_session_expired_at", "updated_at"])

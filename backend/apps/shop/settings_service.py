@@ -9,6 +9,7 @@ from django.utils.translation import gettext
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.settings_authority import assert_setting_write, record_change
 
 from .gates import write_allowed
@@ -20,6 +21,7 @@ TEXT_FIELDS = ("policy_text", "pickup_note")
 @transaction.atomic
 def update_settings(space, row, values, *, actor):
     write_allowed(space)
+    lock_makerspaces((space.pk,), role="write", for_pii=True)
     row = ShopSettings.objects.select_for_update().filter(makerspace=space).first() or row
     changed = {name: value for name, value in values.items() if getattr(row, name) != value}
     decisions = {name: assert_setting_write(actor, space, "shop", f"shop_{name}") for name in changed}

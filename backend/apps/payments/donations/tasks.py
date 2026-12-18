@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from apps.makerspaces.local_time import to_local
 from apps.operations.cloud_jobs import bounded
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 logger = logging.getLogger(__name__)
 PERK_NOTICE_DAYS = 7
@@ -27,7 +28,7 @@ def sweep_paid_donations(space, *, limit=100):
     from apps.audit.models import AuditLog
     from apps.payments.models import Payment
     from .models import Donation, SponsorshipCharge
-    from .settlement import SETTLED, resume_settlement
+    from .settlement import resume_settlement
 
     pending = Donation.objects.filter(makerspace=space, status=Donation.Status.PENDING).values("pk")
     sponsor_charges = SponsorshipCharge.objects.filter(makerspace=space).values("pk")
@@ -39,7 +40,7 @@ def sweep_paid_donations(space, *, limit=100):
         makerspace=space, target_type=Payment._meta.label_lower, action="donation.settlement_failed",
         target_id=Cast(OuterRef("pk"), CharField()), created_at__gt=timezone.now() - timedelta(minutes=15),
     )
-    payments = Payment.objects.filter(makerspace=space, status__in=SETTLED).filter(
+    payments = Payment.objects.filter(makerspace=space, status__in=PAID_PAYMENT_STATUSES).filter(
         Q(subject_type=Payment.SubjectType.DONATION, subject_id__in=pending)
         | (Q(subject_type=Payment.SubjectType.SPONSORSHIP, subject_id__in=sponsor_charges) & ~Exists(sponsor_done)),
     ).exclude(Exists(backoff)).order_by("pk")
@@ -82,17 +83,22 @@ def raise_pledges_task(limit=100):
     return done
 
 
-def due_perk_ids(limit, today, *, makerspace_ids=None):
+def _due_perks(today):
     from .models import SponsorPerk
+
+    return SponsorPerk.objects.filter(
+        sponsor__isnull=False, sponsor__archived_at__isnull=True, fulfilled_at__isnull=True, reminded_on__isnull=True,
+        due_on__isnull=False, due_on__lte=today + timedelta(days=PERK_NOTICE_DAYS),
+    )
+
+
+def due_perk_ids(limit, today, *, makerspace_ids=None):
     from apps.makerspaces.scheduled_scope import live_space_ids
 
     live = live_space_ids("finance.sponsors")
     scope = live if makerspace_ids is None else live.intersection(makerspace_ids)
-    return list(SponsorPerk.objects.filter(
-        makerspace_id__in=scope,
-        sponsor__isnull=False, sponsor__archived_at__isnull=True, fulfilled_at__isnull=True, reminded_on__isnull=True,
-        due_on__isnull=False, due_on__lte=today + timedelta(days=PERK_NOTICE_DAYS),
-    ).order_by("due_on", "pk").values_list("pk", flat=True)[:limit])
+    return list(_due_perks(today).filter(makerspace_id__in=scope)
+                .order_by("due_on", "pk").values_list("pk", flat=True)[:limit])
 
 
 def remind_perk(perk_id, today):
@@ -102,13 +108,18 @@ def remind_perk(perk_id, today):
     from .models import SponsorPerk
     from .notices import notify_perk_due
 
-    perk = SponsorPerk.objects.select_related("makerspace").get(pk=perk_id)
-    if not feature_enabled(perk.makerspace, "finance.sponsors"):
+    perk = SponsorPerk.objects.select_related("makerspace").filter(pk=perk_id).first()
+    if perk is None or not feature_enabled(perk.makerspace, "finance.sponsors"):
         return False
     with donation_write(perk.makerspace_id, SPONSORS):
-        if not SponsorPerk.objects.filter(pk=perk.pk, reminded_on__isnull=True).update(reminded_on=today):
+        current = _due_perks(today).filter(pk=perk.pk, makerspace_id=perk.makerspace_id).select_for_update(
+            of=("self",),
+        ).first()
+        if current is None:
             return False
-        notify_perk_due(perk)
+        current.reminded_on = today
+        current.save(update_fields=["reminded_on"])
+        notify_perk_due(current)
     return True
 
 

@@ -82,8 +82,10 @@ def write_loan_legacy(makerspace, values):
     Returns `(before, after)` dicts of the fields that changed. The caller holds the
     makerspace lock and audits.
     """
+    from apps.core.lock_order import lock_makerspaces
     from apps.payments.models import MakerspacePaymentSettings
 
+    lock_makerspaces((makerspace.pk,), role="write")
     settings_row, _ = MakerspacePaymentSettings.objects.select_for_update().get_or_create(makerspace=makerspace)
     before, after = {}, {}
     for key, column in LOAN_FIELD_MAP.items():

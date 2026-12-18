@@ -21,6 +21,7 @@ from apps.payments.serializers_mobile import MobilePaymentIntentResponseSerializ
 from apps.payments.checkout_coordination import PlatformRailLimitReached
 from apps.payments.services import PaymentRailConflict, PaymentSettlementPending
 from apps.payments.services_mobile import create_mobile_intent
+from apps.tenant_migration.gate_errors import SourceMigrationGateError
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +80,7 @@ class MemberMobilePaymentIntentView(APIView):
             payload = create_mobile_intent(payment.pk, actor=request.user)
         except Payment.DoesNotExist as exc:
             raise NotFound() from exc
-        except PaymentSubjectCancelled:
+        except (PaymentSubjectCancelled, SourceMigrationGateError):
             raise
         except PaymentSettlementPending:
             return Response(

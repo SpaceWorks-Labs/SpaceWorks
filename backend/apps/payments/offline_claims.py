@@ -13,8 +13,9 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework.exceptions import APIException, NotFound
 
+from apps.core.lock_order import lock_makerspace, lock_makerspaces
 from apps.audit import services as audit
-from apps.payments.models import Payment, PaymentClaim
+from apps.payments.models import Payment, PaymentClaim, PaymentPayLink
 
 REFERENCE = re.compile(r"^[A-Z0-9][A-Z0-9-]{5,34}$")
 
@@ -36,7 +37,14 @@ def normalize_reference(value):
 
 @transaction.atomic
 def submit_claim(payment, *, claimant, reference, paid_on, method=PaymentClaim.Method.UPI, pay_link=None):
+    if payment is None:
+        raise NotFound(gettext("Payment not found."))
+    lock_makerspaces((payment.makerspace_id,), role="write")
     locked = Payment.objects.select_for_update(of=("self",)).select_related("makerspace").get(pk=payment.pk)
+    if pay_link is not None and (locked.member_id is not None or not PaymentPayLink.objects.filter(
+            pk=pay_link.pk, payment=locked, makerspace_id=locked.makerspace_id,
+            revoked_at__isnull=True, expires_at__gt=timezone.now()).exists()):
+        raise NotFound({"detail": gettext("This payment link is not valid."), "code": "pay_link_invalid"})
     if locked.status != Payment.Status.PENDING:
         raise ClaimConflict(gettext("This charge is no longer waiting for payment."), "payment_terminal")
     from apps.makerspaces.local_time import local_now
@@ -61,12 +69,20 @@ def submit_claim(payment, *, claimant, reference, paid_on, method=PaymentClaim.M
     return claim
 
 
-def _locked_claim(makerspace_id, claim_id):
+def _locked_claim(actor, makerspace_id, claim_id):
+    from apps.accounts import rbac
+    from apps.payments.unit_payer_scope import payer_user_ids
+
     claim = PaymentClaim.objects.filter(pk=claim_id, makerspace_id=makerspace_id).first()
     if claim is None:
         raise NotFound(gettext("Claim not found."))
-    Payment.objects.select_for_update(of=("self",)).get(pk=claim.payment_id)
-    claim = PaymentClaim.objects.select_for_update().select_related("payment__makerspace").get(pk=claim.pk)
+    lock_makerspace(makerspace_id, role="write")
+    payment = Payment.objects.select_for_update(of=("self",)).get(pk=claim.payment_id, makerspace_id=makerspace_id)
+    payers = payer_user_ids(actor, makerspace_id, rbac.Action.RECORD_PAYMENT)
+    if payers is not None and payment.member_id not in payers:
+        raise NotFound(gettext("Claim not found."))
+    claim = PaymentClaim.objects.select_for_update(of=("self",)).get(pk=claim.pk, makerspace_id=makerspace_id, payment=payment)
+    claim.payment = payment
     if claim.status != PaymentClaim.Status.SUBMITTED:
         raise ClaimConflict(gettext("This claim has already been decided."), "claim_decided")
     return claim
@@ -82,7 +98,7 @@ def received_at(claim):
 def confirm_claim(*, actor, makerspace_id, claim_id):
     from apps.payments.reconciliation import reconcile_payments
 
-    claim = _locked_claim(makerspace_id, claim_id)
+    claim = _locked_claim(actor, makerspace_id, claim_id)
     settlement = {"method": claim.method, "reference": claim.reference, "received_at": received_at(claim)}
     from apps.payments.maker_checker import propose, requires_confirmation
     payment = claim.payment
@@ -108,7 +124,7 @@ def confirm_claim(*, actor, makerspace_id, claim_id):
 def reject_claim(*, actor, makerspace_id, claim_id, note=""):
     from apps.payments.reconciliation import _require_record_authority
 
-    claim = _locked_claim(makerspace_id, claim_id)
+    claim = _locked_claim(actor, makerspace_id, claim_id)
     _require_record_authority(actor, [claim.payment])
     return finish_claim(claim, actor, confirmed=False, note=note)
 

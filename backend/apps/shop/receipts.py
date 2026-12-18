@@ -8,9 +8,13 @@ on), the totals, how it was paid and the pickup code. The buyer's personal detai
 not on it beyond the name the buyer gave.
 """
 
+from django.db import transaction
+
+from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.platform import feature_enabled
 
 from .orders_core import order_payment
+from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES
 
 
 def _document(payment):
@@ -21,12 +25,9 @@ def _document(payment):
 
 
 def receipt_payload(order):
-    from apps.payments.tax.models_tax import MakerspaceTaxSettings
-
     space = order.makerspace
     payment = order_payment(order)
     document = _document(payment)
-    tax = MakerspaceTaxSettings.objects.filter(makerspace=space).first()
     shop_tax = feature_enabled(space, "shop.tax")
     breakdown = getattr(document, "tax_breakdown", None) or {}
     lines = [{"label": line.label, "sku": line.sku, "quantity": line.quantity, "unit_amount": line.unit_amount,
@@ -34,22 +35,25 @@ def receipt_payload(order):
               "hsn_code": line.hsn_code if shop_tax else "", "tax_rate_bps": line.tax_rate_bps if shop_tax else None,
               "tax_amount": line.tax_amount if shop_tax else None} for line in order.lines.all()]
     return {
-        "order_id": order.pk, "space_name": space.name, "supplier_gstin": getattr(tax, "gstin", "") or "",
+        "order_id": order.pk, "space_name": space.name, "supplier_gstin": breakdown.get("supplier_gstin", "") or "",
         "document_number": getattr(document, "number", "") or "", "document_title": breakdown.get("title") or
         ("Receipt" if document else ""), "issued_at": getattr(document, "issued_at", None) or order.paid_at,
         "buyer_name": order.guest_name if order.is_guest else "", "pickup_code": order.pickup_code,
         "channel": order.channel, "currency": order.currency, "lines": lines, "subtotal": order.subtotal,
         "discount_total": order.discount_total, "tax_total": order.tax_total, "total": order.amount_due,
-        "status": order.status, "paid": payment is None or payment.status in ("paid_online", "paid_offline", "waived"),
+        "status": order.status, "paid": payment is None or payment.status in PAID_OR_WAIVED_PAYMENT_STATUSES,
         "method": getattr(document, "settlement_method", "") or getattr(payment, "provider", "") or "",
         "notes": breakdown.get("notes") or [],
     }
 
 
+@transaction.atomic
 def email_receipt(order, address="", *, actor=None):
     """Email the receipt to the buyer (their account email, or a guest/desk address given)."""
     from .notices import buyer_notice
 
+    lock_makerspaces((order.makerspace_id,), role="write", for_pii=True, serialize=True)
+    order = type(order).objects.select_for_update(of=("self",)).get(pk=order.pk, makerspace_id=order.makerspace_id)
     if address and not order.buyer_id and not order.guest_email:
         order.guest_email = address[:254]  # scoped PII: saved through the encrypting model, never .update()
         order.save(update_fields=["guest_email"])

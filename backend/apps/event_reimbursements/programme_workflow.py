@@ -15,6 +15,18 @@ from .transactions import command, changed
 from .policy import POLICY_FIELDS, validate_policy
 
 
+PROJECT_POLICY_FIELDS = ("required_submission", "required_submission_stage", "require_project_submission")
+
+
+def _validate_settings(current, updates, event):
+    candidate = {**current, **updates}
+    if "require_project_submission" in updates and "required_submission" not in updates:
+        # Legacy clients submit only the yes/no switch. Let validation derive the rule.
+        candidate.pop("required_submission", None)
+        candidate.pop("required_submission_stage", None)
+    return validate_policy(candidate, event=event)
+
+
 def create_or_get(*, request, event_id, data):
     currency = normalize_supported_currency(data["currency"])
     minor(data["initial_total_minor"], zero=True)
@@ -25,7 +37,7 @@ def create_or_get(*, request, event_id, data):
         require(data["expected_version"] == 0, "stale_version")
         defaults = {name: ReimbursementProgramme._meta.get_field(name).get_default() for name in POLICY_FIELDS}
         defaults["claim_due_at"] = add_local_days(ctx.event.makerspace, ctx.event.ends_at, 30)
-        settings = validate_policy({**defaults, **data["initial_settings"]}, event=ctx.event)
+        settings = _validate_settings(defaults, data["initial_settings"], ctx.event)
         require(settings["enabled"] is False, "programme_must_start_disabled", status=400)
         initialization_digest = fingerprint({"currency": currency, "initial_total_minor": data["initial_total_minor"],
                                              "initial_settings": settings})
@@ -60,17 +72,11 @@ def configure(*, request, event_id, data):
         ctx.cas(row)
         require(pool.version == data["expected_pool_version"] and row.finance_policy_revision == data["policy_revision"], "stale_version")
         combined = {name: getattr(row, name) for name in POLICY_FIELDS}
-        # A client that only knows the legacy yes/no switch must not be overridden by the stored
-        # ``required_submission`` (G11): drop the stored pair so the switch derives it, then persist both.
-        legacy_only = "require_project_submission" in data["settings"] and "required_submission" not in data["settings"]
-        if legacy_only:
-            combined.pop("required_submission", None)
-            combined.pop("required_submission_stage", None)
-        normalized = validate_policy({**combined, **data["settings"]}, event=ctx.event)
-        settings = {key: normalized[key] for key in data["settings"]}
-        if legacy_only:
-            settings.update(required_submission=normalized["required_submission"],
-                            required_submission_stage=normalized["required_submission_stage"])
+        updates = data["settings"]
+        normalized = _validate_settings(combined, updates, ctx.event)
+        settings = {key: normalized[key] for key in updates}
+        if updates.keys() & set(PROJECT_POLICY_FIELDS):
+            settings.update({key: normalized[key] for key in PROJECT_POLICY_FIELDS})
         if row.imported_paused:
             require(data.get("reconciliation_confirmed") is True, "finance_reconciliation_required")
             from django.db.models import Sum
@@ -126,11 +132,16 @@ def _resume_claim_clock(programme, *, space, actor, now):
 def module_clock_changed(space, *, enabled, actor):
     """Module installation already holds this makerspace lock."""
     from apps.audit.services import record
+    from apps.core.lock_order import lock_domain_parent
+    from apps.events.models import Event, EventSeries
 
     now = timezone.now()
-    programmes = ReimbursementProgramme.objects.select_for_update().filter(
-        event__makerspace=space, enabled=True, imported_paused=False,
-    ).order_by("pk")
+    programmes = ReimbursementProgramme.objects.filter(event__makerspace=space, enabled=True, imported_paused=False)
+    events = Event.objects.filter(pk__in=programmes.values("event_id"))
+    series = EventSeries.objects.filter(pk__in=events.values("series_id"))
+    list(lock_domain_parent((space.pk,), series, role="write").values_list("pk", flat=True))
+    event_ids = list(lock_domain_parent((space.pk,), events, role="write").values_list("pk", flat=True))
+    programmes = programmes.filter(event_id__in=event_ids).select_for_update(of=("self",)).order_by("pk")
     for programme in programmes.iterator(chunk_size=100):
         if enabled and programme.clock_paused_at is not None:
             _resume_claim_clock(programme, space=space, actor=actor, now=now)

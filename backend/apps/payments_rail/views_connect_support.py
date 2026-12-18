@@ -7,11 +7,12 @@ and tests patch the provider calls on that module.
 
 from django.http import HttpResponseRedirect
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.accounts.rbac_roles import additional_roles_prefetch
 from apps.admin_api.permissions import active_user
-from apps.makerspaces.models import Makerspace, MakerspaceMembership, MakerspaceRole
+from apps.makerspaces.models import MakerspaceMembership, MakerspaceRole
 from apps.makerspaces.platform import staff_payment_settings_url
 from apps.makerspaces.servability import is_servable
 
@@ -29,7 +30,7 @@ def _redirect(makerspace=None, outcome="failed"):
 
 
 def _lock_callback_authority(makerspace_id, actor_id):
-    makerspace = Makerspace.objects.select_for_update().get(pk=makerspace_id)
+    makerspace = lock_makerspace(makerspace_id, role="write")
     actor = User.objects.select_for_update().get(pk=actor_id)
 
     # Space Manager authority lives on the staff-track row (one account per person).

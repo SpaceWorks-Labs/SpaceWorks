@@ -15,6 +15,7 @@ from apps.encryption.crypto import PiiUnavailable
 from apps.core.db import sqlstate
 from .attachment_content import ContentError
 from django.db import IntegrityError
+from apps.constants import PRIVATE_NO_STORE
 
 
 class PrivateView(APIView):
@@ -40,7 +41,7 @@ class PrivateView(APIView):
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         response["Pragma"] = "no-cache"
         response["X-Content-Type-Options"] = "nosniff"
         return response

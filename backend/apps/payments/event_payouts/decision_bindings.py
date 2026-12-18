@@ -10,9 +10,11 @@ def validate_locked(*, snapshot, obligation):
     lines = snapshot["lines"]
     assets = {r.pk: r for r in FinanceAttachment.objects.select_for_update().filter(
         Q(pk__in={line["receipt"]["attachment_id"] for line in lines})
-        | Q(makerspace_id=obligation.makerspace_id, binding_kind="claim", binding_uuid=obligation.source_uuid)).order_by("pk")}
+        | Q(binding_kind="claim", binding_uuid=obligation.source_uuid), makerspace_id=obligation.makerspace_id,
+    ).order_by("pk")}
     uses = {r.pk: r for r in ReceiptUse.objects.select_for_update().filter(
-        pk__in={line["receipt"]["receipt_use_id"] for line in lines}).order_by("pk")}
+        makerspace_id=obligation.makerspace_id, pk__in={line["receipt"]["receipt_use_id"] for line in lines},
+    ).order_by("pk")}
     for line in lines:
         receipt = line["receipt"]
         asset, use = assets.get(receipt["attachment_id"]), uses.get(receipt["receipt_use_id"])

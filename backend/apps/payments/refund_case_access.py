@@ -3,8 +3,8 @@
 The queue follows the same rule as `reconciliation_authority.payment_list_action`:
 a case belongs to the domain that raised its charge, so an Event Manager sees event
 cases and a Machine Manager sees cases for the jobs their role scope covers. Holders
-of VIEW_FINANCE see every case in the space but cannot decide one -- deciding goes
-back through `_require_subject_authority` per case.
+of VIEW_FINANCE can read across domains, subject to their payer scope. Decisions
+still need authority over the charge.
 """
 
 from django.utils.translation import gettext
@@ -14,20 +14,32 @@ from rest_framework.exceptions import NotFound
 from apps.accounts import rbac
 from apps.payments.models import Payment, RefundCase
 from apps.payments.reconciliation_authority import SUBJECT_ACTIONS
+from apps.payments.unit_payer_scope import narrow_payments
 
 FIELD = "payment__makerspace_id"
+
+
+def _in_payer_scope(rows, actor, makerspace_id, action):
+    payments = Payment.objects.filter(makerspace_id=makerspace_id)
+    return rows.filter(payment_id__in=narrow_payments(payments, actor, makerspace_id, action).values("pk"))
 
 
 def visible_cases(actor, makerspace_id):
     """Every case in one makerspace this actor may read; empty when none."""
     base = RefundCase.objects.filter(payment__makerspace_id=makerspace_id)
     if rbac.can(actor, rbac.Action.VIEW_FINANCE, makerspace_id):
-        return rbac.scope_by_action(actor, rbac.Action.VIEW_FINANCE, base, field=FIELD)
+        action = rbac.Action.VIEW_FINANCE
+        rows = rbac.scope_by_action(actor, action, base, field=FIELD)
+        return _in_payer_scope(rows, actor, makerspace_id, action)
     allowed = Q(pk__in=[])
+    by_action = {}
     for subject_type, action in SUBJECT_ACTIONS.items():
-        if not rbac.can(actor, action, makerspace_id):
+        if action not in by_action:
+            rows = rbac.scope_by_action(actor, action, base, field=FIELD) if rbac.can(actor, action, makerspace_id) else None
+            by_action[action] = _in_payer_scope(rows, actor, makerspace_id, action) if rows is not None else None
+        if by_action[action] is None:
             continue
-        rows = rbac.scope_by_action(actor, action, base.filter(payment__subject_type=subject_type), field=FIELD)
+        rows = by_action[action].filter(payment__subject_type=subject_type)
         if subject_type == Payment.SubjectType.MACHINE_SERVICE_REQUEST:
             rows = rows.filter(payment__subject_id__in=_covered_jobs(actor, makerspace_id))
         if subject_type == Payment.SubjectType.MACHINE_SESSION:

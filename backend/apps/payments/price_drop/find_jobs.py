@@ -55,8 +55,11 @@ def find_jobs(makerspace):
         payment = payments.get(job.pk)
         if payment is None:
             continue
+        quote = requote(job)
+        if quote.currency.lower() != payment.currency:
+            continue
         before = frozen_total(payment, job.quote_snapshot)
-        after = requote(job).total
+        after = quote.total
         result = by_total(payment, f"machine_job:{job.pk}", before=before, after=after)
         if result is None:
             continue

@@ -8,8 +8,9 @@ from uuid import UUID
 from apps.payments.currencies import normalize_supported_currency, supported_minor_unit_exponent
 from .validation import closed, minor, reason_code, PayoutValidationError
 from .wire import canonical, utc
+from apps.event_reimbursements.constants import TRAVEL_REIMBURSEMENT_CATEGORIES
 
-CATEGORIES = frozenset(("rail", "air", "bus", "ground_transport", "lodging"))
+CATEGORIES = frozenset(TRAVEL_REIMBURSEMENT_CATEGORIES)
 LINE_KEYS = ("line_uuid", "category", "expense_date", "vendor", "description", "traveller",
     "original_amount_minor", "original_currency", "original_exponent", "fx_rate", "rate_date",
     "rate_source", "source_note", "currency", "target_exponent", "converted_minor", "approved_minor",

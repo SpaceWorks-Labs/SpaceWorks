@@ -14,6 +14,7 @@
 """
 
 import math
+from datetime import timezone
 from decimal import Decimal
 
 from apps.makerspaces.local_time import add_local_days, to_local
@@ -93,17 +94,19 @@ def late_lines(card, items, *, due_at, now):
         return []
     card.prefetch(PRODUCT, [product.pk for product, _ in items])
     default = card.default(entry.key)
-    winner, winner_product = default, None
+    winner, winner_product = None, None
     for product, _ in items:
         rate = card.resolve(entry.key, ((PRODUCT, product.pk),))
-        if rate.amount > winner.amount:
-            winner, winner_product = rate, product
+        if winner is None or rate.amount > winner.amount:
+            winner = rate
+            winner_product = product if rate.source == "override" else None
+    winner = winner or default
     if winner.amount <= 0:
         return []
-    deadline = add_local_days(card.makerspace, due_at, default.grace)
-    if now <= deadline:
-        return []
+    deadline = add_local_days(card.makerspace, due_at, default.grace) if default.grace else due_at
     days_late = local_days(card.makerspace, deadline, now)
+    if not days_late:
+        return []
     return [line(entry, currency=card.currency, quantity=days_late, unit_amount=winner.amount,
                  rate_source=winner.source, cap=winner.cap,
                  target=_target(winner_product) if winner_product else None,
@@ -128,8 +131,11 @@ def local_days(makerspace, start, end):
     local days bill 3 across a DST change (73 or 71 elapsed hours) while a partial day
     still rounds up. The ONE day count shared by rental and late fees; 0 when `end <= start`.
     """
-    wall = to_local(makerspace, end).replace(tzinfo=None) - to_local(makerspace, start).replace(tzinfo=None)
-    return max(0, math.ceil(wall.total_seconds() / 86400))
+    local_start, local_end = to_local(makerspace, start), to_local(makerspace, end)
+    if local_end.astimezone(timezone.utc) <= local_start.astimezone(timezone.utc):
+        return 0
+    wall = local_end.replace(tzinfo=None) - local_start.replace(tzinfo=None)
+    return max(1, math.ceil(wall.total_seconds() / 86400))
 
 
 def days_between(makerspace, start, end):

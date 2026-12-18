@@ -3,6 +3,7 @@ from datetime import timedelta
 from uuid import uuid4
 from django.db import transaction
 from django.utils import timezone
+from apps.core.lock_order import lock_makerspace
 from apps.audit.services import record
 from apps.encryption.account_write_fence import account_fences
 from apps.makerspaces.models import Makerspace
@@ -50,7 +51,7 @@ def create(*, request, makerspace_id, data):
     accounts = tuple(sorted({request.user.pk, *(row.owner_member_id for row in seed if row.owner_member_id)}))
     digest = fingerprint({"action": "export.create", "makerspace_id": space.pk, "data": data})
     with prepared_scope(space.pk), transaction.atomic(), account_fences(accounts, (space.pk,)):
-        space = Makerspace.objects.select_for_update().get(pk=space.pk)
+        space = lock_makerspace(space.pk, role="write")
         request.user = lock_finance_authority(request.user, space)
         authorize(request, space, mutation=True)
         prior = PayoutExportBatch.objects.filter(operation_id=data["operation_id"]).first()
@@ -85,7 +86,7 @@ def download(*, request, makerspace_id, batch_id):
     seed = list(EventPayoutObligation.objects.filter(export_items__batch=batch).order_by("pk"))
     accounts = tuple(sorted({request.user.pk, *(row.owner_member_id for row in seed if row.owner_member_id)}))
     with prepared_scope(space.pk, create=False), transaction.atomic(), account_fences(accounts, (space.pk,)):
-        space = Makerspace.objects.select_for_update().get(pk=space.pk)
+        space = lock_makerspace(space.pk, role="write")
         request.user = lock_finance_authority(request.user, space)
         authorize(request, space)
         now = timezone.now()

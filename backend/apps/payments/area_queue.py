@@ -19,6 +19,7 @@ from apps.payments.due_dates import filter_due
 from apps.payments.finance_scope import PAYMENT_DOMAINS, finance_view
 from apps.payments.models import Payment
 from apps.payments.reconciliation_authority import SUBJECT_ACTIONS
+from apps.payments.unit_payer_scope import narrow_payments
 
 #: Money that is never an area manager's, whatever their other grants.
 FINANCE_ONLY = frozenset({Payment.SubjectType.DONATION, Payment.SubjectType.SPONSORSHIP})
@@ -45,7 +46,7 @@ def _machine_ids(actor, makerspace_id, model_name):
     else:
         rows = MachineSession.objects.filter(makerspace_id=makerspace_id).filter(role_scope.scope_q_for(
             scope, machine_id_paths=("machine_id",), type_id_paths=("machine_type_id",)))
-    return list(rows.values_list("pk", flat=True))
+    return rows.values("pk")
 
 
 def owned_subject_types(actor, makerspace_id):
@@ -70,7 +71,16 @@ def area_payments(actor, makerspace_id, *, area=None, status=None, subject_type=
                 ids = _machine_ids(actor, makerspace_id, model_name)
                 if ids is not None:
                     q &= ~Q(subject_type=kind) | Q(subject_id__in=ids)
-        rows = rows.filter(q)
+        allowed = Q(pk__in=[])
+        by_action = {}
+        for kind in owned:
+            by_action.setdefault(SUBJECT_ACTIONS[kind], []).append(kind)
+        for action, kinds in by_action.items():
+            visible = narrow_payments(rows, actor, makerspace_id, action).values("pk")
+            allowed |= Q(subject_type__in=kinds, pk__in=visible)
+        rows = rows.filter(q, allowed)
+    else:
+        rows = narrow_payments(rows, actor, makerspace_id, rbac.Action.VIEW_FINANCE)
     if area:
         rows = rows.filter(subject_type__in=[t for t in Payment.SubjectType.values if area_of(t) == area])
     if subject_type:
@@ -94,11 +104,13 @@ def summary(actor, makerspace, now=None):
         group["owed"][row["currency"]] = group["owed"].get(row["currency"], 0) + row["total"]
     overdue = filter_due(pending, makerspace, "overdue", now=now)
     for row in overdue.values("subject_type").annotate(n=Count("pk")):
-        groups.setdefault(area_of(row["subject_type"]), {"pending": 0, "owed": {}})["overdue"] = row["n"]
+        group = groups.setdefault(area_of(row["subject_type"]), {"pending": 0, "owed": {}})
+        group["overdue"] = group.get("overdue", 0) + row["n"]
     claims = PaymentClaim.objects.filter(
         makerspace_id=makerspace.pk, status__in=PaymentClaim.OPEN_STATUSES, payment__in=pending.values("pk"))
     for row in claims.values("payment__subject_type").annotate(n=Count("pk")):
-        groups.setdefault(area_of(row["payment__subject_type"]), {"pending": 0, "owed": {}})["claims"] = row["n"]
+        group = groups.setdefault(area_of(row["payment__subject_type"]), {"pending": 0, "owed": {}})
+        group["claims"] = group.get("claims", 0) + row["n"]
     return [{"area": area, "pending": g["pending"], "overdue": g.get("overdue", 0), "claims": g.get("claims", 0),
              "owed": {currency: str(total) for currency, total in g["owed"].items()}}
             for area, g in sorted(groups.items(), key=lambda item: AREAS.index(item[0]))]

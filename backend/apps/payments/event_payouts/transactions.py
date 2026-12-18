@@ -2,10 +2,11 @@
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from django.db import transaction
+from apps.core.lock_order import lock_makerspace
 from apps.accounts.models import User
 from apps.encryption.account_write_fence import account_fences
 from apps.encryption.tenant_preparation import prepare_tenant_key, tenant_key_context
-from apps.makerspaces.models import Makerspace, MakerspaceMembership, MakerspaceRole, MembershipAdditionalRole
+from apps.makerspaces.models import MakerspaceMembership, MakerspaceRole, MembershipAdditionalRole
 from apps.organizations.models import Organization, OrganizationMembership, OrganizationMakerspace
 from apps.tenant_migration.gate_runtime import boundary_tenant_write, assert_write_allowed
 from .authority import authorize
@@ -29,7 +30,7 @@ def lock_finance_authority(actor, space):
     links = OrganizationMakerspace.objects.filter(makerspace=space)
     organization_ids = list(links.values_list("organization_id", flat=True))
     list(Organization.objects.select_for_update().filter(pk__in=organization_ids).order_by("pk"))
-    memberships = list(MakerspaceMembership.objects.select_for_update().filter(
+    memberships = list(MakerspaceMembership.all_tracks.select_for_update().filter(
         user=fresh, makerspace=space).order_by("pk"))
     additions = list(MembershipAdditionalRole.objects.select_for_update().filter(
         membership__in=memberships).order_by("pk"))
@@ -80,7 +81,7 @@ def command(*, request, obligation_id, data, action, payout=False, owner=False, 
         if prefix is not None:
             space, request.user = prefix.lock_before_obligation(request=request, seed=seed)
         else:
-            space = Makerspace.objects.select_for_update().get(pk=seed.makerspace_id)
+            space = lock_makerspace(seed.makerspace_id, role="write")
             request.user = lock_finance_authority(request.user, space)
         authorize(request, space, owner_id=seed.owner_member_id, owner=owner, payout=payout, mutation=True)
         row = EventPayoutObligation.objects.select_for_update().get(pk=seed.pk)

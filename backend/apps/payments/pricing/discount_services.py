@@ -13,6 +13,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.payments.models_pricing import PricingDomain
 from apps.payments.models_pricing_rules import PriceDiscount
@@ -25,12 +26,11 @@ FIELDS = ("name", "audience", "plan", "member", "domains", "components", "percen
 
 
 def _authorize(actor, makerspace):
-    from apps.makerspaces.models import Makerspace
     from apps.makerspaces.settings_authority import assert_setting_write
     from apps.tenant_migration.gate_runtime import assert_write_allowed
 
     assert_write_allowed(makerspace.pk)
-    space = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+    space = lock_makerspace(makerspace.pk, role="write")
     return space, assert_setting_write(actor, space, *SETTING)
 
 

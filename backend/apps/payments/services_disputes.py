@@ -9,6 +9,7 @@ from decimal import Decimal
 
 from django.db import transaction
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from apps.payments.models_disputes import PaymentDispute, PaymentDisputeEvent
 from apps.payments.money import minor_unit_exponent
@@ -46,6 +47,7 @@ def record_dispute_event(payment, *, provider, dispute_id, raw_status, event_id,
     """Create or update the dispute and append its history row. Idempotent per event."""
     status = normalize(provider, raw_status)
     currency = (currency or payment.currency).lower()
+    lock_makerspaces((payment.makerspace_id,), role="write")
     dispute = PaymentDispute.objects.select_for_update().filter(
         provider=provider, provider_dispute_id=dispute_id).first()
     created = dispute is None

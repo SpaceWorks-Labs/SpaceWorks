@@ -6,6 +6,7 @@ It is a TRANSFER, not spending: the income/spending reports and the platform ove
 ledger list still shows it (and it can be voided like any entry, with a reason).
 """
 
+from django.db import transaction
 from django.utils.translation import gettext
 from apps.accounts import rbac
 from apps.audit import services as audit
@@ -21,6 +22,7 @@ def collector_reference(user_id):
     return f"{REFERENCE_PREFIX}{user_id}"
 
 
+@transaction.atomic
 def record_cash_handover(*, actor, space, collector, amount, currency, entry_date=None, note=""):
     """The collector must still hold record_payment here, so a hand-over always names a real collector."""
     if not rbac.scope_by_action(collector, rbac.Action.RECORD_PAYMENT, Makerspace.objects.filter(pk=space.pk),

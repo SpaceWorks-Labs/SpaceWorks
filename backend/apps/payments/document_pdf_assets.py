@@ -1,14 +1,14 @@
-from apps.storage_clients import s3_client
 """Bounded server-side logo retention. No URLs or source version ids enter documents."""
 
 import hashlib
 from io import BytesIO
 import logging
 
-import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 from django.conf import settings
+
+from apps.storage_clients import s3_client
 
 logger = logging.getLogger(__name__)
 MAX_SOURCE_BYTES = 5 * 1024 * 1024

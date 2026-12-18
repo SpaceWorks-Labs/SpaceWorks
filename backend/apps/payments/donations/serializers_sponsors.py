@@ -94,7 +94,8 @@ class SponsorSerializer(_SpaceScopedRelations, PiiMaskingSerializerMixin, serial
         return obj.perks.filter(fulfilled_at__isnull=True).count()
 
     def validate(self, data):
-        start, end = data.get("starts_on"), data.get("ends_on")
+        start = data.get("starts_on", getattr(self.instance, "starts_on", None))
+        end = data.get("ends_on", getattr(self.instance, "ends_on", None))
         if start and end and end < start:
             raise serializers.ValidationError({"ends_on": gettext("A sponsorship must end after it starts.")})
         return data
@@ -131,8 +132,12 @@ class ChargeSerializer(serializers.ModelSerializer):
     def _payment(self, obj):
         from apps.payments.models import Payment
 
-        return Payment.objects.filter(makerspace_id=obj.makerspace_id, subject_type="sponsorship",
-                                      subject_id=obj.pk).first()
+        payments = self.context.setdefault("sponsorship_payments", {})
+        key = (obj.makerspace_id, obj.pk)
+        if key not in payments:
+            payments[key] = Payment.objects.filter(makerspace_id=obj.makerspace_id, subject_type="sponsorship",
+                                                  subject_id=obj.pk).first()
+        return payments[key]
 
     def get_payment_id(self, obj) -> int | None:
         payment = self._payment(obj)

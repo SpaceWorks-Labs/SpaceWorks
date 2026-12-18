@@ -21,11 +21,14 @@ def _locked_claim(ctx, claim_uuid):
 
 
 def _locked_asset(ctx, asset_id):
-    row = FinanceAttachment.objects.select_for_update().filter(pk=asset_id, makerspace_id=ctx.event.makerspace_id,
+    assets = FinanceAttachment.objects.filter(pk=asset_id, makerspace_id=ctx.event.makerspace_id,
         event_id_snapshot=ctx.event.pk, owner_member=ctx.actor, purpose="reimbursement_receipt",
-        binding_kind="claim").first()
+        binding_kind="claim")
+    binding_uuid = assets.values_list("binding_uuid", flat=True).first()
+    require(binding_uuid is not None, "not_found", status=404)
+    _locked_claim(ctx, binding_uuid)
+    row = assets.select_for_update().filter(binding_uuid=binding_uuid).first()
     require(row is not None, "not_found", status=404)
-    _locked_claim(ctx, row.binding_uuid)
     return row
 
 

@@ -29,6 +29,7 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
+from apps.core.lock_order import lock_audited_rows, lock_makerspace
 from apps.payments.event_payouts.tasks import page
 from apps.payments.models import Payment, Refund
 
@@ -93,10 +94,10 @@ def _poll_cancelled_event_page(spaces, now, counts, *, makerspace_id):
 def _open_attempts(space):
     live = (Q(stripe_checkout_session_id__isnull=False) | Q(external_order_id__isnull=False)
             | Q(stripe_payment_intent_id__isnull=False))
-    return (Payment.objects.filter(makerspace=space, status=Payment.Status.PENDING,
+    rows = (Payment.objects.filter(makerspace=space, status=Payment.Status.PENDING,
                                    stripe_checkout_session_expired_at__isnull=True)
-            .exclude(provider=Payment.Provider.UNCLAIMED).filter(live).select_related("makerspace")
-            .order_by("pk")[:BATCH])
+            .exclude(provider=Payment.Provider.UNCLAIMED).filter(live).select_related("makerspace"))
+    return _poll_batch(rows, f"poll-open:{space.pk}")
 
 
 def _confirmed_closures(makerspace_id, payment_id):
@@ -149,7 +150,9 @@ def _settle(payment_id, result):
     from apps.payments.services_refund_webhooks import _record_once
 
     with transaction.atomic():
-        payment = Payment.objects.select_for_update(of=("self",)).select_related("makerspace").get(pk=payment_id)
+        maker_id = Payment.objects.values_list("makerspace_id", flat=True).get(pk=payment_id)
+        lock_makerspace(maker_id, role="write")
+        payment = Payment.objects.select_for_update(of=("self",)).get(pk=payment_id, makerspace_id=maker_id)
         late = payment.status == Payment.Status.CANCELED and payment.subject_type == "event_order"
         if payment.status != Payment.Status.PENDING and not late:
             return False
@@ -168,7 +171,8 @@ def _settle(payment_id, result):
 
 def _record_confirmed_closure(payment_id):
     with transaction.atomic():
-        payment = Payment.objects.select_for_update(of=("self",)).select_related("makerspace").get(pk=payment_id)
+        rows = Payment.objects.select_related("makerspace").filter(pk=payment_id)
+        payment = lock_audited_rows(rows, role="write", of=("self",)).get()
         if payment.status != Payment.Status.CANCELED or _confirmed_closures(
             payment.makerspace_id, str(payment.pk),
         ).exists():
@@ -188,7 +192,8 @@ def _abandon(payment_id, *, intent_id=""):
     from apps.payments.reconciliation_rail import _expire_checkout_best_effort
 
     with transaction.atomic():
-        payment = Payment.objects.select_for_update(of=("self",)).select_related("makerspace").get(pk=payment_id)
+        rows = Payment.objects.select_related("makerspace").filter(pk=payment_id)
+        payment = lock_audited_rows(rows, role="write", of=("self",)).get()
         if payment.status != Payment.Status.PENDING or payment.stripe_checkout_session_expired_at:
             return False
         if payment.online_rail == Payment.OnlineRail.NATIVE_PAYMENT_INTENT:
@@ -214,10 +219,17 @@ def _abandon(payment_id, *, intent_id=""):
 
 
 def _pending_refunds(space, now):
-    return (Refund.objects.filter(payment__makerspace=space, status=Refund.Status.PENDING, provider__in=("stripe", "razorpay"),
+    rows = (Refund.objects.filter(payment__makerspace=space, status=Refund.Status.PENDING, provider__in=("stripe", "razorpay"),
                                   created_at__gte=now - REFUND_POLL_FOR)
             .filter(Q(external_refund_id__isnull=False) | Q(created_at__lte=now - UNBOUND_GRACE))
-            .select_related("payment__makerspace").order_by("pk")[:BATCH])
+            .select_related("payment__makerspace"))
+    return _poll_batch(rows, f"poll-refund:{space.pk}")
+
+
+def _poll_batch(rows, key):
+    if not rows.exists():
+        return rows.none()
+    return rows.filter(pk__in=page(key, rows, limit=BATCH)).order_by("pk")
 
 
 def _poll_refund(refund, now):
@@ -238,9 +250,16 @@ def _poll_refund(refund, now):
     if status in (Refund.Status.SUCCEEDED, Refund.Status.FAILED):
         settle_refund(refund, external_refund_id=refund.external_refund_id, status=status, actor=None)
         return True
-    if now - refund.created_at > REFUND_FLAG_AFTER and not AuditLog.objects.filter(
+    if now - refund.created_at > REFUND_FLAG_AFTER:
+        _flag_pending_refund(refund)
+    return False
+
+
+@transaction.atomic
+def _flag_pending_refund(refund):
+    lock_makerspace(refund.payment.makerspace_id, role="write", no_key=True)
+    if not AuditLog.objects.filter(
             makerspace_id=refund.payment.makerspace_id, action="payment.refund_pending_flagged",
             target_type="payments.payment", target_id=str(refund.payment_id), meta__refund_id=refund.pk).exists():
         audit.record(None, "payment.refund_pending_flagged", makerspace=refund.payment.makerspace,
                      target=refund.payment, meta={"refund_id": refund.pk, "provider": refund.provider})
-    return False

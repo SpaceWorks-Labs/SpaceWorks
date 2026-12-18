@@ -12,6 +12,7 @@ policy, "members pay X" for a non-member, the refundable deposit, and the late /
 damage / lost policy.
 """
 
+from django.db.models import Q
 from django.http import Http404
 
 from apps.makerspaces.platform import module_enabled
@@ -43,22 +44,30 @@ def _loans(space, viewer, data):
 
 
 def _machines(space, data):
+    from apps.machines.consumable_scope import pools_for_machine_q
     from apps.machines.models import Machine, MachineConsumablePool
 
     machines = Machine.objects.filter(makerspace=space, is_public=True, is_active=True).select_related("machine_type")
     params = {"minutes": data.get("minutes") or 0, "quantity": data.get("quantity") or 0}
     if data.get("machine_id"):
-        params["machine"] = _get(machines, data["machine_id"])
+        machine = _get(machines, data["machine_id"])
+        params["machine"] = machine
+        pool_scope = pools_for_machine_q(machine)
     elif data.get("machine_type_id"):
         # A type is quotable only when the space shows at least one public machine of it.
-        machine = machines.filter(machine_type_id=data["machine_type_id"]).first()
+        of_type = machines.filter(machine_type_id=data["machine_type_id"])
+        machine = of_type.first()
         if machine is None:
             raise Http404
         params["machine_type"] = machine.machine_type
+        pool_scope = (Q(machine_id__in=of_type.values("pk"))
+                      | Q(machine__isnull=True, machine_type_id=machine.machine_type_id)
+                      | Q(machine__isnull=True, machine_type__isnull=True))
     else:
         raise Http404
     if data.get("pool_id"):
-        params["pool"] = _get(MachineConsumablePool.objects.filter(makerspace=space, is_active=True), data["pool_id"])
+        pools = MachineConsumablePool.objects.filter(pool_scope, makerspace=space, is_active=True, is_public=True)
+        params["pool"] = _get(pools, data["pool_id"])
     return None, params
 
 
@@ -77,7 +86,7 @@ def _target(space, domain, viewer, data):
             room = _get(rooms, data.get("space_id"))
         return room, {"starts_at": data.get("starts_at"), "ends_at": data.get("ends_at")}
     if domain == "events":
-        from apps.events.models import EventTicketType
+        from apps.events.ticketing import available_ticket_types
         from apps.events.website_visibility import public_events
         events = public_events(space)
         if data.get("event_token"):
@@ -85,7 +94,7 @@ def _target(space, domain, viewer, data):
             event = events.first() or _get(events, None)
         else:
             event = _get(events, data.get("event_id"))
-        ticket = _get(EventTicketType.objects.filter(event=event), data["ticket_type_id"]) \
+        ticket = _get(available_ticket_types(event, viewer), data["ticket_type_id"]) \
             if data.get("ticket_type_id") else None
         return event, {"ticket": ticket}
     from apps.makerspaces.models import MembershipPlan

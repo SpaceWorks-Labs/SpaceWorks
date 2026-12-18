@@ -17,6 +17,7 @@ from django.utils import timezone
 
 from apps.accounts import rbac
 from apps.events.models import EventRegistration
+from apps.makerspaces.guards import require_module
 from apps.payments.event_payouts.errors import require
 from apps.payments.event_payouts.validation import minor
 from .config_models import ReimbursementProgramme
@@ -25,30 +26,40 @@ from .pools import lock_pools, pool_for
 from .request_models import GrantRequest
 from .transactions import command
 
-LIVE = ("pending_approval", "registered", "waitlisted", "attended")
+ELIGIBLE_REGISTRATION_STATUSES = ("pending_approval", "registered", "waitlisted", "attended")
 
 
 def _registration(event, actor, registration_id):
-    rows = EventRegistration.objects.filter(event=event, status__in=LIVE)
+    rows = EventRegistration.objects.filter(event=event, status__in=ELIGIBLE_REGISTRATION_STATUSES)
     row = rows.filter(pk=registration_id).first() if registration_id else rows.filter(member=actor).first()
     require(row is not None, "staff_claim_registration_required", status=404 if registration_id else 409)
     require(row.member_id is not None, "staff_claim_payee_needs_account", status=409)
     return row
 
 
+def _require_staff_claims(space):
+    from apps.makerspaces.guards import feature_off
+    from apps.makerspaces.platform import feature_enabled
+
+    if not feature_enabled(space, "events.staff_claims"):
+        raise feature_off("events.staff_claims", "Staff expense claims are turned off for this makerspace.")
+
+
 def file_claim(*, request, event_id, data):
     from apps.events.models import Event
+    from .transactions import authorize
     seed = Event.objects.select_related("makerspace").get(pk=event_id)
     finance = rbac.can(request.user, rbac.Action.VIEW_FINANCE, seed.makerspace_id)
+    authorize(request.user, seed, finance=finance, permission="review_reimbursements", request=request)
+    require_module(seed.makerspace, "events")
+    require_module(seed.makerspace, "event_reimbursements")
+    _require_staff_claims(seed.makerspace)
     amount = minor(data["amount_minor"])
     seed_registration = _registration(seed, request.user, data.get("beneficiary_registration_id"))
     with command(event_id=event_id, actor=request.user, request=request, data=data, action="staff_claim.file",
                  permission="review_reimbursements", finance=finance,
                  account_ids=(seed_registration.member_id,)) as ctx:
-        from apps.makerspaces.platform import feature_enabled
-        if not feature_enabled(ctx.event.makerspace, "events.staff_claims"):
-            from apps.makerspaces.guards import feature_off
-            raise feature_off("events.staff_claims", "Staff expense claims are turned off for this makerspace.")
+        _require_staff_claims(ctx.event.makerspace)
         if ctx.replay:
             return ctx.replay
         programme = ReimbursementProgramme.objects.select_for_update().filter(event=ctx.event).first()
@@ -61,8 +72,9 @@ def file_claim(*, request, event_id, data):
         pool = pool_for(pools, programme, "staff")
         require(amount <= pool.total_minor - pool.reserved_minor - pool.committed_minor, "budget_exhausted")
         registration = EventRegistration.objects.select_for_update(of=("self",)).filter(
-            pk=seed_registration.pk, event=ctx.event, status__in=LIVE).first()
+            pk=seed_registration.pk, event=ctx.event, status__in=ELIGIBLE_REGISTRATION_STATUSES).first()
         require(registration is not None, "staff_claim_registration_required")
+        require(registration.member_id == seed_registration.member_id, "scope_changed")
         require(not GrantRequest.objects.filter(programme=programme, member_id=registration.member_id).exists(),
                 "reimbursement_request_exists")
         now = timezone.now()

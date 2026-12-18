@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.membership_plan_payment_mode import rail_blocked
 from apps.payments import stripe_client
 from apps.payments.availability import online_payments_enabled_for
 from apps.payments.checkout_subject import PaymentSubjectCancelled, require_payable_subject
@@ -26,6 +27,7 @@ from apps.payments.models import Payment
 from apps.payments.serializers import CheckoutUrlSerializer
 from apps.payments.checkout_coordination import PlatformRailLimitReached
 from apps.payments.services import PaymentRailConflict, PaymentSettlementPending, create_checkout_url
+from apps.tenant_migration.gate_errors import SourceMigrationGateError
 
 
 def _settlement_pending():
@@ -69,13 +71,13 @@ class MemberPaymentCheckoutView(APIView):
         # member said "I paid" would otherwise still take a second payment.
         if settlement_in_progress(payment):
             return _settlement_pending()
-        # Either rail's live page; an expired one falls through and is regenerated.
-        if live := live_checkout_url(payment):
-            return Response({"checkout_url": live})
+        # A plan can block access to an existing page, even though returning it would not mint a new rail.
+        live = live_checkout_url(payment)
+        allowed = not rail_blocked(payment.pk) if live else online_payments_enabled_for(payment)
         # A charge can exist with no rail behind it (cash-only space, or the rail switched
         # off after the debt was raised). Refuse rather than mint a link the space cannot
         # honour; the member settles this one at the desk.
-        if not online_payments_enabled_for(payment):
+        if not allowed:
             # Returned directly, not raised: the handler below that converts provider
             # failures into a structured 503 only wraps the create_checkout_url call, so
             # raising here escaped it and DRF answered 500 for an ordinary cash-only
@@ -87,9 +89,11 @@ class MemberPaymentCheckoutView(APIView):
                 },
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
+        if live:
+            return Response({"checkout_url": live})
         try:
             checkout_url = create_checkout_url(payment.pk, actor=request.user)
-        except PaymentSubjectCancelled:
+        except (PaymentSubjectCancelled, SourceMigrationGateError):
             raise
         except PaymentSettlementPending:
             return _settlement_pending()

@@ -15,6 +15,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from apps.makerspaces.platform import feature_enabled
 from apps.payments.models import MakerspacePaymentSettings
@@ -26,7 +27,7 @@ from .models import ShopKitComponent, ShopProduct, ShopVariant
 PRODUCT_FIELDS = ("kind", "name", "description", "category", "is_public", "is_active", "sort_order", "unit",
                   "max_per_order", "members_only", "show_exact_stock", "tax_rate_bps", "hsn_code", "bundle_mode")
 VARIANT_FIELDS = ("name", "options", "sku", "price", "reorder_point", "is_active", "sort_order")
-HSN = re.compile(r"^\d{4,8}$")
+HSN = re.compile(r"[0-9]{4,8}")
 
 
 def _slug(space, wanted, name, exclude=None):
@@ -40,10 +41,10 @@ def _slug(space, wanted, name, exclude=None):
     return slug
 
 
-def _check_product(space, values):
-    if values.get("hsn_code") and not HSN.match(values["hsn_code"]):
+def _check_product(product, values):
+    if values.get("hsn_code") and not HSN.fullmatch(values["hsn_code"]):
         raise ShopRefused("variant_invalid", gettext("An HSN code is 4 to 8 digits."))
-    if values.get("bundle_mode") and values.get("kind", ShopProduct.Kind.KIT) != ShopProduct.Kind.KIT:
+    if values.get("bundle_mode", product.bundle_mode) and values.get("kind", product.kind) != ShopProduct.Kind.KIT:
         raise ShopRefused("variant_invalid", gettext("Only a kit can be sold as a bundle of its parts."))
 
 
@@ -114,9 +115,11 @@ def _components(space, product, rows, actor):
 
     require_feature(space, "shop.bundles")  # 404 feature_disabled, the shared SurfaceOff (448/656)
     ids = [int(row["variant_id"]) for row in rows]
+    if len(ids) != len(set(ids)):
+        raise ShopRefused("variant_invalid", gettext("Duplicate IDs are not allowed."))
     parts = {v.pk: v for v in ShopVariant.objects.filter(makerspace=space, pk__in=ids, archived_at__isnull=True)
              .exclude(product=product).exclude(product__bundle_mode=True)}
-    if len(parts) != len(set(ids)):
+    if len(parts) != len(ids):
         raise ShopRefused("variant_invalid", gettext("A bundle part must be another item of this shop."))
     product.components.all().delete()
     ShopKitComponent.objects.bulk_create([
@@ -132,7 +135,6 @@ def save_product(space, data, *, actor, product=None):
     space = require_module_locked(space, "shop")
     write_allowed(space)
     values = {name: data[name] for name in PRODUCT_FIELDS if name in data}
-    _check_product(space, {**({"kind": product.kind} if product else {}), **values})
     created = product is None
     if created:
         from apps.managed_hosting.extra_quotas import check_extra_quota
@@ -143,6 +145,7 @@ def save_product(space, data, *, actor, product=None):
         product = ShopProduct.objects.select_for_update().get(pk=product.pk)
         from .bundle_guard import require_bundle_shape_free
         require_bundle_shape_free(space, product, values, data.get("components"))
+    _check_product(product, values)
     touched = list(values)
     for name, value in values.items():
         setattr(product, name, value)
@@ -158,7 +161,10 @@ def save_product(space, data, *, actor, product=None):
         variants = [{"name": "Standard", "price": data.get("price", 0)}]
     existing = {v.pk: v for v in product.variants.all()}
     for row in variants or ():
-        _save_variant(space, product, row, actor, existing.get(row.get("id")))
+        variant = existing.get(row.get("id"))
+        if "id" in row and variant is None:
+            raise ShopRefused("variant_invalid", gettext("Choose live items from this shop."))
+        _save_variant(space, product, row, actor, variant)
     meta = {"product_id": product.pk, "kind": product.kind, "is_public": product.is_public}
     if "components" in data:
         meta["components_before"] = list(product.components.order_by("component_id").values("component_id", "quantity"))
@@ -171,6 +177,7 @@ def save_product(space, data, *, actor, product=None):
 
 @transaction.atomic
 def archive_product(product, *, actor):
+    lock_makerspaces((product.makerspace_id,), role="write")
     product = ShopProduct.objects.select_for_update().get(pk=product.pk)
     if product.archived_at is not None:  # flow audit FLOW-MONEY: archiving is terminal, so a repeat is a no-op (no re-stamp, one audit)
         return product
@@ -185,6 +192,7 @@ def archive_product(product, *, actor):
 
 @transaction.atomic
 def archive_variant(variant, *, actor):
+    lock_makerspaces((variant.makerspace_id,), role="write")
     variant = ShopVariant.objects.select_for_update().get(pk=variant.pk)
     if variant.archived_at is not None:  # a repeat archive is a no-op, like archive_product
         return variant
@@ -203,6 +211,7 @@ def move_stock(variant, *, actor, kind, quantity, reason="", idempotency_key="")
     from .services_returns import mutation_retry
 
     write_allowed(variant.makerspace_id)
+    lock_makerspaces((variant.makerspace_id,), role="write")
     variant = ShopVariant.objects.select_for_update().get(pk=variant.pk, makerspace_id=variant.makerspace_id)
     action = "shop.stock_restocked" if kind == "restock" else "shop.stock_adjusted"
     prior, retry_meta = mutation_retry(variant, actor=actor, key=idempotency_key,

@@ -30,6 +30,10 @@ SOURCE_KIND = "events.reimbursement_direct_booking"
 REASON = "direct_booking"
 
 
+def is_direct_booking(award):
+    return award.calculation_snapshot.get("mode") == REASON
+
+
 def major(amount_minor, currency):
     return Decimal(amount_minor) / (Decimal(10) ** supported_minor_unit_exponent(currency))
 
@@ -92,7 +96,7 @@ def cancel(*, request, event_id, request_id, data):
             return ctx.replay
         programme, pools, row, award = _locked(ctx, request_id)
         ctx.cas(row)
-        require(award is not None and award.state == "closed" and award.reason_code == REASON, "direct_booking_required")
+        require(award is not None and award.state == "closed" and is_direct_booking(award), "direct_booking_required")
         pool = pools[award.pool_id]
         require(pool.version == data["expected_pool_version"], "stale_pool_version")
         reservation = BudgetReservation.objects.select_for_update().get(award=award, pool=pool)

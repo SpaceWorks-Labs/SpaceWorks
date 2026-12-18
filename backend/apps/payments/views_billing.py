@@ -7,6 +7,7 @@ from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.audit import services as audit
@@ -94,8 +95,8 @@ class BillingSettingsView(APIView):
     def patch(self, request, makerspace_id):
         space = self._space(request, makerspace_id)
         # Lock the always-present tenant before get_or_create serializes first writes.
-        space = rbac.scope_by_action(request.user, rbac.Action.MANAGE_MAKERSPACE,
-                                     servable_queryset(), field="pk").select_for_update().get(pk=space.pk)
+        spaces = rbac.scope_by_action(request.user, rbac.Action.MANAGE_MAKERSPACE, servable_queryset(), field="pk")
+        space = lock_makerspace_rows((space.pk,), role="write", rows=spaces).get()
         policy, _ = rbac.scope_by_action(
             request.user, rbac.Action.MANAGE_MAKERSPACE, MakerspaceBillingSettings.objects.all(),
         ).get_or_create(makerspace=space)

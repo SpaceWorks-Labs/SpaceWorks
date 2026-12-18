@@ -1,5 +1,6 @@
 """Explicit prospective receipt-retention changes, callable by G's settings seam."""
 from django.db import transaction
+from apps.core.lock_order import lock_makerspace
 from apps.audit.services import record
 from apps.encryption.account_write_fence import account_fences
 from apps.makerspaces.models import Makerspace
@@ -22,7 +23,7 @@ def revise(*, request, makerspace_id, data):
     authorize(request, space, mutation=True)
     digest = fingerprint({"makerspace_id": makerspace_id, "policy": data})
     with boundary_tenant_write(space.pk), transaction.atomic(), account_fences((request.user.pk,), (space.pk,)):
-        space = Makerspace.objects.select_for_update().get(pk=space.pk)
+        space = lock_makerspace(space.pk, role="write")
         request.user = lock_finance_authority(request.user, space)
         authorize(request, space, mutation=True)
         prior = FinanceRetentionPolicyRevision.objects.filter(operation_id=data["operation_id"]).first()

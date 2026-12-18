@@ -3,8 +3,8 @@
 from functools import partial
 from io import BytesIO
 import logging
+from apps.payments.constants import MAX_BILLING_PDF_BYTES
 
-MAX_PDF_BYTES = 5 * 1024 * 1024
 logger = logging.getLogger(__name__)
 
 
@@ -18,7 +18,7 @@ def render_document_pdf(document):
     from apps.operations.printable_text_fonts import FontScope
     with FontScope():
         result = _render(document)
-    if len(result) > MAX_PDF_BYTES:
+    if len(result) > MAX_BILLING_PDF_BYTES:
         logger.error("payment_document_pdf_too_large", extra={"document_id": document.pk, "size": len(result)})
         raise DocumentRenderError("Document PDF exceeds the delivery size limit.")
     return result
@@ -104,12 +104,12 @@ def _render(document):
         # Financial details stay frozen; navigation follows the current tenant.
         payment = Payment.objects.select_related("makerspace", "via_makerspace").get(pk=document.payment_id)
         navigation = payment_navigation(payment)
+        from .availability import online_payments_enabled_for
         if navigation:
             details.append(text(f"Sign in to view this charge: {navigation}", small))
-        from .availability import online_payments_enabled_for
-        # The URL is authenticated navigation, never a stored provider checkout bearer.
-        if payment.status == "pending" and online_payments_enabled_for(payment):
-            details.append(text("Pay online from your signed-in payments page.", small))
+            # The URL is authenticated navigation, never a stored provider checkout bearer.
+            if payment.status == "pending" and online_payments_enabled_for(payment):
+                details.append(text("Pay online from your signed-in payments page.", small))
     else:
         details.extend([text(f"Money date: {local_date(document, document.money_at)}", small),
                         text(f"Method: {tax.method_text(document)}", small),

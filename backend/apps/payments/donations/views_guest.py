@@ -14,6 +14,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 from apps.makerspaces.platform import feature_enabled
 from apps.payments.serializers_l5 import ClaimSubmitSerializer, OwnClaimSerializer
 from apps.payments.throttles_l5 import PayLinkThrottle
@@ -50,7 +51,8 @@ class GuestGiftView(APIView):
     @extend_schema(tags=["Donations"], summary="A guest's own gift (signed link)", auth=[],
                    responses={200: s.GiftStatusSerializer, **ERRORS})
     def get(self, request, token):
-        return Response(s.GiftStatusSerializer(s.gift_status(_gift(token), token=token)).data)
+        return Response(s.GiftStatusSerializer(s.gift_status(_gift(token), token=token)).data,
+                        headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class GiftCheckoutUnavailableSerializer(s.GiftStatusSerializer):
@@ -77,7 +79,7 @@ class GuestGiftCheckoutView(APIView):
         body = s.GiftStatusSerializer(s.gift_status(donation, payment=payment, token=token, checkout=url)).data
         if not url:
             body["code"] = "payments_unavailable"
-        return Response(body, status=200 if url else 503)
+        return Response(body, status=200 if url else 503, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class GuestGiftClaimView(APIView):
@@ -100,7 +102,7 @@ class GuestGiftClaimView(APIView):
         payload.is_valid(raise_exception=True)
         with tenant_write(donation.makerspace_id, features=("billing.offline_claims",)):
             claim = submit_claim(payment_for(donation), claimant=None, **payload.validated_data)
-        return Response(OwnClaimSerializer(claim).data, status=201)
+        return Response(OwnClaimSerializer(claim).data, status=201, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class GuestTaxReceiptView(APIView):
@@ -130,7 +132,8 @@ class GuestPledgeView(APIView):
     def get(self, request, token):
         from .serializers_staff import pledge_status
 
-        return Response(s.PledgeStatusSerializer(pledge_status(_pledge(token), token=token)).data)
+        return Response(s.PledgeStatusSerializer(pledge_status(_pledge(token), token=token)).data,
+                        headers=PRIVATE_NO_STORE_HEADERS)
 
     @extend_schema(tags=["Donations"], summary="Pause, resume, change or cancel a guest's pledge", auth=[],
                    description="Audited `pledge.paused|resumed|updated|cancelled`. A resumed pledge never "
@@ -149,4 +152,5 @@ class GuestPledgeView(APIView):
             amount = clean_amount(pledge.makerspace, data["amount"]) if data["amount"] is not None else None
             pledge = change_pledge(pledge, actor=None, action=data["action"], amount=amount,
                                    interval=data["interval"])
-        return Response(s.PledgeStatusSerializer(pledge_status(pledge, token=token)).data)
+        return Response(s.PledgeStatusSerializer(pledge_status(pledge, token=token)).data,
+                        headers=PRIVATE_NO_STORE_HEADERS)

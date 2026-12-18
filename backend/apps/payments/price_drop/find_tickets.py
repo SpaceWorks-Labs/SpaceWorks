@@ -13,7 +13,8 @@ from decimal import Decimal
 
 from django.utils import timezone
 
-from apps.payments.price_drop.shares import SETTLED, Affected, by_unit
+from apps.payments.price_drop.shares import Affected, by_unit
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 FIXED = "fixed"
 
@@ -44,7 +45,7 @@ def find_tickets(event, *, ticket_type=None):
     found = []
     for registration in rows.select_related("event").order_by("pk"):
         paid, payment = paid_ticket_price(registration)
-        if payment is None or payment.status not in SETTLED:
+        if payment is None or payment.status not in PAID_PAYMENT_STATUSES:
             continue
         before = list_price(registration, payment)
         if before is None:

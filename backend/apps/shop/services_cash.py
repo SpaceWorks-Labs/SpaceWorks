@@ -15,6 +15,7 @@ from django.db.models import Sum
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_related_makerspaces
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.makerspaces.platform import feature_enabled
@@ -61,8 +62,8 @@ def expected_cash(session, *, until=None):
     refunds = Refund.objects.filter(
         payment__subject_type="shop_order", payment__makerspace_id=session.makerspace_id, method="cash",
         currency=session.currency,
-        status=Refund.Status.SUCCEEDED, amended_by__isnull=True, created_at__gte=session.opened_at,
-        created_at__lte=until,
+        status=Refund.Status.SUCCEEDED, amended_by__isnull=True, refunded_at__gte=session.opened_at,
+        refunded_at__lte=until,
     ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
     return session.opening_float + receipts - refunds, receipts, refunds
 
@@ -78,7 +79,10 @@ def _finish(session, actor):
 
 @transaction.atomic
 def close_cash(session, *, actor, counted_cash, note=""):
-    session = ShopCashSession.objects.select_for_update().select_related("makerspace").get(pk=session.pk)
+    session = lock_related_makerspaces(
+        ShopCashSession.objects.select_related('makerspace')
+        .filter(pk=session.pk), role="write",
+    ).select_for_update(of=('self',)).get()
     if session.status != ShopCashSession.Status.OPEN:
         raise ShopRefused("cash_session_closed", gettext("This cash session is not open."))
     if not exponent_ok(counted_cash, session.currency):
@@ -101,7 +105,10 @@ def close_cash(session, *, actor, counted_cash, note=""):
 
 @transaction.atomic
 def confirm_cash(session, *, actor):
-    session = ShopCashSession.objects.select_for_update().select_related("makerspace").get(pk=session.pk)
+    session = lock_related_makerspaces(
+        ShopCashSession.objects.select_related('makerspace')
+        .filter(pk=session.pk), role="write",
+    ).select_for_update(of=('self',)).get()
     if session.status != ShopCashSession.Status.CLOSING:
         raise ShopRefused("cash_session_check", gettext("This cash session is not waiting for a second check."))
     if session.closed_by_id == getattr(actor, "pk", None):

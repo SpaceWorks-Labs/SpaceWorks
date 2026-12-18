@@ -10,6 +10,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 
 
 def restock_from_to_buy(actor, item):
@@ -18,7 +19,8 @@ def restock_from_to_buy(actor, item):
 
     from .models import ShopProduct, ShopVariant
 
-    locked = ToBuyItem.objects.select_for_update().get(pk=item.pk)
+    lock_makerspaces((item.makerspace_id,), role="write")
+    locked = ToBuyItem.objects.select_for_update().get(pk=item.pk, makerspace_id=item.makerspace_id)
     if locked.moved_to_inventory_at is not None:
         raise ValidationError({"detail": gettext("This item has already been put on the shelf.")})
     variants = ShopVariant.objects.filter(pk=locked.source_shop_variant_id, makerspace_id=locked.makerspace_id)

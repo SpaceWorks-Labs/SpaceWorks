@@ -12,11 +12,15 @@ from apps.payments.pricing.rates import PRICING_FEATURE
 
 def check_submitted_digest(request, makerspace, domain, target, params, member=None):
     digest = request.data.get("quote_digest") if hasattr(request.data, "get") else None
+    viewer = member if member is not None else getattr(request, "user", None)
+    return check_quote_digest(digest, makerspace, domain, target, params, viewer=viewer)
+
+
+def check_quote_digest(digest, makerspace, domain, target, params, *, viewer):
     if not digest or not feature_enabled(makerspace, PRICING_FEATURE):
         return None
     from apps.payments.pricing import quote, verify_digest
 
-    viewer = member if member is not None else getattr(request, "user", None)
     viewer = viewer if getattr(viewer, "is_authenticated", False) else None
     from apps.payments.pricing.discounts import member_plan_ids
     if viewer is not None and member_plan_ids(makerspace, viewer) is None:

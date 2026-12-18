@@ -17,7 +17,7 @@ from .queries import summary
 
 
 class FinancePayoutListView(PrivateView):
-    @extend_schema(tags=["Event payouts"], responses={200: r.PayoutPage, **s.ERRORS})
+    @extend_schema(tags=["Event payouts"], summary="List event payout obligations", responses={200: r.PayoutPage, **s.ERRORS})
     def get(self, request, makerspace_id):
         space = get_object_or_404(Makerspace, pk=makerspace_id)
         authorize(request, space)
@@ -27,7 +27,7 @@ class FinancePayoutListView(PrivateView):
 
 
 class FinancePayoutDetailView(PrivateView):
-    @extend_schema(tags=["Event payouts"], responses={200: r.FinancePayoutDetail, **s.ERRORS})
+    @extend_schema(tags=["Event payouts"], summary="Get an event payout obligation", responses={200: r.FinancePayoutDetail, **s.ERRORS})
     def get(self, request, makerspace_id, obligation_id):
         row = obligation(request, obligation_id, makerspace_id=makerspace_id)
         revisions = [{"id": item.pk, "sequence": item.sequence, "kind": item.kind,
@@ -44,14 +44,16 @@ class FinancePayoutDetailView(PrivateView):
 
 
 class RecordPayoutView(PrivateView):
-    @extend_schema(tags=["Event payouts"], request=f.PayoutRecordCommand, responses={200: s.PayoutResultSerializer, **s.ERRORS})
+    @extend_schema(tags=["Event payouts"], summary="Record an event payout",
+                   request=f.PayoutRecordCommand, responses={200: s.PayoutResultSerializer, **s.ERRORS})
     def post(self, request, makerspace_id, obligation_id):
         obligation(request, obligation_id, makerspace_id=makerspace_id)
         return Response(payout_workflow.record(request=request, obligation_id=obligation_id, data=body(request, f.PayoutRecordCommand)))
 
 
 class AmendPayoutView(PrivateView):
-    @extend_schema(tags=["Event payouts"], request=f.PayoutAmendCommand, responses={200: s.PayoutResultSerializer, **s.ERRORS})
+    @extend_schema(tags=["Event payouts"], summary="Correct a recorded event payout",
+                   request=f.PayoutAmendCommand, responses={200: s.PayoutResultSerializer, **s.ERRORS})
     def post(self, request, makerspace_id, entry_id):
         from .payout_models import EventPayoutEntry
         entry = get_object_or_404(EventPayoutEntry, pk=entry_id, obligation__makerspace_id=makerspace_id)
@@ -62,7 +64,7 @@ class AmendPayoutView(PrivateView):
 
 
 class CancelPayoutView(PrivateView):
-    @extend_schema(tags=["Event payouts"], request=f.CancelUnpaidObligationCommand,
+    @extend_schema(tags=["Event payouts"], summary="Close an unpaid event payout balance", request=f.CancelUnpaidObligationCommand,
                    description="Cancel the unpaid obligation or close the unpaid remainder of a partial payout.",
                    responses={200: s.PayoutResultSerializer, **s.ERRORS})
     def post(self, request, makerspace_id, obligation_id):
@@ -72,7 +74,8 @@ class CancelPayoutView(PrivateView):
 
 
 class VerifyPayeeView(PrivateView):
-    @extend_schema(tags=["Event payouts"], request=f.PayeeVerifyCommand, responses={200: s.PayoutResultSerializer, **s.ERRORS})
+    @extend_schema(tags=["Event payouts"], summary="Verify payee details",
+                   request=f.PayeeVerifyCommand, responses={200: s.PayoutResultSerializer, **s.ERRORS})
     def post(self, request, makerspace_id, obligation_id):
         obligation(request, obligation_id, makerspace_id=makerspace_id)
         return Response(payee_workflow.review(request=request, obligation_id=obligation_id,
@@ -80,7 +83,8 @@ class VerifyPayeeView(PrivateView):
 
 
 class CorrectPayeeView(PrivateView):
-    @extend_schema(tags=["Event payouts"], request=f.PayeeCorrectionCommand, responses={200: s.PayoutResultSerializer, **s.ERRORS})
+    @extend_schema(tags=["Event payouts"], summary="Request corrected payee details",
+                   request=f.PayeeCorrectionCommand, responses={200: s.PayoutResultSerializer, **s.ERRORS})
     def post(self, request, makerspace_id, obligation_id):
         obligation(request, obligation_id, makerspace_id=makerspace_id)
         return Response(payee_workflow.review(request=request, obligation_id=obligation_id,
@@ -88,21 +92,24 @@ class CorrectPayeeView(PrivateView):
 
 
 class RevealPayeeView(PrivateView):
-    @extend_schema(tags=["Event payouts"], request=s.PayeeRevealCommand, responses={200: s.RevealSerializer, **s.ERRORS})
+    @extend_schema(tags=["Event payouts"], summary="Reveal payee details",
+                   request=s.PayeeRevealCommand, responses={200: s.RevealSerializer, **s.ERRORS})
     def post(self, request, makerspace_id, obligation_id):
         obligation(request, obligation_id, makerspace_id=makerspace_id)
         return Response(payee_workflow.reveal(request=request, obligation_id=obligation_id, data=body(request, s.PayeeRevealCommand)))
 
 
 class HoldPayoutView(PrivateView):
-    @extend_schema(tags=["Event payouts"], request=f.PayoutHoldCommand, responses={200: s.PayoutResultSerializer, **s.ERRORS})
+    @extend_schema(tags=["Event payouts"], summary="Place an event payout hold",
+                   request=f.PayoutHoldCommand, responses={200: s.PayoutResultSerializer, **s.ERRORS})
     def post(self, request, makerspace_id, obligation_id):
         obligation(request, obligation_id, makerspace_id=makerspace_id)
         return Response(eligibility_workflow.hold(request=request, obligation_id=obligation_id, data=body(request, f.PayoutHoldCommand)))
 
 
 class ReleaseHoldView(PrivateView):
-    @extend_schema(tags=["Event payouts"], request=f.PayoutHoldReleaseCommand, responses={200: s.PayoutResultSerializer, **s.ERRORS})
+    @extend_schema(tags=["Event payouts"], summary="Release an event payout hold",
+                   request=f.PayoutHoldReleaseCommand, responses={200: s.PayoutResultSerializer, **s.ERRORS})
     def post(self, request, makerspace_id, obligation_id):
         obligation(request, obligation_id, makerspace_id=makerspace_id)
         return Response(eligibility_workflow.hold(request=request, obligation_id=obligation_id,
@@ -110,7 +117,7 @@ class ReleaseHoldView(PrivateView):
 
 
 class AcknowledgeEligibilityView(PrivateView):
-    @extend_schema(tags=["Event payouts"], request=f.EligibilityAcknowledgementCommand,
+    @extend_schema(tags=["Event payouts"], summary="Acknowledge event payout eligibility", request=f.EligibilityAcknowledgementCommand,
                    responses={200: r.EligibilityResult, **s.ERRORS})
     def post(self, request, makerspace_id, obligation_id):
         obligation(request, obligation_id, makerspace_id=makerspace_id)
@@ -119,14 +126,16 @@ class AcknowledgeEligibilityView(PrivateView):
 
 
 class ExportPayoutView(PrivateView):
-    @extend_schema(tags=["Event payouts"], request=f.MaskedPayoutExportCommand, responses={201: r.MaskedPayoutBatchDetail, **s.ERRORS})
+    @extend_schema(tags=["Event payouts"], summary="Create a masked payout checklist",
+                   request=f.MaskedPayoutExportCommand, responses={201: r.MaskedPayoutBatchDetail, **s.ERRORS})
     def post(self, request, makerspace_id):
         return Response(exports.create(request=request, makerspace_id=makerspace_id,
                                         data=body(request, f.MaskedPayoutExportCommand)), status=201)
 
 
 class DownloadExportView(PrivateView):
-    @extend_schema(tags=["Event payouts"], responses={200: {"type": "string", "format": "binary"}, **s.ERRORS})
+    @extend_schema(tags=["Event payouts"], summary="Download a masked payout checklist",
+                   responses={200: {"type": "string", "format": "binary"}, **s.ERRORS})
     def get(self, request, makerspace_id, batch_id):
         from .errors import require
         require(not request.query_params, "invalid_fields", status=400)
@@ -136,7 +145,7 @@ class DownloadExportView(PrivateView):
 
 
 class PayoutDashboardView(PrivateView):
-    @extend_schema(tags=["Event payouts"], responses={200: r.FinanceDashboard, **s.ERRORS})
+    @extend_schema(tags=["Event payouts"], summary="Get event payout totals", responses={200: r.FinanceDashboard, **s.ERRORS})
     def get(self, request, makerspace_id):
         from .dashboard import project
         space = get_object_or_404(Makerspace, pk=makerspace_id)

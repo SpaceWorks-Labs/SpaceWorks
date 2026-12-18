@@ -7,6 +7,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from apps.makerspaces.guards import require_module_locked
 from apps.payments.models import (
@@ -123,6 +124,7 @@ def rollback_oauth_mapping(
         return False
 
     with transaction.atomic():
+        lock_makerspaces((makerspace.pk,), role="write")
         merchant = (
             MakerspacePaymentSettings.objects.select_for_update()
             .filter(makerspace=makerspace, connect_account_id=account_id)
@@ -146,6 +148,7 @@ def restrict_oauth_mapping(
     *, makerspace, actor, oauth_state, account_id, action="payments.connect_onboarding_failed"
 ):
     with transaction.atomic():
+        lock_makerspaces((makerspace.pk,), role="write")
         merchant = (
             MakerspacePaymentSettings.objects.select_for_update()
             .filter(makerspace=makerspace, connect_account_id=account_id)

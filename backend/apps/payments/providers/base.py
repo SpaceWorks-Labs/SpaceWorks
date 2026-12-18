@@ -22,8 +22,6 @@ Three rules a provider must not break, each of which already governs the Stripe 
 from dataclasses import dataclass
 from typing import Protocol
 
-STRIPE = "stripe"
-RAZORPAY = "razorpay"
 
 
 class PaymentsUnavailable(Exception):
@@ -134,6 +132,8 @@ class WebhookEvent:
     #: SHA-256 of the signed raw body. Razorpay's delivery id header is NOT covered by its HMAC,
     #: so a replayed body under a fresh id is deduplicated on this too (PAY-REVIEW 0.12.0).
     body_sha256: str = ""
+    #: Metadata returned by a refund request, separate from charge metadata.
+    refund_metadata: dict | None = None
 
 
 class PaymentProvider(Protocol):

@@ -10,15 +10,12 @@ reads as "not found": the row does not exist for this actor.
 
 
 def payer_user_ids(actor, makerspace_id, action):
-    from apps.makerspaces.member_unit_scope import allowed_member_ids
-    from apps.makerspaces.models import MakerspaceMembership
+    from apps.makerspaces.member_unit_scope import allowed_user_ids
 
-    ids = allowed_member_ids(actor, makerspace_id, action)
-    if ids is None:
-        return None
-    return set(MakerspaceMembership.objects.filter(pk__in=ids).values_list("user_id", flat=True))
+    return allowed_user_ids(actor, makerspace_id, action)
 
 
 def narrow_payments(queryset, actor, makerspace_id, action):
-    payers = payer_user_ids(actor, makerspace_id, action)
-    return queryset if payers is None else queryset.filter(member_id__in=payers)
+    from apps.makerspaces.member_unit_scope import narrow_user_queryset
+
+    return narrow_user_queryset(queryset, actor, makerspace_id, "member_id", action)

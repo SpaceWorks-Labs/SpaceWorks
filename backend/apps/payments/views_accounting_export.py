@@ -22,6 +22,7 @@ from apps.audit import services as audit
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.payments import accounting_export as journal
 from apps.payments.l5_gates import action_space
+from apps.payments.payout_session import require_full_session
 
 PREVIEW_LINES = 20
 ERRORS = {400: OpenApiResponse(ErrorSerializer), 401: OpenApiResponse(ErrorSerializer),
@@ -71,7 +72,7 @@ class AccountingJournalExportView(APIView):
         tags=["Finance"], summary="Accounting journal for a date range (preview or CSV)",
         description="Settled member charges, refunds, finance-ledger receipts and expenses and event payouts as a "
                     "balanced two-line-per-movement journal. Columns: date, account, debit, credit, memo, reference, "
-                    "currency. Account codes come from the space's billing `account_codes`. Needs `view_finance`; "
+                    "currency. Account codes come from the space's billing `account_codes`. Needs `view_finance` and an interactive session; "
                     "404 while `finance.ledger` is off. `output=csv` downloads the file and is audited "
                     "`accounting.journal_exported`.",
         parameters=[OpenApiParameter("date_from", OpenApiTypes.DATE, required=True),
@@ -83,15 +84,28 @@ class AccountingJournalExportView(APIView):
                                         "returns `text/csv` instead."), **ERRORS})
     def get(self, request, makerspace_id):
         space = action_space(request, makerspace_id, rbac.Action.VIEW_FINANCE, feature="finance.ledger")
+        require_full_session(request)
         query = JournalQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
         data = query.validated_data
+        try:
+            journal.date_window(space, data["from"], data["to"])
+        except OverflowError as exc:
+            raise serializers.ValidationError({
+                "detail": gettext("Enter a valid date."),
+                "code": "journal_date_range_invalid",
+            }) from exc
         currency = (data.get("currency") or "").lower()
         lines = journal.build_journal(space, data["from"], data["to"], currency or None)
         if data["output"] == "csv":
-            audit.record(request.user, "accounting.journal_exported", makerspace=space, target=space,
-                         meta={"date_from": data["from"].isoformat(), "date_to": data["to"].isoformat(),
-                               "currency": currency, "line_count": len(lines)})
+            from django.db import transaction
+            from apps.core.lock_order import lock_makerspaces
+
+            with transaction.atomic():
+                lock_makerspaces((space.pk,), role="write")
+                audit.record(request.user, "accounting.journal_exported", makerspace=space, target=space,
+                             meta={"date_from": data["from"].isoformat(), "date_to": data["to"].isoformat(),
+                                   "currency": currency, "line_count": len(lines)})
             name = f"journal-{space.pk}-{data['from']}-{data['to']}.csv"
             return csv_response([journal.FIELDS, *(line.as_row() for line in lines)], name)
         rows = [dict(zip(journal.FIELDS, line.as_row())) for line in lines[:PREVIEW_LINES]]

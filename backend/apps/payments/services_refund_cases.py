@@ -10,16 +10,19 @@ from django.utils.translation import gettext
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from apps.payments.exceptions_refunds import RefundCaseConflict, RefundNotAllowed
 from apps.payments.models import Payment, RefundCase
 from apps.payments.refund_policy import area_for, assess, refundable_balance
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
-SETTLED = (Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE)
 
-
-def _lock_payment(payment_id):
-    return Payment.objects.select_for_update(of=("self",)).select_related("makerspace").get(pk=payment_id)
+def _lock_payment(payment_id, *, makerspace_id=None):
+    rows = Payment.objects.select_for_update(of=("self",)).select_related("makerspace")
+    if makerspace_id is not None:
+        rows = rows.filter(makerspace_id=makerspace_id)
+    return rows.get(pk=payment_id)
 
 
 def _active(locked):
@@ -47,8 +50,9 @@ def open_due_case(payment, *, reason_code, actor, cancelled_at=None):
     member's own request -- is upgraded in place instead of a second one opening (R1).
     A payment is assessed under policy at most once: a due case is never repeated.
     """
-    locked = _lock_payment(payment.pk)
-    if locked.status not in SETTLED:
+    lock_makerspaces((payment.makerspace_id,), role="write", serialize=True)
+    locked = _lock_payment(payment.pk, makerspace_id=payment.makerspace_id)
+    if locked.status not in PAID_PAYMENT_STATUSES:
         return None
     if reason_code == RefundCase.ReasonCode.LOAN_NOT_COLLECTED:
         from apps.hardware_requests.models import HardwareRequest
@@ -84,10 +88,11 @@ def open_due_case(payment, *, reason_code, actor, cancelled_at=None):
 @transaction.atomic
 def request_refund(payment, *, member, reason):
     """A member asks for money back on their own settled charge; staff decide."""
-    locked = _lock_payment(payment.pk)
+    lock_makerspaces((payment.makerspace_id,), role="write", serialize=True)
+    locked = _lock_payment(payment.pk, makerspace_id=payment.makerspace_id)
     if locked.member_id != member.pk:
         raise RefundNotAllowed(gettext("Only the payer can ask for a refund."), "refund_request_not_allowed")
-    if locked.status not in SETTLED:
+    if locked.status not in PAID_PAYMENT_STATUSES:
         raise RefundNotAllowed(gettext("Only a paid charge can be refunded."), "refund_not_settled")
     if locked.subject_type == Payment.SubjectType.LOAN_DEPOSIT:
         # A deposit has its own release path once the loan closes (R8).
@@ -118,8 +123,10 @@ def request_refund(payment, *, member, reason):
 @transaction.atomic
 def withdraw_request(case, *, member):
     """The member takes back their own request. A policy assessment is not theirs (R1)."""
-    _lock_payment(case.payment_id)
-    locked = RefundCase.objects.select_for_update().select_related("payment__makerspace").get(pk=case.pk)
+    lock_makerspaces((case.payment.makerspace_id,), role="write")
+    payment = _lock_payment(case.payment_id, makerspace_id=case.payment.makerspace_id)
+    locked = RefundCase.objects.select_for_update(of=("self",)).get(pk=case.pk, payment=payment)
+    locked.payment = payment
     if locked.requested_by_id != member.pk:
         raise RefundCaseConflict(gettext("Only the member who asked can withdraw."), "refund_case_not_withdrawable")
     if locked.kind != RefundCase.Kind.REQUEST or locked.status != RefundCase.Status.OPEN:
@@ -132,8 +139,8 @@ def withdraw_request(case, *, member):
 
 def approved_cases_for_refund(refund_id):
     """Lock the approved case(s) whose latest attempt is `refund_id`. Caller holds the Payment lock."""
-    return list(RefundCase.objects.select_for_update().select_related("payment__makerspace").filter(
-        refund_id=refund_id, status=RefundCase.Status.APPROVED))
+    return list(RefundCase.objects.select_related("payment__makerspace").select_for_update(of=("self",))
+        .filter(refund_id=refund_id, status=RefundCase.Status.APPROVED))
 
 
 def mark_approval_failed(cases, refund, *, actor):
@@ -158,6 +165,7 @@ def void_exhausted_cases(locked, *, actor, reason="balance_exhausted"):
     """
     if refundable_balance(locked) > 0:
         return []
+    lock_makerspaces((locked.makerspace_id,), role="write")
     closed = []
     for case in RefundCase.objects.select_for_update().filter(
         payment=locked, status__in=RefundCase.ACTIVE_STATUSES, separate_capture=False,
@@ -176,7 +184,8 @@ def void_reversed_due_case(payment, *, reason_code, actor, reason):
     Only a case still awaiting staff is voided; one already approved (or failed after approval) is staff's
     to decline, so the caller refuses the reversal instead of overriding a decision.
     """
-    locked = _lock_payment(payment.pk)
+    lock_makerspaces((payment.makerspace_id,), role="write")
+    locked = _lock_payment(payment.pk, makerspace_id=payment.makerspace_id)
     case = RefundCase.objects.select_for_update().filter(
         payment=locked, kind=RefundCase.Kind.DUE, reason_code=reason_code, status=RefundCase.Status.OPEN).first()
     if case is None:

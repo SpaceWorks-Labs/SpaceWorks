@@ -12,7 +12,7 @@ from .errors import require
 from django.utils import timezone
 
 
-def authorize(request, space, *, owner_id=None, payout=False, mutation=False, owner=False):
+def require_payout_session(request):
     actor = request.user
     require(is_person(actor) or is_platform(actor), "full_session_required", status=403)
     require(claim_context(actor) is None, "full_session_required", status=403)
@@ -26,6 +26,11 @@ def authorize(request, space, *, owner_id=None, payout=False, mutation=False, ow
         require(type(token["exp"]) is int and token["exp"] > timezone.now().timestamp(), "session_expired", status=403)
     require(actor.is_active and actor.access_status == "active" and not actor.must_change_password,
             "account_inactive", status=403)
+    return actor
+
+
+def authorize(request, space, *, owner_id=None, payout=False, mutation=False, owner=False):
+    actor = require_payout_session(request)
     require(is_servable(space), "not_found", status=404)
     origin_id = origin_scoped_makerspace_id(request)
     require(origin_id is None or origin_id == space.pk, "not_found", status=404)

@@ -13,6 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveStaff
+from apps.core.ascii_int import ascii_int
 
 from .gates import MANAGE, VIEW, object_space, staff_space
 from .models import ShopProduct, ShopSettings, ShopStockMovement, ShopVariant
@@ -50,7 +51,8 @@ def _write_data(validated):
 class ShopProductListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, parameters=[*PAGE, OpenApiParameter("archived", bool, OpenApiParameter.QUERY),
+    @extend_schema(tags=TAGS, summary="List the shop catalogue",
+                   parameters=[*PAGE, OpenApiParameter("archived", bool, OpenApiParameter.QUERY),
                                # Decision 242 (SH2): category, name search.
                                OpenApiParameter("category", str, OpenApiParameter.QUERY),
                                OpenApiParameter("q", str, OpenApiParameter.QUERY),
@@ -72,7 +74,8 @@ class ShopProductListView(APIView):
                                variants__on_hand__lte=F("variants__reorder_point")).distinct()
         return page(request, rows, ShopProductSerializer)
 
-    @extend_schema(tags=TAGS, request=ShopProductSerializer, responses={201: ShopProductSerializer, **ERRORS})
+    @extend_schema(tags=TAGS, summary="Create a shop product", request=ShopProductSerializer,
+                   responses={201: ShopProductSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         from .services_catalogue import save_product
         space = staff_space(request.user, makerspace_id, MANAGE)
@@ -85,11 +88,12 @@ class ShopProductListView(APIView):
 class ShopProductDetailView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, responses={200: ShopProductSerializer, **ERRORS})
+    @extend_schema(tags=TAGS, summary="Read a shop product", responses={200: ShopProductSerializer, **ERRORS})
     def get(self, request, pk):
         return Response(ShopProductSerializer(product_for(request, pk), context={"request": request}).data)
 
-    @extend_schema(tags=TAGS, request=ShopProductSerializer, responses={200: ShopProductSerializer, **ERRORS})
+    @extend_schema(tags=TAGS, summary="Update a shop product", request=ShopProductSerializer,
+                   responses={200: ShopProductSerializer, **ERRORS})
     def patch(self, request, pk):
         from .services_catalogue import save_product
         product = product_for(request, pk, MANAGE)
@@ -142,25 +146,29 @@ class ShopVariantStockView(APIView):
 class ShopMovementListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, parameters=[*PAGE, OpenApiParameter("variant_id", int, OpenApiParameter.QUERY)],
+    @extend_schema(tags=TAGS, summary="List shop stock movements",
+                   parameters=[*PAGE, OpenApiParameter("variant_id", int, OpenApiParameter.QUERY)],
                    responses={200: ShopMovementSerializer(many=True), **ERRORS})
     def get(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, VIEW)
         rows = ShopStockMovement.objects.filter(makerspace=space).select_related("actor")
-        if request.query_params.get("variant_id", "").isdigit():
-            rows = rows.filter(variant_id=int(request.query_params["variant_id"]))
+        raw_variant_id = request.query_params.get("variant_id", "")
+        if raw_variant_id.isdigit():
+            variant_id = ascii_int(raw_variant_id)
+            rows = rows.filter(variant_id=variant_id) if variant_id is not None else rows.none()
         return page(request, rows, ShopMovementSerializer)
 
 
 class ShopSettingsView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, responses={200: ShopSettingsSerializer, **ERRORS})
+    @extend_schema(tags=TAGS, summary="Read the shop's settings", responses={200: ShopSettingsSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, VIEW)
         return Response(ShopSettingsSerializer(ShopSettings.for_makerspace(space)).data)
 
-    @extend_schema(tags=TAGS, request=ShopSettingsSerializer, responses={200: ShopSettingsSerializer, **ERRORS})
+    @extend_schema(tags=TAGS, summary="Update the shop's settings", request=ShopSettingsSerializer,
+                   responses={200: ShopSettingsSerializer, **ERRORS})
     def patch(self, request, makerspace_id):
         from .settings_service import update_settings
         space = staff_space(request.user, makerspace_id, VIEW)

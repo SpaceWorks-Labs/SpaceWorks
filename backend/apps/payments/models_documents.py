@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from decimal import Decimal, InvalidOperation
 from apps.payments.money_model import MoneyDecimalField
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 
 class PaymentDocument(models.Model):
@@ -87,7 +88,7 @@ class PaymentDocument(models.Model):
             if (self.payment.status != "pending" or self.amount != self.payment.amount or
                     self.settlement_id or self.refund_id or self.reverses_id):
                 raise ValidationError(gettext("A bill must match a pending charge without a financial source."))
-        elif self.payment.status not in ("paid_online", "paid_offline"):
+        elif self.payment.status not in PAID_PAYMENT_STATUSES:
             raise ValidationError(gettext("Document must match a collected payment's currency."))
         if self.reverses:
             if ({self.kind, self.reverses.kind} != {"receipt", "credit_note"}

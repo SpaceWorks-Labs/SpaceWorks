@@ -11,6 +11,7 @@ from django.utils.translation import gettext
 from dataclasses import dataclass
 from django.db import transaction
 
+from apps.accounts.staff_identity import is_person
 from .gates import DonationRefused, require_fundraising_locked
 
 
@@ -29,7 +30,7 @@ class Donor:
 def _person(user):
     if not getattr(user, "is_authenticated", False):
         return None
-    if getattr(user, "account_kind", None) != "member" or not user.is_active:
+    if not is_person(user) or not user.is_active:
         return None
     return user
 
